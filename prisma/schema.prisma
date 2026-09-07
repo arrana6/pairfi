@@ -1,0 +1,488 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums mirror the on-chain enums so the indexer can map them 1:1.
+// ---------------------------------------------------------------------------
+
+enum AssetType {
+  CRYPTO
+  STABLECOIN
+  STOCK_TOKEN
+  ETF
+  COMMODITY
+  RWA
+  FAN_TOKEN
+  OTHER
+}
+
+enum AssetStatus {
+  PENDING
+  ACTIVE
+  PAUSED
+  DEPRECATED
+}
+
+enum VerificationLevel {
+  EXPERIMENTAL
+  COMMUNITY
+  VERIFIED
+}
+
+enum MarketStatus {
+  CREATED
+  ACTIVE_CURVE
+  GRADUATING
+  GRADUATED
+  PAUSED
+  DEPRECATED
+}
+
+enum TradeSide {
+  BUY
+  SELL
+}
+
+enum TradeVenue {
+  CURVE
+  AMM
+}
+
+enum OracleStatus {
+  UNKNOWN
+  HEALTHY
+  STALE
+  DEVIATING
+  HALTED
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum ProposalStatus {
+  DRAFT
+  PENDING_SIGNATURES
+  QUEUED
+  EXECUTED
+  CANCELLED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  OPERATIONS
+  ASSET_MANAGER
+  RISK_MANAGER
+  TREASURY_MANAGER
+  ANALYST
+  SUPPORT
+}
+
+// ---------------------------------------------------------------------------
+// Core protocol objects (indexed from chain — chain is the source of truth)
+// ---------------------------------------------------------------------------
+
+model Asset {
+  address           String            @id
+  chainId           Int
+  symbol            String
+  name              String
+  type              AssetType
+  decimals          Int
+  oracle            String?
+  status            AssetStatus
+  verificationLevel VerificationLevel
+  addedAt           DateTime
+  updatedAt         DateTime          @updatedAt
+  addedTxHash       String?
+
+  // latest oracle reading (valuation only)
+  priceUsd        Decimal?     @db.Decimal(60, 30)
+  oracleUpdatedAt DateTime?
+  oracleStatus    OracleStatus @default(UNKNOWN)
+
+  // aggregates maintained by the indexer
+  marketCount       Int     @default(0)
+  volumeTotalUsd    Decimal @default(0) @db.Decimal(38, 6)
+  liquidityTotalUsd Decimal @default(0) @db.Decimal(38, 6)
+
+  pairs           Pair[]
+  oracleSnapshots OracleSnapshot[]
+  riskAlerts      RiskAlert[]
+
+  @@index([status])
+  @@index([type])
+}
+
+model Token {
+  address     String   @id
+  name        String
+  symbol      String
+  totalSupply Decimal  @db.Decimal(78, 0)
+  creator     String
+  createdAt   DateTime
+  txHash      String
+  blockNumber BigInt
+
+  metadata TokenMetadata?
+  pairs    Pair[]
+  holders  Holder[]
+
+  @@index([symbol])
+  @@index([creator])
+}
+
+/// Off-chain metadata submitted by the creator before launching; linked by metadataURI = pairfi://meta/<id>.
+model TokenMetadata {
+  id           String   @id @default(uuid())
+  tokenAddress String?  @unique
+  creator      String
+  name         String
+  symbol       String
+  description  String?
+  logoUrl      String?
+  website      String?
+  x            String?
+  telegram     String?
+  discord      String?
+  createdAt    DateTime @default(now())
+
+  token Token? @relation(fields: [tokenAddress], references: [address])
+}
+
+model Pair {
+  pairId       String       @id
+  baseToken    String
+  quoteAsset   String
+  bondingCurve String       @unique
+  ammPool      String?
+  creator      String
+  status       MarketStatus
+  createdAt    DateTime
+  graduatedAt  DateTime?
+  blockNumber  BigInt
+  txHash       String
+  metadataURI  String?
+
+  // curve parameters (raw units)
+  totalSupply      Decimal @db.Decimal(78, 0)
+  curveSupply      Decimal @db.Decimal(78, 0)
+  virtualQuote0    Decimal @db.Decimal(78, 0)
+  virtualToken0    Decimal @db.Decimal(78, 0)
+  graduationTarget Decimal @db.Decimal(78, 0)
+
+  // live curve state (raw units)
+  realQuoteReserve Decimal @default(0) @db.Decimal(78, 0)
+  tokensSold       Decimal @default(0) @db.Decimal(78, 0)
+
+  // derived market data (normalized decimals)
+  priceQuote      Decimal  @default(0) @db.Decimal(60, 30) // quote per 1 base token
+  priceUsd        Decimal  @default(0) @db.Decimal(60, 30)
+  marketCapUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  liquidityUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  volume24hUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  volumeTotalUsd  Decimal  @default(0) @db.Decimal(38, 6)
+  tradeCount      Int      @default(0)
+  buyCount        Int      @default(0)
+  sellCount       Int      @default(0)
+  holderCount     Int      @default(0)
+  uniqueTraders   Int      @default(0)
+  lastTradeAt     DateTime?
+  launchPriceUsd  Decimal? @db.Decimal(60, 30)
+  launchQuoteUsd  Decimal? @db.Decimal(60, 30)
+
+  // protocol-level discovery controls (NOT on-chain enforcement)
+  hidden    Boolean @default(false)
+  flagged   Boolean @default(false)
+  flagNote  String?
+
+  base       Token            @relation(fields: [baseToken], references: [address])
+  quote      Asset            @relation(fields: [quoteAsset], references: [address])
+  trades     Trade[]
+  snapshots  PriceSnapshot[]
+  holders    Holder[]
+  positions  Position[]
+  narratives PairNarrative[]
+  riskAlerts RiskAlert[]
+
+  @@index([quoteAsset])
+  @@index([status])
+  @@index([creator])
+  @@index([volume24hUsd])
+  @@index([createdAt])
+}
+
+model Trade {
+  id          String     @id @default(uuid())
+  pairId      String
+  txHash      String
+  logIndex    Int
+  blockNumber BigInt
+  timestamp   DateTime
+  wallet      String
+  side        TradeSide
+  venue       TradeVenue
+  amountIn    Decimal    @db.Decimal(78, 0)
+  amountOut   Decimal    @db.Decimal(78, 0)
+  fee         Decimal    @db.Decimal(78, 0)
+  priceQuote  Decimal    @db.Decimal(60, 30)
+  priceUsd    Decimal    @db.Decimal(60, 30)
+  valueUsd    Decimal    @db.Decimal(38, 6)
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@unique([txHash, logIndex])
+  @@index([pairId, timestamp])
+  @@index([wallet])
+}
+
+model Holder {
+  tokenAddress String
+  pairId       String
+  wallet       String
+  balance      Decimal  @db.Decimal(78, 0)
+  updatedAt    DateTime @updatedAt
+
+  token Token @relation(fields: [tokenAddress], references: [address])
+  pair  Pair  @relation(fields: [pairId], references: [pairId])
+
+  @@id([tokenAddress, wallet])
+  @@index([pairId, balance])
+  @@index([wallet])
+}
+
+/// Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+model Position {
+  pairId            String
+  wallet            String
+  quantity          Decimal  @db.Decimal(78, 0)
+  costBasisQuote    Decimal  @default(0) @db.Decimal(78, 0) // quote paid for the currently held quantity
+  costBasisUsd      Decimal  @default(0) @db.Decimal(38, 6)
+  realizedPnlUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  totalBoughtUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  totalSoldUsd      Decimal  @default(0) @db.Decimal(38, 6)
+  tradeCount        Int      @default(0)
+  firstTradeAt      DateTime
+  updatedAt         DateTime @updatedAt
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@id([pairId, wallet])
+  @@index([wallet])
+}
+
+// ---------------------------------------------------------------------------
+// Time series
+// ---------------------------------------------------------------------------
+
+model PriceSnapshot {
+  pairId       String
+  bucket       String   // "1m" | "5m" | "15m" | "1h" | "4h" | "1d"
+  timestamp    DateTime
+  open         Decimal  @db.Decimal(60, 30)
+  high         Decimal  @db.Decimal(60, 30)
+  low          Decimal  @db.Decimal(60, 30)
+  close        Decimal  @db.Decimal(60, 30)
+  closeUsd     Decimal  @db.Decimal(60, 30)
+  quoteUsd     Decimal  @db.Decimal(60, 30) // quote asset USD price at close — needed for relative performance
+  volumeUsd    Decimal  @default(0) @db.Decimal(38, 6)
+  marketCapUsd Decimal  @default(0) @db.Decimal(38, 6)
+  liquidityUsd Decimal  @default(0) @db.Decimal(38, 6)
+  trades       Int      @default(0)
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@id([pairId, bucket, timestamp])
+  @@index([pairId, bucket, timestamp(sort: Desc)])
+}
+
+model OracleSnapshot {
+  id        String       @id @default(uuid())
+  asset     String
+  timestamp DateTime
+  priceUsd  Decimal      @db.Decimal(60, 30)
+  updatedAt DateTime
+  status    OracleStatus
+
+  assetRel Asset @relation(fields: [asset], references: [address])
+
+  @@index([asset, timestamp(sort: Desc)])
+}
+
+// ---------------------------------------------------------------------------
+// Protocol configuration mirrors
+// ---------------------------------------------------------------------------
+
+model ProtocolState {
+  id                  Int      @id @default(1)
+  creatorFeeBps       Int
+  protocolFeeBps      Int
+  launchFee           Decimal  @db.Decimal(78, 0)
+  launchesPaused      Boolean  @default(false)
+  tradingPaused       Boolean  @default(false)
+  assetRegistryPaused Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+}
+
+model FeeChange {
+  id          String   @id @default(uuid())
+  feeType     String
+  previous    String
+  current     String
+  changedBy   String
+  txHash      String
+  blockNumber BigInt
+  timestamp   DateTime
+
+  @@index([timestamp(sort: Desc)])
+}
+
+model TreasuryTransaction {
+  id          String   @id @default(uuid())
+  kind        String   // DEPOSIT | WITHDRAWAL
+  token       String   // 0x0 for native
+  counterparty String
+  amount      Decimal  @db.Decimal(78, 0)
+  reason      String?
+  by          String?
+  txHash      String
+  logIndex    Int
+  timestamp   DateTime
+
+  @@unique([txHash, logIndex])
+  @@index([timestamp(sort: Desc)])
+}
+
+model IndexerState {
+  id            Int      @id @default(1)
+  lastBlock     BigInt
+  chainId       Int
+  updatedAt     DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Discovery
+// ---------------------------------------------------------------------------
+
+model Narrative {
+  slug        String          @id
+  name        String
+  description String?
+  pairs       PairNarrative[]
+}
+
+model PairNarrative {
+  pairId        String
+  narrativeSlug String
+  pair          Pair      @relation(fields: [pairId], references: [pairId])
+  narrative     Narrative @relation(fields: [narrativeSlug], references: [slug])
+
+  @@id([pairId, narrativeSlug])
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+
+model AdminUser {
+  wallet    String      @id
+  label     String?
+  roles     AdminRole[]
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  sessions AdminSession[]
+  actions  AdminAction[]
+}
+
+model AdminSession {
+  id        String   @id @default(uuid())
+  wallet    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+  ip        String?
+
+  user AdminUser @relation(fields: [wallet], references: [wallet])
+
+  @@index([wallet])
+}
+
+model AdminNonce {
+  nonce     String   @id
+  wallet    String?
+  expiresAt DateTime
+}
+
+model AdminAction {
+  id        String   @id @default(uuid())
+  wallet    String
+  role      String
+  action    String
+  target    String?
+  oldValue  String?
+  newValue  String?
+  txHash    String?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user AdminUser @relation(fields: [wallet], references: [wallet])
+
+  @@index([createdAt(sort: Desc)])
+  @@index([wallet])
+}
+
+model RiskAlert {
+  id         String        @id @default(uuid())
+  type       String
+  severity   AlertSeverity
+  status     AlertStatus   @default(OPEN)
+  message    String
+  pairId     String?
+  asset      String?
+  data       Json?
+  createdAt  DateTime      @default(now())
+  resolvedAt DateTime?
+  resolvedBy String?
+
+  pair     Pair?  @relation(fields: [pairId], references: [pairId])
+  assetRel Asset? @relation(fields: [asset], references: [address])
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model MultisigProposal {
+  id          String         @id @default(uuid())
+  kind        String         // FEE_CHANGE | TREASURY_WITHDRAWAL | ASSET_APPROVAL | ...
+  title       String
+  description String?
+  target      String
+  calldata    String
+  value       Decimal        @default(0) @db.Decimal(78, 0)
+  decoded     Json?
+  status      ProposalStatus @default(DRAFT)
+  createdBy   String
+  safeTxHash  String?
+  txHash      String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status, createdAt(sort: Desc)])
+}

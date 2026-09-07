@@ -1,0 +1,760 @@
+import { type Address, type Log, decodeEventLog, parseAbiItem, zeroAddress } from "viem";
+import { prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import type { AssetStatus, MarketStatus, AssetType, VerificationLevel, TradeSide, TradeVenue } from "@/lib/generated/prisma/enums";
+import {
+  AssetRegistryAbi,
+  BondingCurveAbi,
+  EmergencyManagerAbi,
+  FeeManagerAbi,
+  PairFiFactoryAbi,
+  PairRegistryAbi,
+  TokenFactoryAbi,
+  TreasuryManagerAbi,
+  MockUniswapV2PairAbi,
+  OracleAdapterAbi,
+} from "@/lib/abis";
+import { D, ZERO, ammPriceQuote, curvePriceQuote, rawToDecimal } from "@/lib/analytics/math";
+import { lower, client } from "./client";
+import { recordTradeSnapshot } from "./snapshots";
+
+const ASSET_TYPES: AssetType[] = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA", "FAN_TOKEN", "OTHER"];
+const ASSET_STATUSES: (AssetStatus | null)[] = [null, "PENDING", "ACTIVE", "PAUSED", "DEPRECATED"];
+const VERIFICATION: VerificationLevel[] = ["EXPERIMENTAL", "COMMUNITY", "VERIFIED"];
+const MARKET_STATUSES: (MarketStatus | null)[] = [
+  null,
+  "CREATED",
+  "ACTIVE_CURVE",
+  "GRADUATING",
+  "GRADUATED",
+  "PAUSED",
+  "DEPRECATED",
+];
+
+export const ERC20_TRANSFER = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+
+export type IndexedLog = Log<bigint, number, false> & { blockTimestamp?: bigint };
+
+export type Context = {
+  addresses: {
+    assetRegistry: Address;
+    pairRegistry: Address;
+    factory: Address;
+    feeManager: Address;
+    emergencyManager: Address;
+    treasury: Address;
+    tokenFactory: Address;
+    oracleAdapter: Address;
+  };
+  curves: Set<Address>;
+  tokens: Set<Address>;
+  pools: Set<Address>;
+  curveToPair: Map<Address, string>;
+  tokenToPair: Map<Address, string>;
+  poolToPair: Map<Address, string>;
+  blockTimestamps: Map<bigint, Date>;
+};
+
+export async function loadContext(addresses: Context["addresses"]): Promise<Context> {
+  const ctx: Context = {
+    addresses,
+    curves: new Set(),
+    tokens: new Set(),
+    pools: new Set(),
+    curveToPair: new Map(),
+    tokenToPair: new Map(),
+    poolToPair: new Map(),
+    blockTimestamps: new Map(),
+  };
+  const pairs = await prisma.pair.findMany({ select: { pairId: true, bondingCurve: true, baseToken: true, ammPool: true } });
+  for (const p of pairs) registerPair(ctx, p.pairId, p.bondingCurve as Address, p.baseToken as Address, p.ammPool as Address | null);
+  return ctx;
+}
+
+export function registerPair(ctx: Context, pairId: string, curve: Address, token: Address, pool: Address | null) {
+  ctx.curves.add(lower(curve));
+  ctx.curveToPair.set(lower(curve), pairId);
+  ctx.tokens.add(lower(token));
+  ctx.tokenToPair.set(lower(token), pairId);
+  if (pool && pool !== zeroAddress) {
+    ctx.pools.add(lower(pool));
+    ctx.poolToPair.set(lower(pool), pairId);
+  }
+}
+
+export async function blockTime(ctx: Context, blockNumber: bigint): Promise<Date> {
+  const cached = ctx.blockTimestamps.get(blockNumber);
+  if (cached) return cached;
+  const block = await client.getBlock({ blockNumber });
+  const d = new Date(Number(block.timestamp) * 1000);
+  ctx.blockTimestamps.set(blockNumber, d);
+  if (ctx.blockTimestamps.size > 5000) {
+    const first = ctx.blockTimestamps.keys().next().value;
+    if (first !== undefined) ctx.blockTimestamps.delete(first);
+  }
+  return d;
+}
+
+/**
+ * USD valuation of a quote asset. Uses the cached oracle reading when present, otherwise reads the
+ * OracleAdapter immediately so the very first trade of a new asset is valued correctly.
+ */
+export async function quoteUsdFor(ctx: Context, asset: string, cached: Prisma.Decimal | null): Promise<Prisma.Decimal> {
+  if (cached && cached.gt(0)) return cached;
+  try {
+    const [price] = (await client.readContract({
+      address: ctx.addresses.oracleAdapter,
+      abi: OracleAdapterAbi,
+      functionName: "getPriceUsd",
+      args: [asset as Address],
+    })) as readonly [bigint, bigint, number];
+    const priceUsd = rawToDecimal(price, 18);
+    await prisma.asset.update({ where: { address: lower(asset) }, data: { priceUsd } });
+    return priceUsd;
+  } catch {
+    return ZERO;
+  }
+}
+
+function tryDecode<TAbi extends readonly unknown[]>(abi: TAbi, log: IndexedLog) {
+  try {
+    return decodeEventLog({ abi, data: log.data, topics: log.topics }) as { eventName: string; args: Record<string, unknown> };
+  } catch {
+    return null;
+  }
+}
+
+/** Dispatch a single log to the right handler. Logs must be processed in (block, logIndex) order. */
+export async function handleLog(ctx: Context, log: IndexedLog): Promise<void> {
+  const address = lower(log.address);
+  const a = ctx.addresses;
+
+  if (address === lower(a.assetRegistry)) return handleAssetRegistry(ctx, log);
+  if (address === lower(a.tokenFactory)) return handleTokenFactory(ctx, log);
+  if (address === lower(a.factory)) return handleFactory(ctx, log);
+  if (address === lower(a.pairRegistry)) return handlePairRegistry(ctx, log);
+  if (address === lower(a.feeManager)) return handleFeeManager(ctx, log);
+  if (address === lower(a.emergencyManager)) return handleEmergency(ctx, log);
+  if (address === lower(a.treasury)) return handleTreasury(ctx, log);
+  if (ctx.curves.has(address)) return handleCurve(ctx, log, address);
+  if (ctx.pools.has(address)) return handlePool(ctx, log, address);
+  if (ctx.tokens.has(address)) return handleTokenTransfer(ctx, log, address);
+}
+
+// ---------------------------------------------------------------------------
+// Asset registry
+// ---------------------------------------------------------------------------
+
+async function handleAssetRegistry(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(AssetRegistryAbi, log);
+  if (!decoded) return;
+  const ts = await blockTime(ctx, log.blockNumber!);
+  const args = decoded.args;
+
+  switch (decoded.eventName) {
+    case "AssetAdded": {
+      const token = lower(args.token as string);
+      await prisma.asset.upsert({
+        where: { address: token },
+        create: {
+          address: token,
+          chainId: Number(args.chainId),
+          symbol: args.symbol as string,
+          name: args.name as string,
+          type: ASSET_TYPES[Number(args.assetType)] ?? "OTHER",
+          decimals: Number(args.decimals),
+          oracle: (args.oracle as string) === zeroAddress ? null : lower(args.oracle as string),
+          status: "PENDING",
+          verificationLevel: VERIFICATION[Number(args.verification)] ?? "EXPERIMENTAL",
+          addedAt: ts,
+          addedTxHash: log.transactionHash!,
+        },
+        update: {
+          symbol: args.symbol as string,
+          name: args.name as string,
+          decimals: Number(args.decimals),
+        },
+      });
+      return;
+    }
+    case "AssetUpdated": {
+      await prisma.asset.updateMany({
+        where: { address: lower(args.token as string) },
+        data: { symbol: args.symbol as string, name: args.name as string, type: ASSET_TYPES[Number(args.assetType)] ?? "OTHER" },
+      });
+      return;
+    }
+    case "AssetStatusChanged": {
+      const status = ASSET_STATUSES[Number(args.current)];
+      if (!status) return;
+      await prisma.asset.updateMany({ where: { address: lower(args.token as string) }, data: { status } });
+      return;
+    }
+    case "AssetOracleSet": {
+      const oracle = args.current as string;
+      await prisma.asset.updateMany({
+        where: { address: lower(args.token as string) },
+        data: { oracle: oracle === zeroAddress ? null : lower(oracle) },
+      });
+      return;
+    }
+    case "AssetVerificationSet": {
+      await prisma.asset.updateMany({
+        where: { address: lower(args.token as string) },
+        data: { verificationLevel: VERIFICATION[Number(args.current)] ?? "EXPERIMENTAL" },
+      });
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Token factory / launch factory / pair registry
+// ---------------------------------------------------------------------------
+
+async function handleTokenFactory(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(TokenFactoryAbi, log);
+  if (!decoded || decoded.eventName !== "TokenCreated") return;
+  const ts = await blockTime(ctx, log.blockNumber!);
+  const args = decoded.args;
+  const token = lower(args.token as string);
+  await prisma.token.upsert({
+    where: { address: token },
+    create: {
+      address: token,
+      name: args.name as string,
+      symbol: args.symbol as string,
+      totalSupply: D((args.totalSupply as bigint).toString()),
+      creator: lower(args.creator as string),
+      createdAt: ts,
+      txHash: log.transactionHash!,
+      blockNumber: log.blockNumber!,
+    },
+    update: {},
+  });
+}
+
+async function handleFactory(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(PairFiFactoryAbi, log);
+  if (!decoded) return;
+  const args = decoded.args;
+  const ts = await blockTime(ctx, log.blockNumber!);
+
+  if (decoded.eventName === "PairCreated") {
+    const pairId = (args.pairId as string).toLowerCase();
+    const base = lower(args.baseToken as string);
+    const quote = lower(args.quoteAsset as string);
+    const curve = lower(args.bondingCurve as string);
+    const metadataURI = (args.metadataURI as string) || null;
+
+    const existing = await prisma.pair.findUnique({ where: { pairId } });
+    if (!existing) {
+      await prisma.pair.create({
+        data: {
+          pairId,
+          baseToken: base,
+          quoteAsset: quote,
+          bondingCurve: curve,
+          creator: lower(args.creator as string),
+          status: "ACTIVE_CURVE",
+          createdAt: ts,
+          blockNumber: log.blockNumber!,
+          txHash: log.transactionHash!,
+          metadataURI,
+          totalSupply: ZERO,
+          curveSupply: ZERO,
+          virtualQuote0: ZERO,
+          virtualToken0: ZERO,
+          graduationTarget: ZERO,
+        },
+      });
+      await prisma.asset.update({ where: { address: quote }, data: { marketCount: { increment: 1 } } });
+    }
+    // link off-chain metadata submitted before launch
+    if (metadataURI?.startsWith("pairfi://meta/")) {
+      const id = metadataURI.replace("pairfi://meta/", "");
+      await prisma.tokenMetadata.updateMany({ where: { id, tokenAddress: null }, data: { tokenAddress: base } });
+    }
+    registerPair(ctx, pairId, curve, base, null);
+    return;
+  }
+
+  if (decoded.eventName === "CurveParameters") {
+    const pairId = (args.pairId as string).toLowerCase();
+    const pair = await prisma.pair.findUnique({ where: { pairId }, include: { quote: true } });
+    if (!pair) return;
+    const vQ0 = args.virtualQuote0 as bigint;
+    const vT0 = args.virtualToken0 as bigint;
+    const priceQuote = curvePriceQuote(vQ0, 0n, vT0, 0n, pair.quote.decimals);
+    const quoteUsd = await quoteUsdFor(ctx, pair.quoteAsset, pair.quote.priceUsd);
+    const priceUsd = priceQuote.mul(quoteUsd);
+    await prisma.pair.update({
+      where: { pairId },
+      data: {
+        totalSupply: D((args.totalSupply as bigint).toString()),
+        curveSupply: D((args.curveSupply as bigint).toString()),
+        virtualQuote0: D(vQ0.toString()),
+        virtualToken0: D(vT0.toString()),
+        graduationTarget: D((args.graduationTarget as bigint).toString()),
+        priceQuote,
+        priceUsd,
+        marketCapUsd: priceUsd.mul(rawToDecimal(args.totalSupply as bigint, 18)),
+        launchPriceUsd: priceUsd,
+        launchQuoteUsd: quoteUsd,
+      },
+    });
+    return;
+  }
+}
+
+async function handlePairRegistry(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(PairRegistryAbi, log);
+  if (!decoded) return;
+  const args = decoded.args;
+  const pairId = (args.pairId as string)?.toLowerCase();
+  if (!pairId) return;
+
+  switch (decoded.eventName) {
+    case "MarketStatusChanged": {
+      const status = MARKET_STATUSES[Number(args.current)];
+      if (!status) return;
+      await prisma.pair.updateMany({ where: { pairId }, data: { status } });
+      return;
+    }
+    case "MarketGraduated": {
+      const pool = lower(args.ammPool as string);
+      const ts = await blockTime(ctx, log.blockNumber!);
+      await prisma.pair.updateMany({ where: { pairId }, data: { ammPool: pool, graduatedAt: ts, status: "GRADUATED" } });
+      const pair = await prisma.pair.findUnique({ where: { pairId } });
+      if (pair) registerPair(ctx, pairId, pair.bondingCurve as Address, pair.baseToken as Address, pool);
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Fees / emergency / treasury
+// ---------------------------------------------------------------------------
+
+async function ensureProtocolState() {
+  return prisma.protocolState.upsert({
+    where: { id: 1 },
+    create: { id: 1, creatorFeeBps: 0, protocolFeeBps: 0, launchFee: ZERO },
+    update: {},
+  });
+}
+
+const FEE_TYPES: Record<string, string> = {
+  // keccak256("CREATOR_FEE_BPS") etc. are resolved lazily below
+};
+
+async function handleFeeManager(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(FeeManagerAbi, log);
+  if (!decoded || decoded.eventName !== "FeeChanged") return;
+  const args = decoded.args;
+  const ts = await blockTime(ctx, log.blockNumber!);
+  await ensureProtocolState();
+
+  const { keccak256, toBytes } = await import("viem");
+  if (Object.keys(FEE_TYPES).length === 0) {
+    FEE_TYPES[keccak256(toBytes("CREATOR_FEE_BPS"))] = "CREATOR_FEE_BPS";
+    FEE_TYPES[keccak256(toBytes("PROTOCOL_FEE_BPS"))] = "PROTOCOL_FEE_BPS";
+    FEE_TYPES[keccak256(toBytes("LAUNCH_FEE"))] = "LAUNCH_FEE";
+  }
+  const feeType = FEE_TYPES[(args.feeType as string).toLowerCase()] ?? (args.feeType as string);
+  const current = (args.current as bigint).toString();
+
+  await prisma.feeChange.create({
+    data: {
+      feeType,
+      previous: (args.previous as bigint).toString(),
+      current,
+      changedBy: lower(args.by as string),
+      txHash: log.transactionHash!,
+      blockNumber: log.blockNumber!,
+      timestamp: ts,
+    },
+  });
+  const data: Record<string, unknown> = {};
+  if (feeType === "CREATOR_FEE_BPS") data.creatorFeeBps = Number(current);
+  if (feeType === "PROTOCOL_FEE_BPS") data.protocolFeeBps = Number(current);
+  if (feeType === "LAUNCH_FEE") data.launchFee = D(current);
+  if (Object.keys(data).length) await prisma.protocolState.update({ where: { id: 1 }, data });
+}
+
+async function handleEmergency(_ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(EmergencyManagerAbi, log);
+  if (!decoded) return;
+  await ensureProtocolState();
+  const paused = Boolean(decoded.args.paused);
+  switch (decoded.eventName) {
+    case "LaunchesPausedSet":
+      await prisma.protocolState.update({ where: { id: 1 }, data: { launchesPaused: paused } });
+      return;
+    case "TradingPausedSet":
+      await prisma.protocolState.update({ where: { id: 1 }, data: { tradingPaused: paused } });
+      return;
+    case "AssetRegistryPausedSet":
+      await prisma.protocolState.update({ where: { id: 1 }, data: { assetRegistryPaused: paused } });
+      return;
+  }
+}
+
+async function handleTreasury(ctx: Context, log: IndexedLog) {
+  const decoded = tryDecode(TreasuryManagerAbi, log);
+  if (!decoded) return;
+  const args = decoded.args;
+  const ts = await blockTime(ctx, log.blockNumber!);
+  if (decoded.eventName === "TreasuryDeposit") {
+    await prisma.treasuryTransaction.upsert({
+      where: { txHash_logIndex: { txHash: log.transactionHash!, logIndex: log.logIndex! } },
+      create: {
+        kind: "DEPOSIT",
+        token: lower(args.token as string),
+        counterparty: lower(args.from as string),
+        amount: D((args.amount as bigint).toString()),
+        txHash: log.transactionHash!,
+        logIndex: log.logIndex!,
+        timestamp: ts,
+      },
+      update: {},
+    });
+  } else if (decoded.eventName === "TreasuryWithdrawal") {
+    await prisma.treasuryTransaction.upsert({
+      where: { txHash_logIndex: { txHash: log.transactionHash!, logIndex: log.logIndex! } },
+      create: {
+        kind: "WITHDRAWAL",
+        token: lower(args.token as string),
+        counterparty: lower(args.to as string),
+        amount: D((args.amount as bigint).toString()),
+        reason: args.reason as string,
+        by: lower(args.by as string),
+        txHash: log.transactionHash!,
+        logIndex: log.logIndex!,
+        timestamp: ts,
+      },
+      update: {},
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Bonding curve trades
+// ---------------------------------------------------------------------------
+
+async function handleCurve(ctx: Context, log: IndexedLog, curve: Address) {
+  const decoded = tryDecode(BondingCurveAbi, log);
+  if (!decoded) return;
+  const pairId = ctx.curveToPair.get(curve);
+  if (!pairId) return;
+  const args = decoded.args;
+
+  if (decoded.eventName === "Buy" || decoded.eventName === "Sell") {
+    const ts = await blockTime(ctx, log.blockNumber!);
+    const pair = await prisma.pair.findUnique({ where: { pairId }, include: { quote: true } });
+    if (!pair) return;
+    const isBuy = decoded.eventName === "Buy";
+    const wallet = lower((isBuy ? args.buyer : args.seller) as string);
+    const quoteAmount = (isBuy ? args.quoteIn : args.quoteOut) as bigint;
+    const tokenAmount = (isBuy ? args.tokensOut : args.tokensIn) as bigint;
+    const fee = args.fee as bigint;
+    const realQuoteReserve = args.realQuoteReserve as bigint;
+    const tokensSold = args.tokensSold as bigint;
+
+    await recordTrade(ctx, {
+      pair,
+      pairId,
+      wallet,
+      side: isBuy ? "BUY" : "SELL",
+      venue: "CURVE",
+      amountIn: isBuy ? quoteAmount : tokenAmount,
+      amountOut: isBuy ? tokenAmount : quoteAmount,
+      quoteAmount,
+      tokenAmount,
+      fee,
+      ts,
+      log,
+      priceQuote: curvePriceQuote(
+        BigInt(pair.virtualQuote0.toFixed(0)),
+        realQuoteReserve,
+        BigInt(pair.virtualToken0.toFixed(0)),
+        tokensSold,
+        pair.quote.decimals,
+      ),
+      curveState: { realQuoteReserve, tokensSold },
+    });
+    return;
+  }
+
+  if (decoded.eventName === "GraduationReached") {
+    await prisma.pair.updateMany({ where: { pairId }, data: { status: "GRADUATING" } });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// AMM pool (Uniswap V2 compatible): Sync gives reserves, Swap gives trades
+// ---------------------------------------------------------------------------
+
+const poolTokenOrder = new Map<Address, { token0: Address; token1: Address }>();
+
+async function poolOrder(pool: Address) {
+  const cached = poolTokenOrder.get(pool);
+  if (cached) return cached;
+  const [token0, token1] = await Promise.all([
+    client.readContract({ address: pool, abi: MockUniswapV2PairAbi, functionName: "token0" }),
+    client.readContract({ address: pool, abi: MockUniswapV2PairAbi, functionName: "token1" }),
+  ]);
+  const order = { token0: lower(token0 as string), token1: lower(token1 as string) };
+  poolTokenOrder.set(pool, order);
+  return order;
+}
+
+const latestReserves = new Map<Address, { base: bigint; quote: bigint }>();
+
+async function handlePool(ctx: Context, log: IndexedLog, pool: Address) {
+  const decoded = tryDecode(MockUniswapV2PairAbi, log);
+  if (!decoded) return;
+  const pairId = ctx.poolToPair.get(pool);
+  if (!pairId) return;
+  const pair = await prisma.pair.findUnique({ where: { pairId }, include: { quote: true } });
+  if (!pair) return;
+  const order = await poolOrder(pool);
+  const baseIs0 = order.token0 === lower(pair.baseToken);
+  const args = decoded.args;
+
+  if (decoded.eventName === "Sync") {
+    const r0 = args.reserve0 as bigint;
+    const r1 = args.reserve1 as bigint;
+    const base = baseIs0 ? r0 : r1;
+    const quote = baseIs0 ? r1 : r0;
+    latestReserves.set(pool, { base, quote });
+    const priceQuote = ammPriceQuote(base, quote, pair.quote.decimals);
+    const quoteUsd = await quoteUsdFor(ctx, pair.quoteAsset, pair.quote.priceUsd);
+    const priceUsd = priceQuote.mul(quoteUsd);
+    await prisma.pair.update({
+      where: { pairId },
+      data: {
+        priceQuote,
+        priceUsd,
+        marketCapUsd: priceUsd.mul(rawToDecimal(pair.totalSupply, 18)),
+        liquidityUsd: rawToDecimal(quote, pair.quote.decimals).mul(quoteUsd).mul(2),
+      },
+    });
+    return;
+  }
+
+  if (decoded.eventName === "Swap") {
+    const ts = await blockTime(ctx, log.blockNumber!);
+    const a0In = args.amount0In as bigint;
+    const a1In = args.amount1In as bigint;
+    const a0Out = args.amount0Out as bigint;
+    const a1Out = args.amount1Out as bigint;
+    const baseIn = baseIs0 ? a0In : a1In;
+    const baseOut = baseIs0 ? a0Out : a1Out;
+    const quoteIn = baseIs0 ? a1In : a0In;
+    const quoteOut = baseIs0 ? a1Out : a0Out;
+    const isBuy = baseOut > 0n;
+    const reserves = latestReserves.get(pool);
+    const priceQuote = reserves ? ammPriceQuote(reserves.base, reserves.quote, pair.quote.decimals) : pair.priceQuote;
+    await recordTrade(ctx, {
+      pair,
+      pairId,
+      wallet: lower(args.to as string),
+      side: isBuy ? "BUY" : "SELL",
+      venue: "AMM",
+      amountIn: isBuy ? quoteIn : baseIn,
+      amountOut: isBuy ? baseOut : quoteOut,
+      quoteAmount: isBuy ? quoteIn : quoteOut,
+      tokenAmount: isBuy ? baseOut : baseIn,
+      fee: 0n,
+      ts,
+      log,
+      priceQuote,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Token transfers → holders
+// ---------------------------------------------------------------------------
+
+async function handleTokenTransfer(ctx: Context, log: IndexedLog, token: Address) {
+  let decoded: { args: { from: Address; to: Address; value: bigint } };
+  try {
+    decoded = decodeEventLog({ abi: [ERC20_TRANSFER], data: log.data, topics: log.topics }) as typeof decoded;
+  } catch {
+    return;
+  }
+  const pairId = ctx.tokenToPair.get(token);
+  if (!pairId) return;
+  const { from, to, value } = decoded.args;
+  if (value === 0n) return;
+  const delta = D(value.toString());
+
+  const apply = async (wallet: Address, sign: 1 | -1) => {
+    const w = lower(wallet);
+    if (w === zeroAddress) return;
+    await prisma.holder.upsert({
+      where: { tokenAddress_wallet: { tokenAddress: token, wallet: w } },
+      create: { tokenAddress: token, pairId, wallet: w, balance: sign === 1 ? delta : delta.neg() },
+      update: { balance: sign === 1 ? { increment: delta } : { decrement: delta } },
+    });
+  };
+  await apply(from, -1);
+  await apply(to, 1);
+
+  // holder count excludes protocol contracts (curve + pool) which hold inventory, not positions
+  const pair = await prisma.pair.findUnique({ where: { pairId }, select: { bondingCurve: true, ammPool: true } });
+  const excluded = [pair?.bondingCurve, pair?.ammPool].filter(Boolean) as string[];
+  const holderCount = await prisma.holder.count({
+    where: { tokenAddress: token, balance: { gt: 0 }, wallet: { notIn: excluded } },
+  });
+  await prisma.pair.update({ where: { pairId }, data: { holderCount } });
+}
+
+// ---------------------------------------------------------------------------
+// Shared trade recording (curve + AMM)
+// ---------------------------------------------------------------------------
+
+type TradeInput = {
+  pair: Prisma.PairGetPayload<{ include: { quote: true } }>;
+  pairId: string;
+  wallet: Address;
+  side: TradeSide;
+  venue: TradeVenue;
+  amountIn: bigint;
+  amountOut: bigint;
+  quoteAmount: bigint;
+  tokenAmount: bigint;
+  fee: bigint;
+  ts: Date;
+  log: IndexedLog;
+  priceQuote: Prisma.Decimal;
+  curveState?: { realQuoteReserve: bigint; tokensSold: bigint };
+};
+
+async function recordTrade(ctx: Context, t: TradeInput) {
+  const quoteUsd = await quoteUsdFor(ctx, t.pair.quoteAsset, t.pair.quote.priceUsd);
+  const quoteDec = rawToDecimal(t.quoteAmount, t.pair.quote.decimals);
+  const valueUsd = quoteDec.mul(quoteUsd);
+  const priceUsd = t.priceQuote.mul(quoteUsd);
+
+  const existing = await prisma.trade.findUnique({
+    where: { txHash_logIndex: { txHash: t.log.transactionHash!, logIndex: t.log.logIndex! } },
+  });
+  if (existing) return;
+
+  await prisma.trade.create({
+    data: {
+      pairId: t.pairId,
+      txHash: t.log.transactionHash!,
+      logIndex: t.log.logIndex!,
+      blockNumber: t.log.blockNumber!,
+      timestamp: t.ts,
+      wallet: t.wallet,
+      side: t.side,
+      venue: t.venue,
+      amountIn: D(t.amountIn.toString()),
+      amountOut: D(t.amountOut.toString()),
+      fee: D(t.fee.toString()),
+      priceQuote: t.priceQuote,
+      priceUsd,
+      valueUsd,
+    },
+  });
+
+  const pairData: Prisma.PairUpdateInput = {
+    priceQuote: t.priceQuote,
+    priceUsd,
+    marketCapUsd: priceUsd.mul(rawToDecimal(t.pair.totalSupply, 18)),
+    volumeTotalUsd: { increment: valueUsd },
+    tradeCount: { increment: 1 },
+    lastTradeAt: t.ts,
+    ...(t.side === "BUY" ? { buyCount: { increment: 1 } } : { sellCount: { increment: 1 } }),
+  };
+  if (t.curveState) {
+    pairData.realQuoteReserve = D(t.curveState.realQuoteReserve.toString());
+    pairData.tokensSold = D(t.curveState.tokensSold.toString());
+    // curve liquidity = redeemable quote reserve value
+    pairData.liquidityUsd = rawToDecimal(t.curveState.realQuoteReserve, t.pair.quote.decimals).mul(quoteUsd);
+  }
+  await prisma.pair.update({ where: { pairId: t.pairId }, data: pairData });
+  await prisma.asset.update({ where: { address: t.pair.quoteAsset }, data: { volumeTotalUsd: { increment: valueUsd } } });
+
+  await updatePosition(t, valueUsd);
+  await recordTradeSnapshot(t.pairId, t.ts, t.priceQuote, priceUsd, quoteUsd, valueUsd);
+
+  const uniqueTraders = await prisma.trade.findMany({ where: { pairId: t.pairId }, distinct: ["wallet"], select: { wallet: true } });
+  await prisma.pair.update({ where: { pairId: t.pairId }, data: { uniqueTraders: uniqueTraders.length } });
+}
+
+async function updatePosition(t: TradeInput, valueUsd: Prisma.Decimal) {
+  const key = { pairId_wallet: { pairId: t.pairId, wallet: t.wallet } };
+  const qty = D(t.tokenAmount.toString());
+  const quoteRaw = D(t.quoteAmount.toString());
+  const existing = await prisma.position.findUnique({ where: key });
+
+  if (t.side === "BUY") {
+    if (!existing) {
+      await prisma.position.create({
+        data: {
+          pairId: t.pairId,
+          wallet: t.wallet,
+          quantity: qty,
+          costBasisQuote: quoteRaw,
+          costBasisUsd: valueUsd,
+          totalBoughtUsd: valueUsd,
+          tradeCount: 1,
+          firstTradeAt: t.ts,
+        },
+      });
+    } else {
+      await prisma.position.update({
+        where: key,
+        data: {
+          quantity: { increment: qty },
+          costBasisQuote: { increment: quoteRaw },
+          costBasisUsd: { increment: valueUsd },
+          totalBoughtUsd: { increment: valueUsd },
+          tradeCount: { increment: 1 },
+        },
+      });
+    }
+    return;
+  }
+
+  // SELL: release proportional cost basis, realize the difference
+  if (!existing || existing.quantity.lte(0)) {
+    await prisma.position.upsert({
+      where: key,
+      create: {
+        pairId: t.pairId,
+        wallet: t.wallet,
+        quantity: ZERO,
+        totalSoldUsd: valueUsd,
+        realizedPnlUsd: valueUsd,
+        tradeCount: 1,
+        firstTradeAt: t.ts,
+      },
+      update: { totalSoldUsd: { increment: valueUsd }, realizedPnlUsd: { increment: valueUsd }, tradeCount: { increment: 1 } },
+    });
+    return;
+  }
+  const sellQty = qty.gt(existing.quantity) ? existing.quantity : qty;
+  const fraction = sellQty.div(existing.quantity);
+  const releasedUsd = existing.costBasisUsd.mul(fraction);
+  const releasedQuote = existing.costBasisQuote.mul(fraction);
+  await prisma.position.update({
+    where: key,
+    data: {
+      quantity: existing.quantity.minus(sellQty),
+      costBasisUsd: existing.costBasisUsd.minus(releasedUsd),
+      costBasisQuote: existing.costBasisQuote.minus(releasedQuote).toFixed(0),
+      realizedPnlUsd: { increment: valueUsd.minus(releasedUsd) },
+      totalSoldUsd: { increment: valueUsd },
+      tradeCount: { increment: 1 },
+    },
+  });
+}

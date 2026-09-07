@@ -1,0 +1,160 @@
+/**
+ * PairFi event indexer.
+ *
+ *   Blockchain → getLogs (batched) → handlers → PostgreSQL → API → frontend
+ *
+ * The chain is the source of truth; this process only builds a read-optimized mirror. It is read-only
+ * and holds no private keys. Restarting it resumes from IndexerState.lastBlock.
+ */
+import "dotenv/config";
+import type { Address } from "viem";
+import { prisma } from "@/lib/db";
+import { BATCH_SIZE, CHAIN_ID, POLL_MS, START_BLOCK, client, resolveAddresses } from "./client";
+import { type Context, type IndexedLog, handleLog, loadContext } from "./handlers";
+import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
+import { bootstrapAdmins } from "./bootstrap";
+
+const TICK_EVERY_MS = 15_000;
+
+async function main() {
+  const addresses = resolveAddresses();
+  console.log(`[indexer] chain ${CHAIN_ID}, factory ${addresses.factory}`);
+
+  const ctx = await loadContext({
+    assetRegistry: addresses.assetRegistry,
+    pairRegistry: addresses.pairRegistry,
+    factory: addresses.factory,
+    feeManager: addresses.feeManager,
+    emergencyManager: addresses.emergencyManager,
+    treasury: addresses.treasury,
+    tokenFactory: addresses.tokenFactory,
+    oracleAdapter: addresses.oracleAdapter,
+  });
+
+  await ensureNarratives();
+  await bootstrapAdmins();
+  await seedProtocolState(addresses);
+
+  const state = await prisma.indexerState.findUnique({ where: { id: 1 } });
+  let fromBlock = state && state.chainId === CHAIN_ID ? state.lastBlock + 1n : START_BLOCK;
+  if (state && state.chainId !== CHAIN_ID) {
+    console.warn(`[indexer] chain changed (${state.chainId} → ${CHAIN_ID}); re-indexing from ${START_BLOCK}`);
+  }
+
+  let lastTick = 0;
+  let caughtUp = false;
+
+  for (;;) {
+    try {
+      const latest = await client.getBlockNumber();
+      if (fromBlock <= latest) {
+        const toBlock = fromBlock + BATCH_SIZE - 1n > latest ? latest : fromBlock + BATCH_SIZE - 1n;
+        const logs = await fetchLogs(ctx, fromBlock, toBlock);
+        for (const log of logs) {
+          await handleLog(ctx, log);
+        }
+        await prisma.indexerState.upsert({
+          where: { id: 1 },
+          create: { id: 1, lastBlock: toBlock, chainId: CHAIN_ID },
+          update: { lastBlock: toBlock, chainId: CHAIN_ID },
+        });
+        if (logs.length) console.log(`[indexer] ${fromBlock}-${toBlock}: ${logs.length} logs`);
+        fromBlock = toBlock + 1n;
+        caughtUp = toBlock === latest;
+      } else {
+        caughtUp = true;
+      }
+
+      if (caughtUp && Date.now() - lastTick > TICK_EVERY_MS) {
+        await refreshOracles(addresses.oracleAdapter);
+        await refreshPairs();
+        await autoTagNarratives();
+        lastTick = Date.now();
+      }
+    } catch (err) {
+      console.error(`[indexer] ${(err as Error).message.split("\n")[0]}`);
+      await sleep(POLL_MS * 2);
+      continue;
+    }
+    if (caughtUp) await sleep(POLL_MS);
+  }
+}
+
+/**
+ * Fetch all logs for the static protocol contracts plus every dynamic curve/token/pool address.
+ * Addresses discovered while processing a batch (new launches) are picked up in the same range by a
+ * second pass so their first events are never missed.
+ */
+async function fetchLogs(ctx: Context, fromBlock: bigint, toBlock: bigint): Promise<IndexedLog[]> {
+  const a = ctx.addresses;
+  const staticAddresses: Address[] = [
+    a.assetRegistry,
+    a.tokenFactory,
+    a.factory,
+    a.pairRegistry,
+    a.feeManager,
+    a.emergencyManager,
+    a.treasury,
+  ];
+
+  const staticLogs = (await client.getLogs({ address: staticAddresses, fromBlock, toBlock })) as IndexedLog[];
+  // process static logs first so newly created curves/tokens are registered before we look for their logs
+  staticLogs.sort(sortLogs);
+  for (const log of staticLogs) await handleLog(ctx, log);
+
+  const dynamic = [...ctx.curves, ...ctx.tokens, ...ctx.pools];
+  if (dynamic.length === 0) return [];
+  const dynamicLogs: IndexedLog[] = [];
+  // chunk address lists to keep RPC payloads reasonable
+  for (let i = 0; i < dynamic.length; i += 200) {
+    const chunk = dynamic.slice(i, i + 200);
+    const logs = (await client.getLogs({ address: chunk, fromBlock, toBlock })) as IndexedLog[];
+    dynamicLogs.push(...logs);
+  }
+  dynamicLogs.sort(sortLogs);
+  return dynamicLogs;
+}
+
+function sortLogs(x: IndexedLog, y: IndexedLog) {
+  if (x.blockNumber! !== y.blockNumber!) return x.blockNumber! < y.blockNumber! ? -1 : 1;
+  return (x.logIndex ?? 0) - (y.logIndex ?? 0);
+}
+
+async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>) {
+  const { FeeManagerAbi, EmergencyManagerAbi } = await import("@/lib/abis");
+  const [creator, protocol, launchFee, launchesPaused, tradingPaused, registryPaused] = await Promise.all([
+    client.readContract({ address: addresses.feeManager, abi: FeeManagerAbi, functionName: "creatorFeeBps" }),
+    client.readContract({ address: addresses.feeManager, abi: FeeManagerAbi, functionName: "protocolFeeBps" }),
+    client.readContract({ address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" }),
+    client.readContract({ address: addresses.emergencyManager, abi: EmergencyManagerAbi, functionName: "launchesPaused" }),
+    client.readContract({ address: addresses.emergencyManager, abi: EmergencyManagerAbi, functionName: "tradingPaused" }),
+    client.readContract({ address: addresses.emergencyManager, abi: EmergencyManagerAbi, functionName: "assetRegistryPaused" }),
+  ]);
+  await prisma.protocolState.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      creatorFeeBps: Number(creator),
+      protocolFeeBps: Number(protocol),
+      launchFee: launchFee.toString(),
+      launchesPaused,
+      tradingPaused,
+      assetRegistryPaused: registryPaused,
+    },
+    update: {
+      creatorFeeBps: Number(creator),
+      protocolFeeBps: Number(protocol),
+      launchFee: launchFee.toString(),
+      launchesPaused,
+      tradingPaused,
+      assetRegistryPaused: registryPaused,
+    },
+  });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

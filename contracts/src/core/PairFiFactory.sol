@@ -152,7 +152,6 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         IERC20(token).safeTransfer(curve, launchConfig.totalSupply);
         pairId = pairRegistry.registerPair(token, p.quoteAsset, curve, msg.sender);
         IBondingCurve(curve).initialize(pairId);
-        _emitCurveParameters(pairId, curve);
 
         if (fee > 0) {
             (bool ok,) = treasury.call{value: fee}("");
@@ -160,6 +159,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         }
 
         emit PairCreated(pairId, token, p.quoteAsset, curve, msg.sender, p.metadataURI);
+        _emitCurveParameters(pairId, curve);
     }
 
     function _deployCurve(address token, address quoteAsset) internal returns (address curve) {
