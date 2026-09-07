@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { erc20Abi, formatUnits, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
@@ -30,8 +30,12 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const { address, isConnected } = useAccount();
   const queryClient = useQueryClient();
   const { data: config } = useConfig();
-  const [mode, setMode] = useState<Mode>("buy");
+  const [mode, setModeState] = useState<Mode>("buy");
   const [input, setInput] = useState("");
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    setInput("");
+  };
   const [slippage, setSlippage] = useState(1);
   const [customSlippage, setCustomSlippage] = useState("");
   const tx = useTransaction();
@@ -205,10 +209,6 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     const hash = await tx.run([{ label: `Claim test ${m.quote.symbol}`, address: quote, abi: MockERC20Abi, functionName: "faucet", args: [] }] as never);
     if (hash) await refetchBalIn();
   };
-
-  useEffect(() => {
-    setInput("");
-  }, [mode]);
 
   const isTestAsset = isTestnet && config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase());
 

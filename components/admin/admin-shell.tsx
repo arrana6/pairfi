@@ -1,0 +1,187 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAccount } from "wagmi";
+import {
+  LayoutDashboard,
+  LineChart,
+  Coins,
+  Percent,
+  Droplets,
+  Landmark,
+  ShieldAlert,
+  Radar,
+  FileCode2,
+  Users,
+  Vote,
+  ScrollText,
+  Siren,
+  Settings,
+  LogOut,
+  ShieldCheck,
+  Menu,
+} from "lucide-react";
+import { useAdminSession } from "@/hooks/use-admin";
+import { useConfig } from "@/hooks/use-api";
+import { WalletButton } from "@/components/wallet-button";
+import { Button } from "@/components/ui/button";
+import { Pill } from "@/components/status-badge";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { shortAddress } from "@/lib/format";
+import { activeChain } from "@/lib/chain/config";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/markets", label: "Markets", icon: LineChart },
+  { href: "/admin/assets", label: "Assets", icon: Coins },
+  { href: "/admin/fees", label: "Fees", icon: Percent },
+  { href: "/admin/liquidity", label: "Liquidity", icon: Droplets },
+  { href: "/admin/treasury", label: "Treasury", icon: Landmark },
+  { href: "/admin/risk", label: "Risk", icon: ShieldAlert },
+  { href: "/admin/oracles", label: "Oracles", icon: Radar },
+  { href: "/admin/contracts", label: "Contracts", icon: FileCode2 },
+  { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/governance", label: "Governance", icon: Vote },
+  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText },
+  { href: "/admin/emergency", label: "Emergency", icon: Siren, danger: true },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
+];
+
+export function AdminShell({ children }: { children: React.ReactNode }) {
+  const { me, loading, signIn, signOut, sessionMismatch } = useAdminSession();
+  const { isConnected } = useAccount();
+  const { data: config } = useConfig();
+
+  if (loading) {
+    return <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">Checking admin session…</div>;
+  }
+
+  if (!me?.authenticated || sessionMismatch) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-grid p-4">
+        <div className="w-full max-w-md rounded-md border bg-card p-6">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="size-5 text-primary" />
+            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Protocol control center. Sign in with an authorized admin wallet. Every on-chain action still requires the corresponding role in the ProtocolAccessManager contract — the portal never bypasses it.
+          </p>
+          {sessionMismatch && <p className="mt-3 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">Your session belongs to a different wallet. Sign out and sign in again with the connected wallet.</p>}
+          <div className="mt-5 flex flex-col gap-2">
+            <WalletButton />
+            {sessionMismatch ? (
+              <Button variant="outline" onClick={() => signOut.mutate()}>
+                Sign out
+              </Button>
+            ) : (
+              <Button onClick={() => signIn.mutate()} disabled={!isConnected || signIn.isPending}>
+                {signIn.isPending ? "Waiting for signature…" : "Sign in with wallet"}
+              </Button>
+            )}
+            {signIn.isError && <p className="text-xs text-rose-300">{signIn.error.message}</p>}
+          </div>
+          <p className="mt-4 text-[11px] text-muted-foreground">
+            Chain: {activeChain.name} ({activeChain.id}). Access is restricted to wallets provisioned in the admin user table (ADMIN_BOOTSTRAP_WALLETS seeds the first SUPER_ADMIN).
+          </p>
+          <Link href="/" className="mt-3 inline-block text-xs text-primary hover:underline">
+            Back to public app
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="hidden w-56 shrink-0 flex-col border-r bg-sidebar lg:flex">
+        <SidebarContent me={me} onSignOut={() => signOut.mutate()} />
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className="lg:hidden">
+                <Menu className="size-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-60 p-0">
+              <SheetTitle className="sr-only">Admin navigation</SheetTitle>
+              <SidebarContent me={me} onSignOut={() => signOut.mutate()} />
+            </SheetContent>
+          </Sheet>
+          <ProtocolHealth paused={config?.protocol} />
+          <div className="ml-auto flex items-center gap-2">
+            <div className="hidden items-center gap-1 md:flex">
+              {me.roles?.map((r) => (
+                <Pill key={r} tone={r === "SUPER_ADMIN" ? "violet" : "neutral"}>
+                  {r}
+                </Pill>
+              ))}
+            </div>
+            <WalletButton compact />
+          </div>
+        </header>
+        <main className="flex-1 p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: string | null; onChainRoles?: Record<string, boolean> }; onSignOut: () => void }) {
+  const pathname = usePathname();
+  const held = Object.entries(me.onChainRoles ?? {}).filter(([, v]) => v).map(([k]) => k.replace("_ROLE", ""));
+  return (
+    <>
+      <div className="flex h-12 items-center gap-2 border-b px-4">
+        <span className="grid size-6 place-items-center rounded-sm bg-primary text-primary-foreground text-xs font-bold">P</span>
+        <span className="text-sm font-semibold tracking-wide">
+          PAIRFI <span className="text-muted-foreground">ADMIN</span>
+        </span>
+      </div>
+      <nav className="flex-1 space-y-0.5 p-2">
+        {NAV.map((n) => {
+          const active = n.href === "/admin" ? pathname === "/admin" : pathname.startsWith(n.href);
+          return (
+            <Link
+              key={n.href}
+              href={n.href}
+              className={cn(
+                "flex items-center gap-2 rounded px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+                active && "bg-sidebar-accent text-foreground",
+                n.danger && "text-rose-300/80 hover:text-rose-200",
+              )}
+            >
+              <n.icon className="size-4" />
+              {n.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="border-t p-3 text-xs">
+        <p className="font-medium">{me.label ?? "Admin"}</p>
+        <p className="mono text-muted-foreground">{me.wallet ? shortAddress(me.wallet, 6) : ""}</p>
+        <p className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">On-chain roles</p>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {held.length ? held.map((r) => <Pill key={r} tone="green">{r === "DEFAULT_ADMIN" ? "SUPER_ADMIN" : r}</Pill>) : <span className="text-muted-foreground">none — read-only</span>}
+        </div>
+        <Button variant="ghost" size="sm" className="mt-3 w-full justify-start" onClick={onSignOut}>
+          <LogOut className="size-3.5" /> Sign out
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function ProtocolHealth({ paused }: { paused?: { launchesPaused: boolean; tradingPaused: boolean; assetRegistryPaused: boolean } | null }) {
+  const anyPaused = paused && (paused.launchesPaused || paused.tradingPaused || paused.assetRegistryPaused);
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className={cn("size-2 rounded-full", anyPaused ? "bg-rose-400" : "bg-emerald-400")} />
+      <span className="font-medium">Protocol {anyPaused ? "PARTIALLY PAUSED" : "ACTIVE"}</span>
+      <span className="hidden text-muted-foreground md:inline">· {activeChain.name}</span>
+    </div>
+  );
+}

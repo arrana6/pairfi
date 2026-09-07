@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Foundry project (Solidity toolchain, vendored libs, build output)
+    "contracts/**",
+    // Generated Prisma client
+    "lib/generated/**",
   ]),
 ]);
 

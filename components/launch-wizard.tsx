@@ -46,12 +46,13 @@ export function LaunchWizard() {
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
 
   useEffect(() => {
-    if (!/^[A-Z0-9]{2,12}$/.test(form.symbol)) {
-      setSimilar([]);
-      return;
-    }
+    const symbol = form.symbol;
     const t = setTimeout(() => {
-      api<{ similar: { address: string; name: string }[] }>(`/api/launch/metadata?symbol=${form.symbol}`).then((r) => setSimilar(r.similar)).catch(() => setSimilar([]));
+      if (!/^[A-Z0-9]{2,12}$/.test(symbol)) {
+        setSimilar([]);
+        return;
+      }
+      api<{ similar: { address: string; name: string }[] }>(`/api/launch/metadata?symbol=${symbol}`).then((r) => setSimilar(r.similar)).catch(() => setSimilar([]));
     }, 300);
     return () => clearTimeout(t);
   }, [form.symbol]);
