@@ -1,0 +1,388 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { erc20Abi, formatUnits, type Address } from "viem";
+import { useAccount, useReadContract } from "wagmi";
+import { ArrowDownUp, Droplets, Info } from "lucide-react";
+import type { Market } from "@/lib/api/types";
+import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi } from "@/lib/abis";
+import { addresses } from "@/lib/chain/addresses";
+import { isTestnet } from "@/lib/chain/config";
+import { formatBps, formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
+import { useTokenBalance, useAllowance } from "@/hooks/use-token";
+import { useTransaction } from "@/hooks/use-transaction";
+import { useConfig } from "@/hooks/use-api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { TransactionStatus } from "@/components/transaction-status";
+import { StatusBadge } from "@/components/status-badge";
+import { TokenAvatar } from "@/components/token-avatar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+type Mode = "buy" | "sell";
+const SLIPPAGE_PRESETS = [0.5, 1, 3];
+const DEADLINE_SECONDS = 600;
+const AMM_FEE_BPS = 30;
+
+export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
+  const { address, isConnected } = useAccount();
+  const queryClient = useQueryClient();
+  const { data: config } = useConfig();
+  const [mode, setMode] = useState<Mode>("buy");
+  const [input, setInput] = useState("");
+  const [slippage, setSlippage] = useState(1);
+  const [customSlippage, setCustomSlippage] = useState("");
+  const tx = useTransaction();
+
+  const base = m.base.address as Address;
+  const quote = m.quote.address as Address;
+  const curve = m.bondingCurve as Address;
+  const router = addresses.uniswapRouter;
+  const quoteDecimals = m.quote.decimals;
+  const onCurve = m.status === "ACTIVE_CURVE";
+  const onAmm = m.status === "GRADUATED" && Boolean(m.ammPool);
+  const graduating = m.status === "GRADUATING";
+  const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
+  const tradingPaused = config?.protocol?.tradingPaused ?? false;
+  const quoteInactive = m.quote.status !== "ACTIVE";
+
+  const inToken = mode === "buy" ? quote : base;
+  const outToken = mode === "buy" ? base : quote;
+  const inDecimals = mode === "buy" ? quoteDecimals : 18;
+  const outDecimals = mode === "buy" ? 18 : quoteDecimals;
+  const inSymbol = mode === "buy" ? m.quote.symbol : m.base.symbol;
+  const outSymbol = mode === "buy" ? m.base.symbol : m.quote.symbol;
+  const spender = onAmm ? router : curve;
+
+  const amountIn = useMemo(() => safeParseUnits(input, inDecimals), [input, inDecimals]);
+
+  const { data: balanceIn, refetch: refetchBalIn } = useTokenBalance(inToken);
+  const { data: balanceOut, refetch: refetchBalOut } = useTokenBalance(outToken);
+  const { data: allowance, refetch: refetchAllowance } = useAllowance(inToken, spender);
+
+  // ---- curve quotes
+  const curveBuy = useReadContract({
+    address: curve,
+    abi: BondingCurveAbi,
+    functionName: "quoteBuy",
+    args: amountIn ? [amountIn] : undefined,
+    query: { enabled: onCurve && mode === "buy" && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
+  });
+  const curveSell = useReadContract({
+    address: curve,
+    abi: BondingCurveAbi,
+    functionName: "quoteSell",
+    args: amountIn ? [amountIn] : undefined,
+    query: { enabled: onCurve && mode === "sell" && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
+  });
+  const spot = useReadContract({
+    address: curve,
+    abi: BondingCurveAbi,
+    functionName: "currentPrice",
+    query: { enabled: onCurve, refetchInterval: 5_000 },
+  });
+
+  // ---- AMM quotes
+  const ammOut = useReadContract({
+    address: router,
+    abi: MockUniswapV2RouterAbi,
+    functionName: "getAmountsOut",
+    args: amountIn ? [amountIn, [inToken, outToken]] : undefined,
+    query: { enabled: onAmm && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
+  });
+
+  const quoteResult = useMemo(() => {
+    if (!amountIn || amountIn === 0n) return null;
+    if (onCurve && mode === "buy" && curveBuy.data) {
+      const [tokensOut, quoteUsed, fee] = curveBuy.data;
+      const spotPrice = spot.data ?? 0n; // quote raw per 1e18 base
+      const execPrice = tokensOut > 0n ? ((quoteUsed - fee) * 10n ** 18n) / tokensOut : 0n;
+      const impact = spotPrice > 0n ? Number(((execPrice - spotPrice) * 10_000n) / spotPrice) / 100 : 0;
+      return { amountOut: tokensOut, amountInUsed: quoteUsed, fee, feeToken: m.quote.symbol, feeDecimals: quoteDecimals, impact, capped: quoteUsed < amountIn };
+    }
+    if (onCurve && mode === "sell" && curveSell.data) {
+      const [quoteOut, fee] = curveSell.data;
+      const spotPrice = spot.data ?? 0n;
+      const execPrice = amountIn > 0n ? ((quoteOut + fee) * 10n ** 18n) / amountIn : 0n;
+      const impact = spotPrice > 0n ? Number(((spotPrice - execPrice) * 10_000n) / spotPrice) / 100 : 0;
+      return { amountOut: quoteOut, amountInUsed: amountIn, fee, feeToken: m.quote.symbol, feeDecimals: quoteDecimals, impact, capped: false };
+    }
+    if (onAmm && ammOut.data) {
+      const out = ammOut.data[1];
+      const fee = (amountIn * BigInt(AMM_FEE_BPS)) / 10_000n;
+      // impact vs indexed spot price (quote per base)
+      const spotQuotePerBase = Number(m.priceQuote);
+      const inNum = Number(formatUnits(amountIn, inDecimals));
+      const outNum = Number(formatUnits(out, outDecimals));
+      const exec = mode === "buy" ? inNum / outNum : outNum / inNum;
+      const impact = spotQuotePerBase > 0 && outNum > 0 ? Math.abs((mode === "buy" ? exec / spotQuotePerBase - 1 : 1 - exec / spotQuotePerBase) * 100) : 0;
+      return { amountOut: out, amountInUsed: amountIn, fee, feeToken: inSymbol, feeDecimals: inDecimals, impact, capped: false };
+    }
+    return null;
+  }, [amountIn, onCurve, onAmm, mode, curveBuy.data, curveSell.data, spot.data, ammOut.data, m.priceQuote, m.quote.symbol, quoteDecimals, inDecimals, outDecimals, inSymbol]);
+
+  const minOut = quoteResult ? (quoteResult.amountOut * BigInt(Math.round((100 - slippage) * 100))) / 10_000n : 0n;
+  const insufficient = amountIn !== null && balanceIn !== undefined && (quoteResult?.amountInUsed ?? amountIn) > balanceIn;
+  const needsApproval = amountIn !== null && allowance !== undefined && allowance < (quoteResult?.amountInUsed ?? amountIn);
+
+  const quoteUsd = Number(m.quote.priceUsd ?? 0);
+  const usdValue = (raw: bigint, dec: number, isQuote: boolean) => {
+    const n = Number(formatUnits(raw, dec));
+    return isQuote ? n * quoteUsd : n * Number(m.priceUsd);
+  };
+
+  const disabledReason = !isConnected
+    ? "Connect your wallet to trade"
+    : tradingPaused
+      ? "Trading is paused protocol-wide"
+      : halted
+        ? `Market is ${m.status.toLowerCase()}`
+        : graduating
+          ? "Graduation pending"
+          : mode === "buy" && onCurve && quoteInactive
+            ? `${m.quote.symbol} is ${m.quote.status.toLowerCase()} in the registry — buying disabled`
+            : !amountIn || amountIn === 0n
+              ? "Enter an amount"
+              : insufficient
+                ? `Insufficient ${inSymbol}`
+                : !quoteResult
+                  ? "Fetching quote…"
+                  : quoteResult.amountOut === 0n
+                    ? "Amount too small"
+                    : null;
+
+  const refreshAll = async () => {
+    await Promise.all([refetchBalIn(), refetchBalOut(), refetchAllowance()]);
+    queryClient.invalidateQueries({ queryKey: ["market", m.pairId] });
+    queryClient.invalidateQueries({ queryKey: ["trades", m.pairId] });
+    queryClient.invalidateQueries({ queryKey: ["portfolio"] });
+  };
+
+  const submit = async () => {
+    if (!amountIn || !quoteResult || !address) return;
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
+    const spend = quoteResult.amountInUsed;
+    const approveStep = {
+      label: `Approve ${inSymbol}`,
+      address: inToken,
+      abi: erc20Abi,
+      functionName: "approve" as const,
+      args: [spender, spend] as const,
+      skip: async () => {
+        const { data } = await refetchAllowance();
+        return (data ?? 0n) >= spend;
+      },
+    };
+    const tradeStep = onAmm
+      ? {
+          label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol} on AMM`,
+          address: router,
+          abi: MockUniswapV2RouterAbi,
+          functionName: "swapExactTokensForTokens" as const,
+          args: [spend, minOut, [inToken, outToken], address, deadline] as const,
+        }
+      : mode === "buy"
+        ? { label: `Buy ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "buy" as const, args: [spend, minOut, deadline] as const }
+        : { label: `Sell ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "sell" as const, args: [spend, minOut, deadline] as const };
+
+    const hash = await tx.run([approveStep, tradeStep] as never, async () => {
+      await refetchAllowance();
+    });
+    if (hash) {
+      setInput("");
+      await refreshAll();
+    }
+  };
+
+  const graduate = async () => {
+    const hash = await tx.run([{ label: "Finalize graduation", address: curve, abi: BondingCurveAbi, functionName: "graduate", args: [] }] as never);
+    if (hash) await refreshAll();
+  };
+
+  const faucet = async () => {
+    const hash = await tx.run([{ label: `Claim test ${m.quote.symbol}`, address: quote, abi: MockERC20Abi, functionName: "faucet", args: [] }] as never);
+    if (hash) await refetchBalIn();
+  };
+
+  useEffect(() => {
+    setInput("");
+  }, [mode]);
+
+  const isTestAsset = isTestnet && config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase());
+
+  return (
+    <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+      <div className="flex items-center justify-between">
+        <div className="grid grid-cols-2 rounded-md border p-0.5 text-sm">
+          {(["buy", "sell"] as Mode[]).map((mm) => (
+            <button
+              key={mm}
+              type="button"
+              onClick={() => setMode(mm)}
+              className={cn(
+                "rounded px-4 py-1.5 font-medium capitalize",
+                mode === mm ? (mm === "buy" ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200") : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {mm}
+            </button>
+          ))}
+        </div>
+        <StatusBadge status={onAmm ? "AMM" : "CURVE"} label={onAmm ? "Uniswap pool" : "Bonding curve"} />
+      </div>
+
+      <Field
+        label="You pay"
+        symbol={inSymbol}
+        balance={balanceIn}
+        decimals={inDecimals}
+        onMax={() => balanceIn !== undefined && setInput(formatUnits(balanceIn, inDecimals))}
+      >
+        <Input inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
+        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy")) : "$0.00"}</p>
+      </Field>
+
+      <div className="-my-1 flex justify-center">
+        <button type="button" onClick={() => setMode(mode === "buy" ? "sell" : "buy")} className="rounded-full border bg-background p-1.5 text-muted-foreground hover:text-foreground" aria-label="Switch">
+          <ArrowDownUp className="size-3.5" />
+        </button>
+      </div>
+
+      <Field label="You receive" symbol={outSymbol} balance={balanceOut} decimals={outDecimals}>
+        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 6) : "0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell")) : "$0.00"}</p>
+      </Field>
+
+      {quoteResult && (
+        <dl className="space-y-1 rounded-md bg-white/[0.03] p-3 text-xs">
+          <Row label="Price impact" hint="Difference between the execution price and the current spot price.">
+            <span className={cn("tabular", quoteResult.impact > 5 ? "text-rose-300" : quoteResult.impact > 1 ? "text-amber-300" : "")}>{quoteResult.impact.toFixed(2)}%</span>
+          </Row>
+          <Row label="Fee" hint={onAmm ? "Uniswap V2 pool fee (0.30%) paid to liquidity providers." : `Bonding curve fee ${formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))}: ${formatBps(config?.protocol?.creatorFeeBps ?? 0)} creator · ${formatBps(config?.protocol?.protocolFeeBps ?? 0)} protocol.`}>
+            <span className="tabular">
+              {formatTokenAmount(quoteResult.fee, quoteResult.feeDecimals, 6)} {quoteResult.feeToken}
+            </span>
+          </Row>
+          <Row label="Minimum received" hint="Your transaction reverts if you would receive less than this.">
+            <span className="tabular">
+              {formatTokenAmount(minOut, outDecimals, 6)} {outSymbol}
+            </span>
+          </Row>
+          {quoteResult.capped && (
+            <p className="pt-1 text-amber-300">
+              Only {formatTokenAmount(quoteResult.amountInUsed, inDecimals, 6)} {inSymbol} is needed to buy out the remaining curve supply; you will be charged that amount.
+            </p>
+          )}
+        </dl>
+      )}
+
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>Slippage tolerance</span>
+        <div className="flex items-center gap-1">
+          {SLIPPAGE_PRESETS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                setSlippage(s);
+                setCustomSlippage("");
+              }}
+              className={cn("rounded border px-1.5 py-0.5", slippage === s && !customSlippage ? "border-primary text-foreground" : "hover:text-foreground")}
+            >
+              {s}%
+            </button>
+          ))}
+          <input
+            value={customSlippage}
+            onChange={(e) => {
+              setCustomSlippage(e.target.value);
+              const n = Number(e.target.value);
+              if (Number.isFinite(n) && n > 0 && n < 50) setSlippage(n);
+            }}
+            placeholder="Custom"
+            className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-primary"
+          />
+        </div>
+      </div>
+
+      {graduating ? (
+        <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+          <p className="font-medium text-amber-200">Graduation target reached</p>
+          <p className="text-xs text-amber-200/80">
+            Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to a Uniswap pool with permanently locked liquidity.
+          </p>
+          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected}>
+            Finalize graduation
+          </Button>
+        </div>
+      ) : (
+        <Button
+          className={cn("h-11 w-full text-base font-semibold", mode === "buy" ? "bg-emerald-500 text-black hover:bg-emerald-400" : "bg-rose-500 text-black hover:bg-rose-400")}
+          disabled={Boolean(disabledReason) || tx.busy}
+          onClick={submit}
+        >
+          {tx.busy ? "Confirm in wallet…" : disabledReason ?? `${needsApproval ? "Approve & " : ""}${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`}
+        </Button>
+      )}
+
+      {isTestAsset && mode === "buy" && (
+        <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
+          <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
+        </Button>
+      )}
+
+      <TransactionStatus state={tx.state} onDismiss={tx.reset} />
+
+      {m.quote.status !== "ACTIVE" && (
+        <p className="text-[11px] text-amber-300">
+          {m.quote.symbol} is {m.quote.status.toLowerCase()} in the Asset Registry. New buys on the curve are blocked on-chain; selling remains available.
+        </p>
+      )}
+      {m.flagged && <p className="text-[11px] text-amber-300">Protocol risk flag: {m.flagNote ?? "this market is under review."}</p>}
+    </div>
+  );
+}
+
+function Field({ label, symbol, balance, decimals, onMax, children }: { label: string; symbol: string; balance?: bigint; decimals: number; onMax?: () => void; children: React.ReactNode }) {
+  return (
+    <div className="rounded-md border bg-background/40 p-3">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
+        <span>{label}</span>
+        <span className="tabular flex items-center gap-1">
+          Balance: {balance !== undefined ? formatTokenAmount(balance, decimals, 4) : "—"}
+          {onMax && balance !== undefined && balance > 0n && (
+            <button type="button" onClick={onMax} className="ml-1 rounded bg-primary/15 px-1 text-[10px] font-medium text-primary">
+              MAX
+            </button>
+          )}
+        </span>
+      </div>
+      <div className="mt-1 flex items-center gap-3">
+        <div className="min-w-0 flex-1">{children}</div>
+        <div className="flex shrink-0 items-center gap-2 rounded-md border bg-card px-2 py-1.5 text-sm font-medium">
+          <TokenAvatar symbol={symbol} size={18} />
+          {symbol}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, hint, children }: { label: string; hint: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between">
+      <dt className="flex items-center gap-1 text-muted-foreground">
+        {label}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Info className="size-3 cursor-help" />
+          </TooltipTrigger>
+          <TooltipContent className="max-w-60 text-xs">{hint}</TooltipContent>
+        </Tooltip>
+      </dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}

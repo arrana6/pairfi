@@ -1,0 +1,114 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search, ShieldCheck } from "lucide-react";
+import type { Asset } from "@/lib/api/types";
+import { useAssets } from "@/hooks/use-api";
+import { TokenAvatar } from "@/components/token-avatar";
+import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
+import { ExplorerLink } from "@/components/explorer-link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatUsd, timeAgo } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const CATEGORIES: { key: string; label: string; types?: string[] }[] = [
+  { key: "all", label: "All" },
+  { key: "CRYPTO", label: "Crypto" },
+  { key: "STABLECOIN", label: "Stablecoins" },
+  { key: "STOCK_TOKEN", label: "Stock Tokens" },
+  { key: "ETF", label: "ETFs" },
+  { key: "COMMODITY", label: "Commodities" },
+  { key: "RWA", label: "RWAs" },
+  { key: "FAN_TOKEN", label: "Fan Tokens" },
+  { key: "OTHER", label: "Other" },
+];
+
+export function AssetSelector({ value, onChange }: { value: Asset | null; onChange: (a: Asset) => void }) {
+  const { data, isLoading } = useAssets();
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("all");
+
+  const list = useMemo(() => {
+    const all = data?.assets ?? [];
+    return all
+      .filter((a) => a.status !== "PENDING" && a.status !== "DEPRECATED")
+      .filter((a) => cat === "all" || a.type === cat)
+      .filter((a) => !q || a.symbol.toLowerCase().includes(q.toLowerCase()) || a.name.toLowerCase().includes(q.toLowerCase()) || a.address.toLowerCase() === q.toLowerCase());
+  }, [data, q, cat]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex h-9 items-center gap-2 rounded-md border bg-input/30 px-3 text-sm focus-within:border-ring">
+        <Search className="size-4 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search assets…" className="w-full bg-transparent outline-none" />
+      </div>
+      <div className="flex gap-1 overflow-x-auto pb-1 text-xs">
+        {CATEGORIES.map((c) => (
+          <button key={c.key} type="button" onClick={() => setCat(c.key)} className={cn("shrink-0 rounded-md border px-2.5 py-1", cat === c.key ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            {c.label}
+          </button>
+        ))}
+      </div>
+      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <ShieldCheck className="size-3.5 text-emerald-400" /> Only assets approved in the on-chain Asset Registry are listed. Assets are identified by chain id and contract address — never by ticker or logo.
+      </p>
+      {isLoading ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+      ) : list.length === 0 ? (
+        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">No approved quote assets match. Ask the protocol team to register one.</div>
+      ) : (
+        <div className="grid gap-2 md:grid-cols-2">
+          {list.map((a) => {
+            const selected = value?.address === a.address;
+            const disabled = a.status !== "ACTIVE" || a.oracleStatus !== "HEALTHY";
+            return (
+              <button
+                key={a.address}
+                type="button"
+                disabled={disabled}
+                onClick={() => onChange(a)}
+                className={cn(
+                  "flex flex-col gap-2 rounded-md border bg-card p-3 text-left transition-colors",
+                  selected ? "border-primary ring-1 ring-primary/40" : "hover:border-white/20",
+                  disabled && "cursor-not-allowed opacity-60",
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <TokenAvatar symbol={a.symbol} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{a.symbol}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {a.name} · {assetTypeLabel(a.type)}
+                    </p>
+                  </div>
+                  <StatusBadge status={a.verificationLevel} />
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                  <dt className="text-muted-foreground">Contract</dt>
+                  <dd>
+                    <ExplorerLink value={a.address} kind="token" />
+                  </dd>
+                  <dt className="text-muted-foreground">Oracle</dt>
+                  <dd className="flex items-center gap-1">
+                    <StatusBadge status={a.oracleStatus} /> {a.oracleUpdatedAt && <span className="text-muted-foreground">{timeAgo(a.oracleUpdatedAt)}</span>}
+                  </dd>
+                  <dt className="text-muted-foreground">Reference price</dt>
+                  <dd className="tabular">{formatUsd(a.priceUsd, false)}</dd>
+                  <dt className="text-muted-foreground">Status</dt>
+                  <dd>
+                    <StatusBadge status={a.status} />
+                  </dd>
+                </dl>
+                {disabled && <p className="text-[11px] text-amber-300">{a.status !== "ACTIVE" ? "Paused in registry — cannot be selected for new markets." : "Oracle not healthy — launches are blocked on-chain until the feed recovers."}</p>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

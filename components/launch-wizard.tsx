@@ -1,0 +1,363 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAccount, useReadContract, useReadContracts } from "wagmi";
+import { decodeEventLog, formatUnits, type Address, type Hash } from "viem";
+import { usePublicClient } from "wagmi";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Rocket, Upload } from "lucide-react";
+import type { Asset } from "@/lib/api/types";
+import { PairFiFactoryAbi, FeeManagerAbi } from "@/lib/abis";
+import { addresses } from "@/lib/chain/addresses";
+import { api, useConfig } from "@/hooks/use-api";
+import { useTransaction } from "@/hooks/use-transaction";
+import { AssetSelector } from "@/components/asset-selector";
+import { TokenAvatar, PairAvatar } from "@/components/token-avatar";
+import { TransactionStatus } from "@/components/transaction-status";
+import { WalletButton } from "@/components/wallet-button";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { formatBps, formatTokenAmount, formatUsd } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+const STEPS = ["Token", "Quote asset", "Configuration", "Preview"];
+const MAX_LOGO_BYTES = 200 * 1024;
+
+type TokenForm = { name: string; symbol: string; logoUrl: string; description: string; website: string; x: string; telegram: string; discord: string };
+
+const emptyForm: TokenForm = { name: "", symbol: "", logoUrl: "", description: "", website: "", x: "", telegram: "", discord: "" };
+
+export function LaunchWizard() {
+  const router = useRouter();
+  const { address, isConnected } = useAccount();
+  const publicClient = usePublicClient();
+  const { data: config } = useConfig();
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState<TokenForm>(emptyForm);
+  const [quote, setQuote] = useState<Asset | null>(null);
+  const [similar, setSimilar] = useState<{ address: string; name: string }[]>([]);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [launchedPair, setLaunchedPair] = useState<string | null>(null);
+  const tx = useTransaction();
+
+  const errors = useMemo(() => validate(form), [form]);
+  const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
+
+  useEffect(() => {
+    if (!/^[A-Z0-9]{2,12}$/.test(form.symbol)) {
+      setSimilar([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      api<{ similar: { address: string; name: string }[] }>(`/api/launch/metadata?symbol=${form.symbol}`).then((r) => setSimilar(r.similar)).catch(() => setSimilar([]));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [form.symbol]);
+
+  const { data: launchConfig } = useReadContract({ address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
+  const { data: fees } = useReadContracts({
+    contracts: [
+      { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" },
+      { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
+    ],
+  });
+  const launchFee = (fees?.[0]?.result as bigint | undefined) ?? 0n;
+  const tradingFee = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
+
+  const preview = useReadContract({
+    address: addresses.factory,
+    abi: PairFiFactoryAbi,
+    functionName: "previewCurve",
+    args: quote ? [quote.address as Address] : undefined,
+    query: { enabled: Boolean(quote), refetchInterval: 15_000 },
+  });
+
+  const onLogo = async (file: File | undefined) => {
+    setLogoError(null);
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|svg\+xml|gif)$/.test(file.type)) return setLogoError("Logo must be PNG, JPG, WEBP, GIF or SVG.");
+    if (file.size > MAX_LOGO_BYTES) return setLogoError("Logo must be under 200 KB.");
+    const reader = new FileReader();
+    reader.onload = () => setForm((f) => ({ ...f, logoUrl: String(reader.result) }));
+    reader.readAsDataURL(file);
+  };
+
+  const launch = async () => {
+    if (!quote || !address || !publicClient) return;
+    let metadataURI = "";
+    try {
+      const meta = await api<{ metadataURI: string }>("/api/launch/metadata", { method: "POST", body: JSON.stringify({ ...form, creator: address }) });
+      metadataURI = meta.metadataURI;
+    } catch (err) {
+      tx.reset();
+      alert(`Could not save token metadata: ${(err as Error).message}`);
+      return;
+    }
+    const hash = await tx.run(
+      [
+        {
+          label: `Launch ${form.symbol} / ${quote.symbol}`,
+          address: addresses.factory,
+          abi: PairFiFactoryAbi,
+          functionName: "launch",
+          args: [{ name: form.name.trim(), symbol: form.symbol, quoteAsset: quote.address as Address, metadataURI }],
+          value: launchFee,
+        },
+      ] as never,
+      async (h: Hash) => {
+        const receipt = await publicClient.getTransactionReceipt({ hash: h });
+        for (const log of receipt.logs) {
+          try {
+            const decoded = decodeEventLog({ abi: PairFiFactoryAbi, data: log.data, topics: log.topics });
+            if (decoded.eventName === "PairCreated") {
+              setLaunchedPair((decoded.args as { pairId: string }).pairId.toLowerCase());
+            }
+          } catch {}
+        }
+      },
+    );
+    if (hash && launchedPair) router.push(`/pairs/${launchedPair}`);
+  };
+
+  useEffect(() => {
+    if (tx.state.stage === "confirmed" && launchedPair) {
+      const t = setTimeout(() => router.push(`/pairs/${launchedPair}`), 1500);
+      return () => clearTimeout(t);
+    }
+  }, [tx.state.stage, launchedPair, router]);
+
+  const canNext = step === 0 ? Object.keys(errors).length === 0 : step === 1 ? Boolean(quote) : true;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="space-y-6">
+        <ol className="flex items-center gap-2 text-xs">
+          {STEPS.map((s, i) => (
+            <li key={s} className="flex items-center gap-2">
+              <span className={cn("grid size-6 place-items-center rounded-full border text-[11px] font-medium", i < step ? "border-emerald-400 bg-emerald-400/20 text-emerald-200" : i === step ? "border-primary bg-primary/20 text-foreground" : "text-muted-foreground")}>
+                {i < step ? <Check className="size-3" /> : i + 1}
+              </span>
+              <span className={cn(i === step ? "text-foreground" : "text-muted-foreground")}>{s}</span>
+              {i < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-border" />}
+            </li>
+          ))}
+        </ol>
+
+        {launchesPaused && (
+          <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> New launches are currently paused by the protocol emergency controls. You can prepare a launch but the transaction will revert until launches resume.
+          </div>
+        )}
+
+        {step === 0 && (
+          <section className="space-y-4 rounded-md border bg-card p-5">
+            <div>
+              <h2 className="text-lg font-semibold">Token information</h2>
+              <p className="text-sm text-muted-foreground">A fixed supply of {launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "—"} tokens is minted at launch. There is no mint function afterwards.</p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <FieldBlock label="Token name" error={errors.name}>
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="AI Dog" maxLength={48} />
+              </FieldBlock>
+              <FieldBlock label="Token symbol" error={errors.symbol} hint="2–12 uppercase letters or digits">
+                <Input value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} placeholder="AIDOG" maxLength={12} className="mono" />
+              </FieldBlock>
+            </div>
+            {similar.length > 0 && (
+              <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                <div>
+                  <p className="font-medium">{similar.length} token{similar.length > 1 ? "s" : ""} with the symbol {form.symbol} already exist on PairFi.</p>
+                  <p>Symbols are not unique on-chain. Similar symbols may already exist. Verify the contract address before trading.</p>
+                </div>
+              </div>
+            )}
+            <FieldBlock label="Logo" hint="PNG, JPG, WEBP, GIF or SVG · max 200 KB" error={logoError ?? undefined}>
+              <div className="flex items-center gap-3">
+                <TokenAvatar symbol={form.symbol || "?"} logoUrl={form.logoUrl || null} size={48} />
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+                  <Upload className="size-3.5" /> Upload logo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => onLogo(e.target.files?.[0])} />
+                </label>
+                {form.logoUrl && (
+                  <Button size="sm" variant="ghost" onClick={() => setForm({ ...form, logoUrl: "" })}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </FieldBlock>
+            <FieldBlock label="Description" error={errors.description}>
+              <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What is this token about?" rows={3} maxLength={600} />
+            </FieldBlock>
+            <div className="grid gap-4 md:grid-cols-2">
+              {(["website", "x", "telegram", "discord"] as const).map((k) => (
+                <FieldBlock key={k} label={k === "x" ? "X" : k[0].toUpperCase() + k.slice(1)} error={errors[k]}>
+                  <Input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder="https://" />
+                </FieldBlock>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {step === 1 && (
+          <section className="space-y-4 rounded-md border bg-card p-5">
+            <div>
+              <h2 className="text-lg font-semibold">What should your token trade against?</h2>
+              <p className="text-sm text-muted-foreground">The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick.</p>
+            </div>
+            <AssetSelector value={quote} onChange={setQuote} />
+          </section>
+        )}
+
+        {step === 2 && (
+          <section className="space-y-4 rounded-md border bg-card p-5">
+            <div>
+              <h2 className="text-lg font-semibold">Launch configuration</h2>
+              <p className="text-sm text-muted-foreground">Standard Launch. Curve parameters are protocol-owned so every market is comparable; advanced settings are not exposed to creators in this version.</p>
+            </div>
+            <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
+              <div className="flex items-center gap-2">
+                <Rocket className="size-4 text-primary" />
+                <h3 className="font-semibold">Standard Launch</h3>
+              </div>
+              <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+                <Row k="Initial supply" v={launchConfig ? `${formatTokenAmount(launchConfig[0], 18, 0)} ${form.symbol || "tokens"}` : "—"} />
+                <Row k="Bonding curve" v="Constant product with virtual reserves" />
+                <Row k="Graduation target" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent in ${quote?.symbol ?? "quote"}` : "—"} />
+                <Row k="Graduation target (quote units)" v={preview.data && quote ? `${formatTokenAmount(preview.data[0], quote.decimals, 4)} ${quote.symbol}` : preview.isError ? "Oracle unavailable" : "—"} />
+                <Row k="Curve supply" v={preview.data ? `${formatTokenAmount(preview.data[3], 18, 0)} sold on curve` : "—"} />
+                <Row k="Reserved for AMM" v={preview.data && launchConfig ? `${formatTokenAmount(launchConfig[0] - preview.data[3], 18, 0)} + collected ${quote?.symbol}` : "—"} />
+                <Row k="Starting price" v={preview.data && quote ? `${startingPrice(preview.data[1], preview.data[2]).toPrecision(4)} ${quote.symbol} (${formatUsd(startingPrice(preview.data[1], preview.data[2]) * Number(quote.priceUsd ?? 0))})` : "—"} />
+                <Row k="Trading fee (curve)" v={tradingFee ? `${formatBps(tradingFee[0])} · ${formatBps(tradingFee[1])} creator / ${formatBps(tradingFee[2])} protocol` : "—"} />
+                <Row k="Creator allocation" v="None pre-minted. Creators earn the creator share of trading fees." />
+                <Row k="Protocol allocation" v="None pre-minted. Protocol earns the protocol share of trading fees." />
+                <Row k="Launch fee" v={`${formatUnits(launchFee, 18)} ETH`} />
+                <Row k="Liquidity after graduation" v="Permanently locked in LiquidityManager (contract-enforced)" />
+              </dl>
+            </div>
+            {preview.isError && (
+              <p className="text-sm text-amber-300">The oracle for {quote?.symbol} is stale or unavailable, so the factory cannot size the curve. Launching will revert until the feed recovers.</p>
+            )}
+          </section>
+        )}
+
+        {step === 3 && quote && (
+          <section className="space-y-4 rounded-md border bg-card p-5">
+            <div className="flex items-center gap-4">
+              <PairAvatar base={form.symbol} quote={quote.symbol} baseLogo={form.logoUrl || null} size={56} />
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight">
+                  {form.symbol} <span className="text-muted-foreground">/</span> {quote.symbol}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {form.name} quoted in {quote.name}
+                  {quote.type === "STOCK_TOKEN" ? " Stock Token" : ""}
+                </p>
+              </div>
+            </div>
+            <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+              <Row k="Token" v={form.symbol} />
+              <Row k="Quote" v={`${quote.symbol} (${quote.address.slice(0, 10)}…)`} />
+              <Row k="Pair" v={`${form.symbol} / ${quote.symbol}`} />
+              <Row k="Launch" v="Bonding curve" />
+              <Row k="Graduation" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent` : "—"} />
+              <Row k="Trading fee" v={tradingFee ? formatBps(tradingFee[0]) : "—"} />
+              <Row k="Launch fee" v={`${formatUnits(launchFee, 18)} ETH`} />
+              <Row k="Creator" v={address ?? "—"} />
+            </dl>
+            <p className="text-xs text-muted-foreground">Quote asset prices and market conditions may change. The graduation target in {quote.symbol} units is fixed at launch time from the oracle price.</p>
+            {!isConnected ? (
+              <WalletButton />
+            ) : (
+              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused)}>
+                <Rocket className="size-4" /> {tx.busy ? "Confirm in wallet…" : "Launch Market"}
+              </Button>
+            )}
+            <TransactionStatus state={tx.state} onDismiss={tx.reset} />
+            {tx.state.stage === "confirmed" && launchedPair && <p className="text-sm text-emerald-300">Market created. Redirecting to the pair page…</p>}
+          </section>
+        )}
+
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || tx.busy}>
+            <ArrowLeft className="size-4" /> Back
+          </Button>
+          {step < STEPS.length - 1 && (
+            <Button onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
+              Continue <ArrowRight className="size-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <aside className="space-y-3">
+        <div className="rounded-md border bg-card p-4">
+          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Preview</p>
+          <div className="mt-2 flex items-center gap-3">
+            <PairAvatar base={form.symbol || "?"} quote={quote?.symbol ?? "?"} baseLogo={form.logoUrl || null} size={40} />
+            <div>
+              <p className="text-lg font-semibold">
+                {form.symbol || "TOKEN"} <span className="text-muted-foreground">/</span> {quote?.symbol ?? "QUOTE"}
+              </p>
+              <p className="text-xs text-muted-foreground">{quote ? `Quote: ${quote.name}` : "Pick a quote asset in step 2"}</p>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-md border bg-card p-4 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">How launching works</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-4">
+            <li>The factory mints the full supply and deploys a bonding curve denominated in your quote asset.</li>
+            <li>Buyers pay the quote asset; the price rises along the curve as supply is sold.</li>
+            <li>When the graduation target is collected, remaining supply and all collected quote migrate to a Uniswap pool with permanently locked liquidity.</li>
+          </ol>
+        </div>
+        {quote?.type === "STOCK_TOKEN" && (
+          <div className="rounded-md border bg-card p-4 text-[11px] text-muted-foreground">
+            {quote.symbol} is a Stock Token issued by a third party that provides economic exposure to the underlying security. PairFi does not issue it. Availability and trading of certain assets may be restricted by jurisdiction.
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+function startingPrice(virtualQuote0: bigint, virtualToken0: bigint) {
+  if (virtualToken0 === 0n) return 0;
+  return Number(virtualQuote0) / Number(virtualToken0);
+}
+
+function validate(f: TokenForm): Partial<Record<keyof TokenForm, string>> {
+  const e: Partial<Record<keyof TokenForm, string>> = {};
+  if (!f.name.trim()) e.name = "Name is required";
+  else if (f.name.trim().length > 48) e.name = "Max 48 characters";
+  else if (/[<>{}]/.test(f.name)) e.name = "Invalid characters";
+  if (!/^[A-Z0-9]{2,12}$/.test(f.symbol)) e.symbol = "2–12 uppercase letters or digits";
+  if (f.description.length > 600) e.description = "Max 600 characters";
+  for (const k of ["website", "x", "telegram", "discord"] as const) {
+    if (f[k] && !/^https?:\/\/[^\s]+$/.test(f[k])) e[k] = "Must be a valid https:// URL";
+  }
+  return e;
+}
+
+function FieldBlock({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label className="text-xs">
+        {label} {hint && <span className="font-normal text-muted-foreground">· {hint}</span>}
+      </Label>
+      {children}
+      {error && <p className="text-[11px] text-rose-300">{error}</p>}
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-white/5 py-1">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="tabular text-right">{v}</dd>
+    </div>
+  );
+}
