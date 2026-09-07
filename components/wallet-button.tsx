@@ -5,6 +5,19 @@ import { Wallet, AlertTriangle, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shortAddress } from "@/lib/format";
 import { activeChain } from "@/lib/chain/config";
+import { devWalletEnabled } from "@/lib/wagmi";
+import { useConnect } from "wagmi";
+
+function DevWalletButton() {
+  const { connectors, connect, isPending } = useConnect();
+  const dev = connectors.find((c) => c.id === "pairfi-dev-wallet");
+  if (!dev) return null;
+  return (
+    <Button size="sm" variant="outline" onClick={() => connect({ connector: dev })} disabled={isPending} title="Local Anvil account #0 — development only">
+      Dev wallet
+    </Button>
+  );
+}
 
 export function WalletButton({ compact = false }: { compact?: boolean }) {
   return (
@@ -15,10 +28,13 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
         if (!ready) return <Button variant="outline" size="sm" disabled className="min-w-28" />;
         if (!connected) {
           return (
-            <Button size="sm" onClick={openConnectModal} className="font-medium">
-              <Wallet className="size-3.5" />
-              Connect Wallet
-            </Button>
+            <span className="flex items-center gap-1.5">
+              {devWalletEnabled && <DevWalletButton />}
+              <Button size="sm" onClick={openConnectModal} className="font-medium">
+                <Wallet className="size-3.5" />
+                Connect Wallet
+              </Button>
+            </span>
           );
         }
         if (chain.unsupported || chain.id !== activeChain.id) {
