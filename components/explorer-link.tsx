@@ -1,0 +1,49 @@
+"use client";
+
+import { ExternalLink, Copy, Check } from "lucide-react";
+import { useState } from "react";
+import { explorerUrl } from "@/lib/chain/config";
+import { shortAddress } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export function ExplorerLink({
+  value,
+  kind = "address",
+  label,
+  className,
+  full = false,
+}: {
+  value: string;
+  kind?: "tx" | "address" | "token";
+  label?: string;
+  className?: string;
+  full?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const url = explorerUrl(kind, value);
+  const text = label ?? (full ? value : shortAddress(value, kind === "tx" ? 6 : 4));
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
+
+  return (
+    <span className={cn("inline-flex items-center gap-1 mono text-xs", className)}>
+      {url ? (
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-foreground/80 hover:text-primary" title="View on Explorer">
+          {text}
+          <ExternalLink className="size-3 opacity-60" />
+        </a>
+      ) : (
+        <span className="text-foreground/80" title={value}>
+          {text}
+        </span>
+      )}
+      <button type="button" onClick={copy} className="text-muted-foreground hover:text-foreground" aria-label="Copy">
+        {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
+      </button>
+    </span>
+  );
+}

@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, Home, LineChart, Rocket, Briefcase, Layers } from "lucide-react";
+import { WalletButton } from "@/components/wallet-button";
+import { GlobalSearch } from "@/components/global-search";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { useConfig } from "@/hooks/use-api";
+import { cn } from "@/lib/utils";
+import { activeChain, isTestnet } from "@/lib/chain/config";
+
+const NAV = [
+  { href: "/", label: "Home" },
+  { href: "/markets", label: "Markets" },
+  { href: "/launch", label: "Launch" },
+  { href: "/pairs", label: "Pairs" },
+  { href: "/narratives", label: "Narratives" },
+  { href: "/analytics", label: "Analytics" },
+  { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/portfolio", label: "Portfolio" },
+  { href: "/docs", label: "Docs" },
+];
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <Link href="/" className={cn("flex items-center gap-2 font-semibold tracking-tight", className)}>
+      <span className="grid size-6 place-items-center rounded-sm bg-primary text-primary-foreground text-xs font-bold">P</span>
+      <span>
+        Pair<span className="text-primary">Fi</span>
+      </span>
+    </Link>
+  );
+}
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const { data: config } = useConfig();
+  const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
+
+  return (
+    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+      {isTestnet && (
+        <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
+          {activeChain.name} · testnet environment · quote assets marked TEST-* are mock tokens with mock oracles, not real assets.
+        </div>
+      )}
+      {paused && (
+        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1 text-center text-[11px] text-rose-200">
+          Protocol emergency controls active: {config?.protocol?.tradingPaused ? "trading paused" : ""}
+          {config?.protocol?.tradingPaused && config?.protocol?.launchesPaused ? " · " : ""}
+          {config?.protocol?.launchesPaused ? "launches paused" : ""}.
+        </div>
+      )}
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4">
+        <Logo />
+        <nav className="hidden items-center gap-1 lg:flex">
+          {NAV.map((n) => {
+            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={cn(
+                  "rounded px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground",
+                  active && "bg-white/5 text-foreground",
+                )}
+              >
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <GlobalSearch className="hidden w-72 md:block xl:w-96" />
+          <WalletButton />
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu">
+                <Menu className="size-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <div className="mt-6 flex flex-col gap-1">
+                <GlobalSearch className="mb-3 md:hidden" />
+                {NAV.map((n) => (
+                  <Link key={n.href} href={n.href} className="rounded px-3 py-2 text-sm hover:bg-muted">
+                    {n.label}
+                  </Link>
+                ))}
+              </div>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+const MOBILE = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/markets", label: "Markets", icon: LineChart },
+  { href: "/launch", label: "Launch", icon: Rocket },
+  { href: "/portfolio", label: "Portfolio", icon: Briefcase },
+  { href: "/pairs", label: "Pairs", icon: Layers },
+];
+
+export function MobileNav() {
+  const pathname = usePathname();
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 backdrop-blur lg:hidden">
+      {MOBILE.map((m) => {
+        const active = m.href === "/" ? pathname === "/" : pathname.startsWith(m.href);
+        return (
+          <Link key={m.href} href={m.href} className={cn("flex flex-col items-center gap-0.5 py-2 text-[10px]", active ? "text-primary" : "text-muted-foreground")}>
+            <m.icon className="size-4" />
+            {m.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

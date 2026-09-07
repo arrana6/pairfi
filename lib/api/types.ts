@@ -1,0 +1,230 @@
+export type MarketStatus = "CREATED" | "ACTIVE_CURVE" | "GRADUATING" | "GRADUATED" | "PAUSED" | "DEPRECATED";
+export type AssetStatus = "PENDING" | "ACTIVE" | "PAUSED" | "DEPRECATED";
+export type OracleStatus = "UNKNOWN" | "HEALTHY" | "STALE" | "DEVIATING" | "HALTED";
+export type AssetType = "CRYPTO" | "STABLECOIN" | "STOCK_TOKEN" | "ETF" | "COMMODITY" | "RWA" | "FAN_TOKEN" | "OTHER";
+export type VerificationLevel = "EXPERIMENTAL" | "COMMUNITY" | "VERIFIED";
+
+export type Market = {
+  pairId: string;
+  symbol: string;
+  base: {
+    address: string;
+    symbol: string;
+    name: string;
+    totalSupply: string;
+    logoUrl: string | null;
+    description: string | null;
+    website: string | null;
+    x: string | null;
+    telegram: string | null;
+    discord: string | null;
+  };
+  quote: {
+    address: string;
+    symbol: string;
+    name: string;
+    type: AssetType;
+    decimals: number;
+    priceUsd: string | null;
+    oracleStatus: OracleStatus;
+    status: AssetStatus;
+    verificationLevel: VerificationLevel;
+  };
+  status: MarketStatus;
+  hidden: boolean;
+  flagged: boolean;
+  flagNote: string | null;
+  creator: string;
+  createdAt: string;
+  graduatedAt: string | null;
+  bondingCurve: string;
+  ammPool: string | null;
+  curve: {
+    totalSupply: string;
+    curveSupply: string;
+    virtualQuote0: string;
+    virtualToken0: string;
+    graduationTarget: string;
+    realQuoteReserve: string;
+    tokensSold: string;
+  };
+  priceQuote: string;
+  priceUsd: string;
+  marketCapUsd: string;
+  liquidityUsd: string;
+  volume24hUsd: string;
+  volumeTotalUsd: string;
+  tradeCount: number;
+  buyCount: number;
+  sellCount: number;
+  holderCount: number;
+  uniqueTraders: number;
+  lastTradeAt: string | null;
+  graduationProgress: number;
+  change24h: number | null;
+  quoteChange24h: number | null;
+  relative24h: number | null;
+  health: number;
+  trendingScore: number;
+  narratives: string[];
+};
+
+export type Asset = {
+  address: string;
+  chainId: number;
+  symbol: string;
+  name: string;
+  type: AssetType;
+  decimals: number;
+  oracle: string | null;
+  status: AssetStatus;
+  verificationLevel: VerificationLevel;
+  addedAt: string;
+  priceUsd: string | null;
+  oracleUpdatedAt: string | null;
+  oracleStatus: OracleStatus;
+  marketCount: number;
+  volumeTotalUsd: string;
+  liquidityTotalUsd: string;
+};
+
+export type Trade = {
+  id: string;
+  pairId: string;
+  txHash: string;
+  logIndex: number;
+  blockNumber: string;
+  timestamp: string;
+  wallet: string;
+  side: "BUY" | "SELL";
+  venue: "CURVE" | "AMM";
+  amountIn: string;
+  amountOut: string;
+  fee: string;
+  priceQuote: string;
+  priceUsd: string;
+  valueUsd: string;
+};
+
+export type Candle = {
+  t: string;
+  o: string;
+  h: string;
+  l: string;
+  c: string;
+  cUsd: string;
+  quoteUsd: string;
+  v: string;
+  mcap: string;
+  liq: string;
+  n: number;
+};
+
+export type RelativePerformance = {
+  period: string;
+  tokenReturn: number | null;
+  quoteReturn: number | null;
+  relativeReturn: number | null;
+  start: { timestamp: string; priceUsd: string; quoteUsd: string } | null;
+  end: { timestamp: string; priceUsd: string; quoteUsd: string } | null;
+  insufficientData: boolean;
+};
+
+export type HealthScore = {
+  score: number;
+  components: { key: string; label: string; score: number; weight: number; detail: string }[];
+};
+
+export type ProtocolState = {
+  creatorFeeBps: number;
+  protocolFeeBps: number;
+  launchFee: string;
+  launchesPaused: boolean;
+  tradingPaused: boolean;
+  assetRegistryPaused: boolean;
+  updatedAt: string;
+} | null;
+
+export type AppConfig = {
+  chain: { id: number; name: string; testnet: boolean; local: boolean; explorer: string | null };
+  addresses: Record<string, string>;
+  testAssets: { symbol: string; token: string; feed: string }[];
+  protocol: ProtocolState;
+  indexer: { lastBlock: string; updatedAt: string } | null;
+};
+
+export type Stats = {
+  totals: { volume24hUsd: number; volumeTotalUsd: number; tvlUsd: number; markets: number; tokens: number; traders: number; quoteAssets: number };
+  protocol: ProtocolState;
+  trending: Market[];
+  newMarkets: Market[];
+  topVolume: Market[];
+  relativeWinners: Market[];
+  popularQuotes: Asset[];
+};
+
+export type Portfolio = {
+  wallet: string;
+  summary: {
+    valueUsd: string;
+    pnl24hUsd: string;
+    pnl24hPct: number | null;
+    unrealizedPnlUsd: string;
+    realizedPnlUsd: string;
+    totalPnlUsd: string;
+    positions: number;
+  };
+  positions: {
+    pairId: string;
+    symbol: string;
+    baseSymbol: string;
+    quoteSymbol: string;
+    status: MarketStatus;
+    quantity: string;
+    priceUsd: string;
+    valueUsd: string;
+    averageEntryUsd: string | null;
+    unrealizedPnlUsd: string | null;
+    realizedPnlUsd: string | null;
+    change24h: number | null;
+    relative24h: number | null;
+  }[];
+  trades: {
+    id: string;
+    pairId: string;
+    symbol: string;
+    side: "BUY" | "SELL";
+    venue: "CURVE" | "AMM";
+    amountIn: string;
+    amountOut: string;
+    valueUsd: string;
+    priceUsd: string;
+    txHash: string;
+    timestamp: string;
+    quoteDecimals: number;
+  }[];
+  created: {
+    pairId: string;
+    symbol: string;
+    status: MarketStatus;
+    volumeTotalUsd: string;
+    liquidityUsd: string;
+    holderCount: number;
+    bondingCurve: string;
+    quoteAsset: string;
+    quoteSymbol: string;
+    quoteDecimals: number;
+    quotePriceUsd: string | null;
+  }[];
+};
+
+export type Narrative = {
+  slug: string;
+  name: string;
+  description: string | null;
+  marketCount: number;
+  volume24hUsd: number;
+  liquidityUsd: number;
+  index24h: number | null;
+  topMarkets: Market[];
+};

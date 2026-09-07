@@ -1,7 +1,7 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 
 export type Dec = Prisma.Decimal;
-export const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+export const D = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 export const ZERO = D(0);
 
 export const BASE_DECIMALS = 18;

@@ -1,0 +1,42 @@
+"use client";
+
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { Wallet, AlertTriangle, ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { shortAddress } from "@/lib/format";
+import { activeChain } from "@/lib/chain/config";
+
+export function WalletButton({ compact = false }: { compact?: boolean }) {
+  return (
+    <ConnectButton.Custom>
+      {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
+        const ready = mounted;
+        const connected = ready && account && chain;
+        if (!ready) return <Button variant="outline" size="sm" disabled className="min-w-28" />;
+        if (!connected) {
+          return (
+            <Button size="sm" onClick={openConnectModal} className="font-medium">
+              <Wallet className="size-3.5" />
+              Connect Wallet
+            </Button>
+          );
+        }
+        if (chain.unsupported || chain.id !== activeChain.id) {
+          return (
+            <Button size="sm" variant="destructive" onClick={openChainModal}>
+              <AlertTriangle className="size-3.5" />
+              {compact ? "Wrong network" : `Switch to ${activeChain.name}`}
+            </Button>
+          );
+        }
+        return (
+          <Button size="sm" variant="outline" onClick={openAccountModal} className="mono tabular">
+            <span className="size-2 rounded-full bg-emerald-400" />
+            {shortAddress(account.address)}
+            <ChevronDown className="size-3 opacity-60" />
+          </Button>
+        );
+      }}
+    </ConnectButton.Custom>
+  );
+}

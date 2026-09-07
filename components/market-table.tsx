@@ -1,0 +1,79 @@
+"use client";
+
+import Link from "next/link";
+import type { Market } from "@/lib/api/types";
+import { PairAvatar } from "@/components/token-avatar";
+import { StatusBadge } from "@/components/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatCount, formatPercent, formatUsd, timeAgo, trendClass } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export function MarketTable({ markets, loading, emptyMessage = "No markets match these filters." }: { markets?: Market[]; loading?: boolean; emptyMessage?: string }) {
+  return (
+    <div className="overflow-x-auto rounded-md border">
+      <table className="w-full min-w-[900px] text-sm">
+        <thead className="bg-white/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
+          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+            <th>Pair</th>
+            <th className="!text-right">Price</th>
+            <th className="!text-right">24h</th>
+            <th className="!text-right">Relative</th>
+            <th className="!text-right">Volume 24h</th>
+            <th className="!text-right">Liquidity</th>
+            <th className="!text-right">Mkt cap</th>
+            <th className="!text-right">Holders</th>
+            <th className="!text-right">Health</th>
+            <th>Status</th>
+            <th className="!text-right">Age</th>
+          </tr>
+        </thead>
+        <tbody>
+          {loading &&
+            Array.from({ length: 6 }).map((_, i) => (
+              <tr key={i} className="border-t">
+                <td colSpan={11} className="px-3 py-2.5">
+                  <Skeleton className="h-6 w-full" />
+                </td>
+              </tr>
+            ))}
+          {!loading && markets?.length === 0 && (
+            <tr className="border-t">
+              <td colSpan={11} className="px-3 py-10 text-center text-muted-foreground">
+                {emptyMessage}
+              </td>
+            </tr>
+          )}
+          {markets?.map((m) => (
+            <tr key={m.pairId} className="border-t hover:bg-white/[0.02]">
+              <td className="px-3 py-2">
+                <Link href={`/pairs/${m.pairId}`} className="flex items-center gap-3">
+                  <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={28} />
+                  <div className="leading-tight">
+                    <p className="font-medium">
+                      {m.base.symbol} <span className="text-muted-foreground">/</span> {m.quote.symbol}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{m.base.name}</p>
+                  </div>
+                </Link>
+              </td>
+              <td className="tabular px-3 text-right">{formatUsd(m.priceUsd)}</td>
+              <td className={cn("tabular px-3 text-right", trendClass(m.change24h))}>{m.change24h === null ? "—" : formatPercent(m.change24h, 1)}</td>
+              <td className={cn("tabular px-3 text-right", trendClass(m.relative24h))}>{m.relative24h === null ? "—" : formatPercent(m.relative24h, 1)}</td>
+              <td className="tabular px-3 text-right">{formatUsd(m.volume24hUsd)}</td>
+              <td className="tabular px-3 text-right">{formatUsd(m.liquidityUsd)}</td>
+              <td className="tabular px-3 text-right">{formatUsd(m.marketCapUsd)}</td>
+              <td className="tabular px-3 text-right">{formatCount(m.holderCount)}</td>
+              <td className="tabular px-3 text-right">
+                <span className={cn(m.health >= 70 ? "text-emerald-300" : m.health >= 40 ? "text-amber-300" : "text-muted-foreground")}>{m.health}</span>
+              </td>
+              <td className="px-3">
+                <StatusBadge status={m.status} />
+              </td>
+              <td className="tabular px-3 text-right text-muted-foreground">{timeAgo(m.createdAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

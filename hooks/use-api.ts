@@ -1,0 +1,115 @@
+"use client";
+
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import type {
+  AppConfig,
+  Asset,
+  Candle,
+  HealthScore,
+  Market,
+  Narrative,
+  Portfolio,
+  RelativePerformance,
+  Stats,
+  Trade,
+} from "@/lib/api/types";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      message = body.error ?? message;
+    } catch {}
+    throw new ApiError(message, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+function useApi<T>(key: unknown[], path: string | null, options?: Partial<UseQueryOptions<T>>) {
+  return useQuery<T>({
+    queryKey: key,
+    queryFn: () => api<T>(path as string),
+    enabled: path !== null,
+    ...options,
+  });
+}
+
+export const useConfig = () => useApi<AppConfig>(["config"], "/api/config", { staleTime: 60_000 });
+export const useStats = () => useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000 });
+
+export function useMarkets(params: Record<string, string | undefined> = {}) {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
+  return useApi<{ markets: Market[]; count: number }>(["markets", qs], `/api/markets?${qs}`, { refetchInterval: 15_000 });
+}
+
+export const useMarket = (pairId: string | undefined) =>
+  useApi<{ market: Market; sinceLaunch: RelativePerformance; correlation: { value: number; samples: number; label: string } | null; health: HealthScore }>(
+    ["market", pairId],
+    pairId ? `/api/markets/${pairId}` : null,
+    { refetchInterval: 10_000 },
+  );
+
+export const useTrades = (pairId: string | undefined, limit = 50) =>
+  useApi<{ trades: Trade[] }>(["trades", pairId, limit], pairId ? `/api/pairs/${pairId}/trades?limit=${limit}` : null, { refetchInterval: 8_000 });
+
+export const useChart = (pairId: string | undefined, bucket: string) =>
+  useApi<{ bucket: string; candles: Candle[] }>(["chart", pairId, bucket], pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null, {
+    refetchInterval: 15_000,
+  });
+
+export const useRelative = (pairId: string | undefined, period: string) =>
+  useApi<{ performance: RelativePerformance; series: { bucket: string; points: { t: string; token: number; quote: number }[] }; periods: RelativePerformance[] }>(
+    ["relative", pairId, period],
+    pairId ? `/api/pairs/${pairId}/relative-performance?period=${period}` : null,
+    { refetchInterval: 20_000 },
+  );
+
+export const useHolders = (pairId: string | undefined) =>
+  useApi<{ totalSupply: string; holders: { wallet: string; balance: string; share: string; label: string | null; isProtocol: boolean }[] }>(
+    ["holders", pairId],
+    pairId ? `/api/pairs/${pairId}/holders` : null,
+    { refetchInterval: 20_000 },
+  );
+
+export const useAssets = (status?: string) =>
+  useApi<{ assets: Asset[] }>(["assets", status], `/api/assets${status ? `?status=${status}` : ""}`, { refetchInterval: 30_000 });
+
+export const useAsset = (address: string | undefined) =>
+  useApi<{ asset: Asset; stats: { markets: number; volume24hUsd: number; liquidityUsd: number; volumeTotalUsd: string }; markets: Market[]; oracleHistory: { timestamp: string; priceUsd: string; status: string }[] }>(
+    ["asset", address],
+    address ? `/api/assets/${address}` : null,
+  );
+
+export const useNarratives = () => useApi<{ narratives: Narrative[] }>(["narratives"], "/api/narratives", { refetchInterval: 30_000 });
+
+export const usePortfolio = (wallet: string | undefined) =>
+  useApi<Portfolio>(["portfolio", wallet?.toLowerCase()], wallet ? `/api/portfolio/${wallet}` : null, { refetchInterval: 10_000 });
+
+export type Leaderboard = {
+  topTraders: { wallet: string; totalPnlUsd: number; realizedPnlUsd: number; unrealizedPnlUsd: number; volumeUsd: number; trades: number; markets: number; roi: number | null }[];
+  highestVolume: Leaderboard["topTraders"];
+  bestRoi: Leaderboard["topTraders"];
+  topCreators: { wallet: string; markets: number; volumeUsd: number; liquidityUsd: number; holders: number }[];
+  topRelative: { wallet: string; pair: string; pairId: string; relative24h: number | null }[];
+  methodology: { roi: string; relative: string };
+};
+export const useLeaderboard = () => useApi<Leaderboard>(["leaderboard"], "/api/leaderboard", { refetchInterval: 30_000 });
+
+export type SearchResult = {
+  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string; volume24hUsd: string }[];
+  assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
+  narratives: { slug: string; name: string }[];
+  creators: { wallet: string; markets: number }[];
+};
+export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });

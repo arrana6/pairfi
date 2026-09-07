@@ -1,0 +1,192 @@
+import { prisma } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { toNumber } from "@/lib/analytics/math";
+import { relativePerformance } from "@/lib/analytics/relative";
+import { marketHealth } from "@/lib/analytics/health";
+
+export type PairWithRelations = Prisma.PairGetPayload<{
+  include: { base: { include: { metadata: true } }; quote: true; narratives: true };
+}>;
+
+export const pairInclude = {
+  base: { include: { metadata: true } },
+  quote: true,
+  narratives: true,
+} satisfies Prisma.PairInclude;
+
+export type MarketSummary = Awaited<ReturnType<typeof summarize>>;
+
+export async function summarize(p: PairWithRelations) {
+  const rel = await relativePerformance(p.pairId, "24h");
+  const tradesLast24h = await prisma.trade.count({
+    where: { pairId: p.pairId, timestamp: { gte: new Date(Date.now() - 86_400_000) } },
+  });
+  const health = marketHealth({
+    liquidityUsd: toNumber(p.liquidityUsd),
+    volume24hUsd: toNumber(p.volume24hUsd),
+    holderCount: p.holderCount,
+    ageSeconds: (Date.now() - p.createdAt.getTime()) / 1000,
+    oracleHealthy: p.quote.oracleStatus === "HEALTHY",
+    tradesLast24h,
+    status: p.status,
+  });
+  const progressByQuote = p.graduationTarget.gt(0) ? toNumber(p.realQuoteReserve.div(p.graduationTarget)) : 0;
+  const progressBySupply = p.curveSupply.gt(0) ? toNumber(p.tokensSold.div(p.curveSupply)) : 0;
+  const graduationProgress = p.status === "GRADUATED" ? 1 : Math.min(1, Math.max(progressByQuote, progressBySupply));
+
+  const change24h = rel.tokenReturn;
+  const trendingScore = trending({
+    volume24h: toNumber(p.volume24hUsd),
+    liquidity: toNumber(p.liquidityUsd),
+    tradesLast24h,
+    uniqueTraders: p.uniqueTraders,
+    relative24h: rel.relativeReturn ?? 0,
+    change24h: change24h ?? 0,
+  });
+
+  return {
+    pairId: p.pairId,
+    symbol: `${p.base.symbol} / ${p.quote.symbol}`,
+    base: {
+      address: p.base.address,
+      symbol: p.base.symbol,
+      name: p.base.name,
+      totalSupply: p.base.totalSupply.toString(),
+      logoUrl: p.base.metadata?.logoUrl ?? null,
+      description: p.base.metadata?.description ?? null,
+      website: p.base.metadata?.website ?? null,
+      x: p.base.metadata?.x ?? null,
+      telegram: p.base.metadata?.telegram ?? null,
+      discord: p.base.metadata?.discord ?? null,
+    },
+    quote: {
+      address: p.quote.address,
+      symbol: p.quote.symbol,
+      name: p.quote.name,
+      type: p.quote.type,
+      decimals: p.quote.decimals,
+      priceUsd: p.quote.priceUsd?.toString() ?? null,
+      oracleStatus: p.quote.oracleStatus,
+      status: p.quote.status,
+      verificationLevel: p.quote.verificationLevel,
+    },
+    status: p.status,
+    hidden: p.hidden,
+    flagged: p.flagged,
+    flagNote: p.flagNote,
+    creator: p.creator,
+    createdAt: p.createdAt.toISOString(),
+    graduatedAt: p.graduatedAt?.toISOString() ?? null,
+    bondingCurve: p.bondingCurve,
+    ammPool: p.ammPool,
+    curve: {
+      totalSupply: p.totalSupply.toString(),
+      curveSupply: p.curveSupply.toString(),
+      virtualQuote0: p.virtualQuote0.toString(),
+      virtualToken0: p.virtualToken0.toString(),
+      graduationTarget: p.graduationTarget.toString(),
+      realQuoteReserve: p.realQuoteReserve.toString(),
+      tokensSold: p.tokensSold.toString(),
+    },
+    priceQuote: p.priceQuote.toString(),
+    priceUsd: p.priceUsd.toString(),
+    marketCapUsd: p.marketCapUsd.toString(),
+    liquidityUsd: p.liquidityUsd.toString(),
+    volume24hUsd: p.volume24hUsd.toString(),
+    volumeTotalUsd: p.volumeTotalUsd.toString(),
+    tradeCount: p.tradeCount,
+    buyCount: p.buyCount,
+    sellCount: p.sellCount,
+    holderCount: p.holderCount,
+    uniqueTraders: p.uniqueTraders,
+    lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
+    graduationProgress,
+    change24h,
+    quoteChange24h: rel.quoteReturn,
+    relative24h: rel.relativeReturn,
+    health: health.score,
+    trendingScore,
+    narratives: p.narratives.map((n) => n.narrativeSlug),
+  };
+}
+
+/**
+ * Trending is a blend of activity, liquidity and relative performance — never price change alone, so tiny
+ * illiquid tokens cannot dominate discovery.
+ */
+function trending(i: {
+  volume24h: number;
+  liquidity: number;
+  tradesLast24h: number;
+  uniqueTraders: number;
+  relative24h: number;
+  change24h: number;
+}) {
+  const log = (v: number) => (v > 0 ? Math.log10(1 + v) : 0);
+  return (
+    log(i.volume24h) * 3 +
+    log(i.liquidity) * 2 +
+    log(i.tradesLast24h) * 2 +
+    log(i.uniqueTraders) * 2 +
+    Math.max(-50, Math.min(50, i.relative24h)) / 25 +
+    Math.max(-50, Math.min(50, i.change24h)) / 50
+  );
+}
+
+export type MarketSort = "trending" | "volume" | "gainers" | "losers" | "new" | "liquidity" | "relative" | "marketcap";
+
+export function sortMarkets(list: MarketSummary[], sort: MarketSort) {
+  const num = (v: string | number | null) => Number(v ?? 0);
+  switch (sort) {
+    case "volume":
+      return list.sort((a, b) => num(b.volume24hUsd) - num(a.volume24hUsd));
+    case "gainers":
+      return list.sort((a, b) => num(b.change24h) - num(a.change24h));
+    case "losers":
+      return list.sort((a, b) => num(a.change24h) - num(b.change24h));
+    case "new":
+      return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    case "liquidity":
+      return list.sort((a, b) => num(b.liquidityUsd) - num(a.liquidityUsd));
+    case "relative":
+      return list.sort((a, b) => num(b.relative24h) - num(a.relative24h));
+    case "marketcap":
+      return list.sort((a, b) => num(b.marketCapUsd) - num(a.marketCapUsd));
+    default:
+      return list.sort((a, b) => b.trendingScore - a.trendingScore);
+  }
+}
+
+export async function listMarkets(opts: {
+  quote?: string;
+  type?: string;
+  status?: string;
+  narrative?: string;
+  creator?: string;
+  q?: string;
+  includeHidden?: boolean;
+  sort?: MarketSort;
+  limit?: number;
+}) {
+  const where: Prisma.PairWhereInput = {};
+  if (!opts.includeHidden) where.hidden = false;
+  if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();
+  if (opts.creator) where.creator = opts.creator.toLowerCase();
+  if (opts.status) where.status = opts.status as Prisma.PairWhereInput["status"];
+  if (opts.type) where.quote = { type: opts.type as never };
+  if (opts.narrative) where.narratives = { some: { narrativeSlug: opts.narrative } };
+  if (opts.q) {
+    const q = opts.q.trim();
+    where.OR = [
+      { base: { symbol: { contains: q, mode: "insensitive" } } },
+      { base: { name: { contains: q, mode: "insensitive" } } },
+      { quote: { symbol: { contains: q, mode: "insensitive" } } },
+      { baseToken: q.toLowerCase() },
+      { pairId: q.toLowerCase() },
+    ];
+  }
+  const pairs = await prisma.pair.findMany({ where, include: pairInclude, take: 500 });
+  const summaries = await Promise.all(pairs.map(summarize));
+  const sorted = sortMarkets(summaries, opts.sort ?? "trending");
+  return opts.limit ? sorted.slice(0, opts.limit) : sorted;
+}
