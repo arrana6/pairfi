@@ -1,36 +1,146 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PairFi
 
-## Getting Started
+**Any asset. Any pair. Any market.**
 
-First, run the development server:
+PairFi is a universal-pairing token launchpad and trading protocol. A creator launches a token, picks a **verified quote asset** from an on-chain registry (BTC, ETH, USDG, Stock Tokens, gold and other RWAs), and the protocol creates a bonding-curve market denominated in that asset. When the market reaches its graduation target the reserves migrate to a Uniswap V2 pool with permanently locked liquidity. Markets are discovered, ranked and analyzed as **pairs**: token return vs. quote return, correlation, narrative indices and quote-asset health.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+The repository contains four systems:
+
+| System | Location | Stack |
+| --- | --- | --- |
+| Smart contracts | `contracts/` | Solidity 0.8.26, Foundry, OpenZeppelin 5 |
+| Public dApp | `app/(public)`, `components/` | Next.js 16, React 19, TypeScript, Tailwind 4, shadcn/ui, wagmi, viem, RainbowKit, TanStack Query, Recharts |
+| Admin control center | `app/admin`, `app/api/admin` | Same stack + Sign-In with Ethereum, role-based access |
+| Backend / indexer | `indexer/`, `app/api`, `prisma/` | Node.js, TypeScript, PostgreSQL, Prisma 7, Redis (optional) |
+
+```
+Blockchain (Robinhood Chain / Anvil)
+    ↓ events
+indexer/            → PostgreSQL (read-optimized mirror; chain always wins)
+    ↓
+app/api/*           → REST JSON at full precision (Decimal/BigInt as strings)
+    ↓
+app/(public), app/admin
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Contracts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+contracts/src/
+  core/        PairFiFactory.sol  PairRegistry.sol  AssetRegistry.sol
+  tokens/      TokenFactory.sol   PairFiToken.sol
+  bonding/     BondingCurve.sol   BondingCurveFactory.sol
+  liquidity/   LiquidityManager.sol            (Uniswap V2 graduation + permanent LP lock)
+  fees/        FeeManager.sol     TreasuryManager.sol
+  oracle/      OracleAdapter.sol               (Chainlink → 1e18 USD, valuation only)
+  security/    ProtocolAccessManager.sol  EmergencyManager.sol  ProtocolControlled.sol
+  interfaces/  IAssetRegistry IPairRegistry IBondingCurve ILiquidityManager IFeeManager …
+  mocks/       MockERC20 MockAggregatorV3 MockUniswapV2   (local / testnet only)
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Key properties enforced on-chain:
 
-## Learn More
+- Only `ACTIVE` registry assets with a healthy oracle can be chosen as a quote; the factory rejects arbitrary addresses.
+- Bonding curve: constant product with virtual reserves, `quoteBuy` / `quoteSell` views, fee, `minOut`, `deadline`, reentrancy guards, SafeERC20, checks-effects-interactions.
+- Graduation happens once: state moves to `GRADUATED` before any external call; LP tokens are held by `LiquidityManager`, which has no withdrawal path.
+- Fees are capped in the contract (`MAX_TRADING_FEE_BPS = 300`, `MAX_LAUNCH_FEE = 0.5 ether`).
+- Roles live in one `ProtocolAccessManager`. Pausing is fast (`EMERGENCY_ROLE`), un-pausing requires the super admin (intended: Safe → TimelockController).
+- There is no `setMarketPrice`, `forceUserSell` or `withdrawUserLiquidity`.
 
-To learn more about Next.js, take a look at the following resources:
+76 Foundry tests cover token creation, asset lifecycle, buy/sell math, fees, slippage, deadlines, pause/unpause, access control, oracle failure, graduation, double-graduation, AMM swap after graduation, reentrancy (malicious quote token), fuzzing of curve math and invariants (solvency, supply cap, single graduation, no value creation).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+cd contracts
+forge build
+forge test -vv
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Quick start (local)
 
-## Deploy on Vercel
+Prerequisites: Node 22+, pnpm 10, Foundry, PostgreSQL 16 (Redis optional).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+pnpm install
+cp .env.example .env          # defaults target local Anvil (chain 31337)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# 1. chain
+anvil --chain-id 31337 --block-time 2
+
+# 2. contracts + TEST-* quote assets (TBTC, TETH, TGOLD, TNVDA, TUSDG) with mock Chainlink feeds
+cd contracts
+PRIVATE_KEY=0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
+OPERATOR=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 \
+DEPLOY_TEST_ASSETS=true \
+forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 --broadcast
+cd ..
+pnpm abi:sync                 # copies ABIs into lib/abis
+
+# 3. database
+createdb pairfi               # or: psql -c "CREATE DATABASE pairfi"
+pnpm db:generate && pnpm db:push
+
+# 4. indexer (separate terminal)
+pnpm indexer
+
+# 5. app
+pnpm dev                      # http://localhost:4173
+```
+
+`next.config.ts` fills the `NEXT_PUBLIC_*_ADDRESS` variables from `contracts/deployments/<chainId>.json` when they are empty, so a fresh local deployment needs no manual address copying. Explicit environment variables always win.
+
+Set `NEXT_PUBLIC_ENABLE_DEV_WALLET=true` (local chain only) to get a "Dev wallet" button that connects Anvil account #0 without a browser extension. The deploy script grants that account every operational role and `ADMIN_BOOTSTRAP_WALLETS` seeds it as portal `SUPER_ADMIN`, so the full demo — launch → buy → sell → graduate → AMM swap → admin fee change → pause — runs end to end.
+
+If `forge script` fails with `ABI decoding failed: buffer overrun`, run `forge clean` and retry (stale build cache).
+
+## Environment
+
+See `.env.example`. Network configuration is entirely environment-driven:
+
+```
+NEXT_PUBLIC_CHAIN_ID=4663          # Robinhood Chain mainnet (testnet 46630, local 31337)
+NEXT_PUBLIC_RPC_URL=
+NEXT_PUBLIC_EXPLORER_URL=
+NEXT_PUBLIC_*_ADDRESS=             # optional overrides for contracts/deployments/<chainId>.json
+DATABASE_URL=                      # PostgreSQL
+REDIS_URL=                         # optional
+INDEXER_RPC_URL=                   # server-side RPC for the indexer (read-only, no keys)
+ADMIN_SESSION_SECRET=              # JWT secret for admin sessions
+ADMIN_BOOTSTRAP_WALLETS=           # comma-separated SUPER_ADMIN wallets for the portal
+```
+
+Deploying to Robinhood Chain testnet: set `UNISWAP_V2_ROUTER` to the Uniswap V2 router on that chain when running the deploy script (the mock AMM is only deployed when it is unset), and set `SUPER_ADMIN` to the Safe/timelock address. The web server never holds treasury, admin or signer keys; the indexer is read-only.
+
+## Application map
+
+Public: `/` home · `/markets` table · `/pairs` discovery by quote asset · `/pairs/[pairId]` chart, trade panel (curve or Uniswap), trades, holders, liquidity, analytics, relative performance, health score · `/launch` 4-step wizard · `/assets/[address]` quote asset page · `/narratives` · `/analytics` · `/leaderboard` · `/portfolio` · `/docs`.
+
+Admin (`/admin`, not linked from public navigation): SIWE login → Overview, Markets (pause / unpause / deprecate on-chain; hide / flag off-chain), Assets (validate → add → approve → pause → oracle), Fees (validated edit → decoded transaction → execute or multisig proposal → indexed history), Liquidity, Treasury (live balances, withdrawals via multisig proposal, sweep protocol fees), Risk (alerts + market risk matrix), Oracles, Contracts, Users & permission matrix, Governance (proposal tracking), Audit Logs, Emergency (pause launches / trading / registry / global), Settings.
+
+Every privileged action goes through one dialog that shows the decoded call, the on-chain role required and whether the connected wallet holds it, then either executes with the wallet or stores the calldata as a multisig proposal. Every action is written to the audit log with the transaction hash.
+
+## API
+
+`GET /api/markets` · `/api/markets/:pairId` · `/api/pairs/:id/trades` · `/api/pairs/:id/chart?bucket=1h` · `/api/pairs/:id/relative-performance?period=24h` · `/api/pairs/:id/holders` · `/api/assets` · `/api/assets/:address` · `/api/narratives` · `/api/leaderboard` · `/api/portfolio/:wallet` · `/api/search?q=` · `/api/stats` · `/api/config` · `POST /api/launch/metadata`
+
+Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `markets` · `assets` · `fees` · `risk` · `audit` · `proposals` · `treasury` · `oracles` · `users`.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `pnpm dev` / `pnpm build` / `pnpm start` | Next.js app on port 4173 |
+| `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
+| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma |
+| `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
+| `pnpm contracts:test` | `forge test` |
+| `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |
+
+## Status and roadmap
+
+This is the MVP slice (spec §78): wallet, home, markets, launch, pair page, buy/sell, graduation, Uniswap swap, portfolio, analytics, relative performance, admin dashboard/markets/assets/fees/emergency/audit, plus the V2 items that were cheap to include (narratives, creator revenue, leaderboards, risk alerts, oracle monitoring, treasury dashboard, LP dashboard).
+
+Not yet done, deliberately: external security review, Slither pass, testnet deployment against real Robinhood Stock Token contracts and Chainlink feeds, Safe/TimelockController deployment (roles are designed for it; the deploy script accepts `SUPER_ADMIN`), Robinhood read-only Stock Token metadata sync, permissionless quote registration, pair factory for existing tokens. Do not deploy to mainnet with meaningful funds before those are complete.
+
+## Disclosures
+
+Stock Tokens are issued by third parties and provide economic exposure to underlying securities; PairFi composes with their canonical contracts and never issues or mints them. Availability and trading of certain assets may be restricted by jurisdiction. Oracle prices are used for valuation only. Nothing here is financial advice.
