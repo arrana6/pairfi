@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {Script, console2} from "forge-std/Script.sol";
+import {ProtocolAccessManager} from "../src/security/ProtocolAccessManager.sol";
+import {EmergencyManager} from "../src/security/EmergencyManager.sol";
+import {AssetRegistry} from "../src/core/AssetRegistry.sol";
+import {PairRegistry} from "../src/core/PairRegistry.sol";
+import {PairFiFactory} from "../src/core/PairFiFactory.sol";
+import {TokenFactory} from "../src/tokens/TokenFactory.sol";
+import {BondingCurveFactory} from "../src/bonding/BondingCurveFactory.sol";
+import {LiquidityManager} from "../src/liquidity/LiquidityManager.sol";
+import {FeeManager} from "../src/fees/FeeManager.sol";
+import {TreasuryManager} from "../src/fees/TreasuryManager.sol";
+import {OracleAdapter} from "../src/oracle/OracleAdapter.sol";
+import {IAssetRegistry} from "../src/interfaces/IAssetRegistry.sol";
+import {IUniswapV2Router02} from "../src/interfaces/IUniswapV2.sol";
+import {MockERC20} from "../src/mocks/MockERC20.sol";
+import {MockAggregatorV3} from "../src/mocks/MockAggregatorV3.sol";
+import {MockUniswapV2Factory, MockUniswapV2Router} from "../src/mocks/MockUniswapV2.sol";
+
+/// @notice Deploys the full PairFi protocol.
+///
+/// Environment:
+///   PRIVATE_KEY            deployer key (also the initial super admin unless SUPER_ADMIN is set)
+///   SUPER_ADMIN            address that receives DEFAULT_ADMIN_ROLE (Safe / TimelockController in production)
+///   OPERATOR               optional address granted every operational role (local/testnet convenience)
+///   UNISWAP_V2_ROUTER      real Uniswap V2 router address; when unset a local mock AMM is deployed
+///   DEPLOY_TEST_ASSETS     "true" to deploy TEST-BTC / TEST-ETH / TEST-GOLD / TEST-NVDA / TEST-USDG mocks
+///   GRADUATION_TARGET_USD  graduation target in whole USD (default 100000)
+///
+/// Writes deployments/<chainId>.json which the frontend, indexer and admin portal read.
+contract Deploy is Script {
+    struct Addresses {
+        address accessManager;
+        address emergencyManager;
+        address assetRegistry;
+        address pairRegistry;
+        address feeManager;
+        address treasury;
+        address oracleAdapter;
+        address tokenFactory;
+        address curveFactory;
+        address liquidityManager;
+        address factory;
+        address uniswapRouter;
+        address uniswapFactory;
+    }
+
+    struct Env {
+        uint256 pk;
+        address deployer;
+        address superAdmin;
+        address operator;
+        address router;
+        bool testAssets;
+        uint256 graduationUsd;
+    }
+
+    function run() external {
+        Env memory env = _readEnv();
+
+        vm.startBroadcast(env.pk);
+        Addresses memory a = _deployCore(env);
+        _grantOperatorRoles(a, env.operator);
+        string memory assetsJson = env.testAssets ? _deployTestAssets(a, env.deployer) : "[]";
+        _handOverAdmin(a, env);
+        vm.stopBroadcast();
+
+        _writeDeployment(a, env, assetsJson);
+    }
+
+    function _readEnv() internal view returns (Env memory env) {
+        env.pk = vm.envUint("PRIVATE_KEY");
+        env.deployer = vm.addr(env.pk);
+        env.superAdmin = vm.envOr("SUPER_ADMIN", env.deployer);
+        env.operator = vm.envOr("OPERATOR", address(0));
+        env.router = vm.envOr("UNISWAP_V2_ROUTER", address(0));
+        env.testAssets = vm.envOr("DEPLOY_TEST_ASSETS", false);
+        env.graduationUsd = vm.envOr("GRADUATION_TARGET_USD", uint256(100_000)) * 1e18;
+    }
+
+    function _deployCore(Env memory env) internal returns (Addresses memory a) {
+        // deployer holds admin during wiring, then hands over to superAdmin
+        a.accessManager = address(new ProtocolAccessManager(env.deployer));
+        a.emergencyManager = address(new EmergencyManager(a.accessManager));
+        a.assetRegistry = address(new AssetRegistry(a.accessManager, a.emergencyManager));
+        a.pairRegistry = address(new PairRegistry(a.accessManager));
+        a.feeManager = address(new FeeManager(a.accessManager, 50, 50, 0));
+        a.treasury = address(new TreasuryManager(a.accessManager));
+        a.oracleAdapter = address(new OracleAdapter(a.accessManager, a.assetRegistry, 1 days));
+        a.tokenFactory = address(new TokenFactory(a.accessManager));
+        a.curveFactory = address(new BondingCurveFactory(a.accessManager));
+
+        if (env.router == address(0)) {
+            MockUniswapV2Factory uniFactory = new MockUniswapV2Factory();
+            a.uniswapRouter = address(new MockUniswapV2Router(address(uniFactory)));
+            a.uniswapFactory = address(uniFactory);
+            console2.log("Deployed LOCAL mock AMM (not for production)");
+        } else {
+            a.uniswapRouter = env.router;
+            a.uniswapFactory = IUniswapV2Router02(env.router).factory();
+        }
+
+        a.liquidityManager =
+            address(new LiquidityManager(a.accessManager, a.pairRegistry, a.uniswapRouter, a.treasury));
+
+        a.factory = address(
+            new PairFiFactory(
+                PairFiFactory.Deps({
+                    accessManager: a.accessManager,
+                    assetRegistry: a.assetRegistry,
+                    pairRegistry: a.pairRegistry,
+                    feeManager: a.feeManager,
+                    emergencyManager: a.emergencyManager,
+                    oracleAdapter: a.oracleAdapter,
+                    tokenFactory: a.tokenFactory,
+                    curveFactory: a.curveFactory,
+                    liquidityManager: a.liquidityManager,
+                    treasury: a.treasury
+                }),
+                PairFiFactory.LaunchConfig({
+                    totalSupply: 1_000_000_000 ether,
+                    graduationTargetUsd: env.graduationUsd,
+                    virtualQuoteBps: 2_500
+                })
+            )
+        );
+
+        PairRegistry(a.pairRegistry).setFactory(a.factory);
+        TokenFactory(a.tokenFactory).setLaunchFactory(a.factory);
+        BondingCurveFactory(a.curveFactory).setLaunchFactory(a.factory);
+    }
+
+    function _grantOperatorRoles(Addresses memory a, address operator) internal {
+        if (operator == address(0)) return;
+        ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
+        access.grantRole(access.ASSET_MANAGER_ROLE(), operator);
+        access.grantRole(access.RISK_MANAGER_ROLE(), operator);
+        access.grantRole(access.FEE_MANAGER_ROLE(), operator);
+        access.grantRole(access.TREASURY_MANAGER_ROLE(), operator);
+        access.grantRole(access.EMERGENCY_ROLE(), operator);
+        access.grantRole(access.OPERATIONS_ROLE(), operator);
+    }
+
+    function _handOverAdmin(Addresses memory a, Env memory env) internal {
+        if (env.superAdmin == env.deployer) return;
+        ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
+        access.grantRole(access.DEFAULT_ADMIN_ROLE(), env.superAdmin);
+        access.renounceRole(access.DEFAULT_ADMIN_ROLE(), env.deployer);
+    }
+
+    function _writeDeployment(Addresses memory a, Env memory env, string memory assetsJson) internal {
+        string memory json = "deployment";
+        vm.serializeUint(json, "chainId", block.chainid);
+        vm.serializeAddress(json, "accessManager", a.accessManager);
+        vm.serializeAddress(json, "emergencyManager", a.emergencyManager);
+        vm.serializeAddress(json, "assetRegistry", a.assetRegistry);
+        vm.serializeAddress(json, "pairRegistry", a.pairRegistry);
+        vm.serializeAddress(json, "feeManager", a.feeManager);
+        vm.serializeAddress(json, "treasury", a.treasury);
+        vm.serializeAddress(json, "oracleAdapter", a.oracleAdapter);
+        vm.serializeAddress(json, "tokenFactory", a.tokenFactory);
+        vm.serializeAddress(json, "curveFactory", a.curveFactory);
+        vm.serializeAddress(json, "liquidityManager", a.liquidityManager);
+        vm.serializeAddress(json, "factory", a.factory);
+        vm.serializeAddress(json, "uniswapRouter", a.uniswapRouter);
+        vm.serializeAddress(json, "uniswapFactory", a.uniswapFactory);
+        vm.serializeAddress(json, "superAdmin", env.superAdmin);
+        string memory out = vm.serializeUint(json, "deployedAt", block.timestamp);
+
+        string memory chain = vm.toString(block.chainid);
+        vm.writeJson(out, string.concat("deployments/", chain, ".json"));
+        vm.writeFile(string.concat("deployments/", chain, ".test-assets.json"), assetsJson);
+        console2.log("Deployment written to deployments/%s.json", chain);
+    }
+
+    function _deployTestAssets(Addresses memory a, address deployer) internal returns (string memory arr) {
+        ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
+        AssetRegistry assetRegistry = AssetRegistry(a.assetRegistry);
+
+        // temporary roles so the deployer can register and approve; revoked at the end
+        access.grantRole(access.ASSET_MANAGER_ROLE(), deployer);
+        access.grantRole(access.RISK_MANAGER_ROLE(), deployer);
+
+        string[5] memory symbols = ["TBTC", "TETH", "TGOLD", "TNVDA", "TUSDG"];
+        string[5] memory names = ["Test Bitcoin", "Test Ether", "Test Gold", "Test NVDA Stock Token", "Test USDG"];
+        uint8[5] memory decimals = [8, 18, 18, 18, 6];
+        int256[5] memory prices = [int256(65_000e8), int256(3_200e8), int256(2_400e8), int256(180e8), int256(1e8)];
+        IAssetRegistry.AssetType[5] memory types = [
+            IAssetRegistry.AssetType.CRYPTO,
+            IAssetRegistry.AssetType.CRYPTO,
+            IAssetRegistry.AssetType.COMMODITY,
+            IAssetRegistry.AssetType.STOCK_TOKEN,
+            IAssetRegistry.AssetType.STABLECOIN
+        ];
+
+        arr = "[";
+        for (uint256 i = 0; i < symbols.length; i++) {
+            arr = string.concat(
+                arr,
+                i == 0 ? "" : ",",
+                _deployOneTestAsset(assetRegistry, deployer, symbols[i], names[i], decimals[i], prices[i], types[i])
+            );
+        }
+        arr = string.concat(arr, "]");
+
+        access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
+        access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
+    }
+
+    function _deployOneTestAsset(
+        AssetRegistry assetRegistry,
+        address deployer,
+        string memory symbol,
+        string memory name,
+        uint8 decimals,
+        int256 price,
+        IAssetRegistry.AssetType assetType
+    ) internal returns (string memory) {
+        MockERC20 token = new MockERC20(name, symbol, decimals);
+        MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat(symbol, " / USD"), price);
+        assetRegistry.addAsset(
+            address(token), assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL
+        );
+        assetRegistry.approveAsset(address(token));
+        token.mint(deployer, 1_000_000 * (10 ** decimals));
+        return string.concat(
+            '{"symbol":"', symbol, '","token":"', vm.toString(address(token)), '","feed":"', vm.toString(address(feed)), '"}'
+        );
+    }
+}

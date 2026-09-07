@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {AggregatorV3Interface} from "../interfaces/IUniswapV2.sol";
+
+/// @notice TESTNET / LOCAL ONLY. Chainlink-compatible price feed with a settable answer and timestamp.
+contract MockAggregatorV3 is AggregatorV3Interface {
+    uint8 public immutable override decimals;
+    string public override description;
+    int256 private _answer;
+    uint256 private _updatedAt;
+    uint80 private _roundId;
+
+    constructor(uint8 decimals_, string memory description_, int256 initialAnswer) {
+        decimals = decimals_;
+        description = description_;
+        _answer = initialAnswer;
+        _updatedAt = block.timestamp;
+        _roundId = 1;
+    }
+
+    function setAnswer(int256 answer) external {
+        _answer = answer;
+        _updatedAt = block.timestamp;
+        _roundId++;
+    }
+
+    function setUpdatedAt(uint256 ts) external {
+        _updatedAt = ts;
+    }
+
+    function latestRoundData()
+        external
+        view
+        returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)
+    {
+        return (_roundId, _answer, _updatedAt, _updatedAt, _roundId);
+    }
+}
