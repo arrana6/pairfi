@@ -18,7 +18,7 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
   return (
     <Link href={href} className={cn("flex items-center gap-2.5 font-semibold tracking-tight", className)}>
       <BrandMark size={40} />
-      <span>
+      <span className="text-[1.75rem] leading-none">
         Pair<span className="text-primary">Fi</span>
       </span>
     </Link>
