@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { formatBps, formatCount, formatPercent, formatTokenAmount, formatUsd, shortAddress, timeAgo, trendClass } from "@/lib/format";
+import { formatBps, formatCount, formatPercent, formatTokenAmount, formatUsd, shortAddress, timeAgo, toBigInt, trendClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
@@ -329,7 +329,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
             <Row k="Venue" v="Bonding curve (constant product, virtual reserves)" />
             <Row k="Quote reserve" v={`${formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 4)} ${m.quote.symbol}`} />
             <Row k="Tokens sold" v={`${formatTokenAmount(m.curve.tokensSold, 18, 0)} / ${formatTokenAmount(m.curve.curveSupply, 18, 0)}`} />
-            <Row k="Reserved for AMM" v={`${formatTokenAmount((BigInt(m.curve.totalSupply) - BigInt(m.curve.curveSupply)).toString(), 18, 0)} ${m.base.symbol}`} />
+            <Row k="Reserved for AMM" v={`${formatTokenAmount((toBigInt(m.curve.totalSupply) - toBigInt(m.curve.curveSupply)).toString(), 18, 0)} ${m.base.symbol}`} />
             <Row k="Graduation target" v={`${formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 2)} ${m.quote.symbol}`} />
           </dl>
         )}

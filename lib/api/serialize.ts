@@ -5,7 +5,8 @@ import { Prisma } from "@/lib/generated/prisma/client";
 export function toJsonSafe<T>(value: T): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === "bigint") return value.toString();
-  if (value instanceof Prisma.Decimal) return value.toString();
+  // toString() can emit scientific notation (1e+27). toFixed() is always a plain decimal string.
+  if (value instanceof Prisma.Decimal) return value.toFixed();
   if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(toJsonSafe);
   if (typeof value === "object") {

@@ -9,9 +9,44 @@ export function shortAddress(address: string, chars = 4): string {
   return `${address.slice(0, chars + 2)}...${address.slice(-chars)}`;
 }
 
+/**
+ * Parse indexer/API numeric strings into bigint. Prisma Decimal.toString() may emit scientific
+ * notation (e.g. 6.93e+25) or a decimal point, both of which native BigInt() rejects.
+ */
+export function toBigInt(raw: bigint | string | number | null | undefined): bigint {
+  if (raw === null || raw === undefined) return 0n;
+  if (typeof raw === "bigint") return raw;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) return 0n;
+    return BigInt(Math.trunc(raw));
+  }
+  const s = raw.trim();
+  if (!s || s === "NaN" || s === "Infinity" || s === "-Infinity") return 0n;
+  try {
+    if (/[eE]/.test(s)) return scientificToBigInt(s);
+    if (s.includes(".")) return BigInt(s.split(".")[0] || "0");
+    return BigInt(s);
+  } catch {
+    return 0n;
+  }
+}
+
+function scientificToBigInt(s: string): bigint {
+  const m = s.match(/^([+-]?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/);
+  if (!m) {
+    const n = Number(s);
+    return Number.isFinite(n) ? BigInt(Math.trunc(n)) : 0n;
+  }
+  const sign = m[1] === "-" ? -1n : 1n;
+  const digits = m[2] + (m[3] ?? "");
+  const fracLen = (m[3] ?? "").length;
+  const shift = Number(m[4]) - fracLen;
+  const magnitude = shift >= 0 ? BigInt(digits) * 10n ** BigInt(shift) : BigInt(digits) / 10n ** BigInt(-shift);
+  return sign * magnitude;
+}
+
 export function formatTokenAmount(raw: bigint | string | number, decimals: number, maxFraction = 4): string {
-  const value = typeof raw === "bigint" ? raw : BigInt(typeof raw === "number" ? Math.trunc(raw) : raw || "0");
-  const str = formatUnits(value, decimals);
+  const str = formatUnits(toBigInt(raw), decimals);
   return formatDecimalString(str, maxFraction);
 }
 
