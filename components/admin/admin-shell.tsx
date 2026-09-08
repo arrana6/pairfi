@@ -63,7 +63,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="grid min-h-screen place-items-center bg-grid p-4">
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
-            <BrandMark size={28} />
+            <BrandMark size={36} />
             <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -136,7 +136,7 @@ function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: stri
   return (
     <>
       <div className="flex h-12 items-center gap-2 border-b px-4">
-        <BrandMark size={24} />
+        <BrandMark size={32} />
         <span className="text-sm font-semibold tracking-wide">
           PAIRFI <span className="text-muted-foreground">ADMIN</span>
         </span>
