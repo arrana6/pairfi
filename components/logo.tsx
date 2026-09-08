@@ -17,7 +17,7 @@ export function BrandMark({ size = 28, className }: { size?: number; className?:
 export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
     <Link href={href} className={cn("flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <BrandMark size={28} />
+      <BrandMark size={32} />
       <span>
         Pair<span className="text-primary">Fi</span>
       </span>
