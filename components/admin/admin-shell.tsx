@@ -19,12 +19,12 @@ import {
   Siren,
   Settings,
   LogOut,
-  ShieldCheck,
   Menu,
 } from "lucide-react";
 import { useAdminSession } from "@/hooks/use-admin";
 import { useConfig } from "@/hooks/use-api";
 import { WalletButton } from "@/components/wallet-button";
+import { BrandMark } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Pill } from "@/components/status-badge";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
@@ -63,7 +63,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="grid min-h-screen place-items-center bg-grid p-4">
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-5 text-primary" />
+            <BrandMark size={28} />
             <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -136,7 +136,7 @@ function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: stri
   return (
     <>
       <div className="flex h-12 items-center gap-2 border-b px-4">
-        <span className="grid size-6 place-items-center rounded-sm bg-primary text-primary-foreground text-xs font-bold">P</span>
+        <BrandMark size={24} />
         <span className="text-sm font-semibold tracking-wide">
           PAIRFI <span className="text-muted-foreground">ADMIN</span>
         </span>

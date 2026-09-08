@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   title: { default: "PairFi — Any asset. Any pair. Any market.", template: "%s · PairFi" },
   description:
     "Launch tokens against verified crypto, Stock Tokens, RWAs and other supported assets. Discover markets based on the relationship between two assets.",
+  icons: {
+    icon: [{ url: "/pairfi-mark.png", type: "image/png" }],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = { themeColor: "#0f1014", width: "device-width", initialScale: 1 };

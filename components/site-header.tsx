@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu, Home, LineChart, Rocket, Briefcase, Layers } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
 import { GlobalSearch } from "@/components/global-search";
+import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { useConfig } from "@/hooks/use-api";
@@ -23,16 +24,7 @@ const NAV = [
   { href: "/docs", label: "Docs" },
 ];
 
-export function Logo({ className }: { className?: string }) {
-  return (
-    <Link href="/" className={cn("flex items-center gap-2 font-semibold tracking-tight", className)}>
-      <span className="grid size-6 place-items-center rounded-sm bg-primary text-primary-foreground text-xs font-bold">P</span>
-      <span>
-        Pair<span className="text-primary">Fi</span>
-      </span>
-    </Link>
-  );
-}
+export { Logo } from "@/components/logo";
 
 export function SiteHeader() {
   const pathname = usePathname();
