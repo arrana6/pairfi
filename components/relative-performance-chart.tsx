@@ -57,14 +57,14 @@ export function RelativePerformanceChart({ pairId, baseSymbol, quoteSymbol, clas
                   labelFormatter={(v) => new Date(Number(v)).toLocaleString()}
                   formatter={(v, name) => [Number(Array.isArray(v) ? v[0] : v ?? 0).toFixed(2), String(name) === "token" ? baseSymbol : quoteSymbol]}
                 />
-                <Line type="monotone" dataKey="token" stroke="oklch(0.82 0.145 215)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                <Line type="monotone" dataKey="token" stroke="oklch(0.68 0.10 232)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 <Line type="monotone" dataKey="quote" stroke="oklch(0.8 0.14 80)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
         <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
-          <Box label={baseSymbol} value={perf?.tokenReturn} color="oklch(0.82 0.145 215)" />
+          <Box label={baseSymbol} value={perf?.tokenReturn} color="oklch(0.68 0.10 232)" />
           <Box label={quoteSymbol} value={perf?.quoteReturn} color="oklch(0.8 0.14 80)" />
           <Box label={`${baseSymbol} relative`} value={perf?.relativeReturn} highlight />
         </div>

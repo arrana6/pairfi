@@ -82,7 +82,7 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
               <XAxis dataKey="t" tickFormatter={(v) => tickLabel(v, bucket)} stroke="rgba(255,255,255,0.3)" fontSize={10} minTickGap={40} />
               <YAxis orientation="right" tickFormatter={(v) => formatUsd(v)} stroke="rgba(255,255,255,0.3)" fontSize={10} width={70} />
               <Tooltip content={<ChartTooltip fmt={formatUsd} label="Volume" />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-              <Bar dataKey="volume" fill="oklch(0.82 0.145 215)" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="volume" fill="oklch(0.68 0.10 232)" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : (

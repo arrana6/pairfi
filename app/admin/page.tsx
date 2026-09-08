@@ -53,7 +53,7 @@ export default function AdminOverview() {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
         <div className="space-y-4">
-          <Chart title="Volume (hourly, 7d)" data={data?.series ?? []} dataKey="volume" color="oklch(0.82 0.145 215)" />
+          <Chart title="Volume (hourly, 7d)" data={data?.series ?? []} dataKey="volume" color="oklch(0.68 0.10 232)" />
           <Chart title="TVL (hourly, 7d)" data={data?.series ?? []} dataKey="tvl" color="oklch(0.75 0.16 160)" />
         </div>
         <div className="space-y-4">

@@ -9,7 +9,7 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
       alt=""
       width={size}
       height={size}
-      className={cn("shrink-0 object-contain drop-shadow-[0_0_10px_oklch(0.82_0.14_215_/_0.4)]", className)}
+      className={cn("shrink-0 object-contain drop-shadow-[0_0_10px_oklch(0.58_0.10_232_/_0.35)]", className)}
     />
   );
 }
