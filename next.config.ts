@@ -35,6 +35,10 @@ function addressesFromDeployment(): Record<string, string> {
 
 const nextConfig: NextConfig = {
   env: addressesFromDeployment(),
+  // Preview, Cursor desktop, and most cloud browsers hit 127.0.0.1, while `next dev`
+  // treats localhost as the only allowed origin. Without this, /_next chunks 403 and
+  // the client never hydrates (empty wallet button, no /api fetches, skeleton home).
+  allowedDevOrigins: ["127.0.0.1", "localhost", "172.30.0.2"],
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],

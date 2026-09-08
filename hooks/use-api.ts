@@ -46,7 +46,8 @@ function useApi<T>(key: unknown[], path: string | null, options?: Partial<UseQue
 }
 
 export const useConfig = () => useApi<AppConfig>(["config"], "/api/config", { staleTime: 60_000 });
-export const useStats = () => useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000 });
+export const useStats = (initial?: Stats) =>
+  useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000, initialData: initial, placeholderData: initial });
 
 export function useMarkets(params: Record<string, string | undefined> = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();

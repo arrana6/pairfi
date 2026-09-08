@@ -11,9 +11,14 @@ import { useConnect } from "wagmi";
 function DevWalletButton() {
   const { connectors, connect, isPending } = useConnect();
   const dev = connectors.find((c) => c.id === "pairfi-dev-wallet");
-  if (!dev) return null;
   return (
-    <Button size="sm" variant="outline" onClick={() => connect({ connector: dev })} disabled={isPending} title="Local Anvil account #0 — development only">
+    <Button
+      size="sm"
+      variant="outline"
+      onClick={() => dev && connect({ connector: dev })}
+      disabled={isPending || !dev}
+      title="Local Anvil account #0 — development only"
+    >
       Dev wallet
     </Button>
   );
@@ -25,12 +30,15 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
         const ready = mounted;
         const connected = ready && account && chain;
-        if (!ready) return <Button variant="outline" size="sm" disabled className="min-w-28" />;
-        if (!connected) {
+        if (!ready || !connected) {
           return (
             <span className="flex items-center gap-1.5">
-              {devWalletEnabled && <DevWalletButton />}
-              <Button size="sm" onClick={openConnectModal} className="font-medium">
+              {devWalletEnabled && (ready ? <DevWalletButton /> : (
+                <Button size="sm" variant="outline" disabled>
+                  Dev wallet
+                </Button>
+              ))}
+              <Button size="sm" onClick={ready ? openConnectModal : undefined} disabled={!ready} className="font-medium">
                 <Wallet className="size-3.5" />
                 Connect Wallet
               </Button>
