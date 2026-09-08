@@ -41,7 +41,16 @@ export function ExplorerLink({
           {text}
         </span>
       )}
-      <button type="button" onClick={copy} className="text-muted-foreground hover:text-foreground" aria-label="Copy">
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void copy();
+        }}
+        className="text-muted-foreground hover:text-foreground"
+        aria-label="Copy"
+      >
         {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
       </button>
     </span>

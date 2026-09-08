@@ -66,15 +66,25 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
             const selected = value?.address === a.address;
             const disabled = a.status !== "ACTIVE" || a.oracleStatus !== "HEALTHY";
             return (
-              <button
+              <div
                 key={a.address}
-                type="button"
-                disabled={disabled}
-                onClick={() => onChange(a)}
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-disabled={disabled}
+                onClick={() => {
+                  if (!disabled) onChange(a);
+                }}
+                onKeyDown={(e) => {
+                  if (disabled) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onChange(a);
+                  }
+                }}
                 className={cn(
                   "flex flex-col gap-2 rounded-md border bg-card p-3 text-left transition-colors",
                   selected ? "border-primary ring-1 ring-primary/40" : "hover:border-white/20",
-                  disabled && "cursor-not-allowed opacity-60",
+                  disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
                 )}
               >
                 <div className="flex items-center gap-3">
@@ -104,7 +114,7 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
                   </dd>
                 </dl>
                 {disabled && <p className="text-[11px] text-amber-300">{a.status !== "ACTIVE" ? "Paused in registry — cannot be selected for new markets." : "Oracle not healthy — launches are blocked on-chain until the feed recovers."}</p>}
-              </button>
+              </div>
             );
           })}
         </div>
