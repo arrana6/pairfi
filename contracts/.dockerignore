@@ -1,0 +1,8 @@
+out
+cache
+broadcast
+lib/openzeppelin-contracts/test
+lib/openzeppelin-contracts/docs
+lib/openzeppelin-contracts/audits
+lib/openzeppelin-contracts/certora
+lib/openzeppelin-contracts/.github

@@ -33,8 +33,15 @@ function addressesFromDeployment(): Record<string, string> {
   return out;
 }
 
+const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
+
 const nextConfig: NextConfig = {
   env: addressesFromDeployment(),
+  // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
+  experimental: {
+    turbopackFileSystemCacheForDev: !inDocker,
+    turbopackFileSystemCacheForBuild: !inDocker,
+  },
   // Preview, Cursor desktop, and most cloud browsers hit 127.0.0.1, while `next dev`
   // treats localhost as the only allowed origin. Without this, /_next chunks 403 and
   // the client never hydrates (empty wallet button, no /api fetches, skeleton home).

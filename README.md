@@ -57,6 +57,18 @@ forge test -vv
 
 ## Quick start (local)
 
+The supported local setup is Docker Compose (Postgres, Redis, Anvil, contract deploy, indexer, and the Next.js app). The only host dependency is Docker (Desktop, or Colima: `brew install colima docker docker-compose docker-buildx && colima start`).
+
+```bash
+docker compose up --build
+```
+
+Then open [http://127.0.0.1:4173](http://127.0.0.1:4173). Anvil RPC is on [http://127.0.0.1:8545](http://127.0.0.1:8545). The compose file enables the Anvil **Dev wallet** button for chain 31337.
+
+Stop with `docker compose down`. Reset chain + database volumes with `docker compose down -v`.
+
+### Without Docker
+
 Prerequisites: Node 22+, pnpm 10, Foundry, PostgreSQL 16 (Redis optional).
 
 ```bash
