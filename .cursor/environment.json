@@ -1,0 +1,13 @@
+{
+  "start": "true",
+  "ports": [
+    { "name": "web", "port": 4173 }
+  ],
+  "terminals": [
+    {
+      "name": "next-dev",
+      "command": "pnpm dev",
+      "description": "PairFi Next.js via preview proxy on 0.0.0.0:4173"
+    }
+  ]
+}

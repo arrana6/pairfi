@@ -38,7 +38,21 @@ const nextConfig: NextConfig = {
   // Preview, Cursor desktop, and most cloud browsers hit 127.0.0.1, while `next dev`
   // treats localhost as the only allowed origin. Without this, /_next chunks 403 and
   // the client never hydrates (empty wallet button, no /api fetches, skeleton home).
-  allowedDevOrigins: ["127.0.0.1", "localhost", "172.30.0.2"],
+  // Cloud Agent preview iframes send Origin/Referer from cursor.com (and
+  // 127.0.0.1). Next 16 blocks /_next otherwise (403), so the UI never hydrates.
+  allowedDevOrigins: [
+    "127.0.0.1",
+    "localhost",
+    "0.0.0.0",
+    "172.30.0.2",
+    "172.17.0.1",
+    "cursor.com",
+    "*.cursor.com",
+    "**.cursor.com",
+    "cursor.sh",
+    "*.cursor.sh",
+    "**.cursor.sh",
+  ],
   serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
