@@ -5,10 +5,10 @@ import { correlation, normalizedSeries, relativePerformance } from "@/lib/analyt
 import { marketHealth } from "@/lib/analytics/health";
 import { BUCKETS, PERIOD_SECONDS, toNumber } from "@/lib/analytics/math";
 import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/types";
-import { liveChainId, liveExplorerUrl } from "@/lib/data/config";
+import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading } from "@/lib/data/mode";
 import { cached, cacheKey } from "@/lib/data/cache";
-import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices } from "@/lib/data/providers/coingecko";
+import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
 import { cmcSpotPairs, cmcRobinhoodSupported } from "@/lib/data/providers/cmc";
 import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
@@ -53,7 +53,7 @@ export function dataFlags() {
 }
 
 async function loadLiveCatalog(): Promise<{ pools: LivePool[]; sources: string[]; warnings: string[] }> {
-  return cached(cacheKey(["live", "catalog"]), 45_000, async () => {
+  return cached(cacheKey(["live", "catalog", "v2"]), 45_000, async () => {
     const sources: string[] = [];
     const warnings: string[] = [];
     const groups: LivePool[][] = [];
@@ -104,25 +104,53 @@ async function loadLiveCatalog(): Promise<{ pools: LivePool[]; sources: string[]
     }
 
     const pools = mergePools(groups);
-    const needUsd = pools.filter((p) => p.priceUsd === null || p.quotePriceUsd === null).flatMap((p) => [p.base.address, p.quote.address]);
-    if (needUsd.length) {
-      const prices = await coingeckoTokenPrices(needUsd).catch((): Record<string, { usd: number; usd_24h_change?: number }> => ({}));
-      if (Object.keys(prices).length) sources.push("coingecko");
-      for (const p of pools) {
-        const bp = prices[p.base.address];
-        const qp = prices[p.quote.address];
-        if (p.priceUsd === null && bp) p.priceUsd = bp.usd;
-        if (p.change24h === null && bp?.usd_24h_change !== undefined) p.change24h = bp.usd_24h_change;
-        if (p.quotePriceUsd === null && qp) p.quotePriceUsd = qp.usd;
-        if (p.quoteChange24h === null && qp?.usd_24h_change !== undefined) p.quoteChange24h = qp.usd_24h_change;
-        if (p.quoteChange24h === null && isStableSymbol(p.quote.symbol)) p.quoteChange24h = 0;
-      }
-    }
+    await enrichQuoteMetrics(pools, sources);
 
     const supported = await cmcRobinhoodSupported().catch(() => ({ id: null, name: null }));
     if (!cmcApiNote() && supported.id) warnings.push("CMC_API_KEY not set — CoinMarketCap DEX quotes skipped.");
     return { pools, sources: sources.length ? sources : ["none"], warnings };
   });
+}
+
+function isWethAddress(addr: string): boolean {
+  return addr.toLowerCase() === WETH_ROBINHOOD.toLowerCase();
+}
+
+type CgPrice = { usd: number; usd_24h_change?: number };
+
+/** Fill missing USD / 24h quote returns. Never invents numbers; skips if providers have nothing. */
+async function enrichQuoteMetrics(pools: LivePool[], sources: string[]): Promise<void> {
+  const needTokenPrice = pools
+    .filter((p) => p.priceUsd === null || p.quotePriceUsd === null || p.change24h === null || p.quoteChange24h === null)
+    .flatMap((p) => [p.base.address, p.quote.address]);
+  const needEth = pools.some((p) => isWethAddress(p.quote.address));
+
+  const [prices, eth] = await Promise.all([
+    needTokenPrice.length
+      ? coingeckoTokenPrices(needTokenPrice).catch((): Record<string, CgPrice> => ({}))
+      : Promise.resolve({} as Record<string, CgPrice>),
+    needEth
+      ? coingeckoSimplePrice(["ethereum"]).catch((): Record<string, CgPrice> => ({}))
+      : Promise.resolve({} as Record<string, CgPrice>),
+  ]);
+
+  if (Object.keys(prices).length && !sources.includes("coingecko")) sources.push("coingecko");
+  const ethRow = eth.ethereum;
+  if (ethRow && !sources.includes("coingecko")) sources.push("coingecko");
+
+  for (const p of pools) {
+    const bp = prices[p.base.address];
+    const qp = prices[p.quote.address];
+    if (p.priceUsd === null && bp) p.priceUsd = bp.usd;
+    if (p.change24h === null && bp?.usd_24h_change !== undefined) p.change24h = bp.usd_24h_change;
+    if (p.quotePriceUsd === null && qp) p.quotePriceUsd = qp.usd;
+    if (p.quoteChange24h === null && qp?.usd_24h_change !== undefined) p.quoteChange24h = qp.usd_24h_change;
+    if (p.quoteChange24h === null && isStableSymbol(p.quote.symbol)) p.quoteChange24h = 0;
+    if (isWethAddress(p.quote.address) && ethRow) {
+      if (p.quoteChange24h === null && ethRow.usd_24h_change !== undefined) p.quoteChange24h = ethRow.usd_24h_change;
+      if (p.quotePriceUsd === null && Number.isFinite(ethRow.usd)) p.quotePriceUsd = ethRow.usd;
+    }
+  }
 }
 
 function cmcApiNote(): boolean {
@@ -193,7 +221,11 @@ async function findLivePool(pairId: string): Promise<LivePool | null> {
   const catalog = await loadLiveCatalog();
   const hit = catalog.pools.find((p) => p.pairId === id || p.address === id);
   if (hit) return hit;
-  return geckoPool(id);
+  const fresh = await geckoPool(id);
+  if (!fresh) return null;
+  const sources = [...catalog.sources];
+  await enrichQuoteMetrics([fresh], sources);
+  return fresh;
 }
 
 export async function serviceGetMarket(pairId: string): Promise<MarketDetailResult | null> {
@@ -235,7 +267,7 @@ export async function serviceGetMarket(pairId: string): Promise<MarketDetailResu
   const health = marketHealth({
     liquidityUsd: Number(market.liquidityUsd ?? 0),
     volume24hUsd: Number(market.volume24hUsd ?? 0),
-    holderCount: market.holderCount,
+    holderCount: market.holderCount ?? 0,
     ageSeconds: (Date.now() - new Date(market.createdAt).getTime()) / 1000,
     oracleHealthy: market.quote.oracleStatus === "HEALTHY",
     tradesLast24h: market.tradeCount,

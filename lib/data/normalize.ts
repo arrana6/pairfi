@@ -38,7 +38,7 @@ export function livePoolToMarket(p: LivePool): Market {
   const health = marketHealth({
     liquidityUsd: p.liquidityUsd ?? 0,
     volume24hUsd: p.volume24hUsd ?? 0,
-    holderCount: 0,
+    holderCount: 0, // unknown on live DEX catalogs — do not invent a holder count
     ageSeconds: ageSeconds(p.createdAt),
     oracleHealthy: p.quotePriceUsd !== null && p.quotePriceUsd > 0,
     tradesLast24h,
@@ -102,11 +102,11 @@ export function livePoolToMarket(p: LivePool): Market {
     marketCapUsd: usdString(p.marketCapUsd ?? p.fdvUsd),
     liquidityUsd: usdString(p.liquidityUsd),
     volume24hUsd: usdString(p.volume24hUsd),
-    volumeTotalUsd: usdString(p.volume24hUsd),
+    volumeTotalUsd: null,
     tradeCount: p.tx24h ?? 0,
     buyCount: p.buys24h ?? 0,
     sellCount: p.sells24h ?? 0,
-    holderCount: 0,
+    holderCount: null,
     uniqueTraders: unique,
     lastTradeAt: p.lastTradeAt,
     graduationProgress: 1,

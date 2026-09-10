@@ -130,6 +130,15 @@ Every privileged action goes through one dialog that shows the decoded call, the
 
 When `PAIRFI_DATA_MODE=live`, market/discovery/chart/search/narrative/category routes are served by the server-side PairFi data layer (GeckoTerminal / CoinGecko, Uniswap V2 factory on chain 4663, optional CMC and Blockscout PRO). Keys never ship to the client. Missing metrics are `null` and render as "—". Demo mode keeps the indexer → Postgres path. Live failures are HTTP 503 or empty lists — they are never backfilled with Anvil mock data.
 
+Live-mode limitations (honest gaps, not filled with demo data):
+
+- Holder counts need Blockscout PRO (`BLOCKSCOUT_API_KEY`). Without it the holders list is unavailable and the holders column is "—".
+- Lifetime volume, protocol-wide trader counts, and wallet PnL leaderboards are indexer-only. Live catalogs expose 24h DEX stats.
+- GeckoTerminal OHLCV is USD price + volume. Market-cap history is omitted when the provider does not send it (the chart shows "Not available", not a $0 line).
+- Relative 24h vs WETH uses CoinGecko ETH `usd_24h_change` as the quote return. Quote-asset candle series are not invented.
+- Portfolio and Launch/Buy/Sell still talk to the wallet chain (`NEXT_PUBLIC_CHAIN_ID`, usually local Anvil). Live Robinhood pools are discovery-only on the pair page. Set `PAIRFI_PREVIEW_LOCK_TRADING=true` to lock trading on public previews.
+- Duplicate rows for the same symbols are different pools (fee tiers / DEX). Uniswap V2 `allPairsLength` on 4663 is tens of thousands; the UI lists the GeckoTerminal catalog (top / trending / new), not every factory pair.
+
 Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `markets` · `assets` · `fees` · `risk` · `audit` · `proposals` · `treasury` · `oracles` · `users`.
 
 ## Scripts

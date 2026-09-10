@@ -57,7 +57,7 @@ export type Market = {
   tradeCount: number;
   buyCount: number;
   sellCount: number;
-  holderCount: number;
+  holderCount: number | null;
   uniqueTraders: number;
   lastTradeAt: string | null;
   graduationProgress: number;

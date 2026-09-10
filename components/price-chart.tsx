@@ -70,9 +70,9 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
       <div className="h-[320px] p-2">
         {isLoading ? (
           <Skeleton className="h-full w-full" />
-        ) : points.length < 2 ? (
+        ) : points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0)) ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-            <p>Not enough {bucket} data yet.</p>
+            <p>{type === "mcap" ? "Market-cap history is not available." : `Not enough ${bucket} data yet.`}</p>
             <p className="text-xs">Not available for this interval — PairFi does not invent candles.</p>
           </div>
         ) : type === "volume" ? (

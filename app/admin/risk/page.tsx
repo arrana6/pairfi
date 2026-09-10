@@ -7,7 +7,7 @@ import type { Market } from "@/lib/api/types";
 import { AdminTable, EmptyRow, Metric, PageHeader, Panel } from "@/components/admin/admin-ui";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { formatUsd, timeAgo } from "@/lib/format";
+import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Alert = {
@@ -117,8 +117,8 @@ export default function AdminRisk() {
               </td>
               <td className={cn("tabular", Number(m.liquidityUsd) < 1000 && m.status === "GRADUATED" && "text-amber-300")}>{formatUsd(m.liquidityUsd)}</td>
               <td className="tabular">{formatUsd(m.volume24hUsd)}</td>
-              <td className="tabular">{m.holderCount}</td>
-              <td className="tabular">{m.uniqueTraders}</td>
+              <td className="tabular">{formatCount(m.holderCount)}</td>
+              <td className="tabular">{formatCount(m.uniqueTraders)}</td>
             </tr>
           ))}
           {markets && markets.markets.length === 0 && <EmptyRow colSpan={8}>No markets.</EmptyRow>}
