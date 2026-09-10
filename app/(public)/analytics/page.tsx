@@ -22,7 +22,7 @@ export default function AnalyticsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Protocol-wide view built from indexed on-chain events and stored snapshots.</p>
+        <p className="text-sm text-muted-foreground">Protocol-wide view built from live Robinhood markets or indexed PairFi events — never mixed silently.</p>
       </div>
 
       {isLoading || !stats ? (

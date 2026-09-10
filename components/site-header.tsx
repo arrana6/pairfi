@@ -19,6 +19,7 @@ const NAV = [
   { href: "/pairs", label: "Pairs" },
   { href: "/narratives", label: "Narratives" },
   { href: "/analytics", label: "Analytics" },
+  { href: "/categories", label: "Categories" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/portfolio", label: "Portfolio" },
   { href: "/docs", label: "Docs" },
@@ -30,12 +31,18 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { data: config } = useConfig();
   const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
+  const liveData = config?.dataMode === "live";
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
       {isTestnet && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
           {activeChain.name} · testnet environment · quote assets marked TEST-* are mock tokens with mock oracles, not real assets.
+        </div>
+      )}
+      {liveData && (
+        <div className="border-b border-sky-500/20 bg-sky-500/10 px-4 py-1 text-center text-[11px] text-sky-200">
+          Market data: Robinhood Chain live (Uniswap + GeckoTerminal). Trading and launch use the connected wallet chain. Demo numbers are never mixed in.
         </div>
       )}
       {paused && (

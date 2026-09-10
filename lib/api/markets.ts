@@ -35,7 +35,7 @@ export async function summarize(p: PairWithRelations) {
   const graduationProgress = p.status === "GRADUATED" ? 1 : Math.min(1, Math.max(progressByQuote, progressBySupply));
 
   const change24h = rel.tokenReturn;
-  const trendingScore = trending({
+  const trendingScore = computeTrendingScore({
     volume24h: toNumber(p.volume24hUsd),
     liquidity: toNumber(p.liquidityUsd),
     tradesLast24h,
@@ -114,7 +114,7 @@ export async function summarize(p: PairWithRelations) {
  * Trending is a blend of activity, liquidity and relative performance — never price change alone, so tiny
  * illiquid tokens cannot dominate discovery.
  */
-function trending(i: {
+export function computeTrendingScore(i: {
   volume24h: number;
   liquidity: number;
   tradesLast24h: number;
@@ -135,7 +135,7 @@ function trending(i: {
 
 export type MarketSort = "trending" | "volume" | "gainers" | "losers" | "new" | "liquidity" | "relative" | "marketcap";
 
-export function sortMarkets(list: MarketSummary[], sort: MarketSort) {
+export function sortMarkets<T extends { volume24hUsd: string | number | null; change24h: number | null; createdAt: string; liquidityUsd: string | number | null; relative24h: number | null; marketCapUsd: string | number | null; trendingScore: number }>(list: T[], sort: MarketSort): T[] {
   const num = (v: string | number | null) => Number(v ?? 0);
   switch (sort) {
     case "volume":

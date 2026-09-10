@@ -3,6 +3,7 @@
 import { ExternalLink, Copy, Check } from "lucide-react";
 import { useState } from "react";
 import { explorerUrl } from "@/lib/chain/config";
+import { useConfig } from "@/hooks/use-api";
 import { shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,12 @@ export function ExplorerLink({
   full?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const url = explorerUrl(kind, value);
+  const { data: config } = useConfig();
+  const live = Boolean(config?.dataMode === "live" && config.liveExplorer);
+  const explorerBase = live ? config!.liveExplorer!.replace(/\/$/, "") : null;
+  const url = explorerBase
+    ? `${explorerBase}/${kind === "tx" ? "tx" : kind === "token" ? "token" : "address"}/${value}`
+    : explorerUrl(kind, value);
   const text = label ?? (full ? value : shortAddress(value, kind === "tx" ? 6 : 4));
 
   const copy = async () => {
@@ -28,6 +34,10 @@ export function ExplorerLink({
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
+
+  if (!value || /^0x0{40}$/i.test(value)) {
+    return <span className={cn("text-muted-foreground", className)}>—</span>;
+  }
 
   return (
     <span className={cn("inline-flex items-center gap-1 mono text-xs", className)}>

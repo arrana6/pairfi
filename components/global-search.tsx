@@ -17,7 +17,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   const { data, isFetching } = useSearch(debounced);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 200);
+    const t = setTimeout(() => setDebounced(q.trim()), 350);
     return () => clearTimeout(t);
   }, [q]);
 

@@ -48,7 +48,7 @@ export function HomeView({ initial }: { initial?: Stats }) {
 
       {isError && !data && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
-          Market data is temporarily unavailable. The indexer or database may be offline; on-chain state is unaffected.
+          Market data is temporarily unavailable. Live providers or the indexer may be offline; on-chain state is unaffected. PairFi does not substitute demo numbers.
         </div>
       )}
 

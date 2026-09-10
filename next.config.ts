@@ -53,7 +53,7 @@ const nextConfig: NextConfig = {
     "*.cursor.sh",
     "**.cursor.sh",
   ],
-  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg", "ioredis"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },

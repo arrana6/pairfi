@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { intParam, json } from "@/lib/api/serialize";
 import { toNumber } from "@/lib/analytics/math";
+import { isLiveData } from "@/lib/data/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,20 @@ const MIN_VOLUME_FOR_ROI = 100;
  */
 export async function GET(req: NextRequest) {
   const limit = intParam(req.nextUrl.searchParams.get("limit"), 25, 100);
+
+  if (isLiveData()) {
+    return json({
+      topTraders: [],
+      highestVolume: [],
+      bestRoi: [],
+      topCreators: [],
+      topRelative: [],
+      methodology: {
+        roi: "Wallet ROI is not available in live Robinhood discovery mode — it requires PairFi indexer positions (PAIRFI_DATA_MODE=demo).",
+        relative: "Wallet-level relative boards require indexed PairFi positions. Use Markets → Relative performance for live pool rankings.",
+      },
+    });
+  }
 
   const positions = await prisma.position.findMany({ include: { pair: { include: { base: true, quote: true } } } });
 

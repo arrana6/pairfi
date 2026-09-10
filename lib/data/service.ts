@@ -1,0 +1,810 @@
+import { prisma } from "@/lib/db";
+import { listMarkets as listIndexerMarkets, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
+import { getHomeStats as getIndexerStats } from "@/lib/api/stats";
+import { correlation, normalizedSeries, relativePerformance } from "@/lib/analytics/relative";
+import { marketHealth } from "@/lib/analytics/health";
+import { BUCKETS, PERIOD_SECONDS, toNumber } from "@/lib/analytics/math";
+import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/types";
+import { liveChainId, liveExplorerUrl } from "@/lib/data/config";
+import { dataMode, isLiveData, previewLockTrading } from "@/lib/data/mode";
+import { cached, cacheKey } from "@/lib/data/cache";
+import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices } from "@/lib/data/providers/coingecko";
+import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
+import { cmcSpotPairs, cmcRobinhoodSupported } from "@/lib/data/providers/cmc";
+import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
+import { NARRATIVE_DEFS, isStableSymbol } from "@/lib/data/classify";
+import { gtTradesToTrades, livePoolToMarket, liveTokenToAsset, mergePools, ohlcvToCandles, relativeFromChanges } from "@/lib/data/normalize";
+import type {
+  AssetDetailResult,
+  AssetListResult,
+  ChartResult,
+  DataMeta,
+  HoldersResult,
+  MarketDetailResult,
+  MarketListResult,
+  NarrativeListResult,
+  SearchPayload,
+  StatsResult,
+  TradesResult,
+} from "@/lib/data/types";
+import type { LivePool } from "@/lib/data/types";
+
+const ZERO = "0x0000000000000000000000000000000000000000";
+
+function meta(sources: string[], warnings: string[] = []): DataMeta {
+  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337) };
+}
+
+function demoMeta(): DataMeta {
+  return meta(["indexer"], []);
+}
+
+function withSource(markets: Market[]): Market[] {
+  return markets.map((m) => ({ ...m, dataSource: "indexer" as const, dex: m.dex ?? null }));
+}
+
+export function dataFlags() {
+  return {
+    dataMode: dataMode(),
+    previewLockTrading: previewLockTrading(),
+    liveExplorer: isLiveData() ? liveExplorerUrl() : null,
+    liveChainId: liveChainId(),
+  };
+}
+
+async function loadLiveCatalog(): Promise<{ pools: LivePool[]; sources: string[]; warnings: string[] }> {
+  return cached(cacheKey(["live", "catalog"]), 45_000, async () => {
+    const sources: string[] = [];
+    const warnings: string[] = [];
+    const groups: LivePool[][] = [];
+
+    const gt = await geckoListPools().then(
+      (pools) => {
+        sources.push("geckoterminal");
+        return pools;
+      },
+      (err: Error) => {
+        warnings.push(`GeckoTerminal: ${err.message}`);
+        return [] as LivePool[];
+      },
+    );
+    if (gt.length) groups.push(gt);
+
+    const cmc = await cmcSpotPairs().then(
+      (pools) => {
+        if (pools.length) sources.push("cmc");
+        return pools;
+      },
+      (err: Error) => {
+        warnings.push(`CoinMarketCap: ${err.message}`);
+        return [] as LivePool[];
+      },
+    );
+    if (cmc.length) groups.push(cmc);
+
+    if (!groups.length) {
+      const uni = await uniswapRecentPools(48).then(
+        (pools) => {
+          sources.push("uniswap-v2");
+          return pools;
+        },
+        (err: Error) => {
+          warnings.push(`Uniswap V2: ${err.message}`);
+          return [] as LivePool[];
+        },
+      );
+      if (uni.length) groups.push(uni);
+    } else {
+      // Enrichment only — do not replace GT/CMC with a thin V2 sample.
+      const uni = await uniswapRecentPools(24).catch(() => [] as LivePool[]);
+      if (uni.length) {
+        sources.push("uniswap-v2");
+        groups.push(uni);
+      }
+    }
+
+    const pools = mergePools(groups);
+    const needUsd = pools.filter((p) => p.priceUsd === null || p.quotePriceUsd === null).flatMap((p) => [p.base.address, p.quote.address]);
+    if (needUsd.length) {
+      const prices = await coingeckoTokenPrices(needUsd).catch((): Record<string, { usd: number; usd_24h_change?: number }> => ({}));
+      if (Object.keys(prices).length) sources.push("coingecko");
+      for (const p of pools) {
+        const bp = prices[p.base.address];
+        const qp = prices[p.quote.address];
+        if (p.priceUsd === null && bp) p.priceUsd = bp.usd;
+        if (p.change24h === null && bp?.usd_24h_change !== undefined) p.change24h = bp.usd_24h_change;
+        if (p.quotePriceUsd === null && qp) p.quotePriceUsd = qp.usd;
+        if (p.quoteChange24h === null && qp?.usd_24h_change !== undefined) p.quoteChange24h = qp.usd_24h_change;
+        if (p.quoteChange24h === null && isStableSymbol(p.quote.symbol)) p.quoteChange24h = 0;
+      }
+    }
+
+    const supported = await cmcRobinhoodSupported().catch(() => ({ id: null, name: null }));
+    if (!cmcApiNote() && supported.id) warnings.push("CMC_API_KEY not set — CoinMarketCap DEX quotes skipped.");
+    return { pools, sources: sources.length ? sources : ["none"], warnings };
+  });
+}
+
+function cmcApiNote(): boolean {
+  return Boolean(process.env.CMC_API_KEY?.trim());
+}
+
+async function liveMarkets(): Promise<{ markets: Market[]; sources: string[]; warnings: string[] }> {
+  const { pools, sources, warnings } = await loadLiveCatalog();
+  return { markets: pools.map(livePoolToMarket), sources, warnings };
+}
+
+function filterSort(list: Market[], opts: {
+  quote?: string;
+  type?: string;
+  status?: string;
+  narrative?: string;
+  creator?: string;
+  q?: string;
+  sort?: MarketSort;
+  limit?: number;
+}): Market[] {
+  let next = list;
+  if (opts.quote) next = next.filter((m) => m.quote.address.toLowerCase() === opts.quote!.toLowerCase());
+  if (opts.type) next = next.filter((m) => m.quote.type === opts.type);
+  if (opts.status) next = next.filter((m) => m.status === opts.status);
+  if (opts.narrative) next = next.filter((m) => m.narratives.includes(opts.narrative!));
+  if (opts.creator) next = next.filter((m) => m.creator.toLowerCase() === opts.creator!.toLowerCase());
+  if (opts.q) {
+    const q = opts.q.trim().toLowerCase();
+    next = next.filter(
+      (m) =>
+        m.base.symbol.toLowerCase().includes(q) ||
+        m.base.name.toLowerCase().includes(q) ||
+        m.quote.symbol.toLowerCase().includes(q) ||
+        m.base.address.toLowerCase() === q ||
+        m.pairId.toLowerCase() === q ||
+        (m.ammPool && m.ammPool.toLowerCase() === q),
+    );
+  }
+  const sorted = sortMarkets([...next], opts.sort ?? "trending");
+  return opts.limit ? sorted.slice(0, opts.limit) : sorted;
+}
+
+export async function serviceListMarkets(opts: {
+  quote?: string;
+  type?: string;
+  status?: string;
+  narrative?: string;
+  creator?: string;
+  q?: string;
+  sort?: MarketSort;
+  limit?: number;
+}): Promise<MarketListResult> {
+  if (!isLiveData()) {
+    const markets = withSource(await listIndexerMarkets(opts));
+    return { markets, count: markets.length, meta: demoMeta() };
+  }
+  const { markets, sources, warnings } = await liveMarkets();
+  if (!markets.length && sources.includes("none")) {
+    throw new Error("Live market data is unavailable. Robinhood providers returned no pairs.");
+  }
+  const filtered = filterSort(markets, opts);
+  return { markets: filtered, count: filtered.length, meta: meta(sources, warnings) };
+}
+
+async function findLivePool(pairId: string): Promise<LivePool | null> {
+  const id = pairId.toLowerCase();
+  const catalog = await loadLiveCatalog();
+  const hit = catalog.pools.find((p) => p.pairId === id || p.address === id);
+  if (hit) return hit;
+  return geckoPool(id);
+}
+
+export async function serviceGetMarket(pairId: string): Promise<MarketDetailResult | null> {
+  const id = pairId.toLowerCase();
+  if (!isLiveData()) {
+    const pair = await prisma.pair.findUnique({ where: { pairId: id }, include: pairInclude });
+    if (!pair) return null;
+    const [summary, sinceLaunch, corr, tradesLast24h] = await Promise.all([
+      summarize(pair),
+      relativePerformance(id, "launch"),
+      correlation(id),
+      prisma.trade.count({ where: { pairId: id, timestamp: { gte: new Date(Date.now() - 86_400_000) } } }),
+    ]);
+    const health = marketHealth({
+      liquidityUsd: toNumber(pair.liquidityUsd),
+      volume24hUsd: toNumber(pair.volume24hUsd),
+      holderCount: pair.holderCount,
+      ageSeconds: (Date.now() - pair.createdAt.getTime()) / 1000,
+      oracleHealthy: pair.quote.oracleStatus === "HEALTHY",
+      tradesLast24h,
+      status: pair.status,
+    });
+    return {
+      market: { ...summary, dataSource: "indexer", dex: null },
+      sinceLaunch,
+      correlation: corr,
+      health,
+      quoteAsset: { ...pair.quote, oracleUpdatedAt: pair.quote.oracleUpdatedAt },
+      meta: demoMeta(),
+    };
+  }
+
+  const pool = await findLivePool(id);
+  if (!pool) return null;
+  const [baseInfo, quoteInfo] = await Promise.all([geckoToken(pool.base.address), geckoToken(pool.quote.address)]);
+  if (baseInfo) pool.base = { ...pool.base, ...baseInfo };
+  if (quoteInfo) pool.quote = { ...pool.quote, ...quoteInfo };
+  const market = livePoolToMarket(pool);
+  const health = marketHealth({
+    liquidityUsd: Number(market.liquidityUsd ?? 0),
+    volume24hUsd: Number(market.volume24hUsd ?? 0),
+    holderCount: market.holderCount,
+    ageSeconds: (Date.now() - new Date(market.createdAt).getTime()) / 1000,
+    oracleHealthy: market.quote.oracleStatus === "HEALTHY",
+    tradesLast24h: market.tradeCount,
+    status: market.status,
+  });
+  const sinceLaunch = relativeFromChanges("launch", market.change24h, market.quoteChange24h);
+  return {
+    market,
+    sinceLaunch,
+    correlation: null,
+    health,
+    quoteAsset: { ...market.quote, oracleUpdatedAt: market.quote.priceUsd ? new Date().toISOString() : null },
+    meta: meta(["geckoterminal"], []),
+  };
+}
+
+export async function serviceChart(pairId: string, bucket: string, limit: number): Promise<ChartResult | { error: string }> {
+  if (!BUCKETS[bucket]) return { error: `Unsupported bucket. Use one of ${Object.keys(BUCKETS).join(", ")}` };
+  const id = pairId.toLowerCase();
+  if (!isLiveData()) {
+    const rows = await prisma.priceSnapshot.findMany({
+      where: { pairId: id, bucket },
+      orderBy: { timestamp: "desc" },
+      take: limit,
+    });
+    rows.reverse();
+    return {
+      bucket,
+      candles: rows.map((r) => ({
+        t: r.timestamp.toISOString(),
+        o: r.open.toString(),
+        h: r.high.toString(),
+        l: r.low.toString(),
+        c: r.close.toString(),
+        cUsd: r.closeUsd.toString(),
+        quoteUsd: r.quoteUsd.toString(),
+        v: r.volumeUsd.toString(),
+        mcap: r.marketCapUsd.toString(),
+        liq: r.liquidityUsd.toString(),
+        n: r.trades,
+      })),
+      meta: demoMeta(),
+    };
+  }
+
+  const map: Record<string, { tf: "minute" | "hour" | "day"; agg: number } | null> = {
+    "1m": { tf: "minute", agg: 1 },
+    "5m": { tf: "minute", agg: 5 },
+    "15m": { tf: "minute", agg: 15 },
+    "1h": { tf: "hour", agg: 1 },
+    "4h": { tf: "hour", agg: 4 },
+    "1d": { tf: "day", agg: 1 },
+    "1w": null,
+  };
+  const spec = map[bucket];
+  if (!spec) {
+    return { bucket, candles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
+  }
+  const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(limit, 1000));
+  const pool = await findLivePool(id);
+  return { bucket, candles: ohlcvToCandles(rows, pool?.quotePriceUsd ?? null), meta: meta(["geckoterminal"]) };
+}
+
+export async function serviceRelative(pairId: string, period: string): Promise<{
+  performance: RelativePerformance;
+  series: { bucket: string; points: { t: string; token: number; quote: number }[] };
+  periods: RelativePerformance[];
+} | { error: string }> {
+  const PERIODS = [...Object.keys(PERIOD_SECONDS), "launch"];
+  if (!PERIODS.includes(period)) return { error: `Unsupported period. Use one of ${PERIODS.join(", ")}` };
+  const id = pairId.toLowerCase();
+  if (!isLiveData()) {
+    const [performance, series, all] = await Promise.all([
+      relativePerformance(id, period),
+      normalizedSeries(id, period),
+      Promise.all(PERIODS.map((p) => relativePerformance(id, p))),
+    ]);
+    return { performance, series, periods: all };
+  }
+
+  const pool = await findLivePool(id);
+  const token24 = pool?.change24h ?? null;
+  const quote24 = pool?.quoteChange24h ?? (pool && isStableSymbol(pool.quote.symbol) ? 0 : null);
+  const bucket = period === "1h" || period === "4h" ? "1h" : period === "24h" ? "1h" : "1d";
+  const spec = bucket === "1h" ? ({ tf: "hour" as const, agg: 1 }) : ({ tf: "day" as const, agg: 1 });
+  const rows = await geckoOhlcv(id, spec.tf, spec.agg, 400);
+  const from = period === "launch" ? 0 : Date.now() / 1000 - (PERIOD_SECONDS[period] ?? 86400);
+  const window = rows.filter((r) => r.t >= from);
+  const points =
+    window.length >= 2 && window[0].c > 0
+      ? window.map((r) => ({
+          t: new Date(r.t * 1000).toISOString(),
+          token: (r.c / window[0].c) * 100,
+          quote: quote24 === 0 ? 100 : 100,
+        }))
+      : [];
+  const tokenReturn =
+    window.length >= 2 && window[0].c > 0 ? ((window.at(-1)!.c / window[0].c) - 1) * 100 : period === "24h" ? token24 : null;
+  const performance = relativeFromChanges(period, tokenReturn, period === "24h" || period === "launch" ? quote24 : quote24 === 0 ? 0 : null);
+  const periods = PERIODS.map((p) => (p === period ? performance : relativeFromChanges(p, p === "24h" ? token24 : null, quote24)));
+  return { performance, series: { bucket, points }, periods };
+}
+
+export async function serviceTrades(pairId: string, limit: number): Promise<TradesResult> {
+  const id = pairId.toLowerCase();
+  if (!isLiveData()) {
+    const trades = await prisma.trade.findMany({
+      where: { pairId: id },
+      orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
+      take: limit,
+    });
+    return { trades: trades as never, meta: demoMeta() };
+  }
+  const pool = await findLivePool(id);
+  const rows = await geckoTrades(id);
+  const mapped = pool ? gtTradesToTrades(id, rows, pool.base, pool.quote) : [];
+  return { trades: mapped.slice(0, limit), meta: meta(["geckoterminal"]) };
+}
+
+export async function serviceHolders(pairId: string, limit: number): Promise<HoldersResult | { error: string; status: number }> {
+  const id = pairId.toLowerCase();
+  if (!isLiveData()) {
+    const pair = await prisma.pair.findUnique({ where: { pairId: id }, select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true } });
+    if (!pair) return { error: "Market not found", status: 404 };
+    const holders = await prisma.holder.findMany({
+      where: { tokenAddress: pair.baseToken, balance: { gt: 0 } },
+      orderBy: { balance: "desc" },
+      take: limit,
+    });
+    const protocolAddresses = [pair.bondingCurve, pair.ammPool].filter(Boolean);
+    return {
+      totalSupply: pair.totalSupply.toString(),
+      available: true,
+      holders: holders.map((h) => ({
+        wallet: h.wallet,
+        balance: h.balance.toString(),
+        share: pair.totalSupply.gt(0) ? h.balance.div(pair.totalSupply).mul(100).toFixed(4) : "0",
+        label: h.wallet === pair.bondingCurve ? "Bonding curve" : h.wallet === pair.ammPool ? "AMM pool" : null,
+        isProtocol: protocolAddresses.includes(h.wallet),
+      })),
+      meta: demoMeta(),
+    };
+  }
+  const pool = await findLivePool(id);
+  if (!pool) return { error: "Market not found", status: 404 };
+  const bs = await blockscoutTokenHolders(pool.base.address, limit);
+  if (!bs) {
+    return { totalSupply: pool.base.totalSupply ?? "0", holders: [], available: false, meta: meta(["geckoterminal"], ["Holder list requires BLOCKSCOUT_API_KEY"]) };
+  }
+  const supply = Number(bs.totalSupply ?? pool.base.totalSupply ?? 0);
+  return {
+    totalSupply: bs.totalSupply ?? pool.base.totalSupply ?? "0",
+    available: true,
+    holders: bs.holders.map((h) => ({
+      wallet: h.address,
+      balance: h.value,
+      share: supply > 0 ? ((Number(h.value) / supply) * 100).toFixed(4) : "0",
+      label: h.address === pool.address ? "AMM pool" : null,
+      isProtocol: h.address === pool.address,
+    })),
+    meta: meta(["blockscout"]),
+  };
+}
+
+export async function serviceAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
+  if (!isLiveData()) {
+    const assets = await prisma.asset.findMany({
+      where: {
+        ...(status ? { status: status as never } : {}),
+        ...(type ? { type: type as never } : {}),
+      },
+      orderBy: [{ volumeTotalUsd: "desc" }, { symbol: "asc" }],
+    });
+    return { assets: assets as never, meta: demoMeta() };
+  }
+  const { markets, sources, warnings } = await liveMarkets();
+  const byQuote = new Map<string, { asset: Asset; volume: number; liq: number; count: number }>();
+  for (const m of markets) {
+    const key = m.quote.address;
+    const cur = byQuote.get(key);
+    const vol = Number(m.volume24hUsd ?? 0);
+    const liq = Number(m.liquidityUsd ?? 0);
+    if (!cur) {
+      byQuote.set(key, {
+        asset: {
+          address: m.quote.address,
+          chainId: liveChainId(),
+          symbol: m.quote.symbol,
+          name: m.quote.name,
+          type: m.quote.type,
+          decimals: m.quote.decimals,
+          oracle: null,
+          status: m.quote.status,
+          verificationLevel: m.quote.verificationLevel,
+          addedAt: new Date(0).toISOString(),
+          priceUsd: m.quote.priceUsd,
+          oracleUpdatedAt: m.quote.priceUsd ? new Date().toISOString() : null,
+          oracleStatus: m.quote.oracleStatus,
+          marketCount: 1,
+          volumeTotalUsd: (Number.isFinite(vol) ? vol : 0).toString(),
+          liquidityTotalUsd: (Number.isFinite(liq) ? liq : 0).toString(),
+        },
+        volume: vol,
+        liq,
+        count: 1,
+      });
+    } else {
+      cur.count += 1;
+      cur.volume += Number.isFinite(vol) ? vol : 0;
+      cur.liq += Number.isFinite(liq) ? liq : 0;
+      cur.asset.marketCount = cur.count;
+      cur.asset.volumeTotalUsd = cur.volume.toString();
+      cur.asset.liquidityTotalUsd = cur.liq.toString();
+    }
+  }
+  let assets = [...byQuote.values()].map((x) => x.asset);
+  if (status) assets = assets.filter((a) => a.status === status);
+  if (type) assets = assets.filter((a) => a.type === type);
+  assets.sort((a, b) => Number(b.volumeTotalUsd) - Number(a.volumeTotalUsd));
+  return { assets, meta: meta(sources, warnings) };
+}
+
+export async function serviceAsset(address: string): Promise<AssetDetailResult | { error: string; status: number }> {
+  const addr = address.toLowerCase();
+  if (!isLiveData()) {
+    const asset = await prisma.asset.findUnique({ where: { address: addr } });
+    if (!asset) return { error: "Asset not found", status: 404 };
+    const [markets, snapshots] = await Promise.all([
+      listIndexerMarkets({ quote: address, sort: "volume" }),
+      prisma.oracleSnapshot.findMany({ where: { asset: addr }, orderBy: { timestamp: "desc" }, take: 288 }),
+    ]);
+    const volume24h = markets.reduce((s, m) => s + Number(m.volume24hUsd), 0);
+    const liquidity = markets.reduce((s, m) => s + Number(m.liquidityUsd), 0);
+    return {
+      asset: asset as never,
+      stats: { markets: markets.length, volume24hUsd: volume24h, liquidityUsd: liquidity, volumeTotalUsd: asset.volumeTotalUsd.toString() },
+      markets: withSource(markets),
+      oracleHistory: snapshots.reverse().map((s) => ({ timestamp: s.timestamp.toISOString(), priceUsd: s.priceUsd.toString(), status: s.status })),
+      meta: demoMeta(),
+    };
+  }
+
+  const { markets, sources, warnings } = await liveMarkets();
+  const related = markets.filter((m) => m.quote.address === addr || m.base.address === addr);
+  let token = await geckoToken(addr);
+  if (!token && related[0]) {
+    const m = related[0];
+    const asQuote = m.quote.address === addr;
+    token = {
+      address: addr,
+      symbol: asQuote ? m.quote.symbol : m.base.symbol,
+      name: asQuote ? m.quote.name : m.base.name,
+      decimals: asQuote ? m.quote.decimals : 18,
+      imageUrl: asQuote ? null : m.base.logoUrl,
+      coingeckoId: null,
+      categories: [],
+      description: asQuote ? null : m.base.description,
+      website: asQuote ? null : m.base.website,
+      twitter: asQuote ? null : m.base.x,
+      telegram: asQuote ? null : m.base.telegram,
+      discord: asQuote ? null : m.base.discord,
+      priceUsd: asQuote ? (m.quote.priceUsd ? Number(m.quote.priceUsd) : null) : m.priceUsd ? Number(m.priceUsd) : null,
+      change24h: asQuote ? m.quoteChange24h : m.change24h,
+      totalSupply: asQuote ? null : m.base.totalSupply,
+      fdvUsd: null,
+      marketCapUsd: asQuote ? null : m.marketCapUsd ? Number(m.marketCapUsd) : null,
+    };
+  }
+  if (!token) return { error: "Asset not found", status: 404 };
+  const asQuote = related.filter((m) => m.quote.address === addr);
+  const vol = asQuote.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0);
+  const liq = asQuote.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
+  const asset = liveTokenToAsset(token, asQuote.length, vol || null, liq || null);
+  return {
+    asset,
+    stats: { markets: asQuote.length, volume24hUsd: vol || null, liquidityUsd: liq || null, volumeTotalUsd: vol ? String(vol) : null },
+    markets: asQuote,
+    oracleHistory: [],
+    meta: meta(sources, warnings),
+  };
+}
+
+export async function serviceNarratives(): Promise<NarrativeListResult> {
+  if (!isLiveData()) {
+    const narratives = await prisma.narrative.findMany({ include: { pairs: true }, orderBy: { name: "asc" } });
+    const result: Narrative[] = [];
+    for (const n of narratives) {
+      const markets = await listIndexerMarkets({ narrative: n.slug, sort: "volume" });
+      const totalLiq = markets.reduce((s, m) => s + Number(m.liquidityUsd), 0);
+      let index: number | null = null;
+      if (markets.length && totalLiq > 0) {
+        index = markets.reduce((s, m) => s + (Number(m.change24h ?? 0) * Number(m.liquidityUsd)) / totalLiq, 0);
+      } else if (markets.length) {
+        index = markets.reduce((s, m) => s + Number(m.change24h ?? 0), 0) / markets.length;
+      }
+      result.push({
+        slug: n.slug,
+        name: n.name,
+        description: n.description,
+        marketCount: markets.length,
+        volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd), 0),
+        liquidityUsd: totalLiq,
+        index24h: index,
+        topMarkets: withSource(markets.slice(0, 4)),
+      });
+    }
+    return { narratives: result, meta: demoMeta() };
+  }
+
+  const { markets, sources, warnings } = await liveMarkets();
+  const result: Narrative[] = NARRATIVE_DEFS.map((n) => {
+    const members = markets.filter((m) => m.narratives.includes(n.slug));
+    const totalLiq = members.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
+    let index: number | null = null;
+    const withChg = members.filter((m) => m.change24h !== null);
+    if (withChg.length && totalLiq > 0) {
+      index = withChg.reduce((s, m) => s + ((m.change24h ?? 0) * Number(m.liquidityUsd ?? 0)) / totalLiq, 0);
+    } else if (withChg.length) {
+      index = withChg.reduce((s, m) => s + (m.change24h ?? 0), 0) / withChg.length;
+    }
+    return {
+      slug: n.slug,
+      name: n.name,
+      description: n.description,
+      marketCount: members.length,
+      volume24hUsd: members.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
+      liquidityUsd: totalLiq,
+      index24h: index,
+      topMarkets: members.slice(0, 4),
+    };
+  });
+  return { narratives: result, meta: meta(sources, warnings) };
+}
+
+export async function serviceStats(): Promise<StatsResult> {
+  if (!isLiveData()) {
+    const stats = await getIndexerStats();
+    return { ...stats, trending: withSource(stats.trending), newMarkets: withSource(stats.newMarkets), topVolume: withSource(stats.topVolume), relativeWinners: withSource(stats.relativeWinners), meta: demoMeta() };
+  }
+  const { markets, sources, warnings } = await liveMarkets();
+  const byVolume = [...markets].sort((a, b) => Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
+  const byNew = [...markets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const byRelative = [...markets].filter((m) => m.relative24h !== null).sort((a, b) => Number(b.relative24h) - Number(a.relative24h));
+  const vol = markets.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0);
+  const tvl = markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
+  const quotes = new Set(markets.map((m) => m.quote.address));
+  const tokens = new Set(markets.map((m) => m.base.address));
+  const { assets } = await serviceAssets("ACTIVE");
+  return {
+    totals: {
+      volume24hUsd: markets.some((m) => m.volume24hUsd !== null) ? vol : null,
+      volumeTotalUsd: null,
+      tvlUsd: markets.some((m) => m.liquidityUsd !== null) ? tvl : null,
+      markets: markets.length,
+      tokens: tokens.size,
+      traders: null,
+      quoteAssets: quotes.size,
+    },
+    protocol: await prisma.protocolState
+      .findUnique({ where: { id: 1 } })
+      .catch(() => null)
+      .then((state) =>
+        state
+          ? {
+              creatorFeeBps: state.creatorFeeBps,
+              protocolFeeBps: state.protocolFeeBps,
+              launchFee: state.launchFee.toString(),
+              launchesPaused: state.launchesPaused,
+              tradingPaused: state.tradingPaused,
+              assetRegistryPaused: state.assetRegistryPaused,
+              updatedAt: state.updatedAt.toISOString(),
+            }
+          : null,
+      ),
+    trending: markets.slice(0, 6),
+    newMarkets: byNew.slice(0, 6),
+    topVolume: byVolume.slice(0, 6),
+    relativeWinners: byRelative.slice(0, 6),
+    popularQuotes: assets.slice(0, 8),
+    meta: meta(sources, warnings),
+  };
+}
+
+export async function serviceSearch(q: string): Promise<SearchPayload> {
+  if (!q.trim()) return { markets: [], assets: [], narratives: [], creators: [], meta: meta([]) };
+  if (!isLiveData()) {
+    const lower = q.toLowerCase();
+    const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
+    const [markets, assets, narratives, creators] = await Promise.all([
+      prisma.pair.findMany({
+        where: {
+          hidden: false,
+          OR: [
+            { base: { symbol: { contains: q, mode: "insensitive" } } },
+            { base: { name: { contains: q, mode: "insensitive" } } },
+            { quote: { symbol: { contains: q, mode: "insensitive" } } },
+            ...(isAddr ? [{ baseToken: lower }, { bondingCurve: lower }, { ammPool: lower }, { quoteAsset: lower }] : []),
+          ],
+        },
+        include: { base: true, quote: true },
+        orderBy: { volume24hUsd: "desc" },
+        take: 10,
+      }),
+      prisma.asset.findMany({
+        where: {
+          OR: [
+            { symbol: { contains: q, mode: "insensitive" } },
+            { name: { contains: q, mode: "insensitive" } },
+            ...(isAddr ? [{ address: lower }] : []),
+          ],
+        },
+        take: 6,
+      }),
+      prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
+      isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
+    ]);
+    return {
+      markets: markets.map((m) => ({
+        pairId: m.pairId,
+        symbol: `${m.base.symbol} / ${m.quote.symbol}`,
+        name: m.base.name,
+        status: m.status,
+        priceUsd: m.priceUsd.toString(),
+        volume24hUsd: m.volume24hUsd.toString(),
+      })),
+      assets: assets.map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
+      narratives,
+      creators: creators.map((c) => ({ wallet: c.creator, markets: c._count._all })),
+      meta: demoMeta(),
+    };
+  }
+
+  const [gt, catalog] = await Promise.all([geckoSearchPools(q), liveMarkets()]);
+  const mapped = mergePools([gt, catalog.markets.map((m) => ({
+    pairId: m.pairId,
+    address: m.ammPool ?? m.pairId,
+    dex: m.dex ?? null,
+    dexId: null,
+    createdAt: m.createdAt,
+    base: {
+      address: m.base.address,
+      symbol: m.base.symbol,
+      name: m.base.name,
+      decimals: 18,
+      imageUrl: m.base.logoUrl,
+      coingeckoId: null,
+      categories: [],
+      description: m.base.description,
+      website: m.base.website,
+      twitter: m.base.x,
+      telegram: m.base.telegram,
+      discord: m.base.discord,
+      priceUsd: m.priceUsd ? Number(m.priceUsd) : null,
+      change24h: m.change24h,
+      totalSupply: m.base.totalSupply,
+      fdvUsd: null,
+      marketCapUsd: m.marketCapUsd ? Number(m.marketCapUsd) : null,
+    },
+    quote: {
+      address: m.quote.address,
+      symbol: m.quote.symbol,
+      name: m.quote.name,
+      decimals: m.quote.decimals,
+      imageUrl: null,
+      coingeckoId: null,
+      categories: [],
+      description: null,
+      website: null,
+      twitter: null,
+      telegram: null,
+      discord: null,
+      priceUsd: m.quote.priceUsd ? Number(m.quote.priceUsd) : null,
+      change24h: m.quoteChange24h,
+      totalSupply: null,
+      fdvUsd: null,
+      marketCapUsd: null,
+    },
+    priceQuote: m.priceQuote ? Number(m.priceQuote) : null,
+    priceUsd: m.priceUsd ? Number(m.priceUsd) : null,
+    quotePriceUsd: m.quote.priceUsd ? Number(m.quote.priceUsd) : null,
+    change24h: m.change24h,
+    quoteChange24h: m.quoteChange24h,
+    volume24hUsd: m.volume24hUsd ? Number(m.volume24hUsd) : null,
+    liquidityUsd: m.liquidityUsd ? Number(m.liquidityUsd) : null,
+    fdvUsd: null,
+    marketCapUsd: m.marketCapUsd ? Number(m.marketCapUsd) : null,
+    tx24h: m.tradeCount,
+    buys24h: m.buyCount,
+    sells24h: m.sellCount,
+    buyers24h: null,
+    sellers24h: null,
+    lastTradeAt: m.lastTradeAt,
+    source: "catalog",
+  }))]);
+  const qn = q.trim().toLowerCase();
+  const filtered = mapped.filter(
+    (p) =>
+      p.base.symbol.toLowerCase().includes(qn) ||
+      p.base.name.toLowerCase().includes(qn) ||
+      p.quote.symbol.toLowerCase().includes(qn) ||
+      p.address.includes(qn) ||
+      p.base.address.includes(qn),
+  );
+  const markets = filtered.slice(0, 10).map(livePoolToMarket);
+  const { assets } = await serviceAssets();
+  const { narratives } = await serviceNarratives();
+  return {
+    markets: markets.map((m) => ({
+      pairId: m.pairId,
+      symbol: m.symbol,
+      name: m.base.name,
+      status: m.status,
+      priceUsd: m.priceUsd,
+      volume24hUsd: m.volume24hUsd,
+    })),
+    assets: assets
+      .filter((a) => a.symbol.toLowerCase().includes(qn) || a.name.toLowerCase().includes(qn) || a.address === qn)
+      .slice(0, 6)
+      .map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
+    narratives: narratives.filter((n) => n.name.toLowerCase().includes(qn) || n.slug.includes(qn)).map((n) => ({ slug: n.slug, name: n.name })),
+    creators: [],
+    meta: meta(["geckoterminal", ...catalog.sources], catalog.warnings),
+  };
+}
+
+export async function serviceCompare(ids: string[]): Promise<{ markets: MarketDetailResult[]; meta: DataMeta }> {
+  const unique = [...new Set(ids.map((i) => i.toLowerCase()).filter(Boolean))].slice(0, 4);
+  const markets: MarketDetailResult[] = [];
+  for (const id of unique) {
+    const m = await serviceGetMarket(id);
+    if (m) markets.push(m);
+  }
+  return { markets, meta: meta(isLiveData() ? ["geckoterminal"] : ["indexer"]) };
+}
+
+export async function serviceLiveStatus() {
+  const warnings: string[] = [];
+  let gt = 0;
+  let uni: number | null = null;
+  let cmcPlatform: { id: number | null; name: string | null } = { id: null, name: null };
+  try {
+    const pools = await geckoListPools();
+    gt = pools.length;
+  } catch (e) {
+    warnings.push(`GeckoTerminal: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  try {
+    uni = await uniswapFactoryPairCount();
+  } catch (e) {
+    warnings.push(`Uniswap factory: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  try {
+    cmcPlatform = await cmcRobinhoodSupported();
+  } catch (e) {
+    warnings.push(`CMC platforms: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return {
+    mode: dataMode(),
+    chainId: liveChainId(),
+    geckoTerminalPools: gt,
+    uniswapV2PairCount: uni,
+    cmcRobinhood: cmcPlatform,
+    keys: {
+      cmc: Boolean(process.env.CMC_API_KEY?.trim()),
+      coingecko: Boolean(process.env.COINGECKO_API_KEY?.trim()),
+      blockscout: Boolean(process.env.BLOCKSCOUT_API_KEY?.trim()),
+    },
+    warnings,
+  };
+}
+
+export { ZERO };

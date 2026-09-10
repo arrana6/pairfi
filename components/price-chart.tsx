@@ -73,7 +73,7 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
         ) : points.length < 2 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
             <p>Not enough {bucket} data yet.</p>
-            <p className="text-xs">Charts fill in as trades and heartbeat snapshots are indexed.</p>
+            <p className="text-xs">Not available for this interval — PairFi does not invent candles.</p>
           </div>
         ) : type === "volume" ? (
           <ResponsiveContainer width="100%" height="100%">

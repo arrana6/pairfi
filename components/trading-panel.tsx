@@ -50,6 +50,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const graduating = m.status === "GRADUATING";
   const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
   const tradingPaused = config?.protocol?.tradingPaused ?? false;
+  const previewLocked = config?.previewLockTrading ?? false;
+  const liveDiscovery = m.dataSource === "live";
   const quoteInactive = m.quote.status !== "ACTIVE";
 
   const inToken = mode === "buy" ? quote : base;
@@ -137,7 +139,11 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     return isQuote ? n * quoteUsd : n * Number(m.priceUsd);
   };
 
-  const disabledReason = !isConnected
+  const disabledReason = previewLocked
+    ? "Trading is locked in this preview"
+    : liveDiscovery
+      ? "Live Robinhood pools are discovery-only here"
+    : !isConnected
     ? "Connect your wallet to trade"
     : tradingPaused
       ? "Trading is paused protocol-wide"

@@ -100,7 +100,8 @@ const SECTIONS = [
     id: "api",
     title: "API",
     body: [
-      "GET /api/markets · /api/markets/:pairId · /api/pairs/:id/trades · /api/pairs/:id/chart?bucket=1h · /api/pairs/:id/relative-performance?period=24h · /api/pairs/:id/holders · /api/assets · /api/assets/:address · /api/narratives · /api/leaderboard · /api/portfolio/:wallet · /api/search?q= · /api/stats · /api/config",
+      "GET /api/markets · /api/markets/:pairId · /api/pairs/:id/trades · /api/pairs/:id/chart?bucket=1h · /api/pairs/:id/relative-performance?period=24h · /api/pairs/:id/holders · /api/assets · /api/assets/:address · /api/narratives · /api/categories · /api/compare · /api/leaderboard · /api/portfolio/:wallet · /api/search?q= · /api/stats · /api/config · /api/data/status",
+      "PAIRFI_DATA_MODE=demo uses the PairFi indexer. PAIRFI_DATA_MODE=live uses Robinhood Chain DEX APIs on the server (never in the browser). Missing live metrics are omitted, not invented.",
       "All amounts are returned as decimal strings at full precision. The database is a read-optimized mirror of chain events; when the two disagree, the chain wins.",
     ],
   },

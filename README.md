@@ -102,17 +102,23 @@ NEXT_PUBLIC_RPC_URL=
 NEXT_PUBLIC_EXPLORER_URL=
 NEXT_PUBLIC_*_ADDRESS=             # optional overrides for contracts/deployments/<chainId>.json
 DATABASE_URL=                      # PostgreSQL
-REDIS_URL=                         # optional
+REDIS_URL=                         # optional (PairFi data layer cache; in-memory TTL if unset)
 INDEXER_RPC_URL=                   # server-side RPC for the indexer (read-only, no keys)
 ADMIN_SESSION_SECRET=              # JWT secret for admin sessions
 ADMIN_BOOTSTRAP_WALLETS=           # comma-separated SUPER_ADMIN wallets for the portal
+PAIRFI_DATA_MODE=demo|live         # demo = indexer; live = Robinhood providers. Never mixed.
+PAIRFI_PREVIEW_LOCK_TRADING=false  # lock Launch/Buy/Sell for public previews (default off)
+CMC_API_KEY=                       # optional, server-side CoinMarketCap DEX
+COINGECKO_API_KEY=                 # optional, server-side CoinGecko Pro/Demo
+BLOCKSCOUT_API_KEY=                # optional, Blockscout PRO (holders)
+ROBINHOOD_CHAIN_ID=4663            # live data chain; do not confuse with the wallet chain
 ```
 
 Deploying to Robinhood Chain testnet: set `UNISWAP_V2_ROUTER` to the Uniswap V2 router on that chain when running the deploy script (the mock AMM is only deployed when it is unset), and set `SUPER_ADMIN` to the Safe/timelock address. The web server never holds treasury, admin or signer keys; the indexer is read-only.
 
 ## Application map
 
-Public: `/` home · `/markets` table · `/pairs` discovery by quote asset · `/pairs/[pairId]` chart, trade panel (curve or Uniswap), trades, holders, liquidity, analytics, relative performance, health score · `/launch` 4-step wizard · `/assets/[address]` quote asset page · `/narratives` · `/analytics` · `/leaderboard` · `/portfolio` · `/docs`.
+Public: `/` home · `/markets` table · `/pairs` discovery by quote asset · `/pairs/[pairId]` chart, trade panel (curve or Uniswap), trades, holders, liquidity, analytics, relative performance, health score · `/compare` pair comparison · `/categories` quote-asset types · `/launch` 4-step wizard · `/assets/[address]` quote asset page · `/narratives` · `/analytics` · `/leaderboard` · `/portfolio` · `/docs`.
 
 Admin (`/admin`, not linked from public navigation): SIWE login → Overview, Markets (pause / unpause / deprecate on-chain; hide / flag off-chain), Assets (validate → add → approve → pause → oracle), Fees (validated edit → decoded transaction → execute or multisig proposal → indexed history), Liquidity, Treasury (live balances, withdrawals via multisig proposal, sweep protocol fees), Risk (alerts + market risk matrix), Oracles, Contracts, Users & permission matrix, Governance (proposal tracking), Audit Logs, Emergency (pause launches / trading / registry / global), Settings.
 
@@ -120,7 +126,9 @@ Every privileged action goes through one dialog that shows the decoded call, the
 
 ## API
 
-`GET /api/markets` · `/api/markets/:pairId` · `/api/pairs/:id/trades` · `/api/pairs/:id/chart?bucket=1h` · `/api/pairs/:id/relative-performance?period=24h` · `/api/pairs/:id/holders` · `/api/assets` · `/api/assets/:address` · `/api/narratives` · `/api/leaderboard` · `/api/portfolio/:wallet` · `/api/search?q=` · `/api/stats` · `/api/config` · `POST /api/launch/metadata`
+`GET /api/markets` · `/api/markets/:pairId` · `/api/pairs/:id/trades` · `/api/pairs/:id/chart?bucket=1h` · `/api/pairs/:id/relative-performance?period=24h` · `/api/pairs/:id/holders` · `/api/assets` · `/api/assets/:address` · `/api/narratives` · `/api/categories` · `/api/compare?ids=` · `/api/leaderboard` · `/api/portfolio/:wallet` · `/api/search?q=` · `/api/stats` · `/api/config` · `/api/data/status` · `POST /api/launch/metadata`
+
+When `PAIRFI_DATA_MODE=live`, market/discovery/chart/search/narrative/category routes are served by the server-side PairFi data layer (GeckoTerminal / CoinGecko, Uniswap V2 factory on chain 4663, optional CMC and Blockscout PRO). Keys never ship to the client. Missing metrics are `null` and render as "—". Demo mode keeps the indexer → Postgres path. Live failures are HTTP 503 or empty lists — they are never backfilled with Anvil mock data.
 
 Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `markets` · `assets` · `fees` · `risk` · `audit` · `proposals` · `treasury` · `oracles` · `users`.
 

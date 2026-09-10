@@ -67,7 +67,7 @@ export default function AssetPage({ params }: { params: Promise<{ address: strin
           <div className="border-b px-3 py-2 text-sm font-semibold">Oracle price history (USD)</div>
           <div className="h-56 p-2">
             {history.length < 2 ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Oracle snapshots accumulate while the indexer runs.</div>
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Price history not available for this asset.</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={history}>

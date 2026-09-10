@@ -67,9 +67,11 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
             <span>
               Token <ExplorerLink value={m.base.address} kind="token" />
             </span>
+            {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && (
             <span>
               Curve <ExplorerLink value={m.bondingCurve} />
             </span>
+            )}
             {m.ammPool && (
               <span>
                 Pool <ExplorerLink value={m.ammPool} />
@@ -81,6 +83,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           </div>
         </div>
         <div className="text-right">
+          <Button asChild variant="outline" size="sm" className="mb-2">
+            <Link href={`/compare?a=${m.pairId}`}>Compare</Link>
+          </Button>
           <p className="tabular text-2xl font-semibold">
             {priceQuote > 0 ? priceQuote.toPrecision(4) : "—"} <span className="text-base text-muted-foreground">{m.quote.symbol}</span>
           </p>
@@ -110,7 +115,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           </span>
         </div>
       )}
-      {m.status === "GRADUATED" && (
+      {m.status === "GRADUATED" && m.dataSource !== "live" && (
         <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">
           <Lock className="size-3.5" /> Graduated {m.graduatedAt ? timeAgo(m.graduatedAt) : ""}. Liquidity is permanently locked in the LiquidityManager contract — enforced on-chain, not just displayed.
         </div>
@@ -207,7 +212,7 @@ function QuoteAssetHealth({ m }: { m: NonNullable<ReturnType<typeof useMarket>["
         <KV k="Registry status" v={<StatusBadge status={m.quote.status} />} />
       </div>
       <p className="mt-3 text-[11px] text-muted-foreground">
-        Reference USD prices come from the Chainlink-style oracle configured in the Asset Registry and are used for valuation and analytics only — never as an execution price.
+        Reference USD prices {m.dataSource === "live" ? "come from Robinhood DEX / CoinGecko market data" : "come from the Chainlink-style oracle configured in the Asset Registry"} and are used for valuation and analytics only — never as an execution price.
         {m.quote.type === "STOCK_TOKEN" && " Stock Tokens are issued by a third party and provide economic exposure to the underlying security; corporate actions are handled by the issuer's on-chain multiplier, not by PairFi."}
       </p>
     </div>
@@ -319,10 +324,16 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         <p className="tabular mt-1 text-2xl font-semibold">{formatUsd(m.liquidityUsd)}</p>
         {m.status === "GRADUATED" ? (
           <dl className="mt-3 space-y-1.5 text-xs">
-            <Row k="Pool type" v="Uniswap V2 · 0.30% LP fee" />
+            <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2 · 0.30% LP fee")} />
             <Row k="Pool address" v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
-            <Row k="Liquidity lock" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
-            <Row k="Lock holder" v={config?.addresses.liquidityManager ? <ExplorerLink value={config.addresses.liquidityManager} /> : "LiquidityManager"} />
+            {m.dataSource === "live" ? (
+              <Row k="Liquidity lock" v="Not a PairFi-graduated pool — lock status is not claimed" />
+            ) : (
+              <>
+                <Row k="Liquidity lock" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
+                <Row k="Lock holder" v={config?.addresses.liquidityManager ? <ExplorerLink value={config.addresses.liquidityManager} /> : "LiquidityManager"} />
+              </>
+            )}
           </dl>
         ) : (
           <dl className="mt-3 space-y-1.5 text-xs">
@@ -339,7 +350,9 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         {m.status === "GRADUATED" ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
-              The graduation liquidity is locked permanently and can never be removed by anyone — including the protocol. Additional LPs can add or remove their own liquidity directly on Uniswap.
+              {m.dataSource === "live"
+                ? "This pool lives on Robinhood Chain. PairFi does not custody or lock this liquidity."
+                : "The graduation liquidity is locked permanently and can never be removed by anyone — including the protocol. Additional LPs can add or remove their own liquidity directly on Uniswap."}
             </p>
             <Button asChild variant="outline" size="sm" className="mt-3" disabled={!m.ammPool}>
               <a href={m.ammPool ? `https://app.uniswap.org/explore/pools/${m.ammPool}` : "#"} target="_blank" rel="noreferrer">
@@ -455,8 +468,8 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
         <h3 className="text-sm font-semibold">Contracts</h3>
         <dl className="mt-2 space-y-1.5">
           <Row k={`${m.base.symbol} token`} v={<ExplorerLink value={m.base.address} kind="token" full />} />
-          <Row k="Bonding curve" v={<ExplorerLink value={m.bondingCurve} full />} />
-          {m.ammPool && <Row k="Uniswap pool" v={<ExplorerLink value={m.ammPool} full />} />}
+          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k="Bonding curve" v={<ExplorerLink value={m.bondingCurve} full />} />}
+          {m.ammPool && <Row k={m.dex ?? "Uniswap pool"} v={<ExplorerLink value={m.ammPool} full />} />}
           <Row k={`${m.quote.symbol} quote asset`} v={<ExplorerLink value={m.quote.address} kind="token" full />} />
           <Row k="Creator" v={<ExplorerLink value={m.creator} full />} />
           <Row k="Pair id" v={<span className="mono">{shortAddress(m.pairId, 8)}</span>} />

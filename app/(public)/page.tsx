@@ -1,12 +1,12 @@
 import { HomeView } from "@/components/home-view";
-import { getHomeStats } from "@/lib/api/stats";
+import { serviceStats } from "@/lib/data/service";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  let initial: Awaited<ReturnType<typeof getHomeStats>> | undefined;
+  let initial: Awaited<ReturnType<typeof serviceStats>> | undefined;
   try {
-    initial = await getHomeStats();
+    initial = await serviceStats();
   } catch {
     initial = undefined;
   }

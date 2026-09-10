@@ -108,7 +108,7 @@ export type Leaderboard = {
 export const useLeaderboard = () => useApi<Leaderboard>(["leaderboard"], "/api/leaderboard", { refetchInterval: 30_000 });
 
 export type SearchResult = {
-  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string; volume24hUsd: string }[];
+  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string | null; volume24hUsd: string | null }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];

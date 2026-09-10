@@ -48,12 +48,12 @@ export type Market = {
     realQuoteReserve: string;
     tokensSold: string;
   };
-  priceQuote: string;
-  priceUsd: string;
-  marketCapUsd: string;
-  liquidityUsd: string;
-  volume24hUsd: string;
-  volumeTotalUsd: string;
+  priceQuote: string | null;
+  priceUsd: string | null;
+  marketCapUsd: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  volumeTotalUsd: string | null;
   tradeCount: number;
   buyCount: number;
   sellCount: number;
@@ -67,6 +67,9 @@ export type Market = {
   health: number;
   trendingScore: number;
   narratives: string[];
+  /** indexer = PairFi Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
+  dataSource?: "indexer" | "live";
+  dex?: string | null;
 };
 
 export type Asset = {
@@ -151,10 +154,14 @@ export type AppConfig = {
   testAssets: { symbol: string; token: string; feed: string }[];
   protocol: ProtocolState;
   indexer: { lastBlock: string; updatedAt: string } | null;
+  dataMode: "demo" | "live";
+  previewLockTrading: boolean;
+  liveExplorer: string | null;
+  liveChainId: number;
 };
 
 export type Stats = {
-  totals: { volume24hUsd: number; volumeTotalUsd: number; tvlUsd: number; markets: number; tokens: number; traders: number; quoteAssets: number };
+  totals: { volume24hUsd: number | null; volumeTotalUsd: number | null; tvlUsd: number | null; markets: number; tokens: number; traders: number | null; quoteAssets: number };
   protocol: ProtocolState;
   trending: Market[];
   newMarkets: Market[];

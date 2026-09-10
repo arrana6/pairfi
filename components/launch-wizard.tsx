@@ -44,6 +44,7 @@ export function LaunchWizard() {
 
   const errors = useMemo(() => validate(form), [form]);
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
+  const previewLocked = config?.previewLockTrading ?? false;
 
   useEffect(() => {
     const symbol = form.symbol;
@@ -149,6 +150,11 @@ export function LaunchWizard() {
         {launchesPaused && (
           <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" /> New launches are currently paused by the protocol emergency controls. You can prepare a launch but the transaction will revert until launches resume.
+          </div>
+        )}
+        {previewLocked && (
+          <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Launch is locked for this public preview. Local demo launches still work when PAIRFI_PREVIEW_LOCK_TRADING is off.
           </div>
         )}
 
@@ -272,8 +278,8 @@ export function LaunchWizard() {
             {!isConnected ? (
               <WalletButton />
             ) : (
-              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused)}>
-                <Rocket className="size-4" /> {tx.busy ? "Confirm in wallet…" : "Launch Market"}
+              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked}>
+                <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : tx.busy ? "Confirm in wallet…" : "Launch Market"}
               </Button>
             )}
             <TransactionStatus state={tx.state} onDismiss={tx.reset} />

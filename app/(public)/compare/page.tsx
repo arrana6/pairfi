@@ -1,0 +1,150 @@
+"use client";
+
+import { Suspense, useMemo } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useMarket, useMarkets } from "@/hooks/use-api";
+import { PairAvatar } from "@/components/token-avatar";
+import { StatusBadge } from "@/components/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatPercent, formatUsd, trendClass } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { Market } from "@/lib/api/types";
+
+export default function ComparePage() {
+  return (
+    <Suspense>
+      <CompareInner />
+    </Suspense>
+  );
+}
+
+function CompareInner() {
+  const sp = useSearchParams();
+  const a = sp.get("a") ?? "";
+  const b = sp.get("b") ?? "";
+  const { data: left, isLoading: l1 } = useMarket(a || undefined);
+  const { data: right, isLoading: l2 } = useMarket(b || undefined);
+  const { data: catalog } = useMarkets({ sort: "volume" });
+  const picks = catalog?.markets.slice(0, 12) ?? [];
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Compare pairs</h1>
+        <p className="text-sm text-muted-foreground">Side-by-side metrics from the same data layer as Markets. Missing values show as —.</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Picker label="Pair A" current={a} options={picks} param="a" selected={b} />
+        <Picker label="Pair B" current={b} options={picks} param="b" selected={a} />
+      </div>
+      {l1 || l2 ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Side market={left?.market} empty="Select pair A." />
+          <Side market={right?.market} empty="Select pair B." />
+        </div>
+      )}
+      {left?.market && right?.market && <Delta left={left.market} right={right.market} />}
+    </div>
+  );
+}
+
+function Picker({ label, current, options, param, selected }: { label: string; current: string; options: Market[]; param: string; selected: string }) {
+  return (
+    <div className="rounded-md border bg-card p-3">
+      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {options.map((m) => {
+          const href = param === "a" ? `/compare?a=${m.pairId}${selected ? `&b=${selected}` : ""}` : `/compare?a=${selected}&b=${m.pairId}`;
+          return (
+            <Link key={m.pairId} href={href} className={cn("rounded border px-2 py-1 text-xs hover:bg-muted", current === m.pairId && "border-primary bg-primary/10")}>
+              {m.base.symbol}/{m.quote.symbol}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Side({ market: m, empty }: { market?: Market; empty: string }) {
+  if (!m) return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">{empty}</div>;
+  return (
+    <div className="rounded-md border bg-card p-4">
+      <Link href={`/pairs/${m.pairId}`} className="flex items-center gap-3 hover:underline">
+        <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={36} />
+        <div>
+          <h2 className="font-semibold">
+            {m.base.symbol} / {m.quote.symbol}
+          </h2>
+          <p className="text-xs text-muted-foreground">{m.base.name}</p>
+        </div>
+        <StatusBadge status={m.status} />
+      </Link>
+      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <KV k="Price" v={formatUsd(m.priceUsd)} />
+        <KV k="24h" v={<span className={trendClass(m.change24h)}>{m.change24h === null ? "—" : formatPercent(m.change24h, 2)}</span>} />
+        <KV k="Relative 24h" v={<span className={trendClass(m.relative24h)}>{m.relative24h === null ? "—" : formatPercent(m.relative24h, 2)}</span>} />
+        <KV k="Volume 24h" v={formatUsd(m.volume24hUsd)} />
+        <KV k="Liquidity" v={formatUsd(m.liquidityUsd)} />
+        <KV k="Market cap" v={formatUsd(m.marketCapUsd)} />
+        <KV k="Health" v={`${m.health}/100`} />
+        <KV k="Venue" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "PairFi")} />
+      </dl>
+    </div>
+  );
+}
+
+function Delta({ left, right }: { left: Market; right: Market }) {
+  const rows = useMemo(
+    () => [
+      { k: "24h return", a: left.change24h, b: right.change24h, pct: true },
+      { k: "Relative 24h", a: left.relative24h, b: right.relative24h, pct: true },
+      { k: "Volume 24h", a: num(left.volume24hUsd), b: num(right.volume24hUsd), pct: false },
+      { k: "Liquidity", a: num(left.liquidityUsd), b: num(right.liquidityUsd), pct: false },
+    ],
+    [left, right],
+  );
+  return (
+    <div className="rounded-md border bg-card p-4">
+      <h3 className="text-sm font-semibold">Difference (A − B)</h3>
+      <ul className="mt-2 grid gap-2 text-sm md:grid-cols-4">
+        {rows.map((r) => {
+          if (r.a === null || r.b === null) return (
+            <li key={r.k}>
+              <p className="text-xs text-muted-foreground">{r.k}</p>
+              <p>—</p>
+            </li>
+          );
+          const d = r.a - r.b;
+          return (
+            <li key={r.k}>
+              <p className="text-xs text-muted-foreground">{r.k}</p>
+              <p className={cn("tabular font-medium", trendClass(d))}>{r.pct ? formatPercent(d, 2) : formatUsd(d)}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function num(v: string | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function KV({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{k}</dt>
+      <dd className="tabular mt-0.5">{v}</dd>
+    </div>
+  );
+}
