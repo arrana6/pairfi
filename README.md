@@ -83,7 +83,7 @@ pnpm db:generate && pnpm db:push
 pnpm indexer
 
 # 5. app
-pnpm dev                      # http://localhost:4173 or http://127.0.0.1:4173
+pnpm dev                      # http://127.0.0.1:4173 (preview proxy; Next is on :4174)
 ```
 
 `next.config.ts` fills the `NEXT_PUBLIC_*_ADDRESS` variables from `contracts/deployments/<chainId>.json` when they are empty, so a fresh local deployment needs no manual address copying. Explicit environment variables always win.
