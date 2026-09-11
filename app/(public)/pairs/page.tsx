@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAssets, useMarkets } from "@/hooks/use-api";
 import { MarketFilters, useMarketFilters } from "@/components/market-filters";
 import { PairCard } from "@/components/pair-card";
+import { DiscoveryNav } from "@/components/discovery-nav";
 import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,15 +22,26 @@ export default function PairsPage() {
 
 function PairsInner() {
   const { params, set } = useMarketFilters();
-  const { data, isLoading } = useMarkets(params);
+  const { data, isLoading } = useMarkets({
+    sort: params.sort,
+    quote: params.quote,
+    type: params.type,
+    status: params.status,
+    narrative: params.narrative,
+    creator: params.creator,
+    q: params.q,
+  });
   const { data: assets } = useAssets("ACTIVE");
 
   return (
     <div className="space-y-6">
       <div>
+        <p className="kicker">Pair discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Pairs</h1>
-        <p className="text-sm text-muted-foreground">Discover markets by the relationship between two assets. Pick a quote asset to see everything trading against it.</p>
+        <p className="text-sm text-muted-foreground">Every market is a TOKEN / QUOTE relationship. Pick a quote asset to see everything trading against it.</p>
       </div>
+
+      <DiscoveryNav />
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button

@@ -96,7 +96,9 @@ export function formatCount(value: number | string | null | undefined): string {
 
 export function timeAgo(date: Date | string | number): string {
   const d = typeof date === "object" ? date : new Date(date);
-  const seconds = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  const ts = d.getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return "—";
+  const seconds = Math.max(0, Math.floor((Date.now() - ts) / 1000));
   if (seconds < 60) return `${seconds}s ago`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
