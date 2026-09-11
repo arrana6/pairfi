@@ -9,7 +9,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "PairFi — Any asset. Any pair. Any market.", template: "%s · PairFi" },
   description:
-    "Launch tokens against verified crypto, Stock Tokens, RWAs and other supported assets. Discover markets based on the relationship between two assets.",
+    "ANY ASSET. ANY PAIR. ANY MARKET. Launch tokens against verified crypto, Stock Tokens, RWAs and other supported assets. The market starts with the pair.",
   icons: {
     icon: [{ url: "/pairfi-mark.png", type: "image/png" }],
     apple: "/apple-touch-icon.png",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0a1220", width: "device-width", initialScale: 1 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`} style={{ fontFamily: "var(--font-geist-sans)" }}>
       <body className="min-h-full flex flex-col bg-background text-foreground">
