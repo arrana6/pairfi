@@ -158,6 +158,8 @@ export type AppConfig = {
   previewLockTrading: boolean;
   liveExplorer: string | null;
   liveChainId: number;
+  protocolConfigured?: boolean;
+  deploymentError?: string | null;
 };
 
 export type Stats = {

@@ -9,7 +9,7 @@
 import "dotenv/config";
 import type { Address } from "viem";
 import { prisma } from "@/lib/db";
-import { BATCH_SIZE, CHAIN_ID, POLL_MS, START_BLOCK, client, resolveAddresses } from "./client";
+import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses } from "./client";
 import { type Context, type IndexedLog, handleLog, loadContext } from "./handlers";
 import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
 import { bootstrapAdmins } from "./bootstrap";
@@ -31,15 +31,15 @@ async function main() {
     oracleAdapter: addresses.oracleAdapter,
   });
 
+  await resetIndexedDataIfChainChanged(CHAIN_ID);
   await ensureNarratives();
   await bootstrapAdmins();
   await seedProtocolState(addresses);
 
   const state = await prisma.indexerState.findUnique({ where: { id: 1 } });
   let fromBlock = state && state.chainId === CHAIN_ID ? state.lastBlock + 1n : START_BLOCK;
-  if (state && state.chainId !== CHAIN_ID) {
-    console.warn(`[indexer] chain changed (${state.chainId} → ${CHAIN_ID}); re-indexing from ${START_BLOCK}`);
-  }
+  if (fromBlock < START_BLOCK) fromBlock = START_BLOCK;
+  console.log(`[indexer] startBlock ${START_BLOCK} rpc ${RPC_URL}`);
 
   let lastTick = 0;
   let caughtUp = false;
@@ -150,6 +150,33 @@ async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>)
       assetRegistryPaused: registryPaused,
     },
   });
+}
+
+/**
+ * Pair / token / asset rows are not chain-scoped. Switching the indexer from Anvil to
+ * Robinhood Testnet on the same database would mix markets. Drop indexed protocol data
+ * when the stored chain id changes; admin users and narrative definitions stay.
+ */
+async function resetIndexedDataIfChainChanged(chainId: number) {
+  const state = await prisma.indexerState.findUnique({ where: { id: 1 } });
+  if (!state || state.chainId === chainId) return;
+  console.warn(`[indexer] chain changed (${state.chainId} → ${chainId}); clearing indexed protocol data`);
+  await prisma.$transaction([
+    prisma.pairNarrative.deleteMany(),
+    prisma.trade.deleteMany(),
+    prisma.holder.deleteMany(),
+    prisma.position.deleteMany(),
+    prisma.priceSnapshot.deleteMany(),
+    prisma.riskAlert.deleteMany(),
+    prisma.oracleSnapshot.deleteMany(),
+    prisma.pair.deleteMany(),
+    prisma.tokenMetadata.deleteMany(),
+    prisma.token.deleteMany(),
+    prisma.asset.deleteMany(),
+    prisma.feeChange.deleteMany(),
+    prisma.treasuryTransaction.deleteMany(),
+    prisma.indexerState.deleteMany(),
+  ]);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

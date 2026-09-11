@@ -59,6 +59,11 @@ contract Deploy is Script {
 
     function run() external {
         Env memory env = _readEnv();
+        if (block.chainid == 4663) {
+            revert("PairFi mainnet (4663) deploy is disabled. Use Robinhood Testnet (46630) or local Anvil (31337).");
+        }
+        // Capture the head before broadcast so the indexer includes every deploy + AssetAdded tx.
+        uint256 startBlock = block.number;
 
         vm.startBroadcast(env.pk);
         Addresses memory a = _deployCore(env);
@@ -67,7 +72,7 @@ contract Deploy is Script {
         _handOverAdmin(a, env);
         vm.stopBroadcast();
 
-        _writeDeployment(a, env, assetsJson);
+        _writeDeployment(a, env, assetsJson, startBlock);
     }
 
     function _readEnv() internal view returns (Env memory env) {
@@ -150,9 +155,12 @@ contract Deploy is Script {
         access.renounceRole(access.DEFAULT_ADMIN_ROLE(), env.deployer);
     }
 
-    function _writeDeployment(Addresses memory a, Env memory env, string memory assetsJson) internal {
+    function _writeDeployment(Addresses memory a, Env memory env, string memory assetsJson, uint256 startBlock) internal {
+        string memory network = block.chainid == 46630 ? "robinhood-testnet" : block.chainid == 31337 ? "local" : "unknown";
         string memory json = "deployment";
         vm.serializeUint(json, "chainId", block.chainid);
+        vm.serializeString(json, "network", network);
+        vm.serializeUint(json, "startBlock", startBlock);
         vm.serializeAddress(json, "accessManager", a.accessManager);
         vm.serializeAddress(json, "emergencyManager", a.emergencyManager);
         vm.serializeAddress(json, "assetRegistry", a.assetRegistry);
@@ -220,6 +228,7 @@ contract Deploy is Script {
     ) internal returns (string memory) {
         MockERC20 token = new MockERC20(name, symbol, decimals);
         MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat(symbol, " / USD"), price);
+        feed.setAlwaysFresh(true);
         assetRegistry.addAsset(
             address(token), assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL
         );

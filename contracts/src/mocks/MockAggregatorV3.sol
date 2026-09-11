@@ -10,6 +10,8 @@ contract MockAggregatorV3 is AggregatorV3Interface {
     int256 private _answer;
     uint256 private _updatedAt;
     uint80 private _roundId;
+    /// @dev When true, `updatedAt` is `block.timestamp` so TEST feeds stay healthy across the 1-day staleness window.
+    bool public alwaysFresh;
 
     constructor(uint8 decimals_, string memory description_, int256 initialAnswer) {
         decimals = decimals_;
@@ -17,6 +19,10 @@ contract MockAggregatorV3 is AggregatorV3Interface {
         _answer = initialAnswer;
         _updatedAt = block.timestamp;
         _roundId = 1;
+    }
+
+    function setAlwaysFresh(bool enabled) external {
+        alwaysFresh = enabled;
     }
 
     function setAnswer(int256 answer) external {
@@ -34,6 +40,7 @@ contract MockAggregatorV3 is AggregatorV3Interface {
         view
         returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)
     {
-        return (_roundId, _answer, _updatedAt, _updatedAt, _roundId);
+        uint256 ts = alwaysFresh ? block.timestamp : _updatedAt;
+        return (_roundId, _answer, ts, ts, _roundId);
     }
 }
