@@ -273,7 +273,7 @@ export function LaunchWizard() {
             </div>
             {activeChain.testnet && (
               <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                {activeChain.name} quote assets labeled TEST-* (TBTC, TETH, TGOLD, TNVDA, TUSDG) are mock ERC-20s with mock oracles. They are not Bitcoin, Ether, gold, NVDA, or USDG.
+                {activeChain.name} quotes come from the on-chain Asset Registry. Official testnet tokens (WETH, USDG) may be registered with an explicitly labelled TEST mock oracle because Robinhood Testnet has no documented Chainlink feeds. TEST-* mock tokens, when present, are not Bitcoin, Ether, gold, NVDA, or production USDG.
               </p>
             )}
             <AssetSelector value={quote} onChange={setQuote} />

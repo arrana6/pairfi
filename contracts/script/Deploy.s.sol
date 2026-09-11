@@ -26,8 +26,14 @@ import {MockUniswapV2Factory, MockUniswapV2Router} from "../src/mocks/MockUniswa
 ///   SUPER_ADMIN            address that receives DEFAULT_ADMIN_ROLE (Safe / TimelockController in production)
 ///   OPERATOR               optional address granted every operational role (local/testnet convenience)
 ///   UNISWAP_V2_ROUTER      real Uniswap V2 router address; when unset a local mock AMM is deployed
-///   DEPLOY_TEST_ASSETS     "true" to deploy TEST-BTC / TEST-ETH / TEST-GOLD / TEST-NVDA / TEST-USDG mocks
+///   DEPLOY_TEST_ASSETS     "true":
+///                            local  → deploy labelled TEST-* MockERC20s
+///                            46630  → register official WETH/USDG with TEST mock oracles (no fake WETH/USDG)
 ///   GRADUATION_TARGET_USD  graduation target in whole USD (default 100000)
+///
+/// Robinhood Testnet (46630) notes:
+///   - No documented Chainlink feeds. Quotes use MockAggregatorV3 marked TEST_MOCK.
+///   - No Uniswap V2 on this chain. A PairFi mock AMM is deployed for graduation wiring only.
 ///
 /// Writes deployments/<chainId>.json which the frontend, indexer and admin portal read.
 contract Deploy is Script {
@@ -68,7 +74,10 @@ contract Deploy is Script {
         vm.startBroadcast(env.pk);
         Addresses memory a = _deployCore(env);
         _grantOperatorRoles(a, env.operator);
-        string memory assetsJson = env.testAssets ? _deployTestAssets(a, env.deployer) : "[]";
+        string memory assetsJson = "[]";
+        if (env.testAssets) {
+            assetsJson = block.chainid == 46630 ? _registerOfficialTestnetQuotes(a, env.deployer) : _deployTestAssets(a, env.deployer);
+        }
         _handOverAdmin(a, env);
         vm.stopBroadcast();
 
@@ -174,6 +183,8 @@ contract Deploy is Script {
         vm.serializeAddress(json, "factory", a.factory);
         vm.serializeAddress(json, "uniswapRouter", a.uniswapRouter);
         vm.serializeAddress(json, "uniswapFactory", a.uniswapFactory);
+        vm.serializeString(json, "uniswapKind", env.router == address(0) ? "TEST_MOCK_AMM" : "EXTERNAL_ROUTER");
+        vm.serializeString(json, "oracleKind", env.testAssets ? "TEST_MOCK_AGGREGATOR" : "NONE");
         vm.serializeAddress(json, "superAdmin", env.superAdmin);
         string memory out = vm.serializeUint(json, "deployedAt", block.timestamp);
 
@@ -215,6 +226,62 @@ contract Deploy is Script {
 
         access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
         access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
+    }
+
+    /// @dev Official Robinhood Testnet ERC-20s (docs.robinhood.com/chain/contracts) + TEST mock oracles.
+    ///      Does not deploy fake WETH/USDG. Oracles are not production Chainlink feeds.
+    function _registerOfficialTestnetQuotes(Addresses memory a, address deployer) internal returns (string memory arr) {
+        ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
+        AssetRegistry assetRegistry = AssetRegistry(a.assetRegistry);
+        access.grantRole(access.ASSET_MANAGER_ROLE(), deployer);
+        access.grantRole(access.RISK_MANAGER_ROLE(), deployer);
+
+        address weth = 0x7943e237c7F95DA44E0301572D358911207852Fa;
+        address usdg = 0x7E955252E15c84f5768B83c41a71F9eba181802F;
+        string memory wethJson = _registerExistingQuote(
+            assetRegistry,
+            weth,
+            IAssetRegistry.AssetType.CRYPTO,
+            "WETH",
+            "WETH (Robinhood Testnet token; TEST mock oracle, not a production feed)",
+            int256(3_200e8)
+        );
+        string memory usdgJson = _registerExistingQuote(
+            assetRegistry,
+            usdg,
+            IAssetRegistry.AssetType.STABLECOIN,
+            "USDG",
+            "USDG (Robinhood Testnet token; TEST mock oracle, not a production feed)",
+            int256(1e8)
+        );
+        arr = string.concat("[", wethJson, ",", usdgJson, "]");
+
+        access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
+        access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
+        console2.log("Registered official testnet WETH + USDG with TEST mock oracles");
+    }
+
+    function _registerExistingQuote(
+        AssetRegistry assetRegistry,
+        address token,
+        IAssetRegistry.AssetType assetType,
+        string memory symbol,
+        string memory name,
+        int256 price
+    ) internal returns (string memory) {
+        MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat("TEST MOCK ", symbol, " / USD"), price);
+        feed.setAlwaysFresh(true);
+        assetRegistry.addAsset(token, assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL);
+        assetRegistry.approveAsset(token);
+        return string.concat(
+            '{"symbol":"',
+            symbol,
+            '","token":"',
+            vm.toString(token),
+            '","feed":"',
+            vm.toString(address(feed)),
+            '","officialToken":true,"oracleKind":"TEST_MOCK"}'
+        );
     }
 
     function _deployOneTestAsset(

@@ -218,7 +218,9 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     if (hash) await refetchBalIn();
   };
 
-  const isTestAsset = isTestnet && config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase());
+  const isMockFaucetAsset =
+    isTestnet &&
+    config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase() && t.officialToken !== true);
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
@@ -335,7 +337,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </Button>
       )}
 
-      {isTestAsset && mode === "buy" && (
+      {isMockFaucetAsset && mode === "buy" && (
         <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
           <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
         </Button>

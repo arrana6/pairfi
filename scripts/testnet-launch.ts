@@ -25,7 +25,11 @@ async function main() {
   const account = privateKeyToAccount((pk.startsWith("0x") ? pk : `0x${pk}`) as Hex);
 
   const testAssets = loadTestAssets(chainId);
-  const quote = (process.env.QUOTE_ASSET as Address | undefined) ?? testAssets.find((a) => a.symbol === "TUSDG")?.token ?? testAssets[0]?.token;
+  const quote =
+    (process.env.QUOTE_ASSET as Address | undefined) ??
+    testAssets.find((a) => a.symbol === "WETH")?.token ??
+    testAssets.find((a) => a.symbol === "USDG")?.token ??
+    testAssets[0]?.token;
   if (!quote) throw new Error("No TEST quote asset. Deploy with DEPLOY_TEST_ASSETS=true or set QUOTE_ASSET.");
 
   const name = process.env.LAUNCH_NAME ?? "PairFi Test Launch";

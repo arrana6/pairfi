@@ -88,7 +88,7 @@ export function resolveIndexerStartBlock(chainId: number, cwd = process.cwd()): 
   );
 }
 
-export type TestAsset = { symbol: string; token: Address; feed: Address };
+export type TestAsset = { symbol: string; token: Address; feed: Address; officialToken?: boolean; oracleKind?: string };
 
 export function loadTestAssets(chainId: number, cwd = process.cwd()): TestAsset[] {
   const file = join(cwd, "contracts", "deployments", `${chainId}.test-assets.json`);
