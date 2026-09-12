@@ -12,6 +12,7 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
     address public factory;
 
     mapping(bytes32 => Pair) private _pairs;
+    mapping(bytes32 => IPairRegistry.V4Graduation) private _v4;
     mapping(address => bytes32) private _curveToPair;
     bytes32[] private _pairIds;
 
@@ -72,12 +73,26 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
 
     function recordGraduation(bytes32 pairId, address ammPool) external {
         Pair storage p = _requirePairCurve(pairId);
-        if (p.status != MarketStatus.GRADUATING) revert InvalidStatusTransition(p.status, MarketStatus.GRADUATED);
+        _assertCanCompleteGraduation(p);
+        MarketStatus previous = p.status;
         p.status = MarketStatus.GRADUATED;
         p.ammPool = ammPool;
         p.graduatedAt = uint64(block.timestamp);
-        emit MarketStatusChanged(pairId, MarketStatus.GRADUATING, MarketStatus.GRADUATED);
+        emit MarketStatusChanged(pairId, previous, MarketStatus.GRADUATED);
         emit MarketGraduated(pairId, ammPool, uint64(block.timestamp));
+    }
+
+    function recordV4Graduation(bytes32 pairId, IPairRegistry.V4Graduation calldata rec) external {
+        Pair storage p = _requirePairCurve(pairId);
+        _assertCanCompleteGraduation(p);
+        MarketStatus previous = p.status;
+        p.status = MarketStatus.GRADUATED;
+        p.graduatedAt = uint64(block.timestamp);
+        // ammPool stays address(0) for V4 — do not overload it with poolId
+        _v4[pairId] = rec;
+        emit MarketStatusChanged(pairId, previous, MarketStatus.GRADUATED);
+        emit MarketGraduated(pairId, rec.locker, uint64(block.timestamp));
+        emit V4GraduationRecorded(pairId, rec.poolId, rec.positionId, rec.hook, rec.locker, rec.fee, rec.tickSpacing);
     }
 
     // ---------------------------------------------------------------------
@@ -125,6 +140,8 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
         MarketStatus previous = p.status;
         if (previous == MarketStatus.DEPRECATED) revert InvalidStatusTransition(previous, MarketStatus.DEPRECATED);
         MarketStatus underlying = previous == MarketStatus.PAUSED ? p.statusBeforePause : previous;
+        // Persist the lifecycle under deprecation so GRADUATING markets can still complete graduation (S2).
+        p.statusBeforePause = underlying;
         p.status = MarketStatus.DEPRECATED;
         if (underlying != MarketStatus.GRADUATED && !IBondingCurve(p.bondingCurve).paused()) {
             IBondingCurve(p.bondingCurve).setPaused(true);
@@ -143,6 +160,10 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
 
     function getPair(bytes32 pairId) external view returns (Pair memory) {
         return _pairs[pairId];
+    }
+
+    function getV4Graduation(bytes32 pairId) external view returns (IPairRegistry.V4Graduation memory) {
+        return _v4[pairId];
     }
 
     function pairIdFor(address baseToken, address quoteAsset) external view returns (bytes32) {
@@ -178,5 +199,14 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
     function _requirePairCurve(bytes32 pairId) internal view returns (Pair storage p) {
         p = _requirePair(pairId);
         if (msg.sender != p.bondingCurve) revert OnlyPairCurve();
+    }
+
+    /// @dev A market that reached GRADUATING can complete graduation even if later paused or deprecated.
+    function _assertCanCompleteGraduation(Pair storage p) internal view {
+        MarketStatus underlying =
+            (p.status == MarketStatus.PAUSED || p.status == MarketStatus.DEPRECATED) ? p.statusBeforePause : p.status;
+        if (underlying != MarketStatus.GRADUATING) {
+            revert InvalidStatusTransition(p.status, MarketStatus.GRADUATED);
+        }
     }
 }
