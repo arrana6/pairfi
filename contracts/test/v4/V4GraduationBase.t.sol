@@ -17,6 +17,7 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 
 import {PairFiFactory} from "../../src/core/PairFiFactory.sol";
 import {BondingCurve} from "../../src/bonding/BondingCurve.sol";
@@ -50,6 +51,42 @@ contract LiquidityAttacker is IUnlockCallback {
     }
 }
 
+/// @dev Third-party LP helper. The router is the V4 position owner (`sender` in the hook).
+contract LiquidityRouter is IUnlockCallback {
+    IPoolManager public immutable manager;
+
+    constructor(IPoolManager manager_) {
+        manager = manager_;
+    }
+
+    function modify(PoolKey calldata key, IPoolManager.ModifyLiquidityParams calldata params) external {
+        manager.unlock(abi.encode(key, params, msg.sender));
+    }
+
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        require(msg.sender == address(manager), "not pm");
+        (PoolKey memory key, IPoolManager.ModifyLiquidityParams memory params, address payer) =
+            abi.decode(data, (PoolKey, IPoolManager.ModifyLiquidityParams, address));
+        (BalanceDelta delta,) = manager.modifyLiquidity(key, params, "");
+        _settle(key.currency0, delta.amount0(), payer);
+        _settle(key.currency1, delta.amount1(), payer);
+        return "";
+    }
+
+    function _settle(Currency currency, int128 amt, address payer) internal {
+        if (amt == 0) return;
+        address token = Currency.unwrap(currency);
+        if (amt < 0) {
+            uint256 need = uint256(uint128(-amt));
+            manager.sync(currency);
+            IERC20(token).transferFrom(payer, address(manager), need);
+            manager.settle();
+        } else {
+            manager.take(currency, payer, uint256(uint128(amt)));
+        }
+    }
+}
+
 contract MockPositionNft is ERC721 {
     uint256 public nextId = 1;
 
@@ -58,6 +95,29 @@ contract MockPositionNft is ERC721 {
     function mintTo(address to) external returns (uint256 id) {
         id = nextId++;
         _mint(to, id);
+    }
+}
+
+contract ArmableRebasingQuote is ERC20 {
+    bool public armed;
+
+    constructor() ERC20("Rebase", "RBS") {}
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+
+    function arm() external {
+        armed = true;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        if (armed && from != address(0) && to != address(0) && value > 1) {
+            super._update(from, to, value - 1);
+            super._update(from, address(0xDEAD), 1);
+        } else {
+            super._update(from, to, value);
+        }
     }
 }
 
@@ -92,6 +152,7 @@ abstract contract V4GraduationBase is BaseTest {
     GraduationLocker internal locker;
     V4LiquidityManager internal v4lm;
     LiquidityAttacker internal attacker;
+    LiquidityRouter internal lpRouter;
 
     function setUp() public virtual override {
         super.setUp();
@@ -102,13 +163,16 @@ abstract contract V4GraduationBase is BaseTest {
 
     function _installV4() internal {
         poolManager = new PoolManager(admin);
-        locker = new GraduationLocker(IPoolManager(address(poolManager)));
+        uint160 flags = uint160(Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_REMOVE_LIQUIDITY_FLAG);
+        address hookAddr = address(flags);
+        locker = new GraduationLocker(IPoolManager(address(poolManager)), pairRegistry, hookAddr, 3000, 60);
         hook = _deployHook(address(locker));
         v4lm = new V4LiquidityManager(
             address(access), address(pairRegistry), address(poolManager), address(locker), address(hook), 3000, 60
         );
         locker.setLiquidityManager(address(v4lm));
         attacker = new LiquidityAttacker(IPoolManager(address(poolManager)));
+        lpRouter = new LiquidityRouter(IPoolManager(address(poolManager)));
 
         factory = new PairFiFactory(
             PairFiFactory.Deps({

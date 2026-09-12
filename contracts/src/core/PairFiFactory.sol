@@ -106,7 +106,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
                 || d.emergencyManager == address(0) || d.oracleAdapter == address(0) || d.tokenFactory == address(0)
                 || d.curveFactory == address(0) || d.liquidityManager == address(0) || d.treasury == address(0)
         ) revert ZeroAddress();
-        // v4LiquidityManager may be address(0): V2 mock / testnet state-machine path.
+        // v4LiquidityManager may be address(0) only for explicit V2_LEGACY_TEST / unit-test paths.
+        // Production-target deploys must fail-closed if V4 addresses are missing (see DeployGuards).
         assetRegistry = IAssetRegistry(d.assetRegistry);
         pairRegistry = IPairRegistry(d.pairRegistry);
         feeManager = IFeeManager(d.feeManager);

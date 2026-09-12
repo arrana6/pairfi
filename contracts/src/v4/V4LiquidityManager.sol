@@ -114,13 +114,15 @@ contract V4LiquidityManager is ProtocolControlled, ReentrancyGuard, IV4Liquidity
         IGraduationLocker.LockResult memory locked = locker.lockGraduation(
             IGraduationLocker.LockParams({
                 pairId: pairId,
-                key: key,
-                sqrtPriceX96: sqrtPriceX96,
-                amount0: baseIs0 ? baseAmount : quoteAmount,
-                amount1: baseIs0 ? quoteAmount : baseAmount,
+                baseToken: baseToken,
+                quoteAsset: quoteAsset,
+                quotePer1e18Base: quotePer1e18Base,
+                baseAmount: baseAmount,
+                quoteAmount: quoteAmount,
                 refundTo: refundTo
             })
         );
+        // `key` / `sqrtPriceX96` are derived here for the event only; the locker re-derives both.
 
         result.poolId = locked.poolId;
         result.positionId = locked.positionId;
