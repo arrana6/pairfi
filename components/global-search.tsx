@@ -20,7 +20,10 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   const { data, isFetching } = useSearch(debounced);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 350);
+    const t = setTimeout(() => {
+      setDebounced(q.trim());
+      setActive(0);
+    }, 350);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -54,10 +57,6 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   const rows = buildRows(data, go);
   const hasResults = rows.length > 0;
   const looksLikeAddress = /^0x[0-9a-fA-F]{6,}$/.test(debounced);
-
-  useEffect(() => {
-    setActive(0);
-  }, [debounced]);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {

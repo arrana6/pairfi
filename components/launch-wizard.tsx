@@ -269,11 +269,15 @@ export function LaunchWizard() {
           <section className="space-y-4 rounded-md border bg-card p-5">
             <div>
               <h2 className="text-lg font-semibold">What should your token trade against?</h2>
-              <p className="text-sm text-muted-foreground">The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick. Only ACTIVE Asset Registry entries with a healthy oracle can be selected.</p>
+              <p className="text-sm text-muted-foreground">
+                The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick.
+                PairFi reads ACTIVE Asset Registry contracts — approved quotes persist and can be reused for future launches.
+                Only entries with a healthy oracle can be selected.
+              </p>
             </div>
             {activeChain.testnet && (
               <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                {activeChain.name} quotes come from the on-chain Asset Registry. Official testnet tokens (WETH, USDG) may be registered with an explicitly labelled TEST mock oracle because Robinhood Testnet has no documented Chainlink feeds. TEST-* mock tokens, when present, are not Bitcoin, Ether, gold, NVDA, or production USDG.
+                {activeChain.name} quotes come only from the on-chain Asset Registry. Some official testnet tokens use an explicitly labelled TEST mock oracle because this network has no documented production Chainlink feeds. Unregistered tickers are not shown.
               </p>
             )}
             <AssetSelector value={quote} onChange={setQuote} />

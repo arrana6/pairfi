@@ -8,7 +8,7 @@ import { Globe, MessageCircle, Send, Lock, Info } from "lucide-react";
 import { useMarket, useTrades, useHolders, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
-import { StatusBadge, assetTypeLabel, Pill } from "@/components/status-badge";
+import { StatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
 import { PairHero } from "@/components/pair-hero";
 import { ClientTime } from "@/components/client-time";

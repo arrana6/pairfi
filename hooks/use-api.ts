@@ -83,8 +83,15 @@ export const useHolders = (pairId: string | undefined) =>
     { refetchInterval: 20_000 },
   );
 
-export const useAssets = (status?: string) =>
-  useApi<{ assets: Asset[] }>(["assets", status], `/api/assets${status ? `?status=${status}` : ""}`, { refetchInterval: 30_000 });
+export const useAssets = (status?: string, opts?: { source?: "registry" | "launch" }) => {
+  const qs = new URLSearchParams();
+  if (status) qs.set("status", status);
+  if (opts?.source) qs.set("source", opts.source);
+  const query = qs.toString();
+  return useApi<{ assets: Asset[] }>(["assets", status, opts?.source], `/api/assets${query ? `?${query}` : ""}`, {
+    refetchInterval: 30_000,
+  });
+};
 
 export const useAsset = (address: string | undefined) =>
   useApi<{ asset: Asset; stats: { markets: number; volume24hUsd: number; liquidityUsd: number; volumeTotalUsd: string }; markets: Market[]; oracleHistory: { timestamp: string; priceUsd: string; status: string }[] }>(

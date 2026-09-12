@@ -30,7 +30,7 @@ async function main() {
     testAssets.find((a) => a.symbol === "WETH")?.token ??
     testAssets.find((a) => a.symbol === "USDG")?.token ??
     testAssets[0]?.token;
-  if (!quote) throw new Error("No TEST quote asset. Deploy with DEPLOY_TEST_ASSETS=true or set QUOTE_ASSET.");
+  if (!quote) throw new Error("No ACTIVE registry quote asset. Set QUOTE_ASSET to an official registered token, or deploy 46630 with DEPLOY_TEST_ASSETS=true so official WETH/USDG are registered.");
 
   const name = process.env.LAUNCH_NAME ?? "PairFi Test Launch";
   const symbol = process.env.LAUNCH_SYMBOL ?? "PFTL";
