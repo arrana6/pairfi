@@ -24,7 +24,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
-import {V4GraduationBase, ArmableFeeOnTransfer, ArmableRebasingQuote} from "./V4GraduationBase.t.sol";
+import {V4GraduationBase, ArmableFeeOnTransfer, RebasingQuote} from "./V4GraduationBase.t.sol";
 
 contract V4GraduationSafetyTest is V4GraduationBase {
     using StateLibrary for IPoolManager;
@@ -236,23 +236,29 @@ contract V4GraduationSafetyTest is V4GraduationBase {
         assertEq(pairRegistry.getV4Graduation(id).positionId, 0);
     }
 
-    function test_rebasingQuotesUnsupportedByExactBalanceCheck() public {
-        ArmableRebasingQuote rebase = new ArmableRebasingQuote();
+    function test_rebasingQuotesUnsupported() public {
+        // Rebasing quotes are unsupported. After the curve reaches GRADUATING, a rebase reduces
+        // the curve's quote balance without a transfer so graduate() cannot move `realQuoteReserve`.
+        RebasingQuote rebase = new RebasingQuote();
         MockAggregatorV3 feed = new MockAggregatorV3(8, "RBS / USD", 1e8);
         _registerAndApprove(address(rebase), IAssetRegistry.AssetType.CRYPTO, "RBS", address(feed));
         rebase.mint(alice, 10_000_000 ether);
 
         (bytes32 id,, BondingCurve c) = _launch(creator, "Rebase Pup", "RBSP", address(rebase));
         _reachGraduation(c);
-        rebase.arm();
+        rebase.rebaseDown(address(c), 1_000);
 
         uint256 stateBefore = uint8(c.state());
-        uint256 quoteHeld = c.realQuoteReserve();
+        uint256 reserve = c.realQuoteReserve();
+        uint256 quoteBal = rebase.balanceOf(address(c));
+        assertLt(quoteBal, reserve);
+
         vm.expectRevert();
         c.graduate();
         assertEq(uint8(c.state()), stateBefore);
         assertEq(stateBefore, uint8(IBondingCurve.CurveState.GRADUATING));
-        assertEq(c.realQuoteReserve(), quoteHeld);
+        assertEq(uint8(pairRegistry.getPair(id).status), uint8(IPairRegistry.MarketStatus.GRADUATING));
+        assertEq(c.realQuoteReserve(), reserve);
         assertEq(pairRegistry.getV4Graduation(id).positionId, 0);
     }
 

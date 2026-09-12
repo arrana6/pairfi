@@ -170,6 +170,37 @@ contract V4GraduationTest is V4GraduationBase {
         assertEq(nvda.balanceOf(address(v4lm)), 0);
     }
 
+    function test_directPoolManager_donateGrowsFeesWithoutUnlockingPrincipal() public {
+        _reachGraduation(curve);
+        curve.graduate();
+        IGraduationLocker.Position memory pos = locker.positionOf(pairId);
+        PoolKey memory key = v4lm.derivePoolKey(token, address(nvda));
+
+        (uint256 g0Before, uint256 g1Before) = IPoolManager(address(poolManager)).getFeeGrowthGlobals(PoolId.wrap(pos.poolId));
+        (uint128 ownedBefore,,) = IPoolManager(address(poolManager))
+            .getPositionInfo(PoolId.wrap(pos.poolId), address(locker), pos.tickLower, pos.tickUpper, pos.salt);
+
+        deal(token, alice, 10 ether);
+        nvda.mint(alice, 10 ether);
+        vm.startPrank(alice);
+        IERC20(token).approve(address(donateRouter), type(uint256).max);
+        nvda.approve(address(donateRouter), type(uint256).max);
+        bool tokenIs0 = token < address(nvda);
+        donateRouter.donate(key, tokenIs0 ? 1 ether : 1 ether, tokenIs0 ? 1 ether : 1 ether);
+        vm.stopPrank();
+
+        (uint256 g0After, uint256 g1After) = IPoolManager(address(poolManager)).getFeeGrowthGlobals(PoolId.wrap(pos.poolId));
+        assertTrue(g0After > g0Before || g1After > g1Before);
+        (uint128 ownedAfter,,) = IPoolManager(address(poolManager))
+            .getPositionInfo(PoolId.wrap(pos.poolId), address(locker), pos.tickLower, pos.tickUpper, pos.salt);
+        assertEq(ownedAfter, ownedBefore);
+        assertEq(ownedAfter, pos.liquidity);
+
+        vm.expectRevert(GraduationLocker.NoPrincipalWithdrawal.selector);
+        locker.decreaseLiquidity(pairId, 1);
+        assertEq(locker.supportsFeeCollection(), false);
+    }
+
     function test_nft_receivedCannotBeTransferredOut() public {
         MockPositionNft nft = new MockPositionNft();
         uint256 id = nft.mintTo(address(this));

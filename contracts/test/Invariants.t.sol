@@ -93,7 +93,11 @@ contract InvariantTest is BaseTest {
     /// Curve always holds enough quote to cover reserves plus accrued fees.
     function invariant_quoteSolvency() public view {
         uint256 held = nvda.balanceOf(address(curve));
-        assertGe(held, curve.realQuoteReserve() + curve.creatorFeesAccrued() + curve.protocolFeesAccrued());
+        assertGe(
+            held,
+            curve.realQuoteReserve() + curve.creatorFeesAccrued() + curve.protocolFeesAccrued()
+                + curve.graduationDustQuote()
+        );
     }
 
     /// Tokens held by the curve equal total supply minus tokens sold, until graduation moves them to the AMM.

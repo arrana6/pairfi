@@ -342,6 +342,10 @@ Installed under `contracts/lib/` for local Foundry (no public-chain deploy). Do 
 
 `IPositionManager` / PositionManager.sol are **not vendored** (the periphery tree was pruned to the two files above). Docs and code must not claim POSM is available. Graduation uses the direct PoolManager locker-ownership model.
 
+Per-repo provenance files: `contracts/lib/v4-core/VENDOR.md`, `contracts/lib/v4-periphery/VENDOR.md`.
+
+Locker/hook deploy order (CREATE2, no cycle in the miner): deploy `GraduationLocker` with the intended hook address (mined first against a predicted locker CREATE address, or etched in tests at `0x2200` flags). Then deploy the hook with `initializer = locker`. `MineGraduationHook.s.sol` mines after the locker exists; tests use `deployCodeTo` at the flag address passed into the locker constructor.
+
 Nested unused submodule trees (duplicate OZ / forge-std / nested v4-core) were pruned after compile/test. Remappings live in `contracts/remappings.txt`.
 
 Hook flags are **only** the official `Hooks.sol` bits: `BEFORE_INITIALIZE_FLAG = 1 << 13`, `BEFORE_REMOVE_LIQUIDITY_FLAG = 1 << 9` (`0x2200`).

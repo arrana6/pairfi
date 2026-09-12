@@ -51,6 +51,37 @@ contract LiquidityAttacker is IUnlockCallback {
     }
 }
 
+/// @dev Donates to in-range LPs so tests can prove fee growth without decreasing principal.
+contract DonateRouter is IUnlockCallback {
+    IPoolManager public immutable manager;
+
+    constructor(IPoolManager manager_) {
+        manager = manager_;
+    }
+
+    function donate(PoolKey calldata key, uint256 amount0, uint256 amount1) external {
+        manager.unlock(abi.encode(key, amount0, amount1, msg.sender));
+    }
+
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        require(msg.sender == address(manager), "not pm");
+        (PoolKey memory key, uint256 amount0, uint256 amount1, address payer) =
+            abi.decode(data, (PoolKey, uint256, uint256, address));
+        manager.donate(key, amount0, amount1, "");
+        if (amount0 > 0) {
+            manager.sync(key.currency0);
+            IERC20(Currency.unwrap(key.currency0)).transferFrom(payer, address(manager), amount0);
+            manager.settle();
+        }
+        if (amount1 > 0) {
+            manager.sync(key.currency1);
+            IERC20(Currency.unwrap(key.currency1)).transferFrom(payer, address(manager), amount1);
+            manager.settle();
+        }
+        return "";
+    }
+}
+
 /// @dev Third-party LP helper. The router is the V4 position owner (`sender` in the hook).
 contract LiquidityRouter is IUnlockCallback {
     IPoolManager public immutable manager;
@@ -98,26 +129,18 @@ contract MockPositionNft is ERC721 {
     }
 }
 
-contract ArmableRebasingQuote is ERC20 {
-    bool public armed;
-
+/// @dev Elastic-supply quote: balances change without a transfer (not fee-on-transfer).
+contract RebasingQuote is ERC20 {
     constructor() ERC20("Rebase", "RBS") {}
 
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
 
-    function arm() external {
-        armed = true;
-    }
-
-    function _update(address from, address to, uint256 value) internal override {
-        if (armed && from != address(0) && to != address(0) && value > 1) {
-            super._update(from, to, value - 1);
-            super._update(from, address(0xDEAD), 1);
-        } else {
-            super._update(from, to, value);
-        }
+    /// @notice Reduce `who`'s balance in place. This is the unsupported rebasing behavior.
+    function rebaseDown(address who, uint256 bps) external {
+        uint256 burnAmt = (balanceOf(who) * bps) / 10_000;
+        if (burnAmt > 0) _burn(who, burnAmt);
     }
 }
 
@@ -153,6 +176,7 @@ abstract contract V4GraduationBase is BaseTest {
     V4LiquidityManager internal v4lm;
     LiquidityAttacker internal attacker;
     LiquidityRouter internal lpRouter;
+    DonateRouter internal donateRouter;
 
     function setUp() public virtual override {
         super.setUp();
@@ -173,6 +197,7 @@ abstract contract V4GraduationBase is BaseTest {
         locker.setLiquidityManager(address(v4lm));
         attacker = new LiquidityAttacker(IPoolManager(address(poolManager)));
         lpRouter = new LiquidityRouter(IPoolManager(address(poolManager)));
+        donateRouter = new DonateRouter(IPoolManager(address(poolManager)));
 
         factory = new PairFiFactory(
             PairFiFactory.Deps({
