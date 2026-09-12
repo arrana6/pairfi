@@ -54,6 +54,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     IOracleAdapter public immutable oracleAdapter;
     TokenFactory public immutable tokenFactory;
     address public immutable liquidityManager;
+    address public immutable v4LiquidityManager;
     address public immutable treasury;
 
     BondingCurveFactory public curveFactory;
@@ -95,6 +96,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         address tokenFactory;
         address curveFactory;
         address liquidityManager;
+        address v4LiquidityManager;
         address treasury;
     }
 
@@ -104,6 +106,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
                 || d.emergencyManager == address(0) || d.oracleAdapter == address(0) || d.tokenFactory == address(0)
                 || d.curveFactory == address(0) || d.liquidityManager == address(0) || d.treasury == address(0)
         ) revert ZeroAddress();
+        // v4LiquidityManager may be address(0) only for explicit V2_LEGACY_TEST / unit-test paths.
+        // Production-target deploys must fail-closed if V4 addresses are missing (see DeployGuards).
         assetRegistry = IAssetRegistry(d.assetRegistry);
         pairRegistry = IPairRegistry(d.pairRegistry);
         feeManager = IFeeManager(d.feeManager);
@@ -112,6 +116,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         tokenFactory = TokenFactory(d.tokenFactory);
         curveFactory = BondingCurveFactory(d.curveFactory);
         liquidityManager = d.liquidityManager;
+        v4LiquidityManager = d.v4LiquidityManager;
         treasury = d.treasury;
         _setLaunchConfig(config);
     }
@@ -140,7 +145,9 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         nonReentrant
         returns (bytes32 pairId, address token, address curve)
     {
-        if (emergencyManager.launchesPaused() || emergencyManager.assetRegistryPaused()) revert LaunchesPaused();
+        if (emergencyManager.launchesPaused() || emergencyManager.assetRegistryPaused()) {
+            revert LaunchesPaused();
+        }
         if (!assetRegistry.isActiveQuote(p.quoteAsset)) revert QuoteAssetNotActive(p.quoteAsset);
 
         uint256 fee = feeManager.launchFee();
@@ -172,6 +179,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
             assetRegistry: address(assetRegistry),
             feeManager: address(feeManager),
             liquidityManager: liquidityManager,
+            v4LiquidityManager: v4LiquidityManager,
             emergencyManager: address(emergencyManager),
             treasury: treasury,
             baseToken: token,
@@ -219,7 +227,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         if (virtualQuote0 == 0) virtualQuote0 = 1;
 
         // S = total * (vQ0 + Q) / (2 vQ0 + Q)
-        curveSupply = Math.mulDiv(cfg.totalSupply, virtualQuote0 + graduationTarget, 2 * virtualQuote0 + graduationTarget);
+        curveSupply =
+            Math.mulDiv(cfg.totalSupply, virtualQuote0 + graduationTarget, 2 * virtualQuote0 + graduationTarget);
         // vT0 = S * (vQ0 + Q) / Q
         virtualToken0 = Math.mulDiv(curveSupply, virtualQuote0 + graduationTarget, graduationTarget);
     }

@@ -94,12 +94,11 @@ abstract contract BaseTest is Test {
                 tokenFactory: address(tokenFactory),
                 curveFactory: address(curveFactory),
                 liquidityManager: address(liquidityManager),
+                v4LiquidityManager: address(0),
                 treasury: address(treasury)
             }),
             PairFiFactory.LaunchConfig({
-                totalSupply: TOTAL_SUPPLY,
-                graduationTargetUsd: GRADUATION_USD,
-                virtualQuoteBps: VIRTUAL_QUOTE_BPS
+                totalSupply: TOTAL_SUPPLY, graduationTargetUsd: GRADUATION_USD, virtualQuoteBps: VIRTUAL_QUOTE_BPS
             })
         );
 
@@ -122,9 +121,7 @@ abstract contract BaseTest is Test {
         usdg.mint(alice, 10_000_000e6);
     }
 
-    function _registerAndApprove(address token, IAssetRegistry.AssetType t, string memory sym, address feed)
-        internal
-    {
+    function _registerAndApprove(address token, IAssetRegistry.AssetType t, string memory sym, address feed) internal {
         vm.prank(assetManager);
         assetRegistry.addAsset(token, t, sym, sym, feed, IAssetRegistry.VerificationLevel.VERIFIED);
         vm.prank(riskManager);

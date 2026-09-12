@@ -11,7 +11,9 @@ import {IPairRegistry} from "../interfaces/IPairRegistry.sol";
 import {IAssetRegistry} from "../interfaces/IAssetRegistry.sol";
 import {IFeeManager} from "../interfaces/IFeeManager.sol";
 import {ILiquidityManager} from "../interfaces/ILiquidityManager.sol";
+import {IV4LiquidityManager} from "../interfaces/IV4LiquidityManager.sol";
 import {IEmergencyManager} from "../interfaces/IEmergencyManager.sol";
+import {IProtocolAccessManager} from "../interfaces/IProtocolAccessManager.sol";
 
 /// @title BondingCurve
 /// @notice Constant-product bonding curve with virtual reserves, denominated in an arbitrary quote asset.
@@ -26,7 +28,8 @@ import {IEmergencyManager} from "../interfaces/IEmergencyManager.sol";
 ///      - checks-effects-interactions everywhere, nonReentrant on every state-changing entry point
 ///      - SafeERC20 for all token movement; quote assets are treated as untrusted external contracts
 ///      - state moves to GRADUATED before any external call in graduate(), preventing double graduation
-///      - no admin function can move user funds; the only privileged action is pause/unpause via the registry
+///      - no admin function can move user funds; pause/unpause cannot extract reserves
+///      - once GRADUATING, graduate() stays permissionless (market pause/deprecate cannot trap funds; S2)
 contract BondingCurve is IBondingCurve, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -37,6 +40,7 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
     IAssetRegistry public immutable assetRegistry;
     IFeeManager public immutable feeManager;
     ILiquidityManager public immutable liquidityManager;
+    IV4LiquidityManager public immutable v4LiquidityManager;
     IEmergencyManager public immutable emergencyManager;
     address public immutable treasury;
 
@@ -61,6 +65,10 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
     uint256 public protocolFeesAccrued;
     uint256 public totalCreatorFeesClaimed;
     uint256 public totalProtocolFeesSwept;
+    /// @notice Leftover base refunded at V4 graduation. Not a trading fee. Not sweepable.
+    uint256 public graduationDustBase;
+    /// @notice Leftover quote refunded at V4 graduation. Not a trading fee. Not sweepable.
+    uint256 public graduationDustQuote;
 
     error OnlyFactory();
     error OnlyRegistry();
@@ -69,6 +77,8 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
     error SupplyNotFunded(uint256 expected, uint256 actual);
     error CurveNotActive(CurveState state);
     error CurveNotGraduating(CurveState state);
+    error UnauthorizedRecovery();
+    error InvalidGraduationPrice();
     error MarketPaused();
     error TradingPausedGlobally();
     error QuoteAssetNotActive();
@@ -84,6 +94,7 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         assetRegistry = IAssetRegistry(init.assetRegistry);
         feeManager = IFeeManager(init.feeManager);
         liquidityManager = ILiquidityManager(init.liquidityManager);
+        v4LiquidityManager = IV4LiquidityManager(init.v4LiquidityManager);
         emergencyManager = IEmergencyManager(init.emergencyManager);
         treasury = init.treasury;
         baseToken = init.baseToken;
@@ -190,28 +201,90 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         emit Sell(msg.sender, tokensIn, quoteOut, fee, realQuoteReserve, tokensSold);
     }
 
-    /// @notice Migrate reserves to the AMM. Callable by anyone once the curve is GRADUATING — there is nothing
-    ///         to gain from calling it since all parameters are fixed and liquidity is locked in the manager.
+    /// @notice Permissionless predetermined graduation. Market pause/deprecation cannot trap GRADUATING funds (S2).
+    ///         A global emergency trading pause may temporarily block this; use `completeGraduation` to recover.
     function graduate() external nonReentrant returns (address pool) {
-        if (paused) revert MarketPaused();
-        if (emergencyManager.tradingPaused()) revert TradingPausedGlobally();
+        pool = _graduate(false);
+    }
+
+    /// @notice Privileged recovery: same predetermined graduation as `graduate()`, even while globally paused.
+    ///         Never transfers graduation principal to an admin wallet.
+    function completeGraduation() external nonReentrant returns (address pool) {
+        _assertRecoveryAuthorized();
+        pool = _graduate(true);
+    }
+
+    function _graduate(bool ignoreGlobalPause) internal returns (address pool) {
+        // Per-market pause/deprecate must not brick graduation. Global emergency pause may, unless recovering.
+        if (!ignoreGlobalPause && emergencyManager.tradingPaused()) revert TradingPausedGlobally();
         if (state != CurveState.GRADUATING) revert CurveNotGraduating(state);
 
-        // effects first: GRADUATED before any external call, so re-entry or replay can never graduate twice
-        state = CurveState.GRADUATED;
         uint256 quoteAmount = realQuoteReserve;
-        realQuoteReserve = 0;
-        // everything not sold on the curve (LP reserve + rounding dust) becomes AMM liquidity
         uint256 baseAmount = totalSupply - tokensSold;
+        uint256 vT = virtualToken0 - tokensSold;
+        if (vT == 0 || quoteAmount == 0 || baseAmount == 0) revert InvalidGraduationPrice();
+        uint256 quotePer1e18Base = Math.mulDiv(virtualQuote0 + quoteAmount, 1e18, vT);
 
-        // interactions
+        // effects first: GRADUATED before any external call so a callback cannot graduate twice.
+        // A failing V4/V2 call reverts the whole transaction; the market stays GRADUATING.
+        state = CurveState.GRADUATED;
+        realQuoteReserve = 0;
+
+        if (address(v4LiquidityManager) != address(0)) {
+            IERC20(baseToken).forceApprove(address(v4LiquidityManager), baseAmount);
+            IERC20(quoteAsset).forceApprove(address(v4LiquidityManager), quoteAmount);
+            IV4LiquidityManager.GraduationResult memory r = v4LiquidityManager.graduateAndLock(
+                pairId, baseToken, quoteAsset, baseAmount, quoteAmount, quotePer1e18Base
+            );
+            pairRegistry.recordV4Graduation(
+                pairId,
+                IPairRegistry.V4Graduation({
+                    poolId: r.poolId,
+                    positionId: r.positionId,
+                    hook: r.hook,
+                    locker: r.locker,
+                    fee: r.fee,
+                    tickSpacing: r.tickSpacing
+                })
+            );
+            emit GraduationCompleted(
+                pairId,
+                r.poolId,
+                r.positionId,
+                baseToken,
+                quoteAsset,
+                r.baseUsed,
+                r.quoteUsed,
+                r.fee,
+                r.tickSpacing,
+                r.hook,
+                r.locker
+            );
+            emit Graduated(r.locker, r.baseUsed, r.quoteUsed);
+            _recordGraduationDust();
+            return r.locker;
+        }
+
+        // Legacy / testnet V2 mock path
         IERC20(baseToken).forceApprove(address(liquidityManager), baseAmount);
         IERC20(quoteAsset).forceApprove(address(liquidityManager), quoteAmount);
         pool = liquidityManager.createPoolAndLock(baseToken, quoteAsset, baseAmount, quoteAmount);
         ammPool = pool;
-
         pairRegistry.recordGraduation(pairId, pool);
         emit Graduated(pool, baseAmount, quoteAmount);
+    }
+
+    function _assertRecoveryAuthorized() internal view {
+        IProtocolAccessManager am = IProtocolAccessManager(_accessManagerOf(address(pairRegistry)));
+        if (!am.hasRole(am.EMERGENCY_ROLE(), msg.sender) && !am.hasRole(bytes32(0), msg.sender)) {
+            revert UnauthorizedRecovery();
+        }
+    }
+
+    function _accessManagerOf(address controlled) internal view returns (address am) {
+        (bool ok, bytes memory data) = controlled.staticcall(abi.encodeWithSignature("accessManager()"));
+        if (!ok || data.length < 32) revert UnauthorizedRecovery();
+        am = abi.decode(data, (address));
     }
 
     // ---------------------------------------------------------------------
@@ -310,6 +383,17 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         if (paused) revert MarketPaused();
         if (emergencyManager.tradingPaused()) revert TradingPausedGlobally();
         if (state != CurveState.ACTIVE) revert CurveNotActive(state);
+    }
+
+    /// @dev Refunded V4 mint leftover sits on this curve. It is not booked as creator/protocol
+    ///      trading fees and has no rescue / withdraw. `claimCreatorFees` / `sweepProtocolFees`
+    ///      transfer only their accrued amounts.
+    function _recordGraduationDust() internal {
+        graduationDustBase = IERC20(baseToken).balanceOf(address(this));
+        uint256 quoteBal = IERC20(quoteAsset).balanceOf(address(this));
+        uint256 fees = creatorFeesAccrued + protocolFeesAccrued;
+        graduationDustQuote = quoteBal > fees ? quoteBal - fees : 0;
+        emit GraduationDustRecorded(pairId, baseToken, graduationDustBase, quoteAsset, graduationDustQuote);
     }
 
     function _accrueFees(uint256 fee) internal {
