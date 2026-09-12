@@ -142,6 +142,13 @@
   .text-down {
     color: oklch(0.72 0.19 22);
   }
+  .kicker {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
   .bg-grid {
     background-image:
       radial-gradient(ellipse 70% 55% at 88% -10%, oklch(0.62 0.10 232 / 16%), transparent 58%),

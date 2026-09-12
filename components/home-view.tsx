@@ -1,40 +1,44 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Rocket, Compass } from "lucide-react";
+import { ArrowRight, ArrowLeftRight, LineChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PairCard, RelativeWinnerCard } from "@/components/pair-card";
 import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
-import { useStats } from "@/hooks/use-api";
+import { PairExamples } from "@/components/pair-examples";
+import { DiscoveryNav } from "@/components/discovery-nav";
+import { RelativeFormulaPreview } from "@/components/relative-performance";
+import { useMarkets, useStats } from "@/hooks/use-api";
 import { formatCount, formatUsd } from "@/lib/format";
+import { BRAND } from "@/lib/product/catalog";
 import type { Stats } from "@/lib/api/types";
 
 export function HomeView({ initial }: { initial?: Stats }) {
   const { data, isLoading, isError } = useStats(initial);
+  const { data: performers } = useMarkets({ sort: "gainers" });
+  const { data: curve } = useMarkets({ status: "ACTIVE_CURVE", sort: "trending" });
+  const { data: graduated } = useMarkets({ status: "GRADUATED", sort: "volume" });
 
   return (
     <div className="space-y-14">
       <section className="relative overflow-hidden rounded-lg border bg-grid px-6 py-14 md:px-12 md:py-20">
-        <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-primary/20 blur-3xl" />
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Universal pairing protocol</p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight md:text-6xl">
-          Any asset. Any pair. Any market.
-        </h1>
+        <p className="kicker text-primary">{BRAND.name}</p>
+        <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight md:text-6xl">{titleCase(BRAND.line)}</h1>
+        <p className="mt-4 text-sm font-medium uppercase tracking-[0.18em] text-muted-foreground">{BRAND.thesis}</p>
         <p className="mt-5 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Launch tokens against verified crypto, Stock Tokens, RWAs and other supported assets. Discover markets based on the
-          relationship between two assets.
+          Launch a token against a verified quote asset. Discover, rank and analyze the market as a pair — not as a standalone ticker.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg">
             <Link href="/launch">
-              <Rocket className="size-4" /> Launch Token
+              <ArrowLeftRight className="size-4" /> Launch a pair
             </Link>
           </Button>
           <Button asChild size="lg" variant="outline">
             <Link href="/markets">
-              <Compass className="size-4" /> Explore Markets
+              <LineChart className="size-4" /> Explore markets
             </Link>
           </Button>
         </div>
@@ -52,20 +56,38 @@ export function HomeView({ initial }: { initial?: Stats }) {
         </div>
       )}
 
-      <Section title="Trending pairs" href="/markets?sort=trending" description="Ranked by volume growth, liquidity, unique traders and relative performance — not price alone.">
-        <CardGrid loading={isLoading && !data} items={data?.trending} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No markets yet. Be the first to launch one." />
-      </Section>
+      <DiscoveryNav />
+      <PairExamples />
+
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <Section title="Trending pairs" href="/markets?board=trending&sort=trending" description="Ranked by volume growth, liquidity, unique traders and relative performance — not price alone.">
+          <CardGrid loading={isLoading && !data} items={data?.trending} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No markets yet. Be the first to launch one." />
+        </Section>
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold tracking-tight">How relative performance works</h2>
+          <RelativeFormulaPreview />
+        </div>
+      </div>
 
       <Section title="Biggest relative winners" href="/markets?sort=relative" description="Token return minus quote asset return over 24 hours.">
         <CardGrid loading={isLoading && !data} items={data?.relativeWinners} render={(m) => <RelativeWinnerCard key={m.pairId} market={m} />} empty="Relative performance appears once markets have 24h of price history." />
       </Section>
 
       <div className="grid gap-10 lg:grid-cols-2">
-        <Section title="New markets" href="/markets?sort=new">
-          <CardGrid cols={2} loading={isLoading && !data} items={data?.newMarkets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} showRelative={false} />} empty="No markets yet." />
+        <Section title="New pairs" href="/markets?board=new&sort=new">
+          <CardGrid cols={2} loading={isLoading && !data} items={data?.newMarkets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No markets yet." />
         </Section>
-        <Section title="Top volume" href="/markets?sort=volume">
-          <CardGrid cols={2} loading={isLoading && !data} items={data?.topVolume.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} showRelative={false} />} empty="No trades yet." />
+        <Section title="Top performers" href="/markets?board=performers&sort=gainers">
+          <CardGrid cols={2} loading={!performers} items={performers?.markets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No 24h movers yet." />
+        </Section>
+      </div>
+
+      <div className="grid gap-10 lg:grid-cols-2">
+        <Section title="Bonding-curve markets" href="/markets?board=curve&status=ACTIVE_CURVE" description="Still collecting quote reserves toward graduation.">
+          <CardGrid cols={2} loading={!curve} items={curve?.markets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No bonding-curve markets in the current catalog." />
+        </Section>
+        <Section title="Graduated markets" href="/markets?board=graduated&status=GRADUATED" description="Migrated to an AMM after hitting the graduation target.">
+          <CardGrid cols={2} loading={!graduated} items={graduated?.markets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No graduated markets in the current catalog." />
         </Section>
       </div>
 
@@ -100,6 +122,14 @@ export function HomeView({ initial }: { initial?: Stats }) {
       </section>
     </div>
   );
+}
+
+function titleCase(line: string) {
+  return line
+    .toLowerCase()
+    .split(". ")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(". ");
 }
 
 function Metric({ label, value }: { label: string; value?: string }) {
