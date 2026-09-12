@@ -1,5 +1,9 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 
+// PairFi raw token amounts are 18-decimal integers (up to ~78 digits). decimal.js
+// defaults to 20 significant digits, which silently rounds curve fills like PFTL.
+Prisma.Decimal.set({ precision: 80, toExpNeg: -40, toExpPos: 80 });
+
 export type Dec = Prisma.Decimal;
 export const D = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 export const ZERO = D(0);

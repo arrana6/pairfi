@@ -749,7 +749,7 @@ async function updatePosition(t: TradeInput, valueUsd: Prisma.Decimal) {
   await prisma.position.update({
     where: key,
     data: {
-      quantity: existing.quantity.minus(sellQty),
+      quantity: existing.quantity.minus(sellQty).toFixed(0),
       costBasisUsd: existing.costBasisUsd.minus(releasedUsd),
       costBasisQuote: existing.costBasisQuote.minus(releasedQuote).toFixed(0),
       realizedPnlUsd: { increment: valueUsd.minus(releasedUsd) },

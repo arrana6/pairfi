@@ -4,8 +4,11 @@ import { json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-/** Quote assets from the on-chain registry (demo) or live Robinhood quote tokens (live). */
+/**
+ * Quote assets from PairFi's on-chain Asset Registry (demo / testnet / source=registry|launch).
+ * Live DEX discovery is never used for Launch. source=registry always reads the registry.
+ */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  return json(await serviceAssets(sp.get("status"), sp.get("type")));
+  return json(await serviceAssets(sp.get("status"), sp.get("type"), sp.get("source")));
 }

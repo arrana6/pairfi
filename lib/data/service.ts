@@ -5,6 +5,8 @@ import { correlation, normalizedSeries, relativePerformance } from "@/lib/analyt
 import { marketHealth } from "@/lib/analytics/health";
 import { BUCKETS, PERIOD_SECONDS, toNumber } from "@/lib/analytics/math";
 import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/types";
+import { LOCAL_CHAIN_ID } from "@/lib/chain/config";
+import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading } from "@/lib/data/mode";
 import { cached, cacheKey } from "@/lib/data/cache";
@@ -32,7 +34,7 @@ import type { LivePool } from "@/lib/data/types";
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 function meta(sources: string[], warnings: string[] = []): DataMeta {
-  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337) };
+  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID) };
 }
 
 function demoMeta(): DataMeta {
@@ -432,16 +434,111 @@ export async function serviceHolders(pairId: string, limit: number): Promise<Hol
   };
 }
 
-export async function serviceAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
-  if (!isLiveData()) {
-    const assets = await prisma.asset.findMany({
-      where: {
-        ...(status ? { status: status as never } : {}),
-        ...(type ? { type: type as never } : {}),
-      },
-      orderBy: [{ volumeTotalUsd: "desc" }, { symbol: "asc" }],
-    });
-    return { assets: assets as never, meta: demoMeta() };
+function fromIndexedAsset(a: {
+  address: string;
+  chainId: number;
+  symbol: string;
+  name: string;
+  type: Asset["type"];
+  decimals: number;
+  oracle: string | null;
+  status: Asset["status"];
+  verificationLevel: Asset["verificationLevel"];
+  addedAt: Date;
+  priceUsd: { toString(): string } | null;
+  oracleUpdatedAt: Date | null;
+  oracleStatus: Asset["oracleStatus"];
+  marketCount: number;
+  volumeTotalUsd: { toString(): string };
+  liquidityTotalUsd: { toString(): string };
+}): Asset {
+  return {
+    address: a.address,
+    chainId: a.chainId,
+    symbol: a.symbol,
+    name: a.name,
+    type: a.type,
+    decimals: a.decimals,
+    oracle: a.oracle,
+    status: a.status,
+    verificationLevel: a.verificationLevel,
+    addedAt: a.addedAt.toISOString(),
+    priceUsd: a.priceUsd?.toString() ?? null,
+    oracleUpdatedAt: a.oracleUpdatedAt?.toISOString() ?? null,
+    oracleStatus: a.oracleStatus,
+    marketCount: a.marketCount,
+    volumeTotalUsd: a.volumeTotalUsd.toString(),
+    liquidityTotalUsd: a.liquidityTotalUsd.toString(),
+  };
+}
+
+function filterAssets(assets: Asset[], status?: string | null, type?: string | null): Asset[] {
+  let next = assets;
+  if (status) next = next.filter((a) => a.status === status);
+  if (type) next = next.filter((a) => a.type === type);
+  return next.sort((a, b) => Number(b.volumeTotalUsd) - Number(a.volumeTotalUsd) || a.symbol.localeCompare(b.symbol));
+}
+
+/**
+ * PairFi quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
+ * Used for Launch and for demo/testnet `/api/assets`. Never invents ticker cards.
+ */
+async function serviceRegistryAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
+  const sources: string[] = [];
+  const warnings: string[] = [];
+  let onchain: Asset[] = [];
+  try {
+    onchain = await readOnchainRegistryAssets();
+    sources.push("asset-registry");
+  } catch (err) {
+    warnings.push(`AssetRegistry: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  let indexed: Asset[] = [];
+  try {
+    const rows = await prisma.asset.findMany();
+    indexed = rows.map(fromIndexedAsset);
+    sources.push("indexer");
+  } catch (err) {
+    warnings.push(`Indexer: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  const byAddress = new Map<string, Asset>();
+  if (onchain.length > 0) {
+    for (const asset of onchain) byAddress.set(asset.address, { ...asset });
+    for (const extra of indexed) {
+      const current = byAddress.get(extra.address);
+      if (!current) continue;
+      current.marketCount = extra.marketCount;
+      current.volumeTotalUsd = extra.volumeTotalUsd;
+      current.liquidityTotalUsd = extra.liquidityTotalUsd;
+      if (current.priceUsd == null) {
+        current.priceUsd = extra.priceUsd;
+        current.oracleUpdatedAt = extra.oracleUpdatedAt;
+        current.oracleStatus = extra.oracleStatus;
+      }
+    }
+  } else {
+    for (const extra of indexed) byAddress.set(extra.address, extra);
+    if (!onchain.length && !indexed.length && warnings.length) {
+      throw new Error(warnings.join(" "));
+    }
+  }
+
+  return {
+    assets: filterAssets([...byAddress.values()], status, type),
+    meta: meta(sources.length ? sources : ["none"], warnings),
+  };
+}
+
+export async function serviceAssets(
+  status?: string | null,
+  type?: string | null,
+  source?: string | null,
+): Promise<AssetListResult> {
+  const registrySource = source === "registry" || source === "launch";
+  if (registrySource || !isLiveData()) {
+    return serviceRegistryAssets(status, type);
   }
   const { markets, sources, warnings } = await liveMarkets();
   const byQuote = new Map<string, { asset: Asset; volume: number; liq: number; count: number }>();

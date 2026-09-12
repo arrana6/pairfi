@@ -7,7 +7,7 @@ import { useAccount, useReadContract } from "wagmi";
 import { ArrowDownUp, Droplets, Info } from "lucide-react";
 import type { Market } from "@/lib/api/types";
 import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi } from "@/lib/abis";
-import { addresses } from "@/lib/chain/addresses";
+import { addresses, isProtocolConfigured } from "@/lib/chain/addresses";
 import { isTestnet } from "@/lib/chain/config";
 import { formatBps, formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
 import { useTokenBalance, useAllowance } from "@/hooks/use-token";
@@ -143,6 +143,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     ? "Trading is locked in this preview"
     : liveDiscovery
       ? "Live Robinhood pools are discovery-only here"
+    : !isProtocolConfigured
+      ? "PairFi contracts are not configured for this network"
     : !isConnected
     ? "Connect your wallet to trade"
     : tradingPaused
@@ -216,7 +218,9 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     if (hash) await refetchBalIn();
   };
 
-  const isTestAsset = isTestnet && config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase());
+  const isMockFaucetAsset =
+    isTestnet &&
+    config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase() && t.officialToken !== true);
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
@@ -333,7 +337,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </Button>
       )}
 
-      {isTestAsset && mode === "buy" && (
+      {isMockFaucetAsset && mode === "buy" && (
         <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
           <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
         </Button>

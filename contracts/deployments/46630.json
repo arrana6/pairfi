@@ -1,0 +1,22 @@
+{
+  "accessManager": "0x440E5d58Fa8A85085DC8fd09C75C95F5301a75b7",
+  "assetRegistry": "0xcDB16aB270FED35313e4F6062B286ceb358756e4",
+  "chainId": 46630,
+  "curveFactory": "0x5279F2b8BA060724D9543770Fd8b79bA801e62EF",
+  "deployedAt": 1789141019,
+  "emergencyManager": "0x11C55b2a773BD65697d87011e60eb1E0c84109a7",
+  "factory": "0x9E0b74AC246B2C085420e68E46093DE605D30788",
+  "feeManager": "0xF368bb6B270677Dc283030e024C797Ba67e9FAE3",
+  "liquidityManager": "0x6B01d571b8FAd1d93155c03d38f11d16eC8bf020",
+  "network": "robinhood-testnet",
+  "oracleAdapter": "0x7CfD494848E2223b4897d61a5D43d6a2E2846D5e",
+  "oracleKind": "TEST_MOCK_AGGREGATOR",
+  "pairRegistry": "0x66030619BF0D926988D1BC86E8d1738b7a640496",
+  "startBlock": 117532841,
+  "superAdmin": "0x8043583694b5B1083501A4B10319e5d98e410972",
+  "tokenFactory": "0xa4a557dFBA7c7C4ae402E15EDc7752CF43236d88",
+  "treasury": "0x187129bb2EB77af3C5E23ebbE58Bb0D369eF07FA",
+  "uniswapFactory": "0x53747804a70d7597281973d9Ab45Cdd3370BAe53",
+  "uniswapKind": "TEST_MOCK_AMM",
+  "uniswapRouter": "0x6820a0080D7E2b64F6Bb3351159acE8cdD7eE530"
+}

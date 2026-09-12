@@ -151,13 +151,15 @@ export type ProtocolState = {
 export type AppConfig = {
   chain: { id: number; name: string; testnet: boolean; local: boolean; explorer: string | null };
   addresses: Record<string, string>;
-  testAssets: { symbol: string; token: string; feed: string }[];
+  testAssets: { symbol: string; token: string; feed: string; officialToken?: boolean; oracleKind?: string }[];
   protocol: ProtocolState;
   indexer: { lastBlock: string; updatedAt: string } | null;
   dataMode: "demo" | "live";
   previewLockTrading: boolean;
   liveExplorer: string | null;
   liveChainId: number;
+  protocolConfigured?: boolean;
+  deploymentError?: string | null;
 };
 
 export type Stats = {
