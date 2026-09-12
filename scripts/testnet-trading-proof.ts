@@ -469,7 +469,7 @@ async function sendAndWait(
   console.log(`${label} explorer ${explorerTx(hash)}`);
   const receipt = await ctx.publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });
   if (receipt.status !== "success") fail(`${label} reverted (${hash})`);
-  if (receipt.chainId && receipt.chainId !== TESTNET) fail(`${label} mined on chain ${receipt.chainId}`);
+  await assertTestnet(ctx.publicClient, `${label} post-mine`);
   console.log(`${label} block ${receipt.blockNumber} status ${receipt.status}`);
   return { hash, block: receipt.blockNumber.toString(), receipt };
 }
