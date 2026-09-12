@@ -18,6 +18,7 @@
     "contracts:deploy:testnet": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url https://rpc.testnet.chain.robinhood.com --broadcast --slow --gas-estimate-multiplier 200",
     "testnet:launch": "tsx scripts/testnet-launch.ts",
     "testnet:verify-quotes": "tsx scripts/verify-testnet-quote-assets.ts",
+    "testnet:trading-proof": "tsx scripts/testnet-trading-proof.ts",
     "abi:sync": "tsx scripts/sync-abis.ts"
   },
   "dependencies": {
