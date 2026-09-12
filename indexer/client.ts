@@ -1,14 +1,18 @@
 import "dotenv/config";
 import { createPublicClient, http, type Address, type PublicClient } from "viem";
-import { activeChain } from "@/lib/chain/config";
-import { loadDeployment } from "@/lib/chain/deployment.server";
+import { activeChain, LOCAL_CHAIN_ID } from "@/lib/chain/config";
+import { loadDeployment, requireDeploymentFile, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import type { ProtocolAddresses } from "@/lib/chain/addresses";
 
-export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
+export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
 export const RPC_URL = process.env.INDEXER_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "http://127.0.0.1:8545";
 export const POLL_MS = Number(process.env.INDEXER_POLL_MS ?? 2000);
-export const START_BLOCK = BigInt(process.env.INDEXER_START_BLOCK ?? 0);
+export const START_BLOCK = resolveIndexerStartBlock(CHAIN_ID);
 export const BATCH_SIZE = BigInt(process.env.INDEXER_BATCH_SIZE ?? 2000);
+
+if (CHAIN_ID !== LOCAL_CHAIN_ID) {
+  requireDeploymentFile(CHAIN_ID);
+}
 
 export const client: PublicClient = createPublicClient({
   chain: activeChain,

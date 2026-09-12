@@ -34,9 +34,15 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local pnpm store created by some installs
+.pnpm-store/
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local pnpm store created during agent install
+.pnpm-store/

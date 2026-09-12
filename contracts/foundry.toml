@@ -26,4 +26,4 @@ bracket_spacing = false
 
 [rpc_endpoints]
 local = "http://127.0.0.1:8545"
-robinhood_testnet = "${RPC_URL}"
+robinhood_testnet = "https://rpc.testnet.chain.robinhood.com"

@@ -8,19 +8,35 @@ import { usePublicClient } from "wagmi";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Rocket, Upload } from "lucide-react";
 import type { Asset } from "@/lib/api/types";
 import { PairFiFactoryAbi, FeeManagerAbi } from "@/lib/abis";
-import { addresses } from "@/lib/chain/addresses";
+import { addresses, isProtocolConfigured, protocolNotReadyReason } from "@/lib/chain/addresses";
+import { activeChain } from "@/lib/chain/config";
 import { api, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { AssetSelector } from "@/components/asset-selector";
 import { TokenAvatar, PairAvatar } from "@/components/token-avatar";
 import { TransactionStatus } from "@/components/transaction-status";
 import { WalletButton } from "@/components/wallet-button";
+import { ExplorerLink } from "@/components/explorer-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBps, formatTokenAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+type LaunchResult = {
+  pairId: string;
+  token: Address;
+  curve: Address;
+  quote: Address;
+  quoteSymbol: string;
+  creator: Address;
+  txHash: Hash;
+  name: string;
+  symbol: string;
+  network: string;
+  chainId: number;
+};
 
 const STEPS = ["Token", "Quote asset", "Configuration", "Preview"];
 const MAX_LOGO_BYTES = 200 * 1024;
@@ -31,7 +47,7 @@ const emptyForm: TokenForm = { name: "", symbol: "", logoUrl: "", description: "
 
 export function LaunchWizard() {
   const router = useRouter();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId: walletChainId } = useAccount();
   const publicClient = usePublicClient();
   const { data: config } = useConfig();
   const [step, setStep] = useState(0);
@@ -39,12 +55,18 @@ export function LaunchWizard() {
   const [quote, setQuote] = useState<Asset | null>(null);
   const [similar, setSimilar] = useState<{ address: string; name: string }[]>([]);
   const [logoError, setLogoError] = useState<string | null>(null);
-  const [launchedPair, setLaunchedPair] = useState<string | null>(null);
+  const [launchResult, setLaunchResult] = useState<LaunchResult | null>(null);
   const tx = useTransaction();
 
   const errors = useMemo(() => validate(form), [form]);
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
   const previewLocked = config?.previewLockTrading ?? false;
+  const protocolReady = (config?.protocolConfigured ?? isProtocolConfigured) && isProtocolConfigured;
+  const readyError =
+    config?.deploymentError ??
+    (protocolReady ? null : protocolNotReadyReason(activeChain.id));
+  const wrongChain = Boolean(isConnected && walletChainId != null && walletChainId !== activeChain.id);
+  const quoteValid = Boolean(quote && quote.status === "ACTIVE" && quote.oracleStatus === "HEALTHY");
 
   useEffect(() => {
     const symbol = form.symbol;
@@ -88,6 +110,16 @@ export function LaunchWizard() {
 
   const launch = async () => {
     if (!quote || !address || !publicClient) return;
+    if (!protocolReady) {
+      tx.reset();
+      alert(readyError ?? "PairFi contracts are not configured for this network.");
+      return;
+    }
+    if (!quoteValid) {
+      tx.reset();
+      alert("The selected quote asset is not an ACTIVE Asset Registry entry with a healthy oracle.");
+      return;
+    }
     let metadataURI = "";
     try {
       const meta = await api<{ metadataURI: string }>("/api/launch/metadata", { method: "POST", body: JSON.stringify({ ...form, creator: address }) });
@@ -97,7 +129,7 @@ export function LaunchWizard() {
       alert(`Could not save token metadata: ${(err as Error).message}`);
       return;
     }
-    const hash = await tx.run(
+    await tx.run(
       [
         {
           label: `Launch ${form.symbol} / ${quote.symbol}`,
@@ -110,25 +142,40 @@ export function LaunchWizard() {
       ] as never,
       async (h: Hash) => {
         const receipt = await publicClient.getTransactionReceipt({ hash: h });
+        const confirmedChain = await publicClient.getChainId();
+        if (confirmedChain !== activeChain.id) {
+          throw new Error(`Launch confirmed on chain ${confirmedChain}, not ${activeChain.id}.`);
+        }
         for (const log of receipt.logs) {
           try {
             const decoded = decodeEventLog({ abi: PairFiFactoryAbi, data: log.data, topics: log.topics });
             if (decoded.eventName === "PairCreated") {
-              setLaunchedPair((decoded.args as { pairId: string }).pairId.toLowerCase());
+              const args = decoded.args as {
+                pairId: `0x${string}`;
+                baseToken: Address;
+                quoteAsset: Address;
+                bondingCurve: Address;
+                creator: Address;
+              };
+              setLaunchResult({
+                pairId: args.pairId.toLowerCase(),
+                token: args.baseToken,
+                curve: args.bondingCurve,
+                quote: args.quoteAsset,
+                quoteSymbol: quote.symbol,
+                creator: args.creator,
+                txHash: h,
+                name: form.name.trim(),
+                symbol: form.symbol,
+                network: activeChain.name,
+                chainId: activeChain.id,
+              });
             }
           } catch {}
         }
       },
     );
-    if (hash && launchedPair) router.push(`/pairs/${launchedPair}`);
   };
-
-  useEffect(() => {
-    if (tx.state.stage === "confirmed" && launchedPair) {
-      const t = setTimeout(() => router.push(`/pairs/${launchedPair}`), 1500);
-      return () => clearTimeout(t);
-    }
-  }, [tx.state.stage, launchedPair, router]);
 
   const canNext = step === 0 ? Object.keys(errors).length === 0 : step === 1 ? Boolean(quote) : true;
 
@@ -147,6 +194,16 @@ export function LaunchWizard() {
           ))}
         </ol>
 
+        {readyError && (
+          <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {readyError}
+          </div>
+        )}
+        {wrongChain && (
+          <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wallet is on chain {walletChainId}. PairFi will switch you to {activeChain.name} ({activeChain.id}) before sending a launch transaction.
+          </div>
+        )}
         {launchesPaused && (
           <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" /> New launches are currently paused by the protocol emergency controls. You can prepare a launch but the transaction will revert until launches resume.
@@ -212,8 +269,17 @@ export function LaunchWizard() {
           <section className="space-y-4 rounded-md border bg-card p-5">
             <div>
               <h2 className="text-lg font-semibold">What should your token trade against?</h2>
-              <p className="text-sm text-muted-foreground">The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick.</p>
+              <p className="text-sm text-muted-foreground">
+                The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick.
+                PairFi reads ACTIVE Asset Registry contracts — approved quotes persist and can be reused for future launches.
+                Only entries with a healthy oracle can be selected.
+              </p>
             </div>
+            {activeChain.testnet && (
+              <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                {activeChain.name} quotes come only from the on-chain Asset Registry. Some official testnet tokens use an explicitly labelled TEST mock oracle because this network has no documented production Chainlink feeds. Unregistered tickers are not shown.
+              </p>
+            )}
             <AssetSelector value={quote} onChange={setQuote} />
           </section>
         )}
@@ -278,12 +344,12 @@ export function LaunchWizard() {
             {!isConnected ? (
               <WalletButton />
             ) : (
-              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked}>
-                <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : tx.busy ? "Confirm in wallet…" : "Launch Market"}
+              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked || Boolean(readyError) || !quoteValid}>
+                <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : readyError ? "Contracts not configured" : tx.busy ? "Confirm in wallet…" : "Launch Market"}
               </Button>
             )}
             <TransactionStatus state={tx.state} onDismiss={tx.reset} />
-            {tx.state.stage === "confirmed" && launchedPair && <p className="text-sm text-emerald-300">Market created. Redirecting to the pair page…</p>}
+            {launchResult && <LaunchReceipt result={launchResult} onOpen={() => router.push(`/pairs/${launchResult.pairId}`)} />}
           </section>
         )}
 
@@ -326,6 +392,30 @@ export function LaunchWizard() {
           </div>
         )}
       </aside>
+    </div>
+  );
+}
+
+function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () => void }) {
+  return (
+    <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4">
+      <p className="text-sm font-semibold text-emerald-200">Launch confirmed on {result.network}</p>
+      <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+        <Row k="Token name" v={result.name} />
+        <Row k="Token symbol" v={result.symbol} />
+        <Row k="Token contract" v={<ExplorerLink value={result.token} kind="token" full />} />
+        <Row k="Pair / bonding curve" v={<ExplorerLink value={result.curve} kind="address" full />} />
+        <Row k="Quote asset" v={result.quoteSymbol} />
+        <Row k="Quote contract" v={<ExplorerLink value={result.quote} kind="token" full />} />
+        <Row k="Pair ID" v={<span className="mono break-all text-xs">{result.pairId}</span>} />
+        <Row k="Creator" v={<ExplorerLink value={result.creator} kind="address" full />} />
+        <Row k="Transaction" v={<ExplorerLink value={result.txHash} kind="tx" full />} />
+        <Row k="Network" v={`${result.network} (${result.chainId})`} />
+        <Row k="Launch status" v="Confirmed on-chain · indexing into PairFi" />
+      </dl>
+      <Button className="w-full" onClick={onOpen}>
+        Open market page
+      </Button>
     </div>
   );
 }

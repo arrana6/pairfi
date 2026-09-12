@@ -46,6 +46,13 @@ export function humanizeError(err: unknown): string {
     if (revert) {
       const name = revert.data?.errorName ?? revert.reason;
       if (name && CONTRACT_ERRORS[name]) return CONTRACT_ERRORS[name];
+      const reason = `${revert.reason ?? ""} ${name ?? ""}`;
+      if (/ERC20:\s*insufficient allowance|ERC20InsufficientAllowance/i.test(reason)) {
+        return CONTRACT_ERRORS.ERC20InsufficientAllowance;
+      }
+      if (/ERC20:\s*insufficient balance|transfer amount exceeds balance|ERC20InsufficientBalance/i.test(reason)) {
+        return CONTRACT_ERRORS.ERC20InsufficientBalance;
+      }
       if (revert.reason) return `Transaction reverted: ${revert.reason}`;
       if (name) return `Transaction reverted (${name}).`;
     }

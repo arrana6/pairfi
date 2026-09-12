@@ -16,9 +16,13 @@ export function PreviewState({ kind, className }: { kind: PreviewKind; className
   );
 }
 
-export function previewKindFromConfig(config?: { dataMode?: string; previewLockTrading?: boolean } | null): PreviewKind | null {
+export function previewKindFromConfig(
+  config?: { dataMode?: string; previewLockTrading?: boolean; chain?: { local?: boolean } } | null,
+): PreviewKind | null {
   if (!config) return null;
   if (config.previewLockTrading) return "PRIVATE PREVIEW";
-  if (config.dataMode === "demo") return "PREVIEW";
+  // dataMode=demo means PairFi indexer discovery (31337 and 46630). Only the local Anvil
+  // catalog is a product preview — Robinhood Testnet is real indexed PairFi markets.
+  if (config.dataMode === "demo" && config.chain?.local) return "PREVIEW";
   return null;
 }

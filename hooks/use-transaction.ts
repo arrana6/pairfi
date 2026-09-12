@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from "wagmi";
 import type { Abi, Address, Hash, ContractFunctionArgs, ContractFunctionName } from "viem";
 import { activeChain } from "@/lib/chain/config";
+import { isProtocolConfigured, protocolNotReadyReason, ZERO_ADDRESS } from "@/lib/chain/addresses";
 import { humanizeError } from "@/lib/errors";
 
 export type TxStage = "idle" | "preparing" | "wallet" | "submitting" | "pending" | "confirmed" | "failed";
@@ -46,11 +47,52 @@ export function useTransaction() {
         setState({ stage: "failed", error: "Connect your wallet first." });
         return null;
       }
+      const notReady = protocolNotReadyReason(activeChain.id);
+      if (notReady || !isProtocolConfigured) {
+        setState({ stage: "failed", error: notReady ?? protocolNotReadyReason(activeChain.id) ?? "PairFi contracts are not configured." });
+        return null;
+      }
+      for (const step of steps) {
+        if (!step.address || step.address === ZERO_ADDRESS) {
+          setState({
+            stage: "failed",
+            error: `A required contract address is missing for "${step.label}". Refusing to send a transaction on the wrong or unconfigured chain.`,
+          });
+          return null;
+        }
+      }
       let lastHash: Hash | null = null;
       try {
         if (chainId !== activeChain.id) {
           setState({ stage: "preparing", label: `Switching to ${activeChain.name}` });
-          await switchChainAsync({ chainId: activeChain.id });
+          try {
+            await switchChainAsync({ chainId: activeChain.id });
+          } catch {
+            await walletClient.request({
+              method: "wallet_addEthereumChain",
+              params: [
+                {
+                  chainId: `0x${activeChain.id.toString(16)}`,
+                  chainName: activeChain.name,
+                  nativeCurrency: {
+                    name: activeChain.nativeCurrency.name,
+                    symbol: activeChain.nativeCurrency.symbol,
+                    decimals: activeChain.nativeCurrency.decimals,
+                  },
+                  rpcUrls: [...activeChain.rpcUrls.default.http],
+                  blockExplorerUrls: activeChain.blockExplorers?.default.url
+                    ? [activeChain.blockExplorers.default.url]
+                    : undefined,
+                },
+              ],
+            });
+          }
+          const walletChain = await walletClient.getChainId();
+          if (walletChain !== activeChain.id) {
+            throw new Error(
+              `Wallet is on chain ${walletChain}, but PairFi is configured for ${activeChain.name} (${activeChain.id}). Switch networks and try again.`,
+            );
+          }
         }
         for (let i = 0; i < steps.length; i++) {
           const step = steps[i];
@@ -68,7 +110,7 @@ export function useTransaction() {
           } as never);
 
           setState({ stage: "wallet", label: step.label });
-          const hash = await walletClient.writeContract(request as never);
+          const hash = await walletClient.writeContract({ ...(request as object), chain: activeChain } as never);
           lastHash = hash;
           setState({ stage: "pending", hash, label: step.label });
           const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });

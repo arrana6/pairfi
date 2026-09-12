@@ -69,6 +69,15 @@ export const addresses: ProtocolAddresses = Object.fromEntries(
   (Object.keys(ADDRESS_ENV_KEYS) as (keyof ProtocolAddresses)[]).map((k) => [k, env(ADDRESS_ENV_KEYS[k])]),
 ) as ProtocolAddresses;
 
-export const isProtocolConfigured = addresses.factory !== ZERO && addresses.pairRegistry !== ZERO;
+export const isProtocolConfigured = addresses.factory !== ZERO && addresses.pairRegistry !== ZERO && addresses.assetRegistry !== ZERO;
+
+export function protocolNotReadyReason(chainId: number): string | null {
+  if (isProtocolConfigured) return null;
+  return (
+    `PairFi contracts are not configured for chain ${chainId}. ` +
+    `Load real addresses from contracts/deployments/${chainId}.json (or NEXT_PUBLIC_*_ADDRESS). ` +
+    `Refusing to send transactions until the factory and Asset Registry are present.`
+  );
+}
 
 export { ZERO as ZERO_ADDRESS };
