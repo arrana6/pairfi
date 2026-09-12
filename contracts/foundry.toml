@@ -11,6 +11,11 @@ optimizer_runs = 200
 via_ir = false
 fs_permissions = [{ access = "read-write", path = "./deployments" }]
 # Vendor trees are compile dependencies only. Do not run Uniswap / OZ / forge-std test suites.
+# Fork tests live in `fork/` and are compiled only under FOUNDRY_PROFILE=fork.
+skip = ["lib", "fork"]
+
+[profile.fork]
+test = "fork"
 skip = ["lib"]
 
 [fuzz]
