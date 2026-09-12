@@ -63,6 +63,13 @@ interface IBondingCurve {
     event CurveUnpaused(address indexed by);
     event CreatorFeesClaimed(address indexed creator, uint256 amount);
     event ProtocolFeesSwept(address indexed treasury, uint256 amount);
+    event GraduationDustRecorded(
+        bytes32 indexed pairId,
+        address indexed baseToken,
+        uint256 baseDust,
+        address quoteAsset,
+        uint256 quoteDust
+    );
 
     function initialize(bytes32 pairId) external;
     function setPaused(bool paused_) external;

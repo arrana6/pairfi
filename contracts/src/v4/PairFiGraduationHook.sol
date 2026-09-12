@@ -9,9 +9,12 @@ import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {BeforeSwapDelta} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 
 /// @title PairFiGraduationHook
-/// @notice Minimal V4 hook: only the GraduationLocker may initialize a PairFi pool, and graduation
-///         liquidity cannot be removed. No swap-fee, creator-fee, or dynamic-fee logic.
+/// @notice Minimal V4 hook: only the GraduationLocker may initialize a PairFi pool, and the
+///         locker's graduation position cannot be removed. Third-party LPs may remove their own
+///         liquidity. No swap-fee, creator-fee, or dynamic-fee logic.
 /// @dev Address must encode BEFORE_INITIALIZE_FLAG | BEFORE_REMOVE_LIQUIDITY_FLAG (official Hooks bits).
+///      Flags are unchanged: `beforeRemoveLiquidity` still fires for every remove; the hook now
+///      gates on `sender == initializer` (the locker / position owner).
 contract PairFiGraduationHook is IHooks {
     IPoolManager public immutable poolManager;
     address public immutable initializer;
@@ -60,14 +63,17 @@ contract PairFiGraduationHook is IHooks {
     }
 
     function beforeRemoveLiquidity(
-        address,
+        address sender,
         PoolKey calldata,
         IPoolManager.ModifyLiquidityParams calldata params,
         bytes calldata
     ) external view returns (bytes4) {
         _onlyPoolManager();
         // Official Hooks routes liquidityDelta <= 0 here. Allow 0-delta pokes for future fee collection.
-        if (params.liquidityDelta < 0) revert GraduationLiquidityLocked();
+        // V4 `sender` is the modifyLiquidity caller and therefore the position owner.
+        // Revert only when the PairFi locker removes its graduation position. Other owners may
+        // remove their own LP. The locker has no decreaseLiquidity path, so principal stays locked.
+        if (params.liquidityDelta < 0 && sender == initializer) revert GraduationLiquidityLocked();
         return IHooks.beforeRemoveLiquidity.selector;
     }
 

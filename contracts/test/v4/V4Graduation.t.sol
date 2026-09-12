@@ -80,11 +80,30 @@ contract V4GraduationTest is V4GraduationBase {
             .getPositionInfo(PoolId.wrap(g.poolId), address(locker), pos.tickLower, pos.tickUpper, pos.salt);
         assertEq(owned, pos.liquidity);
 
-        assertLe(IERC20(token).balanceOf(address(curve)), locker.maxDust(baseReserve));
-        assertLe(nvda.balanceOf(address(curve)) - fees, locker.maxDust(quoteReserve));
-        assertLe(baseReserve - _usedBase(g, token, address(nvda), baseReserve), locker.maxDust(baseReserve));
-        assertLe(quoteReserve - _usedQuote(g, token, address(nvda), quoteReserve), locker.maxDust(quoteReserve));
+        assertLe(IERC20(token).balanceOf(address(curve)), locker.maxDust(token));
+        assertLe(nvda.balanceOf(address(curve)) - fees, locker.maxDust(address(nvda)));
+        assertLe(baseReserve - _usedBase(g, token, address(nvda), baseReserve), locker.maxDust(token));
+        assertLe(quoteReserve - _usedQuote(g, token, address(nvda), quoteReserve), locker.maxDust(address(nvda)));
+        assertEq(curve.graduationDustBase(), IERC20(token).balanceOf(address(curve)));
+        assertEq(curve.graduationDustQuote(), nvda.balanceOf(address(curve)) - fees);
+        assertEq(curve.creatorFeesAccrued() + curve.protocolFeesAccrued(), fees);
         assertEq(locker.supportsFeeCollection(), false);
+
+        uint256 dustBase = curve.graduationDustBase();
+        uint256 dustQuote = curve.graduationDustQuote();
+        uint256 creatorFees = curve.creatorFeesAccrued();
+        uint256 protocolFees = curve.protocolFeesAccrued();
+        if (creatorFees > 0) {
+            vm.prank(creator);
+            curve.claimCreatorFees();
+        }
+        if (protocolFees > 0) {
+            curve.sweepProtocolFees();
+        }
+        assertEq(curve.graduationDustBase(), dustBase);
+        assertEq(curve.graduationDustQuote(), dustQuote);
+        assertEq(IERC20(token).balanceOf(address(curve)), dustBase);
+        assertEq(nvda.balanceOf(address(curve)), dustQuote);
     }
 
     function test_price_18_18_matchesFinalCurvePrice() public {
@@ -106,7 +125,7 @@ contract V4GraduationTest is V4GraduationBase {
         assertEq(sqrtX96, V4PriceMath.sqrtPriceX96FromCurvePrice(t, address(usdg), price));
         IGraduationLocker.Position memory pos = locker.positionOf(id);
         assertGt(pos.liquidity, 0);
-        assertLe(IERC20(t).balanceOf(address(c)), locker.maxDust(TOTAL_SUPPLY - c.tokensSold()));
+        assertLe(IERC20(t).balanceOf(address(c)), locker.maxDust(t));
     }
 
     function test_tokenOrdering_quoteAsCurrency0() public {

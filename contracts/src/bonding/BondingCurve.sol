@@ -65,6 +65,10 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
     uint256 public protocolFeesAccrued;
     uint256 public totalCreatorFeesClaimed;
     uint256 public totalProtocolFeesSwept;
+    /// @notice Leftover base refunded at V4 graduation. Not a trading fee. Not sweepable.
+    uint256 public graduationDustBase;
+    /// @notice Leftover quote refunded at V4 graduation. Not a trading fee. Not sweepable.
+    uint256 public graduationDustQuote;
 
     error OnlyFactory();
     error OnlyRegistry();
@@ -257,6 +261,7 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
                 r.locker
             );
             emit Graduated(r.locker, r.baseUsed, r.quoteUsed);
+            _recordGraduationDust();
             return r.locker;
         }
 
@@ -378,6 +383,17 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         if (paused) revert MarketPaused();
         if (emergencyManager.tradingPaused()) revert TradingPausedGlobally();
         if (state != CurveState.ACTIVE) revert CurveNotActive(state);
+    }
+
+    /// @dev Refunded V4 mint leftover sits on this curve. It is not booked as creator/protocol
+    ///      trading fees and has no rescue / withdraw. `claimCreatorFees` / `sweepProtocolFees`
+    ///      transfer only their accrued amounts.
+    function _recordGraduationDust() internal {
+        graduationDustBase = IERC20(baseToken).balanceOf(address(this));
+        uint256 quoteBal = IERC20(quoteAsset).balanceOf(address(this));
+        uint256 fees = creatorFeesAccrued + protocolFeesAccrued;
+        graduationDustQuote = quoteBal > fees ? quoteBal - fees : 0;
+        emit GraduationDustRecorded(pairId, baseToken, graduationDustBase, quoteAsset, graduationDustQuote);
     }
 
     function _accrueFees(uint256 fee) internal {

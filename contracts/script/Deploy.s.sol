@@ -18,6 +18,7 @@ import {IUniswapV2Router02} from "../src/interfaces/IUniswapV2.sol";
 import {MockERC20} from "../src/mocks/MockERC20.sol";
 import {MockAggregatorV3} from "../src/mocks/MockAggregatorV3.sol";
 import {MockUniswapV2Factory, MockUniswapV2Router} from "../src/mocks/MockUniswapV2.sol";
+import {DeployGuards} from "../src/deploy/DeployGuards.sol";
 
 /// @notice Deploys the full PairFi protocol.
 ///
@@ -30,6 +31,14 @@ import {MockUniswapV2Factory, MockUniswapV2Router} from "../src/mocks/MockUniswa
 ///                            local  → deploy labelled TEST-* MockERC20s
 ///                            46630  → register official WETH/USDG with TEST mock oracles (no fake WETH/USDG)
 ///   GRADUATION_TARGET_USD  graduation target in whole USD (default 100000)
+///   PAIRFI_GRADUATION_MODE required: "V2_LEGACY_TEST" (explicit test/legacy) or "V4"
+///   PAIRFI_I_INTEND_TO_REDEPLOY_46630  unmistakable override for an intentional 46630 migration
+///   PAIRFI_V4_POOL_MANAGER / PAIRFI_V4_HOOK / PAIRFI_V4_LOCKER / PAIRFI_V4_LIQUIDITY_MANAGER
+///                                      required and fail-closed when mode is V4
+///
+/// Robinhood Mainnet (4663) deploy remains blocked. Future 4663 requires V4 and the official
+/// PoolManager 0x8366a39CC670B4001A1121B8F6A443A643e40951 — random env PMs are rejected.
+/// This script does not enable a real 4663 deploy.
 ///
 /// Robinhood Testnet (46630) notes:
 ///   - No documented Chainlink feeds. Quotes use MockAggregatorV3 marked TEST_MOCK.
@@ -51,6 +60,7 @@ contract Deploy is Script {
         address factory;
         address uniswapRouter;
         address uniswapFactory;
+        address v4LiquidityManager;
     }
 
     struct Env {
@@ -61,12 +71,24 @@ contract Deploy is Script {
         address router;
         bool testAssets;
         uint256 graduationUsd;
+        DeployGuards.GraduationMode graduationMode;
+        address v4PoolManager;
+        address v4Hook;
+        address v4Locker;
+        address v4LiquidityManager;
     }
 
     function run() external {
         Env memory env = _readEnv();
-        if (block.chainid == 4663) {
-            revert("PairFi mainnet (4663) deploy is disabled. Use Robinhood Testnet (46630) or local Anvil (31337).");
+        DeployGuards.assertMainnetDeployBlocked(block.chainid);
+        DeployGuards.assertTestnetRedeployAllowed(
+            block.chainid, vm.envOr("PAIRFI_I_INTEND_TO_REDEPLOY_46630", false)
+        );
+        DeployGuards.assertGraduationModeForChain(block.chainid, env.graduationMode);
+        if (env.graduationMode == DeployGuards.GraduationMode.V4) {
+            DeployGuards.assertV4Addresses(
+                block.chainid, env.v4PoolManager, env.v4Hook, env.v4Locker, env.v4LiquidityManager
+            );
         }
         // Capture the head before broadcast so the indexer includes every deploy + AssetAdded tx.
         uint256 startBlock = block.number;
@@ -94,6 +116,11 @@ contract Deploy is Script {
         env.router = vm.envOr("UNISWAP_V2_ROUTER", address(0));
         env.testAssets = vm.envOr("DEPLOY_TEST_ASSETS", false);
         env.graduationUsd = vm.envOr("GRADUATION_TARGET_USD", uint256(100_000)) * 1e18;
+        env.graduationMode = DeployGuards.parseMode(vm.envString("PAIRFI_GRADUATION_MODE"));
+        env.v4PoolManager = vm.envOr("PAIRFI_V4_POOL_MANAGER", address(0));
+        env.v4Hook = vm.envOr("PAIRFI_V4_HOOK", address(0));
+        env.v4Locker = vm.envOr("PAIRFI_V4_LOCKER", address(0));
+        env.v4LiquidityManager = vm.envOr("PAIRFI_V4_LIQUIDITY_MANAGER", address(0));
     }
 
     function _deployCore(Env memory env) internal returns (Addresses memory a) {
@@ -120,6 +147,14 @@ contract Deploy is Script {
 
         a.liquidityManager = address(new LiquidityManager(a.accessManager, a.pairRegistry, a.uniswapRouter, a.treasury));
 
+        if (env.graduationMode == DeployGuards.GraduationMode.V2_LEGACY_TEST) {
+            console2.log("Graduation mode: V2_LEGACY_TEST (explicit test/legacy only; V4 disabled)");
+            a.v4LiquidityManager = address(0);
+        } else {
+            console2.log("Graduation mode: V4 (fail-closed; required addresses validated)");
+            a.v4LiquidityManager = env.v4LiquidityManager;
+        }
+
         a.factory = address(
             new PairFiFactory(
                 PairFiFactory.Deps({
@@ -132,7 +167,9 @@ contract Deploy is Script {
                     tokenFactory: a.tokenFactory,
                     curveFactory: a.curveFactory,
                     liquidityManager: a.liquidityManager,
-                    v4LiquidityManager: address(0),
+                    v4LiquidityManager: env.graduationMode == DeployGuards.GraduationMode.V4
+                        ? env.v4LiquidityManager
+                        : address(0),
                     treasury: a.treasury
                 }),
                 PairFiFactory.LaunchConfig({
@@ -186,6 +223,12 @@ contract Deploy is Script {
         vm.serializeAddress(json, "factory", a.factory);
         vm.serializeAddress(json, "uniswapRouter", a.uniswapRouter);
         vm.serializeAddress(json, "uniswapFactory", a.uniswapFactory);
+        vm.serializeAddress(json, "v4LiquidityManager", a.v4LiquidityManager);
+        vm.serializeString(
+            json,
+            "graduationMode",
+            env.graduationMode == DeployGuards.GraduationMode.V4 ? "V4" : "V2_LEGACY_TEST"
+        );
         vm.serializeString(json, "uniswapKind", env.router == address(0) ? "TEST_MOCK_AMM" : "EXTERNAL_ROUTER");
         vm.serializeString(json, "oracleKind", env.testAssets ? "TEST_MOCK_AGGREGATOR" : "NONE");
         vm.serializeAddress(json, "superAdmin", env.superAdmin);

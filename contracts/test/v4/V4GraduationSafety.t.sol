@@ -22,9 +22,13 @@ import {MockAggregatorV3} from "../../src/mocks/MockAggregatorV3.sol";
 import {MockERC20} from "../../src/mocks/MockERC20.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
-import {V4GraduationBase, ArmableFeeOnTransfer} from "./V4GraduationBase.t.sol";
+import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {V4GraduationBase, ArmableFeeOnTransfer, ArmableRebasingQuote} from "./V4GraduationBase.t.sol";
 
 contract V4GraduationSafetyTest is V4GraduationBase {
+    using StateLibrary for IPoolManager;
+
     bytes32 internal pairId;
     address internal token;
     BondingCurve internal curve;
@@ -80,21 +84,31 @@ contract V4GraduationSafetyTest is V4GraduationBase {
 
     function test_failure_invalidPriceRevertsAndStaysGraduating() public {
         _reachGraduation(curve);
+        uint256 quoteHeld = curve.realQuoteReserve();
+        uint256 tokenHeld = IERC20(token).balanceOf(address(curve));
+        uint256 fees = curve.creatorFeesAccrued() + curve.protocolFeesAccrued();
         assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATING));
+        assertEq(uint8(pairRegistry.getPair(pairId).status), uint8(IPairRegistry.MarketStatus.GRADUATING));
+
+        // graduate() reaches locker price encoding / initialize. A failing V4 price step reverts
+        // the whole tx; both curve and registry stay GRADUATING; reserves are unchanged.
+        vm.mockCallRevert(
+            address(poolManager),
+            abi.encodeWithSelector(IPoolManager.initialize.selector),
+            abi.encodeWithSelector(V4PriceMath.InvalidPrice.selector)
+        );
         vm.expectRevert(V4PriceMath.InvalidPrice.selector);
-        this.sqrtPriceExternal(token, address(nvda), 0);
+        curve.graduate();
+
         assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATING));
-        assertGt(curve.realQuoteReserve(), 0);
+        assertEq(uint8(pairRegistry.getPair(pairId).status), uint8(IPairRegistry.MarketStatus.GRADUATING));
+        assertEq(curve.realQuoteReserve(), quoteHeld);
+        assertEq(IERC20(token).balanceOf(address(curve)), tokenHeld);
+        assertEq(curve.creatorFeesAccrued() + curve.protocolFeesAccrued(), fees);
+
+        vm.clearMockedCalls();
         curve.graduate();
         assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATED));
-    }
-
-    function sqrtPriceExternal(address baseToken, address quoteAsset, uint256 quotePer1e18Base)
-        external
-        pure
-        returns (uint160)
-    {
-        return V4PriceMath.sqrtPriceX96FromCurvePrice(baseToken, quoteAsset, quotePer1e18Base);
     }
 
     function test_failure_zeroAmountsRevertAndRetry() public {
@@ -149,33 +163,56 @@ contract V4GraduationSafetyTest is V4GraduationBase {
     }
 
     function test_dust_excessLeftoverReverts() public {
-        MockERC20 a = new MockERC20("A", "A", 18);
-        MockERC20 b = new MockERC20("B", "B", 18);
-        if (address(a) > address(b)) (a, b) = (b, a);
-
-        GraduationLocker localLocker = new GraduationLocker(IPoolManager(address(poolManager)));
-        PairFiGraduationHook localHook = _deployHookTagged(uint160(0xABC), address(localLocker));
+        GraduationLocker localLocker = _freshLocker(uint160(0xABC));
         localLocker.setLiquidityManager(address(this));
 
-        a.mint(address(localLocker), 100 ether);
-        b.mint(address(localLocker), 102 ether);
+        deal(token, address(localLocker), 100 ether);
+        nvda.mint(address(localLocker), 102 ether);
 
-        PoolKey memory key = PoolKey({
-            currency0: Currency.wrap(address(a)),
-            currency1: Currency.wrap(address(b)),
-            fee: 3000,
-            tickSpacing: 60,
-            hooks: localHook
-        });
-        uint160 price = V4PriceMath.encodeSqrtRatioX96(1 ether, 1 ether);
         vm.expectRevert();
         localLocker.lockGraduation(
             IGraduationLocker.LockParams({
-                pairId: keccak256("dust"),
-                key: key,
-                sqrtPriceX96: price,
-                amount0: 100 ether,
-                amount1: 102 ether,
+                pairId: pairId,
+                baseToken: token,
+                quoteAsset: address(nvda),
+                quotePer1e18Base: 1 ether,
+                baseAmount: 100 ether,
+                quoteAmount: 102 ether,
+                refundTo: address(this)
+            })
+        );
+    }
+
+    function test_lock_malformedManagerCannotLockUnrelatedTokens() public {
+        GraduationLocker localLocker = _freshLocker(uint160(0xDEF));
+        localLocker.setLiquidityManager(address(this));
+
+        MockERC20 other = new MockERC20("OTHER", "OTH", 18);
+        other.mint(address(localLocker), 10 ether);
+        nvda.mint(address(localLocker), 10 ether);
+
+        vm.expectRevert(GraduationLocker.TokenMismatch.selector);
+        localLocker.lockGraduation(
+            IGraduationLocker.LockParams({
+                pairId: pairId,
+                baseToken: address(other),
+                quoteAsset: address(nvda),
+                quotePer1e18Base: 1 ether,
+                baseAmount: 10 ether,
+                quoteAmount: 10 ether,
+                refundTo: address(this)
+            })
+        );
+
+        vm.expectRevert(GraduationLocker.PairNotFound.selector);
+        localLocker.lockGraduation(
+            IGraduationLocker.LockParams({
+                pairId: keccak256("unrelated"),
+                baseToken: token,
+                quoteAsset: address(nvda),
+                quotePer1e18Base: 1 ether,
+                baseAmount: 1,
+                quoteAmount: 1,
                 refundTo: address(this)
             })
         );
@@ -200,9 +237,62 @@ contract V4GraduationSafetyTest is V4GraduationBase {
     }
 
     function test_rebasingQuotesUnsupportedByExactBalanceCheck() public {
-        // Rebasing quotes are unsupported. The same exact-balance pull used for FoT rejects a
-        // token that does not deliver `amount` to the manager. Do not register rebasing quotes.
-        test_feeOnTransferQuoteRejected();
+        ArmableRebasingQuote rebase = new ArmableRebasingQuote();
+        MockAggregatorV3 feed = new MockAggregatorV3(8, "RBS / USD", 1e8);
+        _registerAndApprove(address(rebase), IAssetRegistry.AssetType.CRYPTO, "RBS", address(feed));
+        rebase.mint(alice, 10_000_000 ether);
+
+        (bytes32 id,, BondingCurve c) = _launch(creator, "Rebase Pup", "RBSP", address(rebase));
+        _reachGraduation(c);
+        rebase.arm();
+
+        uint256 stateBefore = uint8(c.state());
+        uint256 quoteHeld = c.realQuoteReserve();
+        vm.expectRevert();
+        c.graduate();
+        assertEq(uint8(c.state()), stateBefore);
+        assertEq(stateBefore, uint8(IBondingCurve.CurveState.GRADUATING));
+        assertEq(c.realQuoteReserve(), quoteHeld);
+        assertEq(pairRegistry.getV4Graduation(id).positionId, 0);
+    }
+
+    function test_thirdPartyLpCanRemoveOwnPosition() public {
+        _reachGraduation(curve);
+        curve.graduate();
+
+        PoolKey memory key = v4lm.derivePoolKey(token, address(nvda));
+        IGraduationLocker.Position memory pos = locker.positionOf(pairId);
+        nvda.mint(alice, 1_000 ether);
+        deal(token, alice, 1_000 ether);
+        vm.startPrank(alice);
+        IERC20(token).approve(address(lpRouter), type(uint256).max);
+        nvda.approve(address(lpRouter), type(uint256).max);
+        IPoolManager.ModifyLiquidityParams memory add = IPoolManager.ModifyLiquidityParams({
+            tickLower: pos.tickLower, tickUpper: pos.tickUpper, liquidityDelta: int256(1e12), salt: bytes32("alice")
+        });
+        lpRouter.modify(key, add);
+        IPoolManager.ModifyLiquidityParams memory remove = add;
+        remove.liquidityDelta = -int256(1e12);
+        lpRouter.modify(key, remove);
+        vm.stopPrank();
+
+        (uint128 owned,,) = IPoolManager(address(poolManager))
+            .getPositionInfo(PoolId.wrap(pos.poolId), address(locker), pos.tickLower, pos.tickUpper, pos.salt);
+        assertEq(owned, pos.liquidity);
+    }
+
+    function test_hook_thirdPartyRemoveAllowed_lockerRemoveBlocked() public {
+        PoolKey memory key = v4lm.derivePoolKey(token, address(nvda));
+        IPoolManager.ModifyLiquidityParams memory remove = IPoolManager.ModifyLiquidityParams({
+            tickLower: -887220, tickUpper: 887220, liquidityDelta: -1, salt: bytes32(0)
+        });
+        vm.prank(address(poolManager));
+        bytes4 sel = hook.beforeRemoveLiquidity(alice, key, remove, "");
+        assertEq(sel, IHooks.beforeRemoveLiquidity.selector);
+
+        vm.prank(address(poolManager));
+        vm.expectRevert(PairFiGraduationHook.GraduationLiquidityLocked.selector);
+        hook.beforeRemoveLiquidity(address(locker), key, remove, "");
     }
 
     function test_hook_zeroDeltaPokeAllowed() public {
@@ -240,6 +330,13 @@ contract V4GraduationSafetyTest is V4GraduationBase {
                 tickSpacing: 60
             })
         );
+    }
+
+    function _freshLocker(uint160 tag) internal returns (GraduationLocker localLocker) {
+        uint160 flags = uint160(Hooks.BEFORE_INITIALIZE_FLAG | Hooks.BEFORE_REMOVE_LIQUIDITY_FLAG);
+        address hookAddr = address((tag << 14) | flags);
+        localLocker = new GraduationLocker(IPoolManager(address(poolManager)), pairRegistry, hookAddr, 3000, 60);
+        _deployHookTagged(tag, address(localLocker));
     }
 
     function _deployHookTagged(uint160 tag, address initializer_) internal returns (PairFiGraduationHook deployed) {
