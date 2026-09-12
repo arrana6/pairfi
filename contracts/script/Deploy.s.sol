@@ -76,7 +76,9 @@ contract Deploy is Script {
         _grantOperatorRoles(a, env.operator);
         string memory assetsJson = "[]";
         if (env.testAssets) {
-            assetsJson = block.chainid == 46630 ? _registerOfficialTestnetQuotes(a, env.deployer) : _deployTestAssets(a, env.deployer);
+            assetsJson = block.chainid == 46630
+                ? _registerOfficialTestnetQuotes(a, env.deployer)
+                : _deployTestAssets(a, env.deployer);
         }
         _handOverAdmin(a, env);
         vm.stopBroadcast();
@@ -116,8 +118,7 @@ contract Deploy is Script {
             a.uniswapFactory = IUniswapV2Router02(env.router).factory();
         }
 
-        a.liquidityManager =
-            address(new LiquidityManager(a.accessManager, a.pairRegistry, a.uniswapRouter, a.treasury));
+        a.liquidityManager = address(new LiquidityManager(a.accessManager, a.pairRegistry, a.uniswapRouter, a.treasury));
 
         a.factory = address(
             new PairFiFactory(
@@ -131,12 +132,11 @@ contract Deploy is Script {
                     tokenFactory: a.tokenFactory,
                     curveFactory: a.curveFactory,
                     liquidityManager: a.liquidityManager,
+                    v4LiquidityManager: address(0),
                     treasury: a.treasury
                 }),
                 PairFiFactory.LaunchConfig({
-                    totalSupply: 1_000_000_000 ether,
-                    graduationTargetUsd: env.graduationUsd,
-                    virtualQuoteBps: 2_500
+                    totalSupply: 1_000_000_000 ether, graduationTargetUsd: env.graduationUsd, virtualQuoteBps: 2_500
                 })
             )
         );
@@ -164,8 +164,11 @@ contract Deploy is Script {
         access.renounceRole(access.DEFAULT_ADMIN_ROLE(), env.deployer);
     }
 
-    function _writeDeployment(Addresses memory a, Env memory env, string memory assetsJson, uint256 startBlock) internal {
-        string memory network = block.chainid == 46630 ? "robinhood-testnet" : block.chainid == 31337 ? "local" : "unknown";
+    function _writeDeployment(Addresses memory a, Env memory env, string memory assetsJson, uint256 startBlock)
+        internal
+    {
+        string memory network =
+            block.chainid == 46630 ? "robinhood-testnet" : block.chainid == 31337 ? "local" : "unknown";
         string memory json = "deployment";
         vm.serializeUint(json, "chainId", block.chainid);
         vm.serializeString(json, "network", network);
@@ -271,7 +274,9 @@ contract Deploy is Script {
     ) internal returns (string memory) {
         MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat("TEST MOCK ", symbol, " / USD"), price);
         feed.setAlwaysFresh(true);
-        assetRegistry.addAsset(token, assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL);
+        assetRegistry.addAsset(
+            token, assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL
+        );
         assetRegistry.approveAsset(token);
         return string.concat(
             '{"symbol":"',
@@ -302,7 +307,13 @@ contract Deploy is Script {
         assetRegistry.approveAsset(address(token));
         token.mint(deployer, 1_000_000 * (10 ** decimals));
         return string.concat(
-            '{"symbol":"', symbol, '","token":"', vm.toString(address(token)), '","feed":"', vm.toString(address(feed)), '"}'
+            '{"symbol":"',
+            symbol,
+            '","token":"',
+            vm.toString(address(token)),
+            '","feed":"',
+            vm.toString(address(feed)),
+            '"}'
         );
     }
 }

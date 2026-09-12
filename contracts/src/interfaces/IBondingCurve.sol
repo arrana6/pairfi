@@ -15,6 +15,7 @@ interface IBondingCurve {
         address assetRegistry;
         address feeManager;
         address liquidityManager;
+        address v4LiquidityManager;
         address emergencyManager;
         address treasury;
         address baseToken;
@@ -45,6 +46,19 @@ interface IBondingCurve {
     );
     event GraduationReached(uint256 realQuoteReserve, uint256 tokensSold);
     event Graduated(address indexed ammPool, uint256 baseLiquidity, uint256 quoteLiquidity);
+    event GraduationCompleted(
+        bytes32 indexed pairId,
+        bytes32 indexed poolId,
+        uint256 positionId,
+        address base,
+        address quote,
+        uint256 baseAmount,
+        uint256 quoteAmount,
+        uint24 fee,
+        int24 tickSpacing,
+        address hook,
+        address locker
+    );
     event CurvePaused(address indexed by);
     event CurveUnpaused(address indexed by);
     event CreatorFeesClaimed(address indexed creator, uint256 amount);
@@ -56,6 +70,7 @@ interface IBondingCurve {
     function buy(uint256 quoteIn, uint256 minTokensOut, uint256 deadline) external returns (uint256 tokensOut);
     function sell(uint256 tokensIn, uint256 minQuoteOut, uint256 deadline) external returns (uint256 quoteOut);
     function graduate() external returns (address pool);
+    function completeGraduation() external returns (address pool);
 
     function quoteBuy(uint256 quoteIn) external view returns (uint256 tokensOut, uint256 quoteUsed, uint256 fee);
     function quoteSell(uint256 tokensIn) external view returns (uint256 quoteOut, uint256 fee);
