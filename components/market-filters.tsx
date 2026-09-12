@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
+import { boardById, type MarketBoardId } from "@/lib/product/catalog";
 
 const SORTS = [
   ["trending", "Trending"],
@@ -47,19 +48,43 @@ export function useMarketFilters() {
     narrative: sp.get("narrative") ?? undefined,
     creator: sp.get("creator") ?? undefined,
     q: sp.get("q") ?? undefined,
+    board: (sp.get("board") as MarketBoardId | null) ?? "all",
+    view: sp.get("view") === "cards" ? "cards" : "table",
   };
-  const set = useCallback(
-    (key: string, value?: string) => {
+  const replace = useCallback(
+    (mutate: (next: URLSearchParams) => void) => {
       const next = new URLSearchParams(sp.toString());
-      if (!value || value === "all") next.delete(key);
-      else next.set(key, value);
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+      mutate(next);
+      const qs = next.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
     [sp, router, pathname],
   );
+  const set = useCallback(
+    (key: string, value?: string) => {
+      replace((next) => {
+        if (!value || value === "all") next.delete(key);
+        else next.set(key, value);
+      });
+    },
+    [replace],
+  );
+  const setBoard = useCallback(
+    (id: MarketBoardId) => {
+      const board = boardById(id);
+      replace((next) => {
+        if (board.id === "all") next.delete("board");
+        else next.set("board", board.id);
+        if (board.sort) next.set("sort", board.sort);
+        if (board.status) next.set("status", board.status);
+        else if (id !== "all") next.delete("status");
+      });
+    },
+    [replace],
+  );
   const clear = () => router.replace(pathname, { scroll: false });
-  const active = Object.entries(params).filter(([k, v]) => v && !(k === "sort" && v === "trending")).length;
-  return { params, set, clear, active };
+  const active = Object.entries(params).filter(([k, v]) => v && !(k === "sort" && v === "trending") && !(k === "board" && v === "all") && !(k === "view" && v === "table")).length;
+  return { params, set, setBoard, clear, active };
 }
 
 export function MarketFilters() {
@@ -69,7 +94,7 @@ export function MarketFilters() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input placeholder="Filter by token or ticker…" value={params.q ?? ""} onChange={(e) => set("q", e.target.value)} className="h-8 w-48" />
+      <Input placeholder="Token, quote, pair, contract…" value={params.q ?? ""} onChange={(e) => set("q", e.target.value)} className="h-8 w-56" />
       <Select value={params.sort} onValueChange={(v) => set("sort", v)}>
         <SelectTrigger className="h-8 w-44" size="sm">
           <SelectValue placeholder="Sort" />
