@@ -65,6 +65,18 @@ The indexer does not depend on `V4LiquidityPositionCreated` to mark a market gra
 
 `GraduationDustRecorded` is update-only. The indexer will not create a sidecar without a valid `bytes32 poolId` (an empty row would be an invalid V4 record). In `BondingCurve._graduate`, PairRegistry sidecar events are emitted during `recordV4Graduation` before the curve’s dust log. The indexer also processes PairRegistry (static) logs before bonding-curve (dynamic) logs in the same batch, so the sidecar row exists before dust is applied. Replay of the same dust event updates the same `pairId` row.
 
+## Frontend vs routing
+
+```
+V4 FRONTEND DISPLAY: IMPLEMENTED
+V4 GRADUATION DATA: IMPLEMENTED
+V4 PRODUCTION SWAP ROUTING: NOT YET IMPLEMENTED
+V4 SWAP INDEXING: NOT YET IMPLEMENTED
+UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED
+```
+
+See `docs/v4-frontend-integration.md`.
+
 ## V4 swap ingestion
 
 **DEFERRED TO TRADING MILESTONE.**

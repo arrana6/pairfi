@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { useSearch } from "@/hooks/use-api";
-import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
+import { MarketStatusBadge, StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { SEARCH_HINTS } from "@/lib/product/catalog";
+import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
 export function GlobalSearch({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
@@ -54,9 +55,10 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
     router.push(href);
   };
 
-  const rows = buildRows(data, go);
+  const rows = buildRows(data, debounced, go);
   const hasResults = rows.length > 0;
-  const looksLikeAddress = /^0x[0-9a-fA-F]{6,}$/.test(debounced);
+  const looksLikeAddress = looksLikeContractAddress(debounced);
+  const looksLikePoolId = looksLikeV4PoolId(debounced);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -87,7 +89,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Token, pair, quote, contract, creator…"
+          placeholder="Token, pair, quote, contract, V4 pool ID…"
           className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
@@ -103,7 +105,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
           {!hasResults && !isFetching && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
               No results for “{debounced}”.
-              {looksLikeAddress ? " Contract search uses the current catalog only." : ""}
+              {looksLikePoolId ? " V4 Pool ID search uses the current catalog only." : looksLikeAddress ? " Contract search uses the current catalog only." : ""}
             </p>
           )}
           {group(rows, "pair").length ? (
@@ -116,7 +118,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
             </Section>
           ) : null}
           {group(rows, "quote").length ? (
-            <Section title={looksLikeAddress ? "Contracts · quote assets" : "Quote assets"}>
+            <Section title={looksLikePoolId ? "Quote assets" : looksLikeAddress ? "Contracts · quote assets" : "Quote assets"}>
               {group(rows, "quote").map((row) => (
                 <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
@@ -151,11 +153,12 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
 type RowKind = "pair" | "quote" | "narrative" | "creator";
 type SearchRow = { key: string; kind: RowKind; go: () => void; children: React.ReactNode };
 
-function buildRows(data: ReturnType<typeof useSearch>["data"], go: (href: string) => void): SearchRow[] {
+function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (href: string) => void): SearchRow[] {
   if (!data) return [];
   const rows: SearchRow[] = [];
   for (const m of data.markets) {
     const [base, quote] = m.symbol.split(" / ");
+    const match = searchMatchLabel(searchMatchKind(q, m));
     rows.push({
       key: `pair-${m.pairId}`,
       kind: "pair",
@@ -166,9 +169,9 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], go: (href: string
             {base ?? m.symbol}
             {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
           </span>
-          <span className="truncate text-muted-foreground">{m.name}</span>
+          <span className="truncate text-muted-foreground">{match ?? m.name}</span>
           <span className="ml-auto tabular text-xs">{formatUsd(m.priceUsd)}</span>
-          <StatusBadge status={m.status} />
+          <MarketStatusBadge market={m} />
         </>
       ),
     });

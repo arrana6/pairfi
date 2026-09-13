@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Market } from "@/lib/api/types";
 import { PairAvatar } from "@/components/token-avatar";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount, formatPercent, formatUsd, trendClass } from "@/lib/format";
 import { ClientTime } from "@/components/client-time";
@@ -70,7 +70,7 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
                 <span className={cn(m.health >= 70 ? "text-emerald-300" : m.health >= 40 ? "text-amber-300" : "text-muted-foreground")}>{m.health}</span>
               </td>
               <td className="px-3">
-                <StatusBadge status={m.status} />
+                <MarketStatusBadge market={m} />
               </td>
               <td className="tabular px-3 text-right text-muted-foreground">
                 <ClientTime date={m.createdAt} />

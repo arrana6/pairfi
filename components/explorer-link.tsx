@@ -15,7 +15,8 @@ export function ExplorerLink({
   full = false,
 }: {
   value: string;
-  kind?: "tx" | "address" | "token";
+  /** bytes32 is copy-only. Never treat a V4 poolId as an explorer address. */
+  kind?: "tx" | "address" | "token" | "bytes32";
   label?: string;
   className?: string;
   full?: boolean;
@@ -24,9 +25,12 @@ export function ExplorerLink({
   const { data: config } = useConfig();
   const live = Boolean(config?.dataMode === "live" && config.liveExplorer);
   const explorerBase = live ? config!.liveExplorer!.replace(/\/$/, "") : null;
-  const url = explorerBase
-    ? `${explorerBase}/${kind === "tx" ? "tx" : kind === "token" ? "token" : "address"}/${value}`
-    : explorerUrl(kind, value);
+  const copyOnly = kind === "bytes32";
+  const url = copyOnly
+    ? null
+    : explorerBase
+      ? `${explorerBase}/${kind === "tx" ? "tx" : kind === "token" ? "token" : "address"}/${value}`
+      : explorerUrl(kind, value);
   const text = label ?? (full ? value : shortAddress(value, kind === "tx" ? 6 : 4));
 
   const copy = async () => {
@@ -35,7 +39,7 @@ export function ExplorerLink({
     setTimeout(() => setCopied(false), 1200);
   };
 
-  if (!value || /^0x0{40}$/i.test(value)) {
+  if (!value || /^0x0{40}$/i.test(value) || /^0x0{64}$/i.test(value)) {
     return <span className={cn("text-muted-foreground", className)}>—</span>;
   }
 

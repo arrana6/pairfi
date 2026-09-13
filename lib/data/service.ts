@@ -813,6 +813,9 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         status: m.status,
         graduationKind: classifyGraduationKind({ ammPool: m.ammPool, v4: m.v4Graduation }),
         ammPool: m.ammPool,
+        v4: m.v4Graduation
+          ? { poolId: m.v4Graduation.poolId, locker: m.v4Graduation.locker, hook: m.v4Graduation.hook }
+          : null,
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
       })),
@@ -905,6 +908,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       status: m.status,
       graduationKind: m.graduationKind,
       ammPool: m.ammPool,
+      v4: m.v4 ? { poolId: m.v4.poolId, locker: m.v4.locker, hook: m.v4.hook } : null,
       priceUsd: m.priceUsd,
       volume24hUsd: m.volume24hUsd,
     })),

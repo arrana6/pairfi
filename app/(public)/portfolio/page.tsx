@@ -92,7 +92,7 @@ export default function PortfolioPage() {
                     <tr key={p.pairId} className="border-t">
                       <td className="px-3 py-2">
                         <Link href={`/pairs/${p.pairId}`} className="flex items-center gap-2 hover:underline">
-                          {p.symbol} <StatusBadge status={p.status} />
+                          {p.symbol} <StatusBadge status={p.status} graduationKind={p.graduationKind} />
                         </Link>
                       </td>
                       <td className="tabular px-3 text-right">{formatTokenAmount(p.quantity, 18, 2)}</td>
@@ -126,7 +126,7 @@ export default function PortfolioPage() {
                 <Link key={c.pairId} href={`/pairs/${c.pairId}`} className="rounded-md border bg-card p-4 hover:border-primary/40">
                   <div className="flex items-center justify-between">
                     <p className="font-semibold">{c.symbol}</p>
-                    <StatusBadge status={c.status} />
+                    <StatusBadge status={c.status} graduationKind={c.graduationKind} />
                   </div>
                   <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                     <div>

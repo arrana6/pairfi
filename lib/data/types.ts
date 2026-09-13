@@ -46,6 +46,7 @@ export type SearchPayload = {
     status: string;
     graduationKind?: string;
     ammPool?: string | null;
+    v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
     priceUsd: string | null;
     volume24hUsd: string | null;
   }[];

@@ -10,6 +10,7 @@ import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
 import { StatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
+import { IDENTITY_LABELS, formatV4FeeTier, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
 import { PairHero } from "@/components/pair-hero";
 import { ClientTime } from "@/components/client-time";
 import { PriceChart } from "@/components/price-chart";
@@ -54,7 +55,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
             <p className="mb-2 kicker">Market information</p>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
               <Stat label="24h volume" value={formatUsd(m.volume24hUsd)} />
-              <Stat label="Liquidity" value={formatUsd(m.liquidityUsd)} hint={m.status === "GRADUATED" ? "AMM pool TVL (both sides)" : "Redeemable quote reserve on the curve"} />
+              <Stat label="Liquidity" value={formatUsd(m.liquidityUsd)} hint={isV4Graduated(m) ? "Uniswap V4 pool liquidity (locked principal)" : m.status === "GRADUATED" ? "AMM pool TVL (both sides)" : "Redeemable quote reserve on the curve"} />
               <Stat label="Market cap" value={formatUsd(m.marketCapUsd)} hint="Price × total supply (fully diluted)" />
               <Stat label="Holders" value={formatCount(m.holderCount)} />
               <Stat label="Trades" value={formatCount(m.tradeCount)} />
@@ -74,12 +75,20 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           )}
           {m.status === "GRADUATED" && m.dataSource !== "live" && (
             <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">
-              <Lock className="size-3.5" /> Graduated {m.graduatedAt ? timeAgo(m.graduatedAt) : ""}. Liquidity is permanently locked in the LiquidityManager contract — enforced on-chain, not just displayed.
+              <Lock className="size-3.5" /> Graduated {m.graduatedAt ? timeAgo(m.graduatedAt) : ""}.{" "}
+              {isV4Graduated(m)
+                ? "Liquidity is permanently locked in GraduationLocker — enforced on-chain, not just displayed."
+                : "Liquidity is permanently locked in the LiquidityManager contract — enforced on-chain, not just displayed."}
             </div>
           )}
           {m.status === "PAUSED" && (
             <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
-              This market is paused by protocol risk controls. {m.ammPool ? "The Uniswap pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets." : "Bonding-curve trading is halted on-chain."}
+              This market is paused by protocol risk controls.{" "}
+              {isV4Graduated(m)
+                ? "The Uniswap V4 pool remains on-chain. PairFi does not route V4 swaps yet and does not send paused markets back to the bonding curve."
+                : m.ammPool
+                  ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
+                  : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}
             </div>
           )}
 
@@ -124,7 +133,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
       <div className="fixed inset-x-0 bottom-14 z-30 border-t bg-background/95 p-3 backdrop-blur lg:hidden">
         <Sheet open={tradeOpen} onOpenChange={setTradeOpen}>
           <SheetTrigger asChild>
-            <Button className="h-11 w-full text-base font-semibold">Trade {m.base.symbol}</Button>
+            <Button className="h-11 w-full text-base font-semibold">
+              {tradingVenue(m) === "v4" ? `V4 status · ${m.base.symbol}` : `Trade ${m.base.symbol}`}
+            </Button>
           </SheetTrigger>
           <SheetContent side="bottom" className="max-h-[92vh] overflow-y-auto rounded-t-lg p-4">
             <SheetTitle className="mb-3">
@@ -271,15 +282,33 @@ function HoldersTable({ pairId, symbol }: { pairId: string; symbol: string }) {
 
 function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
   const { data: config } = useConfig();
+  const v4 = isV4Graduated(m) ? m.v4 : null;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-md border bg-card p-4 text-sm">
         <h3 className="font-semibold">Current liquidity</h3>
         <p className="tabular mt-1 text-2xl font-semibold">{formatUsd(m.liquidityUsd)}</p>
-        {m.status === "GRADUATED" ? (
+        {m.status === "GRADUATED" && isV4Graduated(m) ? (
+          <dl className="mt-3 space-y-1.5 text-xs">
+            <Row k="Destination" v="Graduated to Uniswap V4" />
+            <Row k={IDENTITY_LABELS.v4PoolId} v={v4?.poolId ? <ExplorerLink value={v4.poolId} kind="bytes32" /> : "—"} />
+            <Row k={IDENTITY_LABELS.locker} v={v4?.locker ? <ExplorerLink value={v4.locker} /> : "—"} />
+            <Row k={IDENTITY_LABELS.hook} v={v4?.hook ? <ExplorerLink value={v4.hook} /> : "—"} />
+            <Row k="Fee tier" v={formatV4FeeTier(v4?.fee)} />
+            <Row k="Tick spacing" v={v4 ? String(v4.tickSpacing) : "—"} />
+            <Row k="Locked liquidity" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
+            {v4?.positionId && v4.positionId !== "0" && <Row k="Position ID" v={<span className="mono">{v4.positionId}</span>} />}
+            {hasGraduationDust(m.graduationDustBase) && (
+              <Row k="Graduation dust (base)" v={formatTokenAmount(m.graduationDustBase!, 18, 4)} />
+            )}
+            {hasGraduationDust(m.graduationDustQuote) && (
+              <Row k={`Graduation dust (${m.quote.symbol})`} v={formatTokenAmount(m.graduationDustQuote!, m.quote.decimals, 4)} />
+            )}
+          </dl>
+        ) : m.status === "GRADUATED" ? (
           <dl className="mt-3 space-y-1.5 text-xs">
             <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2 · 0.30% LP fee")} />
-            <Row k="Pool address" v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
+            <Row k={IDENTITY_LABELS.v2Pool} v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
             {m.dataSource === "live" ? (
               <Row k="Liquidity lock" v="Not a PairFi-graduated pool — lock status is not claimed" />
             ) : (
@@ -294,25 +323,31 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
             <Row k="Venue" v="Bonding curve (constant product, virtual reserves)" />
             <Row k="Quote reserve" v={`${formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 4)} ${m.quote.symbol}`} />
             <Row k="Tokens sold" v={`${formatTokenAmount(m.curve.tokensSold, 18, 0)} / ${formatTokenAmount(m.curve.curveSupply, 18, 0)}`} />
-            <Row k="Reserved for AMM" v={`${formatTokenAmount((toBigInt(m.curve.totalSupply) - toBigInt(m.curve.curveSupply)).toString(), 18, 0)} ${m.base.symbol}`} />
+            <Row k="Reserved for graduation" v={`${formatTokenAmount((toBigInt(m.curve.totalSupply) - toBigInt(m.curve.curveSupply)).toString(), 18, 0)} ${m.base.symbol}`} />
             <Row k="Graduation target" v={`${formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 2)} ${m.quote.symbol}`} />
           </dl>
         )}
       </div>
       <div className="rounded-md border bg-card p-4 text-sm">
-        <h3 className="font-semibold">Add / remove liquidity</h3>
-        {m.status === "GRADUATED" ? (
+        <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : "Add / remove liquidity"}</h3>
+        {m.status === "GRADUATED" && isV4Graduated(m) ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. PairFi does not route Uniswap V4 swaps yet.
+          </p>
+        ) : m.status === "GRADUATED" ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
               {m.dataSource === "live"
                 ? "This pool lives on Robinhood Chain. PairFi does not custody or lock this liquidity."
                 : "The graduation liquidity is locked permanently and can never be removed by anyone — including the protocol. Additional LPs can add or remove their own liquidity directly on Uniswap."}
             </p>
-            <Button asChild variant="outline" size="sm" className="mt-3" disabled={!m.ammPool}>
-              <a href={m.ammPool ? `https://app.uniswap.org/explore/pools/${m.ammPool}` : "#"} target="_blank" rel="noreferrer">
-                Open pool on Uniswap
-              </a>
-            </Button>
+            {isV2Graduated(m) && m.ammPool && (
+              <Button asChild variant="outline" size="sm" className="mt-3">
+                <a href={`https://app.uniswap.org/explore/pools/${m.ammPool}`} target="_blank" rel="noreferrer">
+                  Open V2 pool on Uniswap
+                </a>
+              </Button>
+            )}
           </>
         ) : (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -421,9 +456,16 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
       <div className="rounded-md border bg-card p-4 text-xs">
         <h3 className="text-sm font-semibold">Contracts</h3>
         <dl className="mt-2 space-y-1.5">
-          <Row k={`${m.base.symbol} token`} v={<ExplorerLink value={m.base.address} kind="token" full />} />
-          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k="Bonding curve" v={<ExplorerLink value={m.bondingCurve} full />} />}
-          {m.ammPool && <Row k={m.dex ?? "Uniswap pool"} v={<ExplorerLink value={m.ammPool} full />} />}
+          <Row k={IDENTITY_LABELS.token} v={<ExplorerLink value={m.base.address} kind="token" full />} />
+          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} full />} />}
+          {isV2Graduated(m) && m.ammPool && <Row k={IDENTITY_LABELS.v2Pool} v={<ExplorerLink value={m.ammPool} full />} />}
+          {isV4Graduated(m) && m.v4 && (
+            <>
+              <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4.poolId} kind="bytes32" full />} />
+              <Row k={IDENTITY_LABELS.locker} v={<ExplorerLink value={m.v4.locker} full />} />
+              <Row k={IDENTITY_LABELS.hook} v={<ExplorerLink value={m.v4.hook} full />} />
+            </>
+          )}
           <Row k={`${m.quote.symbol} quote asset`} v={<ExplorerLink value={m.quote.address} kind="token" full />} />
           <Row k="Creator" v={<ExplorerLink value={m.creator} full />} />
           <Row k="Pair id" v={<span className="mono">{shortAddress(m.pairId, 8)}</span>} />
@@ -433,7 +475,11 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
           <Row k="Curve trading fee" v={formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))} />
           <Row k="Creator share" v={formatBps(config?.protocol?.creatorFeeBps ?? 0)} />
           <Row k="Protocol share" v={formatBps(config?.protocol?.protocolFeeBps ?? 0)} />
-          <Row k="AMM LP fee (after graduation)" v="0.30%" />
+          {isV4Graduated(m) && m.v4 ? (
+            <Row k="V4 pool fee" v={`${formatV4FeeTier(m.v4.fee)} · stays in-pool`} />
+          ) : (
+            <Row k="V2 LP fee (after graduation)" v="0.30%" />
+          )}
         </dl>
       </div>
     </div>

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { error, isAddress, json } from "@/lib/api/serialize";
 import { toNumber, rawToDecimal, D } from "@/lib/analytics/math";
 import { relativePerformance } from "@/lib/analytics/relative";
+import { classifyGraduationKind } from "@/lib/graduation";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +16,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ wallet:
   const w = wallet.toLowerCase();
 
   const [holdings, positions, trades, created] = await Promise.all([
-    prisma.holder.findMany({ where: { wallet: w, balance: { gt: 0 } }, include: { pair: { include: { base: true, quote: true } } } }),
+    prisma.holder.findMany({ where: { wallet: w, balance: { gt: 0 } }, include: { pair: { include: { base: true, quote: true, v4Graduation: true } } } }),
     prisma.position.findMany({ where: { wallet: w } }),
     prisma.trade.findMany({ where: { wallet: w }, orderBy: { timestamp: "desc" }, take: 100, include: { pair: { include: { base: true, quote: true } } } }),
-    prisma.pair.findMany({ where: { creator: w }, include: { base: true, quote: true } }),
+    prisma.pair.findMany({ where: { creator: w }, include: { base: true, quote: true, v4Graduation: true } }),
   ]);
   const positionMap = new Map(positions.map((p) => [p.pairId, p]));
 
@@ -50,6 +51,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ wallet:
       baseSymbol: h.pair.base.symbol,
       quoteSymbol: h.pair.quote.symbol,
       status: h.pair.status,
+      graduationKind: classifyGraduationKind({ ammPool: h.pair.ammPool, v4: h.pair.v4Graduation }),
       quantity: h.balance.toString(),
       priceUsd: h.pair.priceUsd.toString(),
       valueUsd: value.toString(),
@@ -97,6 +99,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ wallet:
       pairId: p.pairId,
       symbol: `${p.base.symbol} / ${p.quote.symbol}`,
       status: p.status,
+      graduationKind: classifyGraduationKind({ ammPool: p.ammPool, v4: p.v4Graduation }),
       volumeTotalUsd: p.volumeTotalUsd,
       liquidityUsd: p.liquidityUsd,
       holderCount: p.holderCount,

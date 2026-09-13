@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMarket, useMarkets } from "@/hooks/use-api";
 import { PairAvatar } from "@/components/token-avatar";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge } from "@/components/status-badge";
+import { isV4Graduated } from "@/lib/product/graduation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatUsd, trendClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,7 @@ function Side({ market: m, empty }: { market?: Market; empty: string }) {
           </h2>
           <p className="text-xs text-muted-foreground">{m.base.name}</p>
         </div>
-        <StatusBadge status={m.status} />
+        <MarketStatusBadge market={m} />
       </Link>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <KV k="Price" v={formatUsd(m.priceUsd)} />
@@ -94,7 +95,7 @@ function Side({ market: m, empty }: { market?: Market; empty: string }) {
         <KV k="Liquidity" v={formatUsd(m.liquidityUsd)} />
         <KV k="Market cap" v={formatUsd(m.marketCapUsd)} />
         <KV k="Health" v={`${m.health}/100`} />
-        <KV k="Venue" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "PairFi")} />
+        <KV k="Venue" v={isV4Graduated(m) ? "Uniswap V4" : m.dex ?? (m.dataSource === "live" ? "AMM" : "PairFi")} />
       </dl>
     </div>
   );

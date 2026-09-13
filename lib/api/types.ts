@@ -202,6 +202,7 @@ export type Portfolio = {
     baseSymbol: string;
     quoteSymbol: string;
     status: MarketStatus;
+    graduationKind?: GraduationKind;
     quantity: string;
     priceUsd: string;
     valueUsd: string;
@@ -229,6 +230,7 @@ export type Portfolio = {
     pairId: string;
     symbol: string;
     status: MarketStatus;
+    graduationKind?: GraduationKind;
     volumeTotalUsd: string;
     liquidityUsd: string;
     holderCount: number;

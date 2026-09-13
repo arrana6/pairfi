@@ -86,7 +86,7 @@ export function HomeView({ initial }: { initial?: Stats }) {
         <Section title="Bonding-curve markets" href="/markets?board=curve&status=ACTIVE_CURVE" description="Still collecting quote reserves toward graduation.">
           <CardGrid cols={2} loading={!curve} items={curve?.markets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No bonding-curve markets in the current catalog." />
         </Section>
-        <Section title="Graduated markets" href="/markets?board=graduated&status=GRADUATED" description="Migrated to an AMM after hitting the graduation target.">
+        <Section title="Graduated markets" href="/markets?board=graduated&status=GRADUATED" description="Graduated to external liquidity after hitting the graduation target.">
           <CardGrid cols={2} loading={!graduated} items={graduated?.markets.slice(0, 4)} render={(m) => <PairCard key={m.pairId} market={m} />} empty="No graduated markets in the current catalog." />
         </Section>
       </div>
@@ -116,7 +116,7 @@ export function HomeView({ initial }: { initial?: Stats }) {
       <section className="rounded-lg border bg-card p-6 md:p-10">
         <div className="grid gap-8 md:grid-cols-3">
           <Thesis title="Anything can become a quote." body="Verified crypto, Stock Tokens, gold and other RWAs are registered on-chain with a canonical contract address, oracle and status. Creators pick from that registry — never an arbitrary address." />
-          <Thesis title="Every pair can become a market." body="A launch deploys a fixed-supply token and a bonding curve denominated in the chosen quote asset. When the graduation target is reached, reserves migrate to a Uniswap pool with permanently locked liquidity." />
+          <Thesis title="Every pair can become a market." body="A launch deploys a fixed-supply token and a bonding curve denominated in the chosen quote asset. When the graduation target is reached, reserves migrate to external liquidity with permanently locked principal." />
           <Thesis title="The pair is the product." body="Markets are ranked, charted and analyzed as relationships: token return minus quote return, correlation, narrative indices and quote-asset health, all from indexed on-chain data." />
         </div>
       </section>

@@ -16,9 +16,11 @@ import { useConfig } from "@/hooks/use-api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TransactionStatus } from "@/components/transaction-status";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge, StatusBadge } from "@/components/status-badge";
 import { TokenAvatar } from "@/components/token-avatar";
+import { ExplorerLink } from "@/components/explorer-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { IDENTITY_LABELS, canExecuteTrade, tradeExecutionSpender, tradingVenue } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
 type Mode = "buy" | "sell";
@@ -45,8 +47,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const curve = m.bondingCurve as Address;
   const router = addresses.uniswapRouter;
   const quoteDecimals = m.quote.decimals;
-  const onCurve = m.status === "ACTIVE_CURVE";
-  const onAmm = m.status === "GRADUATED" && Boolean(m.ammPool);
+  const venue = tradingVenue(m);
+  const onCurve = venue === "curve";
+  const onAmm = venue === "v2";
+  const onV4 = venue === "v4";
   const graduating = m.status === "GRADUATING";
   const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
   const tradingPaused = config?.protocol?.tradingPaused ?? false;
@@ -60,13 +64,13 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const outDecimals = mode === "buy" ? 18 : quoteDecimals;
   const inSymbol = mode === "buy" ? m.quote.symbol : m.base.symbol;
   const outSymbol = mode === "buy" ? m.base.symbol : m.quote.symbol;
-  const spender = onAmm ? router : curve;
+  const spender = tradeExecutionSpender(venue, curve, router) as Address | null;
 
   const amountIn = useMemo(() => safeParseUnits(input, inDecimals), [input, inDecimals]);
 
   const { data: balanceIn, refetch: refetchBalIn } = useTokenBalance(inToken);
   const { data: balanceOut, refetch: refetchBalOut } = useTokenBalance(outToken);
-  const { data: allowance, refetch: refetchAllowance } = useAllowance(inToken, spender);
+  const { data: allowance, refetch: refetchAllowance } = useAllowance(inToken, spender ?? undefined);
 
   // ---- curve quotes
   const curveBuy = useReadContract({
@@ -173,6 +177,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const submit = async () => {
+    if (!canExecuteTrade(venue, previewLocked)) return;
+    if (!spender) return;
     if (!amountIn || !quoteResult || !address) return;
     const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
     const spend = quoteResult.amountInUsed;
@@ -189,7 +195,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     };
     const tradeStep = onAmm
       ? {
-          label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol} on AMM`,
+          label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol} on V2`,
           address: router,
           abi: MockUniswapV2RouterAbi,
           functionName: "swapExactTokensForTokens" as const,
@@ -209,6 +215,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const graduate = async () => {
+    if (previewLocked || !isProtocolConfigured) return;
     const hash = await tx.run([{ label: "Finalize graduation", address: curve, abi: BondingCurveAbi, functionName: "graduate", args: [] }] as never);
     if (hash) await refreshAll();
   };
@@ -221,6 +228,57 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const isMockFaucetAsset =
     isTestnet &&
     config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase() && t.officialToken !== true);
+
+  if (onV4) {
+    return (
+      <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold">V4 liquidity live</p>
+          <MarketStatusBadge market={m} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not route V4 swaps yet and does not send this market back to the bonding curve or the V2 router.
+        </p>
+        <dl className="space-y-1.5 rounded-md bg-white/[0.03] p-3 text-xs">
+          {m.v4?.poolId && (
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{IDENTITY_LABELS.v4PoolId}</dt>
+              <dd>
+                <ExplorerLink value={m.v4.poolId} kind="bytes32" />
+              </dd>
+            </div>
+          )}
+          {m.v4?.locker && (
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{IDENTITY_LABELS.locker}</dt>
+              <dd>
+                <ExplorerLink value={m.v4.locker} />
+              </dd>
+            </div>
+          )}
+        </dl>
+        <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">
+          Trading routing integration in progress.
+        </div>
+        {previewLocked && <p className="text-[11px] text-amber-300">Trading is locked in this preview.</p>}
+        {m.flagged && <p className="text-[11px] text-amber-300">Protocol risk flag: {m.flagNote ?? "this market is under review."}</p>}
+      </div>
+    );
+  }
+
+  if (m.status === "GRADUATED" && !onAmm) {
+    return (
+      <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold">Graduated</p>
+          <MarketStatusBadge market={m} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          This market has left the bonding curve. PairFi is not offering a trade route for it here.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
@@ -240,7 +298,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             </button>
           ))}
         </div>
-        <StatusBadge status={onAmm ? "AMM" : "CURVE"} label={onAmm ? "Uniswap pool" : "Bonding curve"} />
+        <StatusBadge status={onAmm ? "AMM" : "CURVE"} label={onAmm ? "Uniswap V2" : "Bonding curve"} />
       </div>
 
       <Field
@@ -270,7 +328,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           <Row label="Price impact" hint="Difference between the execution price and the current spot price.">
             <span className={cn("tabular", quoteResult.impact > 5 ? "text-rose-300" : quoteResult.impact > 1 ? "text-amber-300" : "")}>{quoteResult.impact.toFixed(2)}%</span>
           </Row>
-          <Row label="Fee" hint={onAmm ? "Uniswap V2 pool fee (0.30%) paid to liquidity providers." : `Bonding curve fee ${formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))}: ${formatBps(config?.protocol?.creatorFeeBps ?? 0)} creator · ${formatBps(config?.protocol?.protocolFeeBps ?? 0)} protocol.`}>
+          <Row label="Fee" hint={onAmm ? "Legacy Uniswap V2 pool fee (0.30%) paid to liquidity providers." : `Bonding curve fee ${formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))}: ${formatBps(config?.protocol?.creatorFeeBps ?? 0)} creator · ${formatBps(config?.protocol?.protocolFeeBps ?? 0)} protocol.`}>
             <span className="tabular">
               {formatTokenAmount(quoteResult.fee, quoteResult.feeDecimals, 6)} {quoteResult.feeToken}
             </span>
@@ -321,10 +379,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
           <p className="font-medium text-amber-200">Graduation target reached</p>
           <p className="text-xs text-amber-200/80">
-            Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to a Uniswap pool with permanently locked liquidity.
+            Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to external liquidity with permanently locked principal.
           </p>
-          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected}>
-            Finalize graduation
+          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
+            {previewLocked ? "Graduation locked in this preview" : "Finalize graduation"}
           </Button>
         </div>
       ) : (

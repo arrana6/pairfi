@@ -115,7 +115,17 @@ export type Leaderboard = {
 export const useLeaderboard = () => useApi<Leaderboard>(["leaderboard"], "/api/leaderboard", { refetchInterval: 30_000 });
 
 export type SearchResult = {
-  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string | null; volume24hUsd: string | null }[];
+  markets: {
+    pairId: string;
+    symbol: string;
+    name: string;
+    status: string;
+    graduationKind?: string;
+    ammPool?: string | null;
+    v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
+    priceUsd: string | null;
+    volume24hUsd: string | null;
+  }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];

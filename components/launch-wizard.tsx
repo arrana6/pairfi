@@ -301,13 +301,13 @@ export function LaunchWizard() {
                 <Row k="Graduation target" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent in ${quote?.symbol ?? "quote"}` : "—"} />
                 <Row k="Graduation target (quote units)" v={preview.data && quote ? `${formatTokenAmount(preview.data[0], quote.decimals, 4)} ${quote.symbol}` : preview.isError ? "Oracle unavailable" : "—"} />
                 <Row k="Curve supply" v={preview.data ? `${formatTokenAmount(preview.data[3], 18, 0)} sold on curve` : "—"} />
-                <Row k="Reserved for AMM" v={preview.data && launchConfig ? `${formatTokenAmount(launchConfig[0] - preview.data[3], 18, 0)} + collected ${quote?.symbol}` : "—"} />
+                <Row k="Reserved for graduation" v={preview.data && launchConfig ? `${formatTokenAmount(launchConfig[0] - preview.data[3], 18, 0)} + collected ${quote?.symbol}` : "—"} />
                 <Row k="Starting price" v={preview.data && quote ? `${startingPrice(preview.data[1], preview.data[2]).toPrecision(4)} ${quote.symbol} (${formatUsd(startingPrice(preview.data[1], preview.data[2]) * Number(quote.priceUsd ?? 0))})` : "—"} />
                 <Row k="Trading fee (curve)" v={tradingFee ? `${formatBps(tradingFee[0])} · ${formatBps(tradingFee[1])} creator / ${formatBps(tradingFee[2])} protocol` : "—"} />
                 <Row k="Creator allocation" v="None pre-minted. Creators earn the creator share of trading fees." />
                 <Row k="Protocol allocation" v="None pre-minted. Protocol earns the protocol share of trading fees." />
                 <Row k="Launch fee" v={`${formatUnits(launchFee, 18)} ETH`} />
-                <Row k="Liquidity after graduation" v="Permanently locked in LiquidityManager (contract-enforced)" />
+                <Row k="Liquidity after graduation" v="Permanently locked at graduation (contract-enforced)" />
               </dl>
             </div>
             {preview.isError && (
@@ -383,7 +383,7 @@ export function LaunchWizard() {
           <ol className="mt-2 list-decimal space-y-1 pl-4">
             <li>The factory mints the full supply and deploys a bonding curve denominated in your quote asset.</li>
             <li>Buyers pay the quote asset; the price rises along the curve as supply is sold.</li>
-            <li>When the graduation target is collected, remaining supply and all collected quote migrate to a Uniswap pool with permanently locked liquidity.</li>
+            <li>When the graduation target is collected, remaining supply and all collected quote migrate to external liquidity with permanently locked principal.</li>
           </ol>
         </div>
         {quote?.type === "STOCK_TOKEN" && (

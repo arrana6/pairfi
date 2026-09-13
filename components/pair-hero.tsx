@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Market } from "@/lib/api/types";
 import { PairAvatar } from "@/components/token-avatar";
-import { StatusBadge, assetTypeLabel, Pill } from "@/components/status-badge";
+import { MarketStatusBadge, assetTypeLabel, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
+import { IDENTITY_LABELS, isV2Graduated, isV4Graduated } from "@/lib/product/graduation";
 import { RelativePerformanceBlock } from "@/components/relative-performance";
 import { PairIdentity } from "@/components/pair-identity";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ export function PairHero({ market: m }: { market: Market }) {
               {m.base.symbol} / {m.quote.symbol}
             </h1>
             <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="lg" />
-            <StatusBadge status={m.status} />
+            <MarketStatusBadge market={m} />
             {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}
             {m.flagged && <Pill tone="amber">Under review</Pill>}
           </div>
@@ -36,16 +37,21 @@ export function PairHero({ market: m }: { market: Market }) {
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span>
-              Token <ExplorerLink value={m.base.address} kind="token" />
+              {IDENTITY_LABELS.token} <ExplorerLink value={m.base.address} kind="token" />
             </span>
             {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && (
               <span>
-                Curve <ExplorerLink value={m.bondingCurve} />
+                {IDENTITY_LABELS.curve} <ExplorerLink value={m.bondingCurve} />
               </span>
             )}
-            {m.ammPool && (
+            {isV2Graduated(m) && m.ammPool && (
               <span>
-                Pool <ExplorerLink value={m.ammPool} />
+                {IDENTITY_LABELS.v2Pool} <ExplorerLink value={m.ammPool} />
+              </span>
+            )}
+            {isV4Graduated(m) && m.v4?.poolId && (
+              <span>
+                {IDENTITY_LABELS.v4PoolId} <ExplorerLink value={m.v4.poolId} kind="bytes32" />
               </span>
             )}
             <span>

@@ -10,7 +10,8 @@ import { PairRegistryAbi } from "@/lib/abis";
 import { addresses } from "@/lib/chain/addresses";
 import { AdminAction } from "@/components/admin/admin-action";
 import { AdminTable, EmptyRow, PageHeader } from "@/components/admin/admin-ui";
-import { StatusBadge, Pill } from "@/components/status-badge";
+import { MarketStatusBadge, Pill } from "@/components/status-badge";
+import { isV4Graduated } from "@/lib/product/graduation";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,7 @@ export default function AdminMarkets() {
 
   return (
     <div>
-      <PageHeader title="Markets" description="Pause halts the bonding curve on-chain (RISK_MANAGER / EMERGENCY). Hide and Flag are discovery-level controls that do not stop trading.">
+      <PageHeader title="Markets" description="Pause is a protocol status. It does not trap an in-progress graduation, and a deprecated pair can still complete graduation. Global trading pause blocks a normal graduate(); emergency completion, when used, still sends liquidity to the deterministic V4 destination. Hide and Flag are discovery-only.">
         <Input placeholder="Search AIDOG/NVDA, address…" value={q} onChange={(e) => setQ(e.target.value)} className="h-8 w-64" />
       </PageHeader>
       <AdminTable columns={["Pair", "Status", "Price", "Volume 24h", "Liquidity", "Holders", "Health", "Age", "Discovery", "Actions"]} minWidth={1100}>
@@ -40,7 +41,7 @@ export default function AdminMarkets() {
               </div>
             </td>
             <td>
-              <StatusBadge status={m.status} />
+              <MarketStatusBadge market={m} />
             </td>
             <td className="tabular">{formatUsd(m.priceUsd)}</td>
             <td className="tabular">{formatUsd(m.volume24hUsd)}</td>
@@ -86,8 +87,10 @@ function MarketActions({ m, onDone }: { m: Market; onDone: () => void }) {
             </DialogHeader>
             <p className="text-xs text-muted-foreground">
               {m.status === "GRADUATED"
-                ? "This market has graduated. Pausing sets the protocol status and removes it from routing/discovery; the Uniswap pool itself cannot be halted by PairFi."
-                : "Halts buy, sell and graduation on the bonding curve. Users keep their tokens; nothing is moved."}
+                ? isV4Graduated(m)
+                  ? "This market graduated to Uniswap V4. Pausing sets protocol status and discovery only. The V4 pool stays on-chain; PairFi does not route V4 swaps yet."
+                  : "This market graduated to a legacy V2 pool. Pausing sets protocol status and discovery; the Uniswap V2 pool itself cannot be halted by PairFi."
+                : "Halts buy and sell on the bonding curve. Pause does not trap graduation if the target is already reached. Users keep their tokens; nothing is moved."}
             </p>
             <Input placeholder="Reason (recorded on-chain)" value={reason} onChange={(e) => setReason(e.target.value)} />
             <DialogFooter>
@@ -141,7 +144,7 @@ function MarketActions({ m, onDone }: { m: Market; onDone: () => void }) {
         <AdminAction
           spec={{
             title: `Deprecate market ${m.symbol}`,
-            description: "Permanently retires the market from the protocol. Curve trading is halted for good. Requires the super admin (timelocked multisig).",
+            description: "Permanently retires the market from protocol discovery. Curve trading is halted. A deprecated pair can still complete graduation if it is already in progress. Requires the super admin (timelocked multisig).",
             auditAction: "MARKET_DEPRECATE",
             target: addresses.pairRegistry,
             targetLabel: "PairRegistry",

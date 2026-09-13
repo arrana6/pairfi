@@ -79,7 +79,7 @@ export const MARKET_BOARDS: MarketBoard[] = [
   { id: "performers", label: "Top performers", description: "Highest token 24h return in the current catalog.", sort: "gainers" },
   { id: "launched", label: "Recently launched", description: "Markets created in the last seven days.", sort: "new", recentDays: 7 },
   { id: "curve", label: "Bonding-curve", description: "Markets still on the bonding curve.", sort: "trending", status: "ACTIVE_CURVE" },
-  { id: "graduated", label: "Graduated", description: "Markets that have migrated to an AMM.", sort: "volume", status: "GRADUATED" },
+  { id: "graduated", label: "Graduated", description: "Markets that have graduated to external liquidity.", sort: "volume", status: "GRADUATED" },
 ];
 
 export function boardById(id: string | undefined): MarketBoard {
@@ -116,7 +116,7 @@ export const LAUNCH_FLOW = [
   { id: "launch", label: "Launch", detail: "One on-chain factory transaction." },
 ] as const;
 
-export const SEARCH_HINTS = ["token name", "token symbol", "quote asset", "pair", "contract address", "creator"] as const;
+export const SEARCH_HINTS = ["token name", "token symbol", "quote asset", "pair", "contract address", "V4 pool ID", "creator"] as const;
 
 export const RECENT_LAUNCH_MS = 7 * 24 * 60 * 60 * 1000;
 

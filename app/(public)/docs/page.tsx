@@ -35,15 +35,15 @@ const SECTIONS = [
     title: "How graduation works",
     body: [
       "When the curve has collected the graduation target (or sold its entire curve supply), trading on the curve stops and the market enters GRADUATING. Anyone can then call graduate().",
-      "The LiquidityManager creates or reuses the Uniswap V2 pool for the pair, deposits the remaining token supply together with all collected quote asset at the curve's final price, and keeps the LP tokens forever. There is no function to withdraw them: the lock is enforced by the contract, not by the UI.",
-      "A curve can only graduate once; the state changes before any external call so re-entry or replay cannot graduate twice.",
+      "PairFi is dual-path. The existing Robinhood testnet (46630) uses a legacy / test Uniswap V2 graduation: LiquidityManager deposits remaining supply and collected quote at the curve's final price and keeps the LP tokens forever. The production architecture is Uniswap V4: real PoolManager, PairFiGraduationHook, GraduationLocker and V4LiquidityManager, with a V4 poolId and full-range locked liquidity — no V2 pair contract. PairFi is not publicly deployed on Robinhood 4663 yet.",
+      "Graduation principal cannot be withdrawn. The lock is enforced by the contract, not by the UI. A curve can only graduate once; the state changes before any external call so re-entry or replay cannot graduate twice. Market pause does not trap graduation; a deprecated pair can still complete graduation; a global trading pause blocks a normal graduate().",
     ],
   },
   {
     id: "trading",
     title: "How trading works",
     body: [
-      "During the curve phase the trading panel talks directly to the BondingCurve contract. After graduation it routes through the Uniswap V2 router. In both cases you see the estimated output, price impact, fee and minimum received before signing.",
+      "During the curve phase the trading panel talks directly to the BondingCurve contract. Legacy V2-graduated markets on 46630 still route through the Uniswap V2 router. V4-graduated markets show a live locked-liquidity state; PairFi does not yet route Uniswap V4 swaps from this DApp.",
       "Every transaction moves through the same lifecycle — preparing, wallet confirmation, pending, confirmed or failed — with a link to the block explorer.",
     ],
   },
@@ -69,14 +69,14 @@ const SECTIONS = [
     title: "Fees",
     body: [
       "Bonding-curve trades pay a fee split between the market creator and the protocol treasury. The FeeManager contract caps the total at 3% and the launch fee at 0.5 ETH; the admin GUI validates the same limits, but the contract is the final authority.",
-      "After graduation, trades pay the Uniswap V2 pool fee (0.30%) to liquidity providers. Fee changes are emitted on-chain and displayed with previous and new values, the acting wallet and the transaction hash.",
+      "Legacy V2 graduation pays the Uniswap V2 pool fee (0.30%) to liquidity providers. V4 pool fees stay in the pool; fee collection and autocompound are not implemented. Protocol fee changes (curve / launch) are emitted on-chain and displayed with previous and new values, the acting wallet and the transaction hash.",
     ],
   },
   {
     id: "liquidity",
     title: "Liquidity",
     body: [
-      "Curve liquidity equals the redeemable quote reserve. Graduated liquidity is the pool TVL. Graduation liquidity is permanently locked; additional LPs can add or remove their own liquidity on Uniswap.",
+      "Curve liquidity equals the redeemable quote reserve. After graduation, liquidity is the external pool. Graduation principal is permanently locked — in LiquidityManager for legacy V2, in GraduationLocker for V4. There is no principal withdrawal or rescue control in this DApp.",
     ],
   },
   {
@@ -84,7 +84,7 @@ const SECTIONS = [
     title: "Risks",
     body: [
       "Tokens launched on PairFi are created by third parties and may lose all value. Quote assets can be paused or deprecated by the protocol; when a quote asset is paused, buying on its curves is blocked while selling remains possible.",
-      "Oracle prices are used for valuation only. Execution prices come from the curve or the AMM and can differ from oracle references. Analytics such as relative performance, health scores and leaderboards are indexer estimates, not guarantees.",
+      "Oracle prices are used for valuation only. Execution prices come from the curve or the live venue and can differ from oracle references. Analytics such as relative performance, health scores and leaderboards are indexer estimates, not guarantees.",
       "This software has not yet undergone an external security review; use testnet assets only until it has.",
     ],
   },
@@ -92,7 +92,7 @@ const SECTIONS = [
     id: "contracts",
     title: "Smart contracts",
     body: [
-      "ProtocolAccessManager (roles), EmergencyManager (circuit breakers), AssetRegistry (quote assets), TokenFactory + PairFiToken, PairFiFactory (launch orchestration), BondingCurveFactory + BondingCurve, PairRegistry (canonical pair index and market status), LiquidityManager (Uniswap graduation + permanent lock), FeeManager, TreasuryManager, OracleAdapter.",
+      "ProtocolAccessManager (roles), EmergencyManager (circuit breakers), AssetRegistry (quote assets), TokenFactory + PairFiToken, PairFiFactory (launch orchestration), BondingCurveFactory + BondingCurve, PairRegistry (canonical pair index and market status), LiquidityManager (legacy V2 graduation + permanent lock), FeeManager, TreasuryManager, OracleAdapter. Future V4 architecture adds PoolManager (Uniswap), PairFiGraduationHook, GraduationLocker and V4LiquidityManager.",
       "No contract exposes setMarketPrice, forceUserSell or withdrawUserLiquidity. Privileged actions are limited to pausing, registry curation, fee configuration within caps and treasury withdrawals of protocol-owned funds.",
     ],
   },
@@ -103,6 +103,17 @@ const SECTIONS = [
       "GET /api/markets · /api/markets/:pairId · /api/pairs/:id/trades · /api/pairs/:id/chart?bucket=1h · /api/pairs/:id/relative-performance?period=24h · /api/pairs/:id/holders · /api/assets · /api/assets/:address · /api/narratives · /api/categories · /api/compare · /api/leaderboard · /api/portfolio/:wallet · /api/search?q= · /api/stats · /api/config · /api/data/status",
       "PAIRFI_DATA_MODE=demo uses the PairFi indexer. PAIRFI_DATA_MODE=live uses Robinhood Chain DEX APIs on the server (never in the browser). Missing live metrics are omitted, not invented.",
       "All amounts are returned as decimal strings at full precision. The database is a read-optimized mirror of chain events; when the two disagree, the chain wins.",
+    ],
+  },
+  {
+    id: "v4-status",
+    title: "V4 status",
+    body: [
+      "V4 FRONTEND DISPLAY: IMPLEMENTED. The DApp shows ACTIVE_CURVE, legacy V2 graduated, and V4 graduated markets. A V4 market is GRADUATED with ammPool unset and a V4 Pool ID — not a contract address.",
+      "V4 GRADUATION DATA: IMPLEMENTED. The indexer and API already expose graduationKind, the V4 sidecar, locker, and hook.",
+      "V4 PRODUCTION SWAP ROUTING: NOT YET IMPLEMENTED. PairFi does not route Uniswap V4 swaps from this DApp yet. V4 markets are shown as graduated with locked liquidity.",
+      "V4 SWAP INDEXING: NOT YET IMPLEMENTED. Post-graduation V4 trades are not in the catalog yet.",
+      "UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED. No Universal Router or Permit2 path is wired in this DApp.",
     ],
   },
 ];

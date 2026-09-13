@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Market } from "@/lib/api/types";
 import { PairAvatar } from "@/components/token-avatar";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge } from "@/components/status-badge";
 import { PairTicker } from "@/components/pair-identity";
 import { formatPercent, formatUsd, trendClass } from "@/lib/format";
 import { ClientTime } from "@/components/client-time";
@@ -50,7 +50,7 @@ export function PairCard({ market: m, showRelative = true, className }: { market
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <StatusBadge status={m.status} />
+        <MarketStatusBadge market={m} />
         {onCurve ? (
           <div className="flex flex-1 items-center gap-2">
             <Progress value={Math.round(m.graduationProgress * 100)} className="h-1" />

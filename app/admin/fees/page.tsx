@@ -44,12 +44,12 @@ export default function AdminFees() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Fees" description="Fee changes flow: edit → validation → decoded proposal → FEE_MANAGER (multisig/timelock) → chain → indexer → audit log. Nothing changes silently." />
+      <PageHeader title="Fees" description="Curve trading and launch fees are protocol-controlled. Legacy V2 pool fees are Uniswap's. V4 pool fees stay in-pool — collection and autocompound are not implemented. Graduation principal cannot be withdrawn." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Metric label="Trading fee (curve)" value={oc && formatBps(oc.creatorFeeBps + oc.protocolFeeBps)} sub={`cap ${oc ? formatBps(oc.maxTradingFeeBps) : "—"}`} />
         <Metric label="Creator share" value={oc && formatBps(oc.creatorFeeBps)} />
         <Metric label="Protocol share" value={oc && formatBps(oc.protocolFeeBps)} />
-        <Metric label="LP fee (AMM)" value="0.30%" sub="Uniswap V2, not protocol-controlled" />
+        <Metric label="Legacy V2 LP fee" value="0.30%" sub="Uniswap V2 only · not protocol-controlled" />
         <Metric label="Launch fee" value={oc && `${formatUnits(BigInt(oc.launchFee), 18)} ETH`} sub={`cap ${oc ? formatUnits(BigInt(oc.maxLaunchFee), 18) : "—"} ETH`} />
       </div>
 

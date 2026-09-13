@@ -109,7 +109,7 @@ function AssetActions({ a, onDone }: { a: AdminAsset; onDone: () => void }) {
         <AdminAction
           spec={{
             title: `Pause ${a.symbol}`,
-            description: "Blocks new launches and new curve buys using this asset. Existing holders can still sell. Graduated AMM pools are unaffected.",
+            description: "Blocks new launches and new curve buys using this asset. Existing holders can still sell. Graduated V2 and V4 pools remain on-chain.",
             auditAction: "ASSET_PAUSE",
             target: addresses.assetRegistry,
             targetLabel: "AssetRegistry",
