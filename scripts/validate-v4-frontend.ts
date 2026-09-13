@@ -310,7 +310,18 @@ function testHostedPreviewNeverSelectsAnvil() {
     { VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545" },
     { VERCEL: "1", VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://localhost:8545" },
     { VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "4663" },
+    { NEXT_PUBLIC_PAIRFI_HOSTED_WALLET: "1", NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545" },
   ];
+  const fromHostname = resolveWalletNetwork(
+    { NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545" },
+    "pairfi-git-release-v4-preview-rc1-me-deb8.vercel.app",
+  );
+  assert.equal(fromHostname.chainId, ROBINHOOD_TESTNET_CHAIN_ID);
+  assert.equal(fromHostname.rpcUrl, ROBINHOOD_TESTNET_RPC_URL);
+  assert.equal(fromHostname.local, false);
+
+  const localHost = resolveWalletNetwork({ NEXT_PUBLIC_CHAIN_ID: "31337" }, "127.0.0.1");
+  assert.equal(localHost.chainId, LOCAL_CHAIN_ID);
   for (const env of hostedEnvs) {
     const network = resolveWalletNetwork(env);
     assert.equal(network.chainId, ROBINHOOD_TESTNET_CHAIN_ID, `hosted env selected ${network.chainId}: ${JSON.stringify(env)}`);
@@ -324,6 +335,7 @@ function testHostedPreviewNeverSelectsAnvil() {
 
     const publicEnv = hostedWalletPublicEnv(env);
     assert.equal(publicEnv.NEXT_PUBLIC_CHAIN_ID, "46630");
+    assert.equal(publicEnv.NEXT_PUBLIC_PAIRFI_HOSTED_WALLET, "1");
     assert.equal(publicEnv.NEXT_PUBLIC_RPC_URL, ROBINHOOD_TESTNET_RPC_URL);
     assert.doesNotMatch(JSON.stringify(publicEnv), /31337/);
     assert.doesNotMatch(JSON.stringify(publicEnv), /localhost|127\.0\.0\.1/i);
@@ -400,6 +412,11 @@ function testHostedWalletWiring() {
   assert.match(nextConfig, /applyHostedWalletNetwork\(process\.env\)/);
   assert.match(nextConfig, /hostedWalletPublicEnv\(process\.env\)/);
   assert.match(nextConfig, /resolveWalletNetwork\(process\.env\)\.chainId/);
+
+  const chainConfig = readFileSync(join(ROOT, "lib/chain/config.ts"), "utf8");
+  assert.match(chainConfig, /readWalletNetworkEnv\(\)/);
+  assert.match(chainConfig, /browserHostname\(\)/);
+  assert.doesNotMatch(chainConfig, /resolveWalletNetwork\(process\.env\)/);
 
   const providers = readFileSync(join(ROOT, "components/providers.tsx"), "utf8");
   assert.match(providers, /initialChain=\{activeChain\}/);

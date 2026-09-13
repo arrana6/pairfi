@@ -1,10 +1,10 @@
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
-import { isHostedVercelPreview, resolveWalletNetwork } from "@/lib/chain/wallet-network";
+import { browserHostname, isHostedVercelPreview, readWalletNetworkEnv, resolveWalletNetwork } from "@/lib/chain/wallet-network";
 
 export type DataMode = "demo" | "live";
 
 function configuredChainId(): number {
-  return resolveWalletNetwork(process.env).chainId;
+  return resolveWalletNetwork(readWalletNetworkEnv(), browserHostname()).chainId;
 }
 
 /**

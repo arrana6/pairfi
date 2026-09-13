@@ -7,7 +7,7 @@ import { correlation, normalizedSeries, relativePerformance } from "@/lib/analyt
 import { marketHealth } from "@/lib/analytics/health";
 import { BUCKETS, PERIOD_SECONDS, toNumber } from "@/lib/analytics/math";
 import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/types";
-import { resolveWalletNetwork } from "@/lib/chain/wallet-network";
+import { browserHostname, readWalletNetworkEnv, resolveWalletNetwork } from "@/lib/chain/wallet-network";
 import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
@@ -36,7 +36,7 @@ import type { LivePool } from "@/lib/data/types";
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 function meta(sources: string[], warnings: string[] = []): DataMeta {
-  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : resolveWalletNetwork(process.env).chainId };
+  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : resolveWalletNetwork(readWalletNetworkEnv(), browserHostname()).chainId };
 }
 
 function demoMeta(): DataMeta {
