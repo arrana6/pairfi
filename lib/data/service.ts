@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { serializeTrade } from "@/lib/api/serialize";
 import { classifyGraduationKind, holderProtocolLabel, matchesGraduationSearch, protocolExcludedWallets } from "@/lib/graduation";
 import { listMarkets as listIndexerMarkets, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
 import { getHomeStats as getIndexerStats } from "@/lib/api/stats";
@@ -387,7 +388,7 @@ export async function serviceTrades(pairId: string, limit: number): Promise<Trad
       orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
       take: limit,
     });
-    return { trades: trades as never, meta: demoMeta() };
+    return { trades: trades.map(serializeTrade), meta: demoMeta() };
   }
   const pool = await findLivePool(id);
   const rows = await geckoTrades(id);

@@ -8,7 +8,7 @@ PairFi is **not** publicly deployed on Robinhood 4663. This milestone implements
 V4 SWAP ROUTING CODE: IMPLEMENTED
 V4 ROUTING FORK VALIDATION: IMPLEMENTED
 PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED
-V4 SWAP INDEXING: NOT YET IMPLEMENTED
+V4 SWAP INDEXING: IMPLEMENTED
 ```
 
 ## Official Robinhood 4663 Uniswap infrastructure
@@ -134,9 +134,9 @@ Flag off keeps the existing “V4 liquidity live” informational panel.
 
 ## Indexer / portfolio boundary
 
-`V4 SWAP INDEXING = DEFERRED`. This milestone does not ingest PoolManager Swap logs.
+`V4 SWAP INDEXING = IMPLEMENTED`. PairFi PoolManager Swap logs are ingested by poolId after graduation. See `docs/indexer-v4-swaps.md`.
 
-Wallet balances refresh after a successful V4 transaction. Indexed trade history / portfolio Trade rows are **not** fabricated client-side. That is the next agent: PairFi V4 Swap Indexer & Portfolio.
+Wallet balances still come from indexed ERC-20 Transfer events. Indexed trade history / portfolio Trade rows are **not** fabricated client-side.
 
 ## Local fork proof
 

@@ -481,7 +481,15 @@ function testMigrationAndScope() {
   assert.ok(!/^\s*DROP TABLE/im.test(base));
   assert.ok(!base.includes("PairV4Graduation"));
   assert.ok(base.includes('CREATE TABLE "Pair"'));
+  const swapMig = join(process.cwd(), "prisma", "migrations", "20260913183000_v4_swap_trades", "migration.sql");
+  assert.equal(existsSync(swapMig), true, "additive V4 trade migration must exist");
+  const swapSql = readFileSync(swapMig, "utf8");
+  assert.ok(swapSql.includes("ADD VALUE 'V4'"));
+  assert.ok(swapSql.includes("poolFeePips"));
+  assert.ok(!/^\s*DROP TABLE/im.test(swapSql));
+  assert.ok(!/^\s*DROP COLUMN/im.test(swapSql));
   assert.ok(existsSync(join(process.cwd(), "docs", "indexer-v4-graduation.md")));
+  assert.ok(existsSync(join(process.cwd(), "docs", "indexer-v4-swaps.md")));
   assert.ok(existsSync(join(process.cwd(), "docs", "prisma-migrations.md")));
 }
 

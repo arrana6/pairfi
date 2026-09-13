@@ -167,6 +167,8 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
 | `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma. See `docs/prisma-migrations.md` before `migrate deploy` on a `db:push` database. |
 | `pnpm validate:v4-data` | Offline V2/V4 indexer + API data-layer checks |
+| `pnpm validate:v4-swap-indexing` | Offline V4 swap ABI / attribution / venue checks |
+| `pnpm validate:v4-swap-indexing-fork` | Local Anvil fork proof of PoolManager Swap indexing |
 | `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
 | `pnpm contracts:test` | `forge test` |
 | `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |

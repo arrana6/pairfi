@@ -41,6 +41,11 @@ export function ammPriceQuote(reserveBase: bigint, reserveQuote: bigint, quoteDe
     .mul(D(10).pow(BASE_DECIMALS - quoteDecimals));
 }
 
+/** Last-trade execution price from exact V4 settlement amounts: quote per 1 base token. */
+export function v4TradePriceQuote(baseAmount: bigint, quoteAmount: bigint, quoteDecimals: number): Dec {
+  return ammPriceQuote(baseAmount, quoteAmount, quoteDecimals);
+}
+
 export function pct(from: Dec | null | undefined, to: Dec | null | undefined): Dec | null {
   if (!from || !to || from.isZero()) return null;
   return to.div(from).minus(1).mul(100);

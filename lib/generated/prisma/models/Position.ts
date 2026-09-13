@@ -14,7 +14,7 @@ import type * as Prisma from "../internal/prismaNamespace"
 
 /**
  * Model Position
- * Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+ * Per-wallet cost basis tracked from indexed trades (curve, legacy V2, and PairFi V4 swaps).
  */
 export type PositionModel = runtime.Types.Result.DefaultSelection<Prisma.$PositionPayload>
 

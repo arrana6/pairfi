@@ -40,6 +40,7 @@ const STATUS_TONE: Record<string, { tone: Tone; label: string }> = {
   SELL: { tone: "red", label: "Sell" },
   CURVE: { tone: "blue", label: "Curve" },
   AMM: { tone: "violet", label: "AMM" },
+  V4: { tone: "green", label: "V4" },
   DRAFT: { tone: "neutral", label: "Draft" },
   PENDING_SIGNATURES: { tone: "amber", label: "Awaiting signatures" },
   QUEUED: { tone: "blue", label: "Queued" },

@@ -15,11 +15,14 @@ import {
   OracleAdapterAbi,
   V4LiquidityManagerAbi,
 } from "@/lib/abis";
-import { D, ZERO, ammPriceQuote, curvePriceQuote, rawToDecimal } from "@/lib/analytics/math";
+import { D, ZERO, ammPriceQuote, curvePriceQuote, rawToDecimal, v4TradePriceQuote } from "@/lib/analytics/math";
+import { PAIRFI_LAUNCHED_TOKEN_DECIMALS } from "@/lib/trading/v4/constants";
 import { decideFromOnChainGraduation, protocolExcludedWallets } from "@/lib/graduation";
+import { decodePoolManagerSwap, evaluateV4Swap } from "@/lib/indexer/v4-swap";
 import { lower, client } from "./client";
 import { currenciesFromBaseQuote, lockerAddress, markV4Graduated, readOnChainGraduation, upsertV4Graduation } from "./graduation";
 import { recordTradeSnapshot } from "./snapshots";
+import { registerV4Pool, transactionFrom } from "./v4-logs";
 
 const ASSET_TYPES: AssetType[] = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA", "FAN_TOKEN", "OTHER"];
 const ASSET_STATUSES: (AssetStatus | null)[] = [null, "PENDING", "ACTIVE", "PAUSED", "DEPRECATED"];
@@ -49,6 +52,7 @@ export type Context = {
     tokenFactory: Address;
     oracleAdapter: Address;
     v4LiquidityManager?: Address | null;
+    v4PoolManager?: Address | null;
   };
   curves: Set<Address>;
   tokens: Set<Address>;
@@ -56,7 +60,10 @@ export type Context = {
   curveToPair: Map<Address, string>;
   tokenToPair: Map<Address, string>;
   poolToPair: Map<Address, string>;
+  /** PairFi V4 sidecar poolId (bytes32 hex) → pairId. Not a pool contract subscription. */
+  v4PoolIds: Map<string, string>;
   blockTimestamps: Map<bigint, Date>;
+  transactions: Map<string, Address>;
 };
 
 export async function loadContext(addresses: Context["addresses"]): Promise<Context> {
@@ -68,10 +75,14 @@ export async function loadContext(addresses: Context["addresses"]): Promise<Cont
     curveToPair: new Map(),
     tokenToPair: new Map(),
     poolToPair: new Map(),
+    v4PoolIds: new Map(),
     blockTimestamps: new Map(),
+    transactions: new Map(),
   };
   const pairs = await prisma.pair.findMany({ select: { pairId: true, bondingCurve: true, baseToken: true, ammPool: true } });
   for (const p of pairs) registerPair(ctx, p.pairId, p.bondingCurve as Address, p.baseToken as Address, p.ammPool as Address | null);
+  const sidecars = await prisma.pairV4Graduation.findMany({ select: { pairId: true, poolId: true } });
+  for (const row of sidecars) registerV4Pool(ctx, row.pairId, row.poolId);
   return ctx;
 }
 
@@ -148,6 +159,7 @@ export async function handleLog(ctx: Context, log: IndexedLog): Promise<void> {
   if (address === lower(a.emergencyManager)) return handleEmergency(ctx, log);
   if (address === lower(a.treasury)) return handleTreasury(ctx, log);
   if (a.v4LiquidityManager && address === lower(a.v4LiquidityManager)) return handleV4LiquidityManager(ctx, log);
+  if (a.v4PoolManager && address === lower(a.v4PoolManager)) return handleV4PoolManager(ctx, log);
   if (ctx.curves.has(address)) return handleCurve(ctx, log, address);
   if (ctx.pools.has(address)) return handlePool(ctx, log, address);
   if (ctx.tokens.has(address)) return handleTokenTransfer(ctx, log, address);
@@ -345,6 +357,7 @@ async function handlePairRegistry(ctx: Context, log: IndexedLog) {
       await prisma.pair.updateMany({ where: { pairId }, data });
       if (decision.kind === "V4" && resolved.v4) {
         await upsertV4Graduation(pairId, resolved.v4, log, ts);
+        registerV4Pool(ctx, pairId, resolved.v4.poolId);
       }
       for (const pool of decision.unregisterPools) unregisterPool(ctx, pool as Address);
       const pair = await prisma.pair.findUnique({ where: { pairId } });
@@ -368,6 +381,7 @@ async function handlePairRegistry(ctx: Context, log: IndexedLog) {
         log,
         ts,
       );
+      registerV4Pool(ctx, pairId, args.poolId as string);
       await markV4Graduated(pairId, ts);
       unregisterPool(ctx, lockerAddress({ locker: args.locker as string }));
       return;
@@ -556,6 +570,7 @@ async function handleCurve(ctx: Context, log: IndexedLog, curve: Address) {
       log,
       ts,
     );
+    registerV4Pool(ctx, pairId, args.poolId as string);
     await markV4Graduated(pairId, ts);
     unregisterPool(ctx, lockerAddress({ locker: args.locker as string }));
     return;
@@ -601,12 +616,13 @@ async function handleV4LiquidityManager(ctx: Context, log: IndexedLog) {
     log,
     ts,
   );
+  registerV4Pool(ctx, pairId, args.poolId as string);
   unregisterPool(ctx, lockerAddress({ locker: args.locker as string }));
 }
 
 // ---------------------------------------------------------------------------
 // AMM pool (Uniswap V2 compatible): Sync gives reserves, Swap gives trades.
-// V4 post-graduation PoolManager swaps are NOT ingested here — deferred to the trading-indexing milestone.
+// V4 post-graduation swaps are ingested from the single PoolManager, not from ammPool.
 // ---------------------------------------------------------------------------
 
 const poolTokenOrder = new Map<Address, { token0: Address; token1: Address }>();
@@ -689,6 +705,73 @@ async function handlePool(ctx: Context, log: IndexedLog, pool: Address) {
 }
 
 // ---------------------------------------------------------------------------
+// Uniswap V4 PoolManager (single global contract). Membership is sidecar poolId.
+// Holders still come from ERC-20 Transfer logs — do not apply Swap deltas twice.
+// ---------------------------------------------------------------------------
+
+async function handleV4PoolManager(ctx: Context, log: IndexedLog) {
+  const decoded = decodePoolManagerSwap({ data: log.data, topics: log.topics });
+  if (!decoded) return;
+  const pairId = ctx.v4PoolIds.get(decoded.poolId);
+  if (!pairId) return;
+
+  const existing = await prisma.trade.findUnique({
+    where: { txHash_logIndex: { txHash: log.transactionHash!, logIndex: log.logIndex! } },
+  });
+  if (existing) return;
+
+  const pair = await prisma.pair.findUnique({
+    where: { pairId },
+    include: { quote: true, v4Graduation: true },
+  });
+  if (!pair?.v4Graduation) {
+    console.warn(`[indexer] v4 swap skip missing_sidecar pool=${decoded.poolId} tx=${log.transactionHash} log=${log.logIndex}`);
+    return;
+  }
+
+  const txFrom = log.transactionHash ? await transactionFrom(ctx, log.transactionHash) : null;
+  const decision = evaluateV4Swap({
+    event: decoded,
+    pair: {
+      pairId,
+      baseToken: pair.baseToken,
+      quoteAsset: pair.quoteAsset,
+      baseDecimals: PAIRFI_LAUNCHED_TOKEN_DECIMALS,
+      quoteDecimals: pair.quote.decimals,
+      v4: pair.v4Graduation,
+    },
+    txFrom,
+  });
+  if (decision.status === "ignored") {
+    if (decision.reason !== "unknown_pool") {
+      console.warn(
+        `[indexer] v4 swap skip ${decision.reason} pool=${decoded.poolId} sender=${decoded.sender} tx=${log.transactionHash} log=${log.logIndex}`,
+      );
+    }
+    return;
+  }
+
+  const ts = await blockTime(ctx, log.blockNumber!);
+  await recordTrade(ctx, {
+    pair,
+    pairId,
+    wallet: decision.trade.wallet,
+    side: decision.trade.side,
+    venue: "V4",
+    amountIn: decision.trade.amountIn,
+    amountOut: decision.trade.amountOut,
+    quoteAmount: decision.trade.quoteAmount,
+    tokenAmount: decision.trade.baseAmount,
+    fee: 0n,
+    ts,
+    log,
+    priceQuote: v4TradePriceQuote(decision.trade.baseAmount, decision.trade.quoteAmount, pair.quote.decimals),
+    poolId: decision.trade.poolId,
+    poolFeePips: decision.trade.poolFeePips,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Token transfers → holders
 // ---------------------------------------------------------------------------
 
@@ -734,7 +817,7 @@ async function handleTokenTransfer(ctx: Context, log: IndexedLog, token: Address
 }
 
 // ---------------------------------------------------------------------------
-// Shared trade recording (curve + AMM)
+// Shared trade recording (curve + V2 AMM + V4)
 // ---------------------------------------------------------------------------
 
 type TradeInput = {
@@ -752,6 +835,8 @@ type TradeInput = {
   log: IndexedLog;
   priceQuote: Prisma.Decimal;
   curveState?: { realQuoteReserve: bigint; tokensSold: bigint };
+  poolId?: string | null;
+  poolFeePips?: number | null;
 };
 
 async function recordTrade(ctx: Context, t: TradeInput) {
@@ -781,6 +866,8 @@ async function recordTrade(ctx: Context, t: TradeInput) {
       priceQuote: t.priceQuote,
       priceUsd,
       valueUsd,
+      poolId: t.poolId ?? null,
+      poolFeePips: t.poolFeePips ?? null,
     },
   });
 

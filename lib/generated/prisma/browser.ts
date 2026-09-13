@@ -40,7 +40,7 @@ export type Pair = Prisma.PairModel
 /**
  * Model PairV4Graduation
  * PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
- * Post-graduation Uniswap V4 swap history/volume is not stored here (deferred to the trading-indexing milestone).
+ * Membership filter for PoolManager Swap indexing is `poolId` (not a pool contract address).
  */
 export type PairV4Graduation = Prisma.PairV4GraduationModel
 /**
@@ -55,7 +55,7 @@ export type Trade = Prisma.TradeModel
 export type Holder = Prisma.HolderModel
 /**
  * Model Position
- * Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+ * Per-wallet cost basis tracked from indexed trades (curve, legacy V2, and PairFi V4 swaps).
  */
 export type Position = Prisma.PositionModel
 /**

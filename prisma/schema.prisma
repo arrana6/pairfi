@@ -52,6 +52,7 @@ enum TradeSide {
 enum TradeVenue {
   CURVE
   AMM
+  V4
 }
 
 enum OracleStatus {
@@ -230,7 +231,7 @@ model Pair {
 }
 
 /// PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
-/// Post-graduation Uniswap V4 swap history/volume is not stored here (deferred to the trading-indexing milestone).
+/// Membership filter for PoolManager Swap indexing is `poolId` (not a pool contract address).
 model PairV4Graduation {
   pairId       String   @id
   /// Uniswap V4 PoolId (bytes32 hex, 66 chars). Not a contract address.
@@ -279,13 +280,19 @@ model Trade {
   timestamp   DateTime
   wallet      String
   side        TradeSide
+  /// CURVE = bonding curve. AMM = legacy Uniswap V2 pool. V4 = PairFi PoolManager Swap.
   venue       TradeVenue
   amountIn    Decimal    @db.Decimal(78, 0)
   amountOut   Decimal    @db.Decimal(78, 0)
+  /// Token-denominated fee amount (curve). V4 stores 0 here — pool fee pips are `poolFeePips`.
   fee         Decimal    @db.Decimal(78, 0)
   priceQuote  Decimal    @db.Decimal(60, 30)
   priceUsd    Decimal    @db.Decimal(60, 30)
   valueUsd    Decimal    @db.Decimal(38, 6)
+  /// Uniswap V4 PoolId (bytes32 hex). Null for CURVE / AMM.
+  poolId      String?
+  /// Applied V4 swap fee in hundredths of a bip (pips). Not a token amount. Null for CURVE / AMM.
+  poolFeePips Int?
 
   pair Pair @relation(fields: [pairId], references: [pairId])
 
@@ -309,7 +316,7 @@ model Holder {
   @@index([wallet])
 }
 
-/// Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+/// Per-wallet cost basis tracked from indexed trades (curve, legacy V2, and PairFi V4 swaps).
 model Position {
   pairId            String
   wallet            String

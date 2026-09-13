@@ -43,7 +43,7 @@ const SECTIONS = [
     id: "trading",
     title: "How trading works",
     body: [
-      "During the curve phase the trading panel talks directly to the BondingCurve contract. Legacy V2-graduated markets on 46630 still route through the Uniswap V2 router. V4-graduated markets show a live locked-liquidity state; PairFi does not yet route Uniswap V4 swaps from this DApp.",
+      "During the curve phase the trading panel talks directly to the BondingCurve contract. Legacy V2-graduated markets on 46630 still route through the Uniswap V2 router. V4 routing code is implemented (official Robinhood Universal Router, local-fork verified) but public PairFi 4663 V4 trading is not enabled. After graduation, indexed V4 PoolManager swaps appear in pair activity and portfolio history; they are not labeled as V2 AMM.",
       "Every transaction moves through the same lifecycle — preparing, wallet confirmation, pending, confirmed or failed — with a link to the block explorer.",
     ],
   },
@@ -113,7 +113,7 @@ const SECTIONS = [
       "V4 GRADUATION DATA: IMPLEMENTED. The indexer and API already expose graduationKind, the V4 sidecar, locker, and hook.",
       "V4 SWAP ROUTING CODE: IMPLEMENTED. Exact-input V4 swaps can use the official Robinhood Universal Router when PAIRFI_ENABLE_V4_TRADING is on. The flag is off by default.",
       "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED. PairFi is not publicly deployed on Robinhood 4663. Do not treat V4 markets as live public trading.",
-      "V4 SWAP INDEXING: NOT YET IMPLEMENTED. Post-graduation V4 trades are not in the catalog yet. Wallet balances can refresh; indexed history is deferred.",
+      "V4 SWAP INDEXING: IMPLEMENTED. PairFi PoolManager swaps are indexed from the official PoolManager by poolId after graduation. Public PairFi 4663 V4 trading remains disabled.",
     ],
   },
 ];

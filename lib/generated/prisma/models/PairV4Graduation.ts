@@ -15,7 +15,7 @@ import type * as Prisma from "../internal/prismaNamespace"
 /**
  * Model PairV4Graduation
  * PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
- * Post-graduation Uniswap V4 swap history/volume is not stored here (deferred to the trading-indexing milestone).
+ * Membership filter for PoolManager Swap indexing is `poolId` (not a pool contract address).
  */
 export type PairV4GraduationModel = runtime.Types.Result.DefaultSelection<Prisma.$PairV4GraduationPayload>
 

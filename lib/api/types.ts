@@ -46,7 +46,7 @@ export type Market = {
   ammPool: string | null;
   /** Derived: V4 sidecar wins, else a non-zero V2 ammPool, else none. */
   graduationKind: GraduationKind;
-  /** PairRegistry V4 sidecar. Null for legacy V2 / live catalog pools. V4 swap history is not included. */
+  /** PairRegistry V4 sidecar. Null for legacy V2 / live catalog pools. */
   v4: V4Graduation | null;
   /** uint256 decimal strings from BondingCurve graduation dust. Null unless a V4 sidecar recorded them. */
   graduationDustBase: string | null;
@@ -112,14 +112,16 @@ export type Trade = {
   timestamp: string;
   wallet: string;
   side: "BUY" | "SELL";
-  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 PoolManager swaps are not indexed yet. */
-  venue: "CURVE" | "AMM";
+  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = PairFi PoolManager Swap. */
+  venue: "CURVE" | "AMM" | "V4";
   amountIn: string;
   amountOut: string;
   fee: string;
   priceQuote: string;
   priceUsd: string;
   valueUsd: string;
+  poolId?: string | null;
+  poolFeePips?: number | null;
 };
 
 export type Candle = {
@@ -219,7 +221,7 @@ export type Portfolio = {
     pairId: string;
     symbol: string;
     side: "BUY" | "SELL";
-    venue: "CURVE" | "AMM";
+    venue: "CURVE" | "AMM" | "V4";
     amountIn: string;
     amountOut: string;
     valueUsd: string;
@@ -227,6 +229,8 @@ export type Portfolio = {
     txHash: string;
     timestamp: string;
     quoteDecimals: number;
+    poolId?: string | null;
+    poolFeePips?: number | null;
   }[];
   created: {
     pairId: string;

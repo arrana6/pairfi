@@ -6,6 +6,7 @@ This repository historically synced schema with `prisma db push`. The first comm
 | --- | --- |
 | `20260913124400_baseline` | Pre-V4 schema snapshot (all existing PairFi tables). **CREATE only.** |
 | `20260913124500_pair_v4_graduation` | Additive `PairV4Graduation` sidecar. Independently validated as safe. |
+| `20260913183000_v4_swap_trades` | Additive `TradeVenue.V4` plus optional `Trade.poolId` / `Trade.poolFeePips`. Does not rewrite CURVE/AMM rows. |
 
 Neither migration drops tables, drops columns, or rewrites `Pair`, `Trade`, `Holder`, or PFTL rows.
 
@@ -24,7 +25,7 @@ pnpm exec prisma migrate deploy
 pnpm exec prisma generate
 ```
 
-`migrate deploy` applies `20260913124400_baseline` (full pre-V4 schema) then `20260913124500_pair_v4_graduation` (sidecar). No resolve step.
+`migrate deploy` applies `20260913124400_baseline` (full pre-V4 schema), `20260913124500_pair_v4_graduation` (sidecar), then `20260913183000_v4_swap_trades` (V4 trade venue). No resolve step.
 
 Local prototyping may still use `pnpm db:push` against a disposable database. Do not use `--force-reset` against a database that holds indexer history.
 
@@ -66,7 +67,13 @@ That applies only `20260913124500_pair_v4_graduation` (CREATE TABLE + indexes + 
 pnpm exec prisma migrate resolve --applied 20260913124500_pair_v4_graduation
 ```
 
-Do **not** run the sidecar SQL again. `migrate deploy` afterwards is a no-op.
+Do **not** run the sidecar SQL again. `migrate deploy` afterwards applies only later additive migrations such as `20260913183000_v4_swap_trades`.
+
+**If `Trade.venue` already includes `V4` and the optional columns exist** (schema was previously `db.push`’d):
+
+```bash
+pnpm exec prisma migrate resolve --applied 20260913183000_v4_swap_trades
+```
 
 ### 4. Generate the client
 
@@ -92,5 +99,6 @@ pnpm exec prisma generate
 1. Identify: fresh vs existing `db:push`.
 2. Existing: `migrate resolve --applied 20260913124400_baseline`.
 3. Existing without sidecar table: `migrate deploy`. Existing with sidecar table: `migrate resolve --applied 20260913124500_pair_v4_graduation`.
-4. Fresh: `migrate deploy` only.
-5. Confirm `Pair` / `Trade` / `Holder` row counts unchanged after the history/sidecar step.
+4. Existing without V4 trade columns: `migrate deploy` applies `20260913183000_v4_swap_trades`. Existing with those columns already: `migrate resolve --applied 20260913183000_v4_swap_trades`.
+5. Fresh: `migrate deploy` only.
+6. Confirm `Pair` / `Trade` / `Holder` row counts unchanged after the history/sidecar step. The V4 trade migration only adds an enum value and nullable columns.

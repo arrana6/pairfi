@@ -2246,7 +2246,9 @@ export const TradeScalarFieldEnum = {
   fee: 'fee',
   priceQuote: 'priceQuote',
   priceUsd: 'priceUsd',
-  valueUsd: 'valueUsd'
+  valueUsd: 'valueUsd',
+  poolId: 'poolId',
+  poolFeePips: 'poolFeePips'
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]

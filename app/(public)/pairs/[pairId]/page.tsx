@@ -85,7 +85,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
             <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
               This market is paused by protocol risk controls.{" "}
               {isV4Graduated(m)
-                ? "The Uniswap V4 pool remains on-chain. PairFi does not route V4 swaps yet and does not send paused markets back to the bonding curve."
+                ? "The Uniswap V4 pool remains on-chain. Public PairFi V4 trading is not enabled. PairFi does not send paused markets back to the bonding curve."
                 : m.ammPool
                   ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
                   : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}

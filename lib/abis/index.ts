@@ -18,3 +18,4 @@ export { V4LiquidityManagerAbi } from "./V4LiquidityManager";
 export { UniversalRouterAbi } from "./UniversalRouter";
 export { V4QuoterAbi } from "./V4Quoter";
 export { Permit2Abi } from "./Permit2";
+export { PoolManagerAbi } from "./PoolManager";

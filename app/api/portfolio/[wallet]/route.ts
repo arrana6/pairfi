@@ -94,6 +94,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ wallet:
       txHash: t.txHash,
       timestamp: t.timestamp,
       quoteDecimals: t.pair.quote.decimals,
+      poolId: t.poolId ?? null,
+      poolFeePips: t.poolFeePips ?? null,
     })),
     created: created.map((p) => ({
       pairId: p.pairId,

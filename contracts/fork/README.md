@@ -54,3 +54,15 @@ ROBINHOOD_MAINNET_RPC=http://127.0.0.1:8546 FOUNDRY_PROFILE=fork forge test --ma
 ```
 
 See `docs/v4-trading-routing.md`.
+
+## Swap indexing (this milestone)
+
+```bash
+pnpm validate:v4-swap-indexing-fork
+```
+
+```bash
+ROBINHOOD_MAINNET_RPC=http://127.0.0.1:8546 FOUNDRY_PROFILE=fork forge test --match-path 'fork/Robinhood4663V4SwapIndexing.t.sol' -vvv
+```
+
+See `docs/indexer-v4-swaps.md`.

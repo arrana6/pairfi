@@ -9,10 +9,11 @@
 import "dotenv/config";
 import type { Address } from "viem";
 import { prisma } from "@/lib/db";
-import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses, resolveOptionalV4LiquidityManager } from "./client";
+import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses, resolveOptionalV4LiquidityManager, resolveOptionalV4PoolManager } from "./client";
 import { type Context, type IndexedLog, handleLog, loadContext } from "./handlers";
 import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
 import { bootstrapAdmins } from "./bootstrap";
+import { fetchV4SwapLogs } from "./v4-logs";
 
 const TICK_EVERY_MS = 15_000;
 
@@ -30,6 +31,7 @@ async function main() {
     tokenFactory: addresses.tokenFactory,
     oracleAdapter: addresses.oracleAdapter,
     v4LiquidityManager: resolveOptionalV4LiquidityManager(),
+    v4PoolManager: resolveOptionalV4PoolManager(),
   });
 
   await resetIndexedDataIfChainChanged(CHAIN_ID);
@@ -104,17 +106,17 @@ async function fetchLogs(ctx: Context, fromBlock: bigint, toBlock: bigint): Prom
   staticLogs.sort(sortLogs);
   for (const log of staticLogs) await handleLog(ctx, log);
 
+  const v4Logs = await fetchV4SwapLogs(ctx, fromBlock, toBlock);
   const dynamic = [...ctx.curves, ...ctx.tokens, ...ctx.pools];
-  if (dynamic.length === 0) return [];
   const dynamicLogs: IndexedLog[] = [];
-  // chunk address lists to keep RPC payloads reasonable
   for (let i = 0; i < dynamic.length; i += 200) {
     const chunk = dynamic.slice(i, i + 200);
     const logs = (await client.getLogs({ address: chunk, fromBlock, toBlock })) as IndexedLog[];
     dynamicLogs.push(...logs);
   }
-  dynamicLogs.sort(sortLogs);
-  return dynamicLogs;
+  const combined = [...v4Logs, ...dynamicLogs];
+  combined.sort(sortLogs);
+  return combined;
 }
 
 function sortLogs(x: IndexedLog, y: IndexedLog) {

@@ -231,7 +231,7 @@ function testTradingPanelSourceHasNoV4Execution() {
   assert.match(src, /if \(onV4 && !showV4Trading\)/);
   assert.match(src, /canExecuteTrade\(venue, previewLocked, m\.status, \{ v4TradingEnabled: v4Enabled \}\)/);
   assert.match(src, /tradeExecutionSpender\(venue, curve, router, permit2\)/);
-  assert.match(src, /does not route V4 swaps yet/);
+  assert.match(src, /Public PairFi V4 trading is not enabled/);
   assert.match(src, /from "@\/lib\/trading\/v4"/);
   assert.match(src, /buildExactInputSwap/);
   assert.doesNotMatch(src, /Approve router/i);
@@ -285,7 +285,7 @@ function testRoutingBoundaryDoc() {
     "V4 FRONTEND DISPLAY: IMPLEMENTED",
     "V4 GRADUATION DATA: IMPLEMENTED",
     "V4 SWAP ROUTING CODE: IMPLEMENTED",
-    "V4 SWAP INDEXING: NOT YET IMPLEMENTED",
+    "V4 SWAP INDEXING: IMPLEMENTED",
     "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED",
   ]) {
     assert.match(doc, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));

@@ -373,7 +373,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   if (onV4 && !showV4Trading) {
     const v4DisabledReason = !v4Enabled
-      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not route V4 swaps yet and does not send this market back to the bonding curve or the V2 router."
+      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public PairFi V4 trading is not enabled. PairFi does not send this market back to the bonding curve or the V2 router."
       : !v4Gate.ok && v4Gate.code === "WRONG_CHAIN"
         ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. V4 trading is only available on Robinhood Chain."
         : !v4Gate.ok && v4Gate.code === "POOL_ID_MISMATCH"

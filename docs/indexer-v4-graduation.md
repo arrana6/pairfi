@@ -71,17 +71,18 @@ The indexer does not depend on `V4LiquidityPositionCreated` to mark a market gra
 V4 FRONTEND DISPLAY: IMPLEMENTED
 V4 GRADUATION DATA: IMPLEMENTED
 V4 SWAP ROUTING CODE: IMPLEMENTED
+V4 ROUTING FORK VALIDATION: IMPLEMENTED
 PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED
-V4 SWAP INDEXING: NOT YET IMPLEMENTED
+V4 SWAP INDEXING: IMPLEMENTED
 ```
 
-See `docs/v4-frontend-integration.md` and `docs/v4-trading-routing.md`.
+See `docs/v4-frontend-integration.md`, `docs/v4-trading-routing.md`, and `docs/indexer-v4-swaps.md`.
 
 ## V4 swap ingestion
 
-**DEFERRED TO THE SWAP INDEXER & PORTFOLIO MILESTONE.**
+PairFi V4 PoolManager swaps are indexed after graduation. See `docs/indexer-v4-swaps.md`.
 
-This layer stores graduation metadata only. It does not ingest Uniswap V4 `PoolManager` swaps, so post-graduation V4 volume / trade history is not available yet. `Trade.venue = "AMM"` remains the V2 pool path. Routing/execution is proven separately; do not invent client-side Trade rows.
+`Trade.venue = "AMM"` remains the legacy V2 pool path. `Trade.venue = "V4"` is the PoolManager path. Do not invent client-side Trade rows.
 
 ## 4663
 
