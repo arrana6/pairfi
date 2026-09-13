@@ -332,7 +332,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : "Add / remove liquidity"}</h3>
         {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. PairFi does not route Uniswap V4 swaps yet.
+            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after PairFi&apos;s Robinhood 4663 deployment.
           </p>
         ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <>

@@ -7,8 +7,10 @@ V4 FRONTEND DISPLAY: IMPLEMENTED
 V4 GRADUATION DATA: IMPLEMENTED
 V4 SWAP ROUTING CODE: IMPLEMENTED
 V4 ROUTING FORK VALIDATION: IMPLEMENTED
-PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED
 V4 SWAP INDEXING: IMPLEMENTED
+V4 PORTFOLIO HISTORY SUPPORT: IMPLEMENTED
+PUBLIC PAIRFI 4663 DEPLOYMENT: NOT DONE
+PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED
 ```
 
 See `docs/v4-trading-routing.md` for router identity, PoolKey reconstruction, Permit2, and the local fork proof.
@@ -42,6 +44,6 @@ See `docs/v4-trading-routing.md` for router identity, PoolKey reconstruction, Pe
 
 ## Deferred
 
-- V4 PoolManager swap indexing and indexed portfolio trade history
 - Native ETH sentinel routing
 - Signed EIP-712 Permit2 (on-chain Permit2 allowance is what shipped)
+- PUBLIC PAIRFI 4663 DEPLOYMENT and public V4 trading (implemented in code and fork-validated; not publicly deployed or enabled)

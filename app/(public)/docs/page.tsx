@@ -92,7 +92,7 @@ const SECTIONS = [
     id: "contracts",
     title: "Smart contracts",
     body: [
-      "ProtocolAccessManager (roles), EmergencyManager (circuit breakers), AssetRegistry (quote assets), TokenFactory + PairFiToken, PairFiFactory (launch orchestration), BondingCurveFactory + BondingCurve, PairRegistry (canonical pair index and market status), LiquidityManager (legacy V2 graduation + permanent lock), FeeManager, TreasuryManager, OracleAdapter. Future V4 architecture adds PoolManager (Uniswap), PairFiGraduationHook, GraduationLocker and V4LiquidityManager.",
+      "ProtocolAccessManager (roles), EmergencyManager (circuit breakers), AssetRegistry (quote assets), TokenFactory + PairFiToken, PairFiFactory (launch orchestration), BondingCurveFactory + BondingCurve, PairRegistry (canonical pair index and market status), LiquidityManager (legacy V2 graduation + permanent lock), FeeManager, TreasuryManager, OracleAdapter. V4 architecture is implemented and validated locally against Robinhood 4663's real Uniswap infrastructure (PoolManager, PairFiGraduationHook, GraduationLocker, V4LiquidityManager). PairFi itself is not publicly deployed on 4663.",
       "No contract exposes setMarketPrice, forceUserSell or withdrawUserLiquidity. Privileged actions are limited to pausing, registry curation, fee configuration within caps and treasury withdrawals of protocol-owned funds.",
     ],
   },
@@ -112,8 +112,11 @@ const SECTIONS = [
       "V4 FRONTEND DISPLAY: IMPLEMENTED. The DApp shows ACTIVE_CURVE, legacy V2 graduated, and V4 graduated markets. A V4 market is GRADUATED with ammPool unset and a V4 Pool ID — not a contract address.",
       "V4 GRADUATION DATA: IMPLEMENTED. The indexer and API already expose graduationKind, the V4 sidecar, locker, and hook.",
       "V4 SWAP ROUTING CODE: IMPLEMENTED. Exact-input V4 swaps can use the official Robinhood Universal Router when PAIRFI_ENABLE_V4_TRADING is on. The flag is off by default.",
-      "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED. PairFi is not publicly deployed on Robinhood 4663. Do not treat V4 markets as live public trading.",
-      "V4 SWAP INDEXING: IMPLEMENTED. PairFi PoolManager swaps are indexed from the official PoolManager by poolId after graduation. Public PairFi 4663 V4 trading remains disabled.",
+      "V4 ROUTING FORK VALIDATION: IMPLEMENTED. Routing was proven on a local Anvil fork of Robinhood 4663 Uniswap infrastructure. That is not a public PairFi deploy.",
+      "V4 SWAP INDEXING: IMPLEMENTED. PairFi PoolManager swaps are indexed from the official PoolManager by poolId after graduation.",
+      "V4 PORTFOLIO HISTORY SUPPORT: IMPLEMENTED. Indexed V4 swaps appear in pair activity and portfolio history; they are not labeled as V2 AMM.",
+      "PUBLIC PAIRFI 4663 DEPLOYMENT: NOT DONE. PairFi contracts are not publicly deployed on Robinhood 4663.",
+      "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED. Do not treat V4 markets as live public trading.",
     ],
   },
 ];

@@ -53,7 +53,7 @@ Key properties enforced on-chain:
 - Roles live in one `ProtocolAccessManager`. Pausing is fast (`EMERGENCY_ROLE`), un-pausing requires the super admin (intended: Safe → TimelockController).
 - There is no `setMarketPrice`, `forceUserSell` or `withdrawUserLiquidity`.
 
-76 Foundry tests cover token creation, asset lifecycle, buy/sell math, fees, slippage, deadlines, pause/unpause, access control, oracle failure, graduation, double-graduation, AMM swap after graduation, reentrancy (malicious quote token), fuzzing of curve math and invariants (solvency, supply cap, single graduation, no value creation).
+The current default Foundry suite is 136 tests covering token creation, asset lifecycle, buy/sell math, fees, slippage, deadlines, pause/unpause, access control, oracle failure, graduation (legacy V2 and V4), double-graduation, post-graduation swap paths, reentrancy (malicious quote token), and fuzzing of curve math and invariants (solvency, supply cap, single graduation, no value creation).
 
 ```bash
 cd contracts

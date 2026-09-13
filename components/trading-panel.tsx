@@ -412,6 +412,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
               </dd>
             </div>
           )}
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Locked liquidity</dt>
+            <dd className="text-emerald-300">LOCKED · Permanent</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Routing</dt>
+            <dd>Implemented · fork-validated · not publicly enabled</dd>
+          </div>
         </dl>
         <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">
           Public V4 trading is not enabled.
