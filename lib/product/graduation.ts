@@ -55,6 +55,26 @@ export const FRONTEND_STATE_FIXTURES = {
     ammPool: null,
     v4: { poolId: `0x${"ab".repeat(32)}` },
   },
+  V4_PAUSED: {
+    status: "PAUSED",
+    graduationKind: "V4" as const,
+    ammPool: null,
+    v4: {
+      poolId: `0x${"ab".repeat(32)}`,
+      locker: "0x1111111111111111111111111111111111111111",
+      hook: "0x2222222222222222222222222222222222222222",
+    },
+  },
+  V4_DEPRECATED: {
+    status: "DEPRECATED",
+    graduationKind: "V4" as const,
+    ammPool: null,
+    v4: {
+      poolId: `0x${"ab".repeat(32)}`,
+      locker: "0x1111111111111111111111111111111111111111",
+      hook: "0x2222222222222222222222222222222222222222",
+    },
+  },
 } as const;
 
 export type TradingVenue = "curve" | "v2" | "v4" | "none";
@@ -63,8 +83,20 @@ export type GraduationFields = {
   status: string;
   graduationKind?: GraduationKind | string | null;
   ammPool?: string | null;
-  v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
+  v4?: {
+    poolId?: string | null;
+    locker?: string | null;
+    hook?: string | null;
+    fee?: number | null;
+    tickSpacing?: number | null;
+    positionId?: string | null;
+  } | null;
 };
+
+/** Operational statuses that can apply after a market has left the curve. */
+export function isPostGraduationStatus(status: string): boolean {
+  return status === "GRADUATED" || status === "PAUSED" || status === "DEPRECATED";
+}
 
 export function marketGraduationKind(market: GraduationFields): GraduationKind {
   if (market.graduationKind === "V4" || market.graduationKind === "V2" || market.graduationKind === "NONE") {
@@ -73,12 +105,14 @@ export function marketGraduationKind(market: GraduationFields): GraduationKind {
   return classifyGraduationKind({ ammPool: market.ammPool, v4: market.v4 });
 }
 
+/** V4 architecture after leaving the curve. Survives PAUSED / DEPRECATED. Never ACTIVE_CURVE. */
 export function isV4Graduated(market: GraduationFields): boolean {
-  return market.status === "GRADUATED" && marketGraduationKind(market) === "V4";
+  return isPostGraduationStatus(market.status) && marketGraduationKind(market) === "V4";
 }
 
+/** Legacy V2 architecture after leaving the curve. Survives PAUSED / DEPRECATED. */
 export function isV2Graduated(market: GraduationFields): boolean {
-  return market.status === "GRADUATED" && marketGraduationKind(market) === "V2";
+  return isPostGraduationStatus(market.status) && marketGraduationKind(market) === "V2";
 }
 
 export function isCurveLive(market: GraduationFields): boolean {
@@ -86,24 +120,28 @@ export function isCurveLive(market: GraduationFields): boolean {
 }
 
 /**
- * Venue the UI may execute against.
+ * Graduation / execution venue — independent of pause / deprecation.
+ * ACTIVE_CURVE stays curve even if stray sidecar fields exist.
  * V4 is display-only until the later routing milestone — never curve, never V2 router.
  */
 export function tradingVenue(market: GraduationFields): TradingVenue {
   if (market.status === "ACTIVE_CURVE") return "curve";
-  if (market.status === "GRADUATED") {
-    const kind = marketGraduationKind(market);
-    if (kind === "V4") return "v4";
-    if (kind === "V2") return "v2";
-    return "none";
-  }
+  if (!isPostGraduationStatus(market.status)) return "none";
+  const kind = marketGraduationKind(market);
+  if (kind === "V4") return "v4";
+  if (kind === "V2") return "v2";
   return "none";
 }
 
-/** Curve and legacy V2 may execute. V4 and preview-lock never execute from this DApp. */
-export function canExecuteTrade(venue: TradingVenue, previewLockTrading = false): boolean {
+/**
+ * Execution gate. Venue is not enough: preview lock, V4, and operational halt never execute.
+ * Curve / legacy V2 may execute only while the market is not paused, deprecated, or graduating.
+ */
+export function canExecuteTrade(venue: TradingVenue, previewLockTrading = false, status?: string | null): boolean {
   if (previewLockTrading) return false;
-  return venue === "curve" || venue === "v2";
+  if (venue !== "curve" && venue !== "v2") return false;
+  if (status === "PAUSED" || status === "DEPRECATED" || status === "GRADUATING" || status === "CREATED") return false;
+  return true;
 }
 
 /** Approve/spend target. Null for V4 — never the V2 router, never the curve. */
@@ -127,10 +165,35 @@ export function marketStatusLabel(status: string, graduationKind?: GraduationKin
   return "";
 }
 
+export function graduationArchitectureLabel(kind: GraduationKind | string | null | undefined): string | null {
+  if (kind === "V4") return "Graduated · V4";
+  if (kind === "V2") return "Graduated · V2";
+  return null;
+}
+
+export function adminPoolKindLabel(market: GraduationFields): string {
+  if (isV4Graduated(market)) return "Uniswap V4";
+  if (isV2Graduated(market)) return "Uniswap V2";
+  return "—";
+}
+
+export function afterGraduationFeeCopy(market: GraduationFields): { label: string; value: string } {
+  if (isV4Graduated(market)) {
+    return { label: "V4 pool fee", value: `${formatV4FeeTier(market.v4?.fee)} · stays in-pool` };
+  }
+  return { label: "V2 LP fee (after graduation)", value: "0.30%" };
+}
+
 /** Uniswap V4 fee is hundredths of a bip (3000 = 0.30%). */
 export function formatV4FeeTier(fee: number | null | undefined): string {
   if (fee == null || !Number.isFinite(fee)) return "—";
   return `${(fee / 10_000).toFixed(2)}%`;
+}
+
+/** Optional V4 tick spacing. Missing / non-finite → em dash. Never `undefined` / `null` / invented 0. */
+export function formatV4TickSpacing(tickSpacing: number | null | undefined): string {
+  if (tickSpacing == null || !Number.isFinite(tickSpacing)) return "—";
+  return String(tickSpacing);
 }
 
 export function shortBytes32(value: string, chars = 4): string {

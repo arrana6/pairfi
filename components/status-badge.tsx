@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { marketGraduationKind, marketStatusLabel, type GraduationFields } from "@/lib/product/graduation";
+import { isPostGraduationStatus, marketGraduationKind, marketStatusLabel, type GraduationFields } from "@/lib/product/graduation";
 
 type Tone = "neutral" | "green" | "amber" | "red" | "blue" | "violet";
 
@@ -89,7 +89,20 @@ export function StatusBadge({
 }
 
 export function MarketStatusBadge({ market, className }: { market: GraduationFields; className?: string }) {
-  return <StatusBadge status={market.status} graduationKind={marketGraduationKind(market)} className={className} />;
+  const kind = marketGraduationKind(market);
+  const showArchitecture =
+    (market.status === "PAUSED" || market.status === "DEPRECATED") &&
+    isPostGraduationStatus(market.status) &&
+    (kind === "V4" || kind === "V2");
+  if (showArchitecture) {
+    return (
+      <span className={cn("inline-flex flex-wrap items-center gap-1", className)}>
+        <StatusBadge status={market.status} />
+        <StatusBadge status="GRADUATED" graduationKind={kind} />
+      </span>
+    );
+  }
+  return <StatusBadge status={market.status} graduationKind={kind} className={className} />;
 }
 
 export function Pill({ children, tone = "neutral", className }: { children: React.ReactNode; tone?: Tone; className?: string }) {

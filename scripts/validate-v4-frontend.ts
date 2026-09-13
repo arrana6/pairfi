@@ -10,8 +10,12 @@ import { classifyGraduationKind } from "@/lib/graduation";
 import {
   FRONTEND_STATE_FIXTURES,
   IDENTITY_LABELS,
+  adminPoolKindLabel,
+  afterGraduationFeeCopy,
   canExecuteTrade,
   formatV4FeeTier,
+  formatV4TickSpacing,
+  graduationArchitectureLabel,
   isV2Graduated,
   isV4Graduated,
   looksLikeContractAddress,
@@ -135,10 +139,87 @@ function testFeeTier() {
   assert.equal(formatV4FeeTier(500), "0.05%");
 }
 
+function testV4VenueSurvivesPauseAndDeprecation() {
+  const graduated = FRONTEND_STATE_FIXTURES.V4_GRADUATED;
+  const paused = FRONTEND_STATE_FIXTURES.V4_PAUSED;
+  const deprecated = FRONTEND_STATE_FIXTURES.V4_DEPRECATED;
+  assert.equal(tradingVenue(graduated), "v4");
+  assert.equal(tradingVenue(paused), "v4");
+  assert.equal(tradingVenue(deprecated), "v4");
+  assert.equal(isV4Graduated(paused), true);
+  assert.equal(isV4Graduated(deprecated), true);
+  assert.notEqual(tradingVenue(paused), "curve");
+  assert.notEqual(tradingVenue(paused), "v2");
+  assert.notEqual(tradingVenue(deprecated), "curve");
+  assert.notEqual(tradingVenue(deprecated), "v2");
+}
+
+function testV4PausedDeprecatedCannotExecute() {
+  const paused = FRONTEND_STATE_FIXTURES.V4_PAUSED;
+  const deprecated = FRONTEND_STATE_FIXTURES.V4_DEPRECATED;
+  assert.equal(canExecuteTrade(tradingVenue(paused), false, paused.status), false);
+  assert.equal(canExecuteTrade(tradingVenue(deprecated), false, deprecated.status), false);
+  assert.equal(canExecuteTrade("v4", false, "GRADUATED"), false);
+  assert.equal(tradeExecutionSpender(tradingVenue(paused), CURVE, ROUTER), null);
+  assert.equal(tradeExecutionSpender(tradingVenue(deprecated), CURVE, ROUTER), null);
+}
+
+function testOptionalTickSpacingNeverUndefined() {
+  const minimal = FRONTEND_STATE_FIXTURES.V4_GRADUATED_MINIMAL;
+  assert.equal(formatV4TickSpacing(minimal.v4 && "tickSpacing" in minimal.v4 ? (minimal.v4 as { tickSpacing?: number }).tickSpacing : undefined), "—");
+  assert.equal(formatV4TickSpacing(undefined), "—");
+  assert.equal(formatV4TickSpacing(null), "—");
+  assert.equal(formatV4TickSpacing(Number.NaN), "—");
+  assert.equal(formatV4TickSpacing(60), "60");
+  assert.notEqual(formatV4TickSpacing(undefined), "undefined");
+  assert.notEqual(formatV4TickSpacing(undefined), "null");
+  assert.notEqual(formatV4TickSpacing(undefined), "0");
+  const pairPage = readFileSync(join(ROOT, "app/(public)/pairs/[pairId]/page.tsx"), "utf8");
+  assert.match(pairPage, /formatV4TickSpacing\(v4\?\.tickSpacing\)/);
+  assert.doesNotMatch(pairPage, /String\(v4\.tickSpacing\)/);
+}
+
+function testUnknownKindDoesNotDefaultToV2() {
+  const unknown = { status: "GRADUATED" as const, graduationKind: "NONE" as const, ammPool: null, v4: null };
+  assert.equal(tradingVenue(unknown), "none");
+  assert.equal(isV2Graduated(unknown), false);
+  assert.equal(isV4Graduated(unknown), false);
+  assert.equal(adminPoolKindLabel(unknown), "—");
+  assert.notEqual(adminPoolKindLabel(unknown), "Uniswap V2");
+}
+
+function testV4PartialSidecarFeeCopy() {
+  const partial = FRONTEND_STATE_FIXTURES.V4_GRADUATED_MINIMAL;
+  const copy = afterGraduationFeeCopy(partial);
+  assert.equal(copy.label, "V4 pool fee");
+  assert.match(copy.value, /stays in-pool/);
+  assert.notEqual(copy.label, "V2 LP fee (after graduation)");
+  assert.equal(afterGraduationFeeCopy(FRONTEND_STATE_FIXTURES.V2_GRADUATED).label, "V2 LP fee (after graduation)");
+  assert.equal(afterGraduationFeeCopy(FRONTEND_STATE_FIXTURES.ACTIVE_CURVE).label, "V2 LP fee (after graduation)");
+}
+
+function testActiveCurveNotReclassifiedByStraySidecar() {
+  const stray = {
+    status: "ACTIVE_CURVE" as const,
+    graduationKind: "NONE" as const,
+    ammPool: null,
+    v4: { poolId: POOL_ID },
+  };
+  assert.equal(tradingVenue(stray), "curve");
+  assert.equal(isV4Graduated(stray), false);
+  assert.equal(canExecuteTrade(tradingVenue(stray), false, stray.status), true);
+}
+
+function testPausedV4BadgeKeepsArchitecture() {
+  assert.equal(graduationArchitectureLabel("V4"), "Graduated · V4");
+  assert.equal(marketStatusLabel("PAUSED", "V4"), "");
+  assert.notEqual(marketStatusLabel("PAUSED", "V4"), "Bonding Curve");
+}
+
 function testTradingPanelSourceHasNoV4Execution() {
   const src = readFileSync(join(ROOT, "components/trading-panel.tsx"), "utf8");
   assert.match(src, /if \(onV4\)/);
-  assert.match(src, /canExecuteTrade\(venue, previewLocked\)/);
+  assert.match(src, /canExecuteTrade\(venue, previewLocked, m\.status\)/);
   assert.match(src, /tradeExecutionSpender\(venue, curve, router\)/);
   assert.doesNotMatch(src, /Universal Router|universalRouter|Permit2/i);
   const v4Start = src.indexOf("if (onV4)");
@@ -210,6 +291,13 @@ function main() {
   testIdentityLabels();
   testSearchLabels();
   testFeeTier();
+  testV4VenueSurvivesPauseAndDeprecation();
+  testV4PausedDeprecatedCannotExecute();
+  testOptionalTickSpacingNeverUndefined();
+  testUnknownKindDoesNotDefaultToV2();
+  testV4PartialSidecarFeeCopy();
+  testActiveCurveNotReclassifiedByStraySidecar();
+  testPausedV4BadgeKeepsArchitecture();
   testTradingPanelSourceHasNoV4Execution();
   testExplorerLinkNeverAddressesBytes32();
   testNoLocalForkPairFiAddresses();

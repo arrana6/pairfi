@@ -177,7 +177,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const submit = async () => {
-    if (!canExecuteTrade(venue, previewLocked)) return;
+    if (!canExecuteTrade(venue, previewLocked, m.status)) return;
     if (!spender) return;
     if (!amountIn || !quoteResult || !address) return;
     const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
@@ -238,6 +238,11 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </div>
         <p className="text-xs text-muted-foreground">
           This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not route V4 swaps yet and does not send this market back to the bonding curve or the V2 router.
+          {m.status === "PAUSED"
+            ? " Protocol status is paused — discovery only. The V4 pool stays on-chain."
+            : m.status === "DEPRECATED"
+              ? " Protocol status is deprecated. Locked V4 liquidity is unchanged."
+              : ""}
         </p>
         <dl className="space-y-1.5 rounded-md bg-white/[0.03] p-3 text-xs">
           {m.v4?.poolId && (

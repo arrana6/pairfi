@@ -10,7 +10,7 @@ import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
 import { StatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
-import { IDENTITY_LABELS, formatV4FeeTier, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
+import { IDENTITY_LABELS, afterGraduationFeeCopy, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
 import { PairHero } from "@/components/pair-hero";
 import { ClientTime } from "@/components/client-time";
 import { PriceChart } from "@/components/price-chart";
@@ -288,14 +288,14 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
       <div className="rounded-md border bg-card p-4 text-sm">
         <h3 className="font-semibold">Current liquidity</h3>
         <p className="tabular mt-1 text-2xl font-semibold">{formatUsd(m.liquidityUsd)}</p>
-        {m.status === "GRADUATED" && isV4Graduated(m) ? (
+        {isV4Graduated(m) ? (
           <dl className="mt-3 space-y-1.5 text-xs">
             <Row k="Destination" v="Graduated to Uniswap V4" />
             <Row k={IDENTITY_LABELS.v4PoolId} v={v4?.poolId ? <ExplorerLink value={v4.poolId} kind="bytes32" /> : "—"} />
             <Row k={IDENTITY_LABELS.locker} v={v4?.locker ? <ExplorerLink value={v4.locker} /> : "—"} />
             <Row k={IDENTITY_LABELS.hook} v={v4?.hook ? <ExplorerLink value={v4.hook} /> : "—"} />
             <Row k="Fee tier" v={formatV4FeeTier(v4?.fee)} />
-            <Row k="Tick spacing" v={v4 ? String(v4.tickSpacing) : "—"} />
+            <Row k="Tick spacing" v={formatV4TickSpacing(v4?.tickSpacing)} />
             <Row k="Locked liquidity" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
             {v4?.positionId && v4.positionId !== "0" && <Row k="Position ID" v={<span className="mono">{v4.positionId}</span>} />}
             {hasGraduationDust(m.graduationDustBase) && (
@@ -305,7 +305,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
               <Row k={`Graduation dust (${m.quote.symbol})`} v={formatTokenAmount(m.graduationDustQuote!, m.quote.decimals, 4)} />
             )}
           </dl>
-        ) : m.status === "GRADUATED" ? (
+        ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <dl className="mt-3 space-y-1.5 text-xs">
             <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2 · 0.30% LP fee")} />
             <Row k={IDENTITY_LABELS.v2Pool} v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
@@ -330,11 +330,11 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
       </div>
       <div className="rounded-md border bg-card p-4 text-sm">
         <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : "Add / remove liquidity"}</h3>
-        {m.status === "GRADUATED" && isV4Graduated(m) ? (
+        {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
             Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. PairFi does not route Uniswap V4 swaps yet.
           </p>
-        ) : m.status === "GRADUATED" ? (
+        ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
               {m.dataSource === "live"
@@ -440,6 +440,7 @@ function AnalyticsPanel({ data }: { data: NonNullable<ReturnType<typeof useMarke
 
 function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
   const { data: config } = useConfig();
+  const feeCopy = afterGraduationFeeCopy(m);
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-md border bg-card p-4 text-sm">
@@ -459,11 +460,11 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
           <Row k={IDENTITY_LABELS.token} v={<ExplorerLink value={m.base.address} kind="token" full />} />
           {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} full />} />}
           {isV2Graduated(m) && m.ammPool && <Row k={IDENTITY_LABELS.v2Pool} v={<ExplorerLink value={m.ammPool} full />} />}
-          {isV4Graduated(m) && m.v4 && (
+          {isV4Graduated(m) && (
             <>
-              <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4.poolId} kind="bytes32" full />} />
-              <Row k={IDENTITY_LABELS.locker} v={<ExplorerLink value={m.v4.locker} full />} />
-              <Row k={IDENTITY_LABELS.hook} v={<ExplorerLink value={m.v4.hook} full />} />
+              <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4?.poolId ?? ""} kind="bytes32" full />} />
+              <Row k={IDENTITY_LABELS.locker} v={<ExplorerLink value={m.v4?.locker ?? ""} full />} />
+              <Row k={IDENTITY_LABELS.hook} v={<ExplorerLink value={m.v4?.hook ?? ""} full />} />
             </>
           )}
           <Row k={`${m.quote.symbol} quote asset`} v={<ExplorerLink value={m.quote.address} kind="token" full />} />
@@ -475,11 +476,7 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
           <Row k="Curve trading fee" v={formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))} />
           <Row k="Creator share" v={formatBps(config?.protocol?.creatorFeeBps ?? 0)} />
           <Row k="Protocol share" v={formatBps(config?.protocol?.protocolFeeBps ?? 0)} />
-          {isV4Graduated(m) && m.v4 ? (
-            <Row k="V4 pool fee" v={`${formatV4FeeTier(m.v4.fee)} · stays in-pool`} />
-          ) : (
-            <Row k="V2 LP fee (after graduation)" v="0.30%" />
-          )}
+          <Row k={feeCopy.label} v={feeCopy.value} />
         </dl>
       </div>
     </div>

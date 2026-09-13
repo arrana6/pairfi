@@ -7,7 +7,7 @@ import { AdminTable, EmptyRow, Metric, PageHeader, Panel } from "@/components/ad
 import { MarketStatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
 import { formatTokenAmount, formatUsd } from "@/lib/format";
-import { IDENTITY_LABELS, formatV4FeeTier, isV4Graduated } from "@/lib/product/graduation";
+import { IDENTITY_LABELS, adminPoolKindLabel, formatV4FeeTier, isV2Graduated, isV4Graduated } from "@/lib/product/graduation";
 import { addresses } from "@/lib/chain/addresses";
 
 export default function AdminLiquidity() {
@@ -79,7 +79,7 @@ function GraduatedRow({ m }: { m: Market }) {
           {m.symbol}
         </Link>
       </td>
-      <td>{v4 ? "Uniswap V4" : "Uniswap V2"}</td>
+      <td>{adminPoolKindLabel(m)}</td>
       <td>
         {v4 && m.v4?.poolId ? (
           <ExplorerLink value={m.v4.poolId} kind="bytes32" />
@@ -104,7 +104,7 @@ function GraduatedRow({ m }: { m: Market }) {
         )}
       </td>
       <td className="tabular">{formatUsd(m.liquidityUsd)}</td>
-      <td>{v4 ? formatV4FeeTier(m.v4?.fee) : "0.30%"}</td>
+      <td>{v4 ? formatV4FeeTier(m.v4?.fee) : isV2Graduated(m) ? "0.30%" : "—"}</td>
       <td>
         <Pill tone="green">LOCKED · permanent</Pill>
       </td>
