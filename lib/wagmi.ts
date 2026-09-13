@@ -13,6 +13,7 @@ let config: Config | undefined;
 /**
  * wagmi config is created lazily on the client. WalletConnect is only enabled when a project id is set;
  * injected wallets (MetaMask, Rabby, etc.) always work. The Anvil dev wallet is local-chain only.
+ * Hosted Preview `activeChain` is Robinhood testnet 46630 — never Local Anvil.
  */
 export function getWagmiConfig(): Config {
   if (config) return config;

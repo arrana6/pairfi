@@ -36,6 +36,8 @@ import {
   previewSeedUpsertKeys,
   previewV4RoutingResult,
 } from "@/lib/preview/seed-fixtures";
+import { resolveWalletNetwork, ROBINHOOD_TESTNET_CHAIN_ID, ROBINHOOD_TESTNET_RPC_URL } from "@/lib/chain/wallet-network";
+import { evaluatePreviewLockTrading, evaluateV4TradingEnabled } from "@/lib/data/mode";
 import { canExecuteTrade, marketStatusLabel, tradingVenue } from "@/lib/product/graduation";
 import { derivePoolId } from "@/lib/trading/v4/pool-key";
 
@@ -306,6 +308,31 @@ function testPackageScriptsAndPrismaConfig() {
   assert.ok(existsSync(join(ROOT, "prisma/seed.ts")));
 }
 
+function testHostedPreviewWalletUsesTestnetAndStaysLocked() {
+  const hosted = resolveWalletNetwork({
+    VERCEL_ENV: "preview",
+    NEXT_PUBLIC_CHAIN_ID: "31337",
+    NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545",
+  });
+  assert.equal(hosted.chainId, ROBINHOOD_TESTNET_CHAIN_ID);
+  assert.equal(hosted.rpcUrl, ROBINHOOD_TESTNET_RPC_URL);
+  assert.notEqual(hosted.chainId, 31337);
+  assert.doesNotMatch(hosted.rpcUrl, /localhost|127\.0\.0\.1/i);
+
+  const local = resolveWalletNetwork({ NEXT_PUBLIC_CHAIN_ID: "31337" });
+  assert.equal(local.chainId, 31337);
+
+  assert.equal(evaluatePreviewLockTrading({ VERCEL_ENV: "preview" }), true);
+  assert.equal(evaluateV4TradingEnabled({ VERCEL_ENV: "preview" }), false);
+  assert.equal(canExecuteTrade("curve", true, "ACTIVE_CURVE"), false);
+  assert.equal(canExecuteTrade("v4", true, "GRADUATED", { v4TradingEnabled: true }), false);
+
+  const artifact = JSON.parse(readRepo("contracts/deployments/46630.json")) as { chainId: number; factory: string };
+  assert.equal(artifact.chainId, 46630);
+  assert.equal(artifact.factory, "0x9E0b74AC246B2C085420e68E46093DE605D30788");
+  assert.equal(PFTL, "0x2F44B08BB7e8E661B2Fd3859b19F4625682ba79c");
+}
+
 function testQuoteDecimals() {
   assert.equal(PREVIEW_QUOTE.decimals, 18);
   assert.notEqual(PREVIEW_QUOTE.decimals, 6);
@@ -326,6 +353,7 @@ function main() {
   testSearchNeedles();
   testPackageScriptsAndPrismaConfig();
   testQuoteDecimals();
+  testHostedPreviewWalletUsesTestnetAndStaysLocked();
   console.log("validate-preview-seed: ok");
 }
 

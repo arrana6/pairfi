@@ -1,9 +1,10 @@
-import { LOCAL_CHAIN_ID, ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
+import { isHostedVercelPreview, resolveWalletNetwork } from "@/lib/chain/wallet-network";
 
 export type DataMode = "demo" | "live";
 
 function configuredChainId(): number {
-  return Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
+  return resolveWalletNetwork(process.env).chainId;
 }
 
 /**
@@ -36,15 +37,27 @@ export function isPairFiNativeDiscovery(): boolean {
   return isDemoData();
 }
 
-export function previewLockTrading(): boolean {
-  const v = (process.env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
+export function evaluatePreviewLockTrading(env: Record<string, string | undefined>): boolean {
+  // Hosted Preview is always locked — wallet connect must not enable Launch/Buy/Sell.
+  if (isHostedVercelPreview(env)) return true;
+  const v = (env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
   return v === "true" || v === "1" || v === "yes";
+}
+
+export function evaluateV4TradingEnabled(env: Record<string, string | undefined>): boolean {
+  // Public V4 execution stays off on hosted Preview even if the flag is mis-set.
+  if (isHostedVercelPreview(env)) return false;
+  const v = (env.PAIRFI_ENABLE_V4_TRADING ?? "").toLowerCase().trim();
+  return v === "true" || v === "1" || v === "yes";
+}
+
+export function previewLockTrading(): boolean {
+  return evaluatePreviewLockTrading(process.env);
 }
 
 /** Public V4 execution stays off until PairFi is deployed on 4663 and this flag is set. */
 export function v4TradingEnabled(): boolean {
-  const v = (process.env.PAIRFI_ENABLE_V4_TRADING ?? "").toLowerCase().trim();
-  return v === "true" || v === "1" || v === "yes";
+  return evaluateV4TradingEnabled(process.env);
 }
 
 export function walletChainId(): number {

@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { applyHostedWalletNetwork, hostedWalletPublicEnv, resolveWalletNetwork } from "./lib/chain/wallet-network";
+
+// Hosted Vercel Preview/Production must inline Robinhood testnet 46630 before
+// Next bakes NEXT_PUBLIC_* into the client. Do this before reading deployments.
+applyHostedWalletNetwork(process.env);
 
 /**
  * When NEXT_PUBLIC_*_ADDRESS variables are empty, fill them from the Foundry deployment artifact for the
@@ -8,7 +13,7 @@ import { join } from "node:path";
  * deployments can be configured entirely through environment variables.
  */
 function addressesFromDeployment(): Record<string, string> {
-  const chainId = process.env.NEXT_PUBLIC_CHAIN_ID ?? "31337";
+  const chainId = String(resolveWalletNetwork(process.env).chainId);
   const file = join(process.cwd(), "contracts", "deployments", `${chainId}.json`);
   if (!existsSync(file)) {
     if (chainId !== "31337") {
@@ -51,7 +56,10 @@ function addressesFromDeployment(): Record<string, string> {
 const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
 
 const nextConfig: NextConfig = {
-  env: addressesFromDeployment(),
+  env: {
+    ...addressesFromDeployment(),
+    ...hostedWalletPublicEnv(process.env),
+  },
   // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
   experimental: {
     turbopackFileSystemCacheForDev: !inDocker,

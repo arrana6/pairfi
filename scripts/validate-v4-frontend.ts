@@ -6,6 +6,18 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { explorerUrl } from "@/lib/chain/config";
+import {
+  applyHostedWalletNetwork,
+  hostedWalletPublicEnv,
+  isLocalhostRpc,
+  LOCAL_ANVIL_RPC_URL,
+  LOCAL_CHAIN_ID,
+  resolveWalletNetwork,
+  ROBINHOOD_TESTNET_CHAIN_ID,
+  ROBINHOOD_TESTNET_EXPLORER_URL,
+  ROBINHOOD_TESTNET_RPC_URL,
+} from "@/lib/chain/wallet-network";
+import { evaluatePreviewLockTrading, evaluateV4TradingEnabled } from "@/lib/data/mode";
 import { classifyGraduationKind } from "@/lib/graduation";
 import {
   FRONTEND_STATE_FIXTURES,
@@ -279,6 +291,133 @@ function testNoLocalForkPairFiAddresses() {
   }
 }
 
+const PFTL = "0x2F44B08BB7e8E661B2Fd3859b19F4625682ba79c";
+const EXPECTED_46630 = {
+  chainId: 46630,
+  network: "robinhood-testnet",
+  factory: "0x9E0b74AC246B2C085420e68E46093DE605D30788",
+  assetRegistry: "0xcDB16aB270FED35313e4F6062B286ceb358756e4",
+  pairRegistry: "0x66030619BF0D926988D1BC86E8d1738b7a640496",
+  startBlock: 117532841,
+};
+
+function testHostedPreviewNeverSelectsAnvil() {
+  const hostedEnvs = [
+    { VERCEL_ENV: "preview" },
+    { VERCEL: "1", VERCEL_ENV: "preview" },
+    { VERCEL: "1" },
+    { VERCEL_ENV: "production" },
+    { VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545" },
+    { VERCEL: "1", VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "31337", NEXT_PUBLIC_RPC_URL: "http://localhost:8545" },
+    { VERCEL_ENV: "preview", NEXT_PUBLIC_CHAIN_ID: "4663" },
+  ];
+  for (const env of hostedEnvs) {
+    const network = resolveWalletNetwork(env);
+    assert.equal(network.chainId, ROBINHOOD_TESTNET_CHAIN_ID, `hosted env selected ${network.chainId}: ${JSON.stringify(env)}`);
+    assert.notEqual(network.chainId, LOCAL_CHAIN_ID);
+    assert.equal(network.local, false);
+    assert.equal(isLocalhostRpc(network.rpcUrl), false, network.rpcUrl);
+    assert.doesNotMatch(network.rpcUrl, /localhost|127\.0\.0\.1|0\.0\.0\.0|anvil/i);
+    assert.equal(network.rpcUrl, ROBINHOOD_TESTNET_RPC_URL);
+    assert.equal(network.name, "Robinhood Chain Testnet");
+    assert.equal(network.explorerUrl, ROBINHOOD_TESTNET_EXPLORER_URL);
+
+    const publicEnv = hostedWalletPublicEnv(env);
+    assert.equal(publicEnv.NEXT_PUBLIC_CHAIN_ID, "46630");
+    assert.equal(publicEnv.NEXT_PUBLIC_RPC_URL, ROBINHOOD_TESTNET_RPC_URL);
+    assert.doesNotMatch(JSON.stringify(publicEnv), /31337/);
+    assert.doesNotMatch(JSON.stringify(publicEnv), /localhost|127\.0\.0\.1/i);
+  }
+}
+
+function testLocalDevelopmentCanStillUseAnvil() {
+  const unset = resolveWalletNetwork({});
+  assert.equal(unset.chainId, LOCAL_CHAIN_ID);
+  assert.equal(unset.local, true);
+  assert.equal(unset.rpcUrl, LOCAL_ANVIL_RPC_URL);
+  assert.equal(unset.name, "Local Anvil");
+
+  const explicit = resolveWalletNetwork({
+    NEXT_PUBLIC_CHAIN_ID: "31337",
+    NEXT_PUBLIC_CHAIN_NAME: "Local Anvil",
+    NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545",
+  });
+  assert.equal(explicit.chainId, LOCAL_CHAIN_ID);
+  assert.equal(explicit.local, true);
+  assert.equal(explicit.rpcUrl, "http://127.0.0.1:8545");
+
+  const vercelDev = resolveWalletNetwork({
+    VERCEL: "1",
+    VERCEL_ENV: "development",
+    NEXT_PUBLIC_CHAIN_ID: "31337",
+    NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545",
+  });
+  assert.equal(vercelDev.chainId, LOCAL_CHAIN_ID);
+  assert.equal(vercelDev.local, true);
+
+  const docker = readFileSync(join(ROOT, "docker-compose.yml"), "utf8");
+  assert.match(docker, /NEXT_PUBLIC_CHAIN_ID:\s*"31337"/);
+}
+
+function testHostedPreviewLockAndV4StayClosed() {
+  assert.equal(evaluatePreviewLockTrading({ VERCEL_ENV: "preview" }), true);
+  assert.equal(evaluatePreviewLockTrading({ VERCEL_ENV: "preview", PAIRFI_PREVIEW_LOCK_TRADING: "false" }), true);
+  assert.equal(evaluatePreviewLockTrading({ PAIRFI_PREVIEW_LOCK_TRADING: "true" }), true);
+  assert.equal(evaluatePreviewLockTrading({ PAIRFI_PREVIEW_LOCK_TRADING: "false" }), false);
+  assert.equal(evaluatePreviewLockTrading({}), false);
+
+  assert.equal(evaluateV4TradingEnabled({ VERCEL_ENV: "preview" }), false);
+  assert.equal(evaluateV4TradingEnabled({ VERCEL_ENV: "preview", PAIRFI_ENABLE_V4_TRADING: "true" }), false);
+  assert.equal(evaluateV4TradingEnabled({ PAIRFI_ENABLE_V4_TRADING: "false" }), false);
+  assert.equal(evaluateV4TradingEnabled({}), false);
+
+  assert.equal(canExecuteTrade("curve", evaluatePreviewLockTrading({ VERCEL_ENV: "preview" }), "ACTIVE_CURVE"), false);
+  assert.equal(canExecuteTrade("v2", evaluatePreviewLockTrading({ VERCEL_ENV: "preview" }), "GRADUATED"), false);
+  assert.equal(
+    canExecuteTrade("v4", evaluatePreviewLockTrading({ VERCEL_ENV: "preview" }), "GRADUATED", {
+      v4TradingEnabled: evaluateV4TradingEnabled({ VERCEL_ENV: "preview", PAIRFI_ENABLE_V4_TRADING: "true" }),
+    }),
+    false,
+  );
+}
+
+function test46630ArtifactAndPftlUnchanged() {
+  const artifact = JSON.parse(readFileSync(join(ROOT, "contracts/deployments/46630.json"), "utf8")) as Record<string, unknown>;
+  assert.equal(artifact.chainId, EXPECTED_46630.chainId);
+  assert.equal(artifact.network, EXPECTED_46630.network);
+  assert.equal(artifact.factory, EXPECTED_46630.factory);
+  assert.equal(artifact.assetRegistry, EXPECTED_46630.assetRegistry);
+  assert.equal(artifact.pairRegistry, EXPECTED_46630.pairRegistry);
+  assert.equal(artifact.startBlock, EXPECTED_46630.startBlock);
+  assert.equal("v4LiquidityManager" in artifact, false);
+  assert.equal(existsSync(join(ROOT, "contracts/deployments/4663.json")), false);
+  assert.doesNotMatch(JSON.stringify(artifact), new RegExp(PFTL, "i"));
+  assert.equal(PFTL, "0x2F44B08BB7e8E661B2Fd3859b19F4625682ba79c");
+}
+
+function testHostedWalletWiring() {
+  const nextConfig = readFileSync(join(ROOT, "next.config.ts"), "utf8");
+  assert.match(nextConfig, /applyHostedWalletNetwork\(process\.env\)/);
+  assert.match(nextConfig, /hostedWalletPublicEnv\(process\.env\)/);
+  assert.match(nextConfig, /resolveWalletNetwork\(process\.env\)\.chainId/);
+
+  const providers = readFileSync(join(ROOT, "components/providers.tsx"), "utf8");
+  assert.match(providers, /initialChain=\{activeChain\}/);
+
+  const wagmi = readFileSync(join(ROOT, "lib/wagmi.ts"), "utf8");
+  assert.match(wagmi, /chains: \[activeChain\]/);
+  assert.match(wagmi, /transports: \{ \[activeChain\.id\]: http\(activeChain\.rpcUrls\.default\.http\[0\]\) \}/);
+
+  const mutated = applyHostedWalletNetwork({
+    VERCEL_ENV: "preview",
+    NEXT_PUBLIC_CHAIN_ID: "31337",
+    NEXT_PUBLIC_RPC_URL: "http://127.0.0.1:8545",
+  });
+  assert.equal(mutated.NEXT_PUBLIC_CHAIN_ID, "46630");
+  assert.equal(mutated.NEXT_PUBLIC_RPC_URL, ROBINHOOD_TESTNET_RPC_URL);
+  assert.equal(isLocalhostRpc(mutated.NEXT_PUBLIC_RPC_URL), false);
+}
+
 function testRoutingBoundaryDoc() {
   const doc = readFileSync(join(ROOT, "docs/v4-frontend-integration.md"), "utf8");
   for (const line of [
@@ -315,6 +454,11 @@ function main() {
   testTradingPanelSourceHasNoV4Execution();
   testExplorerLinkNeverAddressesBytes32();
   testNoLocalForkPairFiAddresses();
+  testHostedPreviewNeverSelectsAnvil();
+  testLocalDevelopmentCanStillUseAnvil();
+  testHostedPreviewLockAndV4StayClosed();
+  test46630ArtifactAndPftlUnchanged();
+  testHostedWalletWiring();
   testRoutingBoundaryDoc();
   console.log("validate-v4-frontend: ok");
 }

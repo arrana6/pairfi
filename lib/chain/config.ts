@@ -1,37 +1,39 @@
 import { defineChain, type Chain } from "viem";
+import { LOCAL_CHAIN_ID, ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "./ids";
+import { resolveWalletNetwork } from "./wallet-network";
+
+export { LOCAL_CHAIN_ID, ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID };
+export {
+  applyHostedWalletNetwork,
+  hostedWalletPublicEnv,
+  isHostedVercelDeployment,
+  isHostedVercelPreview,
+  isLocalhostRpc,
+  resolveWalletNetwork,
+  ROBINHOOD_TESTNET_EXPLORER_URL,
+  ROBINHOOD_TESTNET_RPC_URL,
+} from "./wallet-network";
 
 /**
- * Network configuration is fully environment-driven. Nothing here is hardcoded for production;
- * NEXT_PUBLIC_CHAIN_ID / NEXT_PUBLIC_RPC_URL / NEXT_PUBLIC_EXPLORER_URL select the target.
+ * Wallet chain for wagmi / RainbowKit / /api/config.
+ *
+ * Hosted Vercel Preview never resolves to Local Anvil. Local development still
+ * uses Anvil when NEXT_PUBLIC_CHAIN_ID=31337 (or unset outside Vercel).
  */
-
-export const ROBINHOOD_CHAIN_ID = 4663;
-export const ROBINHOOD_TESTNET_CHAIN_ID = 46630;
-export const LOCAL_CHAIN_ID = 31337;
-
-const envChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
-const envRpc = process.env.NEXT_PUBLIC_RPC_URL ?? "http://127.0.0.1:8545";
-const envExplorer = process.env.NEXT_PUBLIC_EXPLORER_URL ?? "";
-const envName = process.env.NEXT_PUBLIC_CHAIN_NAME;
-
-const KNOWN: Record<number, { name: string; testnet: boolean }> = {
-  [ROBINHOOD_CHAIN_ID]: { name: "Robinhood Chain", testnet: false },
-  [ROBINHOOD_TESTNET_CHAIN_ID]: { name: "Robinhood Chain Testnet", testnet: true },
-  [LOCAL_CHAIN_ID]: { name: "Local Anvil", testnet: true },
-};
+const resolved = resolveWalletNetwork(process.env);
 
 export const activeChain: Chain = defineChain({
-  id: envChainId,
-  name: envName ?? KNOWN[envChainId]?.name ?? `Chain ${envChainId}`,
-  nativeCurrency: { name: "Ether", symbol: process.env.NEXT_PUBLIC_NATIVE_SYMBOL ?? "ETH", decimals: 18 },
-  rpcUrls: { default: { http: [envRpc] } },
-  blockExplorers: envExplorer
-    ? { default: { name: "Explorer", url: envExplorer } }
+  id: resolved.chainId,
+  name: resolved.name,
+  nativeCurrency: { name: "Ether", symbol: resolved.nativeSymbol, decimals: 18 },
+  rpcUrls: { default: { http: [resolved.rpcUrl] } },
+  blockExplorers: resolved.explorerUrl
+    ? { default: { name: "Explorer", url: resolved.explorerUrl } }
     : undefined,
-  testnet: KNOWN[envChainId]?.testnet ?? true,
+  testnet: resolved.testnet,
 });
 
-export const isLocalChain = envChainId === LOCAL_CHAIN_ID;
+export const isLocalChain = resolved.local;
 export const isTestnet = activeChain.testnet === true;
 
 export function explorerUrl(kind: "tx" | "address" | "token" | "bytes32", value: string): string | null {
