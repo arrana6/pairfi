@@ -1,48 +1,20 @@
 /**
  * Copies contract ABIs from the Foundry build output into lib/abis as typed TypeScript constants
  * so viem/wagmi can infer function and event types. Run after `forge build`.
+ *
+ * Refuses to rewrite lib/abis when a required artifact (including V4LiquidityManager) is missing.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { collectAbiArtifacts } from "./abi-artifacts";
 
-const OUT = join(process.cwd(), "contracts", "out");
 const DEST = join(process.cwd(), "lib", "abis");
-
-const CONTRACTS = [
-  "PairFiFactory",
-  "AssetRegistry",
-  "PairRegistry",
-  "BondingCurve",
-  "LiquidityManager",
-  "FeeManager",
-  "TreasuryManager",
-  "EmergencyManager",
-  "ProtocolAccessManager",
-  "OracleAdapter",
-  "TokenFactory",
-  "PairFiToken",
-  "MockERC20",
-  "MockUniswapV2Router",
-  "MockUniswapV2Pair",
-  "MockAggregatorV3",
-  "V4LiquidityManager",
-];
 
 mkdirSync(DEST, { recursive: true });
 
+const artifacts = collectAbiArtifacts();
 const index: string[] = [];
-for (const name of CONTRACTS) {
-  const file = join(OUT, `${name}.sol`, `${name}.json`);
-  if (!existsSync(file)) {
-    // Mock contracts live in a combined file
-    const alt = join(OUT, "MockUniswapV2.sol", `${name}.json`);
-    if (!existsSync(alt)) {
-      console.warn(`skip ${name}: artifact not found`);
-      continue;
-    }
-    write(name, alt);
-    continue;
-  }
+for (const { name, file } of artifacts) {
   write(name, file);
 }
 

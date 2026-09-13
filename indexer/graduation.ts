@@ -3,11 +3,12 @@ import { prisma } from "@/lib/db";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { PairRegistryAbi } from "@/lib/abis";
 import {
-  isNonZeroBytes32,
+  classifyOnChainGraduation,
+  isOptionalV4GetterUnavailable,
   normalizeAddress,
-  normalizeAmmPool,
-  resolveIndexedAmmPool,
   sortedCurrencies,
+  type OnChainGraduation,
+  type PairRegistryRead,
   type V4GraduationRecord,
 } from "@/lib/graduation";
 import { client } from "./client";
@@ -19,79 +20,75 @@ type IndexedLog = {
   logIndex?: number | null;
 };
 
-export type OnChainGraduation = {
-  kind: "V2" | "V4" | "UNKNOWN";
-  ammPool: string | null | undefined;
-  v4: V4GraduationRecord | null;
-  readFailed: boolean;
-};
+export type { OnChainGraduation };
 
+async function existingV4Record(pairId: string): Promise<V4GraduationRecord | null> {
+  const existing = await prisma.pairV4Graduation.findUnique({ where: { pairId } });
+  if (!existing) return null;
+  return {
+    poolId: existing.poolId,
+    positionId: existing.positionId,
+    hook: existing.hook,
+    locker: existing.locker,
+    fee: existing.fee,
+    tickSpacing: existing.tickSpacing,
+    currency0: existing.currency0,
+    currency1: existing.currency1,
+    sqrtPriceX96: existing.sqrtPriceX96,
+    tickLower: existing.tickLower,
+    tickUpper: existing.tickUpper,
+    liquidity: existing.liquidity,
+    baseAmount: existing.baseAmount?.toString() ?? null,
+    quoteAmount: existing.quoteAmount?.toString() ?? null,
+    dustBase: existing.dustBase?.toString() ?? null,
+    dustQuote: existing.dustQuote?.toString() ?? null,
+  };
+}
+
+/**
+ * Independent PairRegistry reads.
+ * `getPair` is required. `getV4Graduation` is optional — missing on the deployed 46630 registry.
+ */
 export async function readOnChainGraduation(ctx: RegistryContext, pairId: string): Promise<OnChainGraduation> {
+  const id = pairId as Hex;
+  let pair: PairRegistryRead<{ ammPool?: string | null }>;
   try {
-    const id = pairId as Hex;
-    const [pair, v4] = await Promise.all([
-      client.readContract({
-        address: ctx.addresses.pairRegistry,
-        abi: PairRegistryAbi,
-        functionName: "getPair",
-        args: [id],
-      }),
-      client.readContract({
-        address: ctx.addresses.pairRegistry,
-        abi: PairRegistryAbi,
-        functionName: "getV4Graduation",
-        args: [id],
-      }),
-    ]);
-    if (isNonZeroBytes32(v4.poolId)) {
-      return {
-        kind: "V4",
-        ammPool: null,
-        v4: {
-          poolId: v4.poolId,
-          positionId: v4.positionId,
-          hook: v4.hook,
-          locker: v4.locker,
-          fee: v4.fee,
-          tickSpacing: v4.tickSpacing,
-        },
-        readFailed: false,
-      };
-    }
-    const ammPool = normalizeAmmPool(pair.ammPool);
-    return { kind: ammPool ? "V2" : "UNKNOWN", ammPool, v4: null, readFailed: false };
-  } catch {
-    const existing = await prisma.pairV4Graduation.findUnique({ where: { pairId } });
-    const ammPool = resolveIndexedAmmPool({
-      readFailed: true,
-      existingV4: Boolean(existing),
+    const row = await client.readContract({
+      address: ctx.addresses.pairRegistry,
+      abi: PairRegistryAbi,
+      functionName: "getPair",
+      args: [id],
     });
-    return {
-      kind: existing ? "V4" : "UNKNOWN",
-      ammPool,
-      v4: existing
-        ? {
-            poolId: existing.poolId,
-            positionId: existing.positionId,
-            hook: existing.hook,
-            locker: existing.locker,
-            fee: existing.fee,
-            tickSpacing: existing.tickSpacing,
-            currency0: existing.currency0,
-            currency1: existing.currency1,
-            sqrtPriceX96: existing.sqrtPriceX96,
-            tickLower: existing.tickLower,
-            tickUpper: existing.tickUpper,
-            liquidity: existing.liquidity,
-            baseAmount: existing.baseAmount?.toString() ?? null,
-            quoteAmount: existing.quoteAmount?.toString() ?? null,
-            dustBase: existing.dustBase?.toString() ?? null,
-            dustQuote: existing.dustQuote?.toString() ?? null,
-          }
-        : null,
-      readFailed: true,
-    };
+    pair = { status: "ok", value: { ammPool: row.ammPool } };
+  } catch {
+    pair = { status: "failed" };
   }
+
+  let v4: PairRegistryRead<V4GraduationRecord | null>;
+  try {
+    const rec = await client.readContract({
+      address: ctx.addresses.pairRegistry,
+      abi: PairRegistryAbi,
+      functionName: "getV4Graduation",
+      args: [id],
+    });
+    v4 = {
+      status: "ok",
+      value: {
+        poolId: rec.poolId,
+        positionId: rec.positionId,
+        hook: rec.hook,
+        locker: rec.locker,
+        fee: rec.fee,
+        tickSpacing: rec.tickSpacing,
+      },
+    };
+  } catch (error) {
+    v4 = isOptionalV4GetterUnavailable(error) ? { status: "unavailable" } : { status: "failed" };
+  }
+
+  const existingV4 = pair.status === "failed" || v4.status !== "ok" ? await existingV4Record(pairId) : null;
+  return classifyOnChainGraduation({ pair, v4, existingV4 });
 }
 
 export async function upsertV4Graduation(

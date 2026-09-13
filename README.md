@@ -2,7 +2,13 @@
 
 **Any asset. Any pair. Any market.**
 
-PairFi is a universal-pairing token launchpad and trading protocol. A creator launches a token, picks a **verified quote asset** from an on-chain registry (BTC, ETH, USDG, Stock Tokens, gold and other RWAs), and the protocol creates a bonding-curve market denominated in that asset. When the market reaches its graduation target the reserves migrate to a Uniswap V2 pool with permanently locked liquidity. Markets are discovered, ranked and analyzed as **pairs**: token return vs. quote return, correlation, narrative indices and quote-asset health.
+PairFi is a universal-pairing token launchpad and trading protocol. A creator launches a token, picks a **verified quote asset** from an on-chain registry (BTC, ETH, USDG, Stock Tokens, gold and other RWAs), and the protocol creates a bonding-curve market denominated in that asset. When the market reaches its graduation target, reserves migrate off the curve:
+
+- **Robinhood testnet `46630`** — existing deployment uses the legacy / test mock Uniswap V2 graduation path (`Pair.ammPool` = V2 pair). PFTL is on this deployment.
+- **V4 architecture** — implemented in-repo and fork-validated: Uniswap V4 pool id + locker sidecar, `ammPool` left unset. Not a public chain deploy.
+- **Robinhood mainnet `4663`** — PairFi is **not** publicly deployed. Do not treat this repo as a 4663 launch.
+
+Markets are discovered, ranked and analyzed as **pairs**: token return vs. quote return, correlation, narrative indices and quote-asset health.
 
 The repository contains four systems:
 
@@ -159,7 +165,7 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js app on port 4173 |
 | `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
-| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma (V4 sidecar migration: `prisma/migrations/20260913124500_pair_v4_graduation`) |
+| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma. See `docs/prisma-migrations.md` before `migrate deploy` on a `db:push` database. |
 | `pnpm validate:v4-data` | Offline V2/V4 indexer + API data-layer checks |
 | `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
 | `pnpm contracts:test` | `forge test` |

@@ -16,7 +16,7 @@ import {
   V4LiquidityManagerAbi,
 } from "@/lib/abis";
 import { D, ZERO, ammPriceQuote, curvePriceQuote, rawToDecimal } from "@/lib/analytics/math";
-import { decideMarketGraduated, isNonZeroBytes32, protocolExcludedWallets } from "@/lib/graduation";
+import { decideFromOnChainGraduation, protocolExcludedWallets } from "@/lib/graduation";
 import { lower, client } from "./client";
 import { currenciesFromBaseQuote, lockerAddress, markV4Graduated, readOnChainGraduation, upsertV4Graduation } from "./graduation";
 import { recordTradeSnapshot } from "./snapshots";
@@ -336,14 +336,7 @@ async function handlePairRegistry(ctx: Context, log: IndexedLog) {
     case "MarketGraduated": {
       const ts = await blockTime(ctx, log.blockNumber!);
       const resolved = await readOnChainGraduation(ctx, pairId);
-      const decision = decideMarketGraduated({
-        onChainAmmPool: resolved.ammPool,
-        onChainV4PoolId: resolved.v4?.poolId,
-        onChainLocker: resolved.v4?.locker,
-        eventAmmPool: String(args.ammPool),
-        existingV4: Boolean(resolved.v4 && isNonZeroBytes32(resolved.v4.poolId)),
-        readFailed: resolved.readFailed,
-      });
+      const decision = decideFromOnChainGraduation(resolved, String(args.ammPool));
       const data: { graduatedAt: Date; status: "GRADUATED"; ammPool?: string | null } = {
         graduatedAt: ts,
         status: "GRADUATED",
@@ -569,6 +562,8 @@ async function handleCurve(ctx: Context, log: IndexedLog, curve: Address) {
   }
 
   if (decoded.eventName === "GraduationDustRecorded") {
+    // Update-only: do not invent a sidecar without a valid bytes32 poolId.
+    // Production graduate() emits PairRegistry sidecar events (static) before this curve log.
     const dustPairId = ((args.pairId as string) || pairId).toLowerCase();
     await prisma.pairV4Graduation.updateMany({
       where: { pairId: dustPairId },

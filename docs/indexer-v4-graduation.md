@@ -45,7 +45,14 @@ API for a V4 market:
 
 ## Canonical events and source of truth
 
-PairRegistry storage is authoritative (`getPair`, `getV4Graduation`).
+PairRegistry storage is authoritative. The indexer reads `getPair` and `getV4Graduation` **separately**.
+
+- `getPair` is required. If it fails, graduation venue is not invented from `MarketGraduated.args.ammPool` (on V4 that argument is the locker).
+- `getV4Graduation` is optional. The PairRegistry deployed on Robinhood testnet **46630** predates this getter; a revert / missing selector is treated as **V4 capability unavailable**, not as a failed pair read. A non-zero `getPair.ammPool` on that path is **V2**.
+- A V4-capable registry with `poolId == bytes32(0)` and a non-zero `getPair.ammPool` is also **V2**.
+- A non-zero sidecar `poolId` is **V4**; indexed `ammPool` stays null and the locker is never subscribed as a V2 pool.
+
+Do not hardcode `chainId == 46630` for this decision. Capability and on-chain state decide the path.
 
 | Event | Contract | Role |
 | --- | --- | --- |
@@ -55,6 +62,8 @@ PairRegistry storage is authoritative (`getPair`, `getV4Graduation`).
 | `V4LiquidityPositionCreated` | V4LiquidityManager | Optional extras (ticks, `sqrtPriceX96`, liquidity). Indexed only when a V4 manager address is configured. **Not present on 46630.** |
 
 The indexer does not depend on `V4LiquidityPositionCreated` to mark a market graduated.
+
+`GraduationDustRecorded` is update-only. The indexer will not create a sidecar without a valid `bytes32 poolId` (an empty row would be an invalid V4 record). In `BondingCurve._graduate`, PairRegistry sidecar events are emitted during `recordV4Graduation` before the curve’s dust log. The indexer also processes PairRegistry (static) logs before bonding-curve (dynamic) logs in the same batch, so the sidecar row exists before dust is applied. Replay of the same dust event updates the same `pairId` row.
 
 ## V4 swap ingestion
 

@@ -13,17 +13,22 @@ import {
   ZERO_BYTES32,
   applyDust,
   classifyGraduationKind,
-  decideMarketGraduated,
+  classifyOnChainGraduation,
+  decideFromOnChainGraduation,
   holderProtocolLabel,
   isAddressQuery,
+  isOptionalV4GetterUnavailable,
   isPoolIdQuery,
   matchesGraduationSearch,
   mergeV4Sidecar,
   protocolExcludedWallets,
   serializeGraduation,
   sortedCurrencies,
+  type PairRegistryRead,
   type SidecarSnapshot,
+  type V4GraduationRecord,
 } from "@/lib/graduation";
+import { collectAbiArtifacts, resolveAbiArtifact } from "./abi-artifacts";
 
 const PAIR_ID = keccak256(toBytes("pairfi-v4-validation-pair"));
 const POOL_ID = keccak256(toBytes("pairfi-v4-validation-pool"));
@@ -52,29 +57,121 @@ function testClassificationDoesNotUseAmmPoolForV4() {
   assert.equal(classifyGraduationKind({ ammPool: null, v4: null }), "NONE");
 }
 
-function testMarketGraduatedDualPath() {
-  const v2 = decideMarketGraduated({
-    onChainAmmPool: V2_POOL,
-    onChainV4PoolId: ZERO_BYTES32,
-    eventAmmPool: V2_POOL,
-  });
-  assert.equal(v2.kind, "V2");
-  assert.equal(v2.status, "GRADUATED");
-  assert.equal(v2.ammPool, V2_POOL);
-  assert.equal(v2.registerV2Pool, V2_POOL);
-  assert.deepEqual(v2.unregisterPools, []);
+const V4_RECORD: V4GraduationRecord = {
+  poolId: POOL_ID,
+  positionId: POSITION_ID,
+  hook: HOOK,
+  locker: LOCKER,
+  fee: 3000,
+  tickSpacing: 60,
+};
 
-  const v4 = decideMarketGraduated({
-    onChainAmmPool: ZERO_ADDRESS,
-    onChainV4PoolId: POOL_ID,
-    onChainLocker: LOCKER,
-    eventAmmPool: LOCKER,
-  });
-  assert.equal(v4.kind, "V4");
-  assert.equal(v4.status, "GRADUATED");
-  assert.equal(v4.ammPool, null);
-  assert.equal(v4.registerV2Pool, null);
-  assert.ok(v4.unregisterPools.includes(LOCKER));
+const EMPTY_V4_RECORD: V4GraduationRecord = {
+  poolId: ZERO_BYTES32,
+  positionId: 0n,
+  hook: ZERO_ADDRESS,
+  locker: ZERO_ADDRESS,
+  fee: 0,
+  tickSpacing: 0,
+};
+
+function pipeline(
+  pair: PairRegistryRead<{ ammPool?: string | null }>,
+  v4: PairRegistryRead<V4GraduationRecord | null>,
+  eventAmmPool: string,
+  existingV4?: boolean | V4GraduationRecord | null,
+) {
+  const resolved = classifyOnChainGraduation({ pair, v4, existingV4 });
+  return { resolved, decision: decideFromOnChainGraduation(resolved, eventAmmPool) };
+}
+
+function testLegacy46630V2Graduation() {
+  const { resolved, decision } = pipeline(
+    { status: "ok", value: { ammPool: V2_POOL } },
+    { status: "unavailable" },
+    V2_POOL,
+  );
+  assert.equal(resolved.kind, "V2");
+  assert.equal(resolved.readFailed, false);
+  assert.equal(resolved.v4CapabilityUnavailable, true);
+  assert.equal(resolved.v4, null);
+  assert.equal(decision.kind, "V2");
+  assert.equal(decision.status, "GRADUATED");
+  assert.equal(decision.ammPool, V2_POOL);
+  assert.equal(decision.registerV2Pool, V2_POOL);
+  assert.deepEqual(decision.unregisterPools, []);
+}
+
+function testV4CapableV2Graduation() {
+  const { resolved, decision } = pipeline(
+    { status: "ok", value: { ammPool: V2_POOL } },
+    { status: "ok", value: EMPTY_V4_RECORD },
+    V2_POOL,
+  );
+  assert.equal(resolved.kind, "V2");
+  assert.equal(resolved.v4CapabilityUnavailable, false);
+  assert.equal(decision.kind, "V2");
+  assert.equal(decision.ammPool, V2_POOL);
+  assert.equal(decision.registerV2Pool, V2_POOL);
+}
+
+function testV4GraduationLockerNotAmmPool() {
+  const { resolved, decision } = pipeline(
+    { status: "ok", value: { ammPool: ZERO_ADDRESS } },
+    { status: "ok", value: V4_RECORD },
+    LOCKER,
+  );
+  assert.equal(resolved.kind, "V4");
+  assert.equal(resolved.ammPool, null);
+  assert.equal(resolved.v4?.locker, LOCKER);
+  assert.equal(decision.kind, "V4");
+  assert.equal(decision.status, "GRADUATED");
+  assert.equal(decision.ammPool, null);
+  assert.equal(decision.registerV2Pool, null);
+  assert.ok(decision.unregisterPools.includes(LOCKER));
+}
+
+function testGetPairFailureIsNotLegacyV2() {
+  const { resolved, decision } = pipeline({ status: "failed" }, { status: "unavailable" }, V2_POOL);
+  assert.equal(resolved.readFailed, true);
+  assert.equal(resolved.kind, "UNKNOWN");
+  assert.equal(decision.kind, "UNKNOWN");
+  assert.equal(decision.ammPool, undefined);
+  assert.equal(decision.registerV2Pool, null);
+
+  const v4GetterNetworkFail = pipeline(
+    { status: "ok", value: { ammPool: ZERO_ADDRESS } },
+    { status: "failed" },
+    LOCKER,
+  );
+  assert.equal(v4GetterNetworkFail.resolved.readFailed, false);
+  assert.equal(v4GetterNetworkFail.decision.kind, "UNKNOWN");
+  assert.equal(v4GetterNetworkFail.decision.registerV2Pool, null);
+}
+
+function testOptionalV4GetterErrorClassification() {
+  assert.equal(
+    isOptionalV4GetterUnavailable({
+      name: "ContractFunctionExecutionError",
+      shortMessage: 'The contract function "getV4Graduation" reverted.',
+    }),
+    true,
+  );
+  assert.equal(
+    isOptionalV4GetterUnavailable({
+      name: "ContractFunctionRevertedError",
+      message: "execution reverted",
+    }),
+    true,
+  );
+  assert.equal(
+    isOptionalV4GetterUnavailable({
+      name: "HttpRequestError",
+      shortMessage: "HTTP request failed.",
+    }),
+    false,
+  );
+  assert.equal(isOptionalV4GetterUnavailable({ name: "TimeoutError", message: "request timeout" }), false);
 }
 
 function testIdempotencyAndReplay() {
@@ -118,6 +215,8 @@ function testIdempotencyAndReplay() {
     }
   };
 
+  assert.equal(applyDust(null, DUST_BASE, DUST_QUOTE), null, "dust without sidecar must not invent a V4 row");
+
   applyV4(8);
   applyV4(8);
   applyV4(9);
@@ -134,10 +233,26 @@ function testIdempotencyAndReplay() {
   assert.equal(recordTrade("0xsell", 2), false);
   assert.equal(trades.size, 2);
 
-  const v2Replay = decideMarketGraduated({
-    onChainAmmPool: V2_POOL,
-    eventAmmPool: V2_POOL,
-  });
+  const first = mergeV4Sidecar(PAIR_ID, null, V4_RECORD, { transactionHash: "0xabc", logIndex: 8 });
+  const replay = mergeV4Sidecar(PAIR_ID, first, V4_RECORD, { transactionHash: "0xabc", logIndex: 8 });
+  const completed = mergeV4Sidecar(
+    PAIR_ID,
+    replay,
+    { ...V4_RECORD, baseAmount: "1", quoteAmount: "2" },
+    { transactionHash: "0xabc", logIndex: 9 },
+  );
+  assert.equal(completed.pairId, first.pairId);
+  assert.equal(completed.positionId, POSITION_ID);
+  assert.equal(completed.baseAmount, "1");
+  assert.equal(completed.hook, HOOK);
+
+  const v2Replay = decideFromOnChainGraduation(
+    classifyOnChainGraduation({
+      pair: { status: "ok", value: { ammPool: V2_POOL } },
+      v4: { status: "unavailable" },
+    }),
+    V2_POOL,
+  );
   assert.equal(v2Replay.kind, "V2");
   assert.equal(v2Replay.ammPool, V2_POOL);
   assert.equal(v2Replay.status, "GRADUATED");
@@ -353,18 +468,36 @@ function testAbiDecode() {
 }
 
 function testMigrationAndScope() {
-  const migration = join(process.cwd(), "prisma", "migrations", "20260913124500_pair_v4_graduation", "migration.sql");
-  assert.equal(existsSync(migration), true, "additive Prisma migration must exist");
-  const sql = readFileSync(migration, "utf8");
+  const sidecar = join(process.cwd(), "prisma", "migrations", "20260913124500_pair_v4_graduation", "migration.sql");
+  const baseline = join(process.cwd(), "prisma", "migrations", "20260913124400_baseline", "migration.sql");
+  assert.equal(existsSync(sidecar), true, "additive Prisma migration must exist");
+  assert.equal(existsSync(baseline), true, "pre-V4 baseline migration must exist");
+  const sql = readFileSync(sidecar, "utf8");
+  const base = readFileSync(baseline, "utf8");
   assert.ok(sql.includes("PairV4Graduation"));
   assert.ok(!/^\s*DROP TABLE/im.test(sql));
   assert.ok(!/^\s*DROP COLUMN/im.test(sql));
   assert.ok(!/^\s*ALTER TABLE "Pair"/m.test(sql));
+  assert.ok(!/^\s*DROP TABLE/im.test(base));
+  assert.ok(!base.includes("PairV4Graduation"));
+  assert.ok(base.includes('CREATE TABLE "Pair"'));
   assert.ok(existsSync(join(process.cwd(), "docs", "indexer-v4-graduation.md")));
+  assert.ok(existsSync(join(process.cwd(), "docs", "prisma-migrations.md")));
+}
+
+function testAbiSyncHardening() {
+  assert.doesNotThrow(() => resolveAbiArtifact("V4LiquidityManager"));
+  const artifacts = collectAbiArtifacts();
+  assert.ok(artifacts.some((a) => a.name === "V4LiquidityManager"));
+  assert.ok(artifacts.some((a) => a.name === "PairRegistry"));
 }
 
 testClassificationDoesNotUseAmmPoolForV4();
-testMarketGraduatedDualPath();
+testLegacy46630V2Graduation();
+testV4CapableV2Graduation();
+testV4GraduationLockerNotAmmPool();
+testGetPairFailureIsNotLegacyV2();
+testOptionalV4GetterErrorClassification();
 testIdempotencyAndReplay();
 testExactIntegersAndApiStates();
 testSearch();
@@ -372,4 +505,5 @@ testPairDetailAndPortfolioCompatibility();
 test46630PftlRegression();
 testAbiDecode();
 testMigrationAndScope();
+testAbiSyncHardening();
 console.log("v4 indexer data integration validation: ok");

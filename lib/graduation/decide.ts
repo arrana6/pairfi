@@ -12,7 +12,8 @@ export type MarketGraduatedDecision = {
 /**
  * Dual-path MarketGraduated.
  * Never persist the event's indexed `ammPool` argument as a V2 pool — on V4 that value is the locker.
- * On-chain PairRegistry state is authoritative.
+ * On-chain `getPair().ammPool` is authoritative for V2. `readFailed` means `getPair` failed,
+ * not that the optional `getV4Graduation` getter is missing on a legacy registry.
  */
 export function decideMarketGraduated(input: {
   onChainAmmPool?: string | null;
