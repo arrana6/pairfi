@@ -135,11 +135,18 @@ abstract contract Robinhood4663ForkBase is Test {
                 "Robinhood 4663 fork tests require ROBINHOOD_MAINNET_RPC. They do not fall back to a mock PoolManager. Hold block 61429842 in Anvil, then: ROBINHOOD_MAINNET_RPC=<rpc> FOUNDRY_PROFILE=fork forge test -vvv"
             );
         }
-        vm.createSelectFork(rpc, FORK_BLOCK);
+        // 0 = use the RPC head (local Anvil already holding 4663 state). Do not rewind an Anvil
+        // that is slightly past the pin; Anvil is not an archive node for its own history.
+        uint256 pin = vm.envOr("ROBINHOOD_FORK_BLOCK", FORK_BLOCK);
+        if (pin == 0) {
+            vm.createSelectFork(rpc);
+        } else {
+            vm.createSelectFork(rpc, pin);
+        }
         require(block.chainid == 4663, "fork chainId != 4663");
         require(address(POOL_MANAGER).code.length > 0, "real PoolManager has no code on fork");
         require(address(POOL_MANAGER) == DeployGuards.OFFICIAL_4663_POOL_MANAGER, "untrusted PoolManager");
-        console2.log("pinned fork block", FORK_BLOCK);
+        console2.log("requested fork pin", pin);
         console2.log("active fork block", block.number);
         console2.log("active fork timestamp", block.timestamp);
     }

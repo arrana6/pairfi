@@ -30,6 +30,10 @@ const CONTRACT_ERRORS: Record<string, string> = {
   ERC20InsufficientAllowance: "Token allowance is too low. Approve the spender first.",
   ReentrancyGuardReentrantCall: "Re-entrant call blocked.",
   OnlyRegisteredCurve: "Only a registered bonding curve may call the liquidity manager.",
+  V4TooLittleReceived: "Slippage exceeded. The price moved beyond your tolerance — refresh the quote or raise slippage.",
+  TransactionDeadlinePassed: "The transaction deadline passed before it was mined. Please try again.",
+  AllowanceExpired: "Token allowance expired. Approve the token again to continue.",
+  InsufficientAllowance: "Token allowance is too low. Approve the token first.",
 };
 
 export function humanizeError(err: unknown): string {

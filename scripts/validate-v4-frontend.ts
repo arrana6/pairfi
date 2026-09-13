@@ -84,6 +84,16 @@ function testPreviewLock() {
   assert.equal(canExecuteTrade("v2", true), false);
   assert.equal(canExecuteTrade("v4", true), false);
   assert.equal(canExecuteTrade("v4", false), false);
+  assert.equal(canExecuteTrade("v4", true, "GRADUATED", { v4TradingEnabled: true }), false);
+}
+
+function testV4FlagOnStillRespectsStatus() {
+  assert.equal(canExecuteTrade("v4", false, "GRADUATED", { v4TradingEnabled: true }), true);
+  assert.equal(canExecuteTrade("v4", false, "PAUSED", { v4TradingEnabled: true }), false);
+  assert.equal(canExecuteTrade("v4", false, "DEPRECATED", { v4TradingEnabled: true }), false);
+  assert.equal(canExecuteTrade("v4", false, "GRADUATED", { v4TradingEnabled: false }), false);
+  assert.equal(canExecuteTrade("curve", false, "ACTIVE_CURVE", { v4TradingEnabled: true }), true);
+  assert.equal(canExecuteTrade("v2", false, "GRADUATED", { v4TradingEnabled: true }), true);
 }
 
 function testGraduatedWithoutAmmPoolIsNotBroken() {
@@ -218,12 +228,15 @@ function testPausedV4BadgeKeepsArchitecture() {
 
 function testTradingPanelSourceHasNoV4Execution() {
   const src = readFileSync(join(ROOT, "components/trading-panel.tsx"), "utf8");
-  assert.match(src, /if \(onV4\)/);
-  assert.match(src, /canExecuteTrade\(venue, previewLocked, m\.status\)/);
-  assert.match(src, /tradeExecutionSpender\(venue, curve, router\)/);
-  assert.doesNotMatch(src, /Universal Router|universalRouter|Permit2/i);
-  const v4Start = src.indexOf("if (onV4)");
-  const v4End = src.indexOf('if (m.status === "GRADUATED" && !onAmm)');
+  assert.match(src, /if \(onV4 && !showV4Trading\)/);
+  assert.match(src, /canExecuteTrade\(venue, previewLocked, m\.status, \{ v4TradingEnabled: v4Enabled \}\)/);
+  assert.match(src, /tradeExecutionSpender\(venue, curve, router, permit2\)/);
+  assert.match(src, /does not route V4 swaps yet/);
+  assert.match(src, /from "@\/lib\/trading\/v4"/);
+  assert.match(src, /buildExactInputSwap/);
+  assert.doesNotMatch(src, /Approve router/i);
+  const v4Start = src.indexOf("if (onV4 && !showV4Trading)");
+  const v4End = src.indexOf('if (m.status === "GRADUATED" && !onAmm && !onV4)');
   assert.ok(v4Start >= 0 && v4End > v4Start);
   const v4Block = src.slice(v4Start, v4End);
   assert.doesNotMatch(v4Block, /onClick=\{submit\}/);
@@ -271,9 +284,9 @@ function testRoutingBoundaryDoc() {
   for (const line of [
     "V4 FRONTEND DISPLAY: IMPLEMENTED",
     "V4 GRADUATION DATA: IMPLEMENTED",
-    "V4 PRODUCTION SWAP ROUTING: NOT YET IMPLEMENTED",
+    "V4 SWAP ROUTING CODE: IMPLEMENTED",
     "V4 SWAP INDEXING: NOT YET IMPLEMENTED",
-    "UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED",
+    "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED",
   ]) {
     assert.match(doc, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
@@ -285,6 +298,7 @@ function main() {
   testV2LegacyStillUsesAmm();
   testActiveCurveUnchanged();
   testPreviewLock();
+  testV4FlagOnStillRespectsStatus();
   testGraduatedWithoutAmmPoolIsNotBroken();
   testMissingOptionalV4Data();
   testPoolIdIsNotAnExplorerAddress();

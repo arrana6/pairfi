@@ -21,7 +21,9 @@
     "testnet:trading-proof": "tsx scripts/testnet-trading-proof.ts",
     "abi:sync": "tsx scripts/sync-abis.ts",
     "validate:v4-data": "tsx scripts/validate-v4-indexer-data.ts",
-    "validate:v4-frontend": "tsx scripts/validate-v4-frontend.ts"
+    "validate:v4-frontend": "tsx scripts/validate-v4-frontend.ts",
+    "validate:v4-routing": "tsx scripts/validate-v4-routing.ts",
+    "validate:v4-routing-fork": "tsx scripts/validate-v4-routing-fork.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

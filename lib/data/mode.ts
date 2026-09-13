@@ -41,6 +41,12 @@ export function previewLockTrading(): boolean {
   return v === "true" || v === "1" || v === "yes";
 }
 
+/** Public V4 execution stays off until PairFi is deployed on 4663 and this flag is set. */
+export function v4TradingEnabled(): boolean {
+  const v = (process.env.PAIRFI_ENABLE_V4_TRADING ?? "").toLowerCase().trim();
+  return v === "true" || v === "1" || v === "yes";
+}
+
 export function walletChainId(): number {
   return configuredChainId();
 }

@@ -111,9 +111,9 @@ const SECTIONS = [
     body: [
       "V4 FRONTEND DISPLAY: IMPLEMENTED. The DApp shows ACTIVE_CURVE, legacy V2 graduated, and V4 graduated markets. A V4 market is GRADUATED with ammPool unset and a V4 Pool ID — not a contract address.",
       "V4 GRADUATION DATA: IMPLEMENTED. The indexer and API already expose graduationKind, the V4 sidecar, locker, and hook.",
-      "V4 PRODUCTION SWAP ROUTING: NOT YET IMPLEMENTED. PairFi does not route Uniswap V4 swaps from this DApp yet. V4 markets are shown as graduated with locked liquidity.",
-      "V4 SWAP INDEXING: NOT YET IMPLEMENTED. Post-graduation V4 trades are not in the catalog yet.",
-      "UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED. No Universal Router or Permit2 path is wired in this DApp.",
+      "V4 SWAP ROUTING CODE: IMPLEMENTED. Exact-input V4 swaps can use the official Robinhood Universal Router when PAIRFI_ENABLE_V4_TRADING is on. The flag is off by default.",
+      "PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED. PairFi is not publicly deployed on Robinhood 4663. Do not treat V4 markets as live public trading.",
+      "V4 SWAP INDEXING: NOT YET IMPLEMENTED. Post-graduation V4 trades are not in the catalog yet. Wallet balances can refresh; indexed history is deferred.",
     ],
   },
 ];

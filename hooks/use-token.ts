@@ -2,6 +2,7 @@
 
 import { erc20Abi, type Address } from "viem";
 import { useAccount, useReadContract, useReadContracts } from "wagmi";
+import { Permit2Abi } from "@/lib/abis/Permit2";
 
 export function useTokenBalance(token: Address | undefined, owner?: Address) {
   const { address } = useAccount();
@@ -23,6 +24,21 @@ export function useAllowance(token: Address | undefined, spender: Address | unde
     functionName: "allowance",
     args: address && spender ? [address, spender] : undefined,
     query: { enabled: Boolean(token && spender && address), refetchInterval: 6_000 },
+  });
+}
+
+export function usePermit2Allowance(
+  permit2: Address | undefined,
+  token: Address | undefined,
+  spender: Address | undefined,
+) {
+  const { address } = useAccount();
+  return useReadContract({
+    address: permit2,
+    abi: Permit2Abi,
+    functionName: "allowance",
+    args: address && token && spender ? [address, token, spender] : undefined,
+    query: { enabled: Boolean(permit2 && token && spender && address), refetchInterval: 6_000 },
   });
 }
 

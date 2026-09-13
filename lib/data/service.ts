@@ -9,7 +9,7 @@ import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/ty
 import { LOCAL_CHAIN_ID } from "@/lib/chain/config";
 import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
-import { dataMode, isLiveData, previewLockTrading } from "@/lib/data/mode";
+import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
 import { cached, cacheKey } from "@/lib/data/cache";
 import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
@@ -50,6 +50,7 @@ export function dataFlags() {
   return {
     dataMode: dataMode(),
     previewLockTrading: previewLockTrading(),
+    v4TradingEnabled: v4TradingEnabled(),
     liveExplorer: isLiveData() ? liveExplorerUrl() : null,
     liveChainId: liveChainId(),
   };

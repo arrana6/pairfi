@@ -1,14 +1,17 @@
 # PairFi V4 frontend integration
 
-Technical boundary for the next agent. PairFi is **not** publicly deployed on Robinhood 4663.
+Technical boundary for display + gated V4 execution. PairFi is **not** publicly deployed on Robinhood 4663.
 
 ```
 V4 FRONTEND DISPLAY: IMPLEMENTED
 V4 GRADUATION DATA: IMPLEMENTED
-V4 PRODUCTION SWAP ROUTING: NOT YET IMPLEMENTED
+V4 SWAP ROUTING CODE: IMPLEMENTED
+V4 ROUTING FORK VALIDATION: IMPLEMENTED
+PUBLIC PAIRFI 4663 V4 TRADING: NOT ENABLED
 V4 SWAP INDEXING: NOT YET IMPLEMENTED
-UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED
 ```
+
+See `docs/v4-trading-routing.md` for router identity, PoolKey reconstruction, Permit2, and the local fork proof.
 
 ## Display states
 
@@ -16,7 +19,7 @@ UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED
 | --- | --- | --- |
 | ACTIVE_CURVE | `status = ACTIVE_CURVE`, `graduationKind = NONE` | Existing bonding-curve buy/sell |
 | V2_GRADUATED | `status = GRADUATED`, `graduationKind = V2`, `ammPool` set | Existing 46630 V2 router |
-| V4_GRADUATED | `status = GRADUATED`, `graduationKind = V4`, `ammPool = null`, `v4.poolId` set | **None.** Informational / locked |
+| V4_GRADUATED | `status = GRADUATED`, `graduationKind = V4`, `ammPool = null`, `v4.poolId` set | Informational unless `PAIRFI_ENABLE_V4_TRADING` is on **and** routing metadata validates on chain 4663 |
 
 `GRADUATED + ammPool = null` is valid for V4. Do not treat it as still-on-curve or broken.
 
@@ -31,11 +34,14 @@ UNIVERSAL ROUTER SELECTION: NOT YET FINALIZED
 | Locker | Graduation Locker | address OK |
 | Hook | Graduation Hook | address OK |
 
-## Deferred (do not implement here)
+## Execution gate
 
-- Uniswap V4 swap routing from this DApp
-- Universal Router selection
-- Permit2
-- V4 PoolManager swap indexing
+- Default: V4 swaps stay disabled (`PAIRFI_ENABLE_V4_TRADING` unset/false).
+- Preview lock (`PAIRFI_PREVIEW_LOCK_TRADING`) still overrides curve, V2, and V4.
+- 46630 never uses the Universal Router V4 path.
 
-Preview lock (`PAIRFI_PREVIEW_LOCK_TRADING`) still applies to curve and legacy V2 execution.
+## Deferred
+
+- V4 PoolManager swap indexing and indexed portfolio trade history
+- Native ETH sentinel routing
+- Signed EIP-712 Permit2 (on-chain Permit2 allowance is what shipped)

@@ -90,6 +90,8 @@ export type GraduationFields = {
     fee?: number | null;
     tickSpacing?: number | null;
     positionId?: string | null;
+    currency0?: string | null;
+    currency1?: string | null;
   } | null;
 };
 
@@ -122,7 +124,7 @@ export function isCurveLive(market: GraduationFields): boolean {
 /**
  * Graduation / execution venue — independent of pause / deprecation.
  * ACTIVE_CURVE stays curve even if stray sidecar fields exist.
- * V4 is display-only until the later routing milestone — never curve, never V2 router.
+ * V4 never uses the bonding curve or the V2 router. Execution stays off unless the V4 flag is on.
  */
 export function tradingVenue(market: GraduationFields): TradingVenue {
   if (market.status === "ACTIVE_CURVE") return "curve";
@@ -133,25 +135,43 @@ export function tradingVenue(market: GraduationFields): TradingVenue {
   return "none";
 }
 
+export type TradeExecutionOptions = {
+  /** PAIRFI_ENABLE_V4_TRADING. Default false — V4 never executes without this. */
+  v4TradingEnabled?: boolean;
+};
+
 /**
- * Execution gate. Venue is not enough: preview lock, V4, and operational halt never execute.
+ * Execution gate. Preview lock overrides every venue.
  * Curve / legacy V2 may execute only while the market is not paused, deprecated, or graduating.
+ * V4 executes only when the feature flag is on and the market is GRADUATED.
  */
-export function canExecuteTrade(venue: TradingVenue, previewLockTrading = false, status?: string | null): boolean {
+export function canExecuteTrade(
+  venue: TradingVenue,
+  previewLockTrading = false,
+  status?: string | null,
+  options?: TradeExecutionOptions,
+): boolean {
   if (previewLockTrading) return false;
-  if (venue !== "curve" && venue !== "v2") return false;
   if (status === "PAUSED" || status === "DEPRECATED" || status === "GRADUATING" || status === "CREATED") return false;
-  return true;
+  if (venue === "curve" || venue === "v2") return true;
+  if (venue === "v4") return options?.v4TradingEnabled === true && (status === undefined || status === "GRADUATED");
+  return false;
 }
 
-/** Approve/spend target. Null for V4 — never the V2 router, never the curve. */
+/**
+ * Approve/spend target.
+ * V4 ERC20 approve goes to Permit2 when supplied — never the V2 router, never the curve.
+ * Without Permit2, V4 remains null so flag-off / unconfigured paths stay closed.
+ */
 export function tradeExecutionSpender(
   venue: TradingVenue,
   curve: string | null | undefined,
   router: string | null | undefined,
+  permit2?: string | null,
 ): string | null {
   if (venue === "v2") return router ?? null;
   if (venue === "curve") return curve ?? null;
+  if (venue === "v4") return permit2 ?? null;
   return null;
 }
 

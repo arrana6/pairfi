@@ -169,6 +169,8 @@ export type AppConfig = {
   indexer: { lastBlock: string; updatedAt: string } | null;
   dataMode: "demo" | "live";
   previewLockTrading: boolean;
+  /** Server flag PAIRFI_ENABLE_V4_TRADING. Default false. */
+  v4TradingEnabled?: boolean;
   liveExplorer: string | null;
   liveChainId: number;
   protocolConfigured?: boolean;

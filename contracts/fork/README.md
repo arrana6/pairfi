@@ -34,11 +34,23 @@ Do not put an API key in this repository.
 
 Public documentation RPC (rate-limited, not archive): `https://rpc.mainnet.chain.robinhood.com`
 
-## Universal Router
+## Universal Router (routing milestone)
 
-Official Uniswap sources currently disagree on the 4663 Universal Router address:
+Authoritative current official 4663 Universal Router is **v2.1.1**:
 
-- v4 deployments page: `0x8876789976decbfcbbbe364623c63652db8c0904`
-- deployments.json feed: `0x06AfBA43Fd06227fA663b0DAecF536f6EaA6bf99`
+`0x8876789976decbfcbbbe364623c63652db8c0904`
 
-Both have code on-chain. This suite does **not** pick one. Universal Router is not required for this milestone.
+`0x06AfBA43Fd06227fA663b0DAecF536f6EaA6bf99` is a historical leftover. `0x53BF6B0684Ec7eF91e1387Da3D1a1769bC5A6F77` is an unofficial UR 2.0 leftover. Neither is used.
+
+Dedicated routing proof (local Anvil only, no `--broadcast`):
+
+```bash
+# from repo root — starts or requires local Anvil; public RPC is fork source only
+pnpm validate:v4-routing-fork
+```
+
+```bash
+ROBINHOOD_MAINNET_RPC=http://127.0.0.1:8546 FOUNDRY_PROFILE=fork forge test --match-path 'fork/Robinhood4663V4Routing.t.sol' -vvv
+```
+
+See `docs/v4-trading-routing.md`.
