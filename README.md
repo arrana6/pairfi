@@ -109,7 +109,7 @@ If `forge script` fails with `ABI decoding failed: buffer overrun`, run `forge c
 See `.env.example`. Network configuration is entirely environment-driven:
 
 ```
-NEXT_PUBLIC_CHAIN_ID=4663          # Robinhood Chain mainnet (testnet 46630, local 31337)
+NEXT_PUBLIC_CHAIN_ID=31337         # local Anvil. Testnet is 46630. PairFi is not publicly deployed on 4663.
 NEXT_PUBLIC_RPC_URL=
 NEXT_PUBLIC_EXPLORER_URL=
 NEXT_PUBLIC_*_ADDRESS=             # optional overrides for contracts/deployments/<chainId>.json
@@ -159,7 +159,8 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js app on port 4173 |
 | `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
-| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma |
+| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma (V4 sidecar migration: `prisma/migrations/20260913124500_pair_v4_graduation`) |
+| `pnpm validate:v4-data` | Offline V2/V4 indexer + API data-layer checks |
 | `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
 | `pnpm contracts:test` | `forge test` |
 | `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |

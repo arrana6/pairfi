@@ -25,6 +25,7 @@ const CONTRACTS = [
   "MockUniswapV2Router",
   "MockUniswapV2Pair",
   "MockAggregatorV3",
+  "V4LiquidityManager",
 ];
 
 mkdirSync(DEST, { recursive: true });

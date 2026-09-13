@@ -3,15 +3,17 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { toNumber } from "@/lib/analytics/math";
 import { relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
+import { serializeGraduation } from "@/lib/graduation";
 
 export type PairWithRelations = Prisma.PairGetPayload<{
-  include: { base: { include: { metadata: true } }; quote: true; narratives: true };
+  include: { base: { include: { metadata: true } }; quote: true; narratives: true; v4Graduation: true };
 }>;
 
 export const pairInclude = {
   base: { include: { metadata: true } },
   quote: true,
   narratives: true,
+  v4Graduation: true,
 } satisfies Prisma.PairInclude;
 
 export type MarketSummary = Awaited<ReturnType<typeof summarize>>;
@@ -78,7 +80,12 @@ export async function summarize(p: PairWithRelations) {
     createdAt: p.createdAt.toISOString(),
     graduatedAt: p.graduatedAt?.toISOString() ?? null,
     bondingCurve: p.bondingCurve,
-    ammPool: p.ammPool,
+    ...serializeGraduation({
+      ammPool: p.ammPool,
+      v4: p.v4Graduation,
+      graduationDustBase: p.v4Graduation?.dustBase,
+      graduationDustQuote: p.v4Graduation?.dustQuote,
+    }),
     curve: {
       totalSupply: p.totalSupply.toString(),
       curveSupply: p.curveSupply.toString(),
@@ -177,12 +184,23 @@ export async function listMarkets(opts: {
   if (opts.narrative) where.narratives = { some: { narrativeSlug: opts.narrative } };
   if (opts.q) {
     const q = opts.q.trim();
+    const lower = q.toLowerCase();
+    const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
+    const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
     where.OR = [
       { base: { symbol: { contains: q, mode: "insensitive" } } },
       { base: { name: { contains: q, mode: "insensitive" } } },
       { quote: { symbol: { contains: q, mode: "insensitive" } } },
-      { baseToken: q.toLowerCase() },
-      { pairId: q.toLowerCase() },
+      { baseToken: lower },
+      { pairId: lower },
+      ...(isAddr
+        ? [
+            { ammPool: lower },
+            { v4Graduation: { is: { locker: lower } } },
+            { v4Graduation: { is: { hook: lower } } },
+          ]
+        : []),
+      ...(isBytes32 ? [{ v4Graduation: { is: { poolId: lower } } }] : []),
     ];
   }
   const pairs = await prisma.pair.findMany({ where, include: pairInclude, take: 500 });

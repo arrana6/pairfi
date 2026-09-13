@@ -88,6 +88,10 @@ export function livePoolToMarket(p: LivePool): Market {
     graduatedAt: p.createdAt,
     bondingCurve: ZERO_ADDRESS,
     ammPool: p.address,
+    graduationKind: "V2",
+    v4: null,
+    graduationDustBase: null,
+    graduationDustQuote: null,
     curve: {
       totalSupply: p.base.totalSupply ?? "0",
       curveSupply: "0",

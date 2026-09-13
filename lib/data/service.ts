@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { classifyGraduationKind, holderProtocolLabel, matchesGraduationSearch, protocolExcludedWallets } from "@/lib/graduation";
 import { listMarkets as listIndexerMarkets, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
 import { getHomeStats as getIndexerStats } from "@/lib/api/stats";
 import { correlation, normalizedSeries, relativePerformance } from "@/lib/analytics/relative";
@@ -188,8 +189,12 @@ function filterSort(list: Market[], opts: {
         m.base.name.toLowerCase().includes(q) ||
         m.quote.symbol.toLowerCase().includes(q) ||
         m.base.address.toLowerCase() === q ||
-        m.pairId.toLowerCase() === q ||
-        (m.ammPool && m.ammPool.toLowerCase() === q),
+        matchesGraduationSearch(q, {
+          pairId: m.pairId,
+          ammPool: m.ammPool,
+          bondingCurve: m.bondingCurve,
+          v4: m.v4,
+        }),
     );
   }
   const sorted = sortMarkets([...next], opts.sort ?? "trending");
@@ -392,14 +397,22 @@ export async function serviceTrades(pairId: string, limit: number): Promise<Trad
 export async function serviceHolders(pairId: string, limit: number): Promise<HoldersResult | { error: string; status: number }> {
   const id = pairId.toLowerCase();
   if (!isLiveData()) {
-    const pair = await prisma.pair.findUnique({ where: { pairId: id }, select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true } });
+    const pair = await prisma.pair.findUnique({
+      where: { pairId: id },
+      select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true, v4Graduation: { select: { locker: true } } },
+    });
     if (!pair) return { error: "Market not found", status: 404 };
     const holders = await prisma.holder.findMany({
       where: { tokenAddress: pair.baseToken, balance: { gt: 0 } },
       orderBy: { balance: "desc" },
       take: limit,
     });
-    const protocolAddresses = [pair.bondingCurve, pair.ammPool].filter(Boolean);
+    const protocol = {
+      bondingCurve: pair.bondingCurve,
+      ammPool: pair.ammPool,
+      locker: pair.v4Graduation?.locker,
+    };
+    const protocolAddresses = protocolExcludedWallets(protocol);
     return {
       totalSupply: pair.totalSupply.toString(),
       available: true,
@@ -407,7 +420,7 @@ export async function serviceHolders(pairId: string, limit: number): Promise<Hol
         wallet: h.wallet,
         balance: h.balance.toString(),
         share: pair.totalSupply.gt(0) ? h.balance.div(pair.totalSupply).mul(100).toFixed(4) : "0",
-        label: h.wallet === pair.bondingCurve ? "Bonding curve" : h.wallet === pair.ammPool ? "AMM pool" : null,
+        label: holderProtocolLabel(h.wallet, protocol),
         isProtocol: protocolAddresses.includes(h.wallet),
       })),
       meta: demoMeta(),
@@ -753,6 +766,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
   if (!isLiveData()) {
     const lower = q.toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
+    const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
     const [markets, assets, narratives, creators] = await Promise.all([
       prisma.pair.findMany({
         where: {
@@ -761,10 +775,20 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
             { base: { symbol: { contains: q, mode: "insensitive" } } },
             { base: { name: { contains: q, mode: "insensitive" } } },
             { quote: { symbol: { contains: q, mode: "insensitive" } } },
-            ...(isAddr ? [{ baseToken: lower }, { bondingCurve: lower }, { ammPool: lower }, { quoteAsset: lower }] : []),
+            ...(isAddr
+              ? [
+                  { baseToken: lower },
+                  { bondingCurve: lower },
+                  { ammPool: lower },
+                  { quoteAsset: lower },
+                  { v4Graduation: { is: { locker: lower } } },
+                  { v4Graduation: { is: { hook: lower } } },
+                ]
+              : []),
+            ...(isBytes32 ? [{ v4Graduation: { is: { poolId: lower } } }] : []),
           ],
         },
-        include: { base: true, quote: true },
+        include: { base: true, quote: true, v4Graduation: true },
         orderBy: { volume24hUsd: "desc" },
         take: 10,
       }),
@@ -787,6 +811,8 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         symbol: `${m.base.symbol} / ${m.quote.symbol}`,
         name: m.base.name,
         status: m.status,
+        graduationKind: classifyGraduationKind({ ammPool: m.ammPool, v4: m.v4Graduation }),
+        ammPool: m.ammPool,
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
       })),
@@ -877,6 +903,8 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       symbol: m.symbol,
       name: m.base.name,
       status: m.status,
+      graduationKind: m.graduationKind,
+      ammPool: m.ammPool,
       priceUsd: m.priceUsd,
       volume24hUsd: m.volume24hUsd,
     })),

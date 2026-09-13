@@ -298,15 +298,17 @@ Registry `recordGraduation` / `recordV4Graduation` must accept completion when t
 - Future PairFi fee collection from the locked position must use zero-delta poke / collect, never `decreaseLiquidity` of principal. Not implemented in this version.
 - No dynamic fees, no hook-based swap fees.
 
-## 20. Indexer fields required later
+## 20. Indexer / Prisma sidecar (data-layer milestone)
 
-Do **not** silently store `poolId` in `ammPool`. V2 `ammPool` stays an address (V2 pair or zero for V4).
+Do **not** silently store `poolId` in `ammPool`. V2 `ammPool` stays an address (V2 pair or null for V4).
+
+The read-optimized mirror is `PairV4Graduation` (1:1 `pairId`). See `docs/indexer-v4-graduation.md`.
 
 On-chain (`PairRegistry` sidecar, not a `Pair` struct rewrite):
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `poolId` | `bytes32` | `PoolId.unwrap` |
+| `poolId` | `bytes32` | `PoolId.unwrap` — hex id, not an address |
 | `positionId` | `uint256` | PairFi receipt id (not a PositionManager tokenId; POSM is not vendored) |
 | `hook` | `address` | no-remove hook |
 | `fee` | `uint24` | pool fee |
@@ -317,7 +319,11 @@ On-chain (`PairRegistry` sidecar, not a `Pair` struct rewrite):
 | `tickLower` / `tickUpper` | `int24` | full-range |
 | `liquidity` | `uint128` | minted liquidity |
 
-Events listed in §14 are the canonical indexer source. Prisma / frontend / pair-detail liquidity UI are **out of scope** for this change.
+Canonical indexer source: PairRegistry storage plus `V4GraduationRecorded`. `GraduationCompleted` / `GraduationDustRecorded` merge into the same row. `V4LiquidityPositionCreated` is optional enrichment when a V4 manager is configured.
+
+**V4 swap ingestion is deferred to the trading-indexing milestone.** Graduation metadata does not include post-graduation V4 volume.
+
+Pair-detail liquidity UI / DApp redesign remain out of scope here. PairFi is not publicly deployed on 4663.
 
 ---
 

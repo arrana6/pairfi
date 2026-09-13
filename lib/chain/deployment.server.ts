@@ -11,6 +11,8 @@ export type DeploymentFile = Partial<ProtocolAddresses> & {
   deployedBlock?: number;
   deployedAt?: number;
   superAdmin?: string;
+  /** Optional local/fork V4 manager. Never written to 46630.json or 4663.json by this milestone. */
+  v4LiquidityManager?: Address;
 };
 
 function deploymentPath(chainId: number, cwd = process.cwd()): string {

@@ -39,7 +39,16 @@ export type AssetDetailResult = {
 };
 
 export type SearchPayload = {
-  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string | null; volume24hUsd: string | null }[];
+  markets: {
+    pairId: string;
+    symbol: string;
+    name: string;
+    status: string;
+    graduationKind?: string;
+    ammPool?: string | null;
+    priceUsd: string | null;
+    volume24hUsd: string | null;
+  }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];

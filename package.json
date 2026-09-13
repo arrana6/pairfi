@@ -19,7 +19,8 @@
     "testnet:launch": "tsx scripts/testnet-launch.ts",
     "testnet:verify-quotes": "tsx scripts/verify-testnet-quote-assets.ts",
     "testnet:trading-proof": "tsx scripts/testnet-trading-proof.ts",
-    "abi:sync": "tsx scripts/sync-abis.ts"
+    "abi:sync": "tsx scripts/sync-abis.ts",
+    "validate:v4-data": "tsx scripts/validate-v4-indexer-data.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

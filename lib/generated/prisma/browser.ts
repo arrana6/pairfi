@@ -38,6 +38,12 @@ export type TokenMetadata = Prisma.TokenMetadataModel
  */
 export type Pair = Prisma.PairModel
 /**
+ * Model PairV4Graduation
+ * PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
+ * Post-graduation Uniswap V4 swap history/volume is not stored here (deferred to the trading-indexing milestone).
+ */
+export type PairV4Graduation = Prisma.PairV4GraduationModel
+/**
  * Model Trade
  * 
  */

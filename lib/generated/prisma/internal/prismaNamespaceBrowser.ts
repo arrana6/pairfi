@@ -55,6 +55,7 @@ export const ModelName = {
   Token: 'Token',
   TokenMetadata: 'TokenMetadata',
   Pair: 'Pair',
+  PairV4Graduation: 'PairV4Graduation',
   Trade: 'Trade',
   Holder: 'Holder',
   Position: 'Position',
@@ -186,6 +187,34 @@ export const PairScalarFieldEnum = {
 } as const
 
 export type PairScalarFieldEnum = (typeof PairScalarFieldEnum)[keyof typeof PairScalarFieldEnum]
+
+
+export const PairV4GraduationScalarFieldEnum = {
+  pairId: 'pairId',
+  poolId: 'poolId',
+  positionId: 'positionId',
+  hook: 'hook',
+  locker: 'locker',
+  fee: 'fee',
+  tickSpacing: 'tickSpacing',
+  currency0: 'currency0',
+  currency1: 'currency1',
+  sqrtPriceX96: 'sqrtPriceX96',
+  tickLower: 'tickLower',
+  tickUpper: 'tickUpper',
+  liquidity: 'liquidity',
+  baseAmount: 'baseAmount',
+  quoteAmount: 'quoteAmount',
+  dustBase: 'dustBase',
+  dustQuote: 'dustQuote',
+  recordedAt: 'recordedAt',
+  txHash: 'txHash',
+  blockNumber: 'blockNumber',
+  logIndex: 'logIndex',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PairV4GraduationScalarFieldEnum = (typeof PairV4GraduationScalarFieldEnum)[keyof typeof PairV4GraduationScalarFieldEnum]
 
 
 export const TradeScalarFieldEnum = {

@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { createPublicClient, http, type Address, type PublicClient } from "viem";
+import { createPublicClient, http, type Address, type PublicClient, zeroAddress } from "viem";
 import { activeChain, LOCAL_CHAIN_ID } from "@/lib/chain/config";
-import { loadDeployment, requireDeploymentFile, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
+import { loadDeployment, readDeploymentFile, requireDeploymentFile, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import type { ProtocolAddresses } from "@/lib/chain/addresses";
 
 export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
@@ -40,6 +40,15 @@ export function resolveAddresses(): ProtocolAddresses {
     }
   }
   return partial as ProtocolAddresses;
+}
+
+/** Optional V4 manager for sidecar extras. Absent on 46630 V2 testnet; never invents a 4663 artifact. */
+export function resolveOptionalV4LiquidityManager(chainId = CHAIN_ID): Address | null {
+  const envValue = process.env.INDEXER_V4_LIQUIDITY_MANAGER;
+  if (envValue && envValue !== zeroAddress) return lower(envValue);
+  const fromFile = readDeploymentFile(chainId)?.v4LiquidityManager;
+  if (fromFile && fromFile !== zeroAddress) return lower(fromFile);
+  return null;
 }
 
 export const lower = (a: string): Address => a.toLowerCase() as Address;

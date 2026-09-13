@@ -552,6 +552,7 @@ export type PairWhereInput = {
   positions?: Prisma.PositionListRelationFilter
   narratives?: Prisma.PairNarrativeListRelationFilter
   riskAlerts?: Prisma.RiskAlertListRelationFilter
+  v4Graduation?: Prisma.XOR<Prisma.PairV4GraduationNullableScalarRelationFilter, Prisma.PairV4GraduationWhereInput> | null
 }
 
 export type PairOrderByWithRelationInput = {
@@ -599,6 +600,7 @@ export type PairOrderByWithRelationInput = {
   positions?: Prisma.PositionOrderByRelationAggregateInput
   narratives?: Prisma.PairNarrativeOrderByRelationAggregateInput
   riskAlerts?: Prisma.RiskAlertOrderByRelationAggregateInput
+  v4Graduation?: Prisma.PairV4GraduationOrderByWithRelationInput
 }
 
 export type PairWhereUniqueInput = Prisma.AtLeast<{
@@ -649,6 +651,7 @@ export type PairWhereUniqueInput = Prisma.AtLeast<{
   positions?: Prisma.PositionListRelationFilter
   narratives?: Prisma.PairNarrativeListRelationFilter
   riskAlerts?: Prisma.RiskAlertListRelationFilter
+  v4Graduation?: Prisma.XOR<Prisma.PairV4GraduationNullableScalarRelationFilter, Prisma.PairV4GraduationWhereInput> | null
 }, "pairId" | "bondingCurve">
 
 export type PairOrderByWithAggregationInput = {
@@ -780,6 +783,7 @@ export type PairCreateInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateInput = {
@@ -825,6 +829,7 @@ export type PairUncheckedCreateInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairUpdateInput = {
@@ -870,6 +875,7 @@ export type PairUpdateInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateInput = {
@@ -915,6 +921,7 @@ export type PairUncheckedUpdateInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateManyInput = {
@@ -1309,6 +1316,20 @@ export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
 
+export type PairCreateNestedOneWithoutV4GraduationInput = {
+  create?: Prisma.XOR<Prisma.PairCreateWithoutV4GraduationInput, Prisma.PairUncheckedCreateWithoutV4GraduationInput>
+  connectOrCreate?: Prisma.PairCreateOrConnectWithoutV4GraduationInput
+  connect?: Prisma.PairWhereUniqueInput
+}
+
+export type PairUpdateOneRequiredWithoutV4GraduationNestedInput = {
+  create?: Prisma.XOR<Prisma.PairCreateWithoutV4GraduationInput, Prisma.PairUncheckedCreateWithoutV4GraduationInput>
+  connectOrCreate?: Prisma.PairCreateOrConnectWithoutV4GraduationInput
+  upsert?: Prisma.PairUpsertWithoutV4GraduationInput
+  connect?: Prisma.PairWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PairUpdateToOneWithWhereWithoutV4GraduationInput, Prisma.PairUpdateWithoutV4GraduationInput>, Prisma.PairUncheckedUpdateWithoutV4GraduationInput>
+}
+
 export type PairCreateNestedOneWithoutTradesInput = {
   create?: Prisma.XOR<Prisma.PairCreateWithoutTradesInput, Prisma.PairUncheckedCreateWithoutTradesInput>
   connectOrCreate?: Prisma.PairCreateOrConnectWithoutTradesInput
@@ -1437,6 +1458,7 @@ export type PairCreateWithoutQuoteInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutQuoteInput = {
@@ -1481,6 +1503,7 @@ export type PairUncheckedCreateWithoutQuoteInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutQuoteInput = {
@@ -1593,6 +1616,7 @@ export type PairCreateWithoutBaseInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutBaseInput = {
@@ -1637,6 +1661,7 @@ export type PairUncheckedCreateWithoutBaseInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutBaseInput = {
@@ -1663,6 +1688,202 @@ export type PairUpdateWithWhereUniqueWithoutBaseInput = {
 export type PairUpdateManyWithWhereWithoutBaseInput = {
   where: Prisma.PairScalarWhereInput
   data: Prisma.XOR<Prisma.PairUpdateManyMutationInput, Prisma.PairUncheckedUpdateManyWithoutBaseInput>
+}
+
+export type PairCreateWithoutV4GraduationInput = {
+  pairId: string
+  bondingCurve: string
+  ammPool?: string | null
+  creator: string
+  status: $Enums.MarketStatus
+  createdAt: Date | string
+  graduatedAt?: Date | string | null
+  blockNumber: bigint | number
+  txHash: string
+  metadataURI?: string | null
+  totalSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  curveSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualQuote0: runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualToken0: runtime.Decimal | runtime.DecimalJsLike | number | string
+  graduationTarget: runtime.Decimal | runtime.DecimalJsLike | number | string
+  realQuoteReserve?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  tokensSold?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceQuote?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  marketCapUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  liquidityUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  volume24hUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  volumeTotalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  tradeCount?: number
+  buyCount?: number
+  sellCount?: number
+  holderCount?: number
+  uniqueTraders?: number
+  lastTradeAt?: Date | string | null
+  launchPriceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  launchQuoteUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  hidden?: boolean
+  flagged?: boolean
+  flagNote?: string | null
+  base: Prisma.TokenCreateNestedOneWithoutPairsInput
+  quote: Prisma.AssetCreateNestedOneWithoutPairsInput
+  trades?: Prisma.TradeCreateNestedManyWithoutPairInput
+  snapshots?: Prisma.PriceSnapshotCreateNestedManyWithoutPairInput
+  holders?: Prisma.HolderCreateNestedManyWithoutPairInput
+  positions?: Prisma.PositionCreateNestedManyWithoutPairInput
+  narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
+  riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+}
+
+export type PairUncheckedCreateWithoutV4GraduationInput = {
+  pairId: string
+  baseToken: string
+  quoteAsset: string
+  bondingCurve: string
+  ammPool?: string | null
+  creator: string
+  status: $Enums.MarketStatus
+  createdAt: Date | string
+  graduatedAt?: Date | string | null
+  blockNumber: bigint | number
+  txHash: string
+  metadataURI?: string | null
+  totalSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  curveSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualQuote0: runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualToken0: runtime.Decimal | runtime.DecimalJsLike | number | string
+  graduationTarget: runtime.Decimal | runtime.DecimalJsLike | number | string
+  realQuoteReserve?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  tokensSold?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceQuote?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  marketCapUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  liquidityUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  volume24hUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  volumeTotalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  tradeCount?: number
+  buyCount?: number
+  sellCount?: number
+  holderCount?: number
+  uniqueTraders?: number
+  lastTradeAt?: Date | string | null
+  launchPriceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  launchQuoteUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  hidden?: boolean
+  flagged?: boolean
+  flagNote?: string | null
+  trades?: Prisma.TradeUncheckedCreateNestedManyWithoutPairInput
+  snapshots?: Prisma.PriceSnapshotUncheckedCreateNestedManyWithoutPairInput
+  holders?: Prisma.HolderUncheckedCreateNestedManyWithoutPairInput
+  positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
+  narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
+  riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+}
+
+export type PairCreateOrConnectWithoutV4GraduationInput = {
+  where: Prisma.PairWhereUniqueInput
+  create: Prisma.XOR<Prisma.PairCreateWithoutV4GraduationInput, Prisma.PairUncheckedCreateWithoutV4GraduationInput>
+}
+
+export type PairUpsertWithoutV4GraduationInput = {
+  update: Prisma.XOR<Prisma.PairUpdateWithoutV4GraduationInput, Prisma.PairUncheckedUpdateWithoutV4GraduationInput>
+  create: Prisma.XOR<Prisma.PairCreateWithoutV4GraduationInput, Prisma.PairUncheckedCreateWithoutV4GraduationInput>
+  where?: Prisma.PairWhereInput
+}
+
+export type PairUpdateToOneWithWhereWithoutV4GraduationInput = {
+  where?: Prisma.PairWhereInput
+  data: Prisma.XOR<Prisma.PairUpdateWithoutV4GraduationInput, Prisma.PairUncheckedUpdateWithoutV4GraduationInput>
+}
+
+export type PairUpdateWithoutV4GraduationInput = {
+  pairId?: Prisma.StringFieldUpdateOperationsInput | string
+  bondingCurve?: Prisma.StringFieldUpdateOperationsInput | string
+  ammPool?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creator?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumMarketStatusFieldUpdateOperationsInput | $Enums.MarketStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  graduatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  metadataURI?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  totalSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  curveSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualQuote0?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualToken0?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  graduationTarget?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  realQuoteReserve?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  tokensSold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  marketCapUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  liquidityUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  volume24hUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  volumeTotalUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  tradeCount?: Prisma.IntFieldUpdateOperationsInput | number
+  buyCount?: Prisma.IntFieldUpdateOperationsInput | number
+  sellCount?: Prisma.IntFieldUpdateOperationsInput | number
+  holderCount?: Prisma.IntFieldUpdateOperationsInput | number
+  uniqueTraders?: Prisma.IntFieldUpdateOperationsInput | number
+  lastTradeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  launchPriceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  launchQuoteUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flagged?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flagNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  base?: Prisma.TokenUpdateOneRequiredWithoutPairsNestedInput
+  quote?: Prisma.AssetUpdateOneRequiredWithoutPairsNestedInput
+  trades?: Prisma.TradeUpdateManyWithoutPairNestedInput
+  snapshots?: Prisma.PriceSnapshotUpdateManyWithoutPairNestedInput
+  holders?: Prisma.HolderUpdateManyWithoutPairNestedInput
+  positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
+  narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
+  riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+}
+
+export type PairUncheckedUpdateWithoutV4GraduationInput = {
+  pairId?: Prisma.StringFieldUpdateOperationsInput | string
+  baseToken?: Prisma.StringFieldUpdateOperationsInput | string
+  quoteAsset?: Prisma.StringFieldUpdateOperationsInput | string
+  bondingCurve?: Prisma.StringFieldUpdateOperationsInput | string
+  ammPool?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creator?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumMarketStatusFieldUpdateOperationsInput | $Enums.MarketStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  graduatedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  metadataURI?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  totalSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  curveSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualQuote0?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  virtualToken0?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  graduationTarget?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  realQuoteReserve?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  tokensSold?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  marketCapUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  liquidityUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  volume24hUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  volumeTotalUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  tradeCount?: Prisma.IntFieldUpdateOperationsInput | number
+  buyCount?: Prisma.IntFieldUpdateOperationsInput | number
+  sellCount?: Prisma.IntFieldUpdateOperationsInput | number
+  holderCount?: Prisma.IntFieldUpdateOperationsInput | number
+  uniqueTraders?: Prisma.IntFieldUpdateOperationsInput | number
+  lastTradeAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  launchPriceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  launchQuoteUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  hidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flagged?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flagNote?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trades?: Prisma.TradeUncheckedUpdateManyWithoutPairNestedInput
+  snapshots?: Prisma.PriceSnapshotUncheckedUpdateManyWithoutPairNestedInput
+  holders?: Prisma.HolderUncheckedUpdateManyWithoutPairNestedInput
+  positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
+  narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
+  riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
 }
 
 export type PairCreateWithoutTradesInput = {
@@ -1707,6 +1928,7 @@ export type PairCreateWithoutTradesInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutTradesInput = {
@@ -1751,6 +1973,7 @@ export type PairUncheckedCreateWithoutTradesInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutTradesInput = {
@@ -1811,6 +2034,7 @@ export type PairUpdateWithoutTradesInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutTradesInput = {
@@ -1855,6 +2079,7 @@ export type PairUncheckedUpdateWithoutTradesInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateWithoutHoldersInput = {
@@ -1899,6 +2124,7 @@ export type PairCreateWithoutHoldersInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutHoldersInput = {
@@ -1943,6 +2169,7 @@ export type PairUncheckedCreateWithoutHoldersInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutHoldersInput = {
@@ -2003,6 +2230,7 @@ export type PairUpdateWithoutHoldersInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutHoldersInput = {
@@ -2047,6 +2275,7 @@ export type PairUncheckedUpdateWithoutHoldersInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateWithoutPositionsInput = {
@@ -2091,6 +2320,7 @@ export type PairCreateWithoutPositionsInput = {
   holders?: Prisma.HolderCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutPositionsInput = {
@@ -2135,6 +2365,7 @@ export type PairUncheckedCreateWithoutPositionsInput = {
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutPositionsInput = {
@@ -2195,6 +2426,7 @@ export type PairUpdateWithoutPositionsInput = {
   holders?: Prisma.HolderUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutPositionsInput = {
@@ -2239,6 +2471,7 @@ export type PairUncheckedUpdateWithoutPositionsInput = {
   holders?: Prisma.HolderUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateWithoutSnapshotsInput = {
@@ -2283,6 +2516,7 @@ export type PairCreateWithoutSnapshotsInput = {
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutSnapshotsInput = {
@@ -2327,6 +2561,7 @@ export type PairUncheckedCreateWithoutSnapshotsInput = {
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutSnapshotsInput = {
@@ -2387,6 +2622,7 @@ export type PairUpdateWithoutSnapshotsInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutSnapshotsInput = {
@@ -2431,6 +2667,7 @@ export type PairUncheckedUpdateWithoutSnapshotsInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateWithoutNarrativesInput = {
@@ -2475,6 +2712,7 @@ export type PairCreateWithoutNarrativesInput = {
   holders?: Prisma.HolderCreateNestedManyWithoutPairInput
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutNarrativesInput = {
@@ -2519,6 +2757,7 @@ export type PairUncheckedCreateWithoutNarrativesInput = {
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutPairInput
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   riskAlerts?: Prisma.RiskAlertUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutNarrativesInput = {
@@ -2579,6 +2818,7 @@ export type PairUpdateWithoutNarrativesInput = {
   holders?: Prisma.HolderUpdateManyWithoutPairNestedInput
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutNarrativesInput = {
@@ -2623,6 +2863,7 @@ export type PairUncheckedUpdateWithoutNarrativesInput = {
   holders?: Prisma.HolderUncheckedUpdateManyWithoutPairNestedInput
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateWithoutRiskAlertsInput = {
@@ -2667,6 +2908,7 @@ export type PairCreateWithoutRiskAlertsInput = {
   holders?: Prisma.HolderCreateNestedManyWithoutPairInput
   positions?: Prisma.PositionCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationCreateNestedOneWithoutPairInput
 }
 
 export type PairUncheckedCreateWithoutRiskAlertsInput = {
@@ -2711,6 +2953,7 @@ export type PairUncheckedCreateWithoutRiskAlertsInput = {
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutPairInput
   positions?: Prisma.PositionUncheckedCreateNestedManyWithoutPairInput
   narratives?: Prisma.PairNarrativeUncheckedCreateNestedManyWithoutPairInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedCreateNestedOneWithoutPairInput
 }
 
 export type PairCreateOrConnectWithoutRiskAlertsInput = {
@@ -2771,6 +3014,7 @@ export type PairUpdateWithoutRiskAlertsInput = {
   holders?: Prisma.HolderUpdateManyWithoutPairNestedInput
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutRiskAlertsInput = {
@@ -2815,6 +3059,7 @@ export type PairUncheckedUpdateWithoutRiskAlertsInput = {
   holders?: Prisma.HolderUncheckedUpdateManyWithoutPairNestedInput
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairCreateManyQuoteInput = {
@@ -2897,6 +3142,7 @@ export type PairUpdateWithoutQuoteInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutQuoteInput = {
@@ -2941,6 +3187,7 @@ export type PairUncheckedUpdateWithoutQuoteInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateManyWithoutQuoteInput = {
@@ -3061,6 +3308,7 @@ export type PairUpdateWithoutBaseInput = {
   positions?: Prisma.PositionUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateWithoutBaseInput = {
@@ -3105,6 +3353,7 @@ export type PairUncheckedUpdateWithoutBaseInput = {
   positions?: Prisma.PositionUncheckedUpdateManyWithoutPairNestedInput
   narratives?: Prisma.PairNarrativeUncheckedUpdateManyWithoutPairNestedInput
   riskAlerts?: Prisma.RiskAlertUncheckedUpdateManyWithoutPairNestedInput
+  v4Graduation?: Prisma.PairV4GraduationUncheckedUpdateOneWithoutPairNestedInput
 }
 
 export type PairUncheckedUpdateManyWithoutBaseInput = {
@@ -3266,6 +3515,7 @@ export type PairSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   positions?: boolean | Prisma.Pair$positionsArgs<ExtArgs>
   narratives?: boolean | Prisma.Pair$narrativesArgs<ExtArgs>
   riskAlerts?: boolean | Prisma.Pair$riskAlertsArgs<ExtArgs>
+  v4Graduation?: boolean | Prisma.Pair$v4GraduationArgs<ExtArgs>
   _count?: boolean | Prisma.PairCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["pair"]>
 
@@ -3400,6 +3650,7 @@ export type PairInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   positions?: boolean | Prisma.Pair$positionsArgs<ExtArgs>
   narratives?: boolean | Prisma.Pair$narrativesArgs<ExtArgs>
   riskAlerts?: boolean | Prisma.Pair$riskAlertsArgs<ExtArgs>
+  v4Graduation?: boolean | Prisma.Pair$v4GraduationArgs<ExtArgs>
   _count?: boolean | Prisma.PairCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type PairIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3422,12 +3673,16 @@ export type $PairPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     positions: Prisma.$PositionPayload<ExtArgs>[]
     narratives: Prisma.$PairNarrativePayload<ExtArgs>[]
     riskAlerts: Prisma.$RiskAlertPayload<ExtArgs>[]
+    v4Graduation: Prisma.$PairV4GraduationPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     pairId: string
     baseToken: string
     quoteAsset: string
     bondingCurve: string
+    /**
+     * V2 Uniswap pair address only. V4 graduation leaves this null (on-chain address(0)). Never store poolId here.
+     */
     ammPool: string | null
     creator: string
     status: $Enums.MarketStatus
@@ -3862,6 +4117,7 @@ export interface Prisma__PairClient<T, Null = never, ExtArgs extends runtime.Typ
   positions<T extends Prisma.Pair$positionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Pair$positionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PositionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   narratives<T extends Prisma.Pair$narrativesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Pair$narrativesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PairNarrativePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   riskAlerts<T extends Prisma.Pair$riskAlertsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Pair$riskAlertsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RiskAlertPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  v4Graduation<T extends Prisma.Pair$v4GraduationArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Pair$v4GraduationArgs<ExtArgs>>): Prisma.Prisma__PairV4GraduationClient<runtime.Types.Result.GetResult<Prisma.$PairV4GraduationPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -4469,6 +4725,25 @@ export type Pair$riskAlertsArgs<ExtArgs extends runtime.Types.Extensions.Interna
   take?: number
   skip?: number
   distinct?: Prisma.RiskAlertScalarFieldEnum | Prisma.RiskAlertScalarFieldEnum[]
+}
+
+/**
+ * Pair.v4Graduation
+ */
+export type Pair$v4GraduationArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PairV4Graduation
+   */
+  select?: Prisma.PairV4GraduationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PairV4Graduation
+   */
+  omit?: Prisma.PairV4GraduationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PairV4GraduationInclude<ExtArgs> | null
+  where?: Prisma.PairV4GraduationWhereInput
 }
 
 /**

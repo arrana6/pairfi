@@ -9,7 +9,7 @@
 import "dotenv/config";
 import type { Address } from "viem";
 import { prisma } from "@/lib/db";
-import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses } from "./client";
+import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses, resolveOptionalV4LiquidityManager } from "./client";
 import { type Context, type IndexedLog, handleLog, loadContext } from "./handlers";
 import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
 import { bootstrapAdmins } from "./bootstrap";
@@ -29,6 +29,7 @@ async function main() {
     treasury: addresses.treasury,
     tokenFactory: addresses.tokenFactory,
     oracleAdapter: addresses.oracleAdapter,
+    v4LiquidityManager: resolveOptionalV4LiquidityManager(),
   });
 
   await resetIndexedDataIfChainChanged(CHAIN_ID);
@@ -95,6 +96,7 @@ async function fetchLogs(ctx: Context, fromBlock: bigint, toBlock: bigint): Prom
     a.feeManager,
     a.emergencyManager,
     a.treasury,
+    ...(a.v4LiquidityManager ? [a.v4LiquidityManager] : []),
   ];
 
   const staticLogs = (await client.getLogs({ address: staticAddresses, fromBlock, toBlock })) as IndexedLog[];
@@ -163,6 +165,7 @@ async function resetIndexedDataIfChainChanged(chainId: number) {
   console.warn(`[indexer] chain changed (${state.chainId} → ${chainId}); clearing indexed protocol data`);
   await prisma.$transaction([
     prisma.pairNarrative.deleteMany(),
+    prisma.pairV4Graduation.deleteMany(),
     prisma.trade.deleteMany(),
     prisma.holder.deleteMany(),
     prisma.position.deleteMany(),

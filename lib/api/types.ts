@@ -1,3 +1,7 @@
+import type { GraduationKind, V4Graduation } from "@/lib/graduation";
+
+export type { GraduationKind, V4Graduation };
+
 export type MarketStatus = "CREATED" | "ACTIVE_CURVE" | "GRADUATING" | "GRADUATED" | "PAUSED" | "DEPRECATED";
 export type AssetStatus = "PENDING" | "ACTIVE" | "PAUSED" | "DEPRECATED";
 export type OracleStatus = "UNKNOWN" | "HEALTHY" | "STALE" | "DEVIATING" | "HALTED";
@@ -38,7 +42,15 @@ export type Market = {
   createdAt: string;
   graduatedAt: string | null;
   bondingCurve: string;
+  /** V2 Uniswap pair address. Null / omitted for V4 (on-chain ammPool stays address(0)). */
   ammPool: string | null;
+  /** Derived: V4 sidecar wins, else a non-zero V2 ammPool, else none. */
+  graduationKind: GraduationKind;
+  /** PairRegistry V4 sidecar. Null for legacy V2 / live catalog pools. V4 swap history is not included. */
+  v4: V4Graduation | null;
+  /** uint256 decimal strings from BondingCurve graduation dust. Null unless a V4 sidecar recorded them. */
+  graduationDustBase: string | null;
+  graduationDustQuote: string | null;
   curve: {
     totalSupply: string;
     curveSupply: string;
@@ -100,6 +112,7 @@ export type Trade = {
   timestamp: string;
   wallet: string;
   side: "BUY" | "SELL";
+  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 PoolManager swaps are not indexed yet. */
   venue: "CURVE" | "AMM";
   amountIn: string;
   amountOut: string;
