@@ -24,6 +24,7 @@ export function PairHero({ market: m }: { market: Market }) {
               {m.base.symbol} / {m.quote.symbol}
             </h1>
             <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="lg" />
+            {m.isPrimary ? <Pill tone="blue">Primary</Pill> : <Pill tone="neutral">Secondary</Pill>}
             <MarketStatusBadge market={m} />
             {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}
             {m.flagged && <Pill tone="amber">Under review</Pill>}
@@ -33,7 +34,10 @@ export function PairHero({ market: m }: { market: Market }) {
             <Link href={`/assets/${m.quote.address}`} className="text-foreground hover:underline">
               {m.quote.name}
             </Link>{" "}
-            ({assetTypeLabel(m.quote.type)})
+            ({assetTypeLabel(m.quote.type)}) ·{" "}
+            <Link href={`/tokens/${m.base.address}`} className="text-foreground hover:underline">
+              All {m.base.symbol} markets
+            </Link>
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span>

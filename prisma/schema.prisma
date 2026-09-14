@@ -208,6 +208,9 @@ model Pair {
   launchPriceUsd  Decimal? @db.Decimal(60, 30)
   launchQuoteUsd  Decimal? @db.Decimal(60, 30)
 
+  /// First market created for this base token. Additional (base, quote) rows are secondary.
+  isPrimary Boolean @default(true)
+
   // protocol-level discovery controls (NOT on-chain enforcement)
   hidden    Boolean @default(false)
   flagged   Boolean @default(false)
@@ -222,12 +225,15 @@ model Pair {
   narratives    PairNarrative[]
   riskAlerts    RiskAlert[]
   v4Graduation  PairV4Graduation?
+  protocolFees  ProtocolFeeEvent[]
 
+  @@unique([baseToken, quoteAsset])
   @@index([quoteAsset])
   @@index([status])
   @@index([creator])
   @@index([volume24hUsd])
   @@index([createdAt])
+  @@index([isPrimary])
 }
 
 /// PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
@@ -379,14 +385,15 @@ model OracleSnapshot {
 // ---------------------------------------------------------------------------
 
 model ProtocolState {
-  id                  Int      @id @default(1)
-  creatorFeeBps       Int
-  protocolFeeBps      Int
-  launchFee           Decimal  @db.Decimal(78, 0)
-  launchesPaused      Boolean  @default(false)
-  tradingPaused       Boolean  @default(false)
-  assetRegistryPaused Boolean  @default(false)
-  updatedAt           DateTime @updatedAt
+  id                              Int      @id @default(1)
+  creatorFeeBps                   Int
+  protocolFeeBps                  Int
+  launchFee                       Decimal  @db.Decimal(78, 0)
+  secondaryPairActivationFeeUsd   Decimal  @default(0) @db.Decimal(78, 0)
+  launchesPaused                  Boolean  @default(false)
+  tradingPaused                   Boolean  @default(false)
+  assetRegistryPaused             Boolean  @default(false)
+  updatedAt                       DateTime @updatedAt
 }
 
 model FeeChange {
@@ -415,6 +422,27 @@ model TreasuryTransaction {
   timestamp   DateTime
 
   @@unique([txHash, logIndex])
+  @@index([timestamp(sort: Desc)])
+}
+
+/// Attributable protocol fee movements (curve sweeps + secondary activation). Additive; not a substitute for live treasury balances.
+model ProtocolFeeEvent {
+  id          String   @id @default(uuid())
+  pairId      String
+  asset       String
+  source      String   // CURVE_TRADING | PAIR_ACTIVATION
+  amount      Decimal  @db.Decimal(78, 0)
+  txHash      String
+  logIndex    Int
+  blockNumber BigInt
+  timestamp   DateTime
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@unique([txHash, logIndex])
+  @@index([pairId])
+  @@index([asset])
+  @@index([source])
   @@index([timestamp(sort: Desc)])
 }
 

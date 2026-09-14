@@ -18,7 +18,13 @@ for (const { name, file } of artifacts) {
   write(name, file);
 }
 
-writeFileSync(join(DEST, "index.ts"), index.join("\n") + "\n");
+const extra = [
+  `export { UniversalRouterAbi } from "./UniversalRouter";`,
+  `export { V4QuoterAbi } from "./V4Quoter";`,
+  `export { Permit2Abi } from "./Permit2";`,
+  `export { PoolManagerAbi } from "./PoolManager";`,
+];
+writeFileSync(join(DEST, "index.ts"), [...index, ...extra].join("\n") + "\n");
 console.log(`synced ${index.length} ABIs to lib/abis`);
 
 function write(name: string, file: string) {

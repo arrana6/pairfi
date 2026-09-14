@@ -127,7 +127,34 @@ export type SearchResult = {
     volume24hUsd: string | null;
   }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
+  tokens?: { address: string; symbol: string; name: string; creator: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
 };
 export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });
+
+export const useToken = (address: string | undefined) =>
+  useApi<{
+    token: { address: string; name: string; symbol: string; totalSupply: string; creator: string; createdAt: string; txHash: string; logoUrl: string | null; description: string | null };
+    markets: Market[];
+    stats: { markets: number; volume24hUsd: number; liquidityUsd: number };
+  }>(["token", address], address ? `/api/tokens/${address}` : null, { refetchInterval: 15_000 });
+
+export const useTokens = () =>
+  useApi<{
+    tokens: { address: string; name: string; symbol: string; creator: string; createdAt: string; logoUrl: string | null; marketCount: number; markets: { pairId: string; quote: string; isPrimary: boolean }[] }[];
+  }>(["tokens"], "/api/tokens", { refetchInterval: 20_000 });
+
+export const useCreator = (wallet: string | undefined) =>
+  useApi<{
+    wallet: string;
+    tokens: {
+      address: string;
+      name: string;
+      symbol: string;
+      createdAt: string;
+      logoUrl: string | null;
+      markets: { pairId: string; quote: string; quoteAddress: string; quoteDecimals: number; status: string; isPrimary: boolean; bondingCurve: string }[];
+    }[];
+    markets: Market[];
+  }>(["creator", wallet], wallet ? `/api/creator/${wallet}` : null, { refetchInterval: 15_000 });

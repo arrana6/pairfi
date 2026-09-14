@@ -114,6 +114,7 @@ export async function summarize(p: PairWithRelations) {
     health: health.score,
     trendingScore,
     narratives: p.narratives.map((n) => n.narrativeSlug),
+    isPrimary: p.isPrimary,
   };
 }
 

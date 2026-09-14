@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/hooks/use-api";
 import { MarketTable } from "@/components/market-table";
-import { DiscoveryNav, NarrativeNav } from "@/components/discovery-nav";
+import { DiscoveryNav } from "@/components/discovery-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { assetTypeLabel } from "@/components/status-badge";
-import { REGISTRY_CATEGORIES, THEME_NARRATIVES } from "@/lib/product/catalog";
+import { DISCOVERY_CATEGORIES } from "@/lib/product/catalog";
 import { formatCount, formatUsd } from "@/lib/format";
 import type { Market } from "@/lib/api/types";
 
@@ -35,44 +35,27 @@ export default function CategoriesPage() {
         <p className="kicker">Discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
         <p className="text-sm text-muted-foreground">
-          Registry categories are quote-asset types from the Asset Registry. Memes, AI, Politics and Sports are narrative
-          themes — frontend metadata, not Solidity enums.
+          Browse PairFi by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
         </p>
       </div>
 
-      <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Registry types</p>
-        <DiscoveryNav items={REGISTRY_CATEGORIES} />
-      </div>
-      <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Narrative themes</p>
-        <NarrativeNav />
-      </div>
+      <DiscoveryNav items={DISCOVERY_CATEGORIES} />
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {REGISTRY_CATEGORIES.map((cat) => {
+        {DISCOVERY_CATEGORIES.map((cat) => {
           const live = cat.registryType ? byType.get(cat.registryType) : undefined;
           return (
             <Link key={cat.id} href={cat.href} className="rounded-md border bg-card p-4 hover:border-primary/40">
-              <p className="kicker">Registry</p>
-              <h2 className="mt-1 text-lg font-semibold">{cat.label}</h2>
+              <h2 className="text-lg font-semibold">{cat.label}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{cat.blurb}</p>
-              <p className="mt-3 text-xs text-muted-foreground">
-                {isLoading ? "…" : `${formatCount(live?.marketCount ?? 0)} markets · ${formatCount(live?.assetCount ?? 0)} quotes`}
-              </p>
+              {live && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {isLoading ? "…" : `${formatCount(live.marketCount)} markets · ${formatCount(live.assetCount)} quotes`}
+                </p>
+              )}
             </Link>
           );
         })}
-      </section>
-
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {THEME_NARRATIVES.map((theme) => (
-          <Link key={theme.id} href={theme.href} className="rounded-md border bg-card p-4 hover:border-primary/40">
-            <p className="kicker">Theme</p>
-            <h2 className="mt-1 text-lg font-semibold">{theme.label}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{theme.blurb}</p>
-          </Link>
-        ))}
       </section>
 
       {isLoading ? (

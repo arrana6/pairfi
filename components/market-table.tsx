@@ -52,7 +52,8 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
                   <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={28} />
                   <div className="leading-tight">
                     <p className="font-medium">
-                      {m.base.symbol} <span className="text-muted-foreground">/</span> {m.quote.symbol}
+                      {m.base.symbol} <span className="text-muted-foreground">/</span> {m.quote.symbol}{" "}
+                      {m.isPrimary ? <span className="text-[10px] font-normal uppercase tracking-wider text-sky-300">Primary</span> : <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">Secondary</span>}
                     </p>
                     <p className="text-[11px] text-muted-foreground">{m.base.name}</p>
                   </div>

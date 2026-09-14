@@ -17,16 +17,18 @@ import { activeChain, isTestnet } from "@/lib/chain/config";
 
 const PRIMARY = [
   { href: "/markets", label: "Markets" },
+  { href: "/tokens", label: "Assets" },
   { href: "/pairs", label: "Pairs" },
-  { href: "/narratives", label: "Narratives" },
   { href: "/launch", label: "Launch" },
 ];
 
 const MORE = [
   { href: "/categories", label: "Categories" },
+  { href: "/narratives", label: "Narratives" },
   { href: "/analytics", label: "Analytics" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/creator", label: "Creator" },
   { href: "/docs", label: "Docs" },
 ];
 
@@ -45,7 +47,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
       {isTestnet && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
-          {activeChain.name} · testnet environment · quote assets marked TEST-* are mock tokens with mock oracles, not real assets.
+          PAIRFI TESTNET BETA · {activeChain.name} · Test assets only
         </div>
       )}
       {liveData && (

@@ -176,7 +176,7 @@ abstract contract Robinhood4663ForkBase is Test {
         emergencyManager = new EmergencyManager(address(access));
         assetRegistry = new AssetRegistry(address(access), address(emergencyManager));
         pairRegistry = new PairRegistry(address(access));
-        feeManager = new FeeManager(address(access), 50, 50, 0);
+        feeManager = new FeeManager(address(access), 50, 50, 0, 0);
         treasury = new TreasuryManager(address(access));
         oracle = new OracleAdapter(address(access), address(assetRegistry), 1 days);
         tokenFactory = new TokenFactory(address(access));

@@ -26,7 +26,12 @@ export function PairCard({ market: m, showRelative = true, className }: { market
         <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={36} />
         <div className="min-w-0 flex-1">
           <p className="kicker">Pair</p>
-          <PairTicker base={m.base.symbol} quote={m.quote.symbol} size="md" />
+          <div className="flex flex-wrap items-center gap-2">
+            <PairTicker base={m.base.symbol} quote={m.quote.symbol} size="md" />
+            <span className={cn("text-[10px] font-medium uppercase tracking-wider", m.isPrimary ? "text-sky-300" : "text-muted-foreground")}>
+              {m.isPrimary ? "Primary" : "Secondary"}
+            </span>
+          </div>
           <p className="truncate text-xs text-muted-foreground">{m.base.name}</p>
         </div>
         <div className="text-right">

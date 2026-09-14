@@ -21,6 +21,7 @@ type Treasury = {
   totalUsd: number;
   unswept: { pairId: string; curve: string; symbol: string; amount: string; valueUsd: number }[];
   unsweptUsd: number;
+  feeEvents?: { id: string; pairId: string; market: string; asset: string; source: string; amount: string; txHash: string; timestamp: string }[];
   transactions: { id: string; kind: string; token: string; counterparty: string; amount: string; reason: string | null; by: string | null; txHash: string; timestamp: string }[];
   proposals: { id: string; title: string; status: string; createdAt: string; createdBy: string; txHash: string | null; decoded: Record<string, unknown> | null }[];
 };
@@ -71,6 +72,24 @@ export default function AdminTreasury() {
             ))}
             {data && data.balances.length === 0 && <EmptyRow colSpan={3}>Treasury address not configured.</EmptyRow>}
           </AdminTable>
+          {data && data.feeEvents && data.feeEvents.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-medium">Indexed protocol fee sources (not a substitute for live balances)</p>
+              <AdminTable columns={["When", "Source", "Market", "Amount", "Tx"]} minWidth={640}>
+                {data.feeEvents.map((e) => (
+                  <tr key={e.id}>
+                    <td className="text-muted-foreground">{timeAgo(e.timestamp)}</td>
+                    <td className="mono">{e.source}</td>
+                    <td>{e.market}</td>
+                    <td className="tabular">{e.amount}</td>
+                    <td>
+                      <ExplorerLink value={e.txHash} kind="tx" />
+                    </td>
+                  </tr>
+                ))}
+              </AdminTable>
+            </div>
+          )}
           {data && data.unswept.length > 0 && (
             <div className="mt-4">
               <p className="mb-2 text-xs font-medium">Protocol fees accrued in curves (anyone can sweep to treasury)</p>

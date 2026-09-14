@@ -79,6 +79,8 @@ export type Market = {
   health: number;
   trendingScore: number;
   narratives: string[];
+  /** True for the first PairFi market created for this base token. */
+  isPrimary: boolean;
   /** indexer = PairFi Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
   dataSource?: "indexer" | "live";
   dex?: string | null;
@@ -157,6 +159,7 @@ export type ProtocolState = {
   creatorFeeBps: number;
   protocolFeeBps: number;
   launchFee: string;
+  secondaryPairActivationFeeUsd?: string;
   launchesPaused: boolean;
   tradingPaused: boolean;
   assetRegistryPaused: boolean;

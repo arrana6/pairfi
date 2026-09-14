@@ -10,6 +10,7 @@ import {
   Percent,
   Droplets,
   Landmark,
+  Shield,
   ShieldAlert,
   Radar,
   FileCode2,
@@ -32,22 +33,39 @@ import { shortAddress } from "@/lib/format";
 import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/markets", label: "Markets", icon: LineChart },
-  { href: "/admin/assets", label: "Assets", icon: Coins },
-  { href: "/admin/fees", label: "Fees", icon: Percent },
-  { href: "/admin/liquidity", label: "Liquidity", icon: Droplets },
-  { href: "/admin/treasury", label: "Treasury", icon: Landmark },
-  { href: "/admin/risk", label: "Risk", icon: ShieldAlert },
-  { href: "/admin/oracles", label: "Oracles", icon: Radar },
-  { href: "/admin/contracts", label: "Contracts", icon: FileCode2 },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/governance", label: "Governance", icon: Vote },
-  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText },
-  { href: "/admin/emergency", label: "Emergency", icon: Siren, danger: true },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  danger?: boolean;
+  /** On-chain roles that may open this page. Super Admin always sees every item. `"all"` = any signed-in admin. */
+  roles: "all" | "super" | string[];
+};
+
+const NAV: NavItem[] = [
+  { href: "/admin", label: "Overview", icon: LayoutDashboard, roles: "all" },
+  { href: "/admin/markets", label: "Markets", icon: LineChart, roles: ["ASSET_MANAGER_ROLE", "RISK_MANAGER_ROLE", "OPERATIONS_ROLE"] },
+  { href: "/admin/assets", label: "Assets", icon: Coins, roles: ["ASSET_MANAGER_ROLE", "RISK_MANAGER_ROLE"] },
+  { href: "/admin/fees", label: "Fees", icon: Percent, roles: ["FEE_MANAGER_ROLE"] },
+  { href: "/admin/liquidity", label: "Liquidity", icon: Droplets, roles: ["OPERATIONS_ROLE", "ASSET_MANAGER_ROLE"] },
+  { href: "/admin/treasury", label: "Treasury", icon: Landmark, roles: ["TREASURY_MANAGER_ROLE"] },
+  { href: "/admin/risk", label: "Risk", icon: ShieldAlert, roles: ["RISK_MANAGER_ROLE"] },
+  { href: "/admin/oracles", label: "Oracles", icon: Radar, roles: ["RISK_MANAGER_ROLE", "ASSET_MANAGER_ROLE"] },
+  { href: "/admin/contracts", label: "Contracts", icon: FileCode2, roles: "super" },
+  { href: "/admin/users", label: "Users", icon: Users, roles: ["OPERATIONS_ROLE"] },
+  { href: "/admin/roles", label: "Roles", icon: Shield, roles: "all" },
+  { href: "/admin/governance", label: "Governance", icon: Vote, roles: "super" },
+  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: "all" },
+  { href: "/admin/emergency", label: "Emergency", icon: Siren, danger: true, roles: ["EMERGENCY_ROLE"] },
+  { href: "/admin/settings", label: "Settings", icon: Settings, roles: "super" },
 ];
+
+function canSeeNav(item: NavItem, onChain: Record<string, boolean> | undefined) {
+  if (onChain?.DEFAULT_ADMIN_ROLE) return true;
+  if (item.roles === "all") return true;
+  if (item.roles === "super") return false;
+  return item.roles.some((role) => onChain?.[role]);
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { me, loading, signIn, signOut, sessionMismatch } = useAdminSession();
@@ -142,7 +160,7 @@ function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: stri
         </span>
       </div>
       <nav className="flex-1 space-y-0.5 p-2">
-        {NAV.map((n) => {
+        {NAV.filter((n) => canSeeNav(n, me.onChainRoles)).map((n) => {
           const active = n.href === "/admin" ? pathname === "/admin" : pathname.startsWith(n.href);
           return (
             <Link

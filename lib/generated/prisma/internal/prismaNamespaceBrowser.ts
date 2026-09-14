@@ -64,6 +64,7 @@ export const ModelName = {
   ProtocolState: 'ProtocolState',
   FeeChange: 'FeeChange',
   TreasuryTransaction: 'TreasuryTransaction',
+  ProtocolFeeEvent: 'ProtocolFeeEvent',
   IndexerState: 'IndexerState',
   Narrative: 'Narrative',
   PairNarrative: 'PairNarrative',
@@ -181,6 +182,7 @@ export const PairScalarFieldEnum = {
   lastTradeAt: 'lastTradeAt',
   launchPriceUsd: 'launchPriceUsd',
   launchQuoteUsd: 'launchQuoteUsd',
+  isPrimary: 'isPrimary',
   hidden: 'hidden',
   flagged: 'flagged',
   flagNote: 'flagNote'
@@ -304,6 +306,7 @@ export const ProtocolStateScalarFieldEnum = {
   creatorFeeBps: 'creatorFeeBps',
   protocolFeeBps: 'protocolFeeBps',
   launchFee: 'launchFee',
+  secondaryPairActivationFeeUsd: 'secondaryPairActivationFeeUsd',
   launchesPaused: 'launchesPaused',
   tradingPaused: 'tradingPaused',
   assetRegistryPaused: 'assetRegistryPaused',
@@ -341,6 +344,21 @@ export const TreasuryTransactionScalarFieldEnum = {
 } as const
 
 export type TreasuryTransactionScalarFieldEnum = (typeof TreasuryTransactionScalarFieldEnum)[keyof typeof TreasuryTransactionScalarFieldEnum]
+
+
+export const ProtocolFeeEventScalarFieldEnum = {
+  id: 'id',
+  pairId: 'pairId',
+  asset: 'asset',
+  source: 'source',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type ProtocolFeeEventScalarFieldEnum = (typeof ProtocolFeeEventScalarFieldEnum)[keyof typeof ProtocolFeeEventScalarFieldEnum]
 
 
 export const IndexerStateScalarFieldEnum = {

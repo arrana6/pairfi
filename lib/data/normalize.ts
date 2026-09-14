@@ -120,6 +120,7 @@ export function livePoolToMarket(p: LivePool): Market {
     health: health.score,
     trendingScore: trending,
     narratives,
+    isPrimary: true,
     dataSource: "live",
     dex: p.dex,
   };

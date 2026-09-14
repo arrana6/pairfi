@@ -11,6 +11,7 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 
 import {BondingCurve} from "../../src/bonding/BondingCurve.sol";
+import {PairFiFactory} from "../../src/core/PairFiFactory.sol";
 import {IBondingCurve} from "../../src/interfaces/IBondingCurve.sol";
 import {IPairRegistry} from "../../src/interfaces/IPairRegistry.sol";
 import {IGraduationLocker} from "../../src/interfaces/IGraduationLocker.sol";
@@ -302,5 +303,37 @@ contract V4GraduationTest is V4GraduationBase {
     function _registerQuote(MockERC20 q, uint8) internal {
         MockAggregatorV3 feed = new MockAggregatorV3(8, "Q / USD", 1e8);
         _registerAndApprove(address(q), IAssetRegistry.AssetType.CRYPTO, "Q", address(feed));
+    }
+
+    function test_sameToken_twoQuotes_twoIndependentV4PoolIds() public {
+        _reachGraduation(curve);
+        vm.prank(bob);
+        curve.graduate();
+        bytes32 poolA = pairRegistry.getV4Graduation(pairId).poolId;
+        assertTrue(poolA != bytes32(0));
+
+        uint256 seed = 1_000_000 ether;
+        vm.prank(alice);
+        IERC20(token).transfer(creator, seed);
+
+        vm.startPrank(creator);
+        IERC20(token).approve(address(factory), seed);
+        (bytes32 pairB, address curveBAddr) = factory.launchSecondaryPair(
+            PairFiFactory.SecondaryLaunchParams({baseToken: token, quoteAsset: address(usdg), seedAmount: seed})
+        );
+        vm.stopPrank();
+
+        BondingCurve curveB = BondingCurve(curveBAddr);
+        assertEq(curveB.baseToken(), token);
+        assertEq(pairRegistry.getPair(pairB).baseToken, token);
+        assertFalse(pairRegistry.isPrimaryPair(pairB));
+        assertEq(IERC20(token).totalSupply(), TOTAL_SUPPLY);
+
+        _reachGraduation(curveB);
+        vm.prank(bob);
+        curveB.graduate();
+        bytes32 poolB = pairRegistry.getV4Graduation(pairB).poolId;
+        assertTrue(poolB != bytes32(0));
+        assertTrue(poolA != poolB);
     }
 }

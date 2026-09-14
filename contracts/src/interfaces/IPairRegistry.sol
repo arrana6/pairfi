@@ -71,4 +71,8 @@ interface IPairRegistry {
     function isRegisteredCurve(address curve) external view returns (bool);
     function pairCount() external view returns (uint256);
     function pairIdAt(uint256 index) external view returns (bytes32);
+    function primaryPairOf(address baseToken) external view returns (bytes32);
+    function isPrimaryPair(bytes32 pairId) external view returns (bool);
+    function pairCountOf(address baseToken) external view returns (uint256);
+    function pairIdOfTokenAt(address baseToken, uint256 index) external view returns (bytes32);
 }

@@ -662,6 +662,68 @@ export async function serviceAsset(address: string): Promise<AssetDetailResult |
   };
 }
 
+export async function serviceToken(address: string) {
+  const addr = address.toLowerCase();
+  const token = await prisma.token.findUnique({
+    where: { address: addr },
+    include: { metadata: true, pairs: { include: pairInclude } },
+  });
+  if (!token) return { error: "Token not found", status: 404 } as const;
+  const markets = withSource(await Promise.all(token.pairs.map((p) => summarize(p as never))));
+  markets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
+  return {
+    token: {
+      address: token.address,
+      name: token.name,
+      symbol: token.symbol,
+      totalSupply: token.totalSupply.toString(),
+      creator: token.creator,
+      createdAt: token.createdAt.toISOString(),
+      txHash: token.txHash,
+      logoUrl: token.metadata?.logoUrl ?? null,
+      description: token.metadata?.description ?? null,
+    },
+    markets,
+    stats: {
+      markets: markets.length,
+      volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
+      liquidityUsd: markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0),
+    },
+    meta: demoMeta(),
+  };
+}
+
+export async function serviceCreator(wallet: string) {
+  const addr = wallet.toLowerCase();
+  const tokens = await prisma.token.findMany({
+    where: { creator: addr },
+    include: { metadata: true, pairs: { include: { quote: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const markets = await listIndexerMarkets({ creator: addr, sort: "new" });
+  return {
+    wallet: addr,
+    tokens: tokens.map((t) => ({
+      address: t.address,
+      name: t.name,
+      symbol: t.symbol,
+      createdAt: t.createdAt.toISOString(),
+      logoUrl: t.metadata?.logoUrl ?? null,
+        markets: t.pairs.map((p) => ({
+        pairId: p.pairId,
+        quote: p.quote.symbol,
+        quoteAddress: p.quoteAsset,
+        quoteDecimals: p.quote.decimals,
+        status: p.status,
+        isPrimary: p.isPrimary,
+        bondingCurve: p.bondingCurve,
+      })),
+    })),
+    markets: withSource(markets),
+    meta: demoMeta(),
+  };
+}
+
 export async function serviceNarratives(): Promise<NarrativeListResult> {
   if (!isLiveData()) {
     const narratives = await prisma.narrative.findMany({ include: { pairs: true }, orderBy: { name: "asc" } });
@@ -747,6 +809,7 @@ export async function serviceStats(): Promise<StatsResult> {
               creatorFeeBps: state.creatorFeeBps,
               protocolFeeBps: state.protocolFeeBps,
               launchFee: state.launchFee.toString(),
+              secondaryPairActivationFeeUsd: state.secondaryPairActivationFeeUsd.toString(),
               launchesPaused: state.launchesPaused,
               tradingPaused: state.tradingPaused,
               assetRegistryPaused: state.assetRegistryPaused,
@@ -764,12 +827,12 @@ export async function serviceStats(): Promise<StatsResult> {
 }
 
 export async function serviceSearch(q: string): Promise<SearchPayload> {
-  if (!q.trim()) return { markets: [], assets: [], narratives: [], creators: [], meta: meta([]) };
+  if (!q.trim()) return { markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: meta([]) };
   if (!isLiveData()) {
     const lower = q.toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
     const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
-    const [markets, assets, narratives, creators] = await Promise.all([
+    const [markets, assets, tokens, narratives, creators] = await Promise.all([
       prisma.pair.findMany({
         where: {
           hidden: false,
@@ -787,7 +850,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
                   { v4Graduation: { is: { hook: lower } } },
                 ]
               : []),
-            ...(isBytes32 ? [{ v4Graduation: { is: { poolId: lower } } }] : []),
+            ...(isBytes32 ? [{ pairId: lower }, { v4Graduation: { is: { poolId: lower } } }] : []),
           ],
         },
         include: { base: true, quote: true, v4Graduation: true },
@@ -802,6 +865,17 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
             ...(isAddr ? [{ address: lower }] : []),
           ],
         },
+        take: 6,
+      }),
+      prisma.token.findMany({
+        where: {
+          OR: [
+            { symbol: { contains: q, mode: "insensitive" } },
+            { name: { contains: q, mode: "insensitive" } },
+            ...(isAddr ? [{ address: lower }] : []),
+          ],
+        },
+        include: { _count: { select: { pairs: true } } },
         take: 6,
       }),
       prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
@@ -822,6 +896,13 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         volume24hUsd: m.volume24hUsd.toString(),
       })),
       assets: assets.map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
+      tokens: tokens.map((t) => ({
+        address: t.address,
+        symbol: t.symbol,
+        name: t.name,
+        creator: t.creator,
+        marketCount: t._count.pairs,
+      })),
       narratives,
       creators: creators.map((c) => ({ wallet: c.creator, markets: c._count._all })),
       meta: demoMeta(),
@@ -919,6 +1000,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       .slice(0, 6)
       .map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
     narratives: narratives.filter((n) => n.name.toLowerCase().includes(qn) || n.slug.includes(qn)).map((n) => ({ slug: n.slug, name: n.name })),
+    tokens: [],
     creators: [],
     meta: meta(["geckoterminal", ...catalog.sources], catalog.warnings),
   };

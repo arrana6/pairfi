@@ -108,6 +108,11 @@ export type FeeChange = Prisma.FeeChangeModel
  */
 export type TreasuryTransaction = Prisma.TreasuryTransactionModel
 /**
+ * Model ProtocolFeeEvent
+ * Attributable protocol fee movements (curve sweeps + secondary activation). Additive; not a substitute for live treasury balances.
+ */
+export type ProtocolFeeEvent = Prisma.ProtocolFeeEventModel
+/**
  * Model IndexerState
  * 
  */

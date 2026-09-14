@@ -129,7 +129,8 @@ contract Deploy is Script {
         a.emergencyManager = address(new EmergencyManager(a.accessManager));
         a.assetRegistry = address(new AssetRegistry(a.accessManager, a.emergencyManager));
         a.pairRegistry = address(new PairRegistry(a.accessManager));
-        a.feeManager = address(new FeeManager(a.accessManager, 50, 50, 0));
+        // 30 bps creator + 95 bps protocol = 1.25% total. Launch fee 0 (FREE). $1 USD secondary activation fee.
+        a.feeManager = address(new FeeManager(a.accessManager, 30, 95, 0, 1 ether));
         a.treasury = address(new TreasuryManager(a.accessManager));
         a.oracleAdapter = address(new OracleAdapter(a.accessManager, a.assetRegistry, 1 days));
         a.tokenFactory = address(new TokenFactory(a.accessManager));

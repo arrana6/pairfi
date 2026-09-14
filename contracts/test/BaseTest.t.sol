@@ -72,7 +72,7 @@ abstract contract BaseTest is Test {
         emergencyManager = new EmergencyManager(address(access));
         assetRegistry = new AssetRegistry(address(access), address(emergencyManager));
         pairRegistry = new PairRegistry(address(access));
-        feeManager = new FeeManager(address(access), 50, 50, 0);
+        feeManager = new FeeManager(address(access), 50, 50, 0, 0);
         treasury = new TreasuryManager(address(access));
         oracle = new OracleAdapter(address(access), address(assetRegistry), 1 days);
         tokenFactory = new TokenFactory(address(access));
@@ -151,5 +151,12 @@ abstract contract BaseTest is Test {
         IERC20(curve.baseToken()).approve(address(curve), type(uint256).max);
         out = curve.sell(tokensIn, 0, block.timestamp + 1);
         vm.stopPrank();
+    }
+
+    function _graduateCurve(BondingCurve curve) internal {
+        address quote = curve.quoteAsset();
+        uint256 bal = IERC20(quote).balanceOf(alice);
+        _buy(curve, alice, bal);
+        curve.graduate();
     }
 }

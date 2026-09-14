@@ -4,15 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Address, Hex } from "viem";
 import { useAdminQuery, useAdminMutation } from "@/hooks/use-admin";
-import { useNarratives } from "@/hooks/use-api";
+import { useNarratives, useToken } from "@/hooks/use-api";
 import type { Market } from "@/lib/api/types";
 import { PairRegistryAbi } from "@/lib/abis";
 import { addresses } from "@/lib/chain/addresses";
 import { AdminAction } from "@/components/admin/admin-action";
-import { AdminTable, EmptyRow, PageHeader } from "@/components/admin/admin-ui";
+import { AdminTable, EmptyRow, PageHeader, Panel } from "@/components/admin/admin-ui";
 import { MarketStatusBadge, Pill } from "@/components/status-badge";
 import { isV4Graduated } from "@/lib/product/graduation";
 import { ExplorerLink } from "@/components/explorer-link";
+import { AddPairPanel } from "@/components/add-pair-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
@@ -27,6 +28,7 @@ export default function AdminMarkets() {
       <PageHeader title="Markets" description="Pause is a protocol status. It does not trap an in-progress graduation, and a deprecated pair can still complete graduation. Global trading pause blocks a normal graduate(); emergency completion, when used, still sends liquidity to the deterministic V4 destination. Hide and Flag are discovery-only.">
         <Input placeholder="Search AIDOG/NVDA, address…" value={q} onChange={(e) => setQ(e.target.value)} className="h-8 w-64" />
       </PageHeader>
+      <ManageTokenPairs />
       <AdminTable columns={["Pair", "Status", "Price", "Volume 24h", "Liquidity", "Holders", "Health", "Age", "Discovery", "Actions"]} minWidth={1100}>
         {isLoading && <EmptyRow colSpan={10}>Loading…</EmptyRow>}
         {data && data.markets.length === 0 && <EmptyRow colSpan={10}>No markets.</EmptyRow>}
@@ -37,7 +39,7 @@ export default function AdminMarkets() {
                 {m.symbol}
               </Link>
               <div className="text-[10px] text-muted-foreground">
-                <ExplorerLink value={m.bondingCurve} />
+                {m.isPrimary ? "Primary" : "Secondary"} · <ExplorerLink value={m.bondingCurve} />
               </div>
             </td>
             <td>
@@ -206,6 +208,52 @@ function NarrativeEditor({ m, onSave }: { m: Market; onSave: (slugs: string[]) =
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ManageTokenPairs() {
+  const [addr, setAddr] = useState("");
+  const valid = /^0x[0-9a-fA-F]{40}$/.test(addr);
+  const { data, refetch } = useToken(valid ? addr : undefined);
+
+  return (
+    <Panel
+      title="Manage pairs"
+      description="Look up a token contract to see current markets and available quote assets. Additional pairs reuse the same token CA. Only registered, active quotes can be used."
+      className="mb-4"
+    >
+      <div className="max-w-md space-y-1">
+        <Input value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="Token CA 0x…" className="mono" />
+      </div>
+      {valid && !data && <p className="mt-2 text-xs text-muted-foreground">No indexed token at that address.</p>}
+      {data && (
+        <div className="mt-3 space-y-3">
+          <p className="text-sm">
+            <span className="font-semibold">{data.token.symbol}</span>{" "}
+            <span className="text-muted-foreground">{data.token.name}</span> ·{" "}
+            <ExplorerLink value={data.token.address} kind="token" />
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {data.markets.map((m) => (
+              <Link key={m.pairId} href={`/pairs/${m.pairId}`}>
+                <Pill tone={m.isPrimary ? "blue" : "neutral"}>
+                  {data.token.symbol}/{m.quote.symbol}
+                  {m.isPrimary ? " · Primary" : ""}
+                  {` · ${m.status}`}
+                </Pill>
+              </Link>
+            ))}
+          </div>
+          <AddPairPanel
+            tokenAddress={data.token.address}
+            tokenSymbol={data.token.symbol}
+            existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
+            primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
+            onDone={() => refetch()}
+          />
+        </div>
+      )}
+    </Panel>
   );
 }
 

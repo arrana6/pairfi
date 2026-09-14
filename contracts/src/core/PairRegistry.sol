@@ -14,6 +14,8 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
     mapping(bytes32 => Pair) private _pairs;
     mapping(bytes32 => IPairRegistry.V4Graduation) private _v4;
     mapping(address => bytes32) private _curveToPair;
+    mapping(address => bytes32) private _primaryPairOf;
+    mapping(address => bytes32[]) private _pairsByToken;
     bytes32[] private _pairIds;
 
     event FactorySet(address indexed previous, address indexed current);
@@ -23,6 +25,7 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
     error PairAlreadyExists(bytes32 pairId);
     error PairNotFound(bytes32 pairId);
     error InvalidStatusTransition(MarketStatus from, MarketStatus to);
+    error IndexOutOfBounds();
 
     constructor(address accessManager_) ProtocolControlled(accessManager_) {}
 
@@ -59,6 +62,10 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
         });
         _curveToPair[bondingCurve] = pairId;
         _pairIds.push(pairId);
+        if (_pairsByToken[baseToken].length == 0) {
+            _primaryPairOf[baseToken] = pairId;
+        }
+        _pairsByToken[baseToken].push(pairId);
 
         emit PairRegistered(pairId, baseToken, quoteAsset, bondingCurve, creator);
         emit MarketStatusChanged(pairId, MarketStatus.NONE, MarketStatus.ACTIVE_CURVE);
@@ -185,6 +192,25 @@ contract PairRegistry is ProtocolControlled, IPairRegistry {
 
     function pairIdAt(uint256 index) external view returns (bytes32) {
         return _pairIds[index];
+    }
+
+    function primaryPairOf(address baseToken) external view returns (bytes32) {
+        return _primaryPairOf[baseToken];
+    }
+
+    function isPrimaryPair(bytes32 pairId) external view returns (bool) {
+        Pair storage p = _pairs[pairId];
+        if (p.status == MarketStatus.NONE) return false;
+        return _primaryPairOf[p.baseToken] == pairId;
+    }
+
+    function pairCountOf(address baseToken) external view returns (uint256) {
+        return _pairsByToken[baseToken].length;
+    }
+
+    function pairIdOfTokenAt(address baseToken, uint256 index) external view returns (bytes32) {
+        if (index >= _pairsByToken[baseToken].length) revert IndexOutOfBounds();
+        return _pairsByToken[baseToken][index];
     }
 
     // ---------------------------------------------------------------------

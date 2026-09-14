@@ -306,7 +306,8 @@ export function LaunchWizard() {
                 <Row k="Trading fee (curve)" v={tradingFee ? `${formatBps(tradingFee[0])} · ${formatBps(tradingFee[1])} creator / ${formatBps(tradingFee[2])} protocol` : "—"} />
                 <Row k="Creator allocation" v="None pre-minted. Creators earn the creator share of trading fees." />
                 <Row k="Protocol allocation" v="None pre-minted. Protocol earns the protocol share of trading fees." />
-                <Row k="Launch fee" v={`${formatUnits(launchFee, 18)} ETH`} />
+                <Row k="Launch fee" v={launchFee === 0n ? "FREE (gas only)" : `${formatUnits(launchFee, 18)} ETH`} />
+                <Row k="Primary pair fee" v="FREE" />
                 <Row k="Liquidity after graduation" v="Permanently locked at graduation (contract-enforced)" />
               </dl>
             </div>
@@ -337,7 +338,8 @@ export function LaunchWizard() {
               <Row k="Launch" v="Bonding curve" />
               <Row k="Graduation" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent` : "—"} />
               <Row k="Trading fee" v={tradingFee ? formatBps(tradingFee[0]) : "—"} />
-              <Row k="Launch fee" v={`${formatUnits(launchFee, 18)} ETH`} />
+              <Row k="Launch fee" v={launchFee === 0n ? "FREE (gas only)" : `${formatUnits(launchFee, 18)} ETH`} />
+              <Row k="Primary pair" v="FREE" />
               <Row k="Creator" v={address ?? "—"} />
             </dl>
             <p className="text-xs text-muted-foreground">Quote asset prices and market conditions may change. The graduation target in {quote.symbol} units is fixed at launch time from the oracle price.</p>

@@ -58,7 +58,9 @@ export type Context = {
   tokens: Set<Address>;
   pools: Set<Address>;
   curveToPair: Map<Address, string>;
-  tokenToPair: Map<Address, string>;
+  /** All PairFi markets for a launched token. Transfers update token-level holders, not a single pair. */
+  tokenToPairs: Map<Address, Set<string>>;
+  tokenPrimaryPair: Map<Address, string>;
   poolToPair: Map<Address, string>;
   /** PairFi V4 sidecar poolId (bytes32 hex) → pairId. Not a pool contract subscription. */
   v4PoolIds: Map<string, string>;
@@ -73,24 +75,43 @@ export async function loadContext(addresses: Context["addresses"]): Promise<Cont
     tokens: new Set(),
     pools: new Set(),
     curveToPair: new Map(),
-    tokenToPair: new Map(),
+    tokenToPairs: new Map(),
+    tokenPrimaryPair: new Map(),
     poolToPair: new Map(),
     v4PoolIds: new Map(),
     blockTimestamps: new Map(),
     transactions: new Map(),
   };
-  const pairs = await prisma.pair.findMany({ select: { pairId: true, bondingCurve: true, baseToken: true, ammPool: true } });
-  for (const p of pairs) registerPair(ctx, p.pairId, p.bondingCurve as Address, p.baseToken as Address, p.ammPool as Address | null);
+  const pairs = await prisma.pair.findMany({
+    select: { pairId: true, bondingCurve: true, baseToken: true, ammPool: true, isPrimary: true },
+  });
+  for (const p of pairs) registerPair(ctx, p.pairId, p.bondingCurve as Address, p.baseToken as Address, p.ammPool as Address | null, p.isPrimary);
   const sidecars = await prisma.pairV4Graduation.findMany({ select: { pairId: true, poolId: true } });
   for (const row of sidecars) registerV4Pool(ctx, row.pairId, row.poolId);
   return ctx;
 }
 
-export function registerPair(ctx: Context, pairId: string, curve: Address, token: Address, pool: Address | null) {
+export function registerPair(
+  ctx: Context,
+  pairId: string,
+  curve: Address,
+  token: Address,
+  pool: Address | null,
+  isPrimary = false,
+) {
   ctx.curves.add(lower(curve));
   ctx.curveToPair.set(lower(curve), pairId);
-  ctx.tokens.add(lower(token));
-  ctx.tokenToPair.set(lower(token), pairId);
+  const tokenAddr = lower(token);
+  ctx.tokens.add(tokenAddr);
+  let set = ctx.tokenToPairs.get(tokenAddr);
+  if (!set) {
+    set = new Set();
+    ctx.tokenToPairs.set(tokenAddr, set);
+  }
+  set.add(pairId);
+  if (isPrimary || !ctx.tokenPrimaryPair.has(tokenAddr)) {
+    ctx.tokenPrimaryPair.set(tokenAddr, pairId);
+  }
   if (pool && pool !== zeroAddress) {
     ctx.pools.add(lower(pool));
     ctx.poolToPair.set(lower(pool), pairId);
@@ -273,6 +294,7 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
 
     const existing = await prisma.pair.findUnique({ where: { pairId } });
     if (!existing) {
+      const prior = await prisma.pair.count({ where: { baseToken: base } });
       await prisma.pair.create({
         data: {
           pairId,
@@ -285,6 +307,7 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
           blockNumber: log.blockNumber!,
           txHash: log.transactionHash!,
           metadataURI,
+          isPrimary: prior === 0,
           totalSupply: ZERO,
           curveSupply: ZERO,
           virtualQuote0: ZERO,
@@ -299,7 +322,23 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
       const id = metadataURI.replace("pairfi://meta/", "");
       await prisma.tokenMetadata.updateMany({ where: { id, tokenAddress: null }, data: { tokenAddress: base } });
     }
-    registerPair(ctx, pairId, curve, base, null);
+    const created = existing ?? (await prisma.pair.findUnique({ where: { pairId } }));
+    registerPair(ctx, pairId, curve, base, null, created?.isPrimary ?? true);
+    return;
+  }
+
+  if (decoded.eventName === "SecondaryPairActivated") {
+    const pairId = (args.pairId as string).toLowerCase();
+    const fee = args.activationFee as bigint;
+    if (fee > 0n) {
+      await recordProtocolFee(ctx, {
+        pairId,
+        asset: lower(args.feeAsset as string),
+        source: "PAIR_ACTIVATION",
+        amount: fee,
+        log,
+      });
+    }
     return;
   }
 
@@ -362,7 +401,7 @@ async function handlePairRegistry(ctx: Context, log: IndexedLog) {
       for (const pool of decision.unregisterPools) unregisterPool(ctx, pool as Address);
       const pair = await prisma.pair.findUnique({ where: { pairId } });
       if (pair && decision.registerV2Pool) {
-        registerPair(ctx, pairId, pair.bondingCurve as Address, pair.baseToken as Address, decision.registerV2Pool as Address);
+        registerPair(ctx, pairId, pair.bondingCurve as Address, pair.baseToken as Address, decision.registerV2Pool as Address, pair.isPrimary);
       }
       return;
     }
@@ -398,7 +437,29 @@ async function handlePairRegistry(ctx: Context, log: IndexedLog) {
 async function ensureProtocolState() {
   return prisma.protocolState.upsert({
     where: { id: 1 },
-    create: { id: 1, creatorFeeBps: 0, protocolFeeBps: 0, launchFee: ZERO },
+    create: { id: 1, creatorFeeBps: 0, protocolFeeBps: 0, launchFee: ZERO, secondaryPairActivationFeeUsd: ZERO },
+    update: {},
+  });
+}
+
+async function recordProtocolFee(
+  ctx: Context,
+  input: { pairId: string; asset: string; source: string; amount: bigint; log: IndexedLog },
+) {
+  if (input.amount === 0n) return;
+  const ts = await blockTime(ctx, input.log.blockNumber!);
+  await prisma.protocolFeeEvent.upsert({
+    where: { txHash_logIndex: { txHash: input.log.transactionHash!, logIndex: input.log.logIndex! } },
+    create: {
+      pairId: input.pairId,
+      asset: input.asset,
+      source: input.source,
+      amount: D(input.amount.toString()),
+      txHash: input.log.transactionHash!,
+      logIndex: input.log.logIndex!,
+      blockNumber: input.log.blockNumber!,
+      timestamp: ts,
+    },
     update: {},
   });
 }
@@ -419,6 +480,7 @@ async function handleFeeManager(ctx: Context, log: IndexedLog) {
     FEE_TYPES[keccak256(toBytes("CREATOR_FEE_BPS"))] = "CREATOR_FEE_BPS";
     FEE_TYPES[keccak256(toBytes("PROTOCOL_FEE_BPS"))] = "PROTOCOL_FEE_BPS";
     FEE_TYPES[keccak256(toBytes("LAUNCH_FEE"))] = "LAUNCH_FEE";
+    FEE_TYPES[keccak256(toBytes("SECONDARY_PAIR_ACTIVATION_FEE_USD"))] = "SECONDARY_PAIR_ACTIVATION_FEE_USD";
   }
   const feeType = FEE_TYPES[(args.feeType as string).toLowerCase()] ?? (args.feeType as string);
   const current = (args.current as bigint).toString();
@@ -438,6 +500,7 @@ async function handleFeeManager(ctx: Context, log: IndexedLog) {
   if (feeType === "CREATOR_FEE_BPS") data.creatorFeeBps = Number(current);
   if (feeType === "PROTOCOL_FEE_BPS") data.protocolFeeBps = Number(current);
   if (feeType === "LAUNCH_FEE") data.launchFee = D(current);
+  if (feeType === "SECONDARY_PAIR_ACTIVATION_FEE_USD") data.secondaryPairActivationFeeUsd = D(current);
   if (Object.keys(data).length) await prisma.protocolState.update({ where: { id: 1 }, data });
 }
 
@@ -573,6 +636,20 @@ async function handleCurve(ctx: Context, log: IndexedLog, curve: Address) {
     registerV4Pool(ctx, pairId, args.poolId as string);
     await markV4Graduated(pairId, ts);
     unregisterPool(ctx, lockerAddress({ locker: args.locker as string }));
+    return;
+  }
+
+  if (decoded.eventName === "ProtocolFeesSwept") {
+    const pair = await prisma.pair.findUnique({ where: { pairId }, select: { quoteAsset: true } });
+    if (pair) {
+      await recordProtocolFee(ctx, {
+        pairId,
+        asset: pair.quoteAsset,
+        source: "CURVE_TRADING",
+        amount: args.amount as bigint,
+        log,
+      });
+    }
     return;
   }
 
@@ -782,38 +859,44 @@ async function handleTokenTransfer(ctx: Context, log: IndexedLog, token: Address
   } catch {
     return;
   }
-  const pairId = ctx.tokenToPair.get(token);
-  if (!pairId) return;
+  const pairs = ctx.tokenToPairs.get(token);
+  if (!pairs || pairs.size === 0) return;
   const { from, to, value } = decoded.args;
   if (value === 0n) return;
   const delta = D(value.toString());
+  const primaryPairId = ctx.tokenPrimaryPair.get(token) ?? [...pairs][0];
 
   const apply = async (wallet: Address, sign: 1 | -1) => {
     const w = lower(wallet);
     if (w === zeroAddress) return;
     await prisma.holder.upsert({
       where: { tokenAddress_wallet: { tokenAddress: token, wallet: w } },
-      create: { tokenAddress: token, pairId, wallet: w, balance: sign === 1 ? delta : delta.neg() },
+      create: { tokenAddress: token, pairId: primaryPairId, wallet: w, balance: sign === 1 ? delta : delta.neg() },
       update: { balance: sign === 1 ? { increment: delta } : { decrement: delta } },
     });
   };
   await apply(from, -1);
   await apply(to, 1);
 
-  // holder count excludes protocol inventory (curve, V2 pool, V4 locker)
-  const pair = await prisma.pair.findUnique({
-    where: { pairId },
-    select: { bondingCurve: true, ammPool: true, v4Graduation: { select: { locker: true } } },
+  const allPairs = await prisma.pair.findMany({
+    where: { baseToken: token },
+    select: { pairId: true, bondingCurve: true, ammPool: true, v4Graduation: { select: { locker: true } } },
   });
-  const excluded = protocolExcludedWallets({
-    bondingCurve: pair?.bondingCurve,
-    ammPool: pair?.ammPool,
-    locker: pair?.v4Graduation?.locker,
-  });
+  const excluded = [
+    ...new Set(
+      allPairs.flatMap((pair) =>
+        protocolExcludedWallets({
+          bondingCurve: pair.bondingCurve,
+          ammPool: pair.ammPool,
+          locker: pair.v4Graduation?.locker,
+        }),
+      ),
+    ),
+  ];
   const holderCount = await prisma.holder.count({
     where: { tokenAddress: token, balance: { gt: 0 }, wallet: { notIn: excluded } },
   });
-  await prisma.pair.update({ where: { pairId }, data: { holderCount } });
+  await prisma.pair.updateMany({ where: { baseToken: token }, data: { holderCount } });
 }
 
 // ---------------------------------------------------------------------------

@@ -108,8 +108,17 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
               {looksLikePoolId ? " V4 Pool ID search uses the current catalog only." : looksLikeAddress ? " Contract search uses the current catalog only." : ""}
             </p>
           )}
+          {group(rows, "token").length ? (
+            <Section title="Assets">
+              {group(rows, "token").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
+                </Row>
+              ))}
+            </Section>
+          ) : null}
           {group(rows, "pair").length ? (
-            <Section title="Pairs">
+            <Section title="Markets">
               {group(rows, "pair").map((row) => (
                 <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
@@ -150,12 +159,27 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   );
 }
 
-type RowKind = "pair" | "quote" | "narrative" | "creator";
+type RowKind = "token" | "pair" | "quote" | "narrative" | "creator";
 type SearchRow = { key: string; kind: RowKind; go: () => void; children: React.ReactNode };
 
 function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (href: string) => void): SearchRow[] {
   if (!data) return [];
   const rows: SearchRow[] = [];
+  for (const t of data.tokens ?? []) {
+    rows.push({
+      key: `token-${t.address}`,
+      kind: "token",
+      go: () => go(`/tokens/${t.address}`),
+      children: (
+        <>
+          <span className="font-medium">{t.symbol}</span>
+          <span className="text-muted-foreground">{t.name}</span>
+          <span className="mono text-[10px] text-muted-foreground">{shortAddress(t.address, 4)}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} markets</span>
+        </>
+      ),
+    });
+  }
   for (const m of data.markets) {
     const [base, quote] = m.symbol.split(" / ");
     const match = searchMatchLabel(searchMatchKind(q, m));

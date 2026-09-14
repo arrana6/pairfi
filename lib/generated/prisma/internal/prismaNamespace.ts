@@ -410,6 +410,7 @@ export const ModelName = {
   ProtocolState: 'ProtocolState',
   FeeChange: 'FeeChange',
   TreasuryTransaction: 'TreasuryTransaction',
+  ProtocolFeeEvent: 'ProtocolFeeEvent',
   IndexerState: 'IndexerState',
   Narrative: 'Narrative',
   PairNarrative: 'PairNarrative',
@@ -434,7 +435,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1400,6 +1401,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ProtocolFeeEvent: {
+      payload: Prisma.$ProtocolFeeEventPayload<ExtArgs>
+      fields: Prisma.ProtocolFeeEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ProtocolFeeEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ProtocolFeeEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        findFirst: {
+          args: Prisma.ProtocolFeeEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ProtocolFeeEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        findMany: {
+          args: Prisma.ProtocolFeeEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>[]
+        }
+        create: {
+          args: Prisma.ProtocolFeeEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        createMany: {
+          args: Prisma.ProtocolFeeEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ProtocolFeeEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>[]
+        }
+        delete: {
+          args: Prisma.ProtocolFeeEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        update: {
+          args: Prisma.ProtocolFeeEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.ProtocolFeeEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ProtocolFeeEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ProtocolFeeEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.ProtocolFeeEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProtocolFeeEventPayload>
+        }
+        aggregate: {
+          args: Prisma.ProtocolFeeEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateProtocolFeeEvent>
+        }
+        groupBy: {
+          args: Prisma.ProtocolFeeEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProtocolFeeEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ProtocolFeeEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProtocolFeeEventCountAggregateOutputType> | number
+        }
+      }
+    }
     IndexerState: {
       payload: Prisma.$IndexerStatePayload<ExtArgs>
       fields: Prisma.IndexerStateFieldRefs
@@ -2195,6 +2270,7 @@ export const PairScalarFieldEnum = {
   lastTradeAt: 'lastTradeAt',
   launchPriceUsd: 'launchPriceUsd',
   launchQuoteUsd: 'launchQuoteUsd',
+  isPrimary: 'isPrimary',
   hidden: 'hidden',
   flagged: 'flagged',
   flagNote: 'flagNote'
@@ -2318,6 +2394,7 @@ export const ProtocolStateScalarFieldEnum = {
   creatorFeeBps: 'creatorFeeBps',
   protocolFeeBps: 'protocolFeeBps',
   launchFee: 'launchFee',
+  secondaryPairActivationFeeUsd: 'secondaryPairActivationFeeUsd',
   launchesPaused: 'launchesPaused',
   tradingPaused: 'tradingPaused',
   assetRegistryPaused: 'assetRegistryPaused',
@@ -2355,6 +2432,21 @@ export const TreasuryTransactionScalarFieldEnum = {
 } as const
 
 export type TreasuryTransactionScalarFieldEnum = (typeof TreasuryTransactionScalarFieldEnum)[keyof typeof TreasuryTransactionScalarFieldEnum]
+
+
+export const ProtocolFeeEventScalarFieldEnum = {
+  id: 'id',
+  pairId: 'pairId',
+  asset: 'asset',
+  source: 'source',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type ProtocolFeeEventScalarFieldEnum = (typeof ProtocolFeeEventScalarFieldEnum)[keyof typeof ProtocolFeeEventScalarFieldEnum]
 
 
 export const IndexerStateScalarFieldEnum = {
@@ -2940,6 +3032,7 @@ export type GlobalOmitConfig = {
   protocolState?: Prisma.ProtocolStateOmit
   feeChange?: Prisma.FeeChangeOmit
   treasuryTransaction?: Prisma.TreasuryTransactionOmit
+  protocolFeeEvent?: Prisma.ProtocolFeeEventOmit
   indexerState?: Prisma.IndexerStateOmit
   narrative?: Prisma.NarrativeOmit
   pairNarrative?: Prisma.PairNarrativeOmit

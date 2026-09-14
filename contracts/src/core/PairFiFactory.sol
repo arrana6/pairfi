@@ -24,9 +24,9 @@ interface BondingCurveView {
 /// @title PairFiFactory
 /// @notice Launch orchestrator: token creation → quote validation → bonding-curve deployment → pair registration.
 ///
-///         Launch → choose a verified quote asset → create a market. The creator only picks token metadata and a
-///         quote asset; the "Standard Launch" curve configuration is protocol-owned so creators cannot set
-///         misleading parameters.
+///         Primary launch is FREE (launchFee defaults to 0). The first pair is FREE. Additional pairs reuse the
+///         existing token CA, require a creator-provided seed of already-issued tokens (no mint), and may charge
+///         a configurable activation fee in the selected quote asset — 100% to TreasuryManager.
 contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -35,6 +35,12 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         string symbol;
         address quoteAsset;
         string metadataURI;
+    }
+
+    struct SecondaryLaunchParams {
+        address baseToken;
+        address quoteAsset;
+        uint256 seedAmount;
     }
 
     /// @param totalSupply         total token supply minted for every launch (18 decimals)
@@ -59,6 +65,10 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
 
     BondingCurveFactory public curveFactory;
     LaunchConfig public launchConfig;
+    /// @notice Additional pairs require the primary market to be graduated. Super Admin can disable.
+    bool public secondaryRequiresPrimaryGraduation = true;
+    /// @notice Minimum base-token seed for a secondary curve. Prevents empty markets without a dollar size.
+    uint256 public constant MIN_SECONDARY_SEED = 1_000 ether;
 
     event PairCreated(
         bytes32 indexed pairId,
@@ -78,6 +88,18 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     );
     event LaunchConfigUpdated(LaunchConfig config);
     event CurveFactoryUpdated(address indexed previous, address indexed current);
+    event SecondaryRequiresPrimaryGraduationSet(bool required, address indexed by);
+    event SecondaryPairActivated(
+        bytes32 indexed pairId,
+        address indexed baseToken,
+        address indexed quoteAsset,
+        address bondingCurve,
+        address creator,
+        address initiator,
+        uint256 seedAmount,
+        uint256 activationFee,
+        address feeAsset
+    );
 
     error LaunchesPaused();
     error QuoteAssetNotActive(address quoteAsset);
@@ -85,6 +107,13 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     error IncorrectLaunchFee(uint256 expected, uint256 provided);
     error InvalidConfig();
     error LaunchFeeTransferFailed();
+    error NotPairFiToken(address token);
+    error UnauthorizedSecondaryLaunch();
+    error NoPrimaryPair(address token);
+    error PrimaryNotGraduated(bytes32 pairId);
+    error DuplicatePair(address baseToken, address quoteAsset);
+    error SeedTooSmall(uint256 seed, uint256 minSeed);
+    error SeedExceedsSupply(uint256 seed, uint256 supply);
 
     struct Deps {
         address accessManager;
@@ -135,6 +164,11 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         curveFactory = BondingCurveFactory(curveFactory_);
     }
 
+    function setSecondaryRequiresPrimaryGraduation(bool required) external onlyRole(SUPER_ADMIN_ROLE) {
+        secondaryRequiresPrimaryGraduation = required;
+        emit SecondaryRequiresPrimaryGraduationSet(required, msg.sender);
+    }
+
     // ---------------------------------------------------------------------
     // Launch
     // ---------------------------------------------------------------------
@@ -154,7 +188,7 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         if (msg.value != fee) revert IncorrectLaunchFee(fee, msg.value);
 
         token = tokenFactory.createToken(p.name, p.symbol, launchConfig.totalSupply, msg.sender, address(this));
-        curve = _deployCurve(token, p.quoteAsset);
+        curve = _deployCurve(token, p.quoteAsset, msg.sender, launchConfig.totalSupply, launchConfig.graduationTargetUsd);
 
         IERC20(token).safeTransfer(curve, launchConfig.totalSupply);
         pairId = pairRegistry.registerPair(token, p.quoteAsset, curve, msg.sender);
@@ -166,12 +200,80 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         }
 
         emit PairCreated(pairId, token, p.quoteAsset, curve, msg.sender, p.metadataURI);
-        _emitCurveParameters(pairId, curve);
+        _emitCurveParameters(pairId, curve, launchConfig.totalSupply);
     }
 
-    function _deployCurve(address token, address quoteAsset) internal returns (address curve) {
+    /// @notice Open a second PairFi market for an existing token. Does not mint. Creator (or Asset Manager /
+    ///         Super Admin) must seed the new curve with tokens they already hold. Activation fee, if any, is
+    ///         charged in the selected quote asset and sent 100% to TreasuryManager.
+    function launchSecondaryPair(SecondaryLaunchParams calldata p)
+        external
+        nonReentrant
+        returns (bytes32 pairId, address curve)
+    {
+        if (emergencyManager.launchesPaused() || emergencyManager.assetRegistryPaused()) {
+            revert LaunchesPaused();
+        }
+        if (!assetRegistry.isActiveQuote(p.quoteAsset)) revert QuoteAssetNotActive(p.quoteAsset);
+        if (!tokenFactory.isPairFiToken(p.baseToken)) revert NotPairFiToken(p.baseToken);
+
+        address tokenCreator = tokenFactory.creatorOf(p.baseToken);
+        if (!_canLaunchSecondary(tokenCreator)) revert UnauthorizedSecondaryLaunch();
+        _assertSecondaryAllowed(p.baseToken, p.quoteAsset, p.seedAmount);
+
+        uint256 activationFee = quoteSecondaryActivationFee(p.quoteAsset);
+        uint256 graduationUsd =
+            Math.mulDiv(launchConfig.graduationTargetUsd, p.seedAmount, IERC20(p.baseToken).totalSupply());
+
+        IERC20(p.baseToken).safeTransferFrom(msg.sender, address(this), p.seedAmount);
+        if (activationFee > 0) {
+            IERC20(p.quoteAsset).safeTransferFrom(msg.sender, treasury, activationFee);
+        }
+
+        curve = _deployCurve(p.baseToken, p.quoteAsset, tokenCreator, p.seedAmount, graduationUsd);
+        IERC20(p.baseToken).safeTransfer(curve, p.seedAmount);
+        pairId = pairRegistry.registerPair(p.baseToken, p.quoteAsset, curve, tokenCreator);
+        IBondingCurve(curve).initialize(pairId);
+        _emitSecondaryActivated(pairId, p, curve, tokenCreator, activationFee);
+    }
+
+    function _assertSecondaryAllowed(address baseToken, address quoteAsset, uint256 seedAmount) internal view {
+        bytes32 primaryId = pairRegistry.primaryPairOf(baseToken);
+        if (primaryId == bytes32(0)) revert NoPrimaryPair(baseToken);
+        if (secondaryRequiresPrimaryGraduation && !_isGraduated(pairRegistry.getPair(primaryId))) {
+            revert PrimaryNotGraduated(primaryId);
+        }
+        if (pairRegistry.pairIdFor(baseToken, quoteAsset) != bytes32(0)) {
+            revert DuplicatePair(baseToken, quoteAsset);
+        }
+        if (seedAmount < MIN_SECONDARY_SEED) revert SeedTooSmall(seedAmount, MIN_SECONDARY_SEED);
+        uint256 tokenSupply = IERC20(baseToken).totalSupply();
+        if (seedAmount > tokenSupply) revert SeedExceedsSupply(seedAmount, tokenSupply);
+    }
+
+    function _emitSecondaryActivated(
+        bytes32 pairId,
+        SecondaryLaunchParams calldata p,
+        address curve,
+        address tokenCreator,
+        uint256 activationFee
+    ) internal {
+        emit PairCreated(pairId, p.baseToken, p.quoteAsset, curve, tokenCreator, "");
+        emit SecondaryPairActivated(
+            pairId, p.baseToken, p.quoteAsset, curve, tokenCreator, msg.sender, p.seedAmount, activationFee, p.quoteAsset
+        );
+        _emitCurveParameters(pairId, curve, p.seedAmount);
+    }
+
+    function _deployCurve(
+        address token,
+        address quoteAsset,
+        address curveCreator,
+        uint256 supplyForCurve,
+        uint256 graduationUsd
+    ) internal returns (address curve) {
         (uint256 graduationTarget, uint256 virtualQuote0, uint256 virtualToken0, uint256 curveSupply) =
-            previewCurve(quoteAsset);
+            _previewCurve(quoteAsset, supplyForCurve, graduationUsd);
 
         IBondingCurve.CurveInit memory init = IBondingCurve.CurveInit({
             factory: address(this),
@@ -184,8 +286,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
             treasury: treasury,
             baseToken: token,
             quoteAsset: quoteAsset,
-            creator: msg.sender,
-            totalSupply: launchConfig.totalSupply,
+            creator: curveCreator,
+            totalSupply: supplyForCurve,
             curveSupply: curveSupply,
             virtualQuote0: virtualQuote0,
             virtualToken0: virtualToken0,
@@ -194,11 +296,11 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         curve = curveFactory.createCurve(init);
     }
 
-    function _emitCurveParameters(bytes32 pairId, address curve) internal {
+    function _emitCurveParameters(bytes32 pairId, address curve, uint256 supplyForCurve) internal {
         IBondingCurve c = IBondingCurve(curve);
         emit CurveParameters(
             pairId,
-            launchConfig.totalSupply,
+            supplyForCurve,
             c.curveSupply(),
             BondingCurveView(curve).virtualQuote0(),
             BondingCurveView(curve).virtualToken0(),
@@ -217,20 +319,62 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         view
         returns (uint256 graduationTarget, uint256 virtualQuote0, uint256 virtualToken0, uint256 curveSupply)
     {
+        return _previewCurve(quoteAsset, launchConfig.totalSupply, launchConfig.graduationTargetUsd);
+    }
+
+    /// @notice Curve parameters a secondary launch with `supply` tokens would receive against `quoteAsset`.
+    function previewCurveForSupply(address quoteAsset, uint256 supply)
+        public
+        view
+        returns (uint256 graduationTarget, uint256 virtualQuote0, uint256 virtualToken0, uint256 curveSupply)
+    {
+        if (supply == 0) revert InvalidConfig();
+        uint256 graduationUsd = Math.mulDiv(launchConfig.graduationTargetUsd, supply, launchConfig.totalSupply);
+        return _previewCurve(quoteAsset, supply, graduationUsd);
+    }
+
+    /// @notice Quote-asset units of the current secondary activation fee (0 if the USD fee is unset).
+    function quoteSecondaryActivationFee(address quoteAsset) public view returns (uint256) {
+        uint256 usd = feeManager.secondaryPairActivationFeeUsd();
+        if (usd == 0) return 0;
+        if (!oracleAdapter.isHealthy(quoteAsset)) revert QuoteOracleUnavailable(quoteAsset);
+        return oracleAdapter.quoteAmountForUsd(quoteAsset, usd);
+    }
+
+    function _previewCurve(address quoteAsset, uint256 supply, uint256 graduationUsd)
+        internal
+        view
+        returns (uint256 graduationTarget, uint256 virtualQuote0, uint256 virtualToken0, uint256 curveSupply)
+    {
         LaunchConfig memory cfg = launchConfig;
+        if (supply == 0) revert InvalidConfig();
         if (!oracleAdapter.isHealthy(quoteAsset)) revert QuoteOracleUnavailable(quoteAsset);
 
-        graduationTarget = oracleAdapter.quoteAmountForUsd(quoteAsset, cfg.graduationTargetUsd);
+        graduationTarget = oracleAdapter.quoteAmountForUsd(quoteAsset, graduationUsd);
         if (graduationTarget == 0) revert QuoteOracleUnavailable(quoteAsset);
 
         virtualQuote0 = (graduationTarget * cfg.virtualQuoteBps) / 10_000;
         if (virtualQuote0 == 0) virtualQuote0 = 1;
 
         // S = total * (vQ0 + Q) / (2 vQ0 + Q)
-        curveSupply =
-            Math.mulDiv(cfg.totalSupply, virtualQuote0 + graduationTarget, 2 * virtualQuote0 + graduationTarget);
+        curveSupply = Math.mulDiv(supply, virtualQuote0 + graduationTarget, 2 * virtualQuote0 + graduationTarget);
         // vT0 = S * (vQ0 + Q) / Q
         virtualToken0 = Math.mulDiv(curveSupply, virtualQuote0 + graduationTarget, graduationTarget);
+    }
+
+    function _canLaunchSecondary(address tokenCreator) internal view returns (bool) {
+        if (msg.sender == tokenCreator) return true;
+        if (accessManager.hasRole(accessManager.ASSET_MANAGER_ROLE(), msg.sender)) return true;
+        if (accessManager.hasRole(SUPER_ADMIN_ROLE, msg.sender)) return true;
+        return false;
+    }
+
+    function _isGraduated(IPairRegistry.Pair memory p) internal pure returns (bool) {
+        IPairRegistry.MarketStatus status = p.status;
+        if (status == IPairRegistry.MarketStatus.PAUSED || status == IPairRegistry.MarketStatus.DEPRECATED) {
+            status = p.statusBeforePause;
+        }
+        return status == IPairRegistry.MarketStatus.GRADUATED;
     }
 
     function _setLaunchConfig(LaunchConfig memory config) internal {

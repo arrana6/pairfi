@@ -51,6 +51,7 @@ export type SearchPayload = {
     volume24hUsd: string | null;
   }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
+  tokens?: { address: string; symbol: string; name: string; creator: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
   meta: DataMeta;

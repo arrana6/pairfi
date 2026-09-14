@@ -1,0 +1,102 @@
+/**
+ * Offline checks for PairFi public-ready testnet (46630) product posture.
+ * Does not send transactions or read private keys.
+ */
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+
+function read(rel: string): string {
+  return readFileSync(join(ROOT, rel), "utf8");
+}
+
+function testHostedNetworkIs46630() {
+  const env = read(".env.example");
+  assert.match(env, /NEXT_PUBLIC_CHAIN_ID=46630/);
+  assert.match(env, /Robinhood Chain Testnet/);
+  assert.match(env, /PAIRFI_PREVIEW_LOCK_TRADING=false/);
+  assert.match(env, /PAIRFI_ENABLE_V4_TRADING=false/);
+  assert.doesNotMatch(env.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n"), /NEXT_PUBLIC_CHAIN_ID=31337/);
+}
+
+function testNoPrivatePreviewOnTestnetBanner() {
+  const header = read("components/site-header.tsx");
+  assert.match(header, /PAIRFI TESTNET BETA/);
+  assert.match(header, /Test assets only/);
+  const bannerBlock = header.slice(header.indexOf("isTestnet"), header.indexOf("liveData"));
+  assert.doesNotMatch(bannerBlock, /PRIVATE PREVIEW/);
+}
+
+function testLaunchAndPrimaryAreFree() {
+  const factory = read("contracts/src/core/PairFiFactory.sol");
+  assert.match(factory, /Primary launch is FREE/);
+  const deploy = read("contracts/script/Deploy.s.sol");
+  assert.match(deploy, /new FeeManager\(a\.accessManager, 30, 95, 0, 1 ether\)/);
+  const fees = read("contracts/src/fees/FeeManager.sol");
+  assert.match(fees, /MAX_TRADING_FEE_BPS = 300/);
+  assert.match(fees, /MAX_LAUNCH_FEE = 0\.5 ether/);
+  assert.match(fees, /MAX_SECONDARY_PAIR_ACTIVATION_FEE_USD = 10_000 ether/);
+}
+
+function testTreasuryIsContract() {
+  const treasury = read("contracts/src/fees/TreasuryManager.sol");
+  assert.match(treasury, /onlyRole\(accessManager\.TREASURY_MANAGER_ROLE\(\)\)/);
+  assert.match(treasury, /destinationAllowlistEnabled/);
+  assert.doesNotMatch(treasury, /private key/i);
+}
+
+function testAdminRolesUnbounded() {
+  const access = read("contracts/src/security/ProtocolAccessManager.sol");
+  assert.match(access, /AccessControlEnumerable/);
+  const rolesUi = read("app/admin/roles/page.tsx");
+  assert.match(rolesUi, /grantRole/);
+  assert.match(rolesUi, /revokeRole/);
+  assert.match(rolesUi, /not fixed/i);
+}
+
+function testPublicCategoriesHaveNoInternalSuffixes() {
+  const page = read("app/(public)/categories/page.tsx");
+  assert.doesNotMatch(page, />Registry</);
+  assert.doesNotMatch(page, />Theme</);
+  assert.match(page, /DISCOVERY_CATEGORIES/);
+  const catalog = read("lib/product/catalog.ts");
+  for (const label of ["Crypto", "Stablecoins", "Stock Tokens", "Commodities", "ETFs", "RWAs", "AI", "Memes", "Politics", "Sports", "Other"]) {
+    assert.match(catalog, new RegExp(`label: "${label}"`));
+  }
+}
+
+function testV4ExecutionOffByDefault() {
+  const mode = read("lib/data/mode.ts");
+  assert.match(mode, /v4TradingEnabled/);
+  assert.match(mode, /PAIRFI_ENABLE_V4_TRADING/);
+}
+
+function testRedeployGuardPresent() {
+  const deploy = read("contracts/script/Deploy.s.sol");
+  assert.match(deploy, /PAIRFI_I_INTEND_TO_REDEPLOY_46630/);
+  assert.match(deploy, /assertMainnetDeployBlocked/);
+}
+
+function testArtifactIs46630() {
+  const file = join(ROOT, "contracts/deployments/46630.json");
+  assert.equal(existsSync(file), true);
+  const art = JSON.parse(readFileSync(file, "utf8")) as { chainId: number };
+  assert.equal(art.chainId, 46630);
+}
+
+function main() {
+  testHostedNetworkIs46630();
+  testNoPrivatePreviewOnTestnetBanner();
+  testLaunchAndPrimaryAreFree();
+  testTreasuryIsContract();
+  testAdminRolesUnbounded();
+  testPublicCategoriesHaveNoInternalSuffixes();
+  testV4ExecutionOffByDefault();
+  testRedeployGuardPresent();
+  testArtifactIs46630();
+  console.log("validate:testnet-public-ready ok");
+}
+
+main();

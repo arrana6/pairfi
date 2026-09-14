@@ -15,14 +15,34 @@ contract TreasuryManager is ProtocolControlled, ReentrancyGuard {
 
     event TreasuryDeposit(address indexed token, address indexed from, uint256 amount);
     event TreasuryWithdrawal(address indexed token, address indexed to, uint256 amount, string reason, address by);
+    event DestinationAllowlistEnabled(bool enabled, address indexed by);
+    event WithdrawalDestinationSet(address indexed dest, bool approved, address indexed by);
 
     error NativeTransferFailed();
     error ZeroAmount();
+    error DestinationNotApproved(address to);
+
+    /// @notice When true, TREASURY_MANAGER_ROLE may only withdraw to approved destinations.
+    ///         Disabled by default so a first deploy is not bricked; Super Admin should enable it
+    ///         after seeding at least one destination (typically the treasury multisig).
+    bool public destinationAllowlistEnabled;
+    mapping(address => bool) public approvedWithdrawalDestination;
 
     constructor(address accessManager_) ProtocolControlled(accessManager_) {}
 
     receive() external payable {
         emit TreasuryDeposit(address(0), msg.sender, msg.value);
+    }
+
+    function setDestinationAllowlistEnabled(bool enabled) external onlyRole(SUPER_ADMIN_ROLE) {
+        destinationAllowlistEnabled = enabled;
+        emit DestinationAllowlistEnabled(enabled, msg.sender);
+    }
+
+    function setApprovedWithdrawalDestination(address dest, bool approved) external onlyRole(SUPER_ADMIN_ROLE) {
+        if (dest == address(0)) revert ZeroAddress();
+        approvedWithdrawalDestination[dest] = approved;
+        emit WithdrawalDestinationSet(dest, approved, msg.sender);
     }
 
     function withdrawERC20(address token, address to, uint256 amount, string calldata reason)
@@ -32,6 +52,7 @@ contract TreasuryManager is ProtocolControlled, ReentrancyGuard {
     {
         if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
+        _assertDestination(to);
         IERC20(token).safeTransfer(to, amount);
         emit TreasuryWithdrawal(token, to, amount, reason, msg.sender);
     }
@@ -43,8 +64,15 @@ contract TreasuryManager is ProtocolControlled, ReentrancyGuard {
     {
         if (to == address(0)) revert ZeroAddress();
         if (amount == 0) revert ZeroAmount();
+        _assertDestination(to);
         (bool ok,) = to.call{value: amount}("");
         if (!ok) revert NativeTransferFailed();
         emit TreasuryWithdrawal(address(0), to, amount, reason, msg.sender);
+    }
+
+    function _assertDestination(address to) internal view {
+        if (destinationAllowlistEnabled && !approvedWithdrawalDestination[to]) {
+            revert DestinationNotApproved(to);
+        }
     }
 }
