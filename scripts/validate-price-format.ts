@@ -1,5 +1,6 @@
 /**
  * Shared PairFi price formatter — no scientific notation in ordinary UI.
+ * Covers USD and quote-asset display used by pair detail, charts, and markets.
  */
 import assert from "node:assert/strict";
 import { containsScientific, formatDecimalString, formatQuotePrice, formatUsd, formatUsdPrice } from "@/lib/format";
