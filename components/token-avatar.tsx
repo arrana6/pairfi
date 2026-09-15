@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { sanitizeLogoUrl } from "@/lib/token-links";
 
 const PALETTE = [
   "from-violet-500/60 to-indigo-500/40",
@@ -16,11 +17,12 @@ function hashColor(s: string) {
 }
 
 export function TokenAvatar({ symbol, logoUrl, size = 32, className }: { symbol: string; logoUrl?: string | null; size?: number; className?: string }) {
-  if (logoUrl) {
+  const safeLogo = sanitizeLogoUrl(logoUrl);
+  if (safeLogo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={logoUrl}
+        src={safeLogo}
         alt={symbol}
         width={size}
         height={size}

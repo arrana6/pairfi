@@ -67,6 +67,7 @@ export function livePoolToMarket(p: LivePool): Market {
       x: p.base.twitter,
       telegram: p.base.telegram,
       discord: p.base.discord,
+      github: null,
     },
     quote: {
       address: p.quote.address,

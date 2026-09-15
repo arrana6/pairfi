@@ -136,6 +136,7 @@ async function upsertPreviewMarket(tx: Prisma.TransactionClient, market: Preview
       x: null,
       telegram: null,
       discord: null,
+      github: null,
     },
     update: {
       tokenAddress: market.token,
@@ -148,6 +149,7 @@ async function upsertPreviewMarket(tx: Prisma.TransactionClient, market: Preview
       x: null,
       telegram: null,
       discord: null,
+      github: null,
     },
   });
 

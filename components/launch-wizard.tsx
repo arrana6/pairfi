@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBps, formatQuotePrice, formatTokenAmount, formatUsd } from "@/lib/format";
+import { optionalLinkError, TOKEN_LINK_KINDS, type TokenLinkKind } from "@/lib/token-links";
 import { cn } from "@/lib/utils";
 
 type LaunchResult = {
@@ -41,9 +42,37 @@ type LaunchResult = {
 const STEPS = ["Token", "Quote asset", "Configuration", "Preview"];
 const MAX_LOGO_BYTES = 200 * 1024;
 
-type TokenForm = { name: string; symbol: string; logoUrl: string; description: string; website: string; x: string; telegram: string; discord: string };
+type TokenForm = {
+  name: string;
+  symbol: string;
+  logoUrl: string;
+  description: string;
+  website: string;
+  x: string;
+  telegram: string;
+  discord: string;
+  github: string;
+};
 
-const emptyForm: TokenForm = { name: "", symbol: "", logoUrl: "", description: "", website: "", x: "", telegram: "", discord: "" };
+const emptyForm: TokenForm = {
+  name: "",
+  symbol: "",
+  logoUrl: "",
+  description: "",
+  website: "",
+  x: "",
+  telegram: "",
+  discord: "",
+  github: "",
+};
+
+const SOCIAL_FIELDS: { key: TokenLinkKind; label: string; placeholder: string }[] = [
+  { key: "website", label: "Website", placeholder: "https://example.com" },
+  { key: "x", label: "X / Twitter", placeholder: "https://x.com/handle" },
+  { key: "telegram", label: "Telegram", placeholder: "https://t.me/handle" },
+  { key: "discord", label: "Discord", placeholder: "https://discord.gg/invite" },
+  { key: "github", label: "GitHub", placeholder: "https://github.com/org" },
+];
 
 export function LaunchWizard() {
   const router = useRouter();
@@ -252,15 +281,22 @@ export function LaunchWizard() {
                 )}
               </div>
             </FieldBlock>
-            <FieldBlock label="Description" error={errors.description}>
+            <FieldBlock label="Description" hint="optional" error={errors.description}>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What is this token about?" rows={3} maxLength={600} />
             </FieldBlock>
-            <div className="grid gap-4 md:grid-cols-2">
-              {(["website", "x", "telegram", "discord"] as const).map((k) => (
-                <FieldBlock key={k} label={k === "x" ? "X" : k[0].toUpperCase() + k.slice(1)} error={errors[k]}>
-                  <Input value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} placeholder="https://" />
-                </FieldBlock>
-              ))}
+            <div>
+              <p className="mb-2 text-xs text-muted-foreground">Project links are optional. Leave blank if you do not have a site or socials.</p>
+              <div className="grid gap-4 md:grid-cols-2">
+                {SOCIAL_FIELDS.map((field) => (
+                  <FieldBlock key={field.key} label={field.label} hint="optional" error={errors[field.key]}>
+                    <Input
+                      value={form[field.key]}
+                      onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
+                      placeholder={field.placeholder}
+                    />
+                  </FieldBlock>
+                ))}
+              </div>
             </div>
           </section>
         )}
@@ -434,8 +470,9 @@ function validate(f: TokenForm): Partial<Record<keyof TokenForm, string>> {
   else if (/[<>{}]/.test(f.name)) e.name = "Invalid characters";
   if (!/^[A-Z0-9]{2,12}$/.test(f.symbol)) e.symbol = "2–12 uppercase letters or digits";
   if (f.description.length > 600) e.description = "Max 600 characters";
-  for (const k of ["website", "x", "telegram", "discord"] as const) {
-    if (f[k] && !/^https?:\/\/[^\s]+$/.test(f[k])) e[k] = "Must be a valid https:// URL";
+  for (const k of TOKEN_LINK_KINDS) {
+    const err = optionalLinkError(k, f[k]);
+    if (err) e[k] = err;
   }
   return e;
 }

@@ -4,28 +4,30 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import type { Address } from "viem";
-import { Globe, MessageCircle, Send, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useMarket, useTrades, useHolders, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
 import { StatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
-import { IDENTITY_LABELS, afterGraduationFeeCopy, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
-import { PairHero, PairPriceHero } from "@/components/pair-hero";
-import { PairGraduationCard, PairMarketStrip } from "@/components/pair-top-stats";
+import { IDENTITY_LABELS, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
+import { PairHero } from "@/components/pair-hero";
+import { PairGraduationCard, PairMarketOverview } from "@/components/pair-top-stats";
 import { YourPosition } from "@/components/your-position";
 import { ClientTime } from "@/components/client-time";
 import { PriceChart } from "@/components/price-chart";
 import { RelativePerformanceBlock } from "@/components/relative-performance";
 import { TradingPanel } from "@/components/trading-panel";
 import { TransactionStatus } from "@/components/transaction-status";
+import { TokenProjectCard } from "@/components/token-profile";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { formatBps, formatCount, formatPercent, formatTokenAmount, formatUsd, shortAddress, timeAgo, toBigInt, trendClass } from "@/lib/format";
+import { formatCount, formatPercent, formatTokenAmount, formatUsd, timeAgo, toBigInt, trendClass } from "@/lib/format";
 import { relativeFromMarket } from "@/lib/product/relative";
+import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
@@ -50,10 +52,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   return (
     <div className="space-y-4 pb-20 lg:pb-0">
       <PairHero market={m} />
-      <PairPriceHero market={m} />
-      <PairMarketStrip market={m} />
-      {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && <PairGraduationCard market={m} />}
-      <RelativePerformanceBlock tokenSymbol={m.base.symbol} quoteSymbol={m.quote.symbol} legs={relativeFromMarket(m)} />
+      <PairMarketOverview market={m} />
 
       {m.status === "GRADUATED" && m.dataSource !== "live" && (
         <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">
@@ -75,39 +74,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-4">
-          <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
-
-          <Tabs defaultValue="overview">
-            <TabsList className="w-full justify-start overflow-x-auto">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="trades">Trades</TabsTrigger>
-              <TabsTrigger value="holders">Holders</TabsTrigger>
-              <TabsTrigger value="liquidity">Liquidity</TabsTrigger>
-              <TabsTrigger value="analytics">Analytics</TabsTrigger>
-              <TabsTrigger value="about">About</TabsTrigger>
-            </TabsList>
-            <TabsContent value="overview" className="space-y-4 pt-3">
-              <OverviewPanel m={m} />
-              <QuoteAssetHealth m={m} />
-            </TabsContent>
-            <TabsContent value="trades" className="pt-3">
-              <TradesTable pairId={m.pairId} quoteSymbol={m.quote.symbol} baseSymbol={m.base.symbol} quoteDecimals={m.quote.decimals} />
-            </TabsContent>
-            <TabsContent value="holders" className="pt-3">
-              <HoldersTable pairId={m.pairId} symbol={m.base.symbol} />
-            </TabsContent>
-            <TabsContent value="liquidity" className="pt-3">
-              <LiquidityPanel m={m} />
-            </TabsContent>
-            <TabsContent value="analytics" className="space-y-4 pt-3">
-              <AnalyticsPanel data={data} />
-            </TabsContent>
-            <TabsContent value="about" className="pt-3">
-              <AboutPanel m={m} />
-            </TabsContent>
-          </Tabs>
-        </div>
+        <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
         <div className="hidden min-w-0 lg:block">
           <div className="sticky top-20 space-y-3">
             <YourPosition market={m} />
@@ -116,6 +83,38 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           </div>
         </div>
       </div>
+
+      {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && <PairGraduationCard market={m} />}
+
+      <Tabs defaultValue="overview">
+        <TabsList className="w-full justify-start overflow-x-auto">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="trades">Trades</TabsTrigger>
+          <TabsTrigger value="holders">Holders</TabsTrigger>
+          <TabsTrigger value="liquidity">Liquidity</TabsTrigger>
+          <TabsTrigger value="analytics">Analytics</TabsTrigger>
+          <TabsTrigger value="about">About</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="space-y-4 pt-3">
+          <OverviewPanel m={m} />
+          <QuoteAssetHealth m={m} />
+        </TabsContent>
+        <TabsContent value="trades" className="pt-3">
+          <TradesTable pairId={m.pairId} quoteSymbol={m.quote.symbol} baseSymbol={m.base.symbol} quoteDecimals={m.quote.decimals} />
+        </TabsContent>
+        <TabsContent value="holders" className="pt-3">
+          <HoldersTable pairId={m.pairId} symbol={m.base.symbol} />
+        </TabsContent>
+        <TabsContent value="liquidity" className="pt-3">
+          <LiquidityPanel m={m} />
+        </TabsContent>
+        <TabsContent value="analytics" className="space-y-4 pt-3">
+          <AnalyticsPanel data={data} />
+        </TabsContent>
+        <TabsContent value="about" className="pt-3">
+          <AboutPanel m={m} />
+        </TabsContent>
+      </Tabs>
 
       <div className="fixed inset-x-0 bottom-14 z-30 border-t bg-background/95 p-3 backdrop-blur lg:hidden">
         <Sheet open={tradeOpen} onOpenChange={setTradeOpen}>
@@ -160,7 +159,7 @@ function OverviewPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["dat
           <Row k="Venue" v={venue === "curve" ? "Bonding curve" : venue === "v4" ? "Uniswap V4" : venue === "v2" ? "Uniswap V2" : "—"} />
           <Row k="Created" v={<ClientTime date={m.createdAt} />} />
           <Row k="Last trade" v={m.lastTradeAt ? timeAgo(m.lastTradeAt) : "No trades yet"} />
-          <Row k="Graduation" v={m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "On curve" : m.status === "GRADUATED" ? "Complete" : m.status} />
+          <Row k="Primary market" v={m.isPrimary ? "Yes" : "No"} />
         </dl>
       </div>
       <div className="rounded-md border bg-card p-4 text-sm">
@@ -170,7 +169,7 @@ function OverviewPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["dat
           {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} />} />}
           <Row k="Creator" v={<ExplorerLink value={m.creator} />} />
         </dl>
-        <p className="mt-3 text-[11px] text-muted-foreground">Verify the token contract before trading. Market stats live in the strip above.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">Verify the token contract before trading. Market stats live in the overview above.</p>
       </div>
     </div>
   );
@@ -322,7 +321,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
           </dl>
         ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <dl className="mt-3 space-y-1.5 text-xs">
-            <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2 · 0.30% LP fee")} />
+            <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2")} />
             <Row k={IDENTITY_LABELS.v2Pool} v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
             {m.dataSource === "live" ? (
               <Row k="Liquidity lock" v="Not a PairFi-graduated pool — lock status is not claimed" />
@@ -385,7 +384,9 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 function AnalyticsPanel({ data }: { data: NonNullable<ReturnType<typeof useMarket>["data"]> }) {
   const m = data.market;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="space-y-3">
+      <RelativePerformanceBlock tokenSymbol={m.base.symbol} quoteSymbol={m.quote.symbol} legs={relativeFromMarket(m)} />
+      <div className="grid gap-3 md:grid-cols-2">
       <div className="rounded-md border bg-card p-4">
         <div className="flex items-baseline justify-between">
           <h3 className="text-sm font-semibold">Market health</h3>
@@ -448,60 +449,61 @@ function AnalyticsPanel({ data }: { data: NonNullable<ReturnType<typeof useMarke
           </dl>
         </div>
       </div>
+      </div>
     </div>
   );
 }
 
 function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
-  const { data: config } = useConfig();
-  const feeCopy = afterGraduationFeeCopy(m);
+  const venue = tradingVenue(m);
+  const lifecycle =
+    m.status === "ACTIVE_CURVE"
+      ? "Bonding curve"
+      : m.status === "GRADUATING"
+        ? "Graduating"
+        : m.status === "GRADUATED"
+          ? "Graduated"
+          : m.status === "PAUSED"
+            ? "Paused"
+            : m.status;
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      <div className="rounded-md border bg-card p-4 text-sm">
-        <h3 className="font-semibold">{m.base.name}</h3>
-        <p className="mt-2 whitespace-pre-line text-muted-foreground">{m.base.description ?? "The creator did not provide a description."}</p>
-        <div className="mt-3 flex flex-wrap gap-2 text-xs">
-          {m.base.website && <SocialLink href={m.base.website} icon={<Globe className="size-3" />} label="Website" />}
-          {m.base.x && <SocialLink href={m.base.x} icon={<span className="font-bold">X</span>} label="X" />}
-          {m.base.telegram && <SocialLink href={m.base.telegram} icon={<Send className="size-3" />} label="Telegram" />}
-          {m.base.discord && <SocialLink href={m.base.discord} icon={<MessageCircle className="size-3" />} label="Discord" />}
+    <div className="grid gap-3 lg:grid-cols-2">
+      <TokenProjectCard token={m.base} />
+      <div className="space-y-3">
+        <div className="rounded-md border bg-card p-4 text-xs">
+          <p className="kicker">Token</p>
+          <dl className="mt-2 space-y-1.5">
+            <Row k="Token Contract" v={<ExplorerLink value={m.base.address} kind="token" full />} />
+            <Row k="Creator" v={<ExplorerLink value={m.creator} full />} />
+            <Row k="Created" v={<ClientTime date={m.createdAt} />} />
+            <Row k="Network" v={activeChain.name} />
+          </dl>
         </div>
-        <p className="mt-4 text-[11px] text-amber-300/90">Similar symbols may already exist. Verify the contract address before trading.</p>
-      </div>
-      <div className="rounded-md border bg-card p-4 text-xs">
-        <h3 className="text-sm font-semibold">Contracts</h3>
-        <dl className="mt-2 space-y-1.5">
-          <Row k={IDENTITY_LABELS.token} v={<ExplorerLink value={m.base.address} kind="token" full />} />
-          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} full />} />}
-          {isV2Graduated(m) && m.ammPool && <Row k={IDENTITY_LABELS.v2Pool} v={<ExplorerLink value={m.ammPool} full />} />}
-          {isV4Graduated(m) && (
-            <>
-              <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4?.poolId ?? ""} kind="bytes32" full />} />
-              <Row k={IDENTITY_LABELS.locker} v={<ExplorerLink value={m.v4?.locker ?? ""} full />} />
-              <Row k={IDENTITY_LABELS.hook} v={<ExplorerLink value={m.v4?.hook ?? ""} full />} />
-            </>
-          )}
-          <Row k={`${m.quote.symbol} quote asset`} v={<ExplorerLink value={m.quote.address} kind="token" full />} />
-          <Row k="Creator" v={<ExplorerLink value={m.creator} full />} />
-          <Row k="Pair id" v={<span className="mono">{shortAddress(m.pairId, 8)}</span>} />
-        </dl>
-        <h3 className="mt-4 text-sm font-semibold">Fees</h3>
-        <dl className="mt-2 space-y-1.5">
-          <Row k="Curve trading fee" v={formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))} />
-          <Row k="Creator share" v={formatBps(config?.protocol?.creatorFeeBps ?? 0)} />
-          <Row k="Protocol share" v={formatBps(config?.protocol?.protocolFeeBps ?? 0)} />
-          <Row k={feeCopy.label} v={feeCopy.value} />
-        </dl>
+        <div className="rounded-md border bg-card p-4 text-xs">
+          <p className="kicker">Market</p>
+          <dl className="mt-2 space-y-1.5">
+            <Row k="Pair" v={`${m.base.symbol}/${m.quote.symbol}`} />
+            <Row k="Status" v={m.isPrimary ? "Primary" : "Secondary"} />
+            <Row k="Lifecycle" v={lifecycle} />
+            <Row k="Venue" v={venue === "curve" ? "Bonding curve" : venue === "v4" ? "Uniswap V4" : venue === "v2" ? "Uniswap V2" : "—"} />
+            <Row k="Quote asset" v={<ExplorerLink value={m.quote.address} kind="token" />} />
+            <Row k="Pair ID" v={<ExplorerLink value={m.pairId} kind="bytes32" full />} />
+            {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && (
+              <Row k="Bonding Curve Address" v={<ExplorerLink value={m.bondingCurve} full />} />
+            )}
+            {isV2Graduated(m) && m.ammPool && <Row k={IDENTITY_LABELS.v2Pool} v={<ExplorerLink value={m.ammPool} full />} />}
+            {isV4Graduated(m) && (
+              <>
+                <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4?.poolId ?? ""} kind="bytes32" full />} />
+                <Row k={IDENTITY_LABELS.locker} v={<ExplorerLink value={m.v4?.locker ?? ""} full />} />
+                <Row k={IDENTITY_LABELS.hook} v={<ExplorerLink value={m.v4?.hook ?? ""} full />} />
+              </>
+            )}
+          </dl>
+          <p className="mt-3 text-[11px] text-amber-300/90">Similar symbols may already exist. Verify the contract address before trading.</p>
+        </div>
       </div>
     </div>
-  );
-}
-
-function SocialLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded border px-2 py-1 hover:bg-muted">
-      {icon} {label}
-    </a>
   );
 }
 
@@ -555,13 +557,9 @@ function PairSkeleton() {
           <Skeleton className="h-4 w-72" />
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-2 xl:grid-cols-8">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-14" />
-        ))}
-      </div>
+      <Skeleton className="h-24" />
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <Skeleton className="h-[360px]" />
+        <Skeleton className="h-[460px]" />
         <Skeleton className="h-[460px]" />
       </div>
     </div>

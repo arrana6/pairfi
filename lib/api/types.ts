@@ -22,6 +22,7 @@ export type Market = {
     x: string | null;
     telegram: string | null;
     discord: string | null;
+    github: string | null;
   };
   quote: {
     address: string;

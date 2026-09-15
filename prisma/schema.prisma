@@ -161,6 +161,7 @@ model TokenMetadata {
   x            String?
   telegram     String?
   discord      String?
+  github       String?
   createdAt    DateTime @default(now())
 
   token Token? @relation(fields: [tokenAddress], references: [address])

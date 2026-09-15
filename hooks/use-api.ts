@@ -143,7 +143,22 @@ export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.le
 
 export const useToken = (address: string | undefined) =>
   useApi<{
-    token: { address: string; name: string; symbol: string; totalSupply: string; creator: string; createdAt: string; txHash: string; logoUrl: string | null; description: string | null };
+    token: {
+      address: string;
+      name: string;
+      symbol: string;
+      totalSupply: string;
+      creator: string;
+      createdAt: string;
+      txHash: string;
+      logoUrl: string | null;
+      description: string | null;
+      website: string | null;
+      x: string | null;
+      telegram: string | null;
+      discord: string | null;
+      github: string | null;
+    };
     markets: Market[];
     stats: { markets: number; volume24hUsd: number; liquidityUsd: number };
   }>(["token", address], address ? `/api/tokens/${address}` : null, { refetchInterval: 15_000 });

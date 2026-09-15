@@ -9,7 +9,7 @@ import type { Market } from "@/lib/api/types";
 import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi, Permit2Abi, UniversalRouterAbi } from "@/lib/abis";
 import { addresses, isProtocolConfigured } from "@/lib/chain/addresses";
 import { ROBINHOOD_CHAIN_ID, activeChain, isTestnet } from "@/lib/chain/config";
-import { formatBps, formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
+import { formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
 import { useTokenBalance, useAllowance, usePermit2Allowance } from "@/hooks/use-token";
 import { useTransaction } from "@/hooks/use-transaction";
 import { useConfig } from "@/hooks/use-api";
@@ -520,7 +520,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
                 ? "Uniswap V4 pool fee paid to liquidity providers. PairFi does not add a post-graduation trading fee."
                 : onAmm
                   ? "Legacy Uniswap V2 pool fee (0.30%) paid to liquidity providers."
-                  : `Bonding curve fee ${formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))}: ${formatBps(config?.protocol?.creatorFeeBps ?? 0)} creator · ${formatBps(config?.protocol?.protocolFeeBps ?? 0)} protocol.`
+                  : "Estimated fee deducted from this trade."
             }
           >
             <span className="tabular">

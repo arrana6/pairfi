@@ -11,6 +11,8 @@ import { Pill } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { AddPairPanel } from "@/components/add-pair-panel";
+import { TokenSocialLinks } from "@/components/token-socials";
+import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
@@ -29,7 +31,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start gap-4">
-        <TokenAvatar symbol={t.symbol} logoUrl={t.logoUrl} size={56} />
+        <TokenAvatar symbol={t.symbol} logoUrl={sanitizeLogoUrl(t.logoUrl)} size={56} />
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{t.symbol}</h1>
@@ -45,6 +47,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
             </span>
             <span>Launched {timeAgo(t.createdAt)}</span>
           </div>
+          <TokenSocialLinks fields={t} className="mt-2" />
         </div>
         <Button asChild variant="outline" size="sm">
           <Link href="/creator">Creator dashboard</Link>
@@ -57,7 +60,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
         <Stat label="Liquidity" value={formatUsd(data.stats.liquidityUsd)} />
       </div>
 
-      {t.description && <p className="max-w-3xl text-sm text-muted-foreground">{t.description}</p>}
+      <p className="max-w-3xl whitespace-pre-line text-sm text-muted-foreground">{descriptionText(t.description)}</p>
 
       <section>
         <h2 className="mb-2 text-lg font-semibold">Markets</h2>

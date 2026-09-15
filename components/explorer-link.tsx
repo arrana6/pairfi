@@ -46,7 +46,7 @@ export function ExplorerLink({
   return (
     <span className={cn("inline-flex items-center gap-1 mono text-xs", className)}>
       {url ? (
-        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-foreground/80 hover:text-primary" title="View on Explorer">
+        <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-foreground/80 hover:text-primary" title="View on Explorer">
           {text}
           <ExternalLink className="size-3 opacity-60" />
         </a>

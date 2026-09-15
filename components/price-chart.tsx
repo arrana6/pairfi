@@ -89,7 +89,7 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
           ))}
         </div>
       </div>
-      <div className="h-[320px] p-2">
+      <div className="h-[430px] p-2 lg:h-[460px]">
         {isLoading ? (
           <Skeleton className="h-full w-full" />
         ) : points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0)) ? (

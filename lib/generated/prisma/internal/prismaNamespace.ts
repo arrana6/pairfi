@@ -2230,6 +2230,7 @@ export const TokenMetadataScalarFieldEnum = {
   x: 'x',
   telegram: 'telegram',
   discord: 'discord',
+  github: 'github',
   createdAt: 'createdAt'
 } as const
 

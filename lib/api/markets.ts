@@ -61,6 +61,7 @@ export async function summarize(p: PairWithRelations) {
       x: p.base.metadata?.x ?? null,
       telegram: p.base.metadata?.telegram ?? null,
       discord: p.base.metadata?.discord ?? null,
+      github: p.base.metadata?.github ?? null,
     },
     quote: {
       address: p.quote.address,

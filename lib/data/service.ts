@@ -683,6 +683,11 @@ export async function serviceToken(address: string) {
       txHash: token.txHash,
       logoUrl: token.metadata?.logoUrl ?? null,
       description: token.metadata?.description ?? null,
+      website: token.metadata?.website ?? null,
+      x: token.metadata?.x ?? null,
+      telegram: token.metadata?.telegram ?? null,
+      discord: token.metadata?.discord ?? null,
+      github: token.metadata?.github ?? null,
     },
     markets,
     stats: {
