@@ -67,8 +67,21 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     LaunchConfig public launchConfig;
     /// @notice Additional pairs require the primary market to be graduated. Super Admin can disable.
     bool public secondaryRequiresPrimaryGraduation = true;
-    /// @notice Minimum base-token seed for a secondary curve. Prevents empty markets without a dollar size.
-    uint256 public constant MIN_SECONDARY_SEED = 1_000 ether;
+
+    uint16 public constant BPS_DENOMINATOR = 10_000;
+    /// @notice Secondary seed must be at least this many bps of live `totalSupply()`. Cannot be disabled.
+    uint16 public constant MIN_SECONDARY_MIN_SEED_BPS = 1;
+    /// @notice Super Admin cannot require more than 50% of supply as a secondary seed.
+    uint16 public constant MAX_SECONDARY_MIN_SEED_BPS = 5_000;
+    /// @notice Protocol floor: secondary graduation USD cannot be configured below $1,000.
+    uint256 public constant MIN_SECONDARY_MIN_GRADUATION_USD = 1_000 ether;
+    /// @notice Super Admin cannot set a secondary graduation floor above $1,000,000.
+    uint256 public constant MAX_SECONDARY_MIN_GRADUATION_USD = 1_000_000 ether;
+
+    /// @notice Testnet default: 5.00% of live totalSupply(). Super Admin may change within caps.
+    uint16 public secondaryMinSeedBps = 500;
+    /// @notice Testnet default: $5,000 USD (1e18). Super Admin may change within caps.
+    uint256 public secondaryMinGraduationUsd = 5_000 ether;
 
     event PairCreated(
         bytes32 indexed pairId,
@@ -89,6 +102,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     event LaunchConfigUpdated(LaunchConfig config);
     event CurveFactoryUpdated(address indexed previous, address indexed current);
     event SecondaryRequiresPrimaryGraduationSet(bool required, address indexed by);
+    event SecondaryMinSeedBpsSet(uint16 previous, uint16 current, address indexed by);
+    event SecondaryMinGraduationUsdSet(uint256 previous, uint256 current, address indexed by);
     event SecondaryPairActivated(
         bytes32 indexed pairId,
         address indexed baseToken,
@@ -114,6 +129,8 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     error DuplicatePair(address baseToken, address quoteAsset);
     error SeedTooSmall(uint256 seed, uint256 minSeed);
     error SeedExceedsSupply(uint256 seed, uint256 supply);
+    error GraduationTargetTooSmall(uint256 usd, uint256 minUsd);
+    error SecondaryBootstrapInvalid(uint256 requested, uint256 bound);
 
     struct Deps {
         address accessManager;
@@ -147,7 +164,12 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         liquidityManager = d.liquidityManager;
         v4LiquidityManager = d.v4LiquidityManager;
         treasury = d.treasury;
-        _setLaunchConfig(config);
+        // Initial launch config is not checked against the secondary USD floor so local-fork /
+        // test-only primary targets (e.g. $100) can still deploy. Super Admin cannot later set
+        // launchConfig.graduationTargetUsd below secondaryMinGraduationUsd, or the reverse.
+        _validateLaunchConfig(config);
+        launchConfig = config;
+        emit LaunchConfigUpdated(config);
     }
 
     // ---------------------------------------------------------------------
@@ -167,6 +189,22 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     function setSecondaryRequiresPrimaryGraduation(bool required) external onlyRole(SUPER_ADMIN_ROLE) {
         secondaryRequiresPrimaryGraduation = required;
         emit SecondaryRequiresPrimaryGraduationSet(required, msg.sender);
+    }
+
+    function setSecondaryMinSeedBps(uint16 bps) external onlyRole(SUPER_ADMIN_ROLE) {
+        if (bps < MIN_SECONDARY_MIN_SEED_BPS || bps > MAX_SECONDARY_MIN_SEED_BPS) {
+            revert SecondaryBootstrapInvalid(
+                bps, bps < MIN_SECONDARY_MIN_SEED_BPS ? MIN_SECONDARY_MIN_SEED_BPS : MAX_SECONDARY_MIN_SEED_BPS
+            );
+        }
+        emit SecondaryMinSeedBpsSet(secondaryMinSeedBps, bps, msg.sender);
+        secondaryMinSeedBps = bps;
+    }
+
+    function setSecondaryMinGraduationUsd(uint256 usd) external onlyRole(SUPER_ADMIN_ROLE) {
+        _validateSecondaryMinGraduationUsd(usd, launchConfig.graduationTargetUsd);
+        emit SecondaryMinGraduationUsdSet(secondaryMinGraduationUsd, usd, msg.sender);
+        secondaryMinGraduationUsd = usd;
     }
 
     // ---------------------------------------------------------------------
@@ -219,11 +257,12 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
 
         address tokenCreator = tokenFactory.creatorOf(p.baseToken);
         if (!_canLaunchSecondary(tokenCreator)) revert UnauthorizedSecondaryLaunch();
-        _assertSecondaryAllowed(p.baseToken, p.quoteAsset, p.seedAmount);
+
+        uint256 supply = IERC20(p.baseToken).totalSupply();
+        _assertSecondaryAllowed(p.baseToken, p.quoteAsset, p.seedAmount, supply);
 
         uint256 activationFee = quoteSecondaryActivationFee(p.quoteAsset);
-        uint256 graduationUsd =
-            Math.mulDiv(launchConfig.graduationTargetUsd, p.seedAmount, IERC20(p.baseToken).totalSupply());
+        uint256 graduationUsd = _secondaryGraduationUsd(supply, p.seedAmount);
 
         IERC20(p.baseToken).safeTransferFrom(msg.sender, address(this), p.seedAmount);
         if (activationFee > 0) {
@@ -237,7 +276,10 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         _emitSecondaryActivated(pairId, p, curve, tokenCreator, activationFee);
     }
 
-    function _assertSecondaryAllowed(address baseToken, address quoteAsset, uint256 seedAmount) internal view {
+    function _assertSecondaryAllowed(address baseToken, address quoteAsset, uint256 seedAmount, uint256 supply)
+        internal
+        view
+    {
         bytes32 primaryId = pairRegistry.primaryPairOf(baseToken);
         if (primaryId == bytes32(0)) revert NoPrimaryPair(baseToken);
         if (secondaryRequiresPrimaryGraduation && !_isGraduated(pairRegistry.getPair(primaryId))) {
@@ -246,9 +288,15 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         if (pairRegistry.pairIdFor(baseToken, quoteAsset) != bytes32(0)) {
             revert DuplicatePair(baseToken, quoteAsset);
         }
-        if (seedAmount < MIN_SECONDARY_SEED) revert SeedTooSmall(seedAmount, MIN_SECONDARY_SEED);
-        uint256 tokenSupply = IERC20(baseToken).totalSupply();
-        if (seedAmount > tokenSupply) revert SeedExceedsSupply(seedAmount, tokenSupply);
+        _assertSecondarySeed(supply, seedAmount);
+    }
+
+    function _assertSecondarySeed(uint256 supply, uint256 seedAmount) internal view {
+        uint256 minSeed = _minSecondarySeedAmount(supply);
+        if (seedAmount < minSeed) revert SeedTooSmall(seedAmount, minSeed);
+        if (seedAmount > supply) revert SeedExceedsSupply(seedAmount, supply);
+        uint256 usd = _secondaryGraduationUsd(supply, seedAmount);
+        if (usd < secondaryMinGraduationUsd) revert GraduationTargetTooSmall(usd, secondaryMinGraduationUsd);
     }
 
     function _emitSecondaryActivated(
@@ -322,15 +370,26 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
         return _previewCurve(quoteAsset, launchConfig.totalSupply, launchConfig.graduationTargetUsd);
     }
 
-    /// @notice Curve parameters a secondary launch with `supply` tokens would receive against `quoteAsset`.
-    function previewCurveForSupply(address quoteAsset, uint256 supply)
+    /// @notice Curve parameters a secondary launch with `seedAmount` of `baseToken` would receive against `quoteAsset`.
+    ///         Uses the token's live `totalSupply()`, the same source as `launchSecondaryPair`.
+    function previewCurveForSupply(address baseToken, address quoteAsset, uint256 seedAmount)
         public
         view
         returns (uint256 graduationTarget, uint256 virtualQuote0, uint256 virtualToken0, uint256 curveSupply)
     {
-        if (supply == 0) revert InvalidConfig();
-        uint256 graduationUsd = Math.mulDiv(launchConfig.graduationTargetUsd, supply, launchConfig.totalSupply);
-        return _previewCurve(quoteAsset, supply, graduationUsd);
+        uint256 supply = IERC20(baseToken).totalSupply();
+        _assertSecondarySeed(supply, seedAmount);
+        return _previewCurve(quoteAsset, seedAmount, _secondaryGraduationUsd(supply, seedAmount));
+    }
+
+    /// @notice Effective minimum seed: max(bps of live supply, seed needed for the USD graduation floor).
+    function minSecondarySeedAmount(address baseToken) public view returns (uint256) {
+        return _minSecondarySeedAmount(IERC20(baseToken).totalSupply());
+    }
+
+    /// @notice USD graduation target (1e18) a secondary seed would receive against live `totalSupply()`.
+    function secondaryGraduationUsd(address baseToken, uint256 seedAmount) public view returns (uint256) {
+        return _secondaryGraduationUsd(IERC20(baseToken).totalSupply(), seedAmount);
     }
 
     /// @notice Quote-asset units of the current secondary activation fee (0 if the USD fee is unset).
@@ -378,11 +437,38 @@ contract PairFiFactory is ProtocolControlled, ReentrancyGuard {
     }
 
     function _setLaunchConfig(LaunchConfig memory config) internal {
+        _validateLaunchConfig(config);
+        _validateSecondaryMinGraduationUsd(secondaryMinGraduationUsd, config.graduationTargetUsd);
+        launchConfig = config;
+        emit LaunchConfigUpdated(config);
+    }
+
+    function _validateLaunchConfig(LaunchConfig memory config) internal view {
         if (
             config.totalSupply < tokenFactory.MIN_SUPPLY() || config.totalSupply > tokenFactory.MAX_SUPPLY()
                 || config.graduationTargetUsd == 0 || config.virtualQuoteBps == 0 || config.virtualQuoteBps > 10_000
         ) revert InvalidConfig();
-        launchConfig = config;
-        emit LaunchConfigUpdated(config);
+    }
+
+    function _minSecondarySeedAmount(uint256 supply) internal view returns (uint256) {
+        uint256 fromBps = Math.mulDiv(supply, secondaryMinSeedBps, BPS_DENOMINATOR, Math.Rounding.Ceil);
+        uint256 fromFloor =
+            Math.mulDiv(secondaryMinGraduationUsd, supply, launchConfig.graduationTargetUsd, Math.Rounding.Ceil);
+        return fromBps > fromFloor ? fromBps : fromFloor;
+    }
+
+    function _secondaryGraduationUsd(uint256 supply, uint256 seedAmount) internal view returns (uint256) {
+        if (supply == 0) revert InvalidConfig();
+        return Math.mulDiv(launchConfig.graduationTargetUsd, seedAmount, supply);
+    }
+
+    function _validateSecondaryMinGraduationUsd(uint256 usd, uint256 primaryGraduationUsd) internal pure {
+        if (usd < MIN_SECONDARY_MIN_GRADUATION_USD || usd > MAX_SECONDARY_MIN_GRADUATION_USD) {
+            uint256 bound = usd < MIN_SECONDARY_MIN_GRADUATION_USD
+                ? MIN_SECONDARY_MIN_GRADUATION_USD
+                : MAX_SECONDARY_MIN_GRADUATION_USD;
+            revert SecondaryBootstrapInvalid(usd, bound);
+        }
+        if (usd > primaryGraduationUsd) revert SecondaryBootstrapInvalid(usd, primaryGraduationUsd);
     }
 }

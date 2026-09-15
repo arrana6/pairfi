@@ -558,6 +558,16 @@ contract Robinhood4663V4GraduationTest is Robinhood4663ForkBase {
     function _chooseUsdgTestTarget() internal returns (uint256 chosen) {
         uint256[5] memory candidates = [uint256(2_000 ether), 5_000 ether, 10_000 ether, 25_000 ether, 100_000 ether];
         // Screening only: PairFi CREATE tokens sort above canonical USDG (quote = currency0).
+        // Production secondary floor is $5,000; temporarily drop to the protocol min so $2,000
+        // candidates can be evaluated. This does not change deployed 46630/4663 defaults.
+        vm.startPrank(admin);
+        factory.setLaunchConfig(
+            PairFiFactory.LaunchConfig({
+                totalSupply: TOTAL_SUPPLY, graduationTargetUsd: 100_000 ether, virtualQuoteBps: VIRTUAL_QUOTE_BPS
+            })
+        );
+        factory.setSecondaryMinGraduationUsd(factory.MIN_SECONDARY_MIN_GRADUATION_USD());
+        vm.stopPrank();
         address predictedToken = address(type(uint160).max);
         for (uint256 i = 0; i < candidates.length; i++) {
             vm.prank(admin);

@@ -33,6 +33,8 @@ import {DeployGuards} from "../src/deploy/DeployGuards.sol";
 ///   GRADUATION_TARGET_USD  graduation target in whole USD (default 100000)
 ///   PAIRFI_GRADUATION_MODE required: "V2_LEGACY_TEST" (explicit test/legacy) or "V4"
 ///   PAIRFI_I_INTEND_TO_REDEPLOY_46630  unmistakable override for an intentional 46630 migration
+///   PAIRFI_DEPLOY_DRY_RUN   "true": simulate and write deployments/<chainId>.dry-run.json.
+///                          Does not replace the active deployments/<chainId>.json manifest.
 ///   PAIRFI_V4_POOL_MANAGER / PAIRFI_V4_HOOK / PAIRFI_V4_LOCKER / PAIRFI_V4_LIQUIDITY_MANAGER
 ///                                      required and fail-closed when mode is V4
 ///
@@ -90,8 +92,6 @@ contract Deploy is Script {
                 block.chainid, env.v4PoolManager, env.v4Hook, env.v4Locker, env.v4LiquidityManager
             );
         }
-        // Capture the head before broadcast so the indexer includes every deploy + AssetAdded tx.
-        uint256 startBlock = block.number;
 
         vm.startBroadcast(env.pk);
         Addresses memory a = _deployCore(env);
@@ -99,13 +99,43 @@ contract Deploy is Script {
         string memory assetsJson = "[]";
         if (env.testAssets) {
             assetsJson = block.chainid == 46630
-                ? _registerOfficialTestnetQuotes(a, env.deployer)
-                : _deployTestAssets(a, env.deployer);
+                ? _registerOfficialTestnetQuotes(a, env.deployer, env.superAdmin)
+                : _deployTestAssets(a, env.deployer, env.superAdmin);
         }
         _handOverAdmin(a, env);
         vm.stopBroadcast();
 
+        uint256 startBlock = _rpcStartBlock();
+        console2.log("Deploy chainId", block.chainid);
+        console2.log("Deploy startBlock", startBlock);
         _writeDeployment(a, env, assetsJson, startBlock);
+    }
+
+    /// @dev Prefer the live JSON-RPC head so the indexer startBlock is not the simulated EVM number.
+    function _rpcStartBlock() internal returns (uint256) {
+        try vm.rpcJson("eth_blockNumber", "[]") returns (string memory data) {
+            uint256 head = _parseRpcHexUint(data);
+            if (head > 0) return head;
+        } catch {}
+        if (block.chainid == 46630) {
+            try vm.rpcJson(vm.rpcUrl("robinhood_testnet"), "eth_blockNumber", "[]") returns (string memory data) {
+                uint256 head = _parseRpcHexUint(data);
+                if (head > 0) return head;
+            } catch {}
+        }
+        return block.number;
+    }
+
+    function _parseRpcHexUint(string memory data) internal pure returns (uint256) {
+        bytes memory b = bytes(data);
+        if (b.length >= 2 && b[0] == '"' && b[b.length - 1] == '"') {
+            bytes memory inner = new bytes(b.length - 2);
+            for (uint256 i = 0; i < inner.length; i++) {
+                inner[i] = b[i + 1];
+            }
+            data = string(inner);
+        }
+        return vm.parseUint(data);
     }
 
     function _readEnv() internal view returns (Env memory env) {
@@ -130,6 +160,7 @@ contract Deploy is Script {
         a.assetRegistry = address(new AssetRegistry(a.accessManager, a.emergencyManager));
         a.pairRegistry = address(new PairRegistry(a.accessManager));
         // 30 bps creator + 95 bps protocol = 1.25% total. Launch fee 0 (FREE). $1 USD secondary activation fee.
+        console2.log("FeeManager init: creatorBps=30 protocolBps=95 launchFee=0 secondaryActivationUsd=1e18");
         a.feeManager = address(new FeeManager(a.accessManager, 30, 95, 0, 1 ether));
         a.treasury = address(new TreasuryManager(a.accessManager));
         a.oracleAdapter = address(new OracleAdapter(a.accessManager, a.assetRegistry, 1 days));
@@ -233,22 +264,66 @@ contract Deploy is Script {
         vm.serializeString(json, "uniswapKind", env.router == address(0) ? "TEST_MOCK_AMM" : "EXTERNAL_ROUTER");
         vm.serializeString(json, "oracleKind", env.testAssets ? "TEST_MOCK_AGGREGATOR" : "NONE");
         vm.serializeAddress(json, "superAdmin", env.superAdmin);
+        bool dryRun = vm.envOr("PAIRFI_DEPLOY_DRY_RUN", false);
+        if (dryRun) vm.serializeBool(json, "dryRun", true);
         string memory out = vm.serializeUint(json, "deployedAt", block.timestamp);
 
         string memory chain = vm.toString(block.chainid);
+        if (dryRun) {
+            vm.writeJson(out, string.concat("deployments/", chain, ".dry-run.json"));
+            vm.writeFile(string.concat("deployments/", chain, ".test-assets.dry-run.json"), assetsJson);
+            console2.log("DRY RUN: wrote deployments/%s.dry-run.json (active manifest unchanged)", chain);
+            return;
+        }
+        _archiveExistingManifest(chain);
         vm.writeJson(out, string.concat("deployments/", chain, ".json"));
         vm.writeFile(string.concat("deployments/", chain, ".test-assets.json"), assetsJson);
         console2.log("Deployment written to deployments/%s.json", chain);
     }
 
-    function _deployTestAssets(Addresses memory a, address deployer) internal returns (string memory arr) {
+    /// @dev Copy the live manifest aside before replacing it. Existing archive files are not overwritten.
+    function _archiveExistingManifest(string memory chain) internal {
+        string memory path = string.concat("deployments/", chain, ".json");
+        try vm.readFile(path) returns (string memory existing) {
+            string memory start = vm.toString(block.timestamp);
+            try vm.parseJsonUint(existing, ".startBlock") returns (uint256 sb) {
+                start = vm.toString(sb);
+            } catch {}
+            string memory dest = string.concat("deployments/archive/", chain, "-legacy-", start, ".json");
+            try vm.readFile(dest) returns (string memory) {
+                dest = string.concat(
+                    "deployments/archive/", chain, "-legacy-", start, "-", vm.toString(block.timestamp), ".json"
+                );
+            } catch {}
+            vm.writeFile(dest, existing);
+            console2.log("Archived previous deployment to %s", dest);
+            string memory assetsPath = string.concat("deployments/", chain, ".test-assets.json");
+            try vm.readFile(assetsPath) returns (string memory assets) {
+                vm.writeFile(
+                    string.concat("deployments/archive/", chain, "-legacy-", start, ".test-assets.json"), assets
+                );
+            } catch {}
+        } catch {}
+    }
+
+    function _deployTestAssets(Addresses memory a, address deployer, address feedOwner)
+        internal
+        returns (string memory arr)
+    {
         ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
         AssetRegistry assetRegistry = AssetRegistry(a.assetRegistry);
 
-        // temporary roles so the deployer can register and approve; revoked at the end
-        access.grantRole(access.ASSET_MANAGER_ROLE(), deployer);
-        access.grantRole(access.RISK_MANAGER_ROLE(), deployer);
+        bool grantedAsset = _ensureRole(access, access.ASSET_MANAGER_ROLE(), deployer);
+        bool grantedRisk = _ensureRole(access, access.RISK_MANAGER_ROLE(), deployer);
+        arr = _deployTestAssetList(assetRegistry, deployer, feedOwner);
+        if (grantedAsset) access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
+        if (grantedRisk) access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
+    }
 
+    function _deployTestAssetList(AssetRegistry assetRegistry, address deployer, address feedOwner)
+        internal
+        returns (string memory arr)
+    {
         string[5] memory symbols = ["TBTC", "TETH", "TGOLD", "TNVDA", "TUSDG"];
         string[5] memory names = ["Test Bitcoin", "Test Ether", "Test Gold", "Test NVDA Stock Token", "Test USDG"];
         uint8[5] memory decimals = [8, 18, 18, 18, 6];
@@ -266,23 +341,30 @@ contract Deploy is Script {
             arr = string.concat(
                 arr,
                 i == 0 ? "" : ",",
-                _deployOneTestAsset(assetRegistry, deployer, symbols[i], names[i], decimals[i], prices[i], types[i])
+                _deployOneTestAsset(
+                    assetRegistry, deployer, feedOwner, symbols[i], names[i], decimals[i], prices[i], types[i]
+                )
             );
         }
         arr = string.concat(arr, "]");
-
-        access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
-        access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
     }
 
     /// @dev Official Robinhood Testnet ERC-20s (docs.robinhood.com/chain/contracts) + TEST mock oracles.
     ///      Does not deploy fake WETH/USDG. Oracles are not production Chainlink feeds.
-    function _registerOfficialTestnetQuotes(Addresses memory a, address deployer) internal returns (string memory arr) {
+    function _registerOfficialTestnetQuotes(Addresses memory a, address deployer, address feedOwner)
+        internal
+        returns (string memory arr)
+    {
         ProtocolAccessManager access = ProtocolAccessManager(a.accessManager);
-        AssetRegistry assetRegistry = AssetRegistry(a.assetRegistry);
-        access.grantRole(access.ASSET_MANAGER_ROLE(), deployer);
-        access.grantRole(access.RISK_MANAGER_ROLE(), deployer);
+        bool grantedAsset = _ensureRole(access, access.ASSET_MANAGER_ROLE(), deployer);
+        bool grantedRisk = _ensureRole(access, access.RISK_MANAGER_ROLE(), deployer);
+        arr = _registerWethUsdg(AssetRegistry(a.assetRegistry), feedOwner);
+        if (grantedAsset) access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
+        if (grantedRisk) access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
+        console2.log("Registered official testnet WETH + USDG with TEST mock oracles");
+    }
 
+    function _registerWethUsdg(AssetRegistry assetRegistry, address feedOwner) internal returns (string memory arr) {
         address weth = 0x7943e237c7F95DA44E0301572D358911207852Fa;
         address usdg = 0x7E955252E15c84f5768B83c41a71F9eba181802F;
         string memory wethJson = _registerExistingQuote(
@@ -291,7 +373,8 @@ contract Deploy is Script {
             IAssetRegistry.AssetType.CRYPTO,
             "WETH",
             "WETH (Robinhood Testnet token; TEST mock oracle, not a production feed)",
-            int256(3_200e8)
+            int256(3_200e8),
+            feedOwner
         );
         string memory usdgJson = _registerExistingQuote(
             assetRegistry,
@@ -299,13 +382,10 @@ contract Deploy is Script {
             IAssetRegistry.AssetType.STABLECOIN,
             "USDG",
             "USDG (Robinhood Testnet token; TEST mock oracle, not a production feed)",
-            int256(1e8)
+            int256(1e8),
+            feedOwner
         );
         arr = string.concat("[", wethJson, ",", usdgJson, "]");
-
-        access.revokeRole(access.ASSET_MANAGER_ROLE(), deployer);
-        access.revokeRole(access.RISK_MANAGER_ROLE(), deployer);
-        console2.log("Registered official testnet WETH + USDG with TEST mock oracles");
     }
 
     function _registerExistingQuote(
@@ -314,10 +394,14 @@ contract Deploy is Script {
         IAssetRegistry.AssetType assetType,
         string memory symbol,
         string memory name,
-        int256 price
+        int256 price,
+        address feedOwner
     ) internal returns (string memory) {
         MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat("TEST MOCK ", symbol, " / USD"), price);
         feed.setAlwaysFresh(true);
+        if (feedOwner != address(0) && feedOwner != feed.owner()) {
+            feed.transferOwnership(feedOwner);
+        }
         assetRegistry.addAsset(
             token, assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL
         );
@@ -336,6 +420,7 @@ contract Deploy is Script {
     function _deployOneTestAsset(
         AssetRegistry assetRegistry,
         address deployer,
+        address feedOwner,
         string memory symbol,
         string memory name,
         uint8 decimals,
@@ -345,6 +430,9 @@ contract Deploy is Script {
         MockERC20 token = new MockERC20(name, symbol, decimals);
         MockAggregatorV3 feed = new MockAggregatorV3(8, string.concat(symbol, " / USD"), price);
         feed.setAlwaysFresh(true);
+        if (feedOwner != address(0) && feedOwner != feed.owner()) {
+            feed.transferOwnership(feedOwner);
+        }
         assetRegistry.addAsset(
             address(token), assetType, symbol, name, address(feed), IAssetRegistry.VerificationLevel.EXPERIMENTAL
         );
@@ -359,5 +447,13 @@ contract Deploy is Script {
             vm.toString(address(feed)),
             '"}'
         );
+    }
+
+    /// @dev Grant `role` only if missing. Returns true when this call granted it so the caller can revoke
+    ///      without stripping a role the operator/super-admin already holds (testnet one-wallet deploys).
+    function _ensureRole(ProtocolAccessManager access, bytes32 role, address account) internal returns (bool granted) {
+        if (access.hasRole(role, account)) return false;
+        access.grantRole(role, account);
+        return true;
     }
 }

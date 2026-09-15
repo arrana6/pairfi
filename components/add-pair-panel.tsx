@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { erc20Abi, parseUnits, type Address } from "viem";
+import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { PairFiFactoryAbi } from "@/lib/abis";
 import { addresses } from "@/lib/chain/addresses";
@@ -33,18 +33,48 @@ export function AddPairPanel({
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
   const [quote, setQuote] = useState<string>("");
-  const [seed, setSeed] = useState("1000000");
+  const [seedOverride, setSeedOverride] = useState<string | null>(null);
   const wrongChain = Boolean(isConnected && chainId != null && chainId !== activeChain.id);
   const available = (assets?.assets ?? []).filter(
     (a) => a.status === "ACTIVE" && a.oracleStatus === "HEALTHY" && !existingQuotes.includes(a.address.toLowerCase()),
   );
   const selected = available.find((a) => a.address.toLowerCase() === quote.toLowerCase());
+
+  const { data: tokenDecimals } = useReadContract({
+    address: tokenAddress as Address,
+    abi: erc20Abi,
+    functionName: "decimals",
+  });
+  const decimals = tokenDecimals ?? 18;
+
+  const { data: minSeed } = useReadContract({
+    address: addresses.factory,
+    abi: PairFiFactoryAbi,
+    functionName: "minSecondarySeedAmount",
+    args: [tokenAddress as Address],
+  });
+
+  const { data: seedBps } = useReadContract({
+    address: addresses.factory,
+    abi: PairFiFactoryAbi,
+    functionName: "secondaryMinSeedBps",
+  });
+
+  const { data: minGraduationUsd } = useReadContract({
+    address: addresses.factory,
+    abi: PairFiFactoryAbi,
+    functionName: "secondaryMinGraduationUsd",
+  });
+
+  const seed = seedOverride ?? (minSeed !== undefined ? formatUnits(minSeed, decimals) : "");
+
   let seedRaw = 0n;
   try {
-    seedRaw = parseUnits(seed || "0", 18);
+    seedRaw = parseUnits(seed || "0", decimals);
   } catch {
     seedRaw = 0n;
   }
+  const seedMeetsMinimum = minSeed !== undefined && seedRaw >= minSeed;
 
   const { data: activationFee } = useReadContract({
     address: addresses.factory,
@@ -54,8 +84,16 @@ export function AddPairPanel({
     query: { enabled: Boolean(selected) },
   });
 
+  const { data: preview } = useReadContract({
+    address: addresses.factory,
+    abi: PairFiFactoryAbi,
+    functionName: "previewCurveForSupply",
+    args: selected ? [tokenAddress as Address, selected.address as Address, seedRaw] : undefined,
+    query: { enabled: Boolean(selected) && seedMeetsMinimum },
+  });
+
   const launch = async () => {
-    if (!selected || !address) return;
+    if (!selected || !address || !seedMeetsMinimum) return;
     const fee = (activationFee as bigint | undefined) ?? 0n;
     const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
       {
@@ -115,12 +153,25 @@ export function AddPairPanel({
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Seed amount ({tokenSymbol})</Label>
-          <Input value={seed} onChange={(e) => setSeed(e.target.value)} />
+          <Input
+            value={seed}
+            onChange={(e) => setSeedOverride(e.target.value)}
+            placeholder={minSeed !== undefined ? formatUnits(minSeed, decimals) : "Loading on-chain minimum…"}
+          />
         </div>
       </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        On-chain minimum: {minSeed !== undefined ? formatTokenAmount(minSeed, decimals, 0) : "…"} {tokenSymbol}
+        {seedBps !== undefined ? ` (${Number(seedBps) / 100}% of live totalSupply` : ""}
+        {minGraduationUsd !== undefined ? `, or enough for a $${Number(formatUnits(minGraduationUsd, 18)).toLocaleString()} graduation floor)` : seedBps !== undefined ? ")" : ""}
+        . Seed below this reverts.
+      </p>
       {selected && (
         <p className="mt-2 text-xs text-muted-foreground">
           Activation fee: {activationFee !== undefined ? formatTokenAmount(activationFee as bigint, selected.decimals, 6) : "…"} {selected.symbol}
+          {preview
+            ? ` · Preview graduation target: ${formatTokenAmount(preview[0], selected.decimals, 6)} ${selected.symbol}`
+            : ""}
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -129,7 +180,7 @@ export function AddPairPanel({
         ) : (
           <Button
             onClick={launch}
-            disabled={!selected || seedRaw < 1000n * 10n ** 18n || !primaryGraduated || wrongChain || tx.busy}
+            disabled={!selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
           >
             {wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
           </Button>

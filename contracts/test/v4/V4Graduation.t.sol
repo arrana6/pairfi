@@ -312,7 +312,7 @@ contract V4GraduationTest is V4GraduationBase {
         bytes32 poolA = pairRegistry.getV4Graduation(pairId).poolId;
         assertTrue(poolA != bytes32(0));
 
-        uint256 seed = 1_000_000 ether;
+        uint256 seed = factory.minSecondarySeedAmount(token);
         vm.prank(alice);
         IERC20(token).transfer(creator, seed);
 

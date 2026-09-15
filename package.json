@@ -16,6 +16,7 @@
     "contracts:test": "cd contracts && forge test",
     "contracts:deploy:local": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url http://127.0.0.1:8545 --broadcast",
     "contracts:deploy:testnet": "cd contracts && forge script script/Deploy.s.sol:Deploy --rpc-url https://rpc.testnet.chain.robinhood.com --broadcast --slow --gas-estimate-multiplier 200",
+    "contracts:deploy:testnet:dry-run": "cd contracts && PAIRFI_DEPLOY_DRY_RUN=true forge script script/Deploy.s.sol:Deploy --rpc-url https://rpc.testnet.chain.robinhood.com --slow --gas-estimate-multiplier 200",
     "testnet:launch": "tsx scripts/testnet-launch.ts",
     "testnet:verify-quotes": "tsx scripts/verify-testnet-quote-assets.ts",
     "testnet:trading-proof": "tsx scripts/testnet-trading-proof.ts",

@@ -25,7 +25,18 @@ function testFactoryDoesNotMintOnSecondary() {
   assert.match(factory, /Does not mint/);
   assert.match(factory, /safeTransferFrom\(msg\.sender, treasury, activationFee\)/);
   assert.match(factory, /secondaryRequiresPrimaryGraduation/);
-  assert.match(factory, /MIN_SECONDARY_SEED/);
+  assert.match(factory, /secondaryMinSeedBps/);
+  assert.match(factory, /secondaryMinGraduationUsd/);
+  assert.match(factory, /minSecondarySeedAmount/);
+  assert.match(factory, /secondaryGraduationUsd/);
+  assert.match(factory, /MIN_SECONDARY_MIN_SEED_BPS/);
+  assert.match(factory, /MAX_SECONDARY_MIN_SEED_BPS = 5_000/);
+  assert.match(factory, /MIN_SECONDARY_MIN_GRADUATION_USD = 1_000 ether/);
+  assert.match(factory, /MAX_SECONDARY_MIN_GRADUATION_USD = 1_000_000 ether/);
+  assert.match(factory, /secondaryMinSeedBps = 500/);
+  assert.match(factory, /secondaryMinGraduationUsd = 5_000 ether/);
+  assert.doesNotMatch(factory, /constant MIN_SECONDARY_SEED\b/);
+  assert.match(factory, /IERC20\(baseToken\)\.totalSupply\(\)/);
   assert.doesNotMatch(factory.slice(factory.indexOf("launchSecondaryPair")), /createToken/);
 }
 
@@ -58,7 +69,15 @@ function testMultiPairForgeCoverage() {
   for (const name of [
     "test_primaryLaunch_isFree_andDoesNotMintOnSecondary",
     "test_duplicateQuote_reverts",
-    "test_activationFee_goes100PercentToTreasury",
+    "test_seedBelowMinimum_reverts",
+    "test_seedAtMinimum_works_andGraduationIsNotDust",
+    "test_seedAboveMinimum_works",
+    "test_previewCurveForSupply_matchesExecution",
+    "test_previewUsesLiveTotalSupply_notLaunchConfig",
+    "test_previewCurveForSupply_seedBelowMinimum_reverts",
+    "test_secondaryBootstrap_capsAndRoles",
+    "test_secondaryLaunch_doesNotChangeTradingFees",
+    "test_activationFee_revertsWhenQuoteOracleStale",
     "test_creatorAndProtocolFees_accrueSeparatelyPerMarket",
     "test_superAdmin_grantAndRevoke_treasuryRole",
     "test_unauthorizedWithdrawal_reverts",
@@ -68,6 +87,13 @@ function testMultiPairForgeCoverage() {
   }
 }
 
+function testFrontendReadsOnChainSeedMinimum() {
+  const panel = read("components/add-pair-panel.tsx");
+  assert.match(panel, /minSecondarySeedAmount/);
+  assert.match(panel, /previewCurveForSupply/);
+  assert.doesNotMatch(panel, /1000n \* 10n \*\* 18n/);
+}
+
 function main() {
   testSchemaOneTokenManyPairs();
   testFactoryDoesNotMintOnSecondary();
@@ -75,6 +101,7 @@ function main() {
   testSearchResolvesTokenAndMarkets();
   testV4TwoPoolCompatibility();
   testMultiPairForgeCoverage();
+  testFrontendReadsOnChainSeedMinimum();
   console.log("validate:multi-pair ok");
 }
 

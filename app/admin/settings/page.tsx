@@ -19,11 +19,17 @@ export default function AdminSettings() {
   const { data: config, refetch } = useConfig();
   const { me } = useAdminSession();
   const { data: launchConfig, refetch: refetchLaunch } = useReadContract({ address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
+  const { data: seedBps, refetch: refetchSeedBps } = useReadContract({ address: addresses.factory, abi: PairFiFactoryAbi, functionName: "secondaryMinSeedBps" });
+  const { data: minGradUsd, refetch: refetchMinGrad } = useReadContract({ address: addresses.factory, abi: PairFiFactoryAbi, functionName: "secondaryMinGraduationUsd" });
   const { data: staleness, refetch: refetchStale } = useReadContract({ address: addresses.oracleAdapter, abi: OracleAdapterAbi, functionName: "stalenessThreshold" });
 
   const [target, setTarget] = useState("");
   const [vq, setVq] = useState("");
   const [stale, setStale] = useState("");
+  const [seedBpsInput, setSeedBpsInput] = useState("");
+  const [minGradInput, setMinGradInput] = useState("");
+  const newSeedBps = seedBpsInput ? Number(seedBpsInput) : Number(seedBps ?? 500);
+  const newMinGradUsd = minGradInput ? parseEther(minGradInput || "0") : minGradUsd ?? 0n;
 
   const newTargetUsd = target ? parseEther(target || "0") : launchConfig?.[1] ?? 0n;
   const newVq = vq ? Number(vq) : launchConfig?.[2] ?? 2500;
@@ -101,6 +107,73 @@ export default function AdminSettings() {
               disabled={!launchConfig || (!target && !vq) || !(newVq > 0 && newVq <= 10_000)}
             >
               Review configuration change
+            </AdminAction>
+          </div>
+        </Panel>
+        <Panel title="Secondary pair bootstrap" description="Supply-relative seed floor and USD graduation floor. Super Admin only. Caps: 1–5000 bps, $1,000–$1,000,000, and not above the primary graduation target.">
+          <dl className="mb-3">
+            <KV k="Min seed" v={seedBps !== undefined ? `${Number(seedBps) / 100}% of live totalSupply` : "—"} />
+            <KV k="Graduation floor" v={minGradUsd !== undefined ? `$${Number(formatEther(minGradUsd)).toLocaleString()}` : "—"} />
+          </dl>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Min seed (bps of supply)</Label>
+              <Input value={seedBpsInput} onChange={(e) => setSeedBpsInput(e.target.value)} placeholder={seedBps !== undefined ? String(seedBps) : "500"} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Min graduation (USD)</Label>
+              <Input value={minGradInput} onChange={(e) => setMinGradInput(e.target.value)} placeholder={minGradUsd !== undefined ? formatEther(minGradUsd) : "5000"} />
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <AdminAction
+              spec={{
+                title: "Update secondary min seed bps",
+                auditAction: "SECONDARY_MIN_SEED_BPS_CHANGE",
+                target: addresses.factory,
+                targetLabel: "PairFiFactory",
+                abi: PairFiFactoryAbi,
+                functionName: "setSecondaryMinSeedBps",
+                args: [newSeedBps],
+                requiredRole: "DEFAULT_ADMIN_ROLE",
+                governance: "multisig+timelock",
+                oldValue: seedBps !== undefined ? `${seedBps} bps` : undefined,
+                newValue: `${newSeedBps} bps`,
+                onSuccess: () => {
+                  refetchSeedBps();
+                  refetch();
+                },
+              }}
+              disabled={!seedBpsInput || !Number.isInteger(newSeedBps) || newSeedBps < 1 || newSeedBps > 5_000}
+            >
+              Review seed bps
+            </AdminAction>
+            <AdminAction
+              spec={{
+                title: "Update secondary graduation floor",
+                auditAction: "SECONDARY_MIN_GRADUATION_USD_CHANGE",
+                target: addresses.factory,
+                targetLabel: "PairFiFactory",
+                abi: PairFiFactoryAbi,
+                functionName: "setSecondaryMinGraduationUsd",
+                args: [newMinGradUsd],
+                requiredRole: "DEFAULT_ADMIN_ROLE",
+                governance: "multisig+timelock",
+                oldValue: minGradUsd !== undefined ? `$${formatEther(minGradUsd)}` : undefined,
+                newValue: `$${formatEther(newMinGradUsd)}`,
+                onSuccess: () => {
+                  refetchMinGrad();
+                  refetch();
+                },
+              }}
+              disabled={
+                !minGradInput ||
+                newMinGradUsd < parseEther("1000") ||
+                newMinGradUsd > parseEther("1000000") ||
+                (launchConfig !== undefined && newMinGradUsd > launchConfig[1])
+              }
+            >
+              Review graduation floor
             </AdminAction>
           </div>
         </Panel>

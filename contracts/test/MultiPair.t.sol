@@ -12,7 +12,9 @@ import {TreasuryManager} from "../src/fees/TreasuryManager.sol";
 import {ProtocolControlled} from "../src/security/ProtocolControlled.sol";
 
 contract MultiPairTest is BaseTest {
-    uint256 internal constant SEED = 1_000_000 ether;
+    function _seed(address token) internal view returns (uint256) {
+        return factory.minSecondarySeedAmount(token);
+    }
 
     function test_primaryLaunch_isFree_andDoesNotMintOnSecondary() public {
         uint256 treasuryBefore = address(treasury).balance;
@@ -24,12 +26,14 @@ contract MultiPairTest is BaseTest {
         assertEq(pairRegistry.pairCountOf(token), 1);
 
         _graduateCurve(primary);
-        _fundCreatorSeed(token, SEED);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
 
         uint256 supplyBefore = IERC20(token).totalSupply();
-        (bytes32 secondaryId, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), SEED);
+        (bytes32 secondaryId, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), seed);
 
         assertEq(IERC20(token).totalSupply(), supplyBefore);
+        assertEq(IERC20(token).totalSupply(), TOTAL_SUPPLY);
         assertEq(secondary.baseToken(), token);
         assertEq(pairRegistry.getPair(primaryId).baseToken, token);
         assertEq(pairRegistry.getPair(secondaryId).baseToken, token);
@@ -40,50 +44,54 @@ contract MultiPairTest is BaseTest {
         assertEq(pairRegistry.pairIdOfTokenAt(token, 1), secondaryId);
         assertTrue(primaryId != secondaryId);
         assertEq(uint8(secondary.state()), uint8(IBondingCurve.CurveState.ACTIVE));
-        assertEq(IERC20(token).balanceOf(address(secondary)), SEED);
+        assertEq(IERC20(token).balanceOf(address(secondary)), seed);
     }
 
     function test_duplicateQuote_reverts() public {
         (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
         _graduateCurve(primary);
-        _fundCreatorSeed(token, SEED);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
         vm.startPrank(creator);
-        IERC20(token).approve(address(factory), SEED);
+        IERC20(token).approve(address(factory), seed);
         vm.expectRevert(abi.encodeWithSelector(PairFiFactory.DuplicatePair.selector, token, address(nvda)));
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(nvda), SEED));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(nvda), seed));
         vm.stopPrank();
     }
 
     function test_secondary_revertsBeforeGraduation() public {
         (bytes32 primaryId, address token,) = _launch(creator, "Alpha", "ABC", address(nvda));
+        uint256 seed = _seed(token);
         vm.startPrank(creator);
-        IERC20(token).approve(address(factory), SEED);
+        IERC20(token).approve(address(factory), seed);
         vm.expectRevert(abi.encodeWithSelector(PairFiFactory.PrimaryNotGraduated.selector, primaryId));
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), SEED));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), seed));
         vm.stopPrank();
     }
 
     function test_unauthorizedSecondary_reverts() public {
         (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
         _graduateCurve(primary);
+        uint256 seed = _seed(token);
         vm.prank(alice);
-        IERC20(token).transfer(bob, SEED);
+        IERC20(token).transfer(bob, seed);
         vm.startPrank(bob);
-        IERC20(token).approve(address(factory), SEED);
+        IERC20(token).approve(address(factory), seed);
         vm.expectRevert(PairFiFactory.UnauthorizedSecondaryLaunch.selector);
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), SEED));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), seed));
         vm.stopPrank();
     }
 
     function test_assetManager_canLaunchSecondary() public {
         (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
         _graduateCurve(primary);
+        uint256 seed = _seed(token);
         vm.prank(alice);
-        IERC20(token).transfer(assetManager, SEED);
+        IERC20(token).transfer(assetManager, seed);
         vm.startPrank(assetManager);
-        IERC20(token).approve(address(factory), SEED);
+        IERC20(token).approve(address(factory), seed);
         (bytes32 secondaryId,) = factory.launchSecondaryPair(
-            PairFiFactory.SecondaryLaunchParams(token, address(usdg), SEED)
+            PairFiFactory.SecondaryLaunchParams(token, address(usdg), seed)
         );
         vm.stopPrank();
         assertEq(pairRegistry.getPair(secondaryId).creator, creator);
@@ -92,18 +100,155 @@ contract MultiPairTest is BaseTest {
     function test_notPairFiToken_reverts() public {
         vm.prank(creator);
         vm.expectRevert(abi.encodeWithSelector(PairFiFactory.NotPairFiToken.selector, address(nvda)));
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(address(nvda), address(usdg), SEED));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(address(nvda), address(usdg), 1));
     }
 
-    function test_seedTooSmall_reverts() public {
+    function test_seedBelowMinimum_reverts() public {
         (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
         _graduateCurve(primary);
+        uint256 minSeed = _seed(token);
+        assertEq(minSeed, 50_000_000 ether); // 5% of 1B and $5k / $100k
         vm.startPrank(creator);
-        vm.expectRevert(
-            abi.encodeWithSelector(PairFiFactory.SeedTooSmall.selector, 1, factory.MIN_SECONDARY_SEED())
-        );
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), 1));
+        vm.expectRevert(abi.encodeWithSelector(PairFiFactory.SeedTooSmall.selector, minSeed - 1, minSeed));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), minSeed - 1));
         vm.stopPrank();
+    }
+
+    function test_seedAtMinimum_works_andGraduationIsNotDust() public {
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        assertEq(IERC20(token).totalSupply(), TOTAL_SUPPLY);
+        _graduateCurve(primary);
+        uint256 seed = _seed(token);
+        uint256 usd = factory.secondaryGraduationUsd(token, seed);
+        assertEq(usd, 5_000 ether);
+        assertGe(usd, factory.secondaryMinGraduationUsd());
+        _fundCreatorSeed(token, seed);
+
+        uint256 supplyBefore = IERC20(token).totalSupply();
+        (bytes32 secondaryId, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), seed);
+        assertEq(IERC20(token).totalSupply(), supplyBefore);
+        assertEq(secondary.graduationTarget(), 5_000e6); // $5,000 of 6-decimal USDG at $1
+        assertEq(pairRegistry.getPair(secondaryId).quoteAsset, address(usdg));
+        assertEq(pairRegistry.getPair(secondaryId).baseToken, token);
+    }
+
+    function test_seedAboveMinimum_works() public {
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 seed = _seed(token) + 1_000_000 ether;
+        _fundCreatorSeed(token, seed);
+        uint256 supplyBefore = IERC20(token).totalSupply();
+        (, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), seed);
+        assertEq(IERC20(token).totalSupply(), supplyBefore);
+        assertEq(IERC20(token).balanceOf(address(secondary)), seed);
+        assertGt(factory.secondaryGraduationUsd(token, seed), factory.secondaryMinGraduationUsd());
+    }
+
+    function test_previewCurveForSupply_matchesExecution() public {
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
+
+        (uint256 gt, uint256 vq, uint256 vt, uint256 cs) =
+            factory.previewCurveForSupply(token, address(usdg), seed);
+        uint256 usd = factory.secondaryGraduationUsd(token, seed);
+
+        (, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), seed);
+        assertEq(secondary.graduationTarget(), gt);
+        assertEq(secondary.virtualQuote0(), vq);
+        assertEq(secondary.virtualToken0(), vt);
+        assertEq(secondary.curveSupply(), cs);
+        assertEq(usd, 5_000 ether);
+    }
+
+    function test_previewUsesLiveTotalSupply_notLaunchConfig() public {
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 seed = _seed(token);
+
+        vm.prank(admin);
+        factory.setLaunchConfig(PairFiFactory.LaunchConfig(2_000_000_000 ether, GRADUATION_USD, VIRTUAL_QUOTE_BPS));
+
+        (uint256 gt,,,) = factory.previewCurveForSupply(token, address(usdg), seed);
+        assertEq(gt, 5_000e6); // live 1B supply, not the 2B launchConfig
+    }
+
+    function test_secondaryBootstrap_capsAndRoles() public {
+        vm.prank(feeAdmin);
+        vm.expectRevert();
+        factory.setSecondaryMinSeedBps(1_000);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 0, 1)
+        );
+        factory.setSecondaryMinSeedBps(0);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 5_001, 5_000)
+        );
+        factory.setSecondaryMinSeedBps(5_001);
+
+        vm.prank(admin);
+        factory.setSecondaryMinSeedBps(1_000);
+        assertEq(factory.secondaryMinSeedBps(), 1_000);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 999 ether, 1_000 ether)
+        );
+        factory.setSecondaryMinGraduationUsd(999 ether);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 1_000_001 ether, 1_000_000 ether)
+        );
+        factory.setSecondaryMinGraduationUsd(1_000_001 ether);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 100_001 ether, GRADUATION_USD)
+        );
+        factory.setSecondaryMinGraduationUsd(100_001 ether);
+
+        vm.prank(feeAdmin);
+        vm.expectRevert();
+        factory.setSecondaryMinGraduationUsd(10_000 ether);
+
+        vm.prank(admin);
+        factory.setSecondaryMinGraduationUsd(10_000 ether);
+        assertEq(factory.secondaryMinGraduationUsd(), 10_000 ether);
+
+        vm.prank(admin);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.SecondaryBootstrapInvalid.selector, 10_000 ether, 4_000 ether)
+        );
+        factory.setLaunchConfig(PairFiFactory.LaunchConfig(TOTAL_SUPPLY, 4_000 ether, VIRTUAL_QUOTE_BPS));
+    }
+
+    function test_previewCurveForSupply_seedBelowMinimum_reverts() public {
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 minSeed = _seed(token);
+        vm.expectRevert(abi.encodeWithSelector(PairFiFactory.SeedTooSmall.selector, minSeed - 1, minSeed));
+        factory.previewCurveForSupply(token, address(usdg), minSeed - 1);
+    }
+
+    function test_secondaryLaunch_doesNotChangeTradingFees() public {
+        (, uint256 creatorBps, uint256 protocolBps) = feeManager.getTradingFee();
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
+        _launchSecondary(creator, token, address(usdg), seed);
+        (uint256 total, uint256 creatorAfter, uint256 protocolAfter) = feeManager.getTradingFee();
+        assertEq(creatorAfter, creatorBps);
+        assertEq(protocolAfter, protocolBps);
+        assertEq(total, creatorBps + protocolBps);
+        assertEq(feeManager.launchFee(), 0);
+        assertLe(total, feeManager.MAX_TRADING_FEE_BPS());
     }
 
     function test_activationFee_goes100PercentToTreasury() public {
@@ -112,7 +257,8 @@ contract MultiPairTest is BaseTest {
 
         (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
         _graduateCurve(primary);
-        _fundCreatorSeed(token, SEED);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
         usdg.mint(creator, 10_000e6);
 
         uint256 fee = factory.quoteSecondaryActivationFee(address(usdg));
@@ -120,12 +266,33 @@ contract MultiPairTest is BaseTest {
         uint256 treasuryBefore = usdg.balanceOf(address(treasury));
 
         vm.startPrank(creator);
-        IERC20(token).approve(address(factory), SEED);
+        IERC20(token).approve(address(factory), seed);
         usdg.approve(address(factory), fee);
-        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), SEED));
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), seed));
         vm.stopPrank();
 
         assertEq(usdg.balanceOf(address(treasury)), treasuryBefore + fee);
+    }
+
+    function test_activationFee_revertsWhenQuoteOracleStale() public {
+        vm.prank(feeAdmin);
+        feeManager.setSecondaryPairActivationFeeUsd(1 ether);
+
+        (, address token, BondingCurve primary) = _launch(creator, "Alpha", "ABC", address(nvda));
+        _graduateCurve(primary);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
+
+        usdgFeed.setUpdatedAt(1);
+        vm.warp(block.timestamp + 1 days + 1);
+
+        vm.startPrank(creator);
+        IERC20(token).approve(address(factory), seed);
+        vm.expectRevert(
+            abi.encodeWithSelector(PairFiFactory.QuoteOracleUnavailable.selector, address(usdg))
+        );
+        factory.launchSecondaryPair(PairFiFactory.SecondaryLaunchParams(token, address(usdg), seed));
+        vm.stopPrank();
     }
 
     function test_activationFee_capEnforced() public {
@@ -146,8 +313,9 @@ contract MultiPairTest is BaseTest {
         assertEq(primaryCreator + primaryProtocol, 10 ether / 100);
 
         _graduateCurve(primary);
-        _fundCreatorSeed(token, SEED);
-        (, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), SEED);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
+        (, BondingCurve secondary) = _launchSecondary(creator, token, address(usdg), seed);
 
         usdg.mint(alice, 1_000_000e6);
         _buy(secondary, alice, 10_000e6);
@@ -174,8 +342,9 @@ contract MultiPairTest is BaseTest {
     function test_reverseQuoteOrder_launchUsdgThenWethEquivalent() public {
         (, address token, BondingCurve primary) = _launch(creator, "Delta", "DEF", address(usdg));
         _graduateCurve(primary);
-        _fundCreatorSeed(token, SEED);
-        (bytes32 secondaryId, BondingCurve secondary) = _launchSecondary(creator, token, address(nvda), SEED);
+        uint256 seed = _seed(token);
+        _fundCreatorSeed(token, seed);
+        (bytes32 secondaryId, BondingCurve secondary) = _launchSecondary(creator, token, address(nvda), seed);
         assertEq(pairRegistry.getPair(secondaryId).quoteAsset, address(nvda));
         assertEq(secondary.baseToken(), token);
         assertEq(IERC20(token).totalSupply(), TOTAL_SUPPLY);

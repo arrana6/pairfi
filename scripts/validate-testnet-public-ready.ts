@@ -32,6 +32,10 @@ function testNoPrivatePreviewOnTestnetBanner() {
 function testLaunchAndPrimaryAreFree() {
   const factory = read("contracts/src/core/PairFiFactory.sol");
   assert.match(factory, /Primary launch is FREE/);
+  assert.match(factory, /secondaryMinSeedBps = 500/);
+  assert.match(factory, /secondaryMinGraduationUsd = 5_000 ether/);
+  assert.match(factory, /function setSecondaryMinSeedBps\(uint16 bps\) external onlyRole\(SUPER_ADMIN_ROLE\)/);
+  assert.match(factory, /function setSecondaryMinGraduationUsd\(uint256 usd\) external onlyRole\(SUPER_ADMIN_ROLE\)/);
   const deploy = read("contracts/script/Deploy.s.sol");
   assert.match(deploy, /new FeeManager\(a\.accessManager, 30, 95, 0, 1 ether\)/);
   const fees = read("contracts/src/fees/FeeManager.sol");
@@ -86,6 +90,22 @@ function testArtifactIs46630() {
   assert.equal(art.chainId, 46630);
 }
 
+function testHistoricalArtifactPreserved() {
+  const archive = join(ROOT, "contracts/deployments/archive/46630-legacy-117532841.json");
+  assert.equal(existsSync(archive), true);
+  const art = JSON.parse(readFileSync(archive, "utf8")) as { chainId: number; factory: string; startBlock: number };
+  assert.equal(art.chainId, 46630);
+  assert.equal(art.startBlock, 117532841);
+  assert.equal(art.factory.toLowerCase(), "0x9e0b74ac246b2c085420e68e46093de605d30788");
+}
+
+function testDryRunDoesNotReplaceActiveManifest() {
+  const deploy = read("contracts/script/Deploy.s.sol");
+  assert.match(deploy, /PAIRFI_DEPLOY_DRY_RUN/);
+  assert.match(deploy, /\.dry-run\.json/);
+  assert.match(deploy, /_archiveExistingManifest/);
+}
+
 function main() {
   testHostedNetworkIs46630();
   testNoPrivatePreviewOnTestnetBanner();
@@ -96,6 +116,8 @@ function main() {
   testV4ExecutionOffByDefault();
   testRedeployGuardPresent();
   testArtifactIs46630();
+  testHistoricalArtifactPreserved();
+  testDryRunDoesNotReplaceActiveManifest();
   console.log("validate:testnet-public-ready ok");
 }
 

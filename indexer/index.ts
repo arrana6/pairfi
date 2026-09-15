@@ -134,6 +134,16 @@ async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>)
     client.readContract({ address: addresses.emergencyManager, abi: EmergencyManagerAbi, functionName: "tradingPaused" }),
     client.readContract({ address: addresses.emergencyManager, abi: EmergencyManagerAbi, functionName: "assetRegistryPaused" }),
   ]);
+  let secondaryPairActivationFeeUsd = 0n;
+  try {
+    secondaryPairActivationFeeUsd = await client.readContract({
+      address: addresses.feeManager,
+      abi: FeeManagerAbi,
+      functionName: "secondaryPairActivationFeeUsd",
+    });
+  } catch {
+    // Pre-multi-pair FeeManager has no activation-fee getter.
+  }
   await prisma.protocolState.upsert({
     where: { id: 1 },
     create: {
@@ -141,6 +151,7 @@ async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>)
       creatorFeeBps: Number(creator),
       protocolFeeBps: Number(protocol),
       launchFee: launchFee.toString(),
+      secondaryPairActivationFeeUsd: secondaryPairActivationFeeUsd.toString(),
       launchesPaused,
       tradingPaused,
       assetRegistryPaused: registryPaused,
@@ -149,6 +160,7 @@ async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>)
       creatorFeeBps: Number(creator),
       protocolFeeBps: Number(protocol),
       launchFee: launchFee.toString(),
+      secondaryPairActivationFeeUsd: secondaryPairActivationFeeUsd.toString(),
       launchesPaused,
       tradingPaused,
       assetRegistryPaused: registryPaused,
