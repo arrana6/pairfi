@@ -3,9 +3,9 @@ import { activeChain } from "@/lib/chain/config";
 import { loadDeployment } from "@/lib/chain/deployment.server";
 
 /**
- * True when IndexerState is empty or follows the live 46630 factory.
- * False when leftover rows belong to another chain or the archived factory, so APIs
- * must not mix historical PFTL markets into the public-ready Testnet Beta.
+ * True when IndexerState follows the live 46630 factory, or when there is no
+ * IndexerState and no leftover Pair rows. False when leftover Preview-seed or
+ * archived-factory rows would otherwise leak into Testnet Beta APIs.
  * This does not delete data.
  */
 export async function indexerFollowsLiveFactory(): Promise<boolean> {

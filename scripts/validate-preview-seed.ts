@@ -295,8 +295,10 @@ function testSearchNeedles() {
 function testPackageScriptsAndPrismaConfig() {
   const pkg = JSON.parse(readRepo("package.json")) as { scripts: Record<string, string> };
   assert.equal(pkg.scripts["preview:seed"], "tsx prisma/seed.ts");
+  assert.equal(pkg.scripts["preview:unseed"], "tsx scripts/unseed-preview-fixtures.ts");
   assert.equal(pkg.scripts["validate:preview-seed"], "tsx scripts/validate-preview-seed.ts");
   assert.doesNotMatch(pkg.scripts["preview:seed"], /PAIRFI_ALLOW_PREVIEW_SEED=true/);
+  assert.doesNotMatch(pkg.scripts["preview:unseed"], /PAIRFI_UNSEED_PREVIEW_FIXTURES=true/);
   assert.doesNotMatch(JSON.stringify(pkg.scripts), /postinstall.*seed/i);
   assert.doesNotMatch(pkg.scripts.build ?? "", /seed/);
   assert.doesNotMatch(pkg.scripts["db:generate"] ?? "", /seed/);

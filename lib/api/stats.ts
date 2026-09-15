@@ -3,9 +3,31 @@ import { listMarkets } from "@/lib/api/markets";
 import { toJsonSafe } from "@/lib/api/serialize";
 import { toNumber } from "@/lib/analytics/math";
 import type { Stats } from "@/lib/api/types";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 
 /** Home payload shared by GET /api/stats and the server-rendered home page. */
 export async function getHomeStats(): Promise<Stats> {
+  if (!(await indexerFollowsLiveFactory())) {
+    const state = await prisma.protocolState.findUnique({ where: { id: 1 } }).catch(() => null);
+    return toJsonSafe({
+      totals: {
+        volume24hUsd: 0,
+        volumeTotalUsd: 0,
+        tvlUsd: 0,
+        markets: 0,
+        tokens: 0,
+        traders: 0,
+        quoteAssets: 0,
+      },
+      protocol: state,
+      trending: [],
+      newMarkets: [],
+      topVolume: [],
+      relativeWinners: [],
+      popularQuotes: [],
+    }) as Stats;
+  }
+
   const [agg, tokens, traders, markets, assets, state] = await Promise.all([
     prisma.pair.aggregate({
       where: { hidden: false },

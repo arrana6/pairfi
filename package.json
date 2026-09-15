@@ -28,6 +28,7 @@
     "validate:v4-swap-indexing": "tsx scripts/validate-v4-swap-indexing.ts",
     "validate:v4-swap-indexing-fork": "tsx scripts/validate-v4-swap-indexing-fork.ts",
     "preview:seed": "tsx prisma/seed.ts",
+    "preview:unseed": "tsx scripts/unseed-preview-fixtures.ts",
     "validate:preview-seed": "tsx scripts/validate-preview-seed.ts",
     "validate:testnet-public-ready": "tsx scripts/validate-testnet-public-ready.ts",
     "validate:multi-pair": "tsx scripts/validate-multi-pair.ts"

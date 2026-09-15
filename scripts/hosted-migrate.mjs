@@ -18,4 +18,13 @@ const result = spawnSync("pnpm", ["exec", "prisma", "migrate", "deploy"], {
   stdio: "inherit",
   env: process.env,
 });
-process.exit(result.status ?? 1);
+if (result.status) process.exit(result.status ?? 1);
+
+if (process.env.PAIRFI_UNSEED_PREVIEW_FIXTURES === "true") {
+  console.log("[pairfi] removing Preview seed fixtures (targeted 0xf1eed0 identities only)");
+  const unseed = spawnSync("pnpm", ["exec", "tsx", "scripts/unseed-preview-fixtures.ts"], {
+    stdio: "inherit",
+    env: process.env,
+  });
+  process.exit(unseed.status ?? 1);
+}
