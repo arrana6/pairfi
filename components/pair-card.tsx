@@ -35,7 +35,7 @@ export function PairCard({ market: m, showRelative = true, className }: { market
           <p className="truncate text-xs text-muted-foreground">{m.base.name}</p>
         </div>
         <div className="text-right">
-          <p className="tabular text-base font-semibold">{formatUsd(m.priceUsd)}</p>
+          <p className="tabular text-base font-semibold">{formatUsd(m.priceUsd, false)}</p>
           <p className={cn("tabular text-xs", trendClass(m.change24h))}>{m.change24h === null ? "—" : formatPercent(m.change24h, 1)}</p>
         </div>
       </div>

@@ -1,0 +1,104 @@
+"use client";
+
+import type { Market } from "@/lib/api/types";
+import { formatCount, formatTokenAmount, formatUsd, toBigInt } from "@/lib/format";
+import { formatUnits } from "viem";
+import { mulPlain, parsePlain, formatPlain, isZero } from "@/lib/decimal-plain";
+import { Progress } from "@/components/ui/progress";
+import { isV4Graduated, isV2Graduated } from "@/lib/product/graduation";
+import { cn } from "@/lib/utils";
+
+/**
+ * Public market stats. `marketCapUsd` is price × totalSupply (indexer), i.e. fully diluted
+ * value. PairFi does not currently compute circulating supply, so this strip labels FDV only.
+ */
+export function PairMarketStrip({ market: m }: { market: Market }) {
+  const onCurve = m.status === "ACTIVE_CURVE" || m.status === "GRADUATING";
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <Stat label="FDV" value={formatUsd(m.marketCapUsd)} hint="Price × total supply. Circulating market cap is not tracked." />
+      <Stat label="24h volume" value={formatUsd(m.volume24hUsd)} />
+      <Stat
+        label="Liquidity"
+        value={formatUsd(m.liquidityUsd)}
+        hint={isV4Graduated(m) ? "Uniswap V4 pool liquidity (locked principal)" : m.status === "GRADUATED" ? "AMM pool TVL (both sides)" : "Redeemable quote reserve on the curve"}
+      />
+      <Stat label="Holders" value={formatCount(m.holderCount)} />
+      <Stat label="Trades" value={formatCount(m.tradeCount)} />
+      <Stat label="Graduation" value={onCurve ? formatGraduationPct(m.graduationProgress) : isV2Graduated(m) || isV4Graduated(m) || m.status === "GRADUATED" ? "Graduated" : "—"} />
+    </div>
+  );
+}
+
+export function PairGraduationCard({ market: m }: { market: Market }) {
+  const onCurve = m.status === "ACTIVE_CURVE" || m.status === "GRADUATING";
+  if (!onCurve) {
+    return (
+      <div className="rounded-md border bg-card p-4">
+        <p className="kicker">Graduation</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {m.status === "GRADUATING" ? "Graduation pending finalization." : "This market has left the bonding curve."}
+        </p>
+      </div>
+    );
+  }
+
+  const raised = formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 6);
+  const target = formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 6);
+  const usd = graduationUsd(m);
+  const pct = m.graduationProgress * 100;
+  const bar = Math.min(100, Math.max(0, pct));
+
+  return (
+    <div className="rounded-md border bg-card p-4">
+      <p className="kicker">Bonding curve progress</p>
+      <div className="mt-1 flex flex-wrap items-baseline gap-3">
+        <p className="tabular text-2xl font-semibold">{formatGraduationPct(m.graduationProgress)}</p>
+        <p className="tabular text-sm text-muted-foreground">
+          {raised} / {target} {m.quote.symbol}
+        </p>
+      </div>
+      {usd ? (
+        <p className="tabular mt-1 text-sm text-muted-foreground">
+          {usd.raised} / {usd.target} target
+        </p>
+      ) : null}
+      <Progress value={bar} className="mt-3 h-1.5" />
+    </div>
+  );
+}
+
+function graduationUsd(m: Market): { raised: string; target: string } | null {
+  if (!m.quote.priceUsd || m.quote.oracleStatus === "HALTED") return null;
+  const px = parsePlain(m.quote.priceUsd);
+  if (!px || isZero(px)) return null;
+  const raised = parsePlain(formatUnits(toBigInt(m.curve.realQuoteReserve), m.quote.decimals));
+  const target = parsePlain(formatUnits(toBigInt(m.curve.graduationTarget), m.quote.decimals));
+  if (!raised || !target) return null;
+  const raisedUsd = mulPlain(raised, px);
+  const targetUsd = mulPlain(target, px);
+  return {
+    raised: formatUsd(formatPlain(raisedUsd, { maxFrac: 2, minFrac: 0 }), false),
+    target: formatUsd(formatPlain(targetUsd, { maxFrac: 2, minFrac: 0 }), false),
+  };
+}
+
+export function formatGraduationPct(progress: number): string {
+  const pct = progress * 100;
+  if (!Number.isFinite(pct) || pct <= 0) return "0%";
+  if (pct >= 100) return "100%";
+  if (pct < 1) return `${pct.toFixed(2)}%`;
+  if (pct < 10) return `${pct.toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="min-w-0 rounded-md border bg-card px-3 py-2.5">
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground" title={hint}>
+        {label}
+      </p>
+      <p className={cn("tabular mt-0.5 truncate text-sm font-semibold")}>{value}</p>
+    </div>
+  );
+}

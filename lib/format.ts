@@ -1,7 +1,20 @@
 import { formatUnits, parseUnits } from "viem";
+import {
+  TINY_PLAIN,
+  TINY_THRESHOLD,
+  cmpAbs,
+  containsScientific,
+  formatPlain,
+  isZero,
+  parsePlain,
+  roundTo,
+  significantFractionDigits,
+  type PlainDec,
+} from "@/lib/decimal-plain";
 
 /**
  * All financial math stays in BigInt / decimal strings. These helpers only format for display.
+ * Ordinary PairFi price UI must never emit JavaScript scientific notation (`e-` / `e+`).
  */
 
 export function shortAddress(address: string, chars = 4): string {
@@ -45,46 +58,147 @@ function scientificToBigInt(s: string): bigint {
   return sign * magnitude;
 }
 
+function usdMaxFrac(abs: PlainDec): number {
+  const one = parsePlain("1")!;
+  const cent = parsePlain("0.01")!;
+  const four = parsePlain("0.0001")!;
+  const six = parsePlain("0.000001")!;
+  if (cmpAbs(abs, one) >= 0) return 2;
+  if (cmpAbs(abs, cent) >= 0) return 4;
+  if (cmpAbs(abs, four) >= 0) return 6;
+  if (cmpAbs(abs, six) >= 0) return 8;
+  return Math.max(8, significantFractionDigits(abs, 4, 18));
+}
+
+function quoteMaxFrac(abs: PlainDec): number {
+  const one = parsePlain("1")!;
+  if (cmpAbs(abs, one) >= 0) return 6;
+  return Math.max(6, significantFractionDigits(abs, 4, 18));
+}
+
+function assertNoSci(s: string): string {
+  if (containsScientific(s)) return s.replace(/e[+-]/gi, "");
+  return s;
+}
+
+function formatTinyThreshold(usd: boolean): string {
+  return usd ? `$<${TINY_THRESHOLD}` : `<${TINY_THRESHOLD}`;
+}
+
+/**
+ * Shared USD formatter. Compact K/M/B only for large magnitudes. Tiny prices keep
+ * significant digits and never collapse to `$0.00` or scientific notation.
+ */
+export function formatUsd(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined, compact = true): string {
+  if (value === null || value === undefined) return "—";
+  const d = parsePlain(value);
+  if (!d) return "—";
+  if (isZero(d)) return "$0.00";
+  const abs = { ...d, neg: false };
+  if (cmpAbs(abs, TINY_PLAIN) < 0) return formatTinyThreshold(true);
+
+  if (compact) {
+    const trillion = parsePlain("1000000000000")!;
+    const billion = parsePlain("1000000000")!;
+    const million = parsePlain("1000000")!;
+    const tenK = parsePlain("10000")!;
+    const compactNum = Number(formatPlain(abs, { maxFrac: 12, grouping: false }));
+    if (Number.isFinite(compactNum)) {
+      const sign = d.neg ? "-" : "";
+      if (cmpAbs(abs, trillion) >= 0) return assertNoSci(`${sign}$${(compactNum / 1_000_000_000_000).toFixed(2)}T`);
+      if (cmpAbs(abs, billion) >= 0) return assertNoSci(`${sign}$${(compactNum / 1_000_000_000).toFixed(2)}B`);
+      if (cmpAbs(abs, million) >= 0) return assertNoSci(`${sign}$${(compactNum / 1_000_000).toFixed(2)}M`);
+      if (cmpAbs(abs, tenK) >= 0) return assertNoSci(`${sign}$${(compactNum / 1_000).toFixed(1)}K`);
+    }
+  }
+
+  const one = parsePlain("1")!;
+  const minFrac = cmpAbs(abs, one) >= 0 ? 2 : 0;
+  const body = formatPlain(abs, { maxFrac: usdMaxFrac(abs), minFrac, grouping: cmpAbs(abs, one) >= 0 });
+  return assertNoSci(`${d.neg ? "-" : ""}$${body}`);
+}
+
+/** USD price path: never compact to K/M/B. */
+export function formatUsdPrice(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined): string {
+  return formatUsd(value, false);
+}
+
+export function formatSignedUsd(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined): string {
+  const formatted = formatUsd(value, false);
+  if (formatted === "—" || formatted === "$0.00") return formatted;
+  if (formatted.startsWith("-") || formatted.startsWith("$-") || formatted.startsWith("-$")) return formatted.startsWith("-") ? formatted : `-${formatted.replace("$-", "$")}`;
+  return `+${formatted}`;
+}
+
+/**
+ * Quote-asset price (WETH, USDG, …). Keeps meaningful digits for sub-wei-looking spots
+ * without scientific notation or trailing zeros.
+ */
+export function formatQuotePrice(
+  value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined,
+  symbol?: string,
+): string {
+  if (value === null || value === undefined) return "—";
+  const d = parsePlain(value);
+  if (!d) return "—";
+  if (isZero(d)) {
+    const zero = "0";
+    return symbol ? `${zero} ${symbol}` : zero;
+  }
+  const abs = { ...d, neg: false };
+  if (cmpAbs(abs, TINY_PLAIN) < 0) {
+    const t = formatTinyThreshold(false);
+    return symbol ? `${t} ${symbol}` : t;
+  }
+  const body = formatPlain(d, { maxFrac: quoteMaxFrac(abs), minFrac: 0, grouping: false });
+  const out = assertNoSci(body);
+  return symbol ? `${out} ${symbol}` : out;
+}
+
 export function formatTokenAmount(raw: bigint | string | number, decimals: number, maxFraction = 4): string {
   const str = formatUnits(toBigInt(raw), decimals);
   return formatDecimalString(str, maxFraction);
 }
 
 export function formatDecimalString(str: string, maxFraction = 4): string {
-  const num = Number(str);
-  if (!Number.isFinite(num)) return str;
-  if (num === 0) return "0";
-  const abs = Math.abs(num);
-  if (abs >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
-  if (abs >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
-  if (abs >= 1_000) return num.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  if (abs >= 1) return num.toLocaleString("en-US", { maximumFractionDigits: maxFraction });
-  if (abs >= 0.0001) return num.toLocaleString("en-US", { maximumFractionDigits: Math.max(maxFraction, 6) });
-  return num.toExponential(3);
-}
+  const d = parsePlain(str);
+  if (!d) return str;
+  if (isZero(d)) return "0";
+  const abs = { ...d, neg: false };
+  if (cmpAbs(abs, TINY_PLAIN) < 0) return formatTinyThreshold(false);
 
-export function formatUsd(value: string | number | null | undefined, compact = true): string {
-  if (value === null || value === undefined) return "—";
-  const num = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(num)) return "—";
-  const abs = Math.abs(num);
-  if (compact) {
-    if (abs >= 1_000_000_000) return `$${(num / 1_000_000_000).toFixed(2)}B`;
-    if (abs >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
-    if (abs >= 10_000) return `$${(num / 1_000).toFixed(1)}K`;
+  const billion = parsePlain("1000000000")!;
+  const million = parsePlain("1000000")!;
+  const thousand = parsePlain("1000")!;
+  if (cmpAbs(abs, billion) >= 0) {
+    const n = Number(formatPlain(abs, { maxFrac: 8, grouping: false }));
+    if (Number.isFinite(n)) return assertNoSci(`${d.neg ? "-" : ""}${(n / 1_000_000_000).toFixed(2)}B`);
   }
-  if (abs >= 1) return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  if (abs === 0) return "$0.00";
-  if (abs >= 0.0001) return `$${num.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
-  return `$${num.toExponential(3)}`;
+  if (cmpAbs(abs, million) >= 0) {
+    const n = Number(formatPlain(abs, { maxFrac: 8, grouping: false }));
+    if (Number.isFinite(n)) return assertNoSci(`${d.neg ? "-" : ""}${(n / 1_000_000).toFixed(2)}M`);
+  }
+  if (cmpAbs(abs, thousand) >= 0) {
+    return assertNoSci(formatPlain(d, { maxFrac: Math.min(2, maxFraction), minFrac: 0, grouping: true }));
+  }
+
+  const requested = Math.max(0, maxFraction);
+  const rounded = roundTo(d, requested);
+  if (isZero(rounded) && !isZero(d)) {
+    return assertNoSci(formatPlain(d, { maxFrac: Math.max(requested, significantFractionDigits(abs, 4, 18)), minFrac: 0 }));
+  }
+  const one = parsePlain("1")!;
+  const extra = cmpAbs(abs, one) < 0 ? Math.max(requested, Math.min(6, significantFractionDigits(abs, 4, 18))) : requested;
+  return assertNoSci(formatPlain(d, { maxFrac: extra, minFrac: 0, grouping: false }));
 }
 
 export function formatPercent(value: string | number | null | undefined, digits = 2): string {
   if (value === null || value === undefined) return "—";
-  const num = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(num)) return "—";
-  const sign = num > 0 ? "+" : "";
-  return `${sign}${num.toFixed(digits)}%`;
+  const d = parsePlain(value);
+  if (!d) return "—";
+  const body = formatPlain(d, { maxFrac: digits, minFrac: digits, stripTrailing: false });
+  const sign = d.neg || isZero(d) ? "" : "+";
+  return `${sign}${body}%`;
 }
 
 export function formatCount(value: number | string | null | undefined): string {
@@ -129,3 +243,5 @@ export function trendClass(value: number | string | null | undefined): string {
   if (!Number.isFinite(n) || n === 0) return "text-muted-foreground";
   return n > 0 ? "text-emerald-400" : "text-rose-400";
 }
+
+export { TINY_THRESHOLD, containsScientific };

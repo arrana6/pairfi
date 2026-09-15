@@ -194,7 +194,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
             {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
           </span>
           <span className="truncate text-muted-foreground">{match ?? m.name}</span>
-          <span className="ml-auto tabular text-xs">{formatUsd(m.priceUsd)}</span>
+          <span className="ml-auto tabular text-xs">{formatUsd(m.priceUsd, false)}</span>
           <MarketStatusBadge market={m} />
         </>
       ),

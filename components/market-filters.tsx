@@ -17,7 +17,7 @@ const SORTS = [
   ["new", "New"],
   ["liquidity", "Liquidity"],
   ["relative", "Relative performance"],
-  ["marketcap", "Market cap"],
+  ["marketcap", "FDV"],
 ];
 const TYPES = [
   ["CRYPTO", "Crypto"],

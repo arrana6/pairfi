@@ -260,6 +260,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     await Promise.all([refetchBalIn(), refetchBalOut(), refetchAllowance(), refetchPermit2()]);
     queryClient.invalidateQueries({ queryKey: ["market", m.pairId] });
     queryClient.invalidateQueries({ queryKey: ["trades", m.pairId] });
+    queryClient.invalidateQueries({ queryKey: ["pair-position", m.pairId] });
     queryClient.invalidateQueries({ queryKey: ["portfolio"] });
   };
 
@@ -311,7 +312,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         },
       };
       const swapStep = {
-        label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`,
+        label: `${mode === "buy" ? "Buying" : "Selling"} ${m.base.symbol}`,
         address: v4Router,
         abi: UniversalRouterAbi,
         functionName: "execute" as const,
@@ -329,15 +330,15 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
     const tradeStep = onAmm
       ? {
-          label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol} on V2`,
+        label: `${mode === "buy" ? "Buying" : "Selling"} ${m.base.symbol} on V2`,
           address: router,
           abi: MockUniswapV2RouterAbi,
           functionName: "swapExactTokensForTokens" as const,
           args: [spend, minOut, [inToken, outToken], address, deadline] as const,
         }
       : mode === "buy"
-        ? { label: `Buy ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "buy" as const, args: [spend, minOut, deadline] as const }
-        : { label: `Sell ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "sell" as const, args: [spend, minOut, deadline] as const };
+        ? { label: `Buying ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "buy" as const, args: [spend, minOut, deadline] as const }
+        : { label: `Selling ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "sell" as const, args: [spend, minOut, deadline] as const };
 
     const hash = await tx.run([approveStep, tradeStep] as never, async () => {
       await refetchAllowance();
@@ -369,7 +370,23 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       : needsPermit2
         ? `Allow this ${inSymbol} swap`
         : `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`
-    : `${needsApproval ? "Approve & " : ""}${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`;
+    : `${needsApproval ? `Approve ${inSymbol}` : mode === "buy" ? `Buy ${m.base.symbol}` : `Sell ${m.base.symbol}`}`;
+
+  const busyLabel =
+    tx.state.stage === "pending"
+      ? "Confirming"
+      : tx.state.stage === "confirmed"
+        ? "Confirmed"
+        : tx.state.label ?? "Confirm in wallet…";
+
+  const applyPct = (pct: number) => {
+    if (balanceIn === undefined) return;
+    if (pct >= 100) {
+      setInput(formatUnits(balanceIn, inDecimals));
+      return;
+    }
+    setInput(formatUnits((balanceIn * BigInt(pct)) / 100n, inDecimals));
+  };
 
   if (onV4 && !showV4Trading) {
     const v4DisabledReason = !v4Enabled
@@ -470,10 +487,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         symbol={inSymbol}
         balance={balanceIn}
         decimals={inDecimals}
-        onMax={() => balanceIn !== undefined && setInput(formatUnits(balanceIn, inDecimals))}
+        onPct={applyPct}
       >
         <Input inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
-        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy")) : "$0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "$0.00"}</p>
       </Field>
 
       <div className="-my-1 flex justify-center">
@@ -483,8 +500,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       </div>
 
       <Field label="You receive" symbol={outSymbol} balance={balanceOut} decimals={outDecimals}>
-        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 6) : "0.00"}</p>
-        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell")) : "$0.00"}</p>
+        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "$0.00"}</p>
       </Field>
 
       {quoteResult && (
@@ -514,7 +531,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           </Row>
           <Row label="Minimum received" hint="Your transaction reverts if you would receive less than this.">
             <span className="tabular">
-              {formatTokenAmount(minOut, outDecimals, 6)} {outSymbol}
+              {formatTokenAmount(minOut, outDecimals, 8)} {outSymbol}
             </span>
           </Row>
           {quoteResult.capped && (
@@ -570,7 +587,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           disabled={Boolean(disabledReason) || tx.busy}
           onClick={submit}
         >
-          {tx.busy ? "Confirm in wallet…" : disabledReason ?? submitLabel}
+          {tx.busy || tx.state.stage === "confirmed" ? busyLabel : disabledReason ?? submitLabel}
         </Button>
       )}
 
@@ -592,19 +609,26 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   );
 }
 
-function Field({ label, symbol, balance, decimals, onMax, children }: { label: string; symbol: string; balance?: bigint; decimals: number; onMax?: () => void; children: React.ReactNode }) {
+function Field({
+  label,
+  symbol,
+  balance,
+  decimals,
+  onPct,
+  children,
+}: {
+  label: string;
+  symbol: string;
+  balance?: bigint;
+  decimals: number;
+  onPct?: (pct: number) => void;
+  children: React.ReactNode;
+}) {
   return (
     <div className="rounded-md border bg-background/40 p-3">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{label}</span>
-        <span className="tabular flex items-center gap-1">
-          Balance: {balance !== undefined ? formatTokenAmount(balance, decimals, 4) : "—"}
-          {onMax && balance !== undefined && balance > 0n && (
-            <button type="button" onClick={onMax} className="ml-1 rounded bg-primary/15 px-1 text-[10px] font-medium text-primary">
-              MAX
-            </button>
-          )}
-        </span>
+        <span className="tabular">Balance: {balance !== undefined ? formatTokenAmount(balance, decimals, 4) : "—"}</span>
       </div>
       <div className="mt-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">{children}</div>
@@ -613,6 +637,20 @@ function Field({ label, symbol, balance, decimals, onMax, children }: { label: s
           {symbol}
         </div>
       </div>
+      {onPct && balance !== undefined && balance > 0n && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {[25, 50, 75, 100].map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPct(p)}
+              className="rounded border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              {p === 100 ? "MAX" : `${p}%`}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

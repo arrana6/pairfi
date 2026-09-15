@@ -31,7 +31,9 @@
     "preview:unseed": "tsx scripts/unseed-preview-fixtures.ts",
     "validate:preview-seed": "tsx scripts/validate-preview-seed.ts",
     "validate:testnet-public-ready": "tsx scripts/validate-testnet-public-ready.ts",
-    "validate:multi-pair": "tsx scripts/validate-multi-pair.ts"
+    "validate:multi-pair": "tsx scripts/validate-multi-pair.ts",
+    "validate:price-format": "tsx scripts/validate-price-format.ts",
+    "validate:position-accounting": "tsx scripts/validate-position-accounting.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

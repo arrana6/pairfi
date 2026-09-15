@@ -4,17 +4,19 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import type { Address } from "viem";
-import { Globe, MessageCircle, Send, Lock, Info } from "lucide-react";
+import { Globe, MessageCircle, Send, Lock } from "lucide-react";
 import { useMarket, useTrades, useHolders, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
 import { StatusBadge, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
 import { IDENTITY_LABELS, afterGraduationFeeCopy, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
-import { PairHero } from "@/components/pair-hero";
+import { PairHero, PairPriceHero } from "@/components/pair-hero";
+import { PairGraduationCard, PairMarketStrip } from "@/components/pair-top-stats";
+import { YourPosition } from "@/components/your-position";
 import { ClientTime } from "@/components/client-time";
 import { PriceChart } from "@/components/price-chart";
-import { RelativePerformanceChart } from "@/components/relative-performance-chart";
+import { RelativePerformanceBlock } from "@/components/relative-performance";
 import { TradingPanel } from "@/components/trading-panel";
 import { TransactionStatus } from "@/components/transaction-status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -23,6 +25,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { formatBps, formatCount, formatPercent, formatTokenAmount, formatUsd, shortAddress, timeAgo, toBigInt, trendClass } from "@/lib/format";
+import { relativeFromMarket } from "@/lib/product/relative";
 import { cn } from "@/lib/utils";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
@@ -47,50 +50,33 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   return (
     <div className="space-y-4 pb-20 lg:pb-0">
       <PairHero market={m} />
+      <PairPriceHero market={m} />
+      <PairMarketStrip market={m} />
+      {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && <PairGraduationCard market={m} />}
+      <RelativePerformanceBlock tokenSymbol={m.base.symbol} quoteSymbol={m.quote.symbol} legs={relativeFromMarket(m)} />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
+      {m.status === "GRADUATED" && m.dataSource !== "live" && (
+        <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">
+          <Lock className="size-3.5" /> Graduated {m.graduatedAt ? timeAgo(m.graduatedAt) : ""}.{" "}
+          {isV4Graduated(m)
+            ? "Liquidity is permanently locked in GraduationLocker — enforced on-chain, not just displayed."
+            : "Liquidity is permanently locked in the LiquidityManager contract — enforced on-chain, not just displayed."}
+        </div>
+      )}
+      {m.status === "PAUSED" && (
+        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
+          This market is paused by protocol risk controls.{" "}
+          {isV4Graduated(m)
+            ? "The Uniswap V4 pool remains on-chain. Public PairFi V4 trading is not enabled. PairFi does not send paused markets back to the bonding curve."
+            : m.ammPool
+              ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
+              : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-4">
           <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
-          <div>
-            <p className="mb-2 kicker">Market information</p>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">
-              <Stat label="24h volume" value={formatUsd(m.volume24hUsd)} />
-              <Stat label="Liquidity" value={formatUsd(m.liquidityUsd)} hint={isV4Graduated(m) ? "Uniswap V4 pool liquidity (locked principal)" : m.status === "GRADUATED" ? "AMM pool TVL (both sides)" : "Redeemable quote reserve on the curve"} />
-              <Stat label="Market cap" value={formatUsd(m.marketCapUsd)} hint="Price × total supply (fully diluted)" />
-              <Stat label="Holders" value={formatCount(m.holderCount)} />
-              <Stat label="Trades" value={formatCount(m.tradeCount)} />
-              <Stat label="Buy / sell" value={`${m.buyCount} / ${m.sellCount}`} />
-              <Stat label="Created" value={<ClientTime date={m.createdAt} />} />
-              <Stat label="Health" value={`${data.health.score}/100`} hint="Transparent, non-financial indicator. See Analytics tab." />
-            </div>
-          </div>
-          {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && (
-            <div className="flex items-center gap-3 rounded-md border bg-card px-4 py-2 text-xs">
-              <span className="text-muted-foreground">Bonding curve · graduation</span>
-              <Progress value={Math.round(m.graduationProgress * 100)} className="h-1.5 flex-1" />
-              <span className="tabular">
-                {formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 2)} / {formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 2)} {m.quote.symbol} ({Math.round(m.graduationProgress * 100)}%)
-              </span>
-            </div>
-          )}
-          {m.status === "GRADUATED" && m.dataSource !== "live" && (
-            <div className="flex items-center gap-2 rounded-md border border-emerald-500/20 bg-emerald-500/5 px-4 py-2 text-xs text-emerald-200">
-              <Lock className="size-3.5" /> Graduated {m.graduatedAt ? timeAgo(m.graduatedAt) : ""}.{" "}
-              {isV4Graduated(m)
-                ? "Liquidity is permanently locked in GraduationLocker — enforced on-chain, not just displayed."
-                : "Liquidity is permanently locked in the LiquidityManager contract — enforced on-chain, not just displayed."}
-            </div>
-          )}
-          {m.status === "PAUSED" && (
-            <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
-              This market is paused by protocol risk controls.{" "}
-              {isV4Graduated(m)
-                ? "The Uniswap V4 pool remains on-chain. Public PairFi V4 trading is not enabled. PairFi does not send paused markets back to the bonding curve."
-                : m.ammPool
-                  ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
-                  : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}
-            </div>
-          )}
 
           <Tabs defaultValue="overview">
             <TabsList className="w-full justify-start overflow-x-auto">
@@ -102,7 +88,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
               <TabsTrigger value="about">About</TabsTrigger>
             </TabsList>
             <TabsContent value="overview" className="space-y-4 pt-3">
-              <RelativePerformanceChart pairId={m.pairId} baseSymbol={m.base.symbol} quoteSymbol={m.quote.symbol} />
+              <OverviewPanel m={m} />
               <QuoteAssetHealth m={m} />
             </TabsContent>
             <TabsContent value="trades" className="pt-3">
@@ -122,8 +108,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
             </TabsContent>
           </Tabs>
         </div>
-        <div className="hidden lg:block">
+        <div className="hidden min-w-0 lg:block">
           <div className="sticky top-20 space-y-3">
+            <YourPosition market={m} />
             <TradingPanel market={m} />
             <CreatorFees m={m} />
           </div>
@@ -141,7 +128,10 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
             <SheetTitle className="mb-3">
               {m.base.symbol} / {m.quote.symbol}
             </SheetTitle>
-            <TradingPanel market={m} />
+            <div className="space-y-3">
+              <YourPosition market={m} />
+              <TradingPanel market={m} />
+            </div>
           </SheetContent>
         </Sheet>
       </div>
@@ -149,14 +139,39 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   );
 }
 
-function Stat({ label, value, hint, valueClass }: { label: string; value: React.ReactNode; hint?: string; valueClass?: string }) {
+function OverviewPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
+  const venue = tradingVenue(m);
+  const lifecycle =
+    m.status === "ACTIVE_CURVE"
+      ? "This pair is trading on the PairFi bonding curve."
+      : m.status === "GRADUATING"
+        ? "Graduation target reached. Curve buying is halted until graduation is finalized."
+        : m.status === "GRADUATED" && isV4Graduated(m)
+          ? "Graduated to Uniswap V4. Graduation principal is permanently locked."
+          : m.status === "GRADUATED"
+            ? "Graduated off the bonding curve."
+            : `Market status: ${m.status.toLowerCase()}.`;
   return (
-    <div className="rounded-md border bg-card px-3 py-2" title={hint}>
-      <p className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-        {label}
-        {hint && <Info className="size-2.5" />}
-      </p>
-      <p className={cn("tabular text-sm font-semibold", valueClass)}>{value}</p>
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="rounded-md border bg-card p-4 text-sm">
+        <h3 className="font-semibold">Lifecycle</h3>
+        <p className="mt-2 text-xs text-muted-foreground">{lifecycle}</p>
+        <dl className="mt-3 space-y-1.5 text-xs">
+          <Row k="Venue" v={venue === "curve" ? "Bonding curve" : venue === "v4" ? "Uniswap V4" : venue === "v2" ? "Uniswap V2" : "—"} />
+          <Row k="Created" v={<ClientTime date={m.createdAt} />} />
+          <Row k="Last trade" v={m.lastTradeAt ? timeAgo(m.lastTradeAt) : "No trades yet"} />
+          <Row k="Graduation" v={m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "On curve" : m.status === "GRADUATED" ? "Complete" : m.status} />
+        </dl>
+      </div>
+      <div className="rounded-md border bg-card p-4 text-sm">
+        <h3 className="font-semibold">Contracts</h3>
+        <dl className="mt-3 space-y-1.5 text-xs">
+          <Row k={IDENTITY_LABELS.token} v={<ExplorerLink value={m.base.address} kind="token" />} />
+          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} />} />}
+          <Row k="Creator" v={<ExplorerLink value={m.creator} />} />
+        </dl>
+        <p className="mt-3 text-[11px] text-muted-foreground">Verify the token contract before trading. Market stats live in the strip above.</p>
+      </div>
     </div>
   );
 }
@@ -229,7 +244,7 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
                 <td className="tabular px-3 text-right">{formatTokenAmount(baseAmt, 18, 2)}</td>
                 <td className="tabular px-3 text-right">{formatTokenAmount(quoteAmt, quoteDecimals, 4)}</td>
                 <td className="tabular px-3 text-right">{formatUsd(t.valueUsd)}</td>
-                <td className="tabular px-3 text-right">{formatUsd(t.priceUsd)}</td>
+                <td className="tabular px-3 text-right">{formatUsd(t.priceUsd, false)}</td>
                 <td className="px-3">
                   <ExplorerLink value={t.wallet} />
                 </td>
@@ -324,12 +339,11 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
             <Row k="Quote reserve" v={`${formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 4)} ${m.quote.symbol}`} />
             <Row k="Tokens sold" v={`${formatTokenAmount(m.curve.tokensSold, 18, 0)} / ${formatTokenAmount(m.curve.curveSupply, 18, 0)}`} />
             <Row k="Reserved for graduation" v={`${formatTokenAmount((toBigInt(m.curve.totalSupply) - toBigInt(m.curve.curveSupply)).toString(), 18, 0)} ${m.base.symbol}`} />
-            <Row k="Graduation target" v={`${formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 2)} ${m.quote.symbol}`} />
           </dl>
         )}
       </div>
       <div className="rounded-md border bg-card p-4 text-sm">
-        <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : "Add / remove liquidity"}</h3>
+        <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "Liquidity begins at graduation" : "Add / remove liquidity"}</h3>
         {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
             Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after PairFi&apos;s Robinhood 4663 deployment.

@@ -105,6 +105,24 @@ export type Asset = {
   liquidityTotalUsd: string;
 };
 
+export type PairWalletPosition = {
+  pairId: string;
+  wallet: string;
+  quoteDecimals: number;
+  quoteSymbol: string;
+  baseDecimals: number;
+  quantityRaw: string;
+  costBasisQuoteRaw: string;
+  costBasisUsd: string | null;
+  realizedPnlQuoteRaw: string;
+  realizedPnlUsd: string | null;
+  buyCount: number;
+  sellCount: number;
+  usdComplete: boolean;
+  usdSource: "indexed_trade_value" | "unavailable";
+  available?: boolean;
+};
+
 export type Trade = {
   id: string;
   pairId: string;

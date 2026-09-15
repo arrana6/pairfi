@@ -45,7 +45,7 @@ export default function AdminMarkets() {
             <td>
               <MarketStatusBadge market={m} />
             </td>
-            <td className="tabular">{formatUsd(m.priceUsd)}</td>
+            <td className="tabular">{formatUsd(m.priceUsd, false)}</td>
             <td className="tabular">{formatUsd(m.volume24hUsd)}</td>
             <td className="tabular">{formatUsd(m.liquidityUsd)}</td>
             <td className="tabular">{formatCount(m.holderCount)}</td>

@@ -22,7 +22,7 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
             <th className="!text-right">Relative</th>
             <th className="!text-right">Volume 24h</th>
             <th className="!text-right">Liquidity</th>
-            <th className="!text-right">Mkt cap</th>
+              <th className="!text-right">FDV</th>
             <th className="!text-right">Holders</th>
             <th className="!text-right">Health</th>
             <th>Status</th>
@@ -59,7 +59,7 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
                   </div>
                 </Link>
               </td>
-              <td className="tabular px-3 text-right">{formatUsd(m.priceUsd)}</td>
+              <td className="tabular px-3 text-right">{formatUsd(m.priceUsd, false)}</td>
               <td className={cn("tabular px-3 text-right", trendClass(m.change24h))}>{m.change24h === null ? "—" : formatPercent(m.change24h, 1)}</td>
               <td className={cn("tabular px-3 text-right", trendClass(m.quoteChange24h))}>{m.quoteChange24h === null ? "—" : formatPercent(m.quoteChange24h, 1)}</td>
               <td className={cn("tabular px-3 text-right font-medium", trendClass(m.relative24h))}>{m.relative24h === null ? "—" : formatPercent(m.relative24h, 1)}</td>

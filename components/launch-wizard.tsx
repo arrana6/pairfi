@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatBps, formatTokenAmount, formatUsd } from "@/lib/format";
+import { formatBps, formatQuotePrice, formatTokenAmount, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type LaunchResult = {
@@ -302,7 +302,7 @@ export function LaunchWizard() {
                 <Row k="Graduation target (quote units)" v={preview.data && quote ? `${formatTokenAmount(preview.data[0], quote.decimals, 4)} ${quote.symbol}` : preview.isError ? "Oracle unavailable" : "—"} />
                 <Row k="Curve supply" v={preview.data ? `${formatTokenAmount(preview.data[3], 18, 0)} sold on curve` : "—"} />
                 <Row k="Reserved for graduation" v={preview.data && launchConfig ? `${formatTokenAmount(launchConfig[0] - preview.data[3], 18, 0)} + collected ${quote?.symbol}` : "—"} />
-                <Row k="Starting price" v={preview.data && quote ? `${startingPrice(preview.data[1], preview.data[2]).toPrecision(4)} ${quote.symbol} (${formatUsd(startingPrice(preview.data[1], preview.data[2]) * Number(quote.priceUsd ?? 0))})` : "—"} />
+                <Row k="Starting price" v={preview.data && quote ? `${formatQuotePrice(startingPrice(preview.data[1], preview.data[2]), quote.symbol)} (${formatUsd(startingPrice(preview.data[1], preview.data[2]) * Number(quote.priceUsd ?? 0), false)})` : "—"} />
                 <Row k="Trading fee (curve)" v={tradingFee ? `${formatBps(tradingFee[0])} · ${formatBps(tradingFee[1])} creator / ${formatBps(tradingFee[2])} protocol` : "—"} />
                 <Row k="Creator allocation" v="None pre-minted. Creators earn the creator share of trading fees." />
                 <Row k="Protocol allocation" v="None pre-minted. Protocol earns the protocol share of trading fees." />

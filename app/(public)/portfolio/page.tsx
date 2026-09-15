@@ -96,9 +96,9 @@ export default function PortfolioPage() {
                         </Link>
                       </td>
                       <td className="tabular px-3 text-right">{formatTokenAmount(p.quantity, 18, 2)}</td>
-                      <td className="tabular px-3 text-right">{formatUsd(p.priceUsd)}</td>
+                      <td className="tabular px-3 text-right">{formatUsd(p.priceUsd, false)}</td>
                       <td className="tabular px-3 text-right font-medium">{formatUsd(p.valueUsd)}</td>
-                      <td className="tabular px-3 text-right">{p.averageEntryUsd ? formatUsd(p.averageEntryUsd) : "—"}</td>
+                      <td className="tabular px-3 text-right">{p.averageEntryUsd ? formatUsd(p.averageEntryUsd, false) : "—"}</td>
                       <td className={cn("tabular px-3 text-right", trendClass(p.unrealizedPnlUsd))}>{p.unrealizedPnlUsd ? formatUsd(p.unrealizedPnlUsd) : "—"}</td>
                       <td className={cn("tabular px-3 text-right", trendClass(p.realizedPnlUsd))}>{p.realizedPnlUsd ? formatUsd(p.realizedPnlUsd) : "—"}</td>
                       <td className={cn("tabular px-3 text-right", trendClass(p.change24h))}>{formatPercent(p.change24h, 1)}</td>

@@ -88,12 +88,12 @@ function Side({ market: m, empty }: { market?: Market; empty: string }) {
         <MarketStatusBadge market={m} />
       </Link>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <KV k="Price" v={formatUsd(m.priceUsd)} />
+        <KV k="Price" v={formatUsd(m.priceUsd, false)} />
         <KV k="24h" v={<span className={trendClass(m.change24h)}>{m.change24h === null ? "—" : formatPercent(m.change24h, 2)}</span>} />
         <KV k="Relative 24h" v={<span className={trendClass(m.relative24h)}>{m.relative24h === null ? "—" : formatPercent(m.relative24h, 2)}</span>} />
         <KV k="Volume 24h" v={formatUsd(m.volume24hUsd)} />
         <KV k="Liquidity" v={formatUsd(m.liquidityUsd)} />
-        <KV k="Market cap" v={formatUsd(m.marketCapUsd)} />
+        <KV k="FDV" v={formatUsd(m.marketCapUsd)} />
         <KV k="Health" v={`${m.health}/100`} />
         <KV k="Venue" v={isV4Graduated(m) ? "Uniswap V4" : m.dex ?? (m.dataSource === "live" ? "AMM" : "PairFi")} />
       </dl>

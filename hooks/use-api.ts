@@ -8,6 +8,7 @@ import type {
   HealthScore,
   Market,
   Narrative,
+  PairWalletPosition,
   Portfolio,
   RelativePerformance,
   Stats,
@@ -74,6 +75,13 @@ export const useRelative = (pairId: string | undefined, period: string) =>
     ["relative", pairId, period],
     pairId ? `/api/pairs/${pairId}/relative-performance?period=${period}` : null,
     { refetchInterval: 20_000 },
+  );
+
+export const usePairPosition = (pairId: string | undefined, wallet: string | undefined) =>
+  useApi<PairWalletPosition>(
+    ["pair-position", pairId, wallet?.toLowerCase()],
+    pairId && wallet ? `/api/pairs/${pairId}/position/${wallet}` : null,
+    { refetchInterval: 8_000 },
   );
 
 export const useHolders = (pairId: string | undefined) =>
