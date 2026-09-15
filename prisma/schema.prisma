@@ -450,6 +450,9 @@ model IndexerState {
   id            Int      @id @default(1)
   lastBlock     BigInt
   chainId       Int
+  /// PairFiFactory being indexed. A factory change on the same chain clears protocol rows so
+  /// historical deployments (e.g. legacy PFTL) cannot mix with a public-ready redeploy.
+  factory       String   @default("")
   updatedAt     DateTime @updatedAt
 }
 

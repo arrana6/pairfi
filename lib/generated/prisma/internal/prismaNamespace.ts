@@ -2453,6 +2453,7 @@ export const IndexerStateScalarFieldEnum = {
   id: 'id',
   lastBlock: 'lastBlock',
   chainId: 'chainId',
+  factory: 'factory',
   updatedAt: 'updatedAt'
 } as const
 

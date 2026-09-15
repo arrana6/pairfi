@@ -371,7 +371,9 @@ function test46630PftlRegression() {
   const artifact = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
   assert.equal(artifact.chainId, 46630);
   assert.equal(artifact.uniswapKind, "TEST_MOCK_AMM");
-  assert.equal("v4LiquidityManager" in artifact, false);
+  assert.equal(String(artifact.factory).toLowerCase(), "0x16e0362187c31a35eed7d46c41c0b66adc3ebf49");
+  const v4Manager = String(artifact.v4LiquidityManager ?? "");
+  assert.equal(v4Manager === "" || /^0x0{40}$/i.test(v4Manager), true);
   assert.equal(existsSync(join(process.cwd(), "contracts", "deployments", "4663.json")), false);
   assert.doesNotThrow(() => requireDeploymentFile(46630));
   assert.throws(() => requireDeploymentFile(4663), /4663/);

@@ -60,16 +60,33 @@ export function requireDeploymentFile(chainId: number, cwd = process.cwd()): Dep
 }
 
 /**
- * Server-side address resolution: explicit env variables win, otherwise fall back to the Foundry
- * deployment artifact for the configured chain. Used by next.config.ts and the indexer.
+ * Archived 46630 PairFiFactory. Live contracts/deployments/46630.json must not use this address.
+ * Stale Production+Preview Vercel secrets still pinning this factory are ignored when the
+ * committed artifact has moved.
+ */
+export const HISTORICAL_46630_FACTORY = "0x9e0b74ac246b2c085420e68e46093de605d30788";
+
+function isHistoricalFactory(value: string | undefined): boolean {
+  return (value ?? "").toLowerCase() === HISTORICAL_46630_FACTORY;
+}
+
+/**
+ * Server-side address resolution. The committed deployment artifact is authoritative when present
+ * so a hosted Preview cannot keep serving the archived factory via leftover env secrets.
+ * Env fills only keys the artifact omits.
  */
 export function loadDeployment(chainId: number, cwd = process.cwd()): Partial<ProtocolAddresses> {
   const fromFile = requireDeploymentFile(chainId, cwd);
+  const fileFactory = fromFile.factory ? String(fromFile.factory).toLowerCase() : "";
+  const envFactory = (process.env.NEXT_PUBLIC_FACTORY_ADDRESS ?? "").toLowerCase();
+  const useFile =
+    Boolean(fileFactory) && (!envFactory || envFactory !== fileFactory || isHistoricalFactory(envFactory));
 
   const result: Partial<ProtocolAddresses> = {};
   for (const key of Object.keys(ADDRESS_ENV_KEYS) as (keyof ProtocolAddresses)[]) {
+    const fileValue = fromFile[key] ? String(fromFile[key]) : "";
     const envValue = process.env[ADDRESS_ENV_KEYS[key]];
-    const value = envValue && envValue.length > 0 ? envValue : fromFile[key];
+    const value = useFile && fileValue ? fileValue : envValue && envValue.length > 0 ? envValue : fileValue;
     if (value) result[key] = value as Address;
   }
   return result;
@@ -82,8 +99,9 @@ export function resolveIndexerStartBlock(chainId: number, cwd = process.cwd()): 
   const envSet = raw !== undefined && raw !== "";
   const envBlock = envSet ? BigInt(raw) : null;
 
-  if (envBlock != null && envBlock > 0n) return envBlock;
+  // contracts/deployments/<chainId>.json is authoritative for startBlock when present.
   if (fileBlock != null) return BigInt(fileBlock);
+  if (envBlock != null && envBlock > 0n) return envBlock;
   if (chainId === LOCAL_CHAIN_ID) return 0n;
   throw new Error(
     `INDEXER_START_BLOCK is required for chain ${chainId} (or add startBlock to contracts/deployments/${chainId}.json). Scanning from block 0 is not allowed on Robinhood Testnet.`,

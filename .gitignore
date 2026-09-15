@@ -40,6 +40,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local-only runtime data (isolated 46630 Postgres cluster, logs)
+.local/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

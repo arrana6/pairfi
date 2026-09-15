@@ -4,6 +4,7 @@ import { toNumber } from "@/lib/analytics/math";
 import { relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
 import { serializeGraduation } from "@/lib/graduation";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 
 export type PairWithRelations = Prisma.PairGetPayload<{
   include: { base: { include: { metadata: true } }; quote: true; narratives: true; v4Graduation: true };
@@ -176,6 +177,7 @@ export async function listMarkets(opts: {
   sort?: MarketSort;
   limit?: number;
 }) {
+  if (!(await indexerFollowsLiveFactory())) return [];
   const where: Prisma.PairWhereInput = {};
   if (!opts.includeHidden) where.hidden = false;
   if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();

@@ -13,6 +13,12 @@ export const BATCH_SIZE = BigInt(process.env.INDEXER_BATCH_SIZE ?? 2000);
 
 if (CHAIN_ID !== LOCAL_CHAIN_ID) {
   requireDeploymentFile(CHAIN_ID);
+  const rpc = RPC_URL.toLowerCase();
+  if (rpc.includes("127.0.0.1") || rpc.includes("localhost") || rpc.includes("0.0.0.0")) {
+    throw new Error(
+      `Indexer on chain ${CHAIN_ID} refuses localhost RPC (${RPC_URL}). Set INDEXER_RPC_URL to the Robinhood Testnet RPC.`,
+    );
+  }
 }
 
 export const client: PublicClient = createPublicClient({

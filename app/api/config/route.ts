@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { activeChain, isLocalChain, isTestnet } from "@/lib/chain/config";
-import { loadDeployment, loadTestAssets, missingDeploymentMessage } from "@/lib/chain/deployment.server";
+import { loadDeployment, loadTestAssets, missingDeploymentMessage, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import { dataFlags } from "@/lib/data/service";
 import { json } from "@/lib/api/serialize";
 
@@ -35,7 +35,13 @@ export async function GET() {
     addresses,
     testAssets: isTestnet ? loadTestAssets(activeChain.id) : [],
     protocol: state,
-    indexer: indexer ? { lastBlock: indexer.lastBlock, updatedAt: indexer.updatedAt } : null,
+    indexer: {
+      lastBlock: indexer?.lastBlock ?? null,
+      updatedAt: indexer?.updatedAt ?? null,
+      startBlock: resolveIndexerStartBlock(activeChain.id).toString(),
+      factory: addresses.factory ?? null,
+      chainId: indexer?.chainId ?? activeChain.id,
+    },
     protocolConfigured,
     deploymentError,
     ...flags,

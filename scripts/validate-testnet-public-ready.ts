@@ -86,8 +86,41 @@ function testRedeployGuardPresent() {
 function testArtifactIs46630() {
   const file = join(ROOT, "contracts/deployments/46630.json");
   assert.equal(existsSync(file), true);
-  const art = JSON.parse(readFileSync(file, "utf8")) as { chainId: number };
+  const art = JSON.parse(readFileSync(file, "utf8")) as {
+    chainId: number;
+    factory: string;
+    startBlock: number;
+    assetRegistry: string;
+    pairRegistry: string;
+    feeManager: string;
+    treasury: string;
+    emergencyManager: string;
+    tokenFactory: string;
+    curveFactory: string;
+    liquidityManager: string;
+    oracleAdapter: string;
+    accessManager: string;
+    graduationMode: string;
+  };
   assert.equal(art.chainId, 46630);
+  assert.equal(art.startBlock, 119872450);
+  assert.equal(art.factory.toLowerCase(), "0x16e0362187c31a35eed7d46c41c0b66adc3ebf49");
+  assert.equal(art.graduationMode, "V2_LEGACY_TEST");
+  for (const key of [
+    "accessManager",
+    "assetRegistry",
+    "oracleAdapter",
+    "emergencyManager",
+    "pairRegistry",
+    "feeManager",
+    "treasury",
+    "tokenFactory",
+    "curveFactory",
+    "liquidityManager",
+  ] as const) {
+    assert.match(art[key], /^0x[0-9a-fA-F]{40}$/);
+    assert.notEqual(art[key].toLowerCase(), "0x9e0b74ac246b2c085420e68e46093de605d30788");
+  }
 }
 
 function testHistoricalArtifactPreserved() {
@@ -97,6 +130,24 @@ function testHistoricalArtifactPreserved() {
   assert.equal(art.chainId, 46630);
   assert.equal(art.startBlock, 117532841);
   assert.equal(art.factory.toLowerCase(), "0x9e0b74ac246b2c085420e68e46093de605d30788");
+}
+
+function testArtifactOverridesHistoricalFactory() {
+  const nextConfig = read("next.config.ts");
+  assert.match(nextConfig, /HISTORICAL_46630_FACTORY/);
+  assert.match(nextConfig, /0x9e0b74ac246b2c085420e68e46093de605d30788/);
+  assert.match(nextConfig, /useArtifact/);
+  assert.match(nextConfig, /process\.env\[key\] = value/);
+  assert.match(nextConfig, /VERCEL === "1"/);
+  assert.match(nextConfig, /chainId === "31337"/);
+  const server = read("lib/chain/deployment.server.ts");
+  assert.match(server, /HISTORICAL_46630_FACTORY/);
+  assert.match(server, /useFile/);
+  const migrate = read("scripts/hosted-migrate.mjs");
+  assert.match(migrate, /prisma migrate deploy/);
+  assert.doesNotMatch(migrate, /prisma migrate reset/);
+  assert.doesNotMatch(migrate, /db push --force-reset/);
+  assert.doesNotMatch(migrate, /DROP DATABASE/);
 }
 
 function testDryRunDoesNotReplaceActiveManifest() {
@@ -117,6 +168,7 @@ function main() {
   testRedeployGuardPresent();
   testArtifactIs46630();
   testHistoricalArtifactPreserved();
+  testArtifactOverridesHistoricalFactory();
   testDryRunDoesNotReplaceActiveManifest();
   console.log("validate:testnet-public-ready ok");
 }

@@ -7,6 +7,8 @@ This repository historically synced schema with `prisma db push`. The first comm
 | `20260913124400_baseline` | Pre-V4 schema snapshot (all existing PairFi tables). **CREATE only.** |
 | `20260913124500_pair_v4_graduation` | Additive `PairV4Graduation` sidecar. Independently validated as safe. |
 | `20260913183000_v4_swap_trades` | Additive `TradeVenue.V4` plus optional `Trade.poolId` / `Trade.poolFeePips`. Does not rewrite CURVE/AMM rows. |
+| `20260914220000_multi_pair_public_ready` | Additive pair identity / token-1-to-N columns. Does not drop tables. |
+| `20260915120000_indexer_factory_isolation` | Additive `IndexerState.factory` so a 46630 redeploy cannot mix legacy PFTL rows. |
 
 Neither migration drops tables, drops columns, or rewrites `Pair`, `Trade`, `Holder`, or PFTL rows.
 
@@ -26,6 +28,8 @@ pnpm exec prisma generate
 ```
 
 `migrate deploy` applies `20260913124400_baseline` (full pre-V4 schema), `20260913124500_pair_v4_graduation` (sidecar), then `20260913183000_v4_swap_trades` (V4 trade venue). No resolve step.
+
+Hosted Vercel Preview/Production builds run the same additive `prisma migrate deploy` via `scripts/hosted-migrate.mjs` before `next build`. That script is a no-op off Vercel and never calls `migrate reset`.
 
 Local prototyping may still use `pnpm db:push` against a disposable database. Do not use `--force-reset` against a database that holds indexer history.
 

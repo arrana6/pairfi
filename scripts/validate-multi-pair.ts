@@ -47,6 +47,21 @@ function testIndexerMultiMap() {
   assert.doesNotMatch(handlers, /tokenToPair:/);
   assert.match(handlers, /PAIR_ACTIVATION/);
   assert.match(handlers, /CURVE_TRADING/);
+  assert.match(handlers, /if \(decoded.eventName === "PairCreated"\)/);
+  assert.match(handlers, /isPrimary: prior === 0/);
+  assert.match(handlers, /prisma\.pair\.count\(\{ where: \{ baseToken: base \} \}\)/);
+  const loop = read("indexer/index.ts");
+  assert.match(loop, /a\.factory/);
+  assert.match(loop, /a\.pairRegistry/);
+  assert.match(loop, /a\.feeManager/);
+  assert.match(loop, /a\.emergencyManager/);
+  assert.match(loop, /a\.treasury/);
+  assert.match(loop, /a\.assetRegistry/);
+  assert.match(loop, /a\.tokenFactory/);
+  assert.match(loop, /resetIndexedDataIfDeploymentChanged/);
+  const guard = read("lib/indexer/live-factory.ts");
+  assert.match(guard, /indexerFollowsLiveFactory/);
+  assert.match(read("lib/api/markets.ts"), /indexerFollowsLiveFactory/);
 }
 
 function testSearchResolvesTokenAndMarkets() {

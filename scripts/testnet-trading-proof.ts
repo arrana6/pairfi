@@ -1,5 +1,8 @@
 /**
- * End-to-end Buy/Sell proof on Robinhood Chain Testnet (46630) against the live PFTL/WETH curve.
+ * Historical PFTL Buy/Sell proof against the archived 46630 factory.
+ *
+ * The public-ready Testnet Beta uses a new factory in contracts/deployments/46630.json.
+ * PFTL is not migrated. This script aborts if the active manifest is the new factory.
  *
  * Read-only until environment + official WETH checks pass. Refuses Anvil 31337, mainnet 4663,
  * mock faucets, and any RPC that is not the official 46630 endpoint. Does not deploy contracts.
@@ -121,6 +124,10 @@ function refuseEnvironment(): { rpc: string; pk: Hex } {
   if (configured === ROBINHOOD_CHAIN_ID) fail("Refusing Robinhood mainnet 4663.");
   if (configured === ANVIL) fail("Refusing Anvil 31337. Use NEXT_PUBLIC_CHAIN_ID=46630.");
   if (configured !== TESTNET) fail(`Refusing chain ${configured}. Set NEXT_PUBLIC_CHAIN_ID=46630.`);
+  const liveFactory = String(requireDeploymentFile(TESTNET).factory ?? "").toLowerCase();
+  if (liveFactory === "0x16e0362187c31a35eed7d46c41c0b66adc3ebf49") {
+    fail("PFTL trading proof is historical. Active 46630.json is the public-ready factory; PFTL was not migrated.");
+  }
   if (activeChain.id !== TESTNET) fail(`activeChain.id is ${activeChain.id}, expected ${TESTNET}.`);
   if (process.env.NEXT_PUBLIC_ENABLE_DEV_WALLET === "true") {
     fail("NEXT_PUBLIC_ENABLE_DEV_WALLET must stay false on testnet.");

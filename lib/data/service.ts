@@ -11,6 +11,7 @@ import { LOCAL_CHAIN_ID } from "@/lib/chain/config";
 import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 import { cached, cacheKey } from "@/lib/data/cache";
 import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
@@ -695,6 +696,9 @@ export async function serviceToken(address: string) {
 
 export async function serviceCreator(wallet: string) {
   const addr = wallet.toLowerCase();
+  if (!(await indexerFollowsLiveFactory())) {
+    return { wallet: addr, tokens: [], markets: [], meta: demoMeta() };
+  }
   const tokens = await prisma.token.findMany({
     where: { creator: addr },
     include: { metadata: true, pairs: { include: { quote: true } } },
@@ -829,11 +833,13 @@ export async function serviceStats(): Promise<StatsResult> {
 export async function serviceSearch(q: string): Promise<SearchPayload> {
   if (!q.trim()) return { markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: meta([]) };
   if (!isLiveData()) {
+    const follow = await indexerFollowsLiveFactory();
     const lower = q.toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
     const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
     const [markets, assets, tokens, narratives, creators] = await Promise.all([
-      prisma.pair.findMany({
+      follow
+        ? prisma.pair.findMany({
         where: {
           hidden: false,
           OR: [
@@ -856,7 +862,8 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         include: { base: true, quote: true, v4Graduation: true },
         orderBy: { volume24hUsd: "desc" },
         take: 10,
-      }),
+      })
+        : Promise.resolve([]),
       prisma.asset.findMany({
         where: {
           OR: [
@@ -867,7 +874,8 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         },
         take: 6,
       }),
-      prisma.token.findMany({
+      follow
+        ? prisma.token.findMany({
         where: {
           OR: [
             { symbol: { contains: q, mode: "insensitive" } },
@@ -877,9 +885,10 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         },
         include: { _count: { select: { pairs: true } } },
         take: 6,
-      }),
+      })
+        : Promise.resolve([]),
       prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
-      isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
+      follow && isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
     ]);
     return {
       markets: markets.map((m) => ({

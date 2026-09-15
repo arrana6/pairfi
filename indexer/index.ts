@@ -34,13 +34,15 @@ async function main() {
     v4PoolManager: resolveOptionalV4PoolManager(),
   });
 
-  await resetIndexedDataIfChainChanged(CHAIN_ID);
+  await resetIndexedDataIfDeploymentChanged(CHAIN_ID, addresses.factory);
   await ensureNarratives();
   await bootstrapAdmins();
   await seedProtocolState(addresses);
 
   const state = await prisma.indexerState.findUnique({ where: { id: 1 } });
-  let fromBlock = state && state.chainId === CHAIN_ID ? state.lastBlock + 1n : START_BLOCK;
+  const sameDeployment =
+    state && state.chainId === CHAIN_ID && state.factory.toLowerCase() === addresses.factory.toLowerCase();
+  let fromBlock = sameDeployment ? state.lastBlock + 1n : START_BLOCK;
   if (fromBlock < START_BLOCK) fromBlock = START_BLOCK;
   console.log(`[indexer] startBlock ${START_BLOCK} rpc ${RPC_URL}`);
 
@@ -58,8 +60,8 @@ async function main() {
         }
         await prisma.indexerState.upsert({
           where: { id: 1 },
-          create: { id: 1, lastBlock: toBlock, chainId: CHAIN_ID },
-          update: { lastBlock: toBlock, chainId: CHAIN_ID },
+          create: { id: 1, lastBlock: toBlock, chainId: CHAIN_ID, factory: addresses.factory.toLowerCase() },
+          update: { lastBlock: toBlock, chainId: CHAIN_ID, factory: addresses.factory.toLowerCase() },
         });
         if (logs.length) console.log(`[indexer] ${fromBlock}-${toBlock}: ${logs.length} logs`);
         fromBlock = toBlock + 1n;
@@ -169,17 +171,25 @@ async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>)
 }
 
 /**
- * Pair / token / asset rows are not chain-scoped. Switching the indexer from Anvil to
- * Robinhood Testnet on the same database would mix markets. Drop indexed protocol data
- * when the stored chain id changes; admin users and narrative definitions stay.
+ * Pair / token / asset rows are not chain- or factory-scoped. Switching the indexer from Anvil
+ * to Robinhood Testnet, or from a legacy 46630 factory to a public-ready redeploy, would mix
+ * markets (including historical PFTL). Drop indexed protocol data when chain id or factory
+ * changes; admin users and narrative definitions stay. This is not `prisma migrate reset`.
  */
-async function resetIndexedDataIfChainChanged(chainId: number) {
+async function resetIndexedDataIfDeploymentChanged(chainId: number, factory: string) {
   const state = await prisma.indexerState.findUnique({ where: { id: 1 } });
-  if (!state || state.chainId === chainId) return;
-  console.warn(`[indexer] chain changed (${state.chainId} → ${chainId}); clearing indexed protocol data`);
+  if (!state) return;
+  const factoryLc = factory.toLowerCase();
+  const sameChain = state.chainId === chainId;
+  const sameFactory = (state.factory || "").toLowerCase() === factoryLc;
+  if (sameChain && sameFactory) return;
+  console.warn(
+    `[indexer] deployment changed (chain ${state.chainId}→${chainId}, factory ${state.factory || "(unset)"}→${factory}); clearing indexed protocol data`,
+  );
   await prisma.$transaction([
     prisma.pairNarrative.deleteMany(),
     prisma.pairV4Graduation.deleteMany(),
+    prisma.protocolFeeEvent.deleteMany(),
     prisma.trade.deleteMany(),
     prisma.holder.deleteMany(),
     prisma.position.deleteMany(),

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/dev-with-preview.mjs",
     "dev:next": "next dev -H 127.0.0.1 -p 4174",
-    "build": "next build",
+    "build": "node scripts/hosted-migrate.mjs && next build",
     "start": "next start -H 0.0.0.0 -p 4173",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
