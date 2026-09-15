@@ -12,7 +12,10 @@ export async function indexerFollowsLiveFactory(): Promise<boolean> {
   const { factory } = loadDeployment(activeChain.id);
   if (!factory) return false;
   const state = await prisma.indexerState.findUnique({ where: { id: 1 } }).catch(() => null);
-  if (!state) return true;
+  if (!state) {
+    const leftoverPairs = await prisma.pair.count().catch(() => 1);
+    return leftoverPairs === 0;
+  }
   if (state.chainId !== activeChain.id) return false;
   if (!state.factory) return false;
   return state.factory.toLowerCase() === factory.toLowerCase();

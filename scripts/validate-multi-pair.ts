@@ -61,6 +61,7 @@ function testIndexerMultiMap() {
   assert.match(loop, /resetIndexedDataIfDeploymentChanged/);
   const guard = read("lib/indexer/live-factory.ts");
   assert.match(guard, /indexerFollowsLiveFactory/);
+  assert.match(guard, /leftoverPairs/);
   assert.match(read("lib/api/markets.ts"), /indexerFollowsLiveFactory/);
 }
 
