@@ -2,19 +2,26 @@
 
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CandleChart } from "@/components/candle-chart";
 import { useChart } from "@/hooks/use-api";
+import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
 import { formatQuotePrice, formatUsd } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-const BUCKETS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"] as const;
 const TYPES = [
   { key: "price", label: "Price" },
   { key: "mcap", label: "FDV" },
   { key: "volume", label: "Volume" },
 ] as const;
 
+const STYLES = [
+  { key: "line", label: "Line" },
+  { key: "candles", label: "Candles" },
+] as const;
+
 type ChartType = (typeof TYPES)[number]["key"];
+type ChartStyle = (typeof STYLES)[number]["key"];
 type ChartPoint = {
   t: number;
   price: number;
@@ -27,10 +34,14 @@ type ChartPoint = {
 };
 
 export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string; quoteSymbol: string; className?: string }) {
-  const [bucket, setBucket] = useState<(typeof BUCKETS)[number]>("1h");
+  const [bucket, setBucket] = useState<(typeof CHART_INTERVALS)[number]>(DEFAULT_CHART_INTERVAL);
   const [type, setType] = useState<ChartType>("price");
+  const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");
   const { data, isLoading } = useChart(pairId, bucket);
+
+  const showCandles = type === "price" && style === "candles";
+  const tradeCandles = data?.tradeCandles ?? [];
 
   const points = useMemo(
     () =>
@@ -62,41 +73,87 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
     return formatUsd(row.priceUsd, false);
   };
 
+  const lineEmpty = points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0));
+  const candleEmpty = tradeCandles.length === 0;
+  const empty = showCandles ? candleEmpty : lineEmpty;
+
   return (
-    <div className={cn("flex flex-col rounded-md border bg-card", className)}>
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
-        <div className="flex gap-0.5">
+    <div
+      className={cn("flex min-w-0 flex-col rounded-md border bg-card", className)}
+      data-chart-interval={bucket}
+      data-chart-style={type === "price" ? style : type}
+      data-chart-type={type}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-xs">
+        <div className="flex gap-0.5" role="group" aria-label="Chart metric">
           {TYPES.map((t) => (
-            <button key={t.key} type="button" onClick={() => setType(t.key)} className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            <button
+              key={t.key}
+              type="button"
+              aria-pressed={type === t.key}
+              onClick={() => setType(t.key)}
+              className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
               {t.label}
             </button>
           ))}
         </div>
         {type === "price" && (
-          <div className="flex gap-0.5 border-l pl-2">
+          <div className="flex gap-0.5 border-l pl-2" role="group" aria-label="Chart style">
+            {STYLES.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                aria-label={`${s.label} chart`}
+                aria-pressed={style === s.key}
+                onClick={() => setStyle(s.key)}
+                className={cn("rounded px-2 py-1", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {type === "price" && (
+          <div className="flex gap-0.5 border-l pl-2" role="group" aria-label="Price unit">
             {(["usd", "quote"] as const).map((d) => (
-              <button key={d} type="button" onClick={() => setDenom(d)} className={cn("rounded px-2 py-1 uppercase", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+              <button
+                key={d}
+                type="button"
+                aria-pressed={denom === d}
+                onClick={() => setDenom(d)}
+                className={cn("rounded px-2 py-1", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
                 {d === "usd" ? "USD" : quoteSymbol}
               </button>
             ))}
           </div>
         )}
-        <div className="ml-auto flex gap-0.5">
-          {BUCKETS.map((b) => (
-            <button key={b} type="button" onClick={() => setBucket(b)} className={cn("rounded px-1.5 py-1 uppercase", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+        <div className="ml-auto flex flex-wrap gap-0.5" role="group" aria-label="Chart interval">
+          {CHART_INTERVALS.map((b) => (
+            <button
+              key={b}
+              type="button"
+              aria-label={`Interval ${b}`}
+              aria-pressed={bucket === b}
+              onClick={() => setBucket(b)}
+              className={cn("rounded px-1.5 py-1", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
               {b}
             </button>
           ))}
         </div>
       </div>
-      <div className="h-[430px] p-2 lg:h-[460px]">
+      <div className="h-[360px] p-2 sm:h-[400px] lg:h-[520px]">
         {isLoading ? (
           <Skeleton className="h-full w-full" />
-        ) : points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0)) ? (
+        ) : empty ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
             <p>{type === "mcap" ? "FDV history is not available." : "Waiting for more price history."}</p>
             <p className="text-xs">Not available for this interval — PairFi does not invent candles.</p>
           </div>
+        ) : showCandles ? (
+          <CandleChart candles={tradeCandles} unit={denom} quoteSymbol={quoteSymbol} />
         ) : type === "volume" ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>

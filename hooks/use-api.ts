@@ -66,9 +66,13 @@ export const useTrades = (pairId: string | undefined, limit = 50) =>
   useApi<{ trades: Trade[] }>(["trades", pairId, limit], pairId ? `/api/pairs/${pairId}/trades?limit=${limit}` : null, { refetchInterval: 8_000 });
 
 export const useChart = (pairId: string | undefined, bucket: string) =>
-  useApi<{ bucket: string; candles: Candle[] }>(["chart", pairId, bucket], pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null, {
-    refetchInterval: 15_000,
-  });
+  useApi<{ bucket: string; candles: Candle[]; tradeCandles: Candle[] }>(
+    ["chart", pairId, bucket],
+    pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null,
+    {
+      refetchInterval: 15_000,
+    },
+  );
 
 export const useRelative = (pairId: string | undefined, period: string) =>
   useApi<{ performance: RelativePerformance; series: { bucket: string; points: { t: string; token: number; quote: number }[] }; periods: RelativePerformance[] }>(

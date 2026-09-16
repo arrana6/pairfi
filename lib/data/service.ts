@@ -17,6 +17,8 @@ import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, ge
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
 import { cmcSpotPairs, cmcRobinhoodSupported } from "@/lib/data/providers/cmc";
 import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
+import { CHART_CANDLE_LIMIT, CHART_TRADE_FETCH_LIMIT } from "@/lib/chart/config";
+import { aggregateOhlcv, ohlcvToApiCandle } from "@/lib/chart/ohlcv";
 import { NARRATIVE_DEFS, isStableSymbol } from "@/lib/data/classify";
 import { gtTradesToTrades, livePoolToMarket, liveTokenToAsset, mergePools, ohlcvToCandles, relativeFromChanges } from "@/lib/data/normalize";
 import type {
@@ -297,13 +299,24 @@ export async function serviceGetMarket(pairId: string): Promise<MarketDetailResu
 export async function serviceChart(pairId: string, bucket: string, limit: number): Promise<ChartResult | { error: string }> {
   if (!BUCKETS[bucket]) return { error: `Unsupported bucket. Use one of ${Object.keys(BUCKETS).join(", ")}` };
   const id = pairId.toLowerCase();
+  const cap = Math.min(Math.max(limit, 1), CHART_CANDLE_LIMIT * 5);
   if (!isLiveData()) {
-    const rows = await prisma.priceSnapshot.findMany({
-      where: { pairId: id, bucket },
-      orderBy: { timestamp: "desc" },
-      take: limit,
-    });
+    const [rows, trades] = await Promise.all([
+      prisma.priceSnapshot.findMany({
+        where: { pairId: id, bucket },
+        orderBy: { timestamp: "desc" },
+        take: cap,
+      }),
+      prisma.trade.findMany({
+        where: { pairId: id },
+        orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
+        take: CHART_TRADE_FETCH_LIMIT,
+        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true },
+      }),
+    ]);
     rows.reverse();
+    const chronological = trades.slice().reverse();
+    const tradeCandles = aggregateOhlcv(chronological, bucket).slice(-cap).map(ohlcvToApiCandle);
     return {
       bucket,
       candles: rows.map((r) => ({
@@ -319,6 +332,7 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
         liq: r.liquidityUsd.toString(),
         n: r.trades,
       })),
+      tradeCandles,
       meta: demoMeta(),
     };
   }
@@ -334,11 +348,12 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
   };
   const spec = map[bucket];
   if (!spec) {
-    return { bucket, candles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
+    return { bucket, candles: [], tradeCandles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
   }
-  const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(limit, 1000));
+  const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(cap, 1000));
   const pool = await findLivePool(id);
-  return { bucket, candles: ohlcvToCandles(rows, pool?.quotePriceUsd ?? null), meta: meta(["geckoterminal"]) };
+  const candles = ohlcvToCandles(rows, pool?.quotePriceUsd ?? null);
+  return { bucket, candles, tradeCandles: candles, meta: meta(["geckoterminal"]) };
 }
 
 export async function serviceRelative(pairId: string, period: string): Promise<{

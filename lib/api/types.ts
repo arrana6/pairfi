@@ -151,6 +151,9 @@ export type Candle = {
   h: string;
   l: string;
   c: string;
+  oUsd?: string;
+  hUsd?: string;
+  lUsd?: string;
   cUsd: string;
   quoteUsd: string;
   v: string;

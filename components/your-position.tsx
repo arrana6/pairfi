@@ -36,7 +36,7 @@ export function YourPosition({ market: m, className }: { market: Market; classNa
   }, [isConnected, address, data, onChain, m.pairId, m.priceQuote, m.priceUsd, m.quote.decimals, m.quote.symbol]);
 
   return (
-    <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+    <div className={cn("flex flex-col gap-2 rounded-md border bg-card p-3", className)}>
       <p className="kicker">Your position</p>
       {!isConnected || !address ? (
         <p className="text-sm text-muted-foreground">Connect wallet to view your position.</p>
@@ -45,21 +45,21 @@ export function YourPosition({ market: m, className }: { market: Market; classNa
       ) : view.kind === "empty" ? (
         <p className="text-sm text-muted-foreground">No position yet.</p>
       ) : view.kind === "closed" ? (
-        <div className="space-y-2 text-sm">
+        <div className="space-y-1.5 text-sm">
           <p className="text-muted-foreground">No open position.</p>
           {view.hasRealizedPnl && view.realizedPnlUsd ? (
             <Row label="Realized P&L" value={view.realizedPnlUsd} tone={view.realizedPnlUsd} />
           ) : null}
         </div>
       ) : view.kind === "indexing" ? (
-        <div className="space-y-2 text-sm">
-          <p className="tabular text-lg font-semibold">{formatTokenAmount(view.quantityRaw, 18, 2)} {m.base.symbol}</p>
+        <div className="space-y-1.5 text-sm">
+          <p className="tabular text-base font-semibold">{formatTokenAmount(view.quantityRaw, 18, 2)} {m.base.symbol}</p>
           <Row label="Current value" value={valueLine(view.currentValueUsd, view.currentValueQuote)} />
           <p className="text-xs text-muted-foreground">{view.disclaimer}</p>
         </div>
       ) : (
-        <div className="space-y-2 text-sm">
-          <p className="tabular text-lg font-semibold">
+        <div className="space-y-1.5 text-sm">
+          <p className="tabular text-base font-semibold">
             {formatTokenAmount(view.quantityRaw, 18, 2)} {m.base.symbol}
           </p>
           <Row label="Current value" value={valueLine(view.currentValueUsd, view.currentValueQuote)} />

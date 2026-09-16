@@ -33,8 +33,15 @@ function testMainPageStructure() {
   assert.ok(relAt > analyticsAt && analyticsAt >= 0, "Relative Performance must live in Analytics");
   assert.equal(pairPage.includes("PairPriceHero"), false, "standalone Current Price hero must be merged");
   assert.equal(pairPage.includes("PairMarketStrip"), false, "duplicate stats strip must be removed");
-  assert.equal((pairPage.match(/<YourPosition/g) ?? []).length, 2, "Your Position: desktop column + mobile sheet");
-  assert.equal((pairPage.match(/<TradingPanel/g) ?? []).length, 2, "Buy/Sell: desktop column + mobile sheet");
+  assert.equal((pairPage.match(/<YourPosition/g) ?? []).length, 1, "Your Position lives once in the trading column");
+  assert.equal((pairPage.match(/<TradingPanel/g) ?? []).length, 1, "Buy/Sell lives once in the trading column");
+  const gridStart = pairPage.indexOf("data-pair-trading-grid");
+  const col = pairPage.slice(pairPage.indexOf("data-pair-trade-col", gridStart), pairPage.indexOf("<PairGraduationCard", gridStart));
+  assert.ok(col.indexOf("<TradingPanel") >= 0 && col.indexOf("<TradingPanel") < col.indexOf("<YourPosition"), "Buy/Sell must sit above Your Position");
+  assert.match(pairPage, /data-pair-trading-grid/);
+  assert.match(pairPage, /minmax\(0,1fr\)_minmax\(320px,330px\)/);
+  assert.doesNotMatch(pairPage, /isConnected/);
+  assert.doesNotMatch(pairPage, /SheetTrigger/);
 }
 
 function testPublicFeesRemoved() {
@@ -77,8 +84,14 @@ function testAboutProfile() {
 }
 
 function testChartHeight() {
-  assert.match(chart, /h-\[430px\]/);
-  assert.match(chart, /lg:h-\[460px\]/);
+  assert.match(chart, /h-\[360px\]/);
+  assert.match(chart, /lg:h-\[520px\]/);
+  assert.match(chart, /DEFAULT_CHART_INTERVAL/);
+  assert.match(chart, /DEFAULT_PRICE_CHART_STYLE/);
+  assert.match(chart, /Candles/);
+  assert.match(chart, /Line/);
+  assert.match(chart, /CandleChart/);
+  assert.doesNotMatch(chart, /uppercase/);
   assert.match(chart, /FDV/);
   assert.match(overview, /Current price/);
   assert.match(overview, /label="FDV"/);

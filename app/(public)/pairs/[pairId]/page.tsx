@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use } from "react";
 import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import type { Address } from "viem";
@@ -24,7 +24,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { formatCount, formatPercent, formatTokenAmount, formatUsd, timeAgo, toBigInt, trendClass } from "@/lib/format";
 import { relativeFromMarket } from "@/lib/product/relative";
 import { activeChain } from "@/lib/chain/config";
@@ -33,7 +32,6 @@ import { cn } from "@/lib/utils";
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
   const { data, isLoading, isError } = useMarket(pairId);
-  const [tradeOpen, setTradeOpen] = useState(false);
 
   if (isLoading) return <PairSkeleton />;
   if (isError || !data) {
@@ -50,7 +48,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   const m = data.market;
 
   return (
-    <div className="space-y-4 pb-20 lg:pb-0">
+    <div className="space-y-4">
       <PairHero market={m} />
       <PairMarketOverview market={m} />
 
@@ -73,14 +71,17 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
-        <div className="hidden min-w-0 lg:block">
-          <div className="sticky top-20 space-y-3">
-            <YourPosition market={m} />
-            <TradingPanel market={m} />
-            <CreatorFees m={m} />
-          </div>
+      <div
+        data-pair-trading-grid
+        className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,330px)]"
+      >
+        <div data-pair-chart className="min-w-0">
+          <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
+        </div>
+        <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
+          <TradingPanel market={m} className="w-full min-w-0" />
+          <YourPosition market={m} className="w-full min-w-0" />
+          <CreatorFees m={m} />
         </div>
       </div>
 
@@ -116,24 +117,6 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         </TabsContent>
       </Tabs>
 
-      <div className="fixed inset-x-0 bottom-14 z-30 border-t bg-background/95 p-3 backdrop-blur lg:hidden">
-        <Sheet open={tradeOpen} onOpenChange={setTradeOpen}>
-          <SheetTrigger asChild>
-            <Button className="h-11 w-full text-base font-semibold">
-              {tradingVenue(m) === "v4" ? `V4 status · ${m.base.symbol}` : `Trade ${m.base.symbol}`}
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[92vh] overflow-y-auto rounded-t-lg p-4">
-            <SheetTitle className="mb-3">
-              {m.base.symbol} / {m.quote.symbol}
-            </SheetTitle>
-            <div className="space-y-3">
-              <YourPosition market={m} />
-              <TradingPanel market={m} />
-            </div>
-          </SheetContent>
-        </Sheet>
-      </div>
     </div>
   );
 }
@@ -558,9 +541,9 @@ function PairSkeleton() {
         </div>
       </div>
       <Skeleton className="h-24" />
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <Skeleton className="h-[460px]" />
-        <Skeleton className="h-[460px]" />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,330px)]">
+        <Skeleton className="h-[360px] lg:h-[520px]" />
+        <Skeleton className="h-[360px] lg:h-[520px]" />
       </div>
     </div>
   );
