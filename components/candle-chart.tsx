@@ -6,12 +6,18 @@ import {
   ColorType,
   CrosshairMode,
   HistogramSeries,
+  LineStyle,
   createChart,
   type IChartApi,
+  type IPriceLine,
   type ISeriesApi,
   type UTCTimestamp,
+  type BarPrice,
 } from "lightweight-charts";
 import type { Candle } from "@/lib/api/types";
+import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { PRICE_SCALE_MARGINS, VOLUME_PANE_FRACTION, VOLUME_SCALE_MARGINS } from "@/lib/chart/config";
+import type { OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
 import { parsePlain, formatPlain } from "@/lib/decimal-plain";
 import { cn } from "@/lib/utils";
@@ -66,24 +72,38 @@ type ChartRow = {
   up: boolean;
 };
 
+const UP_LINE = "rgba(52, 211, 153, 0.72)";
+const DOWN_LINE = "rgba(251, 113, 133, 0.72)";
+
 export function CandleChart({
   candles,
   unit,
   quoteSymbol,
+  currentPrice,
+  onHoverOhlc,
   className,
 }: {
   candles: Candle[];
   unit: Unit;
   quoteSymbol: string;
+  currentPrice?: string | null;
+  onHoverOhlc?: (ohlc: OhlcValues | null) => void;
   className?: string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const priceLineRef = useRef<IPriceLine | null>(null);
   const fittedRef = useRef(false);
   const byTimeRef = useRef<Map<UTCTimestamp, ChartRow>>(new Map());
+  const axisDigitsRef = useRef(8);
+  const onHoverRef = useRef(onHoverOhlc);
   const [hover, setHover] = useState<HoverState | null>(null);
+
+  useEffect(() => {
+    onHoverRef.current = onHoverOhlc;
+  }, [onHoverOhlc]);
 
   const rows = useMemo(
     () =>
@@ -138,7 +158,7 @@ export function CandleChart({
       },
       rightPriceScale: {
         borderVisible: false,
-        scaleMargins: { top: 0.06, bottom: 0.28 },
+        scaleMargins: { ...PRICE_SCALE_MARGINS },
       },
       timeScale: {
         borderVisible: false,
@@ -153,7 +173,12 @@ export function CandleChart({
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
       localization: {
-        priceFormatter: (price: number) => formatOhlcvPrice(String(price), unit, quoteSymbol),
+        priceFormatter: (price: number) => formatChartAxisPrice(price, unit, axisDigitsRef.current),
+        tickmarksPriceFormatter: (prices: BarPrice[]) => {
+          const { labels, digits } = formatAxisTickPrices(prices, unit);
+          axisDigitsRef.current = digits;
+          return labels;
+        },
       },
     });
 
@@ -165,8 +190,8 @@ export function CandleChart({
       wickUpColor: "#34d399",
       wickDownColor: "#fb7185",
       priceLineVisible: false,
-      lastValueVisible: true,
-      priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => formatOhlcvPrice(String(p), unit, quoteSymbol) },
+      lastValueVisible: false,
+      priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => formatChartAxisPrice(p, unit, axisDigitsRef.current) },
     });
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceScaleId: "volume",
@@ -175,18 +200,20 @@ export function CandleChart({
       priceLineVisible: false,
     });
     chart.priceScale("volume").applyOptions({
-      scaleMargins: { top: 0.78, bottom: 0 },
+      scaleMargins: { ...VOLUME_SCALE_MARGINS },
       borderVisible: false,
     });
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || param.time == null) {
         setHover(null);
+        onHoverRef.current?.(null);
         return;
       }
       const row = byTimeRef.current.get(param.time as UTCTimestamp);
       if (!row) {
         setHover(null);
+        onHoverRef.current?.(null);
         return;
       }
       setHover({
@@ -202,18 +229,22 @@ export function CandleChart({
         width: el.clientWidth,
         height: el.clientHeight,
       });
+      onHoverRef.current?.({ o: row.open, h: row.high, l: row.low, c: row.close });
     });
 
     chartRef.current = chart;
     candleSeriesRef.current = candleSeries;
     volumeSeriesRef.current = volumeSeries;
+    priceLineRef.current = null;
     fittedRef.current = false;
 
     return () => {
+      onHoverRef.current?.(null);
       chart.remove();
       chartRef.current = null;
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
+      priceLineRef.current = null;
     };
   }, [unit, quoteSymbol]);
 
@@ -245,8 +276,45 @@ export function CandleChart({
     }
   }, [rows]);
 
+  useEffect(() => {
+    const series = candleSeriesRef.current;
+    if (!series) return;
+    const lastRow = rows.at(-1);
+    const priceText = currentPrice && currentPrice.length > 0 ? currentPrice : lastRow?.close;
+    const price = priceText ? chartNumber(priceText) : 0;
+    if (!price) {
+      if (priceLineRef.current) {
+        series.removePriceLine(priceLineRef.current);
+        priceLineRef.current = null;
+      }
+      return;
+    }
+    const up = lastRow ? lastRow.closeN >= lastRow.openN : true;
+    const color = up ? UP_LINE : DOWN_LINE;
+    const opts = {
+      price,
+      color,
+      lineWidth: 1 as const,
+      lineStyle: LineStyle.Dashed,
+      lineVisible: true,
+      axisLabelVisible: true,
+      title: "",
+      axisLabelColor: color,
+      axisLabelTextColor: "#0c0c0f",
+    };
+    if (!priceLineRef.current) {
+      priceLineRef.current = series.createPriceLine(opts);
+    } else {
+      priceLineRef.current.applyOptions(opts);
+    }
+  }, [currentPrice, rows]);
+
   return (
-    <div className={cn("relative h-full w-full", className)}>
+    <div
+      className={cn("relative h-full w-full", className)}
+      data-volume-pane-fraction={VOLUME_PANE_FRACTION}
+      data-current-price-line={currentPrice || last?.close ? "true" : "false"}
+    >
       <div ref={hostRef} className="h-full w-full" role="img" aria-label={summary} />
       {hover ? (
         <div

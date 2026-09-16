@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { containsScientific } from "@/lib/decimal-plain";
-import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
+import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE, VOLUME_PANE_FRACTION } from "@/lib/chart/config";
+import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { ohlcHeaderView } from "@/lib/chart/ohlc-header";
 import { aggregateOhlcv, formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
 
 const root = resolve(process.cwd());
@@ -189,6 +191,87 @@ function testDefaultsAndSource() {
   assert.match(chart, /type === "volume"/);
   const candleMount = chart.slice(chart.indexOf("showCandles"), chart.indexOf("showCandles") + 400);
   assert.match(candleMount, /type === "price"/);
+  assert.match(chart, /data-ohlc-header/);
+  assert.match(chart, /currentPriceUsd/);
+  const candles = readFileSync(resolve(root, "components/candle-chart.tsx"), "utf8");
+  assert.match(candles, /createPriceLine/);
+  assert.match(candles, /axisLabelVisible: true/);
+  assert.match(candles, /VOLUME_SCALE_MARGINS/);
+  assert.ok(VOLUME_PANE_FRACTION >= 0.15 && VOLUME_PANE_FRACTION <= 0.18);
+}
+
+function testChartAxisPrecision() {
+  const ticks = [0.00002402, 0.000024015, 0.00002401, 0.000024005, 0.000024];
+  const { labels, digits } = formatAxisTickPrices(ticks, "usd");
+  assert.equal(new Set(labels).size, labels.length, `axis labels collided: ${labels.join(", ")}`);
+  assert.ok(digits >= 8, `expected extra axis digits, got ${digits}`);
+  for (const label of labels) {
+    refuteSci("axis label", label);
+    assert.match(label, /^\$0\.000024/);
+  }
+  const sample = formatChartAxisPrice(0.00002402, "usd", 9);
+  assert.equal(sample, "$0.000024020");
+  refuteSci("axis sample", sample);
+  const quote = formatChartAxisPrice(0.000000007503, "quote", 12);
+  assert.equal(quote, "0.000000007503");
+  refuteSci("axis quote", quote);
+}
+
+function testOhlcHeader() {
+  const latest = { o: "0.00002401", h: "0.00002402", l: "0.00002399", c: "0.00002400" };
+  const idle = ohlcHeaderView({
+    pairLabel: "PAIR/WETH",
+    interval: "5m",
+    unit: "usd",
+    quoteSymbol: "WETH",
+    latest,
+    hovered: null,
+  });
+  assert.equal(idle.source, "latest");
+  assert.equal(idle.title, "PAIR/WETH · 5m");
+  assert.equal(idle.open, "$0.00002401");
+  assert.equal(idle.high, "$0.00002402");
+  assert.equal(idle.low, "$0.00002399");
+  assert.equal(idle.close, "$0.00002400");
+  assert.equal(idle.changeLabel, "-0.04%");
+  assert.equal(idle.up, false);
+  refuteSci("ohlc open", idle.open);
+  refuteSci("ohlc change", idle.changeLabel);
+
+  const hovered = { o: "0.00002300", h: "0.00002350", l: "0.00002290", c: "0.00002310" };
+  const active = ohlcHeaderView({
+    pairLabel: "PAIR/WETH",
+    interval: "5m",
+    unit: "usd",
+    quoteSymbol: "WETH",
+    latest,
+    hovered,
+  });
+  assert.equal(active.source, "hover");
+  assert.equal(active.open, "$0.00002300");
+  assert.equal(active.close, "$0.00002310");
+  assert.equal(active.up, true);
+
+  const quote = ohlcHeaderView({
+    pairLabel: "PAIR/WETH",
+    interval: "5m",
+    unit: "quote",
+    quoteSymbol: "WETH",
+    latest: { o: "0.000000007503", h: "0.000000007510", l: "0.000000007490", c: "0.000000007503" },
+    hovered: null,
+  });
+  assert.equal(quote.open, "0.000000007503 WETH");
+  assert.equal(quote.close, "0.000000007503 WETH");
+  assert.equal(quote.changeLabel, "0.00%");
+  refuteSci("ohlc quote", quote.open);
+}
+
+function testPriceLineUsesMarketPrice() {
+  const candles = readFileSync(resolve(root, "components/candle-chart.tsx"), "utf8");
+  assert.match(candles, /currentPrice/);
+  assert.match(candles, /createPriceLine/);
+  assert.match(candles, /lastRow \? lastRow.closeN >= lastRow.openN/);
+  assert.doesNotMatch(candles, /side === "BUY"/);
 }
 
 testSingleTradeCandle();
@@ -200,4 +283,7 @@ testUsdAndQuoteAggregation();
 testUsdgSixDecimals();
 testNoScientificNotationInDisplayedValues();
 testDefaultsAndSource();
+testChartAxisPrecision();
+testOhlcHeader();
+testPriceLineUsesMarketPrice();
 console.log("validate-ohlcv: PASS");

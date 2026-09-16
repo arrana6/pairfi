@@ -3,7 +3,7 @@
  * Covers USD and quote-asset display used by pair detail, charts, and markets.
  */
 import assert from "node:assert/strict";
-import { containsScientific, formatDecimalString, formatQuotePrice, formatUsd, formatUsdPrice } from "@/lib/format";
+import { containsScientific, formatDecimalString, formatGraduationPct, formatQuotePrice, formatUsd, formatUsdPrice } from "@/lib/format";
 
 function refuteSci(label: string, value: string) {
   assert.equal(containsScientific(value), false, `${label} leaked scientific notation: ${value}`);
@@ -19,6 +19,8 @@ function testUsdPolicy() {
   assert.equal(formatUsdPrice("0.0024"), "$0.0024");
   assert.equal(formatUsdPrice(0.00002401), "$0.00002401");
   assert.equal(formatUsdPrice("0.00002401"), "$0.00002401");
+  assert.equal(formatUsdPrice("0.000024"), "$0.00002400");
+  assert.equal(formatUsdPrice("0.000024000000000000000012288"), "$0.00002400");
   assert.equal(formatUsdPrice(0.0000003578), "$0.0000003578");
   assert.equal(formatUsdPrice("0.0000003578"), "$0.0000003578");
   refuteSci("usd 0.00002401", formatUsdPrice(0.00002401));
@@ -33,6 +35,7 @@ function testQuotePolicy() {
   assert.equal(formatQuotePrice("0.000000007504"), "0.000000007504");
   assert.equal(formatQuotePrice(0.000000007504), "0.000000007504");
   assert.equal(formatQuotePrice("0.000000007504", "WETH"), "0.000000007504 WETH");
+  assert.equal(formatQuotePrice("0.000000007503", "WETH"), "0.000000007503 WETH");
   refuteSci("quote 0.000000007504", formatQuotePrice("0.000000007504"));
   refuteSci("quote number", formatQuotePrice(7.504e-9));
 }
@@ -69,10 +72,21 @@ function testDefaultFormatUsdTiny() {
   refuteSci("formatUsd tiny", formatUsd("2.401e-5"));
 }
 
+function testGraduationPctPrecision() {
+  assert.equal(formatGraduationPct(0), "0%");
+  assert.equal(formatGraduationPct(1.28e-19), "0%");
+  assert.equal(formatGraduationPct(0.000047), "0.0047%");
+  assert.equal(formatGraduationPct(0.0002), "0.02%");
+  assert.equal(formatGraduationPct(0.025), "2.5%");
+  assert.equal(formatGraduationPct(1), "100%");
+  refuteSci("graduation tiny", formatGraduationPct(0.000047));
+}
+
 testUsdPolicy();
 testQuotePolicy();
 testTinyNonzeroNotZero();
 testCompactStillForLarge();
 testDecimalStringTiny();
 testDefaultFormatUsdTiny();
+testGraduationPctPrecision();
 console.log("validate-price-format: PASS");

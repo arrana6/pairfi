@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CandleChart } from "@/components/candle-chart";
 import { useChart } from "@/hooks/use-api";
+import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
 import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
+import { ohlcHeaderView, type OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatQuotePrice, formatUsd } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -33,15 +35,30 @@ type ChartPoint = {
   volumeRaw: string;
 };
 
-export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string; quoteSymbol: string; className?: string }) {
+export function PriceChart({
+  pairId,
+  quoteSymbol,
+  pairLabel,
+  currentPriceUsd,
+  currentPriceQuote,
+  className,
+}: {
+  pairId: string;
+  quoteSymbol: string;
+  pairLabel?: string;
+  currentPriceUsd?: string | null;
+  currentPriceQuote?: string | null;
+  className?: string;
+}) {
   const [bucket, setBucket] = useState<(typeof CHART_INTERVALS)[number]>(DEFAULT_CHART_INTERVAL);
   const [type, setType] = useState<ChartType>("price");
   const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");
+  const [hoverOhlc, setHoverOhlc] = useState<OhlcValues | null>(null);
   const { data, isLoading } = useChart(pairId, bucket);
 
   const showCandles = type === "price" && style === "candles";
-  const tradeCandles = data?.tradeCandles ?? [];
+  const tradeCandles = useMemo(() => data?.tradeCandles ?? [], [data]);
 
   const points = useMemo(
     () =>
@@ -65,7 +82,33 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
   const changePct =
     first && last && Number.isFinite(first.price) && first.price !== 0 ? ((last.price - first.price) / first.price) * 100 : null;
 
-  const fmtAxis = (v: number) => (type === "price" && denom === "quote" ? formatQuotePrice(v) : formatUsd(v));
+  const latestOhlc = useMemo<OhlcValues | null>(() => {
+    const c = tradeCandles.at(-1);
+    if (!c) return null;
+    if (denom === "usd") return { o: c.oUsd ?? c.cUsd, h: c.hUsd ?? c.cUsd, l: c.lUsd ?? c.cUsd, c: c.cUsd };
+    return { o: c.o, h: c.h, l: c.l, c: c.c };
+  }, [tradeCandles, denom]);
+
+  const ohlc = latestOhlc
+    ? ohlcHeaderView({
+        pairLabel: pairLabel && pairLabel.length > 0 ? pairLabel : quoteSymbol,
+        interval: bucket,
+        unit: denom,
+        quoteSymbol,
+        latest: latestOhlc,
+        hovered: hoverOhlc,
+      })
+    : null;
+
+  const currentPrice = denom === "usd" ? currentPriceUsd : currentPriceQuote;
+  const lineAxisDigits = useMemo(() => {
+    if (type !== "price") return 2;
+    return formatAxisTickPrices(
+      points.map((p) => p.price),
+      denom,
+    ).digits;
+  }, [points, type, denom]);
+  const fmtAxis = (v: number) => (type === "price" ? formatChartAxisPrice(v, denom, lineAxisDigits) : formatUsd(v));
   const fmtTip = (row: ChartPoint) => {
     if (type === "volume") return formatUsd(row.volumeRaw ?? row.volume);
     if (type === "mcap") return formatUsd(row.mcapRaw ?? row.mcap);
@@ -121,7 +164,10 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
                 key={d}
                 type="button"
                 aria-pressed={denom === d}
-                onClick={() => setDenom(d)}
+                onClick={() => {
+                  setDenom(d);
+                  setHoverOhlc(null);
+                }}
                 className={cn("rounded px-2 py-1", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {d === "usd" ? "USD" : quoteSymbol}
@@ -136,7 +182,10 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
               type="button"
               aria-label={`Interval ${b}`}
               aria-pressed={bucket === b}
-              onClick={() => setBucket(b)}
+              onClick={() => {
+                setBucket(b);
+                setHoverOhlc(null);
+              }}
               className={cn("rounded px-1.5 py-1", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {b}
@@ -144,6 +193,20 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
           ))}
         </div>
       </div>
+      {showCandles && ohlc ? (
+        <div
+          data-ohlc-header
+          data-ohlc-source={ohlc.source}
+          className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[11px] leading-4"
+        >
+          <span className="shrink-0 text-muted-foreground">{ohlc.title}</span>
+          <span className="tabular">O {ohlc.open}</span>
+          <span className="tabular">H {ohlc.high}</span>
+          <span className="tabular">L {ohlc.low}</span>
+          <span className="tabular">C {ohlc.close}</span>
+          <span className={cn("tabular", ohlc.up ? "text-emerald-400" : "text-rose-400")}>{ohlc.changeLabel}</span>
+        </div>
+      ) : null}
       <div className="h-[360px] p-2 sm:h-[400px] lg:h-[520px]">
         {isLoading ? (
           <Skeleton className="h-full w-full" />
@@ -153,7 +216,13 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
             <p className="text-xs">Not available for this interval — PairFi does not invent candles.</p>
           </div>
         ) : showCandles ? (
-          <CandleChart candles={tradeCandles} unit={denom} quoteSymbol={quoteSymbol} />
+          <CandleChart
+            candles={tradeCandles}
+            unit={denom}
+            quoteSymbol={quoteSymbol}
+            currentPrice={currentPrice}
+            onHoverOhlc={setHoverOhlc}
+          />
         ) : type === "volume" ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>

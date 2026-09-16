@@ -70,6 +70,15 @@ function usdMaxFrac(abs: PlainDec): number {
   return Math.max(8, significantFractionDigits(abs, 4, 18));
 }
 
+/** Keep the adaptive window so $0.000024 does not collapse to a 6-decimal look. */
+function usdMinFrac(abs: PlainDec, maxFrac: number): number {
+  const one = parsePlain("1")!;
+  if (cmpAbs(abs, one) >= 0) return 2;
+  const four = parsePlain("0.0001")!;
+  if (cmpAbs(abs, four) < 0) return maxFrac;
+  return 0;
+}
+
 function quoteMaxFrac(abs: PlainDec): number {
   const one = parsePlain("1")!;
   if (cmpAbs(abs, one) >= 0) return 6;
@@ -113,8 +122,9 @@ export function formatUsd(value: string | number | bigint | { toFixed?: (digits?
   }
 
   const one = parsePlain("1")!;
-  const minFrac = cmpAbs(abs, one) >= 0 ? 2 : 0;
-  const body = formatPlain(abs, { maxFrac: usdMaxFrac(abs), minFrac, grouping: cmpAbs(abs, one) >= 0 });
+  const maxFrac = usdMaxFrac(abs);
+  const minFrac = usdMinFrac(abs, maxFrac);
+  const body = formatPlain(abs, { maxFrac, minFrac, grouping: cmpAbs(abs, one) >= 0 });
   return assertNoSci(`${d.neg ? "-" : ""}$${body}`);
 }
 
@@ -150,7 +160,10 @@ export function formatQuotePrice(
     const t = formatTinyThreshold(false);
     return symbol ? `${t} ${symbol}` : t;
   }
-  const body = formatPlain(d, { maxFrac: quoteMaxFrac(abs), minFrac: 0, grouping: false });
+  const maxFrac = quoteMaxFrac(abs);
+  const thousandth = parsePlain("0.001")!;
+  const minFrac = cmpAbs(abs, thousandth) < 0 ? maxFrac : 0;
+  const body = formatPlain(d, { maxFrac, minFrac, grouping: false });
   const out = assertNoSci(body);
   return symbol ? `${out} ${symbol}` : out;
 }
@@ -190,6 +203,29 @@ export function formatDecimalString(str: string, maxFraction = 4): string {
   const one = parsePlain("1")!;
   const extra = cmpAbs(abs, one) < 0 ? Math.max(requested, Math.min(6, significantFractionDigits(abs, 4, 18))) : requested;
   return assertNoSci(formatPlain(d, { maxFrac: extra, minFrac: 0, grouping: false }));
+}
+
+/**
+ * Bonding-curve graduation progress as a percent string.
+ * Tiny nonzero progress stays visible (0.0047% must not become 0.00%).
+ * Dust that still rounds to 0 at 6 decimal places is shown as 0%.
+ */
+export function formatGraduationPct(progress: number): string {
+  const pct = progress * 100;
+  if (!Number.isFinite(pct) || pct <= 0) return "0%";
+  if (pct >= 100) return "100%";
+  if (pct < 1) {
+    let digits = 2;
+    if (pct < 0.01) {
+      const mag = Math.ceil(-Math.log10(pct)) + 1;
+      digits = Math.min(6, Math.max(2, mag));
+    }
+    const body = pct.toFixed(digits);
+    if (containsScientific(body) || Number(body) === 0) return "0%";
+    return `${body.replace(/(\.\d*?[1-9])0+$/, "$1")}%`;
+  }
+  if (pct < 10) return `${pct.toFixed(1)}%`;
+  return `${Math.round(pct)}%`;
 }
 
 export function formatPercent(value: string | number | null | undefined, digits = 2): string {

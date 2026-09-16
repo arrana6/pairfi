@@ -894,6 +894,7 @@ async function handleTokenTransfer(ctx: Context, log: IndexedLog, token: Address
     ),
   ];
   const holderCount = await prisma.holder.count({
+    // External holders only: zero balances and protocol wallets (curve / AMM / locker) are excluded.
     where: { tokenAddress: token, balance: { gt: 0 }, wallet: { notIn: excluded } },
   });
   await prisma.pair.updateMany({ where: { baseToken: token }, data: { holderCount } });

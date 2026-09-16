@@ -97,6 +97,9 @@ function testChartHeight() {
   assert.match(overview, /label="FDV"/);
   assert.match(overview, /label="24h volume"/);
   assert.match(overview, /label="Graduation"/);
+  assert.match(chart, /data-ohlc-header/);
+  const candles = readFileSync(resolve(root, "components/candle-chart.tsx"), "utf8");
+  assert.match(candles, /createPriceLine/);
 }
 
 function testPositionAccountingUntouched() {

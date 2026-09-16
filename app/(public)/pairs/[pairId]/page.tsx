@@ -76,7 +76,13 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,330px)]"
       >
         <div data-pair-chart className="min-w-0">
-          <PriceChart pairId={m.pairId} quoteSymbol={m.quote.symbol} />
+          <PriceChart
+            pairId={m.pairId}
+            quoteSymbol={m.quote.symbol}
+            pairLabel={`${m.base.symbol}/${m.quote.symbol}`}
+            currentPriceUsd={m.priceUsd}
+            currentPriceQuote={m.priceQuote}
+          />
         </div>
         <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
           <TradingPanel market={m} className="w-full min-w-0" />

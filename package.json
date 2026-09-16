@@ -36,7 +36,8 @@
     "validate:position-accounting": "tsx scripts/validate-position-accounting.ts",
     "validate:token-links": "tsx scripts/validate-token-links.ts",
     "validate:pair-layout": "tsx scripts/validate-pair-layout.ts",
-    "validate:ohlcv": "tsx scripts/validate-ohlcv.ts"
+    "validate:ohlcv": "tsx scripts/validate-ohlcv.ts",
+    "validate:market-stats": "tsx scripts/validate-market-stats.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
