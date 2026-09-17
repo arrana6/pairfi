@@ -41,3 +41,8 @@ export type {
 } from "./types";
 export { assertTestnetChainId, verifyTestnetPairFiToken } from "./workflow";
 export type { VerifyTokenOptions, VerifyTokenReport } from "./workflow";
+export {
+  createTokenVerificationScheduler,
+  notifyTokenCreatedForVerification,
+} from "./auto-job";
+export type { AutoVerifyFn, AutoVerifyResult, TokenVerificationScheduler } from "./auto-job";

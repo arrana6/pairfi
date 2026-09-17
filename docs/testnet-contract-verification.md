@@ -92,16 +92,17 @@ Recommended states (store off-chain, never as a token-creation revert):
 Suggested flow:
 
 1. Token creation tx succeeds and receipt includes the token address
-2. PairFi indexing proceeds independently
-3. A verification job is queued with that address
-4. `pnpm verify:testnet-token` (or the same library) is invoked
-5. Retry retryable failures with backoff
-6. Display explorer verification state, never “Verified” merely because TokenFactory created the token
+2. PairFi indexing proceeds independently (`upsertLaunchedToken`)
+3. The 46630 indexer then fire-and-forgets `notifyTokenCreatedForVerification(address)`
+4. The job calls `verifyTestnetPairFiToken({ address, submit: true })` off the ingest path
+5. Retry retryable failures (`BLOCKSCOUT_UNAVAILABLE`, `RATE_LIMITED`) with backoff
+6. Already-verified contracts return `ALREADY_VERIFIED` without a second submit
+7. Display explorer verification state, never “Verified” merely because TokenFactory created the token
 
-This branch does **not** wire that queue into indexer / launch persistence files. Another agent is changing those paths. Integration point after that work lands:
+A Blockscout outage must not fail token creation or indexing. Disable with `PAIRFI_AUTO_VERIFY_TOKENS=false`.
 
-- after the creation receipt is stored, enqueue `verifyTestnetPairFiToken({ address, submit: true })`
-- do not import verification into the token-creation transaction path
+This is HTTP-only. No wallet, private key, or chain transaction.
+
 
 ## UI recommendation (later)
 

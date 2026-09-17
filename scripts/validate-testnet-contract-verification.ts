@@ -12,6 +12,7 @@ import {
   buildStandardJsonInput,
   classifyBlockscoutText,
   contractNameForBlockscoutV2,
+  createTokenVerificationScheduler,
   detectEip1167Clone,
   encodePairFiTokenConstructorArgs,
   extractBuildSettings,
@@ -22,6 +23,7 @@ import {
   pairFiTokenArtifactPath,
   recoverConstructorArgs,
 } from "@/lib/verification";
+import { VerificationError } from "@/lib/verification/types";
 import { BlockscoutClient } from "@/lib/verification/blockscout";
 import { applyOnChainImmutables, stripSolcMetadata } from "@/lib/verification/bytecode";
 import { EIP1167_PREFIX, EIP1167_SUFFIX } from "@/lib/verification/constants";
@@ -321,6 +323,8 @@ function testNoPrivateKeyRequirement() {
   const files = [
     "lib/verification/workflow.ts",
     "lib/verification/blockscout.ts",
+    "lib/verification/auto-job.ts",
+    "indexer/handlers.ts",
     "scripts/verify-testnet-token.ts",
     "docs/testnet-contract-verification.md",
   ];
@@ -366,7 +370,119 @@ function testExistingRepoHasNoVerificationAutomation() {
     const src = read(file);
     assert.doesNotMatch(src, /forge verify-contract/);
     assert.doesNotMatch(src, /verifysourcecode/);
+    assert.doesNotMatch(src, /process\.env\.PRIVATE_KEY/);
   }
+}
+
+function testTokenCreatedTriggersVerification() {
+  const handlers = read("indexer/handlers.ts");
+  const factoryFn = handlers.slice(handlers.indexOf("async function handleTokenFactory"));
+  assert.match(factoryFn, /eventName !== "TokenCreated"/);
+  assert.match(factoryFn, /upsertLaunchedToken/);
+  assert.match(factoryFn, /notifyTokenCreatedForVerification\(token\)/);
+  assert.ok(
+    factoryFn.indexOf("upsertLaunchedToken") < factoryFn.indexOf("notifyTokenCreatedForVerification(token)"),
+    "verification must run after token persistence",
+  );
+  assert.doesNotMatch(factoryFn.slice(0, factoryFn.indexOf("notifyTokenCreatedForVerification")), /await notifyTokenCreatedForVerification/);
+}
+
+async function testVerificationFailureDoesNotBreakIndexing() {
+  let persisted = 0;
+  const scheduler = createTokenVerificationScheduler({
+    chainId: 46630,
+    enabled: true,
+    sleep: async () => {},
+    maxAttempts: 1,
+    verify: async () => {
+      throw new Error("Blockscout unavailable");
+    },
+  });
+  persisted += 1;
+  scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030");
+  await scheduler.idle();
+  assert.equal(persisted, 1);
+  assert.equal(scheduler.completed.size, 1);
+}
+
+async function testAlreadyVerifiedIsIdempotent() {
+  let submits = 0;
+  const scheduler = createTokenVerificationScheduler({
+    chainId: 46630,
+    enabled: true,
+    sleep: async () => {},
+    verify: async () => {
+      submits += 1;
+      return { outcome: "ALREADY_VERIFIED", submitted: false };
+    },
+  });
+  const first = scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030");
+  await scheduler.idle();
+  const replay = scheduler.enqueue("0x7c4f7a54a8b60fa31fae2363aada7de3b3e00030");
+  await scheduler.idle();
+  assert.equal(first.accepted, true);
+  assert.equal(replay.accepted, false);
+  assert.equal(replay.reason, "already_done");
+  assert.equal(submits, 1);
+  assert.equal(scheduler.submissions.length, 0);
+}
+
+async function testReplayDoesNotDuplicateSubmissions() {
+  let submits = 0;
+  let inflightSeen = 0;
+  const scheduler = createTokenVerificationScheduler({
+    chainId: 46630,
+    enabled: true,
+    sleep: async () => {},
+    verify: async () => {
+      submits += 1;
+      return { outcome: "VERIFIED", submitted: true };
+    },
+  });
+  assert.equal(scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030").accepted, true);
+  const second = scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030");
+  if (second.reason === "inflight") inflightSeen += 1;
+  await scheduler.idle();
+  const third = scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030");
+  await scheduler.idle();
+  assert.ok(inflightSeen === 1 || third.reason === "already_done");
+  assert.equal(third.accepted, false);
+  assert.equal(submits, 1);
+  assert.equal(scheduler.submissions.length, 1);
+}
+
+async function testTransientBlockscoutFailureRetries() {
+  let calls = 0;
+  const scheduler = createTokenVerificationScheduler({
+    chainId: 46630,
+    enabled: true,
+    sleep: async () => {},
+    maxAttempts: 4,
+    retryDelayMs: 1,
+    verify: async () => {
+      calls += 1;
+      if (calls < 3) {
+        throw new VerificationError("RATE_LIMITED", "try again", true);
+      }
+      return { outcome: "VERIFIED", submitted: true };
+    },
+  });
+  scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030");
+  await scheduler.idle();
+  assert.equal(calls, 3);
+  assert.equal(scheduler.submissions.length, 1);
+  assert.equal([...scheduler.attempts.values()][0], 3);
+}
+
+function testIndexingIndependentWhenVerifyThrowsSync() {
+  const scheduler = createTokenVerificationScheduler({
+    chainId: 46630,
+    enabled: true,
+    verify: () => {
+      throw new Error("should be async");
+    },
+  });
+  assert.doesNotThrow(() => scheduler.enqueue("0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030"));
 }
 
 async function main() {
@@ -380,6 +496,12 @@ async function main() {
   testSourceUsesCreateNotClone();
   testChainGuard();
   testExistingRepoHasNoVerificationAutomation();
+  testTokenCreatedTriggersVerification();
+  testIndexingIndependentWhenVerifyThrowsSync();
+  await testVerificationFailureDoesNotBreakIndexing();
+  await testAlreadyVerifiedIsIdempotent();
+  await testReplayDoesNotDuplicateSubmissions();
+  await testTransientBlockscoutFailureRetries();
   console.log("validate:testnet-contract-verification ok");
 }
 

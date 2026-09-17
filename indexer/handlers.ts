@@ -24,6 +24,7 @@ import { currenciesFromBaseQuote, lockerAddress, markV4Graduated, readOnChainGra
 import { recordTradeSnapshot } from "./snapshots";
 import { registerV4Pool, transactionFrom } from "./v4-logs";
 import { upsertLaunchedToken } from "@/lib/indexer/launched-token";
+import { notifyTokenCreatedForVerification } from "@/lib/verification/auto-job";
 
 const ASSET_TYPES: AssetType[] = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA", "FAN_TOKEN", "OTHER"];
 const ASSET_STATUSES: (AssetStatus | null)[] = [null, "PENDING", "ACTIVE", "PAUSED", "DEPRECATED"];
@@ -275,6 +276,7 @@ async function handleTokenFactory(ctx: Context, log: IndexedLog) {
     blockNumber: log.blockNumber!,
   }, { fromEvent: true });
   ctx.tokens.add(token);
+  notifyTokenCreatedForVerification(token);
 }
 
 async function handleFactory(ctx: Context, log: IndexedLog) {
