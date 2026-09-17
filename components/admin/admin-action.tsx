@@ -58,15 +58,17 @@ export function AdminAction({
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [proposalId, setProposalId] = useState<string | null>(null);
-  const { me } = useAdminSession();
+  const { me, mutationsAllowed } = useAdminSession();
   const tx = useTransaction();
 
   const roles = me?.onChainRoles ?? {};
   const holds = roles[spec.requiredRole] || (spec.alternativeRoles ?? []).some((r) => roles[r]);
   const calldata = safeEncode(spec);
   const governance = spec.governance ?? "direct";
+  const dialogOpen = open && mutationsAllowed;
 
   const execute = async () => {
+    if (!mutationsAllowed) return;
     const hash = await tx.run(
       [{ label: spec.title, address: spec.target, abi: spec.abi, functionName: spec.functionName, args: spec.args, value: spec.value }] as never,
       async (h) => {
@@ -78,6 +80,7 @@ export function AdminAction({
   };
 
   const propose = async () => {
+    if (!mutationsAllowed) return;
     const res = await api<{ proposal: { id: string } }>("/api/admin/proposals", {
       method: "POST",
       body: JSON.stringify({
@@ -101,8 +104,9 @@ export function AdminAction({
 
   return (
     <Dialog
-      open={open}
+      open={dialogOpen}
       onOpenChange={(o) => {
+        if (!mutationsAllowed) return;
         setOpen(o);
         if (!o) {
           tx.reset();
@@ -111,7 +115,7 @@ export function AdminAction({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant={variant} size={size} disabled={disabled}>
+        <Button variant={variant} size={size} disabled={disabled || !mutationsAllowed}>
           {children}
         </Button>
       </DialogTrigger>
@@ -168,10 +172,10 @@ export function AdminAction({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={propose} disabled={Boolean(proposalId)}>
+          <Button variant="outline" size="sm" onClick={propose} disabled={Boolean(proposalId) || !mutationsAllowed}>
             Create multisig proposal
           </Button>
-          <Button size="sm" onClick={execute} disabled={tx.busy || tx.state.stage === "confirmed"} variant={holds ? "default" : "secondary"}>
+          <Button size="sm" onClick={execute} disabled={tx.busy || tx.state.stage === "confirmed" || !mutationsAllowed} variant={holds ? "default" : "secondary"}>
             {tx.busy ? "Confirm in wallet…" : tx.state.stage === "confirmed" ? "Executed" : "Execute with wallet"}
           </Button>
         </DialogFooter>

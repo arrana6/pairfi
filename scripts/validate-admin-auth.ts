@@ -37,6 +37,18 @@ import {
   serializeAdminSessionSetCookie,
   secureAdminCookies,
 } from "@/lib/admin/session-cookie";
+import {
+  ADMIN_QUERY_ROOT,
+  adminIdentityVisible,
+  adminMutationsAllowed,
+  adminPortalContentVisible,
+  adminReconnectUnlocksWithoutSiwe,
+  adminSidebarVisible,
+  adminWalletsMatch,
+  formatAdminWalletPreview,
+  resolveAdminPortalGate,
+  type AdminPortalGateState,
+} from "@/lib/admin/portal-gate";
 
 const PREVIEW_HOST = "pairfi-git-release-46630-public-ready-redeploy-me-deb8.vercel.app";
 const PREVIEW_ORIGIN = `https://${PREVIEW_HOST}`;
@@ -294,7 +306,9 @@ function testNoHardcodedWalletBypass() {
   const api = readFileSync(new URL("../hooks/use-api.ts", import.meta.url), "utf8");
   const shell = readFileSync(new URL("../components/admin/admin-shell.tsx", import.meta.url), "utf8");
   const auth = readFileSync(new URL("../lib/admin/auth.ts", import.meta.url), "utf8");
-  for (const src of [hook, verify, shell]) {
+  const gate = readFileSync(new URL("../lib/admin/portal-gate.ts", import.meta.url), "utf8");
+  const action = readFileSync(new URL("../components/admin/admin-action.tsx", import.meta.url), "utf8");
+  for (const src of [hook, verify, shell, gate, action]) {
     assert.doesNotMatch(src, /0xa97f3C59867a243E87A1Fd1D0Dbdf55F08d98BA5/i);
     assert.doesNotMatch(src, /if\s*\(.*wallet.*===/);
   }
@@ -302,6 +316,9 @@ function testNoHardcodedWalletBypass() {
   assert.match(hook, /useWalletClient/);
   assert.match(hook, /signMessage/);
   assert.match(hook, /credentials:\s*"include"/);
+  assert.match(hook, /removeQueries\(\{\s*queryKey:\s*\[\.\.\.ADMIN_QUERY_ROOT\]/);
+  assert.match(hook, /enabled:\s*portalUnlocked/);
+  assert.match(hook, /session_locked/);
   assert.match(api, /credentials:\s*"include"/);
   assert.match(verify, /recoverMessageAddress/);
   assert.match(verify, /adminAction.create/);
@@ -314,6 +331,159 @@ function testNoHardcodedWalletBypass() {
   assert.match(auth, /newAdminSessionId/);
   assert.match(auth, /encodeAdminSessionCookieValue/);
   assert.match(shell, /loginError/);
+  assert.match(shell, /resolveAdminPortalGate|portalGate/);
+  assert.match(shell, /data-admin-gate="LOADING"/);
+  assert.match(shell, /data-admin-gate="SESSION_LOCKED_WALLET_DISCONNECTED"/);
+  assert.match(shell, /data-admin-gate="SESSION_WALLET_MISMATCH"/);
+  assert.match(shell, /data-admin-gate="UNAUTHENTICATED"/);
+  assert.match(shell, /data-admin-gate="AUTHENTICATED_AND_MATCHED"/);
+  assert.match(shell, /Admin session locked/);
+  assert.match(shell, /Wallet mismatch/);
+  assert.match(shell, /Switch wallet/);
+  assert.match(action, /mutationsAllowed/);
+  assert.equal(ADMIN_QUERY_ROOT[0], "admin");
+}
+
+function assertHidden(state: AdminPortalGateState) {
+  assert.equal(adminPortalContentVisible(state), false);
+  assert.equal(adminMutationsAllowed(state), false);
+  assert.equal(adminIdentityVisible(state), false);
+  assert.equal(adminSidebarVisible(state), false);
+}
+
+function testAdminSessionWalletLock() {
+  const other = privateKeyToAccount(generatePrivateKey()).address;
+
+  // A. no session + no wallet → login wall
+  const a = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: false,
+    sessionWallet: null,
+    connectedWallet: null,
+  });
+  assert.equal(a, "UNAUTHENTICATED");
+  assertHidden(a);
+
+  // B. no session + wallet connected → sign-in screen
+  const b = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: false,
+    sessionWallet: null,
+    connectedWallet: TARGET,
+  });
+  assert.equal(b, "UNAUTHENTICATED");
+  assertHidden(b);
+
+  // C. valid session + same wallet connected → dashboard
+  const c = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: TARGET,
+  });
+  assert.equal(c, "AUTHENTICATED_AND_MATCHED");
+  assert.equal(adminPortalContentVisible(c), true);
+  assert.equal(adminMutationsAllowed(c), true);
+  assert.equal(adminIdentityVisible(c), true);
+  assert.equal(adminSidebarVisible(c), true);
+
+  // D. valid session + wallet disconnected → locked, dashboard hidden
+  const d = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: null,
+  });
+  assert.equal(d, "SESSION_LOCKED_WALLET_DISCONNECTED");
+  assertHidden(d);
+
+  // E. valid session + different wallet → mismatch, dashboard hidden
+  const e = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: other,
+  });
+  assert.equal(e, "SESSION_WALLET_MISMATCH");
+  assertHidden(e);
+
+  // F. lowercase session + checksummed wallet → match
+  assert.equal(adminWalletsMatch(TARGET_LOWER, TARGET), true);
+  assert.equal(
+    resolveAdminPortalGate({
+      sessionLoading: false,
+      walletReady: true,
+      sessionAuthenticated: true,
+      sessionWallet: TARGET_LOWER,
+      connectedWallet: checksumAdminWallet(TARGET_LOWER),
+    }),
+    "AUTHENTICATED_AND_MATCHED",
+  );
+  assert.equal(formatAdminWalletPreview(TARGET_LOWER), "0xa97f…8BA5");
+
+  // G. sign out → session cleared → login wall
+  const g = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: false,
+    sessionWallet: undefined,
+    connectedWallet: TARGET,
+  });
+  assert.equal(g, "UNAUTHENTICATED");
+  assertHidden(g);
+
+  // H. same wallet reconnects while session valid → unlock without new SIWE
+  const h = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: TARGET,
+  });
+  assert.equal(h, "AUTHENTICATED_AND_MATCHED");
+  assert.equal(adminReconnectUnlocksWithoutSiwe({ previous: d, next: h }), true);
+
+  // I. unauthorized wallet cannot reuse prior admin session
+  assert.equal(adminWalletsMatch(TARGET_LOWER, other), false);
+  const i = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: true,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: other,
+  });
+  assert.equal(i, "SESSION_WALLET_MISMATCH");
+  assert.equal(adminPortalContentVisible(i), false);
+
+  // J. admin mutation controls unavailable while locked
+  assert.equal(adminMutationsAllowed(d), false);
+  assert.equal(adminMutationsAllowed(e), false);
+  assert.equal(adminMutationsAllowed(c), true);
+
+  // K. no authenticated dashboard flash during initial auth loading
+  const k = resolveAdminPortalGate({
+    sessionLoading: true,
+    walletReady: false,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: TARGET,
+  });
+  assert.equal(k, "LOADING");
+  assertHidden(k);
+  const kWallet = resolveAdminPortalGate({
+    sessionLoading: false,
+    walletReady: false,
+    sessionAuthenticated: true,
+    sessionWallet: TARGET_LOWER,
+    connectedWallet: TARGET,
+  });
+  assert.equal(kWallet, "LOADING");
+  assertHidden(kWallet);
 }
 
 async function testSessionCookieLayer() {
@@ -520,6 +690,7 @@ async function main() {
   await testSignatureAndSession();
   await testVisibleAuthErrors();
   testNoHardcodedWalletBypass();
+  testAdminSessionWalletLock();
   await testSessionCookieLayer();
   await testVerifyCookieAuthMeRoundtrip();
   console.log("validate-admin-auth: PASS");
