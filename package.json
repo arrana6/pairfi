@@ -19,6 +19,8 @@
     "contracts:deploy:testnet:dry-run": "cd contracts && PAIRFI_DEPLOY_DRY_RUN=true forge script script/Deploy.s.sol:Deploy --rpc-url https://rpc.testnet.chain.robinhood.com --slow --gas-estimate-multiplier 200",
     "testnet:launch": "tsx scripts/testnet-launch.ts",
     "testnet:verify-quotes": "tsx scripts/verify-testnet-quote-assets.ts",
+    "verify:testnet-token": "tsx scripts/verify-testnet-token.ts",
+    "validate:testnet-contract-verification": "tsx scripts/validate-testnet-contract-verification.ts",
     "testnet:trading-proof": "tsx scripts/testnet-trading-proof.ts",
     "abi:sync": "tsx scripts/sync-abis.ts",
     "validate:v4-data": "tsx scripts/validate-v4-indexer-data.ts",
