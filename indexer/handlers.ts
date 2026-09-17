@@ -23,6 +23,7 @@ import { lower, client } from "./client";
 import { currenciesFromBaseQuote, lockerAddress, markV4Graduated, readOnChainGraduation, upsertV4Graduation } from "./graduation";
 import { recordTradeSnapshot } from "./snapshots";
 import { registerV4Pool, transactionFrom } from "./v4-logs";
+import { upsertLaunchedToken } from "@/lib/indexer/launched-token";
 
 const ASSET_TYPES: AssetType[] = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA", "FAN_TOKEN", "OTHER"];
 const ASSET_STATUSES: (AssetStatus | null)[] = [null, "PENDING", "ACTIVE", "PAUSED", "DEPRECATED"];
@@ -263,20 +264,17 @@ async function handleTokenFactory(ctx: Context, log: IndexedLog) {
   const ts = await blockTime(ctx, log.blockNumber!);
   const args = decoded.args;
   const token = lower(args.token as string);
-  await prisma.token.upsert({
-    where: { address: token },
-    create: {
-      address: token,
-      name: args.name as string,
-      symbol: args.symbol as string,
-      totalSupply: D((args.totalSupply as bigint).toString()),
-      creator: lower(args.creator as string),
-      createdAt: ts,
-      txHash: log.transactionHash!,
-      blockNumber: log.blockNumber!,
-    },
-    update: {},
-  });
+  await upsertLaunchedToken({
+    address: token,
+    name: args.name as string,
+    symbol: args.symbol as string,
+    totalSupply: (args.totalSupply as bigint).toString(),
+    creator: lower(args.creator as string),
+    createdAt: ts,
+    txHash: log.transactionHash!,
+    blockNumber: log.blockNumber!,
+  }, { fromEvent: true });
+  ctx.tokens.add(token);
 }
 
 async function handleFactory(ctx: Context, log: IndexedLog) {
@@ -294,6 +292,19 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
 
     const existing = await prisma.pair.findUnique({ where: { pairId } });
     if (!existing) {
+      const tokenRow = await prisma.token.findUnique({ where: { address: base } });
+      if (!tokenRow) {
+        await upsertLaunchedToken({
+          address: base,
+          name: "Unknown",
+          symbol: "TOKEN",
+          totalSupply: "0",
+          creator: lower(args.creator as string),
+          createdAt: ts,
+          txHash: log.transactionHash!,
+          blockNumber: log.blockNumber!,
+        });
+      }
       const prior = await prisma.pair.count({ where: { baseToken: base } });
       await prisma.pair.create({
         data: {
@@ -315,7 +326,7 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
           graduationTarget: ZERO,
         },
       });
-      await prisma.asset.update({ where: { address: quote }, data: { marketCount: { increment: 1 } } });
+      await prisma.asset.updateMany({ where: { address: quote }, data: { marketCount: { increment: 1 } } });
     }
     // link off-chain metadata submitted before launch
     if (metadataURI?.startsWith("pairfi://meta/")) {

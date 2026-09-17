@@ -66,7 +66,7 @@ export async function summarize(p: PairWithRelations) {
       address: p.base.address,
       symbol: p.base.symbol,
       name: p.base.name,
-      totalSupply: p.base.totalSupply.toString(),
+      totalSupply: p.base.totalSupply.toFixed(),
       logoUrl: p.base.metadata?.logoUrl ?? null,
       description: p.base.metadata?.description ?? null,
       website: p.base.metadata?.website ?? null,

@@ -14,6 +14,7 @@ import { AddPairPanel } from "@/components/add-pair-panel";
 import { TokenSocialLinks } from "@/components/token-socials";
 import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
+import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
@@ -22,7 +23,12 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !data) {
-    return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Token not found.</div>;
+    return (
+      <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <p>Token not found.</p>
+        <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p>
+      </div>
+    );
   }
 
   const t = data.token;

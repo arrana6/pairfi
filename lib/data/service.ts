@@ -12,6 +12,7 @@ import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { findLaunchedToken, normalizeTokenAddress, TOKEN_NOT_FOUND_MESSAGE } from "@/lib/indexer/launched-token";
 import { cached, cacheKey } from "@/lib/data/cache";
 import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
@@ -679,12 +680,17 @@ export async function serviceAsset(address: string): Promise<AssetDetailResult |
 }
 
 export async function serviceToken(address: string) {
-  const addr = address.toLowerCase();
+  let addr: string;
+  try {
+    addr = normalizeTokenAddress(address);
+  } catch {
+    return { error: "Invalid address", status: 400 } as const;
+  }
   const token = await prisma.token.findUnique({
     where: { address: addr },
     include: { metadata: true, pairs: { include: pairInclude } },
   });
-  if (!token) return { error: "Token not found", status: 404 } as const;
+  if (!token) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
   const markets = withSource(await Promise.all(token.pairs.map((p) => summarize(p as never))));
   markets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
   return {
@@ -692,7 +698,7 @@ export async function serviceToken(address: string) {
       address: token.address,
       name: token.name,
       symbol: token.symbol,
-      totalSupply: token.totalSupply.toString(),
+      totalSupply: token.totalSupply.toFixed(),
       creator: token.creator,
       createdAt: token.createdAt.toISOString(),
       txHash: token.txHash,
@@ -711,6 +717,48 @@ export async function serviceToken(address: string) {
       liquidityUsd: markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0),
     },
     meta: demoMeta(),
+  };
+}
+
+export async function serviceLaunchToken(address: string) {
+  let addr: string;
+  try {
+    addr = normalizeTokenAddress(address);
+  } catch {
+    return { error: "Invalid address", status: 400 } as const;
+  }
+  const token = await findLaunchedToken(addr);
+  if (!token) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
+  const quotes = await prisma.asset.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { symbol: "asc" },
+    select: { address: true, symbol: true, name: true, status: true, oracleStatus: true },
+  });
+  const used = new Set(token.pairs.map((p) => p.quoteAsset.toLowerCase()));
+  return {
+    token: {
+      address: token.address,
+      name: token.name,
+      symbol: token.symbol,
+      creator: token.creator,
+      createdAt: token.createdAt.toISOString(),
+      logoUrl: token.metadata?.logoUrl ?? null,
+      description: token.metadata?.description ?? null,
+      website: token.metadata?.website ?? null,
+      x: token.metadata?.x ?? null,
+      telegram: token.metadata?.telegram ?? null,
+      discord: token.metadata?.discord ?? null,
+      github: token.metadata?.github ?? null,
+    },
+    pairCount: token.pairs.length,
+    quotes: quotes.map((q) => ({
+      address: q.address,
+      symbol: q.symbol,
+      name: q.name,
+      status: q.status,
+      oracleStatus: q.oracleStatus,
+      available: !used.has(q.address.toLowerCase()),
+    })),
   };
 }
 
@@ -854,7 +902,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
   if (!q.trim()) return { markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: meta([]) };
   if (!isLiveData()) {
     const follow = await indexerFollowsLiveFactory();
-    const lower = q.toLowerCase();
+    const lower = q.trim().toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
     const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
     const [markets, assets, tokens, narratives, creators] = await Promise.all([

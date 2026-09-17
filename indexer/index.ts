@@ -7,13 +7,12 @@
  * and holds no private keys. Restarting it resumes from IndexerState.lastBlock.
  */
 import "dotenv/config";
-import type { Address } from "viem";
 import { prisma } from "@/lib/db";
 import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses, resolveOptionalV4LiquidityManager, resolveOptionalV4PoolManager } from "./client";
-import { type Context, type IndexedLog, handleLog, loadContext } from "./handlers";
+import { loadContext } from "./handlers";
 import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
 import { bootstrapAdmins } from "./bootstrap";
-import { fetchV4SwapLogs } from "./v4-logs";
+import { ingestBlockRange } from "./ingest";
 
 const TICK_EVERY_MS = 15_000;
 
@@ -54,16 +53,8 @@ async function main() {
       const latest = await client.getBlockNumber();
       if (fromBlock <= latest) {
         const toBlock = fromBlock + BATCH_SIZE - 1n > latest ? latest : fromBlock + BATCH_SIZE - 1n;
-        const logs = await fetchLogs(ctx, fromBlock, toBlock);
-        for (const log of logs) {
-          await handleLog(ctx, log);
-        }
-        await prisma.indexerState.upsert({
-          where: { id: 1 },
-          create: { id: 1, lastBlock: toBlock, chainId: CHAIN_ID, factory: addresses.factory.toLowerCase() },
-          update: { lastBlock: toBlock, chainId: CHAIN_ID, factory: addresses.factory.toLowerCase() },
-        });
-        if (logs.length) console.log(`[indexer] ${fromBlock}-${toBlock}: ${logs.length} logs`);
+        const result = await ingestBlockRange(ctx, fromBlock, toBlock, addresses.factory);
+        if (result.logCount) console.log(`[indexer] ${fromBlock}-${toBlock}: ${result.logCount} logs`);
         fromBlock = toBlock + 1n;
         caughtUp = toBlock === latest;
       } else {
@@ -83,47 +74,6 @@ async function main() {
     }
     if (caughtUp) await sleep(POLL_MS);
   }
-}
-
-/**
- * Fetch all logs for the static protocol contracts plus every dynamic curve/token/pool address.
- * Addresses discovered while processing a batch (new launches) are picked up in the same range by a
- * second pass so their first events are never missed.
- */
-async function fetchLogs(ctx: Context, fromBlock: bigint, toBlock: bigint): Promise<IndexedLog[]> {
-  const a = ctx.addresses;
-  const staticAddresses: Address[] = [
-    a.assetRegistry,
-    a.tokenFactory,
-    a.factory,
-    a.pairRegistry,
-    a.feeManager,
-    a.emergencyManager,
-    a.treasury,
-    ...(a.v4LiquidityManager ? [a.v4LiquidityManager] : []),
-  ];
-
-  const staticLogs = (await client.getLogs({ address: staticAddresses, fromBlock, toBlock })) as IndexedLog[];
-  // process static logs first so newly created curves/tokens are registered before we look for their logs
-  staticLogs.sort(sortLogs);
-  for (const log of staticLogs) await handleLog(ctx, log);
-
-  const v4Logs = await fetchV4SwapLogs(ctx, fromBlock, toBlock);
-  const dynamic = [...ctx.curves, ...ctx.tokens, ...ctx.pools];
-  const dynamicLogs: IndexedLog[] = [];
-  for (let i = 0; i < dynamic.length; i += 200) {
-    const chunk = dynamic.slice(i, i + 200);
-    const logs = (await client.getLogs({ address: chunk, fromBlock, toBlock })) as IndexedLog[];
-    dynamicLogs.push(...logs);
-  }
-  const combined = [...v4Logs, ...dynamicLogs];
-  combined.sort(sortLogs);
-  return combined;
-}
-
-function sortLogs(x: IndexedLog, y: IndexedLog) {
-  if (x.blockNumber! !== y.blockNumber!) return x.blockNumber! < y.blockNumber! ? -1 : 1;
-  return (x.logIndex ?? 0) - (y.logIndex ?? 0);
 }
 
 async function seedProtocolState(addresses: ReturnType<typeof resolveAddresses>) {

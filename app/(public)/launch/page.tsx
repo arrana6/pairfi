@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { LaunchWizard } from "@/components/launch-wizard";
 import { LaunchProcess } from "@/components/launch-process";
 import { LaunchApprovedQuotes } from "@/components/launch-approved-quotes";
@@ -18,7 +19,9 @@ export default function LaunchPage() {
       </div>
       <LaunchProcess />
       <LaunchApprovedQuotes />
-      <LaunchWizard />
+      <Suspense fallback={<div className="rounded-md border p-6 text-sm text-muted-foreground">Loading launch form…</div>}>
+        <LaunchWizard />
+      </Suspense>
     </div>
   );
 }

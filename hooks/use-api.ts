@@ -172,7 +172,13 @@ export const useToken = (address: string | undefined) =>
     };
     markets: Market[];
     stats: { markets: number; volume24hUsd: number; liquidityUsd: number };
-  }>(["token", address], address ? `/api/tokens/${address}` : null, { refetchInterval: 15_000 });
+  }>(["token", address], address ? `/api/tokens/${address}` : null, {
+    refetchInterval: (query) => (query.state.status === "error" ? 3_000 : 15_000),
+    retry: (count, err) => {
+      if (err instanceof ApiError && err.code === "TOKEN_NOT_INDEXED") return count < 40;
+      return count < 2;
+    },
+  });
 
 export const useTokens = () =>
   useApi<{

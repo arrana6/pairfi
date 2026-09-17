@@ -50,7 +50,7 @@ function testIndexerMultiMap() {
   assert.match(handlers, /if \(decoded.eventName === "PairCreated"\)/);
   assert.match(handlers, /isPrimary: prior === 0/);
   assert.match(handlers, /prisma\.pair\.count\(\{ where: \{ baseToken: base \} \}\)/);
-  const loop = read("indexer/index.ts");
+  const loop = read("indexer/index.ts") + read("indexer/ingest.ts");
   assert.match(loop, /a\.factory/);
   assert.match(loop, /a\.pairRegistry/);
   assert.match(loop, /a\.feeManager/);

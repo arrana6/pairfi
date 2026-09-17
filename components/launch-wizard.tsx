@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAccount, useReadContract, useReadContracts } from "wagmi";
 import { decodeEventLog, formatUnits, type Address, type Hash } from "viem";
 import { usePublicClient } from "wagmi";
@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBps, formatQuotePrice, formatTokenAmount, formatUsd } from "@/lib/format";
 import { optionalLinkError, TOKEN_LINK_KINDS, type TokenLinkKind } from "@/lib/token-links";
+import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
 import { cn } from "@/lib/utils";
 
 type LaunchResult = {
@@ -76,6 +77,8 @@ const SOCIAL_FIELDS: { key: TokenLinkKind; label: string; placeholder: string }[
 
 export function LaunchWizard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const existingToken = searchParams.get("token");
   const { address, isConnected, chainId: walletChainId } = useAccount();
   const publicClient = usePublicClient();
   const { data: config } = useConfig();
@@ -207,6 +210,10 @@ export function LaunchWizard() {
   };
 
   const canNext = step === 0 ? Object.keys(errors).length === 0 : step === 1 ? Boolean(quote) : true;
+
+  if (existingToken) {
+    return <ExistingTokenLaunch address={existingToken} />;
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -387,7 +394,15 @@ export function LaunchWizard() {
               </Button>
             )}
             <TransactionStatus state={tx.state} onDismiss={tx.reset} />
-            {launchResult && <LaunchReceipt result={launchResult} onOpen={() => router.push(`/pairs/${launchResult.pairId}`)} />}
+            {launchResult && (
+              <LaunchReceipt
+                result={launchResult}
+                onOpen={() => {
+                  if (launchResult.pairId) router.push(`/pairs/${launchResult.pairId}`);
+                  else router.push(`/tokens/${launchResult.token}`);
+                }}
+              />
+            )}
           </section>
         )}
 
@@ -435,6 +450,33 @@ export function LaunchWizard() {
 }
 
 function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () => void }) {
+  const [indexed, setIndexed] = useState(false);
+  const [waiting, setWaiting] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      for (let i = 0; i < 40; i++) {
+        try {
+          await api(`/api/tokens/${result.token}`);
+          if (!cancelled) {
+            setIndexed(true);
+            setWaiting(false);
+          }
+          return;
+        } catch {
+          if (!cancelled) setWaiting(true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      if (!cancelled) setWaiting(false);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [result.token]);
+
   return (
     <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4">
       <p className="text-sm font-semibold text-emerald-200">Launch confirmed on {result.network}</p>
@@ -449,12 +491,107 @@ function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () =>
         <Row k="Creator" v={<ExplorerLink value={result.creator} kind="address" full />} />
         <Row k="Transaction" v={<ExplorerLink value={result.txHash} kind="tx" full />} />
         <Row k="Network" v={`${result.network} (${result.chainId})`} />
-        <Row k="Launch status" v="Confirmed on-chain · indexing into PairFi" />
+        <Row k="Launch status" v={indexed ? "Confirmed on-chain · indexed" : "Confirmed on-chain · indexing into PairFi"} />
       </dl>
-      <Button className="w-full" onClick={onOpen}>
-        Open market page
+      {waiting && !indexed && <p className="text-sm text-amber-200">{INDEXING_WAIT_MESSAGE}</p>}
+      <Button className="w-full" onClick={onOpen} disabled={!indexed}>
+        {indexed ? "Open market page" : INDEXING_WAIT_MESSAGE}
       </Button>
     </div>
+  );
+}
+
+type LaunchTokenPayload = {
+  token: {
+    address: string;
+    name: string;
+    symbol: string;
+    creator: string;
+    createdAt: string;
+    logoUrl: string | null;
+    description: string | null;
+  };
+  pairCount: number;
+  quotes: { address: string; symbol: string; name: string; available: boolean; status: string; oracleStatus: string }[];
+};
+
+function ExistingTokenLaunch({ address }: { address: string }) {
+  const [data, setData] = useState<LaunchTokenPayload | null>(null);
+  const [waiting, setWaiting] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      for (let i = 0; i < 40; i++) {
+        try {
+          const result = await api<LaunchTokenPayload>(`/api/launch/token/${address}`);
+          if (!cancelled) {
+            setData(result);
+            setWaiting(false);
+            setError(null);
+          }
+          return;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "";
+          if (!cancelled) {
+            setWaiting(true);
+            setError(/not found/i.test(message) ? INDEXING_WAIT_MESSAGE : message);
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+      }
+      if (!cancelled) {
+        setWaiting(false);
+        setError(INDEXING_WAIT_MESSAGE);
+      }
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+
+  if (!data) {
+    return (
+      <section className="space-y-3 rounded-md border bg-card p-5">
+        <h2 className="text-lg font-semibold">Launch Market</h2>
+        <p className="text-sm text-muted-foreground">{error ?? INDEXING_WAIT_MESSAGE}</p>
+        {waiting && <p className="text-xs text-amber-200">{INDEXING_WAIT_MESSAGE}</p>}
+      </section>
+    );
+  }
+
+  const t = data.token;
+  return (
+    <section className="space-y-4 rounded-md border bg-card p-5">
+      <h2 className="text-lg font-semibold">Launch Market</h2>
+      <p className="text-sm text-muted-foreground">
+        This token already exists on-chain. Markets are optional until you choose a quote and send a factory transaction.
+      </p>
+      <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+        <Row k="Token name" v={t.name} />
+        <Row k="Token symbol" v={t.symbol} />
+        <Row k="Token address" v={<ExplorerLink value={t.address} kind="token" full />} />
+        <Row k="Creator" v={<ExplorerLink value={t.creator} />} />
+        <Row k="Metadata" v={t.description || t.logoUrl ? "Saved" : "On-chain name/symbol only"} />
+        <Row k="Existing markets" v={String(data.pairCount)} />
+      </dl>
+      <div>
+        <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">Available primary quote options</p>
+        <ul className="space-y-1 text-sm">
+          {data.quotes.map((q) => (
+            <li key={q.address} className="flex items-center justify-between rounded border px-3 py-2">
+              <span>
+                {q.symbol} <span className="text-muted-foreground">{q.name}</span>
+              </span>
+              <span className="text-xs text-muted-foreground">{q.available ? "available" : "already used"}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-xs text-muted-foreground">No market transaction will be sent from this screen.</p>
+    </section>
   );
 }
 

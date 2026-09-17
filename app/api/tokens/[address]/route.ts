@@ -7,6 +7,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ address
   const { address } = await params;
   if (!address || !isAddress(address)) return error("Invalid address");
   const result = await serviceToken(address);
-  if ("error" in result) return error(result.error ?? "Token not found", result.status ?? 404);
+  if ("error" in result) return error(result.error ?? "Token not found", result.status ?? 404, undefined, "code" in result ? result.code : undefined);
   return json(result);
 }

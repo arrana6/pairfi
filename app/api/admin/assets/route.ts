@@ -14,7 +14,23 @@ export const GET = adminRoute(undefined, async () => {
   const assets = await prisma.asset.findMany({ orderBy: [{ status: "asc" }, { symbol: "asc" }] });
   const riskCounts = await prisma.riskAlert.groupBy({ by: ["asset"], where: { status: { in: ["OPEN", "REVIEW"] }, asset: { not: null } }, _count: { _all: true } });
   const risk = new Map(riskCounts.map((r) => [r.asset, r._count._all]));
-  return json({ assets: assets.map((a) => ({ ...a, openAlerts: risk.get(a.address) ?? 0 })) });
+  const launchedTokens = await prisma.token.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: { metadata: true, _count: { select: { pairs: true } } },
+  });
+  return json({
+    assets: assets.map((a) => ({ ...a, openAlerts: risk.get(a.address) ?? 0 })),
+    launchedTokens: launchedTokens.map((t) => ({
+      address: t.address,
+      name: t.name,
+      symbol: t.symbol,
+      creator: t.creator,
+      createdAt: t.createdAt.toISOString(),
+      marketCount: t._count.pairs,
+      logoUrl: t.metadata?.logoUrl ?? null,
+    })),
+  });
 });
 
 const validateSchema = z.object({

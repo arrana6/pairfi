@@ -38,7 +38,9 @@
     "validate:pair-layout": "tsx scripts/validate-pair-layout.ts",
     "validate:ohlcv": "tsx scripts/validate-ohlcv.ts",
     "validate:market-stats": "tsx scripts/validate-market-stats.ts",
-    "validate:admin-auth": "tsx scripts/validate-admin-auth.ts"
+    "validate:admin-auth": "tsx scripts/validate-admin-auth.ts",
+    "validate:token-lifecycle": "tsx scripts/validate-token-lifecycle.ts",
+    "indexer:catch-up": "tsx scripts/catch-up-indexer.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
