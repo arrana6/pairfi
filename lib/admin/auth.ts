@@ -1,11 +1,11 @@
 import { cookies, headers } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
 import { createPublicClient, http, type Address } from "viem";
 import { prisma } from "@/lib/db";
 import { activeChain } from "@/lib/chain/config";
 import { loadDeployment } from "@/lib/chain/deployment.server";
 import { ProtocolAccessManagerAbi } from "@/lib/abis";
 import type { AdminRole } from "@/lib/generated/prisma/enums";
+import { readAdminSessionJwt, signAdminSessionJwt } from "@/lib/admin/session-token";
 
 export const ADMIN_COOKIE = "pairfi_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
@@ -31,10 +31,7 @@ export type AdminIdentity = {
 export async function createSession(wallet: string, meta: { ip?: string; userAgent?: string }) {
   const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
   const session = await prisma.adminSession.create({ data: { wallet, expiresAt, ip: meta.ip, userAgent: meta.userAgent } });
-  const token = await new SignJWT({ sid: session.id, wallet })
-    .setProtectedHeader({ alg: "HS256" })
-    .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
-    .sign(secret());
+  const token = await signAdminSessionJwt({ sid: session.id, wallet, expiresAt, secret: secret() });
   return { token, expiresAt };
 }
 
@@ -43,9 +40,9 @@ export async function getAdmin(): Promise<AdminIdentity | null> {
   const token = jar.get(ADMIN_COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret());
-    const sid = payload.sid as string;
-    const session = await prisma.adminSession.findUnique({ where: { id: sid }, include: { user: true } });
+    const payload = await readAdminSessionJwt(token, secret());
+    if (!payload) return null;
+    const session = await prisma.adminSession.findUnique({ where: { id: payload.sid }, include: { user: true } });
     if (!session || session.expiresAt < new Date() || !session.user.active) return null;
     return { wallet: session.wallet as Address, roles: session.user.roles, label: session.user.label, sessionId: session.id };
   } catch {

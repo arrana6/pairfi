@@ -68,7 +68,7 @@ function canSeeNav(item: NavItem, onChain: Record<string, boolean> | undefined) 
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { me, loading, signIn, signOut, sessionMismatch } = useAdminSession();
+  const { me, loading, signIn, signOut, sessionMismatch, loginError, walletReady, walletClientLoading, connectedAddress } = useAdminSession();
   const { isConnected } = useAccount();
   const { data: config } = useConfig();
 
@@ -95,11 +95,26 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 Sign out
               </Button>
             ) : (
-              <Button onClick={() => signIn.mutate()} disabled={!isConnected || signIn.isPending}>
-                {signIn.isPending ? "Waiting for signature…" : "Sign in with wallet"}
+              <Button
+                onClick={() => signIn.mutate()}
+                disabled={!isConnected || !walletReady || signIn.isPending}
+              >
+                {signIn.isPending
+                  ? "Waiting for signature…"
+                  : isConnected && walletClientLoading
+                    ? "Preparing wallet…"
+                    : "Sign in with wallet"}
               </Button>
             )}
-            {signIn.isError && <p className="text-xs text-rose-300">{signIn.error.message}</p>}
+            {isConnected && !walletReady && !walletClientLoading && (
+              <p className="text-xs text-rose-300">Unable to request wallet signature. Reconnect the wallet and try again.</p>
+            )}
+            {loginError && <p className="text-xs text-rose-300">{loginError}</p>}
+            {connectedAddress && (
+              <p className="text-[11px] text-muted-foreground">
+                Connected {connectedAddress.slice(0, 6)}…{connectedAddress.slice(-4)} · sign-in requests a signature, not a transaction.
+              </p>
+            )}
           </div>
           <p className="mt-4 text-[11px] text-muted-foreground">
             Chain: {activeChain.name} ({activeChain.id}). Access is restricted to wallets provisioned in the admin user table (ADMIN_BOOTSTRAP_WALLETS seeds the first SUPER_ADMIN).

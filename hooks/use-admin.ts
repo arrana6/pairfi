@@ -1,10 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAccount, useSignMessage } from "wagmi";
-import { createSiweMessage } from "viem/siwe";
+import { useAccount, useWalletClient } from "wagmi";
+import { parseSiweMessage } from "viem/siwe";
 import { api, ApiError } from "@/hooks/use-api";
 import { activeChain } from "@/lib/chain/config";
+import {
+  AdminLoginError,
+  assertMatchingSiweAddress,
+  buildAdminSiweMessage,
+  logAdminAuthDiagnostic,
+  mapAdminLoginError,
+  requestAdminWalletSignature,
+} from "@/lib/admin/siwe";
 
 export type AdminMe = {
   authenticated: boolean;
@@ -16,8 +24,8 @@ export type AdminMe = {
 
 export function useAdminSession() {
   const qc = useQueryClient();
-  const { address } = useAccount();
-  const { signMessageAsync } = useSignMessage();
+  const { address, chainId, isConnected } = useAccount();
+  const { data: walletClient, isLoading: walletClientLoading } = useWalletClient();
 
   const me = useQuery<AdminMe>({
     queryKey: ["admin", "me"],
@@ -34,31 +42,89 @@ export function useAdminSession() {
 
   const signIn = useMutation({
     mutationFn: async () => {
-      if (!address) throw new Error("Connect a wallet first");
-      const { nonce } = await api<{ nonce: string }>("/api/admin/auth/nonce", { method: "POST" });
-      const message = createSiweMessage({
-        address,
+      if (!address || !isConnected) {
+        throw new AdminLoginError("Connect a wallet first.", "disconnected");
+      }
+      if (chainId !== activeChain.id) {
+        throw new AdminLoginError(
+          `Wrong network. Switch your wallet to ${activeChain.name} (${activeChain.id}) and try again.`,
+          "wrong_chain",
+        );
+      }
+      if (!walletClient) {
+        logAdminAuthDiagnostic("no_wallet_client", {
+          chainId,
+          host: window.location.host,
+        });
+        throw new AdminLoginError("Unable to request wallet signature.", "no_wallet_client");
+      }
+      const signer = walletClient;
+      const signingAddress = address;
+
+      logAdminAuthDiagnostic("nonce", { chainId, host: window.location.host });
+      const { nonce } = await api<{ nonce: string }>("/api/admin/auth/nonce", {
+        method: "POST",
+        body: "{}",
+        credentials: "same-origin",
+      });
+
+      const message = buildAdminSiweMessage({
+        address: signingAddress,
         chainId: activeChain.id,
         domain: window.location.host,
-        nonce,
         uri: window.location.origin,
-        version: "1",
-        statement: "Sign in to the PairFi admin control center. This signature does not send a transaction.",
+        nonce,
       });
-      const signature = await signMessageAsync({ message });
-      return api<{ ok: boolean }>("/api/admin/auth/verify", { method: "POST", body: JSON.stringify({ message, signature }) });
+      const parsed = parseSiweMessage(message);
+      if (!parsed.address) throw new AdminLoginError("Unable to construct the sign-in message.", "siwe_parse");
+      assertMatchingSiweAddress(parsed.address, signingAddress);
+      if (parsed.chainId !== activeChain.id) {
+        throw new AdminLoginError(
+          `Wrong network. Switch your wallet to ${activeChain.name} (${activeChain.id}) and try again.`,
+          "wrong_chain",
+        );
+      }
+
+      logAdminAuthDiagnostic("signature", { chainId, host: window.location.host });
+      const signature = await requestAdminWalletSignature({
+        walletClient: {
+          signMessage: (args) => signer.signMessage(args),
+        },
+        address: signingAddress,
+        message,
+      });
+
+      logAdminAuthDiagnostic("verify", { host: window.location.host });
+      return api<{ ok: boolean }>("/api/admin/auth/verify", {
+        method: "POST",
+        body: JSON.stringify({ message, signature }),
+        credentials: "same-origin",
+      });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 
   const signOut = useMutation({
-    mutationFn: () => api("/api/admin/auth/me", { method: "DELETE" }),
+    mutationFn: () => api("/api/admin/auth/me", { method: "DELETE", credentials: "same-origin" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 
   const sessionMismatch = me.data?.authenticated && address && me.data.wallet?.toLowerCase() !== address.toLowerCase();
+  const loginError = signIn.isError ? mapAdminLoginError(signIn.error) : null;
 
-  return { me: me.data, loading: me.isLoading, signIn, signOut, sessionMismatch: Boolean(sessionMismatch), refresh: () => qc.invalidateQueries({ queryKey: ["admin"] }) };
+  return {
+    me: me.data,
+    loading: me.isLoading,
+    signIn,
+    signOut,
+    sessionMismatch: Boolean(sessionMismatch),
+    refresh: () => qc.invalidateQueries({ queryKey: ["admin"] }),
+    loginError,
+    walletReady: Boolean(isConnected && walletClient),
+    walletClientLoading,
+    connectedAddress: address,
+    connectedChainId: chainId,
+  };
 }
 
 export function useAdminQuery<T>(key: string, path: string, refetchInterval = 15_000) {
