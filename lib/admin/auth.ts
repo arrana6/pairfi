@@ -5,18 +5,18 @@ import { activeChain } from "@/lib/chain/config";
 import { loadDeployment } from "@/lib/chain/deployment.server";
 import { ProtocolAccessManagerAbi } from "@/lib/abis";
 import type { AdminRole } from "@/lib/generated/prisma/enums";
-import { readAdminSessionJwt, signAdminSessionJwt } from "@/lib/admin/session-token";
-import { AdminLoginError, adminSessionSecretState } from "@/lib/admin/siwe";
+import { encodeAdminSessionCookieValue, decodeAdminSessionCookieValue } from "@/lib/admin/session-token";
+import {
+  ADMIN_COOKIE,
+  ADMIN_SESSION_TTL_SECONDS,
+  adminCookieFromRequest,
+  clipSessionMeta,
+  newAdminSessionId,
+  type AdminSessionFailCode,
+} from "@/lib/admin/session-cookie";
+import { logAdminAuthDiagnostic, normalizeAdminWallet } from "@/lib/admin/siwe";
 
-export const ADMIN_COOKIE = "pairfi_admin";
-const SESSION_TTL_SECONDS = 60 * 60 * 8;
-
-function secret() {
-  if (adminSessionSecretState() !== "PRESENT") {
-    throw new AdminLoginError("Authentication session failed.", "SESSION_CREATION_FAILED");
-  }
-  return new TextEncoder().encode(process.env.ADMIN_SESSION_SECRET!.trim());
-}
+export { ADMIN_COOKIE } from "@/lib/admin/session-cookie";
 
 export const publicClient = createPublicClient({
   chain: activeChain,
@@ -30,27 +30,60 @@ export type AdminIdentity = {
   sessionId: string;
 };
 
+export type AdminSessionLookup =
+  | { ok: true; admin: AdminIdentity }
+  | { ok: false; code: AdminSessionFailCode };
+
 export async function createSession(wallet: string, meta: { ip?: string; userAgent?: string }) {
-  const secretBytes = secret();
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
-  const session = await prisma.adminSession.create({ data: { wallet, expiresAt, ip: meta.ip, userAgent: meta.userAgent } });
-  const token = await signAdminSessionJwt({ sid: session.id, wallet, expiresAt, secret: secretBytes });
-  return { token, expiresAt };
+  const sid = newAdminSessionId();
+  const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000);
+  await prisma.adminSession.create({
+    data: {
+      id: sid,
+      wallet: normalizeAdminWallet(wallet),
+      expiresAt,
+      ip: clipSessionMeta(meta.ip, 128),
+      userAgent: clipSessionMeta(meta.userAgent, 512),
+    },
+  });
+  const token = await encodeAdminSessionCookieValue({ sid, wallet: normalizeAdminWallet(wallet), expiresAt });
+  return { token, expiresAt, sid };
 }
 
-export async function getAdmin(): Promise<AdminIdentity | null> {
-  const jar = await cookies();
-  const token = jar.get(ADMIN_COOKIE)?.value;
-  if (!token) return null;
-  try {
-    const payload = await readAdminSessionJwt(token, secret());
-    if (!payload) return null;
-    const session = await prisma.adminSession.findUnique({ where: { id: payload.sid }, include: { user: true } });
-    if (!session || session.expiresAt < new Date() || !session.user.active) return null;
-    return { wallet: session.wallet as Address, roles: session.user.roles, label: session.user.label, sessionId: session.id };
-  } catch {
-    return null;
+export async function lookupAdminFromCookie(token: string | undefined): Promise<AdminSessionLookup> {
+  const decoded = await decodeAdminSessionCookieValue(token);
+  if (!decoded.ok) return decoded;
+  const session = await prisma.adminSession.findUnique({ where: { id: decoded.sid }, include: { user: true } });
+  if (!session) return { ok: false, code: "INVALID_SESSION" };
+  if (session.expiresAt < new Date()) return { ok: false, code: "EXPIRED_SESSION" };
+  if (!session.user) return { ok: false, code: "ADMIN_NOT_FOUND" };
+  if (!session.user.active) return { ok: false, code: "ADMIN_INACTIVE" };
+  if (decoded.wallet && normalizeAdminWallet(decoded.wallet) !== normalizeAdminWallet(session.wallet)) {
+    return { ok: false, code: "INVALID_CLAIMS" };
   }
+  return {
+    ok: true,
+    admin: {
+      wallet: session.wallet as Address,
+      roles: session.user.roles,
+      label: session.user.label,
+      sessionId: session.id,
+    },
+  };
+}
+
+export async function getAdmin(req?: Request): Promise<AdminIdentity | null> {
+  let token: string | undefined;
+  if (req) token = adminCookieFromRequest(req);
+  if (!token) {
+    try {
+      token = (await cookies()).get(ADMIN_COOKIE)?.value;
+    } catch (err) {
+      logAdminAuthDiagnostic("cookie_store", { name: err instanceof Error ? err.name : "unknown" });
+    }
+  }
+  const result = await lookupAdminFromCookie(token);
+  return result.ok ? result.admin : null;
 }
 
 export class AdminAuthError extends Error {
@@ -63,8 +96,8 @@ export class AdminAuthError extends Error {
 }
 
 /** Require a signed-in admin holding at least one of the given database roles (SUPER_ADMIN always passes). */
-export async function requireAdmin(roles?: AdminRole[]): Promise<AdminIdentity> {
-  const admin = await getAdmin();
+export async function requireAdmin(roles?: AdminRole[], req?: Request): Promise<AdminIdentity> {
+  const admin = await getAdmin(req);
   if (!admin) throw new AdminAuthError("Admin authentication required", 401);
   if (roles && roles.length && !admin.roles.includes("SUPER_ADMIN") && !roles.some((r) => admin.roles.includes(r))) {
     throw new AdminAuthError(`Requires one of: ${roles.join(", ")}`, 403);

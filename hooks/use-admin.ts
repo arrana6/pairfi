@@ -65,7 +65,7 @@ export function useAdminSession() {
       const { nonce } = await api<{ nonce: string }>("/api/admin/auth/nonce", {
         method: "POST",
         body: "{}",
-        credentials: "same-origin",
+        credentials: "include",
       });
 
       const message = buildAdminSiweMessage({
@@ -98,14 +98,14 @@ export function useAdminSession() {
       return api<{ ok: boolean }>("/api/admin/auth/verify", {
         method: "POST",
         body: JSON.stringify({ message, signature }),
-        credentials: "same-origin",
+        credentials: "include",
       });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 
   const signOut = useMutation({
-    mutationFn: () => api("/api/admin/auth/me", { method: "DELETE", credentials: "same-origin" }),
+    mutationFn: () => api("/api/admin/auth/me", { method: "DELETE", credentials: "include" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 

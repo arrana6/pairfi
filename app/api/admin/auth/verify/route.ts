@@ -4,9 +4,8 @@ import { parseSiweMessage } from "viem/siwe";
 import { recoverMessageAddress } from "viem";
 import { prisma } from "@/lib/db";
 import { ADMIN_COOKIE, createSession, publicClient } from "@/lib/admin/auth";
+import { adminSessionCookieWriteOptions, serializeAdminSessionSetCookie, secureAdminCookies } from "@/lib/admin/session-cookie";
 import {
-  adminSessionCookieOptions,
-  adminSessionSecretState,
   evaluateNonce,
   evaluatePortalAdmin,
   evaluateSiweChain,
@@ -78,11 +77,6 @@ export async function POST(req: NextRequest) {
   const decision = evaluatePortalAdmin(wallet, user);
   if (!decision.ok) return error(decision.message, decision.status, undefined, decision.code);
 
-  if (adminSessionSecretState() !== "PRESENT") {
-    logAdminAuthDiagnostic("session_secret", { state: adminSessionSecretState() });
-    return error(userMessageForAuthCode("SESSION_CREATION_FAILED"), 500, undefined, "SESSION_CREATION_FAILED");
-  }
-
   await prisma.adminNonce.update({ where: { nonce: parsed.nonce }, data: { wallet } });
   const meta = requestMetaFromHeaders(req.headers);
   let token: string;
@@ -90,12 +84,17 @@ export async function POST(req: NextRequest) {
   try {
     ({ token, expiresAt } = await createSession(wallet, meta));
   } catch (err) {
-    logAdminAuthDiagnostic("session_create", { name: err instanceof Error ? err.name : "unknown" });
+    logAdminAuthDiagnostic("session_create", {
+      name: err instanceof Error ? err.name : "unknown",
+      prisma: err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : undefined,
+    });
     return error(userMessageForAuthCode("SESSION_CREATION_FAILED"), 500, undefined, "SESSION_CREATION_FAILED");
   }
 
+  const secure = secureAdminCookies();
   const res = NextResponse.json({ ok: true, wallet, roles: decision.roles, code: "OK" });
-  res.cookies.set(ADMIN_COOKIE, token, adminSessionCookieOptions(expiresAt, process.env.NODE_ENV === "production"));
+  res.cookies.set(ADMIN_COOKIE, token, adminSessionCookieWriteOptions(expiresAt, secure));
+  res.headers.append("Set-Cookie", serializeAdminSessionSetCookie(token, expiresAt, secure));
 
   try {
     await prisma.adminAction.create({

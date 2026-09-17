@@ -178,7 +178,7 @@ export function userMessageForAuthCode(code: AdminAuthFailCode | string): string
     case "SIGNATURE_INVALID":
       return "Wallet signature invalid";
     case "SESSION_CREATION_FAILED":
-      return "Authentication session failed";
+      return "Authentication succeeded but the admin session could not be established.";
     case "ADMIN_NOT_FOUND":
     case "ADMIN_INACTIVE":
       return "Wallet not authorized";
@@ -208,7 +208,7 @@ export function evaluatePortalAdmin(wallet: string, user: PortalAdminRecord | nu
 export function adminSessionCookieOptions(expiresAt: Date, secure: boolean) {
   return {
     httpOnly: true as const,
-    sameSite: "strict" as const,
+    sameSite: "lax" as const,
     secure,
     expires: expiresAt,
     path: "/",
