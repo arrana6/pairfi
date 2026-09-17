@@ -23,7 +23,7 @@ export type AdminSessionCookieWriteOptions = {
   maxAge: number;
 };
 
-/** Host-only cookie: omit Domain so Preview binds to the current host, never Production. */
+/** Host-only cookie: omit Domain so Preview binds to the current host, never Production. Secure on Vercel/production HTTPS. */
 export function secureAdminCookies(env: Record<string, string | undefined> = process.env): boolean {
   return env.NODE_ENV === "production" || env.VERCEL === "1";
 }
