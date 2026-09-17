@@ -19,6 +19,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
@@ -28,11 +29,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   if (!res.ok) {
     let message = res.statusText;
+    let code: string | undefined;
     try {
-      const body = await res.json();
+      const body = (await res.json()) as { error?: string; code?: string };
       message = body.error ?? message;
+      code = body.code;
     } catch {}
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
   return (await res.json()) as T;
 }

@@ -21,8 +21,8 @@ export function json(data: unknown, init?: ResponseInit) {
   return NextResponse.json(toJsonSafe(data), init);
 }
 
-export function error(message: string, status = 400, details?: unknown) {
-  return NextResponse.json({ error: message, details: toJsonSafe(details) }, { status });
+export function error(message: string, status = 400, details?: unknown, code?: string) {
+  return NextResponse.json({ error: message, code, details: toJsonSafe(details) }, { status });
 }
 
 export function intParam(value: string | null, fallback: number, max = 200): number {

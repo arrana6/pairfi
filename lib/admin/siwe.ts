@@ -20,7 +20,23 @@ export type PortalAdminRecord = {
 
 export type PortalAdminDecision =
   | { ok: true; wallet: string; roles: string[] }
-  | { ok: false; status: 403; message: string };
+  | { ok: false; status: 403; code: "ADMIN_NOT_FOUND" | "ADMIN_INACTIVE"; message: string };
+
+export type AdminAuthFailCode =
+  | "INVALID_PAYLOAD"
+  | "INVALID_SIWE_MESSAGE"
+  | "INVALID_NONCE"
+  | "NONCE_MISSING"
+  | "DOMAIN_MISMATCH"
+  | "URI_MISMATCH"
+  | "CHAIN_MISMATCH"
+  | "SIGNATURE_INVALID"
+  | "SIGNER_MISMATCH"
+  | "ADMIN_NOT_FOUND"
+  | "ADMIN_INACTIVE"
+  | "SESSION_CREATION_FAILED";
+
+export type AdminSessionSecretState = "PRESENT" | "MISSING" | "INVALID CONFIG";
 
 export class AdminLoginError extends Error {
   constructor(
@@ -91,10 +107,100 @@ export function siweDomainAllowed(siweDomain: string | undefined, headers: Heade
   return authorities.some((auth) => (auth.split(":")[0] ?? "") === domainHost && domainHost.length > 0);
 }
 
+export function requestOrigin(headers: HeaderLike): string | null {
+  const host = headerAuthorities(headers)[0];
+  if (!host) return null;
+  const protoRaw = (headers.get("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase();
+  let proto: "http" | "https";
+  if (protoRaw === "http" || protoRaw === "https") proto = protoRaw;
+  else {
+    const hostname = host.split(":")[0] ?? host;
+    proto = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" ? "http" : "https";
+  }
+  return `${proto}://${host}`;
+}
+
+/** URI must match this request's origin exactly (trailing slash ignored). No Production/localhost fallback. */
+export function siweUriAllowed(siweUri: string | undefined, headers: HeaderLike): boolean {
+  if (!siweUri) return false;
+  const expected = requestOrigin(headers);
+  if (!expected) return false;
+  return siweUri.replace(/\/$/, "").toLowerCase() === expected.replace(/\/$/, "").toLowerCase();
+}
+
+export function evaluateNonce(
+  row: { expiresAt: Date; wallet: string | null } | null,
+  now = new Date(),
+): { ok: true } | { ok: false; code: "NONCE_MISSING" | "INVALID_NONCE"; message: string } {
+  if (!row) return { ok: false, code: "NONCE_MISSING", message: "Authentication request expired" };
+  if (row.expiresAt < now || row.wallet) return { ok: false, code: "INVALID_NONCE", message: "Authentication request expired" };
+  return { ok: true };
+}
+
+export function evaluateSiweChain(
+  messageChainId: number | undefined,
+  expectedChainId: number,
+): { ok: true } | { ok: false; code: "CHAIN_MISMATCH"; message: string } {
+  if (messageChainId !== expectedChainId) {
+    return { ok: false, code: "CHAIN_MISMATCH", message: "Wrong chain in SIWE message" };
+  }
+  return { ok: true };
+}
+
+export function adminSessionSecretState(env: Record<string, string | undefined> = process.env): AdminSessionSecretState {
+  const raw = env.ADMIN_SESSION_SECRET;
+  if (raw === undefined || raw === "") return "MISSING";
+  if (raw.trim().length < 16) return "INVALID CONFIG";
+  return "PRESENT";
+}
+
+export function requestMetaFromHeaders(headers: HeaderLike) {
+  return {
+    ip: headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || undefined,
+    userAgent: headers.get("user-agent") || undefined,
+  };
+}
+
+export function parseAdminVerifyPayload(body: unknown): { ok: true; message: string; signature: Hex } | { ok: false; code: "INVALID_PAYLOAD"; message: string } {
+  if (!body || typeof body !== "object") {
+    return { ok: false, code: "INVALID_PAYLOAD", message: "message and signature are required" };
+  }
+  const message = "message" in body && typeof body.message === "string" ? body.message : "";
+  const signature = "signature" in body && typeof body.signature === "string" ? body.signature : "";
+  if (!message || !signature || !signature.startsWith("0x")) {
+    return { ok: false, code: "INVALID_PAYLOAD", message: "message and signature are required" };
+  }
+  return { ok: true, message, signature: signature as Hex };
+}
+
+export function userMessageForAuthCode(code: AdminAuthFailCode | string): string {
+  switch (code) {
+    case "SIGNATURE_INVALID":
+      return "Wallet signature invalid";
+    case "SESSION_CREATION_FAILED":
+      return "Authentication session failed";
+    case "ADMIN_NOT_FOUND":
+    case "ADMIN_INACTIVE":
+      return "Wallet not authorized";
+    case "INVALID_NONCE":
+    case "NONCE_MISSING":
+      return "Authentication request expired";
+    case "SIGNER_MISMATCH":
+      return "Connected wallet changed. Please reconnect.";
+    case "CHAIN_MISMATCH":
+      return "Wrong network. Switch your wallet to the configured PairFi chain and try again.";
+    default:
+      return "Admin authentication failed.";
+  }
+}
+
 export function evaluatePortalAdmin(wallet: string, user: PortalAdminRecord | null): PortalAdminDecision {
   const normalized = normalizeAdminWallet(wallet);
-  if (!user || normalizeAdminWallet(user.wallet) !== normalized || !user.active) {
-    return { ok: false, status: 403, message: "This wallet is not an authorized admin" };
+  if (!user || normalizeAdminWallet(user.wallet) !== normalized) {
+    return { ok: false, status: 403, code: "ADMIN_NOT_FOUND", message: "Wallet not authorized" };
+  }
+  if (!user.active) {
+    return { ok: false, status: 403, code: "ADMIN_INACTIVE", message: "Wallet not authorized" };
   }
   return { ok: true, wallet: normalized, roles: user.roles };
 }
@@ -128,6 +234,9 @@ function errorText(err: unknown): string {
 
 export function mapAdminLoginError(err: unknown): string {
   if (err instanceof AdminLoginError) return err.message;
+  if (err && typeof err === "object" && "code" in err && typeof err.code === "string" && err.code) {
+    return userMessageForAuthCode(err.code);
+  }
   const name = errorName(err);
   const text = errorText(err);
   const combined = `${name} ${text}`;
@@ -144,10 +253,10 @@ export function mapAdminLoginError(err: unknown): string {
     return "Unable to request wallet signature.";
   }
   if (err && typeof err === "object" && "status" in err && (err as { status?: number }).status === 403) {
-    return text || "Admin authentication failed.";
+    return userMessageForAuthCode("ADMIN_NOT_FOUND");
   }
   if (text.trim()) {
-    if (/internal|prisma|econnrefused|secret/i.test(text)) return "Admin authentication failed.";
+    if (/internal|prisma|econnrefused|secret/i.test(text)) return userMessageForAuthCode("SESSION_CREATION_FAILED");
     return text.split("\n")[0]!.slice(0, 180);
   }
   return "Admin authentication failed.";

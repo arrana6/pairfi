@@ -117,7 +117,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
           <p className="mt-4 text-[11px] text-muted-foreground">
-            Chain: {activeChain.name} ({activeChain.id}). Access is restricted to wallets provisioned in the admin user table (ADMIN_BOOTSTRAP_WALLETS seeds the first SUPER_ADMIN).
+            Chain: {activeChain.name} ({activeChain.id}). Access is restricted to active wallets in the admin user table.
           </p>
           <Link href="/" className="mt-3 inline-block text-xs text-primary hover:underline">
             Back to public app

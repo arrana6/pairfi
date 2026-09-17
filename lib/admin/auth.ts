@@ -6,14 +6,16 @@ import { loadDeployment } from "@/lib/chain/deployment.server";
 import { ProtocolAccessManagerAbi } from "@/lib/abis";
 import type { AdminRole } from "@/lib/generated/prisma/enums";
 import { readAdminSessionJwt, signAdminSessionJwt } from "@/lib/admin/session-token";
+import { AdminLoginError, adminSessionSecretState } from "@/lib/admin/siwe";
 
 export const ADMIN_COOKIE = "pairfi_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
 
 function secret() {
-  const s = process.env.ADMIN_SESSION_SECRET;
-  if (!s || s.length < 16) throw new Error("ADMIN_SESSION_SECRET must be set (min 16 chars)");
-  return new TextEncoder().encode(s);
+  if (adminSessionSecretState() !== "PRESENT") {
+    throw new AdminLoginError("Authentication session failed.", "SESSION_CREATION_FAILED");
+  }
+  return new TextEncoder().encode(process.env.ADMIN_SESSION_SECRET!.trim());
 }
 
 export const publicClient = createPublicClient({
@@ -29,9 +31,10 @@ export type AdminIdentity = {
 };
 
 export async function createSession(wallet: string, meta: { ip?: string; userAgent?: string }) {
+  const secretBytes = secret();
   const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000);
   const session = await prisma.adminSession.create({ data: { wallet, expiresAt, ip: meta.ip, userAgent: meta.userAgent } });
-  const token = await signAdminSessionJwt({ sid: session.id, wallet, expiresAt, secret: secret() });
+  const token = await signAdminSessionJwt({ sid: session.id, wallet, expiresAt, secret: secretBytes });
   return { token, expiresAt };
 }
 
