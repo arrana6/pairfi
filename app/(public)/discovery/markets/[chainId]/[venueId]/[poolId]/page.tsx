@@ -2,11 +2,13 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useDiscoveryMarket } from "@/hooks/use-api";
+import { useDiscoveryMarket, useDiscoveryMarketPassport } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
+import { PairPassport } from "@/components/discovery/pair-passport";
+import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatUsd, shortAddress } from "@/lib/format";
+import { shortAddress } from "@/lib/format";
 import { ClientTime } from "@/components/client-time";
 
 export default function DiscoveryMarketPage({
@@ -16,6 +18,7 @@ export default function DiscoveryMarketPage({
 }) {
   const { chainId, venueId, poolId } = use(params);
   const { data, isLoading, isError } = useDiscoveryMarket(chainId, venueId, poolId);
+  const passportQuery = useDiscoveryMarketPassport(chainId, venueId, poolId);
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !data) {
@@ -24,9 +27,17 @@ export default function DiscoveryMarketPage({
   const m = data.market;
   return (
     <div className="space-y-5">
-      <Link href="/discovery" className="text-xs text-primary hover:underline">
-        ← Discovery
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href="/discovery" className="text-xs text-primary hover:underline">
+          ← Discovery
+        </Link>
+        <Link
+          href={`/discovery/markets/${chainId}/${venueId}/${encodeURIComponent(poolId)}/passport`}
+          className="text-xs text-primary hover:underline"
+        >
+          Open passport
+        </Link>
+      </div>
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -47,12 +58,24 @@ export default function DiscoveryMarketPage({
           </div>
         </div>
       </div>
-      <div className="grid gap-3 md:grid-cols-4">
-        <Stat label="Price" value={m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
-        <Stat label="Liquidity" value={m.liquidityUsd ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
-        <Stat label="Trades" value={String(m.tradeCount)} />
-        <Stat label="Created" value={<ClientTime date={m.createdAt} />} />
-      </div>
+
+      {passportQuery.isLoading && <Skeleton className="h-64" />}
+      {passportQuery.data && (
+        <div id="passport">
+          <PairPassport passport={passportQuery.data} />
+          <div className="mt-4">
+            <DiscoveryMarketChart
+              chainId={chainId}
+              venueId={venueId}
+              poolId={poolId}
+              quoteSymbol={passportQuery.data.quote.displaySymbol}
+              hasTrades={passportQuery.data.metrics.hasTrades}
+              chartAvailable={passportQuery.data.metrics.chartAvailable}
+            />
+          </div>
+        </div>
+      )}
+
       <section>
         <h2 className="mb-2 text-lg font-semibold">Recent swaps</h2>
         <div className="overflow-x-auto rounded-md border">
@@ -69,7 +92,7 @@ export default function DiscoveryMarketPage({
               {data.swaps.length === 0 && (
                 <tr className="border-t">
                   <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
-                    No indexed swaps yet for this market.
+                    No trade history yet.
                   </td>
                 </tr>
               )}
@@ -90,15 +113,6 @@ export default function DiscoveryMarketPage({
         </div>
       </section>
       <p className="text-xs text-muted-foreground">Buy/Sell routing is not available in this milestone.</p>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="rounded-md border bg-card p-3">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <p className="mt-1 text-sm font-medium">{value}</p>
     </div>
   );
 }

@@ -2,8 +2,11 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeDiscoveryAddress, parseMarketKey } from "./identity";
 import { addAmounts, humanAmount, isUsdPegQuote } from "./pricing";
+import { CLASSIFICATION } from "./constants";
+import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { discoveryChainId } from "./venues";
+import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
 
 const NEW_MARKET_MS = 7 * 24 * 60 * 60 * 1000;
@@ -235,6 +238,7 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
   return {
     market: marketView(market, assets, venues, {
       volume24hQuote: vols.get(market.id)?.quote ?? null,
+      volume24hUsd: vols.get(market.id)?.usd ?? null,
       trades24h: vols.get(market.id)?.trades ?? 0,
     }),
     swaps: swaps.map((s) =>
@@ -421,6 +425,117 @@ export async function getPairPassport(chainId: number, address: string) {
     pairFi = null;
   }
   return pairPassport({ asset, markets, assets, venues, pairFi });
+}
+
+function bondingCurveProgress(realQuoteReserve: string | null | undefined, graduationTarget: string | null | undefined): string | null {
+  const real = parsePlain(realQuoteReserve);
+  const target = parsePlain(graduationTarget);
+  if (!real || !target || target.unscaled === 0n) return null;
+  const ratio = divPlain(real, target, 8);
+  if (!ratio) return null;
+  return formatPlain(ratio, { maxFrac: 6, minFrac: 0, grouping: false, stripTrailing: true });
+}
+
+async function pairFiNativeExtras(
+  market: DiscoveryMarketRecord,
+  baseAddress: string,
+): Promise<PairFiNativePassport | null> {
+  if (market.classification !== CLASSIFICATION.PAIRFI_NATIVE) return null;
+  try {
+    const [token, protocol] = await Promise.all([
+      prisma.token.findUnique({
+        where: { address: baseAddress },
+        include: {
+          pairs: {
+            include: { v4Graduation: true },
+          },
+        },
+      }),
+      prisma.protocolState.findUnique({ where: { id: 1 } }),
+    ]);
+    const pair =
+      token?.pairs.find((p) => p.pairId.toLowerCase() === market.poolId.toLowerCase()) ??
+      token?.pairs.find((p) => p.quoteAsset.toLowerCase() === market.quoteAssetId.slice(market.quoteAssetId.indexOf(":") + 1)) ??
+      token?.pairs[0] ??
+      null;
+    let postGradVenue: string | null = null;
+    if (pair?.v4Graduation) postGradVenue = "Uniswap V4";
+    else if (pair?.ammPool) postGradVenue = "Uniswap V2";
+    return {
+      applicable: true,
+      creator: token?.creator ?? pair?.creator ?? null,
+      pairId: pair?.pairId ?? market.poolId,
+      role: pair ? (pair.isPrimary ? "primary" : "secondary") : null,
+      bondingCurve: pair?.bondingCurve ?? null,
+      bondingCurveProgress: pair
+        ? bondingCurveProgress(pair.realQuoteReserve.toFixed(), pair.graduationTarget.toFixed())
+        : null,
+      graduationTarget: pair ? pair.graduationTarget.toFixed() : null,
+      graduationStatus: pair?.status ?? null,
+      creatorFeeBps: protocol?.creatorFeeBps ?? null,
+      protocolFeeBps: protocol?.protocolFeeBps ?? null,
+      postGradVenue,
+    };
+  } catch {
+    return {
+      applicable: true,
+      creator: null,
+      pairId: market.poolId,
+      role: null,
+      bondingCurve: null,
+      bondingCurveProgress: null,
+      graduationTarget: null,
+      graduationStatus: null,
+      creatorFeeBps: null,
+      protocolFeeBps: null,
+      postGradVenue: null,
+    };
+  }
+}
+
+export async function getMarketPassport(chainId: number, venueId: string, poolId: string) {
+  const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  const row = await prisma.discoveredMarket.findUnique({ where: { id: key } });
+  const market = asMarket(row);
+  if (!market) return null;
+  const relatedRows = await prisma.discoveredMarket.findMany({
+    where: {
+      chainId,
+      OR: [{ baseAssetId: market.baseAssetId }, { quoteAssetId: market.baseAssetId }],
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  const related = relatedRows.map((r) => asMarket(r)!);
+  const { assets, venues } = await maps(chainId, related.length ? related : [market]);
+  const vols = await volume24h(related.length ? related : [market], assets);
+  const since = new Date(Date.now() - 86_400_000);
+  const [traderGroups, candleCount, priceAnchor, baseAsset] = await Promise.all([
+    prisma.discoveredSwap.groupBy({
+      by: ["trader"],
+      where: { marketId: market.id, trader: { not: null } },
+    }),
+    prisma.discoveredCandle.count({ where: { marketId: market.id } }),
+    prisma.discoveredSwap.findFirst({
+      where: { marketId: market.id, timestamp: { lte: since } },
+      orderBy: { timestamp: "desc" },
+      select: { priceQuote: true },
+    }),
+    Promise.resolve(assets.get(market.baseAssetId) ?? null),
+  ]);
+  const uniqueFromGroup = traderGroups.filter((g) => g.trader).length;
+  const uniqueTraders = uniqueFromGroup > 0 ? uniqueFromGroup : market.tradeCount > 0 ? null : 0;
+  const pairFi = await pairFiNativeExtras(market, baseAsset?.normalizedAddress ?? market.baseAssetId.split(":")[1] ?? "");
+  return buildMarketPassport({
+    market,
+    assets,
+    venues,
+    relatedMarkets: related,
+    volumes: vols,
+    uniqueTraders,
+    candleCount,
+    price24hAgoQuote: priceAnchor ? priceAnchor.priceQuote.toFixed() : null,
+    pairFi,
+  });
 }
 
 export async function discoveryStatus() {

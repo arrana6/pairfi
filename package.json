@@ -44,6 +44,7 @@
     "validate:token-lifecycle": "tsx scripts/validate-token-lifecycle.ts",
     "indexer:catch-up": "tsx scripts/catch-up-indexer.ts",
     "validate:market-discovery": "tsx scripts/validate-market-discovery.ts",
+    "validate:pair-passport": "tsx scripts/validate-pair-passport.ts",
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
     "discovery:indexer": "tsx indexer/discovery/index.ts"
   },
