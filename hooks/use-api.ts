@@ -8,6 +8,7 @@ import type {
   HealthScore,
   Market,
   Narrative,
+  PairWalletPosition,
   Portfolio,
   RelativePerformance,
   Stats,
@@ -18,20 +19,27 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message);
   }
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const res = await fetch(path, {
+    credentials: "include",
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
   if (!res.ok) {
     let message = res.statusText;
+    let code: string | undefined;
     try {
-      const body = await res.json();
+      const body = (await res.json()) as { error?: string; code?: string };
       message = body.error ?? message;
+      code = body.code;
     } catch {}
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
   return (await res.json()) as T;
 }
@@ -65,15 +73,26 @@ export const useTrades = (pairId: string | undefined, limit = 50) =>
   useApi<{ trades: Trade[] }>(["trades", pairId, limit], pairId ? `/api/pairs/${pairId}/trades?limit=${limit}` : null, { refetchInterval: 8_000 });
 
 export const useChart = (pairId: string | undefined, bucket: string) =>
-  useApi<{ bucket: string; candles: Candle[] }>(["chart", pairId, bucket], pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null, {
-    refetchInterval: 15_000,
-  });
+  useApi<{ bucket: string; candles: Candle[]; tradeCandles: Candle[] }>(
+    ["chart", pairId, bucket],
+    pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null,
+    {
+      refetchInterval: 15_000,
+    },
+  );
 
 export const useRelative = (pairId: string | undefined, period: string) =>
   useApi<{ performance: RelativePerformance; series: { bucket: string; points: { t: string; token: number; quote: number }[] }; periods: RelativePerformance[] }>(
     ["relative", pairId, period],
     pairId ? `/api/pairs/${pairId}/relative-performance?period=${period}` : null,
     { refetchInterval: 20_000 },
+  );
+
+export const usePairPosition = (pairId: string | undefined, wallet: string | undefined) =>
+  useApi<PairWalletPosition>(
+    ["pair-position", pairId, wallet?.toLowerCase()],
+    pairId && wallet ? `/api/pairs/${pairId}/position/${wallet}` : null,
+    { refetchInterval: 8_000 },
   );
 
 export const useHolders = (pairId: string | undefined) =>
@@ -83,8 +102,15 @@ export const useHolders = (pairId: string | undefined) =>
     { refetchInterval: 20_000 },
   );
 
-export const useAssets = (status?: string) =>
-  useApi<{ assets: Asset[] }>(["assets", status], `/api/assets${status ? `?status=${status}` : ""}`, { refetchInterval: 30_000 });
+export const useAssets = (status?: string, opts?: { source?: "registry" | "launch" }) => {
+  const qs = new URLSearchParams();
+  if (status) qs.set("status", status);
+  if (opts?.source) qs.set("source", opts.source);
+  const query = qs.toString();
+  return useApi<{ assets: Asset[] }>(["assets", status, opts?.source], `/api/assets${query ? `?${query}` : ""}`, {
+    refetchInterval: 30_000,
+  });
+};
 
 export const useAsset = (address: string | undefined) =>
   useApi<{ asset: Asset; stats: { markets: number; volume24hUsd: number; liquidityUsd: number; volumeTotalUsd: string }; markets: Market[]; oracleHistory: { timestamp: string; priceUsd: string; status: string }[] }>(
@@ -108,9 +134,67 @@ export type Leaderboard = {
 export const useLeaderboard = () => useApi<Leaderboard>(["leaderboard"], "/api/leaderboard", { refetchInterval: 30_000 });
 
 export type SearchResult = {
-  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string | null; volume24hUsd: string | null }[];
+  markets: {
+    pairId: string;
+    symbol: string;
+    name: string;
+    status: string;
+    graduationKind?: string;
+    ammPool?: string | null;
+    v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
+    priceUsd: string | null;
+    volume24hUsd: string | null;
+  }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
+  tokens?: { address: string; symbol: string; name: string; creator: string; marketCount: number }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
 };
 export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });
+
+export const useToken = (address: string | undefined) =>
+  useApi<{
+    token: {
+      address: string;
+      name: string;
+      symbol: string;
+      totalSupply: string;
+      creator: string;
+      createdAt: string;
+      txHash: string;
+      logoUrl: string | null;
+      description: string | null;
+      website: string | null;
+      x: string | null;
+      telegram: string | null;
+      discord: string | null;
+      github: string | null;
+    };
+    markets: Market[];
+    stats: { markets: number; volume24hUsd: number; liquidityUsd: number };
+  }>(["token", address], address ? `/api/tokens/${address}` : null, {
+    refetchInterval: (query) => (query.state.status === "error" ? 3_000 : 15_000),
+    retry: (count, err) => {
+      if (err instanceof ApiError && err.code === "TOKEN_NOT_INDEXED") return count < 40;
+      return count < 2;
+    },
+  });
+
+export const useTokens = () =>
+  useApi<{
+    tokens: { address: string; name: string; symbol: string; creator: string; createdAt: string; logoUrl: string | null; marketCount: number; markets: { pairId: string; quote: string; isPrimary: boolean }[] }[];
+  }>(["tokens"], "/api/tokens", { refetchInterval: 20_000 });
+
+export const useCreator = (wallet: string | undefined) =>
+  useApi<{
+    wallet: string;
+    tokens: {
+      address: string;
+      name: string;
+      symbol: string;
+      createdAt: string;
+      logoUrl: string | null;
+      markets: { pairId: string; quote: string; quoteAddress: string; quoteDecimals: number; status: string; isPrimary: boolean; bondingCurve: string }[];
+    }[];
+    markets: Market[];
+  }>(["creator", wallet], wallet ? `/api/creator/${wallet}` : null, { refetchInterval: 15_000 });

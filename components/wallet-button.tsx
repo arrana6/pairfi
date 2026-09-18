@@ -24,7 +24,16 @@ function DevWalletButton() {
   );
 }
 
-export function WalletButton({ compact = false }: { compact?: boolean }) {
+export function WalletButton({
+  compact = false,
+  connectLabel = "Connect Wallet",
+  switchLabel,
+}: {
+  compact?: boolean;
+  connectLabel?: string;
+  /** When connected, open the account modal to switch or disconnect. */
+  switchLabel?: string;
+}) {
   return (
     <ConnectButton.Custom>
       {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
@@ -40,9 +49,16 @@ export function WalletButton({ compact = false }: { compact?: boolean }) {
               ))}
               <Button size="sm" onClick={ready ? openConnectModal : undefined} disabled={!ready} className="font-medium">
                 <Wallet className="size-3.5" />
-                Connect Wallet
+                {connectLabel}
               </Button>
             </span>
+          );
+        }
+        if (switchLabel) {
+          return (
+            <Button size="sm" variant="outline" onClick={openAccountModal} className="font-medium">
+              {switchLabel}
+            </Button>
           );
         }
         if (chain.unsupported || chain.id !== activeChain.id) {

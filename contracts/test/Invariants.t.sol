@@ -7,7 +7,7 @@ import {BondingCurve} from "../src/bonding/BondingCurve.sol";
 import {IBondingCurve} from "../src/interfaces/IBondingCurve.sol";
 import {MockERC20} from "../src/mocks/MockERC20.sol";
 
-/// @dev Random buy/sell/graduate sequences from multiple actors.
+/// @dev LEGACY / TESTNET V2 mock invariants. Random buy/sell/graduate sequences from multiple actors.
 contract CurveHandler {
     BondingCurve public curve;
     MockERC20 public quote;
@@ -68,9 +68,8 @@ contract CurveHandler {
 
     // minimal prank helper through the cheatcode address
     function vm_prank(address who) internal {
-        (bool ok,) = address(uint160(uint256(keccak256("hevm cheat code")))).call(
-            abi.encodeWithSignature("prank(address)", who)
-        );
+        (bool ok,) =
+            address(uint160(uint256(keccak256("hevm cheat code")))).call(abi.encodeWithSignature("prank(address)", who));
         require(ok);
     }
 }
@@ -94,7 +93,11 @@ contract InvariantTest is BaseTest {
     /// Curve always holds enough quote to cover reserves plus accrued fees.
     function invariant_quoteSolvency() public view {
         uint256 held = nvda.balanceOf(address(curve));
-        assertGe(held, curve.realQuoteReserve() + curve.creatorFeesAccrued() + curve.protocolFeesAccrued());
+        assertGe(
+            held,
+            curve.realQuoteReserve() + curve.creatorFeesAccrued() + curve.protocolFeesAccrued()
+                + curve.graduationDustQuote()
+        );
     }
 
     /// Tokens held by the curve equal total supply minus tokens sold, until graduation moves them to the AMM.

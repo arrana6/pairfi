@@ -6,7 +6,7 @@ import type { AdminRole } from "@/lib/generated/prisma/enums";
 export function adminRoute<Ctx>(roles: AdminRole[] | undefined, handler: (admin: AdminIdentity, req: Request, ctx: Ctx) => Promise<Response>) {
   return async (req: Request, ctx: Ctx) => {
     try {
-      const admin = await requireAdmin(roles);
+      const admin = await requireAdmin(roles, req);
       return await handler(admin, req, ctx);
     } catch (err) {
       if (err instanceof AdminAuthError) return error(err.message, err.status);

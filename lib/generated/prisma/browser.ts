@@ -38,6 +38,12 @@ export type TokenMetadata = Prisma.TokenMetadataModel
  */
 export type Pair = Prisma.PairModel
 /**
+ * Model PairV4Graduation
+ * PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
+ * Membership filter for PoolManager Swap indexing is `poolId` (not a pool contract address).
+ */
+export type PairV4Graduation = Prisma.PairV4GraduationModel
+/**
  * Model Trade
  * 
  */
@@ -49,7 +55,7 @@ export type Trade = Prisma.TradeModel
 export type Holder = Prisma.HolderModel
 /**
  * Model Position
- * Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+ * Per-wallet cost basis tracked from indexed trades (curve, legacy V2, and PairFi V4 swaps).
  */
 export type Position = Prisma.PositionModel
 /**
@@ -77,6 +83,11 @@ export type FeeChange = Prisma.FeeChangeModel
  * 
  */
 export type TreasuryTransaction = Prisma.TreasuryTransactionModel
+/**
+ * Model ProtocolFeeEvent
+ * Attributable protocol fee movements (curve sweeps + secondary activation). Additive; not a substitute for live treasury balances.
+ */
+export type ProtocolFeeEvent = Prisma.ProtocolFeeEventModel
 /**
  * Model IndexerState
  * 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAdminMutation, useAdminQuery } from "@/hooks/use-admin";
 import type { Market } from "@/lib/api/types";
 import { AdminTable, EmptyRow, Metric, PageHeader, Panel } from "@/components/admin/admin-ui";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge, StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -109,7 +109,7 @@ export default function AdminRisk() {
                 </Link>
               </td>
               <td>
-                <StatusBadge status={m.status} />
+                <MarketStatusBadge market={m} />
               </td>
               <td className={cn("tabular", m.health >= 70 ? "text-emerald-300" : m.health >= 40 ? "text-amber-300" : "text-rose-300")}>{m.health}/100</td>
               <td>

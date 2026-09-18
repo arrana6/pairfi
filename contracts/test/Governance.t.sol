@@ -10,9 +10,23 @@ import {ProtocolControlled} from "../src/security/ProtocolControlled.sol";
 import {PairFiFactory} from "../src/core/PairFiFactory.sol";
 import {IOracleAdapter} from "../src/interfaces/IOracleAdapter.sol";
 import {OracleAdapter} from "../src/oracle/OracleAdapter.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
 contract GovernanceTest is BaseTest {
     // ------------------------------------------------------------- FeeManager
+
+    function test_fee_deployDefaults_30_95_freeLaunch_oneUsdActivation() public {
+        FeeManager fm = new FeeManager(address(access), 30, 95, 0, 1 ether);
+        (uint256 total, uint256 c, uint256 p) = fm.getTradingFee();
+        assertEq(c, 30);
+        assertEq(p, 95);
+        assertEq(total, 125);
+        assertEq(fm.launchFee(), 0);
+        assertEq(fm.secondaryPairActivationFeeUsd(), 1 ether);
+        assertEq(fm.MAX_TRADING_FEE_BPS(), 300);
+        assertEq(fm.MAX_LAUNCH_FEE(), 0.5 ether);
+        assertEq(fm.MAX_SECONDARY_PAIR_ACTIVATION_FEE_USD(), 10_000 ether);
+    }
 
     function test_fee_setTradingFee_emitsAndApplies() public {
         bytes32 feeType = feeManager.FEE_TYPE_CREATOR();
@@ -131,6 +145,16 @@ contract GovernanceTest is BaseTest {
         assertEq(uint8(s), uint8(IOracleAdapter.OracleStatus.HALTED));
     }
 
+    function test_testMockOracle_setAnswerOnlyOwner() public {
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        nvdaFeed.setAnswer(1);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, alice));
+        nvdaFeed.setAlwaysFresh(true);
+    }
+
     function test_oracle_noFeedReverts() public {
         vm.prank(admin);
         assetRegistry.setOracle(address(nvda), address(0));
@@ -154,5 +178,22 @@ contract GovernanceTest is BaseTest {
         factory.setLaunchConfig(PairFiFactory.LaunchConfig(TOTAL_SUPPLY, 50_000 ether, 1000));
         (, uint256 g,) = factory.launchConfig();
         assertEq(g, 50_000 ether);
+    }
+
+    function test_secondaryBootstrap_defaultsAndSuperAdminOnly() public {
+        assertEq(factory.secondaryMinSeedBps(), 500);
+        assertEq(factory.secondaryMinGraduationUsd(), 5_000 ether);
+        assertEq(factory.MIN_SECONDARY_MIN_SEED_BPS(), 1);
+        assertEq(factory.MAX_SECONDARY_MIN_SEED_BPS(), 5_000);
+        assertEq(factory.MIN_SECONDARY_MIN_GRADUATION_USD(), 1_000 ether);
+        assertEq(factory.MAX_SECONDARY_MIN_GRADUATION_USD(), 1_000_000 ether);
+
+        vm.prank(feeAdmin);
+        vm.expectRevert(abi.encodeWithSelector(ProtocolControlled.Unauthorized.selector, bytes32(0), feeAdmin));
+        factory.setSecondaryMinSeedBps(1_000);
+
+        vm.prank(admin);
+        factory.setSecondaryMinSeedBps(250);
+        assertEq(factory.secondaryMinSeedBps(), 250);
     }
 }

@@ -1,17 +1,25 @@
 import { prisma } from "@/lib/db";
+import { serializeTrade } from "@/lib/api/serialize";
+import { classifyGraduationKind, holderProtocolLabel, matchesGraduationSearch, protocolExcludedWallets } from "@/lib/graduation";
 import { listMarkets as listIndexerMarkets, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
 import { getHomeStats as getIndexerStats } from "@/lib/api/stats";
 import { correlation, normalizedSeries, relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
 import { BUCKETS, PERIOD_SECONDS, toNumber } from "@/lib/analytics/math";
 import type { Asset, Market, Narrative, RelativePerformance } from "@/lib/api/types";
+import { LOCAL_CHAIN_ID } from "@/lib/chain/config";
+import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
-import { dataMode, isLiveData, previewLockTrading } from "@/lib/data/mode";
+import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { findLaunchedToken, normalizeTokenAddress, TOKEN_NOT_FOUND_MESSAGE } from "@/lib/indexer/launched-token";
 import { cached, cacheKey } from "@/lib/data/cache";
 import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
 import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/providers/uniswap";
 import { cmcSpotPairs, cmcRobinhoodSupported } from "@/lib/data/providers/cmc";
 import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
+import { CHART_CANDLE_LIMIT, CHART_TRADE_FETCH_LIMIT } from "@/lib/chart/config";
+import { aggregateOhlcv, ohlcvToApiCandle } from "@/lib/chart/ohlcv";
 import { NARRATIVE_DEFS, isStableSymbol } from "@/lib/data/classify";
 import { gtTradesToTrades, livePoolToMarket, liveTokenToAsset, mergePools, ohlcvToCandles, relativeFromChanges } from "@/lib/data/normalize";
 import type {
@@ -32,7 +40,7 @@ import type { LivePool } from "@/lib/data/types";
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 function meta(sources: string[], warnings: string[] = []): DataMeta {
-  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337) };
+  return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID) };
 }
 
 function demoMeta(): DataMeta {
@@ -47,6 +55,7 @@ export function dataFlags() {
   return {
     dataMode: dataMode(),
     previewLockTrading: previewLockTrading(),
+    v4TradingEnabled: v4TradingEnabled(),
     liveExplorer: isLiveData() ? liveExplorerUrl() : null,
     liveChainId: liveChainId(),
   };
@@ -186,8 +195,12 @@ function filterSort(list: Market[], opts: {
         m.base.name.toLowerCase().includes(q) ||
         m.quote.symbol.toLowerCase().includes(q) ||
         m.base.address.toLowerCase() === q ||
-        m.pairId.toLowerCase() === q ||
-        (m.ammPool && m.ammPool.toLowerCase() === q),
+        matchesGraduationSearch(q, {
+          pairId: m.pairId,
+          ammPool: m.ammPool,
+          bondingCurve: m.bondingCurve,
+          v4: m.v4,
+        }),
     );
   }
   const sorted = sortMarkets([...next], opts.sort ?? "trending");
@@ -287,13 +300,24 @@ export async function serviceGetMarket(pairId: string): Promise<MarketDetailResu
 export async function serviceChart(pairId: string, bucket: string, limit: number): Promise<ChartResult | { error: string }> {
   if (!BUCKETS[bucket]) return { error: `Unsupported bucket. Use one of ${Object.keys(BUCKETS).join(", ")}` };
   const id = pairId.toLowerCase();
+  const cap = Math.min(Math.max(limit, 1), CHART_CANDLE_LIMIT * 5);
   if (!isLiveData()) {
-    const rows = await prisma.priceSnapshot.findMany({
-      where: { pairId: id, bucket },
-      orderBy: { timestamp: "desc" },
-      take: limit,
-    });
+    const [rows, trades] = await Promise.all([
+      prisma.priceSnapshot.findMany({
+        where: { pairId: id, bucket },
+        orderBy: { timestamp: "desc" },
+        take: cap,
+      }),
+      prisma.trade.findMany({
+        where: { pairId: id },
+        orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
+        take: CHART_TRADE_FETCH_LIMIT,
+        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true },
+      }),
+    ]);
     rows.reverse();
+    const chronological = trades.slice().reverse();
+    const tradeCandles = aggregateOhlcv(chronological, bucket).slice(-cap).map(ohlcvToApiCandle);
     return {
       bucket,
       candles: rows.map((r) => ({
@@ -309,6 +333,7 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
         liq: r.liquidityUsd.toString(),
         n: r.trades,
       })),
+      tradeCandles,
       meta: demoMeta(),
     };
   }
@@ -324,11 +349,12 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
   };
   const spec = map[bucket];
   if (!spec) {
-    return { bucket, candles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
+    return { bucket, candles: [], tradeCandles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
   }
-  const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(limit, 1000));
+  const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(cap, 1000));
   const pool = await findLivePool(id);
-  return { bucket, candles: ohlcvToCandles(rows, pool?.quotePriceUsd ?? null), meta: meta(["geckoterminal"]) };
+  const candles = ohlcvToCandles(rows, pool?.quotePriceUsd ?? null);
+  return { bucket, candles, tradeCandles: candles, meta: meta(["geckoterminal"]) };
 }
 
 export async function serviceRelative(pairId: string, period: string): Promise<{
@@ -379,7 +405,7 @@ export async function serviceTrades(pairId: string, limit: number): Promise<Trad
       orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
       take: limit,
     });
-    return { trades: trades as never, meta: demoMeta() };
+    return { trades: trades.map(serializeTrade), meta: demoMeta() };
   }
   const pool = await findLivePool(id);
   const rows = await geckoTrades(id);
@@ -390,14 +416,22 @@ export async function serviceTrades(pairId: string, limit: number): Promise<Trad
 export async function serviceHolders(pairId: string, limit: number): Promise<HoldersResult | { error: string; status: number }> {
   const id = pairId.toLowerCase();
   if (!isLiveData()) {
-    const pair = await prisma.pair.findUnique({ where: { pairId: id }, select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true } });
+    const pair = await prisma.pair.findUnique({
+      where: { pairId: id },
+      select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true, v4Graduation: { select: { locker: true } } },
+    });
     if (!pair) return { error: "Market not found", status: 404 };
     const holders = await prisma.holder.findMany({
       where: { tokenAddress: pair.baseToken, balance: { gt: 0 } },
       orderBy: { balance: "desc" },
       take: limit,
     });
-    const protocolAddresses = [pair.bondingCurve, pair.ammPool].filter(Boolean);
+    const protocol = {
+      bondingCurve: pair.bondingCurve,
+      ammPool: pair.ammPool,
+      locker: pair.v4Graduation?.locker,
+    };
+    const protocolAddresses = protocolExcludedWallets(protocol);
     return {
       totalSupply: pair.totalSupply.toString(),
       available: true,
@@ -405,7 +439,7 @@ export async function serviceHolders(pairId: string, limit: number): Promise<Hol
         wallet: h.wallet,
         balance: h.balance.toString(),
         share: pair.totalSupply.gt(0) ? h.balance.div(pair.totalSupply).mul(100).toFixed(4) : "0",
-        label: h.wallet === pair.bondingCurve ? "Bonding curve" : h.wallet === pair.ammPool ? "AMM pool" : null,
+        label: holderProtocolLabel(h.wallet, protocol),
         isProtocol: protocolAddresses.includes(h.wallet),
       })),
       meta: demoMeta(),
@@ -432,16 +466,111 @@ export async function serviceHolders(pairId: string, limit: number): Promise<Hol
   };
 }
 
-export async function serviceAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
-  if (!isLiveData()) {
-    const assets = await prisma.asset.findMany({
-      where: {
-        ...(status ? { status: status as never } : {}),
-        ...(type ? { type: type as never } : {}),
-      },
-      orderBy: [{ volumeTotalUsd: "desc" }, { symbol: "asc" }],
-    });
-    return { assets: assets as never, meta: demoMeta() };
+function fromIndexedAsset(a: {
+  address: string;
+  chainId: number;
+  symbol: string;
+  name: string;
+  type: Asset["type"];
+  decimals: number;
+  oracle: string | null;
+  status: Asset["status"];
+  verificationLevel: Asset["verificationLevel"];
+  addedAt: Date;
+  priceUsd: { toString(): string } | null;
+  oracleUpdatedAt: Date | null;
+  oracleStatus: Asset["oracleStatus"];
+  marketCount: number;
+  volumeTotalUsd: { toString(): string };
+  liquidityTotalUsd: { toString(): string };
+}): Asset {
+  return {
+    address: a.address,
+    chainId: a.chainId,
+    symbol: a.symbol,
+    name: a.name,
+    type: a.type,
+    decimals: a.decimals,
+    oracle: a.oracle,
+    status: a.status,
+    verificationLevel: a.verificationLevel,
+    addedAt: a.addedAt.toISOString(),
+    priceUsd: a.priceUsd?.toString() ?? null,
+    oracleUpdatedAt: a.oracleUpdatedAt?.toISOString() ?? null,
+    oracleStatus: a.oracleStatus,
+    marketCount: a.marketCount,
+    volumeTotalUsd: a.volumeTotalUsd.toString(),
+    liquidityTotalUsd: a.liquidityTotalUsd.toString(),
+  };
+}
+
+function filterAssets(assets: Asset[], status?: string | null, type?: string | null): Asset[] {
+  let next = assets;
+  if (status) next = next.filter((a) => a.status === status);
+  if (type) next = next.filter((a) => a.type === type);
+  return next.sort((a, b) => Number(b.volumeTotalUsd) - Number(a.volumeTotalUsd) || a.symbol.localeCompare(b.symbol));
+}
+
+/**
+ * PairFi quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
+ * Used for Launch and for demo/testnet `/api/assets`. Never invents ticker cards.
+ */
+async function serviceRegistryAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
+  const sources: string[] = [];
+  const warnings: string[] = [];
+  let onchain: Asset[] = [];
+  try {
+    onchain = await readOnchainRegistryAssets();
+    sources.push("asset-registry");
+  } catch (err) {
+    warnings.push(`AssetRegistry: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  let indexed: Asset[] = [];
+  try {
+    const rows = await prisma.asset.findMany();
+    indexed = rows.map(fromIndexedAsset);
+    sources.push("indexer");
+  } catch (err) {
+    warnings.push(`Indexer: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  const byAddress = new Map<string, Asset>();
+  if (onchain.length > 0) {
+    for (const asset of onchain) byAddress.set(asset.address, { ...asset });
+    for (const extra of indexed) {
+      const current = byAddress.get(extra.address);
+      if (!current) continue;
+      current.marketCount = extra.marketCount;
+      current.volumeTotalUsd = extra.volumeTotalUsd;
+      current.liquidityTotalUsd = extra.liquidityTotalUsd;
+      if (current.priceUsd == null) {
+        current.priceUsd = extra.priceUsd;
+        current.oracleUpdatedAt = extra.oracleUpdatedAt;
+        current.oracleStatus = extra.oracleStatus;
+      }
+    }
+  } else {
+    for (const extra of indexed) byAddress.set(extra.address, extra);
+    if (!onchain.length && !indexed.length && warnings.length) {
+      throw new Error(warnings.join(" "));
+    }
+  }
+
+  return {
+    assets: filterAssets([...byAddress.values()], status, type),
+    meta: meta(sources.length ? sources : ["none"], warnings),
+  };
+}
+
+export async function serviceAssets(
+  status?: string | null,
+  type?: string | null,
+  source?: string | null,
+): Promise<AssetListResult> {
+  const registrySource = source === "registry" || source === "launch";
+  if (registrySource || !isLiveData()) {
+    return serviceRegistryAssets(status, type);
   }
   const { markets, sources, warnings } = await liveMarkets();
   const byQuote = new Map<string, { asset: Asset; volume: number; liq: number; count: number }>();
@@ -550,6 +679,123 @@ export async function serviceAsset(address: string): Promise<AssetDetailResult |
   };
 }
 
+export async function serviceToken(address: string) {
+  let addr: string;
+  try {
+    addr = normalizeTokenAddress(address);
+  } catch {
+    return { error: "Invalid address", status: 400 } as const;
+  }
+  const token = await prisma.token.findUnique({
+    where: { address: addr },
+    include: { metadata: true, pairs: { include: pairInclude } },
+  });
+  if (!token) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
+  const markets = withSource(await Promise.all(token.pairs.map((p) => summarize(p as never))));
+  markets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
+  return {
+    token: {
+      address: token.address,
+      name: token.name,
+      symbol: token.symbol,
+      totalSupply: token.totalSupply.toFixed(),
+      creator: token.creator,
+      createdAt: token.createdAt.toISOString(),
+      txHash: token.txHash,
+      logoUrl: token.metadata?.logoUrl ?? null,
+      description: token.metadata?.description ?? null,
+      website: token.metadata?.website ?? null,
+      x: token.metadata?.x ?? null,
+      telegram: token.metadata?.telegram ?? null,
+      discord: token.metadata?.discord ?? null,
+      github: token.metadata?.github ?? null,
+    },
+    markets,
+    stats: {
+      markets: markets.length,
+      volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
+      liquidityUsd: markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0),
+    },
+    meta: demoMeta(),
+  };
+}
+
+export async function serviceLaunchToken(address: string) {
+  let addr: string;
+  try {
+    addr = normalizeTokenAddress(address);
+  } catch {
+    return { error: "Invalid address", status: 400 } as const;
+  }
+  const token = await findLaunchedToken(addr);
+  if (!token) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
+  const quotes = await prisma.asset.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { symbol: "asc" },
+    select: { address: true, symbol: true, name: true, status: true, oracleStatus: true },
+  });
+  const used = new Set(token.pairs.map((p) => p.quoteAsset.toLowerCase()));
+  return {
+    token: {
+      address: token.address,
+      name: token.name,
+      symbol: token.symbol,
+      creator: token.creator,
+      createdAt: token.createdAt.toISOString(),
+      logoUrl: token.metadata?.logoUrl ?? null,
+      description: token.metadata?.description ?? null,
+      website: token.metadata?.website ?? null,
+      x: token.metadata?.x ?? null,
+      telegram: token.metadata?.telegram ?? null,
+      discord: token.metadata?.discord ?? null,
+      github: token.metadata?.github ?? null,
+    },
+    pairCount: token.pairs.length,
+    quotes: quotes.map((q) => ({
+      address: q.address,
+      symbol: q.symbol,
+      name: q.name,
+      status: q.status,
+      oracleStatus: q.oracleStatus,
+      available: !used.has(q.address.toLowerCase()),
+    })),
+  };
+}
+
+export async function serviceCreator(wallet: string) {
+  const addr = wallet.toLowerCase();
+  if (!(await indexerFollowsLiveFactory())) {
+    return { wallet: addr, tokens: [], markets: [], meta: demoMeta() };
+  }
+  const tokens = await prisma.token.findMany({
+    where: { creator: addr },
+    include: { metadata: true, pairs: { include: { quote: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const markets = await listIndexerMarkets({ creator: addr, sort: "new" });
+  return {
+    wallet: addr,
+    tokens: tokens.map((t) => ({
+      address: t.address,
+      name: t.name,
+      symbol: t.symbol,
+      createdAt: t.createdAt.toISOString(),
+      logoUrl: t.metadata?.logoUrl ?? null,
+        markets: t.pairs.map((p) => ({
+        pairId: p.pairId,
+        quote: p.quote.symbol,
+        quoteAddress: p.quoteAsset,
+        quoteDecimals: p.quote.decimals,
+        status: p.status,
+        isPrimary: p.isPrimary,
+        bondingCurve: p.bondingCurve,
+      })),
+    })),
+    markets: withSource(markets),
+    meta: demoMeta(),
+  };
+}
+
 export async function serviceNarratives(): Promise<NarrativeListResult> {
   if (!isLiveData()) {
     const narratives = await prisma.narrative.findMany({ include: { pairs: true }, orderBy: { name: "asc" } });
@@ -635,6 +881,7 @@ export async function serviceStats(): Promise<StatsResult> {
               creatorFeeBps: state.creatorFeeBps,
               protocolFeeBps: state.protocolFeeBps,
               launchFee: state.launchFee.toString(),
+              secondaryPairActivationFeeUsd: state.secondaryPairActivationFeeUsd.toString(),
               launchesPaused: state.launchesPaused,
               tradingPaused: state.tradingPaused,
               assetRegistryPaused: state.assetRegistryPaused,
@@ -652,25 +899,39 @@ export async function serviceStats(): Promise<StatsResult> {
 }
 
 export async function serviceSearch(q: string): Promise<SearchPayload> {
-  if (!q.trim()) return { markets: [], assets: [], narratives: [], creators: [], meta: meta([]) };
+  if (!q.trim()) return { markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: meta([]) };
   if (!isLiveData()) {
-    const lower = q.toLowerCase();
+    const follow = await indexerFollowsLiveFactory();
+    const lower = q.trim().toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
-    const [markets, assets, narratives, creators] = await Promise.all([
-      prisma.pair.findMany({
+    const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
+    const [markets, assets, tokens, narratives, creators] = await Promise.all([
+      follow
+        ? prisma.pair.findMany({
         where: {
           hidden: false,
           OR: [
             { base: { symbol: { contains: q, mode: "insensitive" } } },
             { base: { name: { contains: q, mode: "insensitive" } } },
             { quote: { symbol: { contains: q, mode: "insensitive" } } },
-            ...(isAddr ? [{ baseToken: lower }, { bondingCurve: lower }, { ammPool: lower }, { quoteAsset: lower }] : []),
+            ...(isAddr
+              ? [
+                  { baseToken: lower },
+                  { bondingCurve: lower },
+                  { ammPool: lower },
+                  { quoteAsset: lower },
+                  { v4Graduation: { is: { locker: lower } } },
+                  { v4Graduation: { is: { hook: lower } } },
+                ]
+              : []),
+            ...(isBytes32 ? [{ pairId: lower }, { v4Graduation: { is: { poolId: lower } } }] : []),
           ],
         },
-        include: { base: true, quote: true },
+        include: { base: true, quote: true, v4Graduation: true },
         orderBy: { volume24hUsd: "desc" },
         take: 10,
-      }),
+      })
+        : Promise.resolve([]),
       prisma.asset.findMany({
         where: {
           OR: [
@@ -681,8 +942,21 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         },
         take: 6,
       }),
+      follow
+        ? prisma.token.findMany({
+        where: {
+          OR: [
+            { symbol: { contains: q, mode: "insensitive" } },
+            { name: { contains: q, mode: "insensitive" } },
+            ...(isAddr ? [{ address: lower }] : []),
+          ],
+        },
+        include: { _count: { select: { pairs: true } } },
+        take: 6,
+      })
+        : Promise.resolve([]),
       prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
-      isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
+      follow && isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
     ]);
     return {
       markets: markets.map((m) => ({
@@ -690,10 +964,22 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         symbol: `${m.base.symbol} / ${m.quote.symbol}`,
         name: m.base.name,
         status: m.status,
+        graduationKind: classifyGraduationKind({ ammPool: m.ammPool, v4: m.v4Graduation }),
+        ammPool: m.ammPool,
+        v4: m.v4Graduation
+          ? { poolId: m.v4Graduation.poolId, locker: m.v4Graduation.locker, hook: m.v4Graduation.hook }
+          : null,
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
       })),
       assets: assets.map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
+      tokens: tokens.map((t) => ({
+        address: t.address,
+        symbol: t.symbol,
+        name: t.name,
+        creator: t.creator,
+        marketCount: t._count.pairs,
+      })),
       narratives,
       creators: creators.map((c) => ({ wallet: c.creator, markets: c._count._all })),
       meta: demoMeta(),
@@ -780,6 +1066,9 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       symbol: m.symbol,
       name: m.base.name,
       status: m.status,
+      graduationKind: m.graduationKind,
+      ammPool: m.ammPool,
+      v4: m.v4 ? { poolId: m.v4.poolId, locker: m.v4.locker, hook: m.v4.hook } : null,
       priceUsd: m.priceUsd,
       volume24hUsd: m.volume24hUsd,
     })),
@@ -788,6 +1077,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       .slice(0, 6)
       .map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
     narratives: narratives.filter((n) => n.name.toLowerCase().includes(qn) || n.slug.includes(qn)).map((n) => ({ slug: n.slug, name: n.name })),
+    tokens: [],
     creators: [],
     meta: meta(["geckoterminal", ...catalog.sources], catalog.warnings),
   };

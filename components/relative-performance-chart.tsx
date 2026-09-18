@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, ReferenceLine } from "recharts";
 import { useRelative } from "@/hooks/use-api";
-import { formatPercent, trendClass } from "@/lib/format";
+import { RelativePerformanceBlock } from "@/components/relative-performance";
+import { relativeFromPerformance, RELATIVE_FORMULA } from "@/lib/product/relative";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ export function RelativePerformanceChart({ pairId, baseSymbol, quoteSymbol, clas
         <div>
           <h3 className="text-sm font-semibold">Relative performance</h3>
           <p className="text-[11px] text-muted-foreground">
-            Both series normalized to 100 at the start of the period. Relative return = {baseSymbol} return − {quoteSymbol} return.
+            Both series normalized to 100 at the start of the period. {RELATIVE_FORMULA}
           </p>
         </div>
         <div className="flex gap-0.5 text-xs">
@@ -63,25 +64,17 @@ export function RelativePerformanceChart({ pairId, baseSymbol, quoteSymbol, clas
             </ResponsiveContainer>
           )}
         </div>
-        <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
-          <Box label={baseSymbol} value={perf?.tokenReturn} color="oklch(0.68 0.10 232)" />
-          <Box label={quoteSymbol} value={perf?.quoteReturn} color="oklch(0.8 0.14 80)" />
-          <Box label={`${baseSymbol} relative`} value={perf?.relativeReturn} highlight />
-        </div>
+        <RelativePerformanceBlock
+          tokenSymbol={baseSymbol}
+          quoteSymbol={quoteSymbol}
+          legs={relativeFromPerformance(perf ?? { tokenReturn: null, quoteReturn: null, relativeReturn: null })}
+          periodLabel={PERIODS.find((p) => p.key === period)?.label ?? period}
+          compact
+          stack
+          className="border-0 bg-transparent p-0"
+        />
       </div>
       {perf?.insufficientData && <p className="px-3 pb-3 text-[11px] text-muted-foreground">Insufficient data for this period — values will appear once enough snapshots exist.</p>}
-    </div>
-  );
-}
-
-function Box({ label, value, color, highlight }: { label: string; value?: number | null; color?: string; highlight?: boolean }) {
-  return (
-    <div className={cn("rounded-md border p-3", highlight && "border-primary/40 bg-primary/10")}>
-      <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        {color && <span className="size-2 rounded-full" style={{ background: color }} />}
-        {label}
-      </p>
-      <p className={cn("tabular mt-1 text-lg font-semibold", trendClass(value))}>{value === null || value === undefined ? "—" : formatPercent(value, 2)}</p>
     </div>
   );
 }

@@ -2,28 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Home, LineChart, Rocket, Briefcase, Layers } from "lucide-react";
+import { Menu, Home, LineChart, ArrowLeftRight, Briefcase, Layers, ChevronDown } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
 import { GlobalSearch } from "@/components/global-search";
 import { Logo } from "@/components/logo";
+import { PreviewState, previewKindFromConfig } from "@/components/preview-state";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfig } from "@/hooks/use-api";
+import { BRAND } from "@/lib/product/catalog";
 import { cn } from "@/lib/utils";
 import { activeChain, isTestnet } from "@/lib/chain/config";
 
-const NAV = [
-  { href: "/", label: "Home" },
+const PRIMARY = [
   { href: "/markets", label: "Markets" },
-  { href: "/launch", label: "Launch" },
+  { href: "/tokens", label: "Assets" },
   { href: "/pairs", label: "Pairs" },
+  { href: "/launch", label: "Launch" },
+];
+
+const MORE = [
+  { href: "/categories", label: "Categories" },
   { href: "/narratives", label: "Narratives" },
   { href: "/analytics", label: "Analytics" },
-  { href: "/categories", label: "Categories" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/portfolio", label: "Portfolio" },
+  { href: "/creator", label: "Creator" },
   { href: "/docs", label: "Docs" },
 ];
+
+const ALL_NAV = [{ href: "/", label: "Home" }, ...PRIMARY, ...MORE];
 
 export { Logo } from "@/components/logo";
 
@@ -32,17 +41,26 @@ export function SiteHeader() {
   const { data: config } = useConfig();
   const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
   const liveData = config?.dataMode === "live";
+  const preview = previewKindFromConfig(config);
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
       {isTestnet && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
-          {activeChain.name} · testnet environment · quote assets marked TEST-* are mock tokens with mock oracles, not real assets.
+          PAIRFI TESTNET BETA · {activeChain.name} · Test assets only
         </div>
       )}
       {liveData && (
         <div className="border-b border-sky-500/20 bg-sky-500/10 px-4 py-1 text-center text-[11px] text-sky-200">
           Market data: Robinhood Chain live (Uniswap + GeckoTerminal). Trading and launch use the connected wallet chain. Demo numbers are never mixed in.
+        </div>
+      )}
+      {preview && (
+        <div className="flex items-center justify-center gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-1 text-[11px] text-muted-foreground">
+          <PreviewState kind={preview} />
+          {preview === "PRIVATE PREVIEW"
+            ? "Transaction signing is locked in this preview. Discovery remains read-only."
+            : "Demo catalog from the local indexer. Successful on-chain fills are never simulated."}
         </div>
       )}
       {paused && (
@@ -53,10 +71,13 @@ export function SiteHeader() {
         </div>
       )}
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4">
-        <Logo />
+        <div className="flex min-w-0 items-center gap-3">
+          <Logo />
+          <p className="hidden truncate text-[10px] uppercase tracking-[0.18em] text-muted-foreground xl:block">{BRAND.line}</p>
+        </div>
         <nav className="hidden items-center gap-1 lg:flex">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
+          {PRIMARY.map((n) => {
+            const active = pathname === n.href || pathname.startsWith(`${n.href}/`);
             return (
               <Link
                 key={n.href}
@@ -70,6 +91,18 @@ export function SiteHeader() {
               </Link>
             );
           })}
+          <DropdownMenu>
+            <DropdownMenuTrigger className="inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground">
+              More <ChevronDown className="size-3.5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {MORE.map((n) => (
+                <DropdownMenuItem key={n.href} asChild>
+                  <Link href={n.href}>{n.label}</Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <GlobalSearch className="hidden w-72 md:block xl:w-96" />
@@ -84,7 +117,7 @@ export function SiteHeader() {
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <div className="mt-6 flex flex-col gap-1">
                 <GlobalSearch className="mb-3 md:hidden" />
-                {NAV.map((n) => (
+                {ALL_NAV.map((n) => (
                   <Link key={n.href} href={n.href} className="rounded px-3 py-2 text-sm hover:bg-muted">
                     {n.label}
                   </Link>
@@ -101,9 +134,9 @@ export function SiteHeader() {
 const MOBILE = [
   { href: "/", label: "Home", icon: Home },
   { href: "/markets", label: "Markets", icon: LineChart },
-  { href: "/launch", label: "Launch", icon: Rocket },
-  { href: "/portfolio", label: "Portfolio", icon: Briefcase },
   { href: "/pairs", label: "Pairs", icon: Layers },
+  { href: "/launch", label: "Launch", icon: ArrowLeftRight },
+  { href: "/portfolio", label: "Portfolio", icon: Briefcase },
 ];
 
 export function MobileNav() {

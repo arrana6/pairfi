@@ -1,5 +1,9 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 
+// PairFi raw token amounts are 18-decimal integers (up to ~78 digits). decimal.js
+// defaults to 20 significant digits, which silently rounds curve fills like PFTL.
+Prisma.Decimal.set({ precision: 80, toExpNeg: -40, toExpPos: 80 });
+
 export type Dec = Prisma.Decimal;
 export const D = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 export const ZERO = D(0);
@@ -35,6 +39,11 @@ export function ammPriceQuote(reserveBase: bigint, reserveQuote: bigint, quoteDe
   return D(reserveQuote.toString())
     .div(D(reserveBase.toString()))
     .mul(D(10).pow(BASE_DECIMALS - quoteDecimals));
+}
+
+/** Last-trade execution price from exact V4 settlement amounts: quote per 1 base token. */
+export function v4TradePriceQuote(baseAmount: bigint, quoteAmount: bigint, quoteDecimals: number): Dec {
+  return ammPriceQuote(baseAmount, quoteAmount, quoteDecimals);
 }
 
 export function pct(from: Dec | null | undefined, to: Dec | null | undefined): Dec | null {

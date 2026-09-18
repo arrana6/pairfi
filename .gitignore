@@ -34,9 +34,18 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local pnpm store created by some installs
+.pnpm-store/
+
 # vercel
 .vercel
+
+# local-only runtime data (isolated 46630 Postgres cluster, logs)
+.local/
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local pnpm store created during agent install
+.pnpm-store/

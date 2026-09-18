@@ -64,7 +64,8 @@ export type TradeSide = (typeof TradeSide)[keyof typeof TradeSide]
 
 export const TradeVenue = {
   CURVE: 'CURVE',
-  AMM: 'AMM'
+  AMM: 'AMM',
+  V4: 'V4'
 } as const
 
 export type TradeVenue = (typeof TradeVenue)[keyof typeof TradeVenue]

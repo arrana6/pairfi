@@ -2,33 +2,69 @@ import type { NextConfig } from "next";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+const HISTORICAL_46630_FACTORY = "0x9e0b74ac246b2c085420e68e46093de605d30788";
+
 /**
- * When NEXT_PUBLIC_*_ADDRESS variables are empty, fill them from the Foundry deployment artifact for the
- * configured chain (contracts/deployments/<chainId>.json). Explicit env values always win, so production
- * deployments can be configured entirely through environment variables.
+ * Fill NEXT_PUBLIC_*_ADDRESS from contracts/deployments/<chainId>.json.
+ * Empty env still reads the artifact. If Vercel still pins the archived 46630 factory, the
+ * committed artifact wins so Preview cannot mix historical PFTL addresses into this branch.
  */
 function addressesFromDeployment(): Record<string, string> {
-  const chainId = process.env.NEXT_PUBLIC_CHAIN_ID ?? "31337";
+  const onVercel = process.env.VERCEL === "1";
+  const chainId = process.env.NEXT_PUBLIC_CHAIN_ID ?? (onVercel ? "46630" : "31337");
+  if (onVercel && chainId === "31337") {
+    throw new Error(
+      "Hosted Vercel builds must not fall back to Anvil 31337. Set NEXT_PUBLIC_CHAIN_ID=46630 on Preview.",
+    );
+  }
   const file = join(process.cwd(), "contracts", "deployments", `${chainId}.json`);
-  if (!existsSync(file)) return {};
-  const deployment = JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
+  if (!existsSync(file)) {
+    if (chainId !== "31337") {
+      console.error(
+        `[pairfi] Missing contracts/deployments/${chainId}.json. ` +
+          `The app will not send transactions on this chain until PairFi is deployed there. ` +
+          `Local Anvil remains available with NEXT_PUBLIC_CHAIN_ID=31337.`,
+      );
+    }
+    return {};
+  }
+  const deployment = JSON.parse(readFileSync(file, "utf8")) as Record<string, string | number>;
+  if (deployment.chainId != null && String(deployment.chainId) !== chainId) {
+    throw new Error(
+      `contracts/deployments/${chainId}.json has chainId ${deployment.chainId}, expected ${chainId}. Refusing a mismatched artifact.`,
+    );
+  }
+  const addr = (key: string) => (deployment[key] ? String(deployment[key]) : "");
   const map: Record<string, string> = {
-    NEXT_PUBLIC_FACTORY_ADDRESS: deployment.factory,
-    NEXT_PUBLIC_ASSET_REGISTRY_ADDRESS: deployment.assetRegistry,
-    NEXT_PUBLIC_PAIR_REGISTRY_ADDRESS: deployment.pairRegistry,
-    NEXT_PUBLIC_LIQUIDITY_MANAGER_ADDRESS: deployment.liquidityManager,
-    NEXT_PUBLIC_FEE_MANAGER_ADDRESS: deployment.feeManager,
-    NEXT_PUBLIC_EMERGENCY_MANAGER_ADDRESS: deployment.emergencyManager,
-    NEXT_PUBLIC_ACCESS_MANAGER_ADDRESS: deployment.accessManager,
-    NEXT_PUBLIC_ORACLE_ADAPTER_ADDRESS: deployment.oracleAdapter,
-    NEXT_PUBLIC_TREASURY_ADDRESS: deployment.treasury,
-    NEXT_PUBLIC_TOKEN_FACTORY_ADDRESS: deployment.tokenFactory,
-    NEXT_PUBLIC_UNISWAP_ROUTER_ADDRESS: deployment.uniswapRouter,
-    NEXT_PUBLIC_UNISWAP_FACTORY_ADDRESS: deployment.uniswapFactory,
+    NEXT_PUBLIC_FACTORY_ADDRESS: addr("factory"),
+    NEXT_PUBLIC_ASSET_REGISTRY_ADDRESS: addr("assetRegistry"),
+    NEXT_PUBLIC_PAIR_REGISTRY_ADDRESS: addr("pairRegistry"),
+    NEXT_PUBLIC_LIQUIDITY_MANAGER_ADDRESS: addr("liquidityManager"),
+    NEXT_PUBLIC_FEE_MANAGER_ADDRESS: addr("feeManager"),
+    NEXT_PUBLIC_EMERGENCY_MANAGER_ADDRESS: addr("emergencyManager"),
+    NEXT_PUBLIC_ACCESS_MANAGER_ADDRESS: addr("accessManager"),
+    NEXT_PUBLIC_ORACLE_ADAPTER_ADDRESS: addr("oracleAdapter"),
+    NEXT_PUBLIC_TREASURY_ADDRESS: addr("treasury"),
+    NEXT_PUBLIC_TOKEN_FACTORY_ADDRESS: addr("tokenFactory"),
+    NEXT_PUBLIC_UNISWAP_ROUTER_ADDRESS: addr("uniswapRouter"),
+    NEXT_PUBLIC_UNISWAP_FACTORY_ADDRESS: addr("uniswapFactory"),
   };
+  const fileFactory = addr("factory").toLowerCase();
+  const envFactory = (process.env.NEXT_PUBLIC_FACTORY_ADDRESS ?? "").toLowerCase();
+  const useArtifact =
+    Boolean(fileFactory) &&
+    (!envFactory || envFactory !== fileFactory || envFactory === HISTORICAL_46630_FACTORY);
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(map)) {
-    if (!process.env[key] && value) out[key] = value;
+    if (!value) continue;
+    if (useArtifact || !process.env[key]) {
+      out[key] = value;
+      process.env[key] = value;
+    }
+  }
+  const startBlock = deployment.startBlock;
+  if (startBlock != null && String(startBlock).length > 0) {
+    process.env.INDEXER_START_BLOCK = String(startBlock);
   }
   return out;
 }

@@ -52,6 +52,7 @@ enum TradeSide {
 enum TradeVenue {
   CURVE
   AMM
+  V4
 }
 
 enum OracleStatus {
@@ -160,6 +161,7 @@ model TokenMetadata {
   x            String?
   telegram     String?
   discord      String?
+  github       String?
   createdAt    DateTime @default(now())
 
   token Token? @relation(fields: [tokenAddress], references: [address])
@@ -170,6 +172,7 @@ model Pair {
   baseToken    String
   quoteAsset   String
   bondingCurve String       @unique
+  /// V2 Uniswap pair address only. V4 graduation leaves this null (on-chain address(0)). Never store poolId here.
   ammPool      String?
   creator      String
   status       MarketStatus
@@ -206,6 +209,9 @@ model Pair {
   launchPriceUsd  Decimal? @db.Decimal(60, 30)
   launchQuoteUsd  Decimal? @db.Decimal(60, 30)
 
+  /// First market created for this base token. Additional (base, quote) rows are secondary.
+  isPrimary Boolean @default(true)
+
   // protocol-level discovery controls (NOT on-chain enforcement)
   hidden    Boolean @default(false)
   flagged   Boolean @default(false)
@@ -217,14 +223,59 @@ model Pair {
   snapshots  PriceSnapshot[]
   holders    Holder[]
   positions  Position[]
-  narratives PairNarrative[]
-  riskAlerts RiskAlert[]
+  narratives    PairNarrative[]
+  riskAlerts    RiskAlert[]
+  v4Graduation  PairV4Graduation?
+  protocolFees  ProtocolFeeEvent[]
 
+  @@unique([baseToken, quoteAsset])
   @@index([quoteAsset])
   @@index([status])
   @@index([creator])
   @@index([volume24hUsd])
   @@index([createdAt])
+  @@index([isPrimary])
+}
+
+/// PairRegistry V4 sidecar. Additive 1:1 row — does not rewrite V2 `Pair.ammPool` or historical trades.
+/// Membership filter for PoolManager Swap indexing is `poolId` (not a pool contract address).
+model PairV4Graduation {
+  pairId       String   @id
+  /// Uniswap V4 PoolId (bytes32 hex, 66 chars). Not a contract address.
+  poolId       String
+  /// PairFi receipt uint256 as a decimal string. Not a JavaScript number.
+  positionId   String
+  hook         String
+  locker       String
+  /// uint24 pool fee. Fits a 32-bit int; serialized as a JSON number.
+  fee          Int
+  /// int24 spacing. Fits a 32-bit int; serialized as a JSON number.
+  tickSpacing  Int
+  currency0    String?
+  currency1    String?
+  /// uint160 decimal string
+  sqrtPriceX96 String?
+  tickLower    Int?
+  tickUpper    Int?
+  /// uint128 decimal string
+  liquidity    String?
+  /// Raw token units (uint256), same Decimal(78,0) convention as curve reserves
+  baseAmount   Decimal? @db.Decimal(78, 0)
+  quoteAmount  Decimal? @db.Decimal(78, 0)
+  /// BondingCurve.graduationDustBase / graduationDustQuote (uint256)
+  dustBase     Decimal? @db.Decimal(78, 0)
+  dustQuote    Decimal? @db.Decimal(78, 0)
+  recordedAt   DateTime
+  txHash       String
+  blockNumber  BigInt
+  logIndex     Int
+  updatedAt    DateTime @updatedAt
+
+  pair Pair @relation(fields: [pairId], references: [pairId], onDelete: Cascade)
+
+  @@index([poolId])
+  @@index([locker])
+  @@index([hook])
 }
 
 model Trade {
@@ -236,13 +287,19 @@ model Trade {
   timestamp   DateTime
   wallet      String
   side        TradeSide
+  /// CURVE = bonding curve. AMM = legacy Uniswap V2 pool. V4 = PairFi PoolManager Swap.
   venue       TradeVenue
   amountIn    Decimal    @db.Decimal(78, 0)
   amountOut   Decimal    @db.Decimal(78, 0)
+  /// Token-denominated fee amount (curve). V4 stores 0 here — pool fee pips are `poolFeePips`.
   fee         Decimal    @db.Decimal(78, 0)
   priceQuote  Decimal    @db.Decimal(60, 30)
   priceUsd    Decimal    @db.Decimal(60, 30)
   valueUsd    Decimal    @db.Decimal(38, 6)
+  /// Uniswap V4 PoolId (bytes32 hex). Null for CURVE / AMM.
+  poolId      String?
+  /// Applied V4 swap fee in hundredths of a bip (pips). Not a token amount. Null for CURVE / AMM.
+  poolFeePips Int?
 
   pair Pair @relation(fields: [pairId], references: [pairId])
 
@@ -266,7 +323,7 @@ model Holder {
   @@index([wallet])
 }
 
-/// Per-wallet cost basis tracked from indexed trades (curve + AMM router trades observed on the pool).
+/// Per-wallet cost basis tracked from indexed trades (curve, legacy V2, and PairFi V4 swaps).
 model Position {
   pairId            String
   wallet            String
@@ -329,14 +386,15 @@ model OracleSnapshot {
 // ---------------------------------------------------------------------------
 
 model ProtocolState {
-  id                  Int      @id @default(1)
-  creatorFeeBps       Int
-  protocolFeeBps      Int
-  launchFee           Decimal  @db.Decimal(78, 0)
-  launchesPaused      Boolean  @default(false)
-  tradingPaused       Boolean  @default(false)
-  assetRegistryPaused Boolean  @default(false)
-  updatedAt           DateTime @updatedAt
+  id                              Int      @id @default(1)
+  creatorFeeBps                   Int
+  protocolFeeBps                  Int
+  launchFee                       Decimal  @db.Decimal(78, 0)
+  secondaryPairActivationFeeUsd   Decimal  @default(0) @db.Decimal(78, 0)
+  launchesPaused                  Boolean  @default(false)
+  tradingPaused                   Boolean  @default(false)
+  assetRegistryPaused             Boolean  @default(false)
+  updatedAt                       DateTime @updatedAt
 }
 
 model FeeChange {
@@ -368,10 +426,34 @@ model TreasuryTransaction {
   @@index([timestamp(sort: Desc)])
 }
 
+/// Attributable protocol fee movements (curve sweeps + secondary activation). Additive; not a substitute for live treasury balances.
+model ProtocolFeeEvent {
+  id          String   @id @default(uuid())
+  pairId      String
+  asset       String
+  source      String   // CURVE_TRADING | PAIR_ACTIVATION
+  amount      Decimal  @db.Decimal(78, 0)
+  txHash      String
+  logIndex    Int
+  blockNumber BigInt
+  timestamp   DateTime
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@unique([txHash, logIndex])
+  @@index([pairId])
+  @@index([asset])
+  @@index([source])
+  @@index([timestamp(sort: Desc)])
+}
+
 model IndexerState {
   id            Int      @id @default(1)
   lastBlock     BigInt
   chainId       Int
+  /// PairFiFactory being indexed. A factory change on the same chain clears protocol rows so
+  /// historical deployments (e.g. legacy PFTL) cannot mix with a public-ready redeploy.
+  factory       String   @default("")
   updatedAt     DateTime @updatedAt
 }
 

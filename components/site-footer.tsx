@@ -8,8 +8,8 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-            Any asset. Any pair. Any market. PairFi is a universal-pairing market creation protocol: creators choose a
-            verified quote asset, the protocol creates the market, and the pair becomes discoverable and analyzable.
+            ANY ASSET. ANY PAIR. ANY MARKET. The market starts with the pair. Creators choose a verified quote asset, the
+            protocol creates the market, and the relationship becomes discoverable and analyzable.
           </p>
         </div>
         <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Quote assets", "/pairs"], ["Analytics", "/analytics"]]} />

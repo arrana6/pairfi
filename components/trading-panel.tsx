@@ -6,19 +6,43 @@ import { erc20Abi, formatUnits, type Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { ArrowDownUp, Droplets, Info } from "lucide-react";
 import type { Market } from "@/lib/api/types";
-import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi } from "@/lib/abis";
-import { addresses } from "@/lib/chain/addresses";
-import { isTestnet } from "@/lib/chain/config";
-import { formatBps, formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
-import { useTokenBalance, useAllowance } from "@/hooks/use-token";
+import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi, Permit2Abi, UniversalRouterAbi } from "@/lib/abis";
+import { addresses, isProtocolConfigured } from "@/lib/chain/addresses";
+import { ROBINHOOD_CHAIN_ID, activeChain, isTestnet } from "@/lib/chain/config";
+import { formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
+import { useTokenBalance, useAllowance, usePermit2Allowance } from "@/hooks/use-token";
 import { useTransaction } from "@/hooks/use-transaction";
 import { useConfig } from "@/hooks/use-api";
+import { useV4ExactInputQuote } from "@/hooks/use-v4-quote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TransactionStatus } from "@/components/transaction-status";
-import { StatusBadge } from "@/components/status-badge";
+import { MarketStatusBadge, StatusBadge } from "@/components/status-badge";
 import { TokenAvatar } from "@/components/token-avatar";
+import { ExplorerLink } from "@/components/explorer-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  IDENTITY_LABELS,
+  canExecuteTrade,
+  formatV4FeeTier,
+  tradeExecutionSpender,
+  tradingVenue,
+} from "@/lib/product/graduation";
+import {
+  PAIRFI_LAUNCHED_TOKEN_DECIMALS,
+  PERMIT2_ALLOWANCE_TTL_SECONDS,
+  V4_DEADLINE_SECONDS,
+  V4_ROUTE_MISMATCH,
+  V4_ROUTING_METADATA_UNAVAILABLE,
+  amountOutMinimum,
+  buildExactInputSwap,
+  permit2AllowanceCovers,
+  permit2ApproveArgs,
+  routingInputFromMarket,
+  slippagePercentToBps,
+  unpackPermit2Allowance,
+  validateV4Execution,
+} from "@/lib/trading/v4";
 import { cn } from "@/lib/utils";
 
 type Mode = "buy" | "sell";
@@ -26,8 +50,12 @@ const SLIPPAGE_PRESETS = [0.5, 1, 3];
 const DEADLINE_SECONDS = 600;
 const AMM_FEE_BPS = 30;
 
+function unixNowSeconds(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000));
+}
+
 export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId: walletChainId } = useAccount();
   const queryClient = useQueryClient();
   const { data: config } = useConfig();
   const [mode, setModeState] = useState<Mode>("buy");
@@ -45,8 +73,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const curve = m.bondingCurve as Address;
   const router = addresses.uniswapRouter;
   const quoteDecimals = m.quote.decimals;
-  const onCurve = m.status === "ACTIVE_CURVE";
-  const onAmm = m.status === "GRADUATED" && Boolean(m.ammPool);
+  const venue = tradingVenue(m);
+  const onCurve = venue === "curve";
+  const onAmm = venue === "v2";
+  const onV4 = venue === "v4";
   const graduating = m.status === "GRADUATING";
   const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
   const tradingPaused = config?.protocol?.tradingPaused ?? false;
@@ -54,19 +84,44 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const liveDiscovery = m.dataSource === "live";
   const quoteInactive = m.quote.status !== "ACTIVE";
 
+  const v4Enabled = config?.v4TradingEnabled === true;
+  const v4Gate = useMemo(
+    () =>
+      validateV4Execution({
+        enabled: v4Enabled,
+        chainId: activeChain.id,
+        input: routingInputFromMarket({
+          base: m.base,
+          quote: m.quote,
+          v4: m.v4,
+          baseDecimals: PAIRFI_LAUNCHED_TOKEN_DECIMALS,
+        }),
+      }),
+    [v4Enabled, m.base, m.quote, m.v4],
+  );
+  const showV4Trading = onV4 && m.status === "GRADUATED" && v4Gate.ok;
+  const v4Infra = v4Gate.ok ? v4Gate.infra : null;
+  const permit2 = v4Infra?.permit2 ?? null;
+  const v4Router = v4Infra?.universalRouter ?? null;
+
   const inToken = mode === "buy" ? quote : base;
   const outToken = mode === "buy" ? base : quote;
-  const inDecimals = mode === "buy" ? quoteDecimals : 18;
-  const outDecimals = mode === "buy" ? 18 : quoteDecimals;
+  const inDecimals = mode === "buy" ? quoteDecimals : PAIRFI_LAUNCHED_TOKEN_DECIMALS;
+  const outDecimals = mode === "buy" ? PAIRFI_LAUNCHED_TOKEN_DECIMALS : quoteDecimals;
   const inSymbol = mode === "buy" ? m.quote.symbol : m.base.symbol;
   const outSymbol = mode === "buy" ? m.base.symbol : m.quote.symbol;
-  const spender = onAmm ? router : curve;
+  const spender = tradeExecutionSpender(venue, curve, router, permit2) as Address | null;
 
   const amountIn = useMemo(() => safeParseUnits(input, inDecimals), [input, inDecimals]);
 
   const { data: balanceIn, refetch: refetchBalIn } = useTokenBalance(inToken);
   const { data: balanceOut, refetch: refetchBalOut } = useTokenBalance(outToken);
-  const { data: allowance, refetch: refetchAllowance } = useAllowance(inToken, spender);
+  const { data: allowance, refetch: refetchAllowance } = useAllowance(inToken, spender ?? undefined);
+  const { data: permit2Packed, refetch: refetchPermit2 } = usePermit2Allowance(
+    permit2 ?? undefined,
+    inToken,
+    v4Router ?? undefined,
+  );
 
   // ---- curve quotes
   const curveBuy = useReadContract({
@@ -96,7 +151,13 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     abi: MockUniswapV2RouterAbi,
     functionName: "getAmountsOut",
     args: amountIn ? [amountIn, [inToken, outToken]] : undefined,
-    query: { enabled: onAmm && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
+    query: { enabled: onAmm && !showV4Trading && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
+  });
+  const v4Quote = useV4ExactInputQuote({
+    enabled: showV4Trading && (walletChainId == null || walletChainId === ROBINHOOD_CHAIN_ID),
+    gate: v4Gate,
+    tokenIn: inToken,
+    amountIn,
   });
 
   const quoteResult = useMemo(() => {
@@ -126,12 +187,38 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       const impact = spotQuotePerBase > 0 && outNum > 0 ? Math.abs((mode === "buy" ? exec / spotQuotePerBase - 1 : 1 - exec / spotQuotePerBase) * 100) : 0;
       return { amountOut: out, amountInUsed: amountIn, fee, feeToken: inSymbol, feeDecimals: inDecimals, impact, capped: false };
     }
+    if (showV4Trading && v4Quote.data) {
+      return {
+        amountOut: v4Quote.data.amountOut,
+        amountInUsed: amountIn,
+        fee: 0n,
+        feeToken: inSymbol,
+        feeDecimals: inDecimals,
+        impact: null as number | null,
+        capped: false,
+      };
+    }
     return null;
-  }, [amountIn, onCurve, onAmm, mode, curveBuy.data, curveSell.data, spot.data, ammOut.data, m.priceQuote, m.quote.symbol, quoteDecimals, inDecimals, outDecimals, inSymbol]);
+  }, [amountIn, onCurve, onAmm, showV4Trading, mode, curveBuy.data, curveSell.data, spot.data, ammOut.data, v4Quote.data, m.priceQuote, m.quote.symbol, quoteDecimals, inDecimals, outDecimals, inSymbol]);
 
-  const minOut = quoteResult ? (quoteResult.amountOut * BigInt(Math.round((100 - slippage) * 100))) / 10_000n : 0n;
+  const minOut = quoteResult
+    ? showV4Trading
+      ? (() => {
+          try {
+            return amountOutMinimum(quoteResult.amountOut, slippagePercentToBps(slippage));
+          } catch {
+            return 0n;
+          }
+        })()
+      : (quoteResult.amountOut * BigInt(Math.round((100 - slippage) * 100))) / 10_000n
+    : 0n;
   const insufficient = amountIn !== null && balanceIn !== undefined && (quoteResult?.amountInUsed ?? amountIn) > balanceIn;
-  const needsApproval = amountIn !== null && allowance !== undefined && allowance < (quoteResult?.amountInUsed ?? amountIn);
+  const spendAmount = quoteResult?.amountInUsed ?? amountIn ?? 0n;
+  const needsApproval = amountIn !== null && allowance !== undefined && allowance < spendAmount;
+  const needsPermit2 =
+    showV4Trading &&
+    amountIn !== null &&
+    !permit2AllowanceCovers(unpackPermit2Allowance(permit2Packed), spendAmount, unixNowSeconds());
 
   const quoteUsd = Number(m.quote.priceUsd ?? 0);
   const usdValue = (raw: bigint, dec: number, isQuote: boolean) => {
@@ -143,8 +230,12 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     ? "Trading is locked in this preview"
     : liveDiscovery
       ? "Live Robinhood pools are discovery-only here"
+    : !isProtocolConfigured
+      ? "PairFi contracts are not configured for this network"
     : !isConnected
     ? "Connect your wallet to trade"
+    : showV4Trading && walletChainId != null && walletChainId !== ROBINHOOD_CHAIN_ID
+      ? "Switch to Robinhood Chain to trade"
     : tradingPaused
       ? "Trading is paused protocol-wide"
       : halted
@@ -157,22 +248,29 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
               ? "Enter an amount"
               : insufficient
                 ? `Insufficient ${inSymbol}`
-                : !quoteResult
-                  ? "Fetching quote…"
-                  : quoteResult.amountOut === 0n
-                    ? "Amount too small"
-                    : null;
+                : showV4Trading && v4Quote.isError
+                  ? "Unable to quote this V4 pool"
+                  : !quoteResult
+                    ? "Fetching quote…"
+                    : quoteResult.amountOut === 0n || (showV4Trading && minOut === 0n)
+                      ? "Amount too small"
+                      : null;
 
   const refreshAll = async () => {
-    await Promise.all([refetchBalIn(), refetchBalOut(), refetchAllowance()]);
+    await Promise.all([refetchBalIn(), refetchBalOut(), refetchAllowance(), refetchPermit2()]);
     queryClient.invalidateQueries({ queryKey: ["market", m.pairId] });
     queryClient.invalidateQueries({ queryKey: ["trades", m.pairId] });
+    queryClient.invalidateQueries({ queryKey: ["pair-position", m.pairId] });
     queryClient.invalidateQueries({ queryKey: ["portfolio"] });
   };
 
   const submit = async () => {
+    if (!canExecuteTrade(venue, previewLocked, m.status, { v4TradingEnabled: v4Enabled })) return;
+    if (!spender) return;
     if (!amountIn || !quoteResult || !address) return;
-    const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SECONDS);
+    if (showV4Trading && walletChainId !== ROBINHOOD_CHAIN_ID) return;
+    const nowSeconds = unixNowSeconds();
+    const deadline = nowSeconds + BigInt(showV4Trading ? V4_DEADLINE_SECONDS : DEADLINE_SECONDS);
     const spend = quoteResult.amountInUsed;
     const approveStep = {
       label: `Approve ${inSymbol}`,
@@ -185,17 +283,62 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         return (data ?? 0n) >= spend;
       },
     };
+
+    if (showV4Trading) {
+      if (!v4Gate.ok || !permit2 || !v4Router || minOut === 0n) return;
+      const built = buildExactInputSwap({
+        route: v4Gate.route,
+        tokenIn: inToken,
+        tokenOut: outToken,
+        amountIn: spend,
+        quotedOut: quoteResult.amountOut,
+        slippageBps: slippagePercentToBps(slippage),
+        nowSeconds,
+        deadlineSeconds: BigInt(V4_DEADLINE_SECONDS),
+      });
+      const permit2Step = {
+        label: `Allow this ${inSymbol} swap`,
+        address: permit2,
+        abi: Permit2Abi,
+        functionName: "approve" as const,
+        args: (() => {
+          const a = permit2ApproveArgs(inToken, v4Router, spend, nowSeconds, BigInt(PERMIT2_ALLOWANCE_TTL_SECONDS));
+          return [a.token, a.spender, a.amount, a.expiration] as const;
+        })(),
+        skip: async () => {
+          const { data } = await refetchPermit2();
+          if (!data) return false;
+          return permit2AllowanceCovers(unpackPermit2Allowance(data), spend, unixNowSeconds());
+        },
+      };
+      const swapStep = {
+        label: `${mode === "buy" ? "Buying" : "Selling"} ${m.base.symbol}`,
+        address: v4Router,
+        abi: UniversalRouterAbi,
+        functionName: "execute" as const,
+        args: [built.commands, built.inputs, built.deadline] as const,
+      };
+      const hash = await tx.run([approveStep, permit2Step, swapStep] as never, async () => {
+        await Promise.all([refetchAllowance(), refetchPermit2()]);
+      });
+      if (hash) {
+        setInput("");
+        await refreshAll();
+      }
+      return;
+    }
+
     const tradeStep = onAmm
       ? {
-          label: `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol} on AMM`,
+        label: `${mode === "buy" ? "Buying" : "Selling"} ${m.base.symbol} on V2`,
           address: router,
           abi: MockUniswapV2RouterAbi,
           functionName: "swapExactTokensForTokens" as const,
           args: [spend, minOut, [inToken, outToken], address, deadline] as const,
         }
       : mode === "buy"
-        ? { label: `Buy ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "buy" as const, args: [spend, minOut, deadline] as const }
-        : { label: `Sell ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "sell" as const, args: [spend, minOut, deadline] as const };
+        ? { label: `Buying ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "buy" as const, args: [spend, minOut, deadline] as const }
+        : { label: `Selling ${m.base.symbol}`, address: curve, abi: BondingCurveAbi, functionName: "sell" as const, args: [spend, minOut, deadline] as const };
 
     const hash = await tx.run([approveStep, tradeStep] as never, async () => {
       await refetchAllowance();
@@ -207,6 +350,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const graduate = async () => {
+    if (previewLocked || !isProtocolConfigured) return;
     const hash = await tx.run([{ label: "Finalize graduation", address: curve, abi: BondingCurveAbi, functionName: "graduate", args: [] }] as never);
     if (hash) await refreshAll();
   };
@@ -216,7 +360,106 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     if (hash) await refetchBalIn();
   };
 
-  const isTestAsset = isTestnet && config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase());
+  const isMockFaucetAsset =
+    isTestnet &&
+    config?.testAssets.some((t) => t.token.toLowerCase() === quote.toLowerCase() && t.officialToken !== true);
+
+  const submitLabel = showV4Trading
+    ? needsApproval
+      ? `Approve ${inSymbol}`
+      : needsPermit2
+        ? `Allow this ${inSymbol} swap`
+        : `${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`
+    : `${needsApproval ? `Approve ${inSymbol}` : mode === "buy" ? `Buy ${m.base.symbol}` : `Sell ${m.base.symbol}`}`;
+
+  const busyLabel =
+    tx.state.stage === "pending"
+      ? "Confirming"
+      : tx.state.stage === "confirmed"
+        ? "Confirmed"
+        : tx.state.label ?? "Confirm in wallet…";
+
+  const applyPct = (pct: number) => {
+    if (balanceIn === undefined) return;
+    if (pct >= 100) {
+      setInput(formatUnits(balanceIn, inDecimals));
+      return;
+    }
+    setInput(formatUnits((balanceIn * BigInt(pct)) / 100n, inDecimals));
+  };
+
+  if (onV4 && !showV4Trading) {
+    const v4DisabledReason = !v4Enabled
+      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public PairFi V4 trading is not enabled. PairFi does not send this market back to the bonding curve or the V2 router."
+      : !v4Gate.ok && v4Gate.code === "WRONG_CHAIN"
+        ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. V4 trading is only available on Robinhood Chain."
+        : !v4Gate.ok && v4Gate.code === "POOL_ID_MISMATCH"
+          ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTE_MISMATCH}`
+          : !v4Gate.ok && v4Gate.code === "METADATA_UNAVAILABLE"
+            ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTING_METADATA_UNAVAILABLE}`
+            : "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not send this market back to the bonding curve or the V2 router.";
+    return (
+      <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold">V4 liquidity live</p>
+          <MarketStatusBadge market={m} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {v4DisabledReason}
+          {m.status === "PAUSED"
+            ? " Protocol status is paused — discovery only. The V4 pool stays on-chain."
+            : m.status === "DEPRECATED"
+              ? " Protocol status is deprecated. Locked V4 liquidity is unchanged."
+              : ""}
+        </p>
+        <dl className="space-y-1.5 rounded-md bg-white/[0.03] p-3 text-xs">
+          {m.v4?.poolId && (
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{IDENTITY_LABELS.v4PoolId}</dt>
+              <dd>
+                <ExplorerLink value={m.v4.poolId} kind="bytes32" />
+              </dd>
+            </div>
+          )}
+          {m.v4?.locker && (
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-muted-foreground">{IDENTITY_LABELS.locker}</dt>
+              <dd>
+                <ExplorerLink value={m.v4.locker} />
+              </dd>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Locked liquidity</dt>
+            <dd className="text-emerald-300">LOCKED · Permanent</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-muted-foreground">Routing</dt>
+            <dd>Implemented · fork-validated · not publicly enabled</dd>
+          </div>
+        </dl>
+        <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">
+          Public V4 trading is not enabled.
+        </div>
+        {previewLocked && <p className="text-[11px] text-amber-300">Trading is locked in this preview.</p>}
+        {m.flagged && <p className="text-[11px] text-amber-300">Protocol risk flag: {m.flagNote ?? "this market is under review."}</p>}
+      </div>
+    );
+  }
+
+  if (m.status === "GRADUATED" && !onAmm && !onV4) {
+    return (
+      <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold">Graduated</p>
+          <MarketStatusBadge market={m} />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          This market has left the bonding curve. PairFi is not offering a trade route for it here.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
@@ -236,7 +479,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             </button>
           ))}
         </div>
-        <StatusBadge status={onAmm ? "AMM" : "CURVE"} label={onAmm ? "Uniswap pool" : "Bonding curve"} />
+        <StatusBadge status={onAmm || showV4Trading ? "AMM" : "CURVE"} label={onAmm ? "Uniswap V2" : showV4Trading ? "Uniswap V4" : "Bonding curve"} />
       </div>
 
       <Field
@@ -244,10 +487,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         symbol={inSymbol}
         balance={balanceIn}
         decimals={inDecimals}
-        onMax={() => balanceIn !== undefined && setInput(formatUnits(balanceIn, inDecimals))}
+        onPct={applyPct}
       >
         <Input inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
-        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy")) : "$0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "$0.00"}</p>
       </Field>
 
       <div className="-my-1 flex justify-center">
@@ -257,23 +500,38 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       </div>
 
       <Field label="You receive" symbol={outSymbol} balance={balanceOut} decimals={outDecimals}>
-        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 6) : "0.00"}</p>
-        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell")) : "$0.00"}</p>
+        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "$0.00"}</p>
       </Field>
 
       {quoteResult && (
         <dl className="space-y-1 rounded-md bg-white/[0.03] p-3 text-xs">
           <Row label="Price impact" hint="Difference between the execution price and the current spot price.">
-            <span className={cn("tabular", quoteResult.impact > 5 ? "text-rose-300" : quoteResult.impact > 1 ? "text-amber-300" : "")}>{quoteResult.impact.toFixed(2)}%</span>
+            {quoteResult.impact == null ? (
+              <span className="tabular text-muted-foreground">—</span>
+            ) : (
+              <span className={cn("tabular", quoteResult.impact > 5 ? "text-rose-300" : quoteResult.impact > 1 ? "text-amber-300" : "")}>{quoteResult.impact.toFixed(2)}%</span>
+            )}
           </Row>
-          <Row label="Fee" hint={onAmm ? "Uniswap V2 pool fee (0.30%) paid to liquidity providers." : `Bonding curve fee ${formatBps((config?.protocol?.creatorFeeBps ?? 0) + (config?.protocol?.protocolFeeBps ?? 0))}: ${formatBps(config?.protocol?.creatorFeeBps ?? 0)} creator · ${formatBps(config?.protocol?.protocolFeeBps ?? 0)} protocol.`}>
+          <Row
+            label="Fee"
+            hint={
+              showV4Trading
+                ? "Uniswap V4 pool fee paid to liquidity providers. PairFi does not add a post-graduation trading fee."
+                : onAmm
+                  ? "Legacy Uniswap V2 pool fee (0.30%) paid to liquidity providers."
+                  : "Estimated fee deducted from this trade."
+            }
+          >
             <span className="tabular">
-              {formatTokenAmount(quoteResult.fee, quoteResult.feeDecimals, 6)} {quoteResult.feeToken}
+              {showV4Trading
+                ? `${formatV4FeeTier(m.v4?.fee)} · stays in-pool`
+                : `${formatTokenAmount(quoteResult.fee, quoteResult.feeDecimals, 6)} ${quoteResult.feeToken}`}
             </span>
           </Row>
           <Row label="Minimum received" hint="Your transaction reverts if you would receive less than this.">
             <span className="tabular">
-              {formatTokenAmount(minOut, outDecimals, 6)} {outSymbol}
+              {formatTokenAmount(minOut, outDecimals, 8)} {outSymbol}
             </span>
           </Row>
           {quoteResult.capped && (
@@ -317,10 +575,10 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
           <p className="font-medium text-amber-200">Graduation target reached</p>
           <p className="text-xs text-amber-200/80">
-            Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to a Uniswap pool with permanently locked liquidity.
+            Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to external liquidity with permanently locked principal.
           </p>
-          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected}>
-            Finalize graduation
+          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
+            {previewLocked ? "Graduation locked in this preview" : "Finalize graduation"}
           </Button>
         </div>
       ) : (
@@ -329,11 +587,11 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           disabled={Boolean(disabledReason) || tx.busy}
           onClick={submit}
         >
-          {tx.busy ? "Confirm in wallet…" : disabledReason ?? `${needsApproval ? "Approve & " : ""}${mode === "buy" ? "Buy" : "Sell"} ${m.base.symbol}`}
+          {tx.busy || tx.state.stage === "confirmed" ? busyLabel : disabledReason ?? submitLabel}
         </Button>
       )}
 
-      {isTestAsset && mode === "buy" && (
+      {isMockFaucetAsset && mode === "buy" && (
         <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
           <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
         </Button>
@@ -351,19 +609,26 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   );
 }
 
-function Field({ label, symbol, balance, decimals, onMax, children }: { label: string; symbol: string; balance?: bigint; decimals: number; onMax?: () => void; children: React.ReactNode }) {
+function Field({
+  label,
+  symbol,
+  balance,
+  decimals,
+  onPct,
+  children,
+}: {
+  label: string;
+  symbol: string;
+  balance?: bigint;
+  decimals: number;
+  onPct?: (pct: number) => void;
+  children: React.ReactNode;
+}) {
   return (
     <div className="rounded-md border bg-background/40 p-3">
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>{label}</span>
-        <span className="tabular flex items-center gap-1">
-          Balance: {balance !== undefined ? formatTokenAmount(balance, decimals, 4) : "—"}
-          {onMax && balance !== undefined && balance > 0n && (
-            <button type="button" onClick={onMax} className="ml-1 rounded bg-primary/15 px-1 text-[10px] font-medium text-primary">
-              MAX
-            </button>
-          )}
-        </span>
+        <span className="tabular">Balance: {balance !== undefined ? formatTokenAmount(balance, decimals, 4) : "—"}</span>
       </div>
       <div className="mt-1 flex items-center gap-3">
         <div className="min-w-0 flex-1">{children}</div>
@@ -372,6 +637,20 @@ function Field({ label, symbol, balance, decimals, onMax, children }: { label: s
           {symbol}
         </div>
       </div>
+      {onPct && balance !== undefined && balance > 0n && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {[25, 50, 75, 100].map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => onPct(p)}
+              className="rounded border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground"
+            >
+              {p === 100 ? "MAX" : `${p}%`}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

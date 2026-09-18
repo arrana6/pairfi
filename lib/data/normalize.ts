@@ -67,6 +67,7 @@ export function livePoolToMarket(p: LivePool): Market {
       x: p.base.twitter,
       telegram: p.base.telegram,
       discord: p.base.discord,
+      github: null,
     },
     quote: {
       address: p.quote.address,
@@ -88,6 +89,10 @@ export function livePoolToMarket(p: LivePool): Market {
     graduatedAt: p.createdAt,
     bondingCurve: ZERO_ADDRESS,
     ammPool: p.address,
+    graduationKind: "V2",
+    v4: null,
+    graduationDustBase: null,
+    graduationDustQuote: null,
     curve: {
       totalSupply: p.base.totalSupply ?? "0",
       curveSupply: "0",
@@ -116,6 +121,7 @@ export function livePoolToMarket(p: LivePool): Market {
     health: health.score,
     trendingScore: trending,
     narratives,
+    isPrimary: true,
     dataSource: "live",
     dex: p.dex,
   };
@@ -152,6 +158,9 @@ export function ohlcvToCandles(rows: { t: number; o: number; h: number; l: numbe
       h: r.h.toString(),
       l: r.l.toString(),
       c: r.c.toString(),
+      oUsd: r.o.toString(),
+      hUsd: r.h.toString(),
+      lUsd: r.l.toString(),
       cUsd: r.c.toString(),
       quoteUsd: q !== null ? q.toString() : "0",
       v: r.v.toString(),

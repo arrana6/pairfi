@@ -35,6 +35,7 @@ export type TradeAvgAggregateOutputType = {
   priceQuote: runtime.Decimal | null
   priceUsd: runtime.Decimal | null
   valueUsd: runtime.Decimal | null
+  poolFeePips: number | null
 }
 
 export type TradeSumAggregateOutputType = {
@@ -46,6 +47,7 @@ export type TradeSumAggregateOutputType = {
   priceQuote: runtime.Decimal | null
   priceUsd: runtime.Decimal | null
   valueUsd: runtime.Decimal | null
+  poolFeePips: number | null
 }
 
 export type TradeMinAggregateOutputType = {
@@ -64,6 +66,8 @@ export type TradeMinAggregateOutputType = {
   priceQuote: runtime.Decimal | null
   priceUsd: runtime.Decimal | null
   valueUsd: runtime.Decimal | null
+  poolId: string | null
+  poolFeePips: number | null
 }
 
 export type TradeMaxAggregateOutputType = {
@@ -82,6 +86,8 @@ export type TradeMaxAggregateOutputType = {
   priceQuote: runtime.Decimal | null
   priceUsd: runtime.Decimal | null
   valueUsd: runtime.Decimal | null
+  poolId: string | null
+  poolFeePips: number | null
 }
 
 export type TradeCountAggregateOutputType = {
@@ -100,6 +106,8 @@ export type TradeCountAggregateOutputType = {
   priceQuote: number
   priceUsd: number
   valueUsd: number
+  poolId: number
+  poolFeePips: number
   _all: number
 }
 
@@ -113,6 +121,7 @@ export type TradeAvgAggregateInputType = {
   priceQuote?: true
   priceUsd?: true
   valueUsd?: true
+  poolFeePips?: true
 }
 
 export type TradeSumAggregateInputType = {
@@ -124,6 +133,7 @@ export type TradeSumAggregateInputType = {
   priceQuote?: true
   priceUsd?: true
   valueUsd?: true
+  poolFeePips?: true
 }
 
 export type TradeMinAggregateInputType = {
@@ -142,6 +152,8 @@ export type TradeMinAggregateInputType = {
   priceQuote?: true
   priceUsd?: true
   valueUsd?: true
+  poolId?: true
+  poolFeePips?: true
 }
 
 export type TradeMaxAggregateInputType = {
@@ -160,6 +172,8 @@ export type TradeMaxAggregateInputType = {
   priceQuote?: true
   priceUsd?: true
   valueUsd?: true
+  poolId?: true
+  poolFeePips?: true
 }
 
 export type TradeCountAggregateInputType = {
@@ -178,6 +192,8 @@ export type TradeCountAggregateInputType = {
   priceQuote?: true
   priceUsd?: true
   valueUsd?: true
+  poolId?: true
+  poolFeePips?: true
   _all?: true
 }
 
@@ -283,6 +299,8 @@ export type TradeGroupByOutputType = {
   priceQuote: runtime.Decimal
   priceUsd: runtime.Decimal
   valueUsd: runtime.Decimal
+  poolId: string | null
+  poolFeePips: number | null
   _count: TradeCountAggregateOutputType | null
   _avg: TradeAvgAggregateOutputType | null
   _sum: TradeSumAggregateOutputType | null
@@ -324,6 +342,8 @@ export type TradeWhereInput = {
   priceQuote?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  poolFeePips?: Prisma.IntNullableFilter<"Trade"> | number | null
   pair?: Prisma.XOR<Prisma.PairScalarRelationFilter, Prisma.PairWhereInput>
 }
 
@@ -343,6 +363,8 @@ export type TradeOrderByWithRelationInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolId?: Prisma.SortOrderInput | Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrderInput | Prisma.SortOrder
   pair?: Prisma.PairOrderByWithRelationInput
 }
 
@@ -366,6 +388,8 @@ export type TradeWhereUniqueInput = Prisma.AtLeast<{
   priceQuote?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  poolFeePips?: Prisma.IntNullableFilter<"Trade"> | number | null
   pair?: Prisma.XOR<Prisma.PairScalarRelationFilter, Prisma.PairWhereInput>
 }, "id" | "txHash_logIndex">
 
@@ -385,6 +409,8 @@ export type TradeOrderByWithAggregationInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolId?: Prisma.SortOrderInput | Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.TradeCountOrderByAggregateInput
   _avg?: Prisma.TradeAvgOrderByAggregateInput
   _max?: Prisma.TradeMaxOrderByAggregateInput
@@ -411,6 +437,8 @@ export type TradeScalarWhereWithAggregatesInput = {
   priceQuote?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.StringNullableWithAggregatesFilter<"Trade"> | string | null
+  poolFeePips?: Prisma.IntNullableWithAggregatesFilter<"Trade"> | number | null
 }
 
 export type TradeCreateInput = {
@@ -428,6 +456,8 @@ export type TradeCreateInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
   pair: Prisma.PairCreateNestedOneWithoutTradesInput
 }
 
@@ -447,6 +477,8 @@ export type TradeUncheckedCreateInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
 }
 
 export type TradeUpdateInput = {
@@ -464,6 +496,8 @@ export type TradeUpdateInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   pair?: Prisma.PairUpdateOneRequiredWithoutTradesNestedInput
 }
 
@@ -483,6 +517,8 @@ export type TradeUncheckedUpdateInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type TradeCreateManyInput = {
@@ -501,6 +537,8 @@ export type TradeCreateManyInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
 }
 
 export type TradeUpdateManyMutationInput = {
@@ -518,6 +556,8 @@ export type TradeUpdateManyMutationInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type TradeUncheckedUpdateManyInput = {
@@ -536,6 +576,8 @@ export type TradeUncheckedUpdateManyInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type TradeListRelationFilter = {
@@ -569,6 +611,8 @@ export type TradeCountOrderByAggregateInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolId?: Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrder
 }
 
 export type TradeAvgOrderByAggregateInput = {
@@ -580,6 +624,7 @@ export type TradeAvgOrderByAggregateInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrder
 }
 
 export type TradeMaxOrderByAggregateInput = {
@@ -598,6 +643,8 @@ export type TradeMaxOrderByAggregateInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolId?: Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrder
 }
 
 export type TradeMinOrderByAggregateInput = {
@@ -616,6 +663,8 @@ export type TradeMinOrderByAggregateInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolId?: Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrder
 }
 
 export type TradeSumOrderByAggregateInput = {
@@ -627,6 +676,7 @@ export type TradeSumOrderByAggregateInput = {
   priceQuote?: Prisma.SortOrder
   priceUsd?: Prisma.SortOrder
   valueUsd?: Prisma.SortOrder
+  poolFeePips?: Prisma.SortOrder
 }
 
 export type TradeCreateNestedManyWithoutPairInput = {
@@ -694,6 +744,8 @@ export type TradeCreateWithoutPairInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
 }
 
 export type TradeUncheckedCreateWithoutPairInput = {
@@ -711,6 +763,8 @@ export type TradeUncheckedCreateWithoutPairInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
 }
 
 export type TradeCreateOrConnectWithoutPairInput = {
@@ -758,6 +812,8 @@ export type TradeScalarWhereInput = {
   priceQuote?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  poolFeePips?: Prisma.IntNullableFilter<"Trade"> | number | null
 }
 
 export type TradeCreateManyPairInput = {
@@ -775,6 +831,8 @@ export type TradeCreateManyPairInput = {
   priceQuote: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: string | null
+  poolFeePips?: number | null
 }
 
 export type TradeUpdateWithoutPairInput = {
@@ -792,6 +850,8 @@ export type TradeUpdateWithoutPairInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type TradeUncheckedUpdateWithoutPairInput = {
@@ -809,6 +869,8 @@ export type TradeUncheckedUpdateWithoutPairInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 export type TradeUncheckedUpdateManyWithoutPairInput = {
@@ -826,6 +888,8 @@ export type TradeUncheckedUpdateManyWithoutPairInput = {
   priceQuote?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   valueUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  poolId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  poolFeePips?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
 }
 
 
@@ -846,6 +910,8 @@ export type TradeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   priceQuote?: boolean
   priceUsd?: boolean
   valueUsd?: boolean
+  poolId?: boolean
+  poolFeePips?: boolean
   pair?: boolean | Prisma.PairDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
@@ -865,6 +931,8 @@ export type TradeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   priceQuote?: boolean
   priceUsd?: boolean
   valueUsd?: boolean
+  poolId?: boolean
+  poolFeePips?: boolean
   pair?: boolean | Prisma.PairDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
@@ -884,6 +952,8 @@ export type TradeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   priceQuote?: boolean
   priceUsd?: boolean
   valueUsd?: boolean
+  poolId?: boolean
+  poolFeePips?: boolean
   pair?: boolean | Prisma.PairDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
@@ -903,9 +973,11 @@ export type TradeSelectScalar = {
   priceQuote?: boolean
   priceUsd?: boolean
   valueUsd?: boolean
+  poolId?: boolean
+  poolFeePips?: boolean
 }
 
-export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "pairId" | "txHash" | "logIndex" | "blockNumber" | "timestamp" | "wallet" | "side" | "venue" | "amountIn" | "amountOut" | "fee" | "priceQuote" | "priceUsd" | "valueUsd", ExtArgs["result"]["trade"]>
+export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "pairId" | "txHash" | "logIndex" | "blockNumber" | "timestamp" | "wallet" | "side" | "venue" | "amountIn" | "amountOut" | "fee" | "priceQuote" | "priceUsd" | "valueUsd" | "poolId" | "poolFeePips", ExtArgs["result"]["trade"]>
 export type TradeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   pair?: boolean | Prisma.PairDefaultArgs<ExtArgs>
 }
@@ -930,13 +1002,27 @@ export type $TradePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     timestamp: Date
     wallet: string
     side: $Enums.TradeSide
+    /**
+     * CURVE = bonding curve. AMM = legacy Uniswap V2 pool. V4 = PairFi PoolManager Swap.
+     */
     venue: $Enums.TradeVenue
     amountIn: runtime.Decimal
     amountOut: runtime.Decimal
+    /**
+     * Token-denominated fee amount (curve). V4 stores 0 here — pool fee pips are `poolFeePips`.
+     */
     fee: runtime.Decimal
     priceQuote: runtime.Decimal
     priceUsd: runtime.Decimal
     valueUsd: runtime.Decimal
+    /**
+     * Uniswap V4 PoolId (bytes32 hex). Null for CURVE / AMM.
+     */
+    poolId: string | null
+    /**
+     * Applied V4 swap fee in hundredths of a bip (pips). Not a token amount. Null for CURVE / AMM.
+     */
+    poolFeePips: number | null
   }, ExtArgs["result"]["trade"]>
   composites: {}
 }
@@ -1376,6 +1462,8 @@ export interface TradeFieldRefs {
   readonly priceQuote: Prisma.FieldRef<"Trade", 'Decimal'>
   readonly priceUsd: Prisma.FieldRef<"Trade", 'Decimal'>
   readonly valueUsd: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly poolId: Prisma.FieldRef<"Trade", 'String'>
+  readonly poolFeePips: Prisma.FieldRef<"Trade", 'Int'>
 }
     
 

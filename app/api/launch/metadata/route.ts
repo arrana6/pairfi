@@ -2,10 +2,18 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { error, json } from "@/lib/api/serialize";
+import { optionalLinkError, persistTokenLinks, sanitizeLogoUrl, type TokenLinkKind } from "@/lib/token-links";
 
 export const dynamic = "force-dynamic";
 
-const url = z.string().trim().url().max(200).optional().or(z.literal(""));
+const optionalText = z.string().trim().max(200).optional().or(z.literal(""));
+
+function socialField(kind: TokenLinkKind) {
+  return optionalText.superRefine((v, ctx) => {
+    const err = optionalLinkError(kind, v ?? "");
+    if (err) ctx.addIssue({ code: "custom", message: err });
+  });
+}
 
 const schema = z.object({
   creator: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
@@ -17,11 +25,12 @@ const schema = z.object({
     .max(400_000)
     .optional()
     .or(z.literal(""))
-    .refine((v) => !v || v.startsWith("data:image/") || /^https?:\/\//.test(v), "Logo must be an image data URL or https URL"),
-  website: url,
-  x: url,
-  telegram: url,
-  discord: url,
+    .refine((v) => !v || Boolean(sanitizeLogoUrl(v)), "Logo must be an image data URL or https URL"),
+  website: socialField("website").optional(),
+  x: socialField("x").optional(),
+  telegram: socialField("telegram").optional(),
+  discord: socialField("discord").optional(),
+  github: socialField("github").optional(),
 });
 
 /**
@@ -34,6 +43,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return error("Invalid metadata", 400, parsed.error.flatten());
   const d = parsed.data;
+  const links = persistTokenLinks(d);
 
   const similar = await prisma.token.count({ where: { symbol: { equals: d.symbol, mode: "insensitive" } } });
 
@@ -43,11 +53,12 @@ export async function POST(req: NextRequest) {
       name: d.name,
       symbol: d.symbol,
       description: d.description || null,
-      logoUrl: d.logoUrl || null,
-      website: d.website || null,
-      x: d.x || null,
-      telegram: d.telegram || null,
-      discord: d.discord || null,
+      logoUrl: d.logoUrl ? sanitizeLogoUrl(d.logoUrl) : null,
+      website: links.website,
+      x: links.x,
+      telegram: links.telegram,
+      discord: links.discord,
+      github: links.github,
     },
   });
   return json({ id: meta.id, metadataURI: `pairfi://meta/${meta.id}`, similarSymbols: similar });

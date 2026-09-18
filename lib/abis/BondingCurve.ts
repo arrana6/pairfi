@@ -33,6 +33,11 @@ export const BondingCurveAbi = [
             "internalType": "address"
           },
           {
+            "name": "v4LiquidityManager",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
             "name": "emergencyManager",
             "type": "address",
             "internalType": "address"
@@ -170,6 +175,19 @@ export const BondingCurveAbi = [
   },
   {
     "type": "function",
+    "name": "completeGraduation",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "pool",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "creator",
     "inputs": [],
     "outputs": [
@@ -271,6 +289,32 @@ export const BondingCurveAbi = [
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "graduationDustBase",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "graduationDustQuote",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -603,6 +647,19 @@ export const BondingCurveAbi = [
   },
   {
     "type": "function",
+    "name": "v4LiquidityManager",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IV4LiquidityManager"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "virtualQuote0",
     "inputs": [],
     "outputs": [
@@ -733,6 +790,116 @@ export const BondingCurveAbi = [
       },
       {
         "name": "quoteLiquidity",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "GraduationCompleted",
+    "inputs": [
+      {
+        "name": "pairId",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "poolId",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "positionId",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "base",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "quote",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "baseAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "quoteAmount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "fee",
+        "type": "uint24",
+        "indexed": false,
+        "internalType": "uint24"
+      },
+      {
+        "name": "tickSpacing",
+        "type": "int24",
+        "indexed": false,
+        "internalType": "int24"
+      },
+      {
+        "name": "hook",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "locker",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "GraduationDustRecorded",
+    "inputs": [
+      {
+        "name": "pairId",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "baseToken",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "baseDust",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "quoteAsset",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "quoteDust",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"
@@ -887,6 +1054,11 @@ export const BondingCurveAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidGraduationPrice",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "MarketPaused",
     "inputs": []
   },
@@ -950,6 +1122,11 @@ export const BondingCurveAbi = [
   {
     "type": "error",
     "name": "TradingPausedGlobally",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "UnauthorizedRecovery",
     "inputs": []
   },
   {

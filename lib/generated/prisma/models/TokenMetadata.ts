@@ -36,6 +36,7 @@ export type TokenMetadataMinAggregateOutputType = {
   x: string | null
   telegram: string | null
   discord: string | null
+  github: string | null
   createdAt: Date | null
 }
 
@@ -51,6 +52,7 @@ export type TokenMetadataMaxAggregateOutputType = {
   x: string | null
   telegram: string | null
   discord: string | null
+  github: string | null
   createdAt: Date | null
 }
 
@@ -66,6 +68,7 @@ export type TokenMetadataCountAggregateOutputType = {
   x: number
   telegram: number
   discord: number
+  github: number
   createdAt: number
   _all: number
 }
@@ -83,6 +86,7 @@ export type TokenMetadataMinAggregateInputType = {
   x?: true
   telegram?: true
   discord?: true
+  github?: true
   createdAt?: true
 }
 
@@ -98,6 +102,7 @@ export type TokenMetadataMaxAggregateInputType = {
   x?: true
   telegram?: true
   discord?: true
+  github?: true
   createdAt?: true
 }
 
@@ -113,6 +118,7 @@ export type TokenMetadataCountAggregateInputType = {
   x?: true
   telegram?: true
   discord?: true
+  github?: true
   createdAt?: true
   _all?: true
 }
@@ -201,6 +207,7 @@ export type TokenMetadataGroupByOutputType = {
   x: string | null
   telegram: string | null
   discord: string | null
+  github: string | null
   createdAt: Date
   _count: TokenMetadataCountAggregateOutputType | null
   _min: TokenMetadataMinAggregateOutputType | null
@@ -237,6 +244,7 @@ export type TokenMetadataWhereInput = {
   x?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   telegram?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   discord?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
+  github?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   createdAt?: Prisma.DateTimeFilter<"TokenMetadata"> | Date | string
   token?: Prisma.XOR<Prisma.TokenNullableScalarRelationFilter, Prisma.TokenWhereInput> | null
 }
@@ -253,6 +261,7 @@ export type TokenMetadataOrderByWithRelationInput = {
   x?: Prisma.SortOrderInput | Prisma.SortOrder
   telegram?: Prisma.SortOrderInput | Prisma.SortOrder
   discord?: Prisma.SortOrderInput | Prisma.SortOrder
+  github?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   token?: Prisma.TokenOrderByWithRelationInput
 }
@@ -272,6 +281,7 @@ export type TokenMetadataWhereUniqueInput = Prisma.AtLeast<{
   x?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   telegram?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   discord?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
+  github?: Prisma.StringNullableFilter<"TokenMetadata"> | string | null
   createdAt?: Prisma.DateTimeFilter<"TokenMetadata"> | Date | string
   token?: Prisma.XOR<Prisma.TokenNullableScalarRelationFilter, Prisma.TokenWhereInput> | null
 }, "id" | "tokenAddress">
@@ -288,6 +298,7 @@ export type TokenMetadataOrderByWithAggregationInput = {
   x?: Prisma.SortOrderInput | Prisma.SortOrder
   telegram?: Prisma.SortOrderInput | Prisma.SortOrder
   discord?: Prisma.SortOrderInput | Prisma.SortOrder
+  github?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.TokenMetadataCountOrderByAggregateInput
   _max?: Prisma.TokenMetadataMaxOrderByAggregateInput
@@ -309,6 +320,7 @@ export type TokenMetadataScalarWhereWithAggregatesInput = {
   x?: Prisma.StringNullableWithAggregatesFilter<"TokenMetadata"> | string | null
   telegram?: Prisma.StringNullableWithAggregatesFilter<"TokenMetadata"> | string | null
   discord?: Prisma.StringNullableWithAggregatesFilter<"TokenMetadata"> | string | null
+  github?: Prisma.StringNullableWithAggregatesFilter<"TokenMetadata"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"TokenMetadata"> | Date | string
 }
 
@@ -323,6 +335,7 @@ export type TokenMetadataCreateInput = {
   x?: string | null
   telegram?: string | null
   discord?: string | null
+  github?: string | null
   createdAt?: Date | string
   token?: Prisma.TokenCreateNestedOneWithoutMetadataInput
 }
@@ -339,6 +352,7 @@ export type TokenMetadataUncheckedCreateInput = {
   x?: string | null
   telegram?: string | null
   discord?: string | null
+  github?: string | null
   createdAt?: Date | string
 }
 
@@ -353,6 +367,7 @@ export type TokenMetadataUpdateInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   token?: Prisma.TokenUpdateOneWithoutMetadataNestedInput
 }
@@ -369,6 +384,7 @@ export type TokenMetadataUncheckedUpdateInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -384,6 +400,7 @@ export type TokenMetadataCreateManyInput = {
   x?: string | null
   telegram?: string | null
   discord?: string | null
+  github?: string | null
   createdAt?: Date | string
 }
 
@@ -398,6 +415,7 @@ export type TokenMetadataUpdateManyMutationInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -413,6 +431,7 @@ export type TokenMetadataUncheckedUpdateManyInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -433,6 +452,7 @@ export type TokenMetadataCountOrderByAggregateInput = {
   x?: Prisma.SortOrder
   telegram?: Prisma.SortOrder
   discord?: Prisma.SortOrder
+  github?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -448,6 +468,7 @@ export type TokenMetadataMaxOrderByAggregateInput = {
   x?: Prisma.SortOrder
   telegram?: Prisma.SortOrder
   discord?: Prisma.SortOrder
+  github?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -463,6 +484,7 @@ export type TokenMetadataMinOrderByAggregateInput = {
   x?: Prisma.SortOrder
   telegram?: Prisma.SortOrder
   discord?: Prisma.SortOrder
+  github?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -509,6 +531,7 @@ export type TokenMetadataCreateWithoutTokenInput = {
   x?: string | null
   telegram?: string | null
   discord?: string | null
+  github?: string | null
   createdAt?: Date | string
 }
 
@@ -523,6 +546,7 @@ export type TokenMetadataUncheckedCreateWithoutTokenInput = {
   x?: string | null
   telegram?: string | null
   discord?: string | null
+  github?: string | null
   createdAt?: Date | string
 }
 
@@ -553,6 +577,7 @@ export type TokenMetadataUpdateWithoutTokenInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -567,6 +592,7 @@ export type TokenMetadataUncheckedUpdateWithoutTokenInput = {
   x?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   telegram?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   discord?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  github?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -584,6 +610,7 @@ export type TokenMetadataSelect<ExtArgs extends runtime.Types.Extensions.Interna
   x?: boolean
   telegram?: boolean
   discord?: boolean
+  github?: boolean
   createdAt?: boolean
   token?: boolean | Prisma.TokenMetadata$tokenArgs<ExtArgs>
 }, ExtArgs["result"]["tokenMetadata"]>
@@ -600,6 +627,7 @@ export type TokenMetadataSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   x?: boolean
   telegram?: boolean
   discord?: boolean
+  github?: boolean
   createdAt?: boolean
   token?: boolean | Prisma.TokenMetadata$tokenArgs<ExtArgs>
 }, ExtArgs["result"]["tokenMetadata"]>
@@ -616,6 +644,7 @@ export type TokenMetadataSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   x?: boolean
   telegram?: boolean
   discord?: boolean
+  github?: boolean
   createdAt?: boolean
   token?: boolean | Prisma.TokenMetadata$tokenArgs<ExtArgs>
 }, ExtArgs["result"]["tokenMetadata"]>
@@ -632,10 +661,11 @@ export type TokenMetadataSelectScalar = {
   x?: boolean
   telegram?: boolean
   discord?: boolean
+  github?: boolean
   createdAt?: boolean
 }
 
-export type TokenMetadataOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tokenAddress" | "creator" | "name" | "symbol" | "description" | "logoUrl" | "website" | "x" | "telegram" | "discord" | "createdAt", ExtArgs["result"]["tokenMetadata"]>
+export type TokenMetadataOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tokenAddress" | "creator" | "name" | "symbol" | "description" | "logoUrl" | "website" | "x" | "telegram" | "discord" | "github" | "createdAt", ExtArgs["result"]["tokenMetadata"]>
 export type TokenMetadataInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   token?: boolean | Prisma.TokenMetadata$tokenArgs<ExtArgs>
 }
@@ -663,6 +693,7 @@ export type $TokenMetadataPayload<ExtArgs extends runtime.Types.Extensions.Inter
     x: string | null
     telegram: string | null
     discord: string | null
+    github: string | null
     createdAt: Date
   }, ExtArgs["result"]["tokenMetadata"]>
   composites: {}
@@ -1099,6 +1130,7 @@ export interface TokenMetadataFieldRefs {
   readonly x: Prisma.FieldRef<"TokenMetadata", 'String'>
   readonly telegram: Prisma.FieldRef<"TokenMetadata", 'String'>
   readonly discord: Prisma.FieldRef<"TokenMetadata", 'String'>
+  readonly github: Prisma.FieldRef<"TokenMetadata", 'String'>
   readonly createdAt: Prisma.FieldRef<"TokenMetadata", 'DateTime'>
 }
     

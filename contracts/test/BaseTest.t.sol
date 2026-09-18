@@ -72,7 +72,7 @@ abstract contract BaseTest is Test {
         emergencyManager = new EmergencyManager(address(access));
         assetRegistry = new AssetRegistry(address(access), address(emergencyManager));
         pairRegistry = new PairRegistry(address(access));
-        feeManager = new FeeManager(address(access), 50, 50, 0);
+        feeManager = new FeeManager(address(access), 50, 50, 0, 0);
         treasury = new TreasuryManager(address(access));
         oracle = new OracleAdapter(address(access), address(assetRegistry), 1 days);
         tokenFactory = new TokenFactory(address(access));
@@ -94,12 +94,11 @@ abstract contract BaseTest is Test {
                 tokenFactory: address(tokenFactory),
                 curveFactory: address(curveFactory),
                 liquidityManager: address(liquidityManager),
+                v4LiquidityManager: address(0),
                 treasury: address(treasury)
             }),
             PairFiFactory.LaunchConfig({
-                totalSupply: TOTAL_SUPPLY,
-                graduationTargetUsd: GRADUATION_USD,
-                virtualQuoteBps: VIRTUAL_QUOTE_BPS
+                totalSupply: TOTAL_SUPPLY, graduationTargetUsd: GRADUATION_USD, virtualQuoteBps: VIRTUAL_QUOTE_BPS
             })
         );
 
@@ -122,9 +121,7 @@ abstract contract BaseTest is Test {
         usdg.mint(alice, 10_000_000e6);
     }
 
-    function _registerAndApprove(address token, IAssetRegistry.AssetType t, string memory sym, address feed)
-        internal
-    {
+    function _registerAndApprove(address token, IAssetRegistry.AssetType t, string memory sym, address feed) internal {
         vm.prank(assetManager);
         assetRegistry.addAsset(token, t, sym, sym, feed, IAssetRegistry.VerificationLevel.VERIFIED);
         vm.prank(riskManager);
@@ -154,5 +151,12 @@ abstract contract BaseTest is Test {
         IERC20(curve.baseToken()).approve(address(curve), type(uint256).max);
         out = curve.sell(tokensIn, 0, block.timestamp + 1);
         vm.stopPrank();
+    }
+
+    function _graduateCurve(BondingCurve curve) internal {
+        address quote = curve.quoteAsset();
+        uint256 bal = IERC20(quote).balanceOf(alice);
+        _buy(curve, alice, bal);
+        curve.graduate();
     }
 }

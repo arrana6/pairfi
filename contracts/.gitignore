@@ -2,3 +2,5 @@ out/
 cache/
 broadcast/
 foundry-pp/
+deployments/*.dry-run.json
+deployments/*.test-assets.dry-run.json

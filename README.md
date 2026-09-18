@@ -2,7 +2,13 @@
 
 **Any asset. Any pair. Any market.**
 
-PairFi is a universal-pairing token launchpad and trading protocol. A creator launches a token, picks a **verified quote asset** from an on-chain registry (BTC, ETH, USDG, Stock Tokens, gold and other RWAs), and the protocol creates a bonding-curve market denominated in that asset. When the market reaches its graduation target the reserves migrate to a Uniswap V2 pool with permanently locked liquidity. Markets are discovered, ranked and analyzed as **pairs**: token return vs. quote return, correlation, narrative indices and quote-asset health.
+PairFi is a universal-pairing token launchpad and trading protocol. A creator launches a token, picks a **verified quote asset** from an on-chain registry (BTC, ETH, USDG, Stock Tokens, gold and other RWAs), and the protocol creates a bonding-curve market denominated in that asset. When the market reaches its graduation target, reserves migrate off the curve:
+
+- **Robinhood testnet `46630`** — existing deployment uses the legacy / test mock Uniswap V2 graduation path (`Pair.ammPool` = V2 pair). PFTL is on this deployment.
+- **V4 architecture** — implemented in-repo and fork-validated: Uniswap V4 pool id + locker sidecar, `ammPool` left unset. Not a public chain deploy.
+- **Robinhood mainnet `4663`** — PairFi is **not** publicly deployed. Do not treat this repo as a 4663 launch.
+
+Markets are discovered, ranked and analyzed as **pairs**: token return vs. quote return, correlation, narrative indices and quote-asset health.
 
 The repository contains four systems:
 
@@ -47,7 +53,7 @@ Key properties enforced on-chain:
 - Roles live in one `ProtocolAccessManager`. Pausing is fast (`EMERGENCY_ROLE`), un-pausing requires the super admin (intended: Safe → TimelockController).
 - There is no `setMarketPrice`, `forceUserSell` or `withdrawUserLiquidity`.
 
-76 Foundry tests cover token creation, asset lifecycle, buy/sell math, fees, slippage, deadlines, pause/unpause, access control, oracle failure, graduation, double-graduation, AMM swap after graduation, reentrancy (malicious quote token), fuzzing of curve math and invariants (solvency, supply cap, single graduation, no value creation).
+The current default Foundry suite is 136 tests covering token creation, asset lifecycle, buy/sell math, fees, slippage, deadlines, pause/unpause, access control, oracle failure, graduation (legacy V2 and V4), double-graduation, post-graduation swap paths, reentrancy (malicious quote token), and fuzzing of curve math and invariants (solvency, supply cap, single graduation, no value creation).
 
 ```bash
 cd contracts
@@ -109,7 +115,7 @@ If `forge script` fails with `ABI decoding failed: buffer overrun`, run `forge c
 See `.env.example`. Network configuration is entirely environment-driven:
 
 ```
-NEXT_PUBLIC_CHAIN_ID=4663          # Robinhood Chain mainnet (testnet 46630, local 31337)
+NEXT_PUBLIC_CHAIN_ID=31337         # local Anvil. Testnet is 46630. PairFi is not publicly deployed on 4663.
 NEXT_PUBLIC_RPC_URL=
 NEXT_PUBLIC_EXPLORER_URL=
 NEXT_PUBLIC_*_ADDRESS=             # optional overrides for contracts/deployments/<chainId>.json
@@ -159,7 +165,10 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js app on port 4173 |
 | `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
-| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma |
+| `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma. See `docs/prisma-migrations.md` before `migrate deploy` on a `db:push` database. |
+| `pnpm validate:v4-data` | Offline V2/V4 indexer + API data-layer checks |
+| `pnpm validate:v4-swap-indexing` | Offline V4 swap ABI / attribution / venue checks |
+| `pnpm validate:v4-swap-indexing-fork` | Local Anvil fork proof of PoolManager Swap indexing |
 | `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
 | `pnpm contracts:test` | `forge test` |
 | `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |

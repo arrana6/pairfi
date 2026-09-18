@@ -21,6 +21,11 @@ export const FeeManagerAbi = [
         "name": "launchFee_",
         "type": "uint256",
         "internalType": "uint256"
+      },
+      {
+        "name": "secondaryPairActivationFeeUsd_",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "nonpayable"
@@ -79,7 +84,33 @@ export const FeeManagerAbi = [
   },
   {
     "type": "function",
+    "name": "FEE_TYPE_SECONDARY_ACTIVATION",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_LAUNCH_FEE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_SECONDARY_PAIR_ACTIVATION_FEE_USD",
     "inputs": [],
     "outputs": [
       {
@@ -180,10 +211,36 @@ export const FeeManagerAbi = [
   },
   {
     "type": "function",
+    "name": "secondaryPairActivationFeeUsd",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "setLaunchFee",
     "inputs": [
       {
         "name": "launchFee_",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setSecondaryPairActivationFeeUsd",
+    "inputs": [
+      {
+        "name": "feeUsd_",
         "type": "uint256",
         "internalType": "uint256"
       }
