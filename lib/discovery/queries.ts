@@ -381,7 +381,8 @@ export async function getPairGraph(chainId: number, address: string) {
   const markets = related.map((r) => asMarket(r)!);
   const { assets, venues } = await maps(chainId, markets);
   assets.set(asset.id, asset);
-  return pairGraph({ asset, markets, assets, venues });
+  const volumes = await volume24h(markets, assets);
+  return pairGraph({ asset, markets, assets, venues, volumes });
 }
 
 export async function getPairPassport(chainId: number, address: string) {
