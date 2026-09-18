@@ -17,7 +17,7 @@ The repository contains four systems:
 | Smart contracts | `contracts/` | Solidity 0.8.26, Foundry, OpenZeppelin 5 |
 | Public dApp | `app/(public)`, `components/` | Next.js 16, React 19, TypeScript, Tailwind 4, shadcn/ui, wagmi, viem, RainbowKit, TanStack Query, Recharts |
 | Admin control center | `app/admin`, `app/api/admin` | Same stack + Sign-In with Ethereum, role-based access |
-| Backend / indexer | `indexer/`, `app/api`, `prisma/` | Node.js, TypeScript, PostgreSQL, Prisma 7, Redis (optional) |
+| Backend / indexer | `indexer/`, `indexer/discovery/`, `app/api`, `prisma/` | Node.js, TypeScript, PostgreSQL, Prisma 7, Redis (optional) |
 
 ```
 Blockchain (Robinhood Chain / Anvil)
@@ -146,6 +146,8 @@ Every privileged action goes through one dialog that shows the decoded call, the
 
 `GET /api/markets` · `/api/markets/:pairId` · `/api/pairs/:id/trades` · `/api/pairs/:id/chart?bucket=1h` · `/api/pairs/:id/relative-performance?period=24h` · `/api/pairs/:id/holders` · `/api/assets` · `/api/assets/:address` · `/api/narratives` · `/api/categories` · `/api/compare?ids=` · `/api/leaderboard` · `/api/portfolio/:wallet` · `/api/search?q=` · `/api/stats` · `/api/config` · `/api/data/status` · `POST /api/launch/metadata`
 
+Read-only Robinhood 4663 market discovery (additive, not PairFi-native): `GET /api/discovery/markets` · `/api/discovery/markets/:chainId/:venueId/:poolId` · `/api/discovery/assets/:address` · `/api/discovery/search` · `/api/discovery/graph/:address` · `/api/discovery/passport/:address` · `/api/discovery/status`. Internal UI: `/discovery`. See `docs/robinhood-market-discovery.md`.
+
 When `PAIRFI_DATA_MODE=live`, market/discovery/chart/search/narrative/category routes are served by the server-side PairFi data layer (GeckoTerminal / CoinGecko, Uniswap V2 factory on chain 4663, optional CMC and Blockscout PRO). Keys never ship to the client. Missing metrics are `null` and render as "—". Demo mode keeps the indexer → Postgres path. Live failures are HTTP 503 or empty lists — they are never backfilled with Anvil mock data.
 
 Live-mode limitations (honest gaps, not filled with demo data):
@@ -165,6 +167,8 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | --- | --- |
 | `pnpm dev` / `pnpm build` / `pnpm start` | Next.js app on port 4173 |
 | `pnpm indexer` | Event indexer + oracle refresh + snapshots + risk checks |
+| `pnpm discovery:indexer` | Read-only Robinhood 4663 market discovery (does not send txs; separate from 46630 indexer) |
+| `pnpm validate:market-discovery` | Deterministic discovery engine tests |
 | `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma. See `docs/prisma-migrations.md` before `migrate deploy` on a `db:push` database. |
 | `pnpm validate:v4-data` | Offline V2/V4 indexer + API data-layer checks |
 | `pnpm validate:v4-swap-indexing` | Offline V4 swap ABI / attribution / venue checks |

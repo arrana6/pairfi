@@ -1,0 +1,362 @@
+import { DISCOVERY_DEFAULT_LIMIT, DISCOVERY_MAX_LIMIT } from "./constants";
+import { displayName, displaySymbol } from "./metadata";
+import { parseMarketKey } from "./identity";
+import type {
+  DiscoveryAssetRecord,
+  DiscoveryCandleRecord,
+  DiscoveryMarketRecord,
+  DiscoverySwapRecord,
+  DiscoveryVenueRecord,
+} from "./types";
+
+export type DiscoveryMarketView = {
+  marketKey: string;
+  chainId: number;
+  venueId: string;
+  venueName: string;
+  protocol: string;
+  classification: string;
+  pair: string;
+  poolId: string;
+  poolAddress: string | null;
+  base: DiscoveryAssetView;
+  quote: DiscoveryAssetView;
+  feeTier: number | null;
+  hooks: string | null;
+  tickSpacing: number | null;
+  createdBlock: string;
+  createdAt: string;
+  discoveredAt: string;
+  discoveryLagMs: number;
+  status: string;
+  priceQuote: string | null;
+  priceUsd: string | null;
+  liquidity: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  volume24hQuote: string | null;
+  tradeCount: number;
+  trades24h: number;
+  buyCount: number;
+  sellCount: number;
+  lastSwapAt: string | null;
+};
+
+export type DiscoveryAssetView = {
+  address: string;
+  normalizedAddress: string;
+  name: string | null;
+  symbol: string | null;
+  decimals: number | null;
+  totalSupply: string | null;
+  metadataStatus: string;
+  chainId: number;
+};
+
+export type PairGraphResponse = {
+  asset: DiscoveryAssetView;
+  marketCount: number;
+  relationships: Array<{
+    quoteAsset: DiscoveryAssetView;
+    marketKey: string;
+    venueId: string;
+    venueName: string;
+    classification: string;
+    priceQuote: string | null;
+    priceUsd: string | null;
+    liquidity: string | null;
+    liquidityUsd: string | null;
+    volume24hUsd: string | null;
+    tradeCount: number;
+    createdAt: string;
+  }>;
+};
+
+export type PairPassportResponse = {
+  token: DiscoveryAssetView & {
+    firstSeenBlock: string;
+    firstSeenAt: string;
+    source: string;
+    verificationState: string;
+  };
+  markets: Array<{
+    marketKey: string;
+    venueId: string;
+    venueName: string;
+    classification: string;
+    poolId: string;
+    poolAddress: string | null;
+    quoteAsset: DiscoveryAssetView;
+    ageSeconds: number;
+    liquidity: string | null;
+    liquidityUsd: string | null;
+    volume24hUsd: string | null;
+    transactions: number;
+    createdAt: string;
+  }>;
+  relationships: PairGraphResponse["relationships"];
+  pairFi: {
+    applicable: boolean;
+    creator: string | null;
+    pairs: Array<{
+      pairId: string;
+      quoteAsset: string;
+      status: string;
+      bondingCurve: string | null;
+      graduationState: string | null;
+    }>;
+  } | null;
+};
+
+export function orderMarketsNewestFirst<T extends { createdBlock: bigint; createdAt: Date }>(markets: T[]): T[] {
+  return [...markets].sort((a, b) => {
+    if (a.createdBlock !== b.createdBlock) return a.createdBlock < b.createdBlock ? 1 : -1;
+    const byTime = b.createdAt.getTime() - a.createdAt.getTime();
+    if (byTime !== 0) return byTime;
+    return a.createdBlock === b.createdBlock ? 0 : -1;
+  });
+}
+
+export function clampLimit(raw: string | null | undefined, fallback = DISCOVERY_DEFAULT_LIMIT): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(Math.floor(n), DISCOVERY_MAX_LIMIT);
+}
+
+export function assetView(asset: DiscoveryAssetRecord): DiscoveryAssetView {
+  return {
+    address: asset.address,
+    normalizedAddress: asset.normalizedAddress,
+    name: asset.name,
+    symbol: asset.symbol,
+    decimals: asset.decimals,
+    totalSupply: asset.totalSupply,
+    metadataStatus: asset.metadataStatus,
+    chainId: asset.chainId,
+  };
+}
+
+export function marketView(
+  market: DiscoveryMarketRecord,
+  assets: Map<string, DiscoveryAssetRecord>,
+  venues: Map<string, DiscoveryVenueRecord>,
+  extras: { volume24hUsd?: string | null; volume24hQuote?: string | null; trades24h?: number } = {},
+): DiscoveryMarketView {
+  const base = assets.get(market.baseAssetId);
+  const quote = assets.get(market.quoteAssetId);
+  const venue = venues.get(market.venueRowId);
+  const baseView = base
+    ? assetView(base)
+    : {
+        address: market.baseAssetId,
+        normalizedAddress: market.baseAssetId,
+        name: null,
+        symbol: null,
+        decimals: null,
+        totalSupply: null,
+        metadataStatus: "FAILED",
+        chainId: market.chainId,
+      };
+  const quoteView = quote
+    ? assetView(quote)
+    : {
+        address: market.quoteAssetId,
+        normalizedAddress: market.quoteAssetId,
+        name: null,
+        symbol: null,
+        decimals: null,
+        totalSupply: null,
+        metadataStatus: "FAILED",
+        chainId: market.chainId,
+      };
+  return {
+    marketKey: market.marketKey,
+    chainId: market.chainId,
+    venueId: market.venueId,
+    venueName: venue?.name ?? market.venueId,
+    protocol: venue?.protocol ?? market.venueId,
+    classification: market.classification,
+    pair: `${displaySymbol(baseView)}/${displaySymbol(quoteView)}`,
+    poolId: market.poolId,
+    poolAddress: market.poolAddress,
+    base: baseView,
+    quote: quoteView,
+    feeTier: market.feeTier,
+    hooks: market.hooks,
+    tickSpacing: market.tickSpacing,
+    createdBlock: market.createdBlock.toString(),
+    createdAt: market.createdAt.toISOString(),
+    discoveredAt: market.discoveredAt.toISOString(),
+    discoveryLagMs: Math.max(0, market.discoveredAt.getTime() - market.createdAt.getTime()),
+    status: market.status,
+    priceQuote: market.priceQuote,
+    priceUsd: market.priceUsd,
+    liquidity: market.liquidity,
+    liquidityUsd: market.liquidityUsd,
+    volume24hUsd: extras.volume24hUsd ?? null,
+    volume24hQuote: extras.volume24hQuote ?? null,
+    tradeCount: market.tradeCount,
+    trades24h: extras.trades24h ?? 0,
+    buyCount: market.buyCount,
+    sellCount: market.sellCount,
+    lastSwapAt: market.lastSwapAt?.toISOString() ?? null,
+  };
+}
+
+export function searchDiscovery(input: {
+  q: string;
+  assets: DiscoveryAssetRecord[];
+  markets: DiscoveryMarketRecord[];
+}): { assets: DiscoveryAssetRecord[]; markets: DiscoveryMarketRecord[] } {
+  const q = input.q.trim().toLowerCase();
+  if (!q) return { assets: [], markets: [] };
+  const assets = input.assets.filter((a) => {
+    if (a.normalizedAddress === q || a.address.toLowerCase() === q) return true;
+    if (a.symbol && a.symbol.toLowerCase().includes(q)) return true;
+    if (a.name && a.name.toLowerCase().includes(q)) return true;
+    return false;
+  });
+  const assetIds = new Set(assets.map((a) => a.id));
+  const markets = input.markets.filter((m) => {
+    if (m.poolId.toLowerCase() === q) return true;
+    if (m.poolAddress && m.poolAddress.toLowerCase() === q) return true;
+    if (m.marketKey.toLowerCase() === q) return true;
+    if (m.id.toLowerCase() === q) return true;
+    if (assetIds.has(m.baseAssetId) || assetIds.has(m.quoteAssetId)) return true;
+    const parsed = parseMarketKey(q);
+    if (parsed && parsed.poolId === m.poolId && parsed.venueId === m.venueId) return true;
+    return false;
+  });
+  return { assets, markets };
+}
+
+export function pairGraph(input: {
+  asset: DiscoveryAssetRecord;
+  markets: DiscoveryMarketRecord[];
+  assets: Map<string, DiscoveryAssetRecord>;
+  venues: Map<string, DiscoveryVenueRecord>;
+  now?: Date;
+}): PairGraphResponse {
+  const related = input.markets.filter(
+    (m) => m.baseAssetId === input.asset.id || m.quoteAssetId === input.asset.id,
+  );
+  return {
+    asset: assetView(input.asset),
+    marketCount: related.length,
+    relationships: related.map((m) => {
+      const otherId = m.baseAssetId === input.asset.id ? m.quoteAssetId : m.baseAssetId;
+      const other = input.assets.get(otherId);
+      const venue = input.venues.get(m.venueRowId);
+      return {
+        quoteAsset: other
+          ? assetView(other)
+          : {
+              address: otherId,
+              normalizedAddress: otherId,
+              name: null,
+              symbol: null,
+              decimals: null,
+              totalSupply: null,
+              metadataStatus: "FAILED",
+              chainId: m.chainId,
+            },
+        marketKey: m.marketKey,
+        venueId: m.venueId,
+        venueName: venue?.name ?? m.venueId,
+        classification: m.classification,
+        priceQuote: m.priceQuote,
+        priceUsd: m.priceUsd,
+        liquidity: m.liquidity,
+        liquidityUsd: m.liquidityUsd,
+        volume24hUsd: null,
+        tradeCount: m.tradeCount,
+        createdAt: m.createdAt.toISOString(),
+      };
+    }),
+  };
+}
+
+export function pairPassport(input: {
+  asset: DiscoveryAssetRecord;
+  markets: DiscoveryMarketRecord[];
+  assets: Map<string, DiscoveryAssetRecord>;
+  venues: Map<string, DiscoveryVenueRecord>;
+  pairFi?: PairPassportResponse["pairFi"];
+  now?: Date;
+}): PairPassportResponse {
+  const now = input.now ?? new Date();
+  const graph = pairGraph(input);
+  return {
+    token: {
+      ...assetView(input.asset),
+      firstSeenBlock: input.asset.firstSeenBlock.toString(),
+      firstSeenAt: input.asset.firstSeenAt.toISOString(),
+      source: input.asset.source,
+      verificationState: input.asset.metadataStatus,
+    },
+    markets: input.markets
+      .filter((m) => m.baseAssetId === input.asset.id || m.quoteAssetId === input.asset.id)
+      .map((m) => {
+        const quoteId = m.baseAssetId === input.asset.id ? m.quoteAssetId : m.baseAssetId;
+        const quote = input.assets.get(quoteId);
+        const venue = input.venues.get(m.venueRowId);
+        return {
+          marketKey: m.marketKey,
+          venueId: m.venueId,
+          venueName: venue?.name ?? m.venueId,
+          classification: m.classification,
+          poolId: m.poolId,
+          poolAddress: m.poolAddress,
+          quoteAsset: quote ? assetView(quote) : graph.asset,
+          ageSeconds: Math.max(0, Math.floor((now.getTime() - m.createdAt.getTime()) / 1000)),
+          liquidity: m.liquidity,
+          liquidityUsd: m.liquidityUsd,
+          volume24hUsd: null,
+          transactions: m.tradeCount,
+          createdAt: m.createdAt.toISOString(),
+        };
+      }),
+    relationships: graph.relationships,
+    pairFi: input.pairFi ?? null,
+  };
+}
+
+export function serializeSwap(swap: DiscoverySwapRecord) {
+  return {
+    id: swap.id,
+    marketId: swap.marketId,
+    txHash: swap.txHash,
+    logIndex: swap.logIndex,
+    blockNumber: swap.blockNumber.toString(),
+    timestamp: swap.timestamp.toISOString(),
+    trader: swap.trader,
+    sender: swap.sender,
+    baseAmount: swap.baseAmount,
+    quoteAmount: swap.quoteAmount,
+    priceQuote: swap.priceQuote,
+    priceUsd: swap.priceUsd,
+    side: swap.side,
+  };
+}
+
+export function serializeCandle(c: DiscoveryCandleRecord) {
+  return {
+    t: c.openTime.toISOString(),
+    o: c.open,
+    h: c.high,
+    l: c.low,
+    c: c.close,
+    oUsd: c.openUsd,
+    hUsd: c.highUsd,
+    lUsd: c.lowUsd,
+    cUsd: c.closeUsd,
+    volumeBase: c.volumeBase,
+    volumeQuote: c.volumeQuote,
+    v: c.volumeUsd ?? c.volumeQuote,
+    n: c.txCount,
+    buyCount: c.buyCount,
+    sellCount: c.sellCount,
+  };
+}
+
+export { displayName, displaySymbol };

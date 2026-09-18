@@ -185,6 +185,63 @@ export const useTokens = () =>
     tokens: { address: string; name: string; symbol: string; creator: string; createdAt: string; logoUrl: string | null; marketCount: number; markets: { pairId: string; quote: string; isPrimary: boolean }[] }[];
   }>(["tokens"], "/api/tokens", { refetchInterval: 20_000 });
 
+export const useDiscoveryMarkets = (params: Record<string, string | undefined> = {}) => {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
+  return useApi<{ markets: DiscoveryMarketRow[]; count: number; nextCursor: string | null }>(
+    ["discovery-markets", qs],
+    `/api/discovery/markets?${qs}`,
+    { refetchInterval: 15_000 },
+  );
+};
+
+export const useDiscoveryMarket = (chainId: string | undefined, venueId: string | undefined, poolId: string | undefined) =>
+  useApi<{ market: DiscoveryMarketRow; swaps: DiscoverySwapRow[] }>(
+    ["discovery-market", chainId, venueId, poolId],
+    chainId && venueId && poolId ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}` : null,
+    { refetchInterval: 10_000 },
+  );
+
+export const useDiscoverySearch = (q: string) =>
+  useApi<{ markets: DiscoveryMarketRow[]; assets: { address: string; symbol: string | null; name: string | null }[] }>(
+    ["discovery-search", q],
+    q ? `/api/discovery/search?q=${encodeURIComponent(q)}` : null,
+    { refetchInterval: 15_000 },
+  );
+
+export const useDiscoveryStatus = () =>
+  useApi<Record<string, unknown>>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000 });
+
+export type DiscoveryMarketRow = {
+  marketKey: string;
+  chainId: number;
+  venueId: string;
+  venueName: string;
+  classification: string;
+  pair: string;
+  poolId: string;
+  poolAddress: string | null;
+  base: { address: string; symbol: string | null; name: string | null };
+  quote: { address: string; symbol: string | null; name: string | null };
+  priceQuote: string | null;
+  priceUsd: string | null;
+  liquidity: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  tradeCount: number;
+  trades24h: number;
+  createdAt: string;
+  discoveredAt: string;
+  status: string;
+};
+
+export type DiscoverySwapRow = {
+  txHash: string;
+  timestamp: string;
+  side: string;
+  priceQuote: string;
+  trader: string | null;
+};
+
 export const useCreator = (wallet: string | undefined) =>
   useApi<{
     wallet: string;

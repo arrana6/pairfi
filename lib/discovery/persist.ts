@@ -1,0 +1,309 @@
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/db";
+import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
+import { checkpointId } from "./identity";
+import type {
+  DiscoveryAssetRecord,
+  DiscoveryCandleRecord,
+  DiscoveryCheckpoint,
+  DiscoveryMarketRecord,
+  DiscoverySwapRecord,
+  DiscoveryVenueRecord,
+  LiquiditySnapshotRecord,
+} from "./types";
+
+function d(value: string | null | undefined): Prisma.Decimal | null {
+  if (value == null) return null;
+  return new Prisma.Decimal(value);
+}
+
+function req(value: string): Prisma.Decimal {
+  return new Prisma.Decimal(value);
+}
+
+export async function persistEngine(engine: DiscoveryEngine): Promise<void> {
+  const store = engine.store as MemoryDiscoveryStore;
+  for (const venue of store.listVenues()) await persistVenue(venue);
+  for (const asset of store.listAssets()) await persistAsset(asset);
+  for (const market of store.listMarkets()) await persistMarket(market);
+  for (const swap of store.swaps.values()) await persistSwap(swap);
+  for (const snap of store.snapshots) await persistSnapshot(snap);
+  for (const candle of store.candles.values()) await persistCandle(candle);
+  for (const cp of store.checkpoints.values()) await persistCheckpoint(cp);
+}
+
+export async function persistVenue(row: DiscoveryVenueRecord) {
+  await prisma.marketVenue.upsert({
+    where: { id: row.id },
+    create: row,
+    update: { name: row.name, protocol: row.protocol, factory: row.factory, version: row.version, enabled: row.enabled },
+  });
+}
+
+export async function persistAsset(row: DiscoveryAssetRecord) {
+  await prisma.discoveredAsset.upsert({
+    where: { id: row.id },
+    create: {
+      ...row,
+      totalSupply: d(row.totalSupply),
+    },
+    update: {
+      address: row.address,
+      name: row.name,
+      symbol: row.symbol,
+      decimals: row.decimals,
+      totalSupply: d(row.totalSupply),
+      metadataStatus: row.metadataStatus,
+      metadataError: row.metadataError,
+      source: row.source,
+    },
+  });
+}
+
+export async function persistMarket(row: DiscoveryMarketRecord) {
+  await prisma.discoveredMarket.upsert({
+    where: { id: row.id },
+    create: decimalMarket(row),
+    update: {
+      status: row.status,
+      classification: row.classification,
+      sqrtPriceX96: row.sqrtPriceX96,
+      tick: row.tick,
+      liquidity: row.liquidity,
+      priceQuote: d(row.priceQuote),
+      priceUsd: d(row.priceUsd),
+      liquidityUsd: d(row.liquidityUsd),
+      tradeCount: row.tradeCount,
+      buyCount: row.buyCount,
+      sellCount: row.sellCount,
+      lastSwapAt: row.lastSwapAt,
+      lastSwapBlock: row.lastSwapBlock,
+      feeTier: row.feeTier,
+      hooks: row.hooks,
+      tickSpacing: row.tickSpacing,
+    },
+  });
+}
+
+export async function persistSwap(row: DiscoverySwapRecord) {
+  await prisma.discoveredSwap.upsert({
+    where: { id: row.id },
+    create: {
+      ...row,
+      amount0: req(row.amount0),
+      amount1: req(row.amount1),
+      baseAmount: req(row.baseAmount),
+      quoteAmount: req(row.quoteAmount),
+      priceQuote: req(row.priceQuote),
+      priceUsd: d(row.priceUsd),
+    },
+    update: {},
+  });
+}
+
+export async function persistSnapshot(row: LiquiditySnapshotRecord) {
+  await prisma.liquiditySnapshot.upsert({
+    where: {
+      marketId_blockNumber_source: {
+        marketId: row.marketId,
+        blockNumber: row.blockNumber,
+        source: row.source,
+      },
+    },
+    create: {
+      marketId: row.marketId,
+      blockNumber: row.blockNumber,
+      timestamp: row.timestamp,
+      liquidity: row.liquidity,
+      reserveBase: d(row.reserveBase),
+      reserveQuote: d(row.reserveQuote),
+      token0Amount: d(row.token0Amount),
+      token1Amount: d(row.token1Amount),
+      liquidityUsd: d(row.liquidityUsd),
+      sqrtPriceX96: row.sqrtPriceX96,
+      source: row.source,
+    },
+    update: {
+      liquidity: row.liquidity,
+      reserveBase: d(row.reserveBase),
+      reserveQuote: d(row.reserveQuote),
+      token0Amount: d(row.token0Amount),
+      token1Amount: d(row.token1Amount),
+      liquidityUsd: d(row.liquidityUsd),
+      sqrtPriceX96: row.sqrtPriceX96,
+    },
+  });
+}
+
+export async function persistCandle(row: DiscoveryCandleRecord) {
+  await prisma.discoveredCandle.upsert({
+    where: {
+      marketId_interval_openTime: {
+        marketId: row.marketId,
+        interval: row.interval,
+        openTime: row.openTime,
+      },
+    },
+    create: {
+      ...row,
+      open: req(row.open),
+      high: req(row.high),
+      low: req(row.low),
+      close: req(row.close),
+      openUsd: d(row.openUsd),
+      highUsd: d(row.highUsd),
+      lowUsd: d(row.lowUsd),
+      closeUsd: d(row.closeUsd),
+      volumeBase: req(row.volumeBase),
+      volumeQuote: req(row.volumeQuote),
+      volumeUsd: d(row.volumeUsd),
+    },
+    update: {
+      open: req(row.open),
+      high: req(row.high),
+      low: req(row.low),
+      close: req(row.close),
+      openUsd: d(row.openUsd),
+      highUsd: d(row.highUsd),
+      lowUsd: d(row.lowUsd),
+      closeUsd: d(row.closeUsd),
+      volumeBase: req(row.volumeBase),
+      volumeQuote: req(row.volumeQuote),
+      volumeUsd: d(row.volumeUsd),
+      txCount: row.txCount,
+      buyCount: row.buyCount,
+      sellCount: row.sellCount,
+    },
+  });
+}
+
+export async function persistCheckpoint(row: DiscoveryCheckpoint) {
+  await prisma.discoveryIndexerState.upsert({
+    where: { id: row.id },
+    create: row,
+    update: {
+      lastBlock: row.lastBlock,
+      safeBlock: row.safeBlock,
+      startBlock: row.startBlock,
+    },
+  });
+}
+
+export async function loadCheckpoint(chainId: number, venueId: string): Promise<DiscoveryCheckpoint | undefined> {
+  const row = await prisma.discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venueId) } });
+  if (!row) return undefined;
+  return {
+    id: row.id,
+    chainId: row.chainId,
+    venueId: row.venueId,
+    lastBlock: row.lastBlock,
+    safeBlock: row.safeBlock,
+    startBlock: row.startBlock,
+  };
+}
+
+export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number) {
+  const venues = await prisma.marketVenue.findMany({ where: { chainId } });
+  for (const v of venues) {
+    store.upsertVenue({
+      id: v.id,
+      venueId: v.venueId,
+      name: v.name,
+      protocol: v.protocol,
+      chainId: v.chainId,
+      factory: v.factory,
+      version: v.version,
+      enabled: v.enabled,
+    });
+  }
+  const assets = await prisma.discoveredAsset.findMany({ where: { chainId } });
+  for (const a of assets) {
+    store.upsertAsset({
+      id: a.id,
+      chainId: a.chainId,
+      address: a.address,
+      normalizedAddress: a.normalizedAddress,
+      name: a.name,
+      symbol: a.symbol,
+      decimals: a.decimals,
+      totalSupply: a.totalSupply?.toFixed() ?? null,
+      firstSeenBlock: a.firstSeenBlock,
+      firstSeenAt: a.firstSeenAt,
+      source: a.source,
+      metadataStatus: a.metadataStatus as DiscoveryAssetRecord["metadataStatus"],
+      metadataError: a.metadataError,
+    });
+  }
+  const markets = await prisma.discoveredMarket.findMany({ where: { chainId } });
+  for (const m of markets) {
+    store.upsertMarket({
+      id: m.id,
+      chainId: m.chainId,
+      marketKey: m.marketKey,
+      venueRowId: m.venueRowId,
+      venueId: m.venueId,
+      poolId: m.poolId,
+      poolAddress: m.poolAddress,
+      baseAssetId: m.baseAssetId,
+      quoteAssetId: m.quoteAssetId,
+      currency0: m.currency0,
+      currency1: m.currency1,
+      feeTier: m.feeTier,
+      hooks: m.hooks,
+      tickSpacing: m.tickSpacing,
+      createdBlock: m.createdBlock,
+      createdAt: m.createdAt,
+      discoveredAt: m.discoveredAt,
+      status: m.status as DiscoveryMarketRecord["status"],
+      classification: m.classification as DiscoveryMarketRecord["classification"],
+      sqrtPriceX96: m.sqrtPriceX96,
+      tick: m.tick,
+      liquidity: m.liquidity,
+      priceQuote: m.priceQuote?.toFixed() ?? null,
+      priceUsd: m.priceUsd?.toFixed() ?? null,
+      liquidityUsd: m.liquidityUsd?.toFixed() ?? null,
+      tradeCount: m.tradeCount,
+      buyCount: m.buyCount,
+      sellCount: m.sellCount,
+      lastSwapAt: m.lastSwapAt,
+      lastSwapBlock: m.lastSwapBlock,
+      createdTxHash: m.createdTxHash,
+      createdLogIndex: m.createdLogIndex,
+    });
+  }
+  const swaps = await prisma.discoveredSwap.findMany({
+    where: { market: { chainId } },
+    take: 20_000,
+    orderBy: { timestamp: "desc" },
+  });
+  for (const s of swaps) {
+    store.insertSwap({
+      id: s.id,
+      marketId: s.marketId,
+      txHash: s.txHash,
+      logIndex: s.logIndex,
+      blockNumber: s.blockNumber,
+      timestamp: s.timestamp,
+      trader: s.trader,
+      sender: s.sender,
+      amount0: s.amount0.toFixed(),
+      amount1: s.amount1.toFixed(),
+      baseAmount: s.baseAmount.toFixed(),
+      quoteAmount: s.quoteAmount.toFixed(),
+      priceQuote: s.priceQuote.toFixed(),
+      priceUsd: s.priceUsd?.toFixed() ?? null,
+      side: s.side as DiscoverySwapRecord["side"],
+      sqrtPriceX96: s.sqrtPriceX96,
+      liquidity: s.liquidity,
+    });
+  }
+}
+
+function decimalMarket(row: DiscoveryMarketRecord) {
+  return {
+    ...row,
+    priceQuote: d(row.priceQuote),
+    priceUsd: d(row.priceUsd),
+    liquidityUsd: d(row.liquidityUsd),
+  };
+}

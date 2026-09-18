@@ -73,7 +73,14 @@ export const ModelName = {
   AdminNonce: 'AdminNonce',
   AdminAction: 'AdminAction',
   RiskAlert: 'RiskAlert',
-  MultisigProposal: 'MultisigProposal'
+  MultisigProposal: 'MultisigProposal',
+  DiscoveredAsset: 'DiscoveredAsset',
+  MarketVenue: 'MarketVenue',
+  DiscoveredMarket: 'DiscoveredMarket',
+  DiscoveredSwap: 'DiscoveredSwap',
+  LiquiditySnapshot: 'LiquiditySnapshot',
+  DiscoveredCandle: 'DiscoveredCandle',
+  DiscoveryIndexerState: 'DiscoveryIndexerState'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -475,6 +482,159 @@ export const MultisigProposalScalarFieldEnum = {
 } as const
 
 export type MultisigProposalScalarFieldEnum = (typeof MultisigProposalScalarFieldEnum)[keyof typeof MultisigProposalScalarFieldEnum]
+
+
+export const DiscoveredAssetScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  address: 'address',
+  normalizedAddress: 'normalizedAddress',
+  name: 'name',
+  symbol: 'symbol',
+  decimals: 'decimals',
+  totalSupply: 'totalSupply',
+  firstSeenBlock: 'firstSeenBlock',
+  firstSeenAt: 'firstSeenAt',
+  source: 'source',
+  metadataStatus: 'metadataStatus',
+  metadataError: 'metadataError',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveredAssetScalarFieldEnum = (typeof DiscoveredAssetScalarFieldEnum)[keyof typeof DiscoveredAssetScalarFieldEnum]
+
+
+export const MarketVenueScalarFieldEnum = {
+  id: 'id',
+  venueId: 'venueId',
+  name: 'name',
+  protocol: 'protocol',
+  chainId: 'chainId',
+  factory: 'factory',
+  version: 'version',
+  enabled: 'enabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MarketVenueScalarFieldEnum = (typeof MarketVenueScalarFieldEnum)[keyof typeof MarketVenueScalarFieldEnum]
+
+
+export const DiscoveredMarketScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  marketKey: 'marketKey',
+  venueRowId: 'venueRowId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  poolAddress: 'poolAddress',
+  baseAssetId: 'baseAssetId',
+  quoteAssetId: 'quoteAssetId',
+  currency0: 'currency0',
+  currency1: 'currency1',
+  feeTier: 'feeTier',
+  hooks: 'hooks',
+  tickSpacing: 'tickSpacing',
+  createdBlock: 'createdBlock',
+  createdAt: 'createdAt',
+  discoveredAt: 'discoveredAt',
+  status: 'status',
+  classification: 'classification',
+  sqrtPriceX96: 'sqrtPriceX96',
+  tick: 'tick',
+  liquidity: 'liquidity',
+  priceQuote: 'priceQuote',
+  priceUsd: 'priceUsd',
+  liquidityUsd: 'liquidityUsd',
+  tradeCount: 'tradeCount',
+  buyCount: 'buyCount',
+  sellCount: 'sellCount',
+  lastSwapAt: 'lastSwapAt',
+  lastSwapBlock: 'lastSwapBlock',
+  createdTxHash: 'createdTxHash',
+  createdLogIndex: 'createdLogIndex',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveredMarketScalarFieldEnum = (typeof DiscoveredMarketScalarFieldEnum)[keyof typeof DiscoveredMarketScalarFieldEnum]
+
+
+export const DiscoveredSwapScalarFieldEnum = {
+  id: 'id',
+  marketId: 'marketId',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp',
+  trader: 'trader',
+  sender: 'sender',
+  amount0: 'amount0',
+  amount1: 'amount1',
+  baseAmount: 'baseAmount',
+  quoteAmount: 'quoteAmount',
+  priceQuote: 'priceQuote',
+  priceUsd: 'priceUsd',
+  side: 'side',
+  sqrtPriceX96: 'sqrtPriceX96',
+  liquidity: 'liquidity'
+} as const
+
+export type DiscoveredSwapScalarFieldEnum = (typeof DiscoveredSwapScalarFieldEnum)[keyof typeof DiscoveredSwapScalarFieldEnum]
+
+
+export const LiquiditySnapshotScalarFieldEnum = {
+  id: 'id',
+  marketId: 'marketId',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp',
+  liquidity: 'liquidity',
+  reserveBase: 'reserveBase',
+  reserveQuote: 'reserveQuote',
+  token0Amount: 'token0Amount',
+  token1Amount: 'token1Amount',
+  liquidityUsd: 'liquidityUsd',
+  sqrtPriceX96: 'sqrtPriceX96',
+  source: 'source'
+} as const
+
+export type LiquiditySnapshotScalarFieldEnum = (typeof LiquiditySnapshotScalarFieldEnum)[keyof typeof LiquiditySnapshotScalarFieldEnum]
+
+
+export const DiscoveredCandleScalarFieldEnum = {
+  marketId: 'marketId',
+  interval: 'interval',
+  openTime: 'openTime',
+  open: 'open',
+  high: 'high',
+  low: 'low',
+  close: 'close',
+  openUsd: 'openUsd',
+  highUsd: 'highUsd',
+  lowUsd: 'lowUsd',
+  closeUsd: 'closeUsd',
+  volumeBase: 'volumeBase',
+  volumeQuote: 'volumeQuote',
+  volumeUsd: 'volumeUsd',
+  txCount: 'txCount',
+  buyCount: 'buyCount',
+  sellCount: 'sellCount'
+} as const
+
+export type DiscoveredCandleScalarFieldEnum = (typeof DiscoveredCandleScalarFieldEnum)[keyof typeof DiscoveredCandleScalarFieldEnum]
+
+
+export const DiscoveryIndexerStateScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  lastBlock: 'lastBlock',
+  safeBlock: 'safeBlock',
+  startBlock: 'startBlock',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
 
 
 export const SortOrder = {

@@ -1,0 +1,159 @@
+# Robinhood Market Discovery Layer (Phase 1)
+
+Read-only discovery of on-chain markets on Robinhood Chain **4663**. PairFi is not treated as the only venue. This subsystem does not send transactions, request a wallet signer, or enable Buy/Sell routing.
+
+## Current architecture reused
+
+- Prisma / Postgres (additive tables only; existing `Token` / `Pair` / `Trade` untouched)
+- `lib/chart/config.ts` candle intervals (`1m` … `1w`)
+- Uniswap V4 PoolKey / PoolId helpers in `lib/trading/v4/pool-key.ts`
+- V4 swap delta mapping in `lib/indexer/v4-swap.ts` (`mapSwapDeltas`)
+- Canonical 4663 Uniswap addresses in `lib/chain/uniswap.ts` plus Uniswap deployment docs
+- Existing public layout, badges, and API `json()` serialization
+
+The 46630 PairFi protocol indexer (`pnpm indexer`) is **not** this process. Do not restart or retarget it.
+
+## New components
+
+| Path | Role |
+| --- | --- |
+| `lib/discovery/*` | Venue registry, metadata sanitization, pricing, OHLCV, engine, APIs |
+| `indexer/discovery/index.ts` | Read-only 4663 poller + optional WS transport |
+| `app/api/discovery/*` | Markets, asset, search, graph, passport, status |
+| `app/(public)/discovery` | Internal preview UI |
+| `scripts/validate-market-discovery.ts` | Deterministic unit tests |
+| `scripts/verify-discovery-venues.ts` | Live bytecode / `poolManager()` checks |
+
+## Venues
+
+### Uniswap V4 — READY
+
+| Field | Value |
+| --- | --- |
+| Factory / manager | `0x8366a39CC670B4001A1121B8F6A443A643e40951` (PoolManager singleton) |
+| StateView | `0xF3334192D15450CdD385c8B70e03f9A6bD9E673b` |
+| Quoter | `0x8Dc178eFB8111BB0973Dd9d722ebeFF267c98F94` |
+| PositionManager | `0x58daec3116aae6D93017bAAea7749052E8a04fA7` |
+| Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
+| Universal Router | `0x8876789976dEcBfCbBbe364623C63652db8C0904` |
+| WETH | `0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73` |
+| USDG | `0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168` |
+| Pool creation | `Initialize` on PoolManager |
+| Swap | `Swap` on PoolManager (identity is `PoolId`, not a pair address) |
+| Liquidity | `ModifyLiquidity` + `Swap.liquidity`; StateView `getLiquidity` / `getSlot0` |
+| Quote/base | Canonical USDG then WETH/native; else Uniswap currency0/currency1 sort |
+| Pricing | Post-swap `sqrtPriceX96`; fallback swap amount ratio. USD only via USDG peg or WETH/USDG |
+
+Sources: [Uniswap v4 deployments](https://developers.uniswap.org/docs/protocols/v4/deployments), [Uniswap/contracts deployments/4663.md](https://github.com/Uniswap/contracts/blob/main/deployments/4663.md), existing PairFi fork constants.
+
+### Uniswap V2 — READY for lookback window
+
+| Field | Value |
+| --- | --- |
+| Factory | `0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f` |
+| Pool creation | `PairCreated` |
+| Swap | `Swap` on the pair contract |
+| Liquidity | `Sync` reserves |
+| Classification | `OTHER_SUPPORTED_DEX` |
+
+Phase 1 follows pairs **created inside the configured lookback**. It does not download every historical V2 pair (the factory `allPairsLength` is tens of thousands).
+
+### Uniswap V3 — documented, not enabled
+
+Factory `0x1f7d7550B1b028f7571E69A784071F0205FD2EfA` (Uniswap 4663 deployments). Per-pool adapters are deferred.
+
+### PairFi native — not on 4663
+
+No PairFi factory is deployed on 4663. Classification `PAIRFI_NATIVE` exists for tests and a future adapter. 46630 stays on the existing protocol indexer.
+
+## Market identity
+
+`marketKey = {chainId}:{venueId}:{poolId}`
+
+`ABC/WETH` on Uniswap V4 and `ABC/WETH` on Uniswap V2 are two markets. Pair Graph consumes those independent rows.
+
+## Data model
+
+Additive Prisma models: `DiscoveredAsset`, `MarketVenue`, `DiscoveredMarket`, `DiscoveredSwap`, `LiquiditySnapshot`, `DiscoveredCandle`, `DiscoveryIndexerState`.
+
+Unique keys support idempotent replay (`txHash+logIndex`, `chainId+venueId+poolId`).
+
+A token with no market can exist as `DiscoveredAsset`. This phase does **not** scan every `CREATE` on the chain. Priority is tradeable pool discovery. Future token discovery can subscribe to `TokenFactory` / `CREATE` traces and insert assets with `NO ACTIVE MARKET` until an `Initialize` / `PairCreated` arrives.
+
+## Price rules
+
+- Native pair price (`priceQuote`) is always quote per 1 base from pool math or swaps.
+- USD display (`priceUsd`) is set only when the quote is canonical USDG (1:1 peg, documented) or WETH/native ETH with an indexed WETH/USDG (or ETH/USDG) market.
+- Unknown quotes never become USD.
+
+## OHLCV
+
+Candles are aggregated from indexed swaps for `1m 5m 15m 1h 4h 1d 1w`. Empty buckets are omitted. Buy/sell counts are stored only when swap direction maps cleanly.
+
+## Live discovery
+
+```
+ROBINHOOD_MAINNET_RPC_URL=https://…   # required for production-quality ingestion
+ROBINHOOD_MAINNET_WS_URL=wss://…      # optional; HTTP polling always works
+DISCOVERY_LOOKBACK_BLOCKS=5000        # default bounded window
+DISCOVERY_START_BLOCK=                # optional absolute start
+DISCOVERY_BATCH_SIZE=200
+DISCOVERY_CONFIRMATIONS=8
+DISCOVERY_POLL_MS=4000
+```
+
+Never put these secrets in `NEXT_PUBLIC_*`.
+
+```
+pnpm discovery:indexer
+```
+
+Restart-safe: resumes from `DiscoveryIndexerState.safeBlock` (last ingested minus confirmations). Duplicate logs upsert.
+
+## APIs (additive)
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/discovery/markets` | Filters: `venue`, `base`, `quote`, `q`, `new`, `limit`, `cursor` |
+| `GET /api/discovery/markets/:chainId/:venueId/:poolId` | Market details + recent swaps |
+| `GET /api/discovery/markets/:chainId/:venueId/:poolId/candles?interval=` | OHLCV |
+| `GET /api/discovery/assets/:address` | Asset + all discovered markets |
+| `GET /api/discovery/search?q=` | Name, symbol, token CA, pool id/address |
+| `GET /api/discovery/graph/:address` | Pair Graph backend contract |
+| `GET /api/discovery/passport/:address` | Pair Passport facts (no risk scores) |
+| `GET /api/discovery/status` | Indexer checkpoints + venue registry |
+
+Existing `/api/markets` is unchanged.
+
+## Internal UI
+
+`/discovery` — preview table (Pair, Venue badge, Price, Liquidity, Volume, Trades, Age). Filter **New markets**. Search. No trading controls.
+
+## Backfill / production infrastructure
+
+| Item | Requirement |
+| --- | --- |
+| Archive / high-capacity RPC | **YES** for history from PoolManager deployment / V2 factory genesis |
+| WebSocket | **Recommended** for new-pool latency; polling fallback is required |
+| Public `rpc.mainnet.chain.robinhood.com` | Fine for a short lookback smoke test; will rate-limit a full backfill |
+| Estimated V4 history | From PoolManager deploy block to head: tens of millions of logs if scanned naively. Production should start at first `Initialize` (or a known recent window), batch 200–2k blocks, checkpoint, and use a paid archive endpoint |
+| Estimated V2 history | `allPairsLength` is large; do not enumerate `allPairs(i)` for full TV. Event `PairCreated` from a chosen start block only |
+
+Phase 1 default is a **bounded recent-block window** (5_000 blocks). Do not run an unbounded genesis scan on the public RPC.
+
+## Security
+
+External `name`/`symbol` are truncated, control/HTML stripped, and never executed. One reverting ERC-20 cannot stop the batch. Decimals outside 0–36 are rejected.
+
+## How to add raw new-token discovery later
+
+1. Optional adapter on `TokenFactory.TokenCreated` (PairFi-only) and/or `eth_getLogs` for ERC-20 `Transfer` from zero after `CREATE`.
+2. Insert `DiscoveredAsset` with `NO ACTIVE MARKET`.
+3. Do not invent OHLCV/price until a market exists.
+
+## Safety
+
+- No 4663 transactions
+- No Solidity / fee / graduation / admin changes
+- No Preview Neon usage in this milestone (local `DATABASE_URL` only)
+- Do not merge until live-discovery accuracy is reviewed

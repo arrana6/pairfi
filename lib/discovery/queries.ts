@@ -1,0 +1,449 @@
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/db";
+import { normalizeDiscoveryAddress, parseMarketKey } from "./identity";
+import { addAmounts, humanAmount, isUsdPegQuote } from "./pricing";
+import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
+import { discoveryChainId } from "./venues";
+import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
+
+const NEW_MARKET_MS = 7 * 24 * 60 * 60 * 1000;
+
+function dec(value: { toFixed(): string } | null | undefined): string | null {
+  return value ? value.toFixed() : null;
+}
+
+function asAsset(row: {
+  id: string;
+  chainId: number;
+  address: string;
+  normalizedAddress: string;
+  name: string | null;
+  symbol: string | null;
+  decimals: number | null;
+  totalSupply: { toFixed(): string } | null;
+  firstSeenBlock: bigint;
+  firstSeenAt: Date;
+  source: string;
+  metadataStatus: string;
+  metadataError: string | null;
+}): DiscoveryAssetRecord {
+  return {
+    id: row.id,
+    chainId: row.chainId,
+    address: row.address,
+    normalizedAddress: row.normalizedAddress,
+    name: row.name,
+    symbol: row.symbol,
+    decimals: row.decimals,
+    totalSupply: dec(row.totalSupply),
+    firstSeenBlock: row.firstSeenBlock,
+    firstSeenAt: row.firstSeenAt,
+    source: row.source,
+    metadataStatus: row.metadataStatus as DiscoveryAssetRecord["metadataStatus"],
+    metadataError: row.metadataError,
+  };
+}
+
+function asMarket(row: Awaited<ReturnType<typeof prisma.discoveredMarket.findFirst>>): DiscoveryMarketRecord | null {
+  if (!row) return null;
+  return {
+    id: row.id,
+    chainId: row.chainId,
+    marketKey: row.marketKey,
+    venueRowId: row.venueRowId,
+    venueId: row.venueId,
+    poolId: row.poolId,
+    poolAddress: row.poolAddress,
+    baseAssetId: row.baseAssetId,
+    quoteAssetId: row.quoteAssetId,
+    currency0: row.currency0,
+    currency1: row.currency1,
+    feeTier: row.feeTier,
+    tickSpacing: row.tickSpacing,
+    hooks: row.hooks,
+    createdBlock: row.createdBlock,
+    createdAt: row.createdAt,
+    discoveredAt: row.discoveredAt,
+    status: row.status as DiscoveryMarketRecord["status"],
+    classification: row.classification as DiscoveryMarketRecord["classification"],
+    sqrtPriceX96: row.sqrtPriceX96,
+    tick: row.tick,
+    liquidity: row.liquidity,
+    priceQuote: dec(row.priceQuote),
+    priceUsd: dec(row.priceUsd),
+    liquidityUsd: dec(row.liquidityUsd),
+    tradeCount: row.tradeCount,
+    buyCount: row.buyCount,
+    sellCount: row.sellCount,
+    lastSwapAt: row.lastSwapAt,
+    lastSwapBlock: row.lastSwapBlock,
+    createdTxHash: row.createdTxHash,
+    createdLogIndex: row.createdLogIndex,
+  };
+}
+
+function asVenue(row: { id: string; venueId: string; name: string; protocol: string; chainId: number; factory: string; version: string; enabled: boolean }): DiscoveryVenueRecord {
+  return row;
+}
+
+async function maps(chainId: number, marketRows: DiscoveryMarketRecord[]) {
+  const ids = [...new Set(marketRows.flatMap((m) => [m.baseAssetId, m.quoteAssetId]))];
+  const venueIds = [...new Set(marketRows.map((m) => m.venueRowId))];
+  const [assets, venues] = await Promise.all([
+    ids.length ? prisma.discoveredAsset.findMany({ where: { id: { in: ids } } }) : [],
+    venueIds.length ? prisma.marketVenue.findMany({ where: { id: { in: venueIds } } }) : prisma.marketVenue.findMany({ where: { chainId } }),
+  ]);
+  return {
+    assets: new Map(assets.map((a) => [a.id, asAsset(a)])),
+    venues: new Map(venues.map((v) => [v.id, asVenue(v)])),
+  };
+}
+
+async function volume24h(markets: DiscoveryMarketRecord[], assets: Map<string, DiscoveryAssetRecord>) {
+  const marketIds = markets.map((m) => m.id);
+  const result = new Map<string, { usd: string | null; quote: string | null; trades: number }>();
+  if (marketIds.length === 0) return result;
+  const since = new Date(Date.now() - 86_400_000);
+  const swaps = await prisma.discoveredSwap.findMany({
+    where: { marketId: { in: marketIds }, timestamp: { gte: since } },
+    select: { marketId: true, quoteAmount: true },
+  });
+  const byMarket = new Map(markets.map((m) => [m.id, m]));
+  const acc = new Map<string, { quoteHuman: string; usd: string | null; trades: number }>();
+  for (const s of swaps) {
+    const market = byMarket.get(s.marketId);
+    const quoteAsset = market ? assets.get(market.quoteAssetId) : undefined;
+    let quoteHuman = "0";
+    try {
+      const raw = BigInt(s.quoteAmount.toFixed().split(".")[0] ?? "0");
+      quoteHuman = quoteAsset?.decimals != null ? (humanAmount(raw, quoteAsset.decimals) ?? "0") : raw.toString();
+    } catch {
+      quoteHuman = "0";
+    }
+    const prev = acc.get(s.marketId) ?? { quoteHuman: "0", usd: null, trades: 0 };
+    const nextQuote = addAmounts(prev.quoteHuman, quoteHuman);
+    const usd =
+      quoteAsset && isUsdPegQuote(quoteAsset.normalizedAddress)
+        ? addAmounts(prev.usd ?? "0", quoteHuman)
+        : prev.usd;
+    acc.set(s.marketId, { quoteHuman: nextQuote, usd, trades: prev.trades + 1 });
+  }
+  for (const id of marketIds) {
+    const g = acc.get(id);
+    result.set(id, { usd: g?.usd ?? null, quote: g?.quoteHuman ?? "0", trades: g?.trades ?? 0 });
+  }
+  return result;
+}
+
+export async function listDiscoveryMarkets(params: {
+  venue?: string | null;
+  base?: string | null;
+  quote?: string | null;
+  q?: string | null;
+  neu?: boolean;
+  limit?: number;
+  cursor?: string | null;
+  chainId?: number;
+}) {
+  const chainId = params.chainId ?? discoveryChainId();
+  const take = clampLimit(String(params.limit ?? 50));
+  const where: Prisma.DiscoveredMarketWhereInput = { chainId };
+  if (params.venue) where.venueId = params.venue;
+  if (params.neu) {
+    where.createdAt = { gte: new Date(Date.now() - NEW_MARKET_MS) };
+  }
+  if (params.base) {
+    const addr = normalizeDiscoveryAddress(params.base);
+    if (addr) where.baseAssetId = `${chainId}:${addr}`;
+  }
+  if (params.quote) {
+    const addr = normalizeDiscoveryAddress(params.quote);
+    if (addr) where.quoteAssetId = `${chainId}:${addr}`;
+  }
+  if (params.q) {
+    const q = params.q.trim();
+    const addr = normalizeDiscoveryAddress(q);
+    const parsed = parseMarketKey(q);
+    const textHits = addr
+      ? []
+      : await prisma.discoveredAsset.findMany({
+          where: {
+            chainId,
+            OR: [
+              { symbol: { contains: q, mode: "insensitive" } },
+              { name: { contains: q, mode: "insensitive" } },
+            ],
+          },
+          take: 40,
+          select: { id: true },
+        });
+    const assetIds = textHits.map((a) => a.id);
+    where.OR = [
+      { poolId: q.toLowerCase() },
+      { marketKey: { contains: q.toLowerCase() } },
+      ...(addr
+        ? [
+            { poolAddress: addr },
+            { baseAssetId: `${chainId}:${addr}` },
+            { quoteAssetId: `${chainId}:${addr}` },
+          ]
+        : []),
+      ...(parsed ? [{ marketKey: `${parsed.chainId}:${parsed.venueId}:${parsed.poolId}` }] : []),
+      ...(assetIds.length ? [{ baseAssetId: { in: assetIds } }, { quoteAssetId: { in: assetIds } }] : []),
+    ];
+  }
+  const rows = await prisma.discoveredMarket.findMany({
+    where,
+    orderBy: [{ createdBlock: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    take: take + 1,
+    ...(params.cursor
+      ? {
+          cursor: { id: params.cursor },
+          skip: 1,
+        }
+      : {}),
+  });
+  const page = rows.slice(0, take);
+  const markets = page.map((r) => asMarket(r)!);
+  const { assets, venues } = await maps(chainId, markets);
+  const vols = await volume24h(markets, assets);
+  return {
+    markets: markets.map((m) =>
+      marketView(m, assets, venues, {
+        volume24hQuote: vols.get(m.id)?.quote ?? null,
+        volume24hUsd: vols.get(m.id)?.usd ?? null,
+        trades24h: vols.get(m.id)?.trades ?? 0,
+      }),
+    ),
+    nextCursor: rows.length > take ? page[page.length - 1]?.id ?? null : null,
+    count: page.length,
+  };
+}
+
+export async function getDiscoveryMarket(chainId: number, venueId: string, poolId: string) {
+  const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  const row = await prisma.discoveredMarket.findUnique({ where: { id: key } });
+  const market = asMarket(row);
+  if (!market) return null;
+  const { assets, venues } = await maps(chainId, [market]);
+  const vols = await volume24h([market], assets);
+  const swaps = await prisma.discoveredSwap.findMany({
+    where: { marketId: market.id },
+    orderBy: { timestamp: "desc" },
+    take: 50,
+  });
+  return {
+    market: marketView(market, assets, venues, {
+      volume24hQuote: vols.get(market.id)?.quote ?? null,
+      trades24h: vols.get(market.id)?.trades ?? 0,
+    }),
+    swaps: swaps.map((s) =>
+      serializeSwap({
+        id: s.id,
+        marketId: s.marketId,
+        txHash: s.txHash,
+        logIndex: s.logIndex,
+        blockNumber: s.blockNumber,
+        timestamp: s.timestamp,
+        trader: s.trader,
+        sender: s.sender,
+        amount0: s.amount0.toFixed(),
+        amount1: s.amount1.toFixed(),
+        baseAmount: s.baseAmount.toFixed(),
+        quoteAmount: s.quoteAmount.toFixed(),
+        priceQuote: s.priceQuote.toFixed(),
+        priceUsd: s.priceUsd?.toFixed() ?? null,
+        side: s.side as never,
+        sqrtPriceX96: s.sqrtPriceX96,
+        liquidity: s.liquidity,
+      }),
+    ),
+  };
+}
+
+export async function getDiscoveryCandles(chainId: number, venueId: string, poolId: string, interval: string, limit = 400) {
+  const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  const rows = await prisma.discoveredCandle.findMany({
+    where: { marketId: key, interval },
+    orderBy: { openTime: "asc" },
+    take: Math.min(limit, 1000),
+  });
+  return {
+    interval,
+    candles: rows.map((c) =>
+      serializeCandle({
+        marketId: c.marketId,
+        interval: c.interval,
+        openTime: c.openTime,
+        open: c.open.toFixed(),
+        high: c.high.toFixed(),
+        low: c.low.toFixed(),
+        close: c.close.toFixed(),
+        openUsd: c.openUsd?.toFixed() ?? null,
+        highUsd: c.highUsd?.toFixed() ?? null,
+        lowUsd: c.lowUsd?.toFixed() ?? null,
+        closeUsd: c.closeUsd?.toFixed() ?? null,
+        volumeBase: c.volumeBase.toFixed(),
+        volumeQuote: c.volumeQuote.toFixed(),
+        volumeUsd: c.volumeUsd?.toFixed() ?? null,
+        txCount: c.txCount,
+        buyCount: c.buyCount,
+        sellCount: c.sellCount,
+      }),
+    ),
+  };
+}
+
+export async function getDiscoveryAsset(chainId: number, address: string) {
+  const addr = normalizeDiscoveryAddress(address);
+  if (!addr) return null;
+  const row = await prisma.discoveredAsset.findUnique({ where: { id: `${chainId}:${addr}` } });
+  if (!row) return null;
+  const asset = asAsset(row);
+  const related = await prisma.discoveredMarket.findMany({
+    where: { chainId, OR: [{ baseAssetId: asset.id }, { quoteAssetId: asset.id }] },
+    orderBy: { createdAt: "desc" },
+  });
+  const markets = related.map((r) => asMarket(r)!);
+  const { assets, venues } = await maps(chainId, markets);
+  assets.set(asset.id, asset);
+  const vols = await volume24h(markets, assets);
+  return {
+    asset: asset,
+    marketCount: markets.length,
+    markets: markets.map((m) =>
+      marketView(m, assets, venues, {
+        trades24h: vols.get(m.id)?.trades ?? 0,
+        volume24hQuote: vols.get(m.id)?.quote ?? null,
+      }),
+    ),
+  };
+}
+
+export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()) {
+  const query = q.trim();
+  if (!query) return { assets: [], markets: [] };
+  const addr = normalizeDiscoveryAddress(query);
+  const assets = await prisma.discoveredAsset.findMany({
+    where: addr
+      ? { chainId, normalizedAddress: addr }
+      : {
+          chainId,
+          OR: [
+            { symbol: { contains: query, mode: "insensitive" } },
+            { name: { contains: query, mode: "insensitive" } },
+            { normalizedAddress: { contains: query.toLowerCase() } },
+          ],
+        },
+    take: 40,
+  });
+  const assetIds = assets.map((a) => a.id);
+  const markets = await prisma.discoveredMarket.findMany({
+    where: {
+      chainId,
+      OR: [
+        { poolId: query.toLowerCase() },
+        { marketKey: { contains: query.toLowerCase() } },
+        ...(addr ? [{ poolAddress: addr }, { baseAssetId: `${chainId}:${addr}` }, { quoteAssetId: `${chainId}:${addr}` }] : []),
+        ...(assetIds.length ? [{ baseAssetId: { in: assetIds } }, { quoteAssetId: { in: assetIds } }] : []),
+      ],
+    },
+    orderBy: [{ createdBlock: "desc" }, { createdAt: "desc" }],
+    take: 50,
+  });
+  const found = searchDiscovery({
+    q: query,
+    assets: assets.map(asAsset),
+    markets: markets.map((m) => asMarket(m)!),
+  });
+  const { assets: assetMap, venues } = await maps(chainId, found.markets);
+  for (const a of found.assets) assetMap.set(a.id, a);
+  return {
+    assets: found.assets.map((a) => ({
+      address: a.address,
+      symbol: a.symbol,
+      name: a.name,
+      metadataStatus: a.metadataStatus,
+    })),
+    markets: found.markets.map((m) => marketView(m, assetMap, venues)),
+  };
+}
+
+export async function getPairGraph(chainId: number, address: string) {
+  const addr = normalizeDiscoveryAddress(address);
+  if (!addr) return null;
+  const row = await prisma.discoveredAsset.findUnique({ where: { id: `${chainId}:${addr}` } });
+  if (!row) return null;
+  const asset = asAsset(row);
+  const related = await prisma.discoveredMarket.findMany({
+    where: { chainId, OR: [{ baseAssetId: asset.id }, { quoteAssetId: asset.id }] },
+  });
+  const markets = related.map((r) => asMarket(r)!);
+  const { assets, venues } = await maps(chainId, markets);
+  assets.set(asset.id, asset);
+  return pairGraph({ asset, markets, assets, venues });
+}
+
+export async function getPairPassport(chainId: number, address: string) {
+  const addr = normalizeDiscoveryAddress(address);
+  if (!addr) return null;
+  const row = await prisma.discoveredAsset.findUnique({ where: { id: `${chainId}:${addr}` } });
+  if (!row) return null;
+  const asset = asAsset(row);
+  const related = await prisma.discoveredMarket.findMany({
+    where: { chainId, OR: [{ baseAssetId: asset.id }, { quoteAssetId: asset.id }] },
+  });
+  const markets = related.map((r) => asMarket(r)!);
+  const { assets, venues } = await maps(chainId, markets);
+  assets.set(asset.id, asset);
+  let pairFi: Parameters<typeof pairPassport>[0]["pairFi"] = null;
+  try {
+    const token = await prisma.token.findUnique({
+      where: { address: addr },
+      include: { pairs: { select: { pairId: true, quoteAsset: true, status: true, bondingCurve: true, creator: true } } },
+    });
+    if (token) {
+      pairFi = {
+        applicable: true,
+        creator: token.creator,
+        pairs: token.pairs.map((p) => ({
+          pairId: p.pairId,
+          quoteAsset: p.quoteAsset,
+          status: p.status,
+          bondingCurve: p.bondingCurve,
+          graduationState: p.status,
+        })),
+      };
+    } else {
+      pairFi = { applicable: false, creator: null, pairs: [] };
+    }
+  } catch {
+    pairFi = null;
+  }
+  return pairPassport({ asset, markets, assets, venues, pairFi });
+}
+
+export async function discoveryStatus() {
+  const chainId = discoveryChainId();
+  const [markets, assets, swaps, checkpoints] = await Promise.all([
+    prisma.discoveredMarket.count({ where: { chainId } }),
+    prisma.discoveredAsset.count({ where: { chainId } }),
+    prisma.discoveredSwap.count({ where: { market: { chainId } } }),
+    prisma.discoveryIndexerState.findMany({ where: { chainId } }),
+  ]);
+  return {
+    chainId,
+    markets,
+    assets,
+    swaps,
+    checkpoints: checkpoints.map((c) => ({
+      venueId: c.venueId,
+      lastBlock: c.lastBlock.toString(),
+      safeBlock: c.safeBlock.toString(),
+      startBlock: c.startBlock.toString(),
+      updatedAt: c.updatedAt.toISOString(),
+    })),
+    readOnly: true,
+    tradingEnabled: false,
+  };
+}

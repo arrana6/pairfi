@@ -133,3 +133,38 @@ export type RiskAlert = Prisma.RiskAlertModel
  * 
  */
 export type MultisigProposal = Prisma.MultisigProposalModel
+/**
+ * Model DiscoveredAsset
+ * 
+ */
+export type DiscoveredAsset = Prisma.DiscoveredAssetModel
+/**
+ * Model MarketVenue
+ * 
+ */
+export type MarketVenue = Prisma.MarketVenueModel
+/**
+ * Model DiscoveredMarket
+ * 
+ */
+export type DiscoveredMarket = Prisma.DiscoveredMarketModel
+/**
+ * Model DiscoveredSwap
+ * 
+ */
+export type DiscoveredSwap = Prisma.DiscoveredSwapModel
+/**
+ * Model LiquiditySnapshot
+ * 
+ */
+export type LiquiditySnapshot = Prisma.LiquiditySnapshotModel
+/**
+ * Model DiscoveredCandle
+ * 
+ */
+export type DiscoveredCandle = Prisma.DiscoveredCandleModel
+/**
+ * Model DiscoveryIndexerState
+ * 
+ */
+export type DiscoveryIndexerState = Prisma.DiscoveryIndexerStateModel

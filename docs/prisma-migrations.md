@@ -9,6 +9,8 @@ This repository historically synced schema with `prisma db push`. The first comm
 | `20260913183000_v4_swap_trades` | Additive `TradeVenue.V4` plus optional `Trade.poolId` / `Trade.poolFeePips`. Does not rewrite CURVE/AMM rows. |
 | `20260914220000_multi_pair_public_ready` | Additive pair identity / token-1-to-N columns. Does not drop tables. |
 | `20260915120000_indexer_factory_isolation` | Additive `IndexerState.factory` so a 46630 redeploy cannot mix legacy PFTL rows. |
+| `20260918140000_robinhood_market_discovery` | Additive discovery tables (`DiscoveredAsset`, `MarketVenue`, `DiscoveredMarket`, `DiscoveredSwap`, `LiquiditySnapshot`, `DiscoveredCandle`, `DiscoveryIndexerState`). Does not alter Token/Pair/Trade. |
+| `20260918153000_discovery_created_block_index` | Additive `DiscoveredMarket(chainId, createdBlock)` index for new-market ordering. |
 
 Neither migration drops tables, drops columns, or rewrites `Pair`, `Trade`, `Holder`, or PFTL rows.
 

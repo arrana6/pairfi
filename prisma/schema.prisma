@@ -568,3 +568,187 @@ model MultisigProposal {
 
   @@index([status, createdAt(sort: Desc)])
 }
+
+// ---------------------------------------------------------------------------
+// Robinhood market discovery (additive). Independent of PairFi Token / Pair.
+// Token/asset rows here are not PairFi launches. Markets are venue+pool identity.
+// ---------------------------------------------------------------------------
+
+model DiscoveredAsset {
+  id                String   @id
+  chainId           Int
+  address           String
+  normalizedAddress String
+  name              String?
+  symbol            String?
+  decimals          Int?
+  totalSupply       Decimal? @db.Decimal(78, 0)
+  firstSeenBlock    BigInt
+  firstSeenAt       DateTime
+  source            String
+  metadataStatus    String
+  metadataError     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  marketsAsBase  DiscoveredMarket[] @relation("DiscoveryMarketBase")
+  marketsAsQuote DiscoveredMarket[] @relation("DiscoveryMarketQuote")
+
+  @@unique([chainId, normalizedAddress])
+  @@index([symbol])
+  @@index([name])
+  @@index([normalizedAddress])
+}
+
+model MarketVenue {
+  id        String   @id
+  venueId   String
+  name      String
+  protocol  String
+  chainId   Int
+  factory   String
+  version   String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  markets DiscoveredMarket[]
+
+  @@unique([chainId, venueId])
+}
+
+model DiscoveredMarket {
+  id              String    @id
+  chainId         Int
+  marketKey       String    @unique
+  venueRowId      String
+  venueId         String
+  poolId          String
+  poolAddress     String?
+  baseAssetId     String
+  quoteAssetId    String
+  currency0       String
+  currency1       String
+  feeTier         Int?
+  hooks           String?
+  tickSpacing     Int?
+  createdBlock    BigInt
+  createdAt       DateTime
+  discoveredAt    DateTime
+  status          String
+  classification  String
+  sqrtPriceX96    String?
+  tick            Int?
+  liquidity       String?
+  priceQuote      Decimal?  @db.Decimal(60, 30)
+  priceUsd        Decimal?  @db.Decimal(60, 30)
+  liquidityUsd    Decimal?  @db.Decimal(38, 6)
+  tradeCount      Int       @default(0)
+  buyCount        Int       @default(0)
+  sellCount       Int       @default(0)
+  lastSwapAt      DateTime?
+  lastSwapBlock   BigInt?
+  createdTxHash   String?
+  createdLogIndex Int?
+  updatedAt       DateTime  @updatedAt
+
+  venue      MarketVenue         @relation(fields: [venueRowId], references: [id])
+  baseAsset  DiscoveredAsset     @relation("DiscoveryMarketBase", fields: [baseAssetId], references: [id])
+  quoteAsset DiscoveredAsset     @relation("DiscoveryMarketQuote", fields: [quoteAssetId], references: [id])
+  swaps      DiscoveredSwap[]
+  snapshots  LiquiditySnapshot[]
+  candles    DiscoveredCandle[]
+
+  @@unique([chainId, venueId, poolId])
+  @@index([chainId, createdAt(sort: Desc)])
+  @@index([chainId, createdBlock(sort: Desc)])
+  @@index([chainId, venueId])
+  @@index([baseAssetId])
+  @@index([quoteAssetId])
+  @@index([poolId])
+  @@index([poolAddress])
+  @@index([classification])
+}
+
+model DiscoveredSwap {
+  id           String   @id
+  marketId     String
+  txHash       String
+  logIndex     Int
+  blockNumber  BigInt
+  timestamp    DateTime
+  trader       String?
+  sender       String?
+  amount0      Decimal  @db.Decimal(78, 0)
+  amount1      Decimal  @db.Decimal(78, 0)
+  baseAmount   Decimal  @db.Decimal(78, 0)
+  quoteAmount  Decimal  @db.Decimal(78, 0)
+  priceQuote   Decimal  @db.Decimal(60, 30)
+  priceUsd     Decimal? @db.Decimal(60, 30)
+  side         String
+  sqrtPriceX96 String?
+  liquidity    String?
+
+  market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
+
+  @@unique([txHash, logIndex])
+  @@index([marketId, timestamp])
+  @@index([timestamp(sort: Desc)])
+}
+
+model LiquiditySnapshot {
+  id           String   @id @default(uuid())
+  marketId     String
+  blockNumber  BigInt
+  timestamp    DateTime
+  liquidity    String?
+  reserveBase  Decimal? @db.Decimal(78, 0)
+  reserveQuote Decimal? @db.Decimal(78, 0)
+  token0Amount Decimal? @db.Decimal(78, 0)
+  token1Amount Decimal? @db.Decimal(78, 0)
+  liquidityUsd Decimal? @db.Decimal(38, 6)
+  sqrtPriceX96 String?
+  source       String
+
+  market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
+
+  @@unique([marketId, blockNumber, source])
+  @@index([marketId, timestamp(sort: Desc)])
+}
+
+model DiscoveredCandle {
+  marketId    String
+  interval    String
+  openTime    DateTime
+  open        Decimal  @db.Decimal(60, 30)
+  high        Decimal  @db.Decimal(60, 30)
+  low         Decimal  @db.Decimal(60, 30)
+  close       Decimal  @db.Decimal(60, 30)
+  openUsd     Decimal? @db.Decimal(60, 30)
+  highUsd     Decimal? @db.Decimal(60, 30)
+  lowUsd      Decimal? @db.Decimal(60, 30)
+  closeUsd    Decimal? @db.Decimal(60, 30)
+  volumeBase  Decimal  @default(0) @db.Decimal(78, 18)
+  volumeQuote Decimal  @default(0) @db.Decimal(78, 18)
+  volumeUsd   Decimal? @db.Decimal(38, 6)
+  txCount     Int      @default(0)
+  buyCount    Int      @default(0)
+  sellCount   Int      @default(0)
+
+  market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
+
+  @@id([marketId, interval, openTime])
+  @@index([marketId, interval, openTime(sort: Desc)])
+}
+
+model DiscoveryIndexerState {
+  id         String   @id
+  chainId    Int
+  venueId    String
+  lastBlock  BigInt
+  safeBlock  BigInt
+  startBlock BigInt
+  updatedAt  DateTime @updatedAt
+
+  @@unique([chainId, venueId])
+}
