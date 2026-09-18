@@ -501,6 +501,8 @@ function testSourceIntegrationAndFallback() {
   assert.match(hooks, /\/api\/discovery\/graph\//);
   assert.match(graphApi, /getPairGraph/);
   assert.match(explorer, /usePairGraph/);
+  assert.match(explorer, /Open market/);
+  assert.match(explorer, /Open passport/);
   assert.match(explorer, /data-pair-graph-mobile-scroll/);
   assert.match(explorer, /min-w-\[640px\]/);
   assert.match(list, /data-pair-graph-list/);

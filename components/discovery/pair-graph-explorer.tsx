@@ -168,6 +168,9 @@ export function PairGraphExplorer({
                   <Link href={selected.href}>Open market</Link>
                 </Button>
                 <Button asChild size="sm" variant="outline" className="w-full">
+                  <Link href={`${selected.href}/passport`}>Open passport</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="w-full">
                   <Link href={pairGraphHref(selected.counterparty.address, routeBase)}>Focus {selected.counterparty.symbol}</Link>
                 </Button>
               </div>

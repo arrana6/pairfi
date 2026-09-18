@@ -446,7 +446,10 @@ function testMobileLayoutHierarchy() {
   assert.match(page, /PairPassport/);
   assert.match(page, /DiscoveryMarketChart/);
   assert.match(page, /No trade history yet/);
+  assert.match(page, /Pair Graph/);
   assert.match(passportPage, /PairPassport/);
+  assert.match(passportPage, /View Pair Graph/);
+  assert.match(ui, /View Pair Graph/);
   assert.match(page, /Buy\/Sell routing is not available/);
 }
 

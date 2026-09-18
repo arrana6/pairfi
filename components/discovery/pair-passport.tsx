@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { MarketPassport } from "@/lib/discovery/passport";
 import { UNAVAILABLE } from "@/lib/discovery/passport";
+import { pairGraphHref } from "@/lib/discovery/graph-model";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Pill } from "@/components/status-badge";
 import { ClientTime } from "@/components/client-time";
@@ -92,6 +93,12 @@ export function PairPassport({
           ))}
         </div>
         <p className="text-[11px] text-muted-foreground">{passport.sourceVerificationDisclaimer}</p>
+        <Link
+          href={pairGraphHref(passport.token.address, "discovery")}
+          className="inline-flex text-xs text-primary hover:underline"
+        >
+          View Pair Graph
+        </Link>
       </section>
 
       <section

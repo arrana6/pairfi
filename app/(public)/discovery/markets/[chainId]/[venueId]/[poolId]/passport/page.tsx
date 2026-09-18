@@ -26,12 +26,20 @@ export default function DiscoveryMarketPassportPage({
 
   return (
     <div className="space-y-5">
-      <Link
-        href={`/discovery/markets/${chainId}/${venueId}/${encodeURIComponent(poolId)}`}
-        className="text-xs text-primary hover:underline"
-      >
-        ← Market
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href={`/discovery/markets/${chainId}/${venueId}/${encodeURIComponent(poolId)}`}
+          className="text-xs text-primary hover:underline"
+        >
+          ← Market
+        </Link>
+        <Link
+          href={`/discovery/assets/${data.token.address}/graph`}
+          className="text-xs text-primary hover:underline"
+        >
+          View Pair Graph
+        </Link>
+      </div>
       <PairPassport passport={data} />
       <DiscoveryMarketChart
         chainId={chainId}
