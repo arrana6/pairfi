@@ -11,8 +11,10 @@ import {
   type MetadataResolver,
 } from "@/lib/discovery/engine";
 import {
+  decodeV2PairCreated,
   decodeV4Initialize,
   decodeV4Swap,
+  V2_PAIR_CREATED_EVENT,
   V4_INITIALIZE_EVENT,
   V4_SWAP_EVENT,
 } from "@/lib/discovery/events";
@@ -373,6 +375,22 @@ function testEventRoundtrip() {
   const swap = decodeV4Swap({ data: swapData, topics: swapTopics as [Hex, ...Hex[]] });
   assert.ok(swap);
   assert.equal(swap.liquidity, 99n);
+
+  const pair = getAddress("0x3333333333333333333333333333333333333333");
+  const pairTopics = encodeEventTopics({
+    abi: [V2_PAIR_CREATED_EVENT],
+    eventName: "PairCreated",
+    args: { token0: TOKEN_A, token1: WETH_ADDRESS },
+  });
+  const pairData = encodeAbiParameters(
+    [{ type: "address" }, { type: "uint256" }],
+    [pair, 1n],
+  );
+  const created = decodeV2PairCreated({ data: pairData, topics: pairTopics as [Hex, ...Hex[]] });
+  assert.ok(created);
+  assert.equal(created.token0.toLowerCase(), TOKEN_A.toLowerCase());
+  assert.equal(created.pair.toLowerCase(), pair.toLowerCase());
+  assert.equal(decodeV2PairCreated({ data: pairData, topics: [pairTopics[0] as Hex] }), null);
 }
 
 async function testRpcRetry() {
@@ -471,6 +489,22 @@ async function testUnknownPoolSwapSkipped() {
   assert.equal(eng.stats.swapsUnknownPool, 1);
 }
 
+async function testIncompleteV2PairCreatedDoesNotCrash() {
+  const eng = engine();
+  await assert.rejects(
+    () =>
+      eng.ensureAsset({
+        chainId: CHAIN,
+        address: undefined as unknown as string,
+        block: 1n,
+        timestamp: new Date(),
+        source: "test",
+      }),
+    /invalid discovery asset address/,
+  );
+  assert.equal(eng.store.listMarkets().length, 0);
+}
+
 async function main() {
   testMetadataSanitization();
   testQuoteIdentity();
@@ -487,6 +521,7 @@ async function main() {
   await testSearchAndGraphPassport();
   await testRpcRetry();
   await testUnknownPoolSwapSkipped();
+  await testIncompleteV2PairCreatedDoesNotCrash();
   await testRecentMarketCreatedBlockOrder();
   console.log("validate-market-discovery: ok");
 }

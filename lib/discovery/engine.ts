@@ -204,8 +204,11 @@ export class DiscoveryEngine {
     timestamp: Date;
     source: string;
   }): Promise<DiscoveryAssetRecord> {
+    if (!input.address) throw new Error("invalid discovery asset address");
     const native = isNativeAsset(input.address);
-    const normalized = native ? NATIVE_ETH_ADDRESS.toLowerCase() : (normalizeDiscoveryAddress(input.address) ?? input.address.toLowerCase());
+    const normalized = native
+      ? NATIVE_ETH_ADDRESS.toLowerCase()
+      : (normalizeDiscoveryAddress(input.address) ?? input.address.toLowerCase());
     const id = assetId(input.chainId, normalized);
     const existing = this.store.getAsset(id);
     let meta: ResolvedTokenMetadata;

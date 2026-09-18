@@ -1,6 +1,8 @@
 import {
   decodeEventLog,
+  isAddress,
   parseAbiItem,
+  type Address,
   type Hex,
 } from "viem";
 import type {
@@ -25,7 +27,7 @@ export const V4_MODIFY_LIQUIDITY_EVENT = parseAbiItem(
 );
 
 export const V2_PAIR_CREATED_EVENT = parseAbiItem(
-  "event PairCreated(address indexed token0, address indexed token1, address pair, uint256)",
+  "event PairCreated(address indexed token0, address indexed token1, address pair, uint256 allPairsLength)",
 );
 
 export const V2_SWAP_EVENT = parseAbiItem(
@@ -180,13 +182,20 @@ export function decodeV4ModifyLiquidity(log: { data: Hex; topics: readonly Hex[]
 }
 
 export function decodeV2PairCreated(log: { data: Hex; topics: readonly Hex[] }): V2PairCreatedDecoded | null {
-  const args = decode<{
-    token0: V2PairCreatedDecoded["token0"];
-    token1: V2PairCreatedDecoded["token1"];
-    pair: V2PairCreatedDecoded["pair"];
-  }>([V2_PAIR_CREATED_EVENT], log, "PairCreated");
+  const args = decode<Record<string, unknown> | readonly unknown[]>([V2_PAIR_CREATED_EVENT], log, "PairCreated");
   if (!args) return null;
-  return { token0: args.token0, token1: args.token1, pair: args.pair };
+  const token0 = pickArg(args, "token0", 0);
+  const token1 = pickArg(args, "token1", 1);
+  const pair = pickArg(args, "pair", 2);
+  if (!isAddress(token0) || !isAddress(token1) || !isAddress(pair)) return null;
+  return { token0: token0 as Address, token1: token1 as Address, pair: pair as Address };
+}
+
+function pickArg(args: Record<string, unknown> | readonly unknown[], name: string, index: number): unknown {
+  if (Array.isArray(args)) return args[index];
+  const named = (args as Record<string, unknown>)[name];
+  if (named != null) return named;
+  return (args as Record<string, unknown>)[String(index)];
 }
 
 export function decodeV2Swap(log: { data: Hex; topics: readonly Hex[] }): V2SwapDecoded | null {

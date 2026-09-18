@@ -155,13 +155,19 @@ export async function ingestV2Range(
     const decoded = decodeV2PairCreated(log);
     if (!decoded) continue;
     const ts = await blockTime(client, timestamps, log.blockNumber);
-    await engine.ingestV2PairCreated(chainId, decoded, {
-      timestamp: ts,
-      txHash: log.transactionHash,
-      logIndex: log.logIndex,
-      blockNumber: log.blockNumber,
-    });
-    pairs.add(decoded.pair);
+    try {
+      await engine.ingestV2PairCreated(chainId, decoded, {
+        timestamp: ts,
+        txHash: log.transactionHash,
+        logIndex: log.logIndex,
+        blockNumber: log.blockNumber,
+      });
+      pairs.add(decoded.pair);
+    } catch (err) {
+      console.error(
+        `[discovery] skip v2 PairCreated ${log.transactionHash}:${log.logIndex}: ${(err as Error).message.split("\n")[0]}`,
+      );
+    }
   }
   for (const market of engine.store.listMarkets()) {
     if (market.venueId === "uniswap-v2" && market.poolAddress) {
