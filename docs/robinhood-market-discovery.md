@@ -97,6 +97,7 @@ ROBINHOOD_MAINNET_RPC_URL=https://…   # required for production-quality ingest
 ROBINHOOD_MAINNET_WS_URL=wss://…      # optional; HTTP polling always works
 DISCOVERY_LOOKBACK_BLOCKS=5000        # default bounded window
 DISCOVERY_START_BLOCK=                # optional absolute start
+DISCOVERY_END_BLOCK=                  # optional inclusive cap so a bounded run does not chase head
 DISCOVERY_BATCH_SIZE=200
 DISCOVERY_CONFIRMATIONS=8
 DISCOVERY_POLL_MS=4000

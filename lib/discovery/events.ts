@@ -2,6 +2,7 @@ import {
   decodeEventLog,
   isAddress,
   parseAbiItem,
+  toEventSelector,
   type Address,
   type Hex,
 } from "viem";
@@ -29,6 +30,16 @@ export const V4_MODIFY_LIQUIDITY_EVENT = parseAbiItem(
 export const V2_PAIR_CREATED_EVENT = parseAbiItem(
   "event PairCreated(address indexed token0, address indexed token1, address pair, uint256 allPairsLength)",
 );
+
+/**
+ * Uniswap V2 Factory.sol uses an unnamed last argument (`uint`).
+ * viem then returns `args` as a tuple, so `args.token0` is undefined even on valid logs.
+ */
+export const V2_PAIR_CREATED_EVENT_UNNAMED = parseAbiItem(
+  "event PairCreated(address indexed token0, address indexed token1, address pair, uint256)",
+);
+
+export const V2_PAIR_CREATED_TOPIC = toEventSelector(V2_PAIR_CREATED_EVENT);
 
 export const V2_SWAP_EVENT = parseAbiItem(
   "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
@@ -181,21 +192,81 @@ export function decodeV4ModifyLiquidity(log: { data: Hex; topics: readonly Hex[]
   };
 }
 
-export function decodeV2PairCreated(log: { data: Hex; topics: readonly Hex[] }): V2PairCreatedDecoded | null {
-  const args = decode<Record<string, unknown> | readonly unknown[]>([V2_PAIR_CREATED_EVENT], log, "PairCreated");
-  if (!args) return null;
-  const token0 = pickArg(args, "token0", 0);
-  const token1 = pickArg(args, "token1", 1);
-  const pair = pickArg(args, "pair", 2);
-  if (!isAddress(token0) || !isAddress(token1) || !isAddress(pair)) return null;
-  return { token0: token0 as Address, token1: token1 as Address, pair: pair as Address };
+export function decodeV2PairCreated(log: {
+  data?: Hex;
+  topics?: readonly Hex[];
+  args?: unknown;
+}): V2PairCreatedDecoded | null {
+  return (
+    decodeV2PairCreatedFromTopics(log) ??
+    decodeV2PairCreatedFromArgs(log.args) ??
+    decodeV2FromAbi(V2_PAIR_CREATED_EVENT, log) ??
+    decodeV2FromAbi(V2_PAIR_CREATED_EVENT_UNNAMED, log)
+  );
 }
 
-function pickArg(args: Record<string, unknown> | readonly unknown[], name: string, index: number): unknown {
-  if (Array.isArray(args)) return args[index];
-  const named = (args as Record<string, unknown>)[name];
-  if (named != null) return named;
-  return (args as Record<string, unknown>)[String(index)];
+export function v2PairCreatedSkipReason(log: { data?: Hex; topics?: readonly Hex[] }): string {
+  if (decodeV2PairCreated(log)) return "";
+  const topics = log.topics ?? [];
+  if (!topics[0]) return "missing_topic0";
+  if (topics[0].toLowerCase() !== V2_PAIR_CREATED_TOPIC.toLowerCase()) return "unexpected_topic0";
+  if (!addressFromTopic(topics[1])) return "missing_token0";
+  if (!addressFromTopic(topics[2])) return "missing_token1";
+  if (!pairFromData(log.data)) return "missing_pair";
+  return "undecodable_pair_created";
+}
+
+function decodeV2PairCreatedFromTopics(log: { data?: Hex; topics?: readonly Hex[] }): V2PairCreatedDecoded | null {
+  const topics = log.topics ?? [];
+  if (!topics[0] || topics[0].toLowerCase() !== V2_PAIR_CREATED_TOPIC.toLowerCase()) return null;
+  const token0 = addressFromTopic(topics[1]);
+  const token1 = addressFromTopic(topics[2]);
+  const pair = pairFromData(log.data);
+  if (!token0 || !token1 || !pair) return null;
+  return { token0, token1, pair };
+}
+
+function decodeV2FromAbi(
+  abiItem: typeof V2_PAIR_CREATED_EVENT | typeof V2_PAIR_CREATED_EVENT_UNNAMED,
+  log: { data?: Hex; topics?: readonly Hex[] },
+): V2PairCreatedDecoded | null {
+  if (!log.data || !log.topics?.length) return null;
+  const args = decode<Record<string, unknown> | readonly unknown[]>([abiItem], { data: log.data, topics: log.topics }, "PairCreated");
+  return decodeV2PairCreatedFromArgs(args);
+}
+
+function decodeV2PairCreatedFromArgs(args: unknown): V2PairCreatedDecoded | null {
+  if (args == null) return null;
+  if (Array.isArray(args)) {
+    return asV2PairCreated(args[0], args[1], args[2]);
+  }
+  if (typeof args !== "object") return null;
+  const rec = args as Record<string, unknown>;
+  return asV2PairCreated(
+    rec.token0 ?? rec[0],
+    rec.token1 ?? rec[1],
+    rec.pair ?? rec[2],
+  );
+}
+
+function asV2PairCreated(token0: unknown, token1: unknown, pair: unknown): V2PairCreatedDecoded | null {
+  if (typeof token0 !== "string" || typeof token1 !== "string" || typeof pair !== "string") return null;
+  if (!isAddress(token0) || !isAddress(token1) || !isAddress(pair)) return null;
+  return { token0, token1, pair };
+}
+
+function addressFromTopic(topic: Hex | undefined): Address | null {
+  if (!topic || !/^0x[0-9a-fA-F]{64}$/.test(topic)) return null;
+  const candidate = `0x${topic.slice(26)}`;
+  return isAddress(candidate) ? candidate : null;
+}
+
+function pairFromData(data: Hex | undefined): Address | null {
+  if (!data || data === "0x") return null;
+  const hex = data.startsWith("0x") ? data.slice(2) : data;
+  if (hex.length < 64) return null;
+  const candidate = `0x${hex.slice(24, 64)}`;
+  return isAddress(candidate) ? candidate : null;
 }
 
 export function decodeV2Swap(log: { data: Hex; topics: readonly Hex[] }): V2SwapDecoded | null {

@@ -65,6 +65,16 @@ export function discoveryStartBlock(): bigint | null {
   }
 }
 
+export function discoveryEndBlock(): bigint | null {
+  const raw = process.env.DISCOVERY_END_BLOCK?.trim();
+  if (!raw) return null;
+  try {
+    return BigInt(raw);
+  } catch {
+    return null;
+  }
+}
+
 export function discoveryBatchSize(): bigint {
   const raw = Number(process.env.DISCOVERY_BATCH_SIZE ?? DISCOVERY_DEFAULT_BATCH_SIZE);
   if (!Number.isFinite(raw) || raw <= 0) return BigInt(DISCOVERY_DEFAULT_BATCH_SIZE);

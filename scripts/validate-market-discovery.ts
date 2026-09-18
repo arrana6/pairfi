@@ -2,7 +2,7 @@
  * Deterministic Robinhood market discovery tests. No hosted DB, no mainnet writes.
  */
 import assert from "node:assert/strict";
-import { encodeAbiParameters, encodeEventTopics, getAddress, type Hex } from "viem";
+import { encodeAbiParameters, encodeEventTopics, getAddress, parseAbiItem, toEventSelector, type Hex } from "viem";
 import { derivePoolId } from "@/lib/trading/v4/pool-key";
 import { CLASSIFICATION, SWAP_SIDE, USDG_ADDRESS, WETH_ADDRESS } from "@/lib/discovery/constants";
 import {
@@ -15,6 +15,8 @@ import {
   decodeV4Initialize,
   decodeV4Swap,
   V2_PAIR_CREATED_EVENT,
+  V2_PAIR_CREATED_EVENT_UNNAMED,
+  V2_PAIR_CREATED_TOPIC,
   V4_INITIALIZE_EVENT,
   V4_SWAP_EVENT,
 } from "@/lib/discovery/events";
@@ -391,6 +393,31 @@ function testEventRoundtrip() {
   assert.equal(created.token0.toLowerCase(), TOKEN_A.toLowerCase());
   assert.equal(created.pair.toLowerCase(), pair.toLowerCase());
   assert.equal(decodeV2PairCreated({ data: pairData, topics: [pairTopics[0] as Hex] }), null);
+
+  assert.equal(toEventSelector(V2_PAIR_CREATED_EVENT).toLowerCase(), V2_PAIR_CREATED_TOPIC.toLowerCase());
+  assert.equal(toEventSelector(V2_PAIR_CREATED_EVENT_UNNAMED).toLowerCase(), V2_PAIR_CREATED_TOPIC.toLowerCase());
+
+  const unnamedAbi = parseAbiItem(
+    "event PairCreated(address indexed token0, address indexed token1, address pair, uint256)",
+  );
+  const unnamedTopics = encodeEventTopics({
+    abi: [unnamedAbi],
+    eventName: "PairCreated",
+    args: { token0: TOKEN_A, token1: WETH_ADDRESS },
+  });
+  const fromUnnamedShape = decodeV2PairCreated({ data: pairData, topics: unnamedTopics as [Hex, ...Hex[]] });
+  assert.ok(fromUnnamedShape);
+  assert.equal(fromUnnamedShape.token0.toLowerCase(), TOKEN_A.toLowerCase());
+  assert.equal(fromUnnamedShape.token1.toLowerCase(), WETH_ADDRESS.toLowerCase());
+  assert.equal(fromUnnamedShape.pair.toLowerCase(), pair.toLowerCase());
+
+  const fromTupleArgs = decodeV2PairCreated({
+    data: "0x",
+    topics: [],
+    args: [TOKEN_A, WETH_ADDRESS, pair, 7n],
+  });
+  assert.ok(fromTupleArgs);
+  assert.equal(fromTupleArgs.pair.toLowerCase(), pair.toLowerCase());
 }
 
 async function testRpcRetry() {
@@ -411,6 +438,7 @@ async function testRpcRetry() {
   assert.equal(n, 3);
   assert.equal(isRateLimited({ status: 429 }), true);
   assert.equal(isRetryableRpcError({ message: "timeout" }), true);
+  assert.equal(isRetryableRpcError({ message: "HTTP request failed.", cause: { message: "fetch failed", cause: { code: "ENOTFOUND" } } }), true);
   await assert.rejects(() =>
     withRpcRetry(
       async () => {
@@ -502,6 +530,26 @@ async function testIncompleteV2PairCreatedDoesNotCrash() {
       }),
     /invalid discovery asset address/,
   );
+  await assert.rejects(
+    () =>
+      eng.ensureAsset({
+        chainId: CHAIN,
+        address: "not-an-address",
+        block: 1n,
+        timestamp: new Date(),
+        source: "test",
+      }),
+    /malformed discovery asset address/,
+  );
+  const zero = await eng.ensureAsset({
+    chainId: CHAIN,
+    address: "0x0000000000000000000000000000000000000000",
+    block: 1n,
+    timestamp: new Date(),
+    source: "test",
+  });
+  assert.equal(zero.symbol, "ETH");
+  assert.equal(eng.stats.skippedMalformedLogs, 2);
   assert.equal(eng.store.listMarkets().length, 0);
 }
 

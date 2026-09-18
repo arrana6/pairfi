@@ -9,6 +9,7 @@ import {
   decodeV4Initialize,
   decodeV4ModifyLiquidity,
   decodeV4Swap,
+  v2PairCreatedSkipReason,
   V2_PAIR_CREATED_EVENT,
   V2_SWAP_EVENT,
   V2_SYNC_EVENT,
@@ -153,7 +154,21 @@ export async function ingestV2Range(
   for (const log of created) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
     const decoded = decodeV2PairCreated(log);
-    if (!decoded) continue;
+    if (!decoded) {
+      engine.stats.skippedMalformedLogs += 1;
+      console.warn(
+        JSON.stringify({
+          source: "discovery",
+          event: "skip_malformed_log",
+          kind: "v2_pair_created",
+          reason: v2PairCreatedSkipReason(log),
+          tx: log.transactionHash,
+          logIndex: log.logIndex,
+          block: log.blockNumber?.toString(),
+        }),
+      );
+      continue;
+    }
     const ts = await blockTime(client, timestamps, log.blockNumber);
     try {
       await engine.ingestV2PairCreated(chainId, decoded, {
@@ -164,8 +179,17 @@ export async function ingestV2Range(
       });
       pairs.add(decoded.pair);
     } catch (err) {
-      console.error(
-        `[discovery] skip v2 PairCreated ${log.transactionHash}:${log.logIndex}: ${(err as Error).message.split("\n")[0]}`,
+      engine.stats.skippedMalformedLogs += 1;
+      console.warn(
+        JSON.stringify({
+          source: "discovery",
+          event: "skip_malformed_log",
+          kind: "v2_pair_created_ingest",
+          reason: (err as Error).message.split("\n")[0],
+          tx: log.transactionHash,
+          logIndex: log.logIndex,
+          block: log.blockNumber?.toString(),
+        }),
       );
     }
   }

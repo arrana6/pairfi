@@ -74,6 +74,7 @@ export type EngineStats = {
   swapsUnknownPool: number;
   snapshots: number;
   metadataFailures: number;
+  skippedMalformedLogs: number;
 };
 
 const NATIVE_META: ResolvedTokenMetadata = {
@@ -189,6 +190,7 @@ export class DiscoveryEngine {
     swapsUnknownPool: 0,
     snapshots: 0,
     metadataFailures: 0,
+    skippedMalformedLogs: 0,
   };
 
   constructor(
@@ -204,11 +206,16 @@ export class DiscoveryEngine {
     timestamp: Date;
     source: string;
   }): Promise<DiscoveryAssetRecord> {
-    if (!input.address) throw new Error("invalid discovery asset address");
+    if (input.address == null || input.address === "") {
+      this.stats.skippedMalformedLogs += 1;
+      throw new Error("invalid discovery asset address");
+    }
     const native = isNativeAsset(input.address);
-    const normalized = native
-      ? NATIVE_ETH_ADDRESS.toLowerCase()
-      : (normalizeDiscoveryAddress(input.address) ?? input.address.toLowerCase());
+    const normalized = native ? NATIVE_ETH_ADDRESS.toLowerCase() : normalizeDiscoveryAddress(input.address);
+    if (!normalized) {
+      this.stats.skippedMalformedLogs += 1;
+      throw new Error("malformed discovery asset address");
+    }
     const id = assetId(input.chainId, normalized);
     const existing = this.store.getAsset(id);
     let meta: ResolvedTokenMetadata;

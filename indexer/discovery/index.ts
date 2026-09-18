@@ -16,7 +16,8 @@ import {
   seedVenues,
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
-import { discoveryChainId, discoveryPollMs } from "@/lib/discovery/venues";
+import { rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
+import { discoveryChainId, discoveryEndBlock, discoveryPollMs } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 
 async function main() {
@@ -25,7 +26,7 @@ async function main() {
     throw new Error(`Discovery indexer only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
   const client = createDiscoveryClient();
-  const rpcChain = await client.getChainId();
+  const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
@@ -35,16 +36,20 @@ async function main() {
   const engine = createDiscoveryEngine(store, client);
   const batch = discoveryBatchSize();
   const poll = discoveryPollMs();
+  resetRpcRuntimeStats();
 
   console.log(`[discovery] read-only chain ${chainId} batch ${batch}`);
   const once = process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true";
 
   for (;;) {
     try {
-      const latest = await client.getBlockNumber();
+      const head = await withRpcRetry(() => client.getBlockNumber());
+      const cap = discoveryEndBlock();
+      const latest = cap != null && cap < head ? cap : head;
       let pending = false;
       for (const venueId of ["uniswap-v4", "uniswap-v2"] as const) {
         const cp = store.getCheckpoint(checkpointId(chainId, venueId)) ?? (await loadCheckpoint(chainId, venueId));
+        if (once && cp && cp.lastBlock >= latest) continue;
         const from = await resolveStartBlock(client, cp);
         if (from > latest) continue;
         pending = true;
@@ -58,11 +63,15 @@ async function main() {
         await persistEngine(engine);
         await persistCheckpoint(next);
         if (logs || once) {
-          console.log(`[discovery] ${venueId} ${from}-${to}: ${logs} logs markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted}`);
+          console.log(
+            `[discovery] ${venueId} ${from}-${to}: ${logs} logs markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+          );
         }
       }
       if (once && !pending) {
-        console.log(`[discovery] catch-up complete markets=${store.listMarkets().length} swaps=${engine.stats.swapsInserted}`);
+        console.log(
+          `[discovery] catch-up complete markets=${store.listMarkets().length} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+        );
         return;
       }
     } catch (err) {
