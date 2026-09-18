@@ -53,23 +53,31 @@ export type DiscoveryAssetView = {
   chainId: number;
 };
 
+export type PairGraphRelationship = {
+  quoteAsset: DiscoveryAssetView;
+  marketKey: string;
+  chainId: number;
+  poolId: string;
+  poolAddress: string | null;
+  pair: string;
+  venueId: string;
+  venueName: string;
+  classification: string;
+  status: string;
+  feeTier: number | null;
+  priceQuote: string | null;
+  priceUsd: string | null;
+  liquidity: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  tradeCount: number;
+  createdAt: string;
+};
+
 export type PairGraphResponse = {
   asset: DiscoveryAssetView;
   marketCount: number;
-  relationships: Array<{
-    quoteAsset: DiscoveryAssetView;
-    marketKey: string;
-    venueId: string;
-    venueName: string;
-    classification: string;
-    priceQuote: string | null;
-    priceUsd: string | null;
-    liquidity: string | null;
-    liquidityUsd: string | null;
-    volume24hUsd: string | null;
-    tradeCount: number;
-    createdAt: string;
-  }>;
+  relationships: PairGraphRelationship[];
 };
 
 export type PairPassportResponse = {
@@ -235,6 +243,7 @@ export function pairGraph(input: {
   markets: DiscoveryMarketRecord[];
   assets: Map<string, DiscoveryAssetRecord>;
   venues: Map<string, DiscoveryVenueRecord>;
+  volumes?: Map<string, { usd: string | null; quote?: string | null; trades?: number }>;
   now?: Date;
 }): PairGraphResponse {
   const related = input.markets.filter(
@@ -244,33 +253,34 @@ export function pairGraph(input: {
     asset: assetView(input.asset),
     marketCount: related.length,
     relationships: related.map((m) => {
-      const otherId = m.baseAssetId === input.asset.id ? m.quoteAssetId : m.baseAssetId;
-      const other = input.assets.get(otherId);
-      const venue = input.venues.get(m.venueRowId);
+      const extras = input.volumes
+        ? {
+            volume24hUsd: input.volumes.get(m.id)?.usd ?? null,
+            volume24hQuote: input.volumes.get(m.id)?.quote ?? null,
+            trades24h: input.volumes.get(m.id)?.trades ?? 0,
+          }
+        : {};
+      const view = marketView(m, input.assets, input.venues, extras);
+      const other = m.baseAssetId === input.asset.id ? view.quote : view.base;
       return {
-        quoteAsset: other
-          ? assetView(other)
-          : {
-              address: otherId,
-              normalizedAddress: otherId,
-              name: null,
-              symbol: null,
-              decimals: null,
-              totalSupply: null,
-              metadataStatus: "FAILED",
-              chainId: m.chainId,
-            },
-        marketKey: m.marketKey,
-        venueId: m.venueId,
-        venueName: venue?.name ?? m.venueId,
-        classification: m.classification,
-        priceQuote: m.priceQuote,
-        priceUsd: m.priceUsd,
-        liquidity: m.liquidity,
-        liquidityUsd: m.liquidityUsd,
-        volume24hUsd: null,
-        tradeCount: m.tradeCount,
-        createdAt: m.createdAt.toISOString(),
+        quoteAsset: other,
+        marketKey: view.marketKey,
+        chainId: view.chainId,
+        poolId: view.poolId,
+        poolAddress: view.poolAddress,
+        pair: view.pair,
+        venueId: view.venueId,
+        venueName: view.venueName,
+        classification: view.classification,
+        status: view.status,
+        feeTier: view.feeTier,
+        priceQuote: view.priceQuote,
+        priceUsd: view.priceUsd,
+        liquidity: view.liquidity,
+        liquidityUsd: view.liquidityUsd,
+        volume24hUsd: view.volume24hUsd,
+        tradeCount: view.tradeCount,
+        createdAt: view.createdAt,
       };
     }),
   };

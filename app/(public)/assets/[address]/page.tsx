@@ -11,6 +11,7 @@ import { MarketTable } from "@/components/market-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
+import { pairGraphHref } from "@/lib/discovery/graph-model";
 
 export default function AssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
@@ -94,6 +95,9 @@ export default function AssetPage({ params }: { params: Promise<{ address: strin
               ? `${a.symbol} Stock Token is issued by a third party and provides economic exposure to the underlying security. PairFi composes with the canonical token contract and never issues or mints it. Corporate actions such as splits are reflected through the issuer's on-chain multiplier. Availability and trading may be restricted by jurisdiction.`
               : "Quote assets are curated by the protocol Asset Registry. Reference prices come from the configured oracle and are used for valuation and analytics, not execution."}
           </div>
+          <Button asChild variant="outline" className="w-full">
+            <Link href={pairGraphHref(a.address, "assets")}>Pair Graph</Link>
+          </Button>
           <Button asChild className="w-full">
             <Link href={`/launch`}>Launch a token against {a.symbol}</Link>
           </Button>

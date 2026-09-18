@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { api, type DiscoveryMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
+import { DiscoveryAssetNav } from "@/components/discovery/discovery-asset-nav";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatUsd } from "@/lib/format";
@@ -36,6 +37,7 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
           Contract <ExplorerLink value={data.asset.address} kind="token" /> · metadata {data.asset.metadataStatus} · {data.marketCount} markets
         </p>
       </div>
+      <DiscoveryAssetNav address={address} active="markets" />
       {data.marketCount === 0 ? (
         <p className="rounded-md border p-4 text-sm text-muted-foreground">TOKEN DISCOVERED · NO ACTIVE MARKET. Price and chart are omitted.</p>
       ) : (

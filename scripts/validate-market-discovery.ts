@@ -336,7 +336,7 @@ async function testSearchAndGraphPassport() {
   const graph = pairGraph({ asset, markets, assets: assetMap, venues: venueMap });
   assert.equal(graph.asset.symbol, "ABC");
   assert.ok(graph.marketCount >= 3);
-  assert.ok(graph.relationships.every((r) => r.classification && r.marketKey && r.venueId));
+  assert.ok(graph.relationships.every((r) => r.classification && r.marketKey && r.venueId && r.poolId && r.pair));
   const native = graph.relationships.find((r) => r.classification === CLASSIFICATION.PAIRFI_NATIVE);
   const uni = graph.relationships.find((r) => r.classification === CLASSIFICATION.UNISWAP_V4);
   assert.ok(native);
