@@ -517,7 +517,7 @@ function testSourceIntegrationAndFallback() {
   assert.equal(pairsPage.includes("PairGraphExplorer"), false);
   assert.doesNotMatch(explorer, /risk score|trust score|safety score|AI rating/i);
   assert.doesNotMatch(list, /risk score|trust score|safety score|AI rating/i);
-  assert.match(explorer, /All venues/);
+  assert.match(explorer, /Robinhood Chain Mainnet · 4663/);
   assert.match(explorer, /UNISWAP V4/);
   assert.match(explorer, /PAIRFI/);
   assert.equal(engine.includes("pair graph"), false);

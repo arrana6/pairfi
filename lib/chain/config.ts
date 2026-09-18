@@ -34,9 +34,18 @@ export const activeChain: Chain = defineChain({
 export const isLocalChain = envChainId === LOCAL_CHAIN_ID;
 export const isTestnet = activeChain.testnet === true;
 
-export function explorerUrl(kind: "tx" | "address" | "token" | "bytes32", value: string): string | null {
+export const ROBINHOOD_MAINNET_EXPLORER = "https://robinhoodchain.blockscout.com";
+export const ROBINHOOD_TESTNET_EXPLORER = "https://explorer.testnet.chain.robinhood.com";
+
+export function explorerOriginForChain(chainId: number): string | null {
+  if (chainId === ROBINHOOD_CHAIN_ID) return ROBINHOOD_MAINNET_EXPLORER;
+  if (chainId === ROBINHOOD_TESTNET_CHAIN_ID) return ROBINHOOD_TESTNET_EXPLORER;
+  return activeChain.blockExplorers?.default.url ?? null;
+}
+
+export function explorerUrl(kind: "tx" | "address" | "token" | "bytes32", value: string, chainId?: number): string | null {
   if (kind === "bytes32") return null;
-  const base = activeChain.blockExplorers?.default.url;
+  const base = chainId != null ? explorerOriginForChain(chainId) : activeChain.blockExplorers?.default.url;
   if (!base) return null;
   const path = kind === "tx" ? "tx" : kind === "token" ? "token" : "address";
   return `${base.replace(/\/$/, "")}/${path}/${value}`;

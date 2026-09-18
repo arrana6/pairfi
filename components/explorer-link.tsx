@@ -13,6 +13,7 @@ export function ExplorerLink({
   label,
   className,
   full = false,
+  chainId,
 }: {
   value: string;
   /** bytes32 is copy-only. Never treat a V4 poolId as an explorer address. */
@@ -20,17 +21,19 @@ export function ExplorerLink({
   label?: string;
   className?: string;
   full?: boolean;
+  /** When set, use that chain's explorer instead of the active PairFi execution chain. */
+  chainId?: number;
 }) {
   const [copied, setCopied] = useState(false);
   const { data: config } = useConfig();
   const live = Boolean(config?.dataMode === "live" && config.liveExplorer);
-  const explorerBase = live ? config!.liveExplorer!.replace(/\/$/, "") : null;
+  const explorerBase = chainId != null ? null : live ? config!.liveExplorer!.replace(/\/$/, "") : null;
   const copyOnly = kind === "bytes32";
   const url = copyOnly
     ? null
     : explorerBase
       ? `${explorerBase}/${kind === "tx" ? "tx" : kind === "token" ? "token" : "address"}/${value}`
-      : explorerUrl(kind, value);
+      : explorerUrl(kind, value, chainId);
   const text = label ?? (full ? value : shortAddress(value, kind === "tx" ? 6 : 4));
 
   const copy = async () => {

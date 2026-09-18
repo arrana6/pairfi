@@ -8,6 +8,7 @@ import { VenueBadge } from "@/components/discovery/venue-badge";
 import { DiscoveryAssetNav } from "@/components/discovery/discovery-asset-nav";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { formatUsd } from "@/lib/format";
 
 export default function DiscoveryAssetPage({ params }: { params: Promise<{ address: string }> }) {
@@ -34,7 +35,7 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
         <h1 className="text-2xl font-semibold tracking-tight">{data.asset.symbol ?? "Unknown"}</h1>
         <p className="text-sm text-muted-foreground">{data.asset.name ?? "Unnamed token"}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Contract <ExplorerLink value={data.asset.address} kind="token" /> · metadata {data.asset.metadataStatus} · {data.marketCount} markets
+          Contract <ExplorerLink value={data.asset.address} kind="token" chainId={ROBINHOOD_CHAIN_ID} /> · metadata {data.asset.metadataStatus} · {data.marketCount} markets
         </p>
       </div>
       <DiscoveryAssetNav address={address} active="markets" />

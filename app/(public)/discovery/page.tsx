@@ -56,7 +56,7 @@ function DiscoveryInner() {
           <p className="kicker">Internal preview</p>
           <h1 className="text-2xl font-semibold tracking-tight">Robinhood market discovery</h1>
           <p className="text-sm text-muted-foreground">
-            Read-only index of on-chain markets on Robinhood Chain 4663. External venues are labeled and are not PairFi launches. Trading is not enabled.
+            Read-only index of on-chain markets on Robinhood Chain Mainnet · 4663. External venues are labeled and are not PairFi launches. Trading is not enabled.
           </p>
         </div>
         <p className="text-xs text-muted-foreground">

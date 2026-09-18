@@ -26,7 +26,7 @@ import type {
 } from "./types";
 
 export const PASSPORT_NEW_MARKET_MS = 7 * 24 * 60 * 60 * 1000;
-export const ROBINHOOD_CHAIN_NAME = "Robinhood Chain";
+export const ROBINHOOD_CHAIN_NAME = "Robinhood Chain Mainnet";
 
 export const SOURCE_VERIFICATION = {
   VERIFIED: "Verified source",
@@ -230,6 +230,10 @@ export function chainDisplayName(chainId: number): string {
   if (chainId === 4663) return ROBINHOOD_CHAIN_NAME;
   if (chainId === 46630) return "Robinhood Chain Testnet";
   return `Chain ${chainId}`;
+}
+
+export function chainLabel(chainId: number): string {
+  return `${chainDisplayName(chainId)} · ${chainId}`;
 }
 
 export function canonicalRobinhoodAsset(

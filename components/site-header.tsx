@@ -44,11 +44,18 @@ export function SiteHeader() {
   const liveData = config?.dataMode === "live";
   const preview = previewKindFromConfig(config);
 
+  const onDiscovery = pathname.startsWith("/discovery");
+
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
+      {onDiscovery && (
+        <div className="border-b border-sky-500/20 bg-sky-500/10 px-4 py-1 text-center text-[11px] text-sky-200">
+          DISCOVERY · Robinhood Chain Mainnet · 4663 · Read-only. External markets cannot be traded on PairFi testnet.
+        </div>
+      )}
       {isTestnet && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
-          PAIRFI TESTNET BETA · {activeChain.name} · Test assets only
+          PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only
         </div>
       )}
       {liveData && (

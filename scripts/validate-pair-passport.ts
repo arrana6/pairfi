@@ -24,8 +24,10 @@ import {
   sourceVerificationWording,
   uniqueTraderCount,
   venueClassificationLabel,
+  chainLabel,
 } from "@/lib/discovery/passport";
 import { pairPassport } from "@/lib/discovery/view";
+import { explorerUrl, ROBINHOOD_MAINNET_EXPLORER, ROBINHOOD_TESTNET_EXPLORER } from "@/lib/chain/config";
 
 const ROOT = resolve(process.cwd());
 const CHAIN = 4663;
@@ -130,6 +132,13 @@ function testExplorerLinks() {
   assert.equal(poolCopyKind(pair.toLowerCase(), pair), "address");
   const v2 = robinhoodPoolExplorerUrl(pair.toLowerCase(), pair);
   assert.ok(v2?.startsWith("https://robinhoodchain.blockscout.com/address/"));
+  assert.equal(chainLabel(4663), "Robinhood Chain Mainnet · 4663");
+  assert.equal(chainLabel(46630), "Robinhood Chain Testnet · 46630");
+  const mainnetTx = explorerUrl("tx", "0xabc", 4663);
+  const testnetTx = explorerUrl("tx", "0xabc", 46630);
+  assert.equal(mainnetTx, `${ROBINHOOD_MAINNET_EXPLORER}/tx/0xabc`);
+  assert.equal(testnetTx, `${ROBINHOOD_TESTNET_EXPLORER}/tx/0xabc`);
+  assert.notEqual(mainnetTx, testnetTx);
 }
 
 function testMalformedMetadataEscaping() {
@@ -167,7 +176,8 @@ async function testUniswapV4Passport() {
   assert.equal(passport.identity.origin, "external-venue");
   assert.equal(passport.identity.pair.includes("ABC"), true);
   assert.equal(passport.identity.pair.includes("WETH"), true);
-  assert.equal(passport.chain.name, "Robinhood Chain");
+  assert.equal(passport.chain.name, "Robinhood Chain Mainnet");
+  assert.equal(passport.chain.id, 4663);
   assert.equal(passport.identity.tokenContract.toLowerCase(), TOKEN_A.toLowerCase());
   assert.equal(passport.identity.quoteContract.toLowerCase(), WETH_ADDRESS.toLowerCase());
   assert.equal(passport.identity.poolIdentityKind, "poolId");
@@ -451,6 +461,17 @@ function testMobileLayoutHierarchy() {
   assert.match(passportPage, /View Pair Graph/);
   assert.match(ui, /View Pair Graph/);
   assert.match(page, /Buy\/Sell routing is not available/);
+  assert.match(page, /chainId=\{Number\(chainId\)\}/);
+  assert.match(ui, /passport\.chain\.name} · \{passport\.chain\.id/);
+  assert.match(ui, /chainId=\{passport\.chain\.id\}/);
+  const header = readFileSync(resolve(ROOT, "components/site-header.tsx"), "utf8");
+  assert.match(header, /Robinhood Chain Mainnet · 4663/);
+  assert.match(header, /\{activeChain\.id\}/);
+  const explorer = readFileSync(resolve(ROOT, "components/explorer-link.tsx"), "utf8");
+  assert.match(explorer, /chainId\?: number/);
+  assert.match(explorer, /explorerUrl\(kind, value, chainId\)/);
+  const assetPage = readFileSync(resolve(ROOT, "app/(public)/discovery/assets/[address]/page.tsx"), "utf8");
+  assert.match(assetPage, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
 }
 
 function testDoesNotTouchGraphOrIndexer() {

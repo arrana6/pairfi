@@ -21,6 +21,7 @@ import {
   pairGraphHref,
   type VenueFilter,
 } from "@/lib/discovery/graph-model";
+import { chainLabel } from "@/lib/discovery/passport";
 import { formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -105,7 +106,7 @@ export function PairGraphExplorer({
           <h1 className="text-2xl font-semibold tracking-tight">{center.symbol} market relationships</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
             The center node is this asset. Each edge is one discovered market, with venue and pool identity kept separate.
-            External venues are labeled and are not PairFi launches.
+            External venues are labeled and are not PairFi launches. Discovery is Robinhood Chain Mainnet · 4663.
           </p>
         </div>
         {routeBase === "discovery" && <DiscoveryAssetNav address={address} active="graph" />}
@@ -157,6 +158,7 @@ export function PairGraphExplorer({
                 <p className="font-medium">{selected.pair}</p>
                 <VenueBadge classification={selected.classification} venueName={selected.venueName} venueId={selected.venueId} />
                 <dl className="space-y-1.5 text-xs">
+                  <Row k="Chain" v={chainLabel(selected.chainId)} />
                   <Row k="Fee tier" v={formatFeeTier(selected.feeTier) ?? "—"} />
                   <Row k="Liquidity" v={selected.liquidityUsd ? formatUsd(selected.liquidityUsd) : selected.liquidity ?? "—"} />
                   <Row k="24h volume" v={selected.volume24hUsd ? formatUsd(selected.volume24hUsd) : "—"} />

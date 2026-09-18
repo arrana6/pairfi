@@ -50,14 +50,14 @@ export default function DiscoveryMarketPage({
           <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
             <span>Pool {shortAddress(m.poolId, 8)}</span>
             <span>
-              Base <ExplorerLink value={m.base.address} kind="token" />
+              Base <ExplorerLink value={m.base.address} kind="token" chainId={Number(chainId)} />
               {" · "}
               <Link href={`/discovery/assets/${m.base.address}/graph`} className="hover:underline">
                 Pair Graph
               </Link>
             </span>
             <span>
-              Quote <ExplorerLink value={m.quote.address} kind="token" />
+              Quote <ExplorerLink value={m.quote.address} kind="token" chainId={Number(chainId)} />
               {" · "}
               <Link href={`/discovery/assets/${m.quote.address}/graph`} className="hover:underline">
                 Pair Graph
@@ -112,7 +112,7 @@ export default function DiscoveryMarketPage({
                   <td className="px-3">{s.side}</td>
                   <td className="tabular px-3 text-right">{s.priceQuote}</td>
                   <td className="px-3">
-                    <ExplorerLink value={s.txHash} kind="tx" />
+                    <ExplorerLink value={s.txHash} kind="tx" chainId={Number(chainId)} />
                   </td>
                 </tr>
               ))}

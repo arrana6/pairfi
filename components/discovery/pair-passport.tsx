@@ -82,7 +82,7 @@ export function PairPassport({
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          {id.venueName} · {passport.chain.name} ·{" "}
+          {id.venueName} · {passport.chain.name} · {passport.chain.id} ·{" "}
           {id.launchedByPairFi ? "PairFi-native market" : "External venue — not launched by PairFi"}
         </p>
         <div className="flex flex-wrap gap-1.5" data-passport-status>
@@ -127,7 +127,9 @@ export function PairPassport({
 
       <section data-passport-venue className="grid gap-3 rounded-md border bg-card p-3 md:grid-cols-3">
         <Fact label="Venue">{id.classificationLabel}</Fact>
-        <Fact label="Chain">{passport.chain.name}</Fact>
+        <Fact label="Chain">
+          {passport.chain.name} · {passport.chain.id}
+        </Fact>
         <Fact label="Market age">
           <ClientTime date={id.createdAt} />
         </Fact>
@@ -142,16 +144,17 @@ export function PairPassport({
 
       <section data-passport-contracts className="grid gap-3 rounded-md border bg-card p-3 md:grid-cols-2">
         <Fact label="Token contract">
-          <ExplorerLink value={id.tokenContract} kind="token" full />
+          <ExplorerLink value={id.tokenContract} kind="token" full chainId={passport.chain.id} />
         </Fact>
         <Fact label="Quote contract">
-          <ExplorerLink value={id.quoteContract} kind="token" full />
+          <ExplorerLink value={id.quoteContract} kind="token" full chainId={passport.chain.id} />
         </Fact>
         <Fact label={id.poolIdentityKind === "poolAddress" ? "Pool address" : "Pool ID"}>
           <ExplorerLink
             value={id.poolAddress && id.poolIdentityKind === "poolAddress" ? id.poolAddress : id.poolId}
             kind={passport.explorer.poolCopyKind === "address" ? "address" : "bytes32"}
             full
+            chainId={passport.chain.id}
           />
         </Fact>
         {id.feeTier != null && <Fact label="Fee tier">{id.feeTier}</Fact>}
@@ -232,15 +235,15 @@ export function PairPassport({
           <p className="text-[11px] uppercase tracking-wider text-muted-foreground">PairFi-native</p>
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
             <Fact label="Creator">
-              {pairFi.creator ? <ExplorerLink value={pairFi.creator} kind="address" /> : <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />}
+              {pairFi.creator ? <ExplorerLink value={pairFi.creator} kind="address" chainId={46630} /> : <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />}
             </Fact>
             <Fact label="Pair ID">
-              {pairFi.pairId ? <ExplorerLink value={pairFi.pairId} kind="bytes32" full /> : <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />}
+              {pairFi.pairId ? <ExplorerLink value={pairFi.pairId} kind="bytes32" full chainId={46630} /> : <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />}
             </Fact>
             <Fact label="Market role">{pairFi.role ?? <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />}</Fact>
             <Fact label="Bonding curve">
               {pairFi.bondingCurve ? (
-                <ExplorerLink value={pairFi.bondingCurve} kind="address" />
+                <ExplorerLink value={pairFi.bondingCurve} kind="address" chainId={46630} />
               ) : (
                 <Unavailable reason={UNAVAILABLE.NOT_INDEXED} />
               )}
