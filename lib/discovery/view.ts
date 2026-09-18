@@ -1,6 +1,7 @@
 import { DISCOVERY_DEFAULT_LIMIT, DISCOVERY_MAX_LIMIT } from "./constants";
 import { displayName, displaySymbol } from "./metadata";
 import { parseMarketKey } from "./identity";
+import { sourceVerificationWording } from "./passport";
 import type {
   DiscoveryAssetRecord,
   DiscoveryCandleRecord,
@@ -86,6 +87,7 @@ export type PairPassportResponse = {
     firstSeenAt: string;
     source: string;
     verificationState: string;
+    verificationLabel: string;
   };
   markets: Array<{
     marketKey: string;
@@ -96,6 +98,8 @@ export type PairPassportResponse = {
     poolAddress: string | null;
     quoteAsset: DiscoveryAssetView;
     ageSeconds: number;
+    priceQuote: string | null;
+    priceUsd: string | null;
     liquidity: string | null;
     liquidityUsd: string | null;
     volume24hUsd: string | null;
@@ -303,6 +307,7 @@ export function pairPassport(input: {
       firstSeenAt: input.asset.firstSeenAt.toISOString(),
       source: input.asset.source,
       verificationState: input.asset.metadataStatus,
+      verificationLabel: sourceVerificationWording({ metadataStatus: input.asset.metadataStatus }),
     },
     markets: input.markets
       .filter((m) => m.baseAssetId === input.asset.id || m.quoteAssetId === input.asset.id)
@@ -319,6 +324,8 @@ export function pairPassport(input: {
           poolAddress: m.poolAddress,
           quoteAsset: quote ? assetView(quote) : graph.asset,
           ageSeconds: Math.max(0, Math.floor((now.getTime() - m.createdAt.getTime()) / 1000)),
+          priceQuote: m.priceQuote,
+          priceUsd: m.priceUsd,
           liquidity: m.liquidity,
           liquidityUsd: m.liquidityUsd,
           volume24hUsd: null,

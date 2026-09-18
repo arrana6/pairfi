@@ -243,6 +243,48 @@ export const usePairGraph = (address: string | undefined) =>
     { refetchInterval: 20_000 },
   );
 
+export const useDiscoveryMarketPassport = (
+  chainId: string | undefined,
+  venueId: string | undefined,
+  poolId: string | undefined,
+) =>
+  useApi<import("@/lib/discovery/passport").MarketPassport>(
+    ["discovery-market-passport", chainId, venueId, poolId],
+    chainId && venueId && poolId ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}/passport` : null,
+    { refetchInterval: 15_000 },
+  );
+
+export const useDiscoveryCandles = (
+  chainId: string | undefined,
+  venueId: string | undefined,
+  poolId: string | undefined,
+  interval = "5m",
+) =>
+  useApi<{
+    interval: string;
+    candles: {
+      t: string;
+      o: string;
+      h: string;
+      l: string;
+      c: string;
+      oUsd: string | null;
+      hUsd: string | null;
+      lUsd: string | null;
+      cUsd: string | null;
+      volumeBase: string;
+      volumeQuote: string;
+      v: string;
+      n: number;
+    }[];
+  }>(
+    ["discovery-candles", chainId, venueId, poolId, interval],
+    chainId && venueId && poolId
+      ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}/candles?interval=${interval}`
+      : null,
+    { refetchInterval: 15_000 },
+  );
+
 export type DiscoveryMarketRow = {
   marketKey: string;
   chainId: number;

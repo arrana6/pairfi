@@ -346,6 +346,7 @@ async function testSearchAndGraphPassport() {
   assert.ok(!("riskScore" in passport));
   assert.ok(!("safetyScore" in passport));
   assert.ok(passport.markets.length >= 3);
+  assert.equal(passport.token.verificationLabel, "Unknown");
 }
 
 function testEventRoundtrip() {
