@@ -15,6 +15,7 @@ import { TokenSocialLinks } from "@/components/token-socials";
 import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
+import { pairGraphHref } from "@/lib/discovery/graph-model";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
@@ -55,9 +56,14 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
           </div>
           <TokenSocialLinks fields={t} className="mt-2" />
         </div>
-        <Button asChild variant="outline" size="sm">
-          <Link href="/creator">Creator dashboard</Link>
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={pairGraphHref(t.address, "discovery")}>Pair Graph</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href="/creator">Creator dashboard</Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">

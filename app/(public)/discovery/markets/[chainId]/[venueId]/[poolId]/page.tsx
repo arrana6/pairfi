@@ -40,9 +40,17 @@ export default function DiscoveryMarketPage({
             <span>Pool {shortAddress(m.poolId, 8)}</span>
             <span>
               Base <ExplorerLink value={m.base.address} kind="token" />
+              {" · "}
+              <Link href={`/discovery/assets/${m.base.address}/graph`} className="hover:underline">
+                Pair Graph
+              </Link>
             </span>
             <span>
               Quote <ExplorerLink value={m.quote.address} kind="token" />
+              {" · "}
+              <Link href={`/discovery/assets/${m.quote.address}/graph`} className="hover:underline">
+                Pair Graph
+              </Link>
             </span>
           </div>
         </div>

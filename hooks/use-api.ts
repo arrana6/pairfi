@@ -211,6 +211,38 @@ export const useDiscoverySearch = (q: string) =>
 export const useDiscoveryStatus = () =>
   useApi<Record<string, unknown>>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000 });
 
+export type PairGraphApiResponse = {
+  asset: { address: string; normalizedAddress: string; name: string | null; symbol: string | null; chainId: number };
+  marketCount: number;
+  relationships: Array<{
+    quoteAsset: { address: string; normalizedAddress: string; name: string | null; symbol: string | null };
+    marketKey: string;
+    chainId?: number;
+    poolId?: string;
+    poolAddress?: string | null;
+    pair?: string;
+    venueId: string;
+    venueName: string;
+    classification: string;
+    status?: string;
+    feeTier?: number | null;
+    priceQuote: string | null;
+    priceUsd: string | null;
+    liquidity: string | null;
+    liquidityUsd: string | null;
+    volume24hUsd: string | null;
+    tradeCount: number;
+    createdAt: string;
+  }>;
+};
+
+export const usePairGraph = (address: string | undefined) =>
+  useApi<PairGraphApiResponse>(
+    ["discovery-pair-graph", address],
+    address ? `/api/discovery/graph/${address}` : null,
+    { refetchInterval: 20_000 },
+  );
+
 export type DiscoveryMarketRow = {
   marketKey: string;
   chainId: number;
