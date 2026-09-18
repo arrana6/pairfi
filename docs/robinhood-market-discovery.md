@@ -121,7 +121,8 @@ Restart-safe: resumes from `DiscoveryIndexerState.safeBlock` (last ingested minu
 | `GET /api/discovery/assets/:address` | Asset + all discovered markets |
 | `GET /api/discovery/search?q=` | Name, symbol, token CA, pool id/address |
 | `GET /api/discovery/graph/:address` | Pair Graph backend contract |
-| `GET /api/discovery/passport/:address` | Pair Passport facts (no risk scores) |
+| `GET /api/discovery/passport/:address` | Pair Passport facts for an asset (no risk scores) |
+| `GET /api/discovery/markets/:chainId/:venueId/:poolId/passport` | Market-centric Pair Passport |
 | `GET /api/discovery/status` | Indexer checkpoints + venue registry |
 
 Existing `/api/markets` is unchanged.
@@ -129,6 +130,10 @@ Existing `/api/markets` is unchanged.
 ## Internal UI
 
 `/discovery` — preview table (Pair, Venue badge, Price, Liquidity, Volume, Trades, Age). Filter **New markets**. Search. No trading controls.
+
+Market detail `/discovery/markets/:chainId/:venueId/:poolId` includes Pair Passport (identity, venue, contracts, metrics, related markets) plus the real discovery OHLCV chart. Deep link: `/discovery/markets/:chainId/:venueId/:poolId/passport`.
+
+Holder count, top holder concentration, and creator holdings are **not** shown unless an authoritative indexer value exists. Discovery does not currently provide those fields for Uniswap markets; they are listed as future Passport enrichment.
 
 ## Backfill / production infrastructure
 
