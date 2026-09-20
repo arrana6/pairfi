@@ -184,6 +184,7 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /behindHead/);
   assert.match(live, /stalled/);
   assert.match(live, /formatRpcError/);
+  assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 

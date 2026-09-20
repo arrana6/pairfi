@@ -158,6 +158,21 @@ export function containsScientific(s: string): boolean {
   return /e[+-]/i.test(s);
 }
 
+/** Clamp a decimal string to PostgreSQL NUMERIC(precision, scale). Overflow returns null. */
+export function fitSqlDecimal(
+  value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined,
+  precision: number,
+  scale: number,
+): string | null {
+  const parsed = parsePlain(value);
+  if (!parsed) return null;
+  const maxInt = Math.max(1, precision - scale);
+  const text = formatPlain(parsed, { maxFrac: Math.max(0, scale), minFrac: 0, grouping: false });
+  const whole = text.replace(/^-/, "").split(".")[0] ?? "0";
+  if (whole.length > maxInt) return null;
+  return text;
+}
+
 export function toScaledInt(d: PlainDec, scale: number): bigint {
   const mag = d.unscaled;
   let out: bigint;

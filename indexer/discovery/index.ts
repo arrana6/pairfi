@@ -80,9 +80,14 @@ async function main() {
             ? await ingestV4Range(engine, client, from, to)
             : await ingestV2Range(engine, client, from, to);
         const next = nextCheckpoint({ chainId, venueId, startBlock: cp?.startBlock ?? from, toBlock: to });
-        store.upsertCheckpoint(next);
-        await persistEngine(engine);
-        await persistCheckpoint(next);
+        try {
+          await persistEngine(engine);
+          store.upsertCheckpoint(next);
+          await persistCheckpoint(next);
+        } catch (err) {
+          if (cp) store.upsertCheckpoint(cp);
+          throw err;
+        }
         store.clearVolatile();
         progressAt[venueId] = Date.now();
         consecutiveFailures = 0;

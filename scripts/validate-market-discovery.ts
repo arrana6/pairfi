@@ -23,6 +23,7 @@ import {
 import { decideBaseQuote, marketKey, parseMarketKey } from "@/lib/discovery/identity";
 import { resolveTokenMetadata, sanitizeTokenString } from "@/lib/discovery/metadata";
 import { canonicalQuoteUsd, quotePerBaseFromSqrt } from "@/lib/discovery/pricing";
+import { fitSqlDecimal } from "@/lib/decimal-plain";
 import { formatRpcError, isRangeTooLarge, isRateLimited, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { orderMarketsNewestFirst, pairGraph, pairPassport, searchDiscovery } from "@/lib/discovery/view";
 import { discoveryIntervals } from "@/lib/discovery/candles";
@@ -527,6 +528,12 @@ async function testUnknownPoolSwapSkipped() {
   assert.equal(eng.stats.swapsUnknownPool, 1);
 }
 
+function testFitSqlDecimal() {
+  assert.equal(fitSqlDecimal("1.25", 60, 30), "1.25");
+  assert.equal(fitSqlDecimal("1e40", 60, 30), null);
+  assert.equal(fitSqlDecimal("1e40", 78, 0), "1" + "0".repeat(40));
+}
+
 async function testIncompleteV2PairCreatedDoesNotCrash() {
   const eng = engine();
   await assert.rejects(
@@ -578,6 +585,7 @@ async function main() {
   await testCheckpointRestart();
   await testSearchAndGraphPassport();
   await testRpcRetry();
+  testFitSqlDecimal();
   await testUnknownPoolSwapSkipped();
   await testIncompleteV2PairCreatedDoesNotCrash();
   await testRecentMarketCreatedBlockOrder();

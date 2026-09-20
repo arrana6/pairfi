@@ -1,5 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { fitSqlDecimal } from "@/lib/decimal-plain";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { checkpointId } from "./identity";
 import type {
@@ -12,13 +13,28 @@ import type {
   LiquiditySnapshotRecord,
 } from "./types";
 
-function d(value: string | null | undefined): Prisma.Decimal | null {
-  if (value == null) return null;
-  return new Prisma.Decimal(value);
+function d(value: string | null | undefined, precision = 60, scale = 30): Prisma.Decimal | null {
+  const fitted = fitSqlDecimal(value, precision, scale);
+  if (fitted == null) return null;
+  return new Prisma.Decimal(fitted);
 }
 
-function req(value: string): Prisma.Decimal {
-  return new Prisma.Decimal(value);
+function req(value: string, precision = 78, scale = 0): Prisma.Decimal {
+  return new Prisma.Decimal(fitSqlDecimal(value, precision, scale) ?? "0");
+}
+
+function isNumericOverflow(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /numeric field overflow|P2020/i.test(message);
+}
+
+async function persistIgnoringOverflow(label: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+  } catch (err) {
+    if (!isNumericOverflow(err)) throw err;
+    console.warn(`[discovery] skip overflow ${label}`);
+  }
 }
 
 export async function persistEngine(
@@ -35,16 +51,29 @@ export async function persistEngine(
   for (const venue of venues) await persistVenue(venue);
   for (const asset of assets) await persistAsset(asset);
   for (const market of markets) {
-    if (opts.catalog) await persistMarketCatalog(market);
-    else await persistMarket(market);
+    try {
+      if (opts.catalog) await persistMarketCatalog(market);
+      else await persistMarket(market);
+    } catch (err) {
+      if (!isNumericOverflow(err)) throw err;
+      console.warn(`[discovery] skip overflow market=${market.id}`);
+    }
   }
   if (!opts.catalog) {
-    for (const swap of store.swaps.values()) await persistSwap(swap);
-    for (const snap of store.snapshots) await persistSnapshot(snap);
-    for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
+    for (const swap of store.swaps.values()) await persistIgnoringOverflow(`swap=${swap.id}`, () => persistSwap(swap));
+    for (const snap of store.snapshots) await persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap));
+    for (const candle of store.candles.values()) {
+      await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
+        persistCandle(candle, { merge: opts.mergeCandles }),
+      );
+    }
   } else {
-    for (const swap of store.swaps.values()) await persistSwap(swap);
-    for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
+    for (const swap of store.swaps.values()) await persistIgnoringOverflow(`swap=${swap.id}`, () => persistSwap(swap));
+    for (const candle of store.candles.values()) {
+      await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
+        persistCandle(candle, { merge: opts.mergeCandles }),
+      );
+    }
   }
   for (const cp of checkpoints) await persistCheckpoint(cp);
   store.clearDirty();
@@ -63,14 +92,14 @@ export async function persistAsset(row: DiscoveryAssetRecord) {
     where: { id: row.id },
     create: {
       ...row,
-      totalSupply: d(row.totalSupply),
+      totalSupply: d(row.totalSupply, 78, 0),
     },
     update: {
       address: row.address,
       name: row.name,
       symbol: row.symbol,
       decimals: row.decimals,
-      totalSupply: d(row.totalSupply),
+      totalSupply: d(row.totalSupply, 78, 0),
       metadataStatus: row.metadataStatus,
       metadataError: row.metadataError,
       source: row.source,
@@ -88,9 +117,9 @@ export async function persistMarket(row: DiscoveryMarketRecord) {
       sqrtPriceX96: row.sqrtPriceX96,
       tick: row.tick,
       liquidity: row.liquidity,
-      priceQuote: d(row.priceQuote),
-      priceUsd: d(row.priceUsd),
-      liquidityUsd: d(row.liquidityUsd),
+      priceQuote: d(row.priceQuote, 60, 30),
+      priceUsd: d(row.priceUsd, 60, 30),
+      liquidityUsd: d(row.liquidityUsd, 38, 6),
       tradeCount: row.tradeCount,
       buyCount: row.buyCount,
       sellCount: row.sellCount,
@@ -111,9 +140,9 @@ export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
       sqrtPriceX96: row.sqrtPriceX96,
       tick: row.tick,
       liquidity: row.liquidity,
-      priceQuote: d(row.priceQuote),
-      priceUsd: d(row.priceUsd),
-      liquidityUsd: d(row.liquidityUsd),
+      priceQuote: d(row.priceQuote, 60, 30),
+      priceUsd: d(row.priceUsd, 60, 30),
+      liquidityUsd: d(row.liquidityUsd, 38, 6),
     },
   });
 }
@@ -139,12 +168,12 @@ export async function persistSwap(row: DiscoverySwapRecord) {
     where: { id: row.id },
     create: {
       ...row,
-      amount0: req(row.amount0),
-      amount1: req(row.amount1),
-      baseAmount: req(row.baseAmount),
-      quoteAmount: req(row.quoteAmount),
-      priceQuote: req(row.priceQuote),
-      priceUsd: d(row.priceUsd),
+      amount0: req(row.amount0, 78, 0),
+      amount1: req(row.amount1, 78, 0),
+      baseAmount: req(row.baseAmount, 78, 0),
+      quoteAmount: req(row.quoteAmount, 78, 0),
+      priceQuote: req(row.priceQuote, 60, 30),
+      priceUsd: d(row.priceUsd, 60, 30),
     },
     update: {},
   });
@@ -164,21 +193,21 @@ export async function persistSnapshot(row: LiquiditySnapshotRecord) {
       blockNumber: row.blockNumber,
       timestamp: row.timestamp,
       liquidity: row.liquidity,
-      reserveBase: d(row.reserveBase),
-      reserveQuote: d(row.reserveQuote),
-      token0Amount: d(row.token0Amount),
-      token1Amount: d(row.token1Amount),
-      liquidityUsd: d(row.liquidityUsd),
+      reserveBase: d(row.reserveBase, 78, 0),
+      reserveQuote: d(row.reserveQuote, 78, 0),
+      token0Amount: d(row.token0Amount, 78, 0),
+      token1Amount: d(row.token1Amount, 78, 0),
+      liquidityUsd: d(row.liquidityUsd, 38, 6),
       sqrtPriceX96: row.sqrtPriceX96,
       source: row.source,
     },
     update: {
       liquidity: row.liquidity,
-      reserveBase: d(row.reserveBase),
-      reserveQuote: d(row.reserveQuote),
-      token0Amount: d(row.token0Amount),
-      token1Amount: d(row.token1Amount),
-      liquidityUsd: d(row.liquidityUsd),
+      reserveBase: d(row.reserveBase, 78, 0),
+      reserveQuote: d(row.reserveQuote, 78, 0),
+      token0Amount: d(row.token0Amount, 78, 0),
+      token1Amount: d(row.token1Amount, 78, 0),
+      liquidityUsd: d(row.liquidityUsd, 38, 6),
       sqrtPriceX96: row.sqrtPriceX96,
     },
   });
@@ -199,30 +228,30 @@ export async function persistCandle(row: DiscoveryCandleRecord, opts: { merge?: 
     },
     create: {
       ...row,
-      open: req(row.open),
-      high: req(row.high),
-      low: req(row.low),
-      close: req(row.close),
-      openUsd: d(row.openUsd),
-      highUsd: d(row.highUsd),
-      lowUsd: d(row.lowUsd),
-      closeUsd: d(row.closeUsd),
-      volumeBase: req(row.volumeBase),
-      volumeQuote: req(row.volumeQuote),
-      volumeUsd: d(row.volumeUsd),
+      open: req(row.open, 60, 30),
+      high: req(row.high, 60, 30),
+      low: req(row.low, 60, 30),
+      close: req(row.close, 60, 30),
+      openUsd: d(row.openUsd, 60, 30),
+      highUsd: d(row.highUsd, 60, 30),
+      lowUsd: d(row.lowUsd, 60, 30),
+      closeUsd: d(row.closeUsd, 60, 30),
+      volumeBase: req(row.volumeBase, 78, 18),
+      volumeQuote: req(row.volumeQuote, 78, 18),
+      volumeUsd: d(row.volumeUsd, 38, 6),
     },
     update: {
-      open: req(row.open),
-      high: req(row.high),
-      low: req(row.low),
-      close: req(row.close),
-      openUsd: d(row.openUsd),
-      highUsd: d(row.highUsd),
-      lowUsd: d(row.lowUsd),
-      closeUsd: d(row.closeUsd),
-      volumeBase: req(row.volumeBase),
-      volumeQuote: req(row.volumeQuote),
-      volumeUsd: d(row.volumeUsd),
+      open: req(row.open, 60, 30),
+      high: req(row.high, 60, 30),
+      low: req(row.low, 60, 30),
+      close: req(row.close, 60, 30),
+      openUsd: d(row.openUsd, 60, 30),
+      highUsd: d(row.highUsd, 60, 30),
+      lowUsd: d(row.lowUsd, 60, 30),
+      closeUsd: d(row.closeUsd, 60, 30),
+      volumeBase: req(row.volumeBase, 78, 18),
+      volumeQuote: req(row.volumeQuote, 78, 18),
+      volumeUsd: d(row.volumeUsd, 38, 6),
       txCount: row.txCount,
       buyCount: row.buyCount,
       sellCount: row.sellCount,
@@ -244,8 +273,8 @@ async function persistCandleMerged(row: DiscoveryCandleRecord) {
     await persistCandle(row);
     return;
   }
-  const high = cmpDec(existing.high.toFixed(), row.high) >= 0 ? existing.high : req(row.high);
-  const low = cmpDec(existing.low.toFixed(), row.low) <= 0 ? existing.low : req(row.low);
+  const high = cmpDec(existing.high.toFixed(), row.high) >= 0 ? existing.high : req(row.high, 60, 30);
+  const low = cmpDec(existing.low.toFixed(), row.low) <= 0 ? existing.low : req(row.low, 60, 30);
   const highUsd = maxUsd(existing.highUsd?.toFixed() ?? null, row.highUsd);
   const lowUsd = minUsd(existing.lowUsd?.toFixed() ?? null, row.lowUsd);
   await prisma.discoveredCandle.update({
@@ -259,12 +288,12 @@ async function persistCandleMerged(row: DiscoveryCandleRecord) {
     data: {
       high,
       low,
-      close: req(row.close),
-      closeUsd: d(row.closeUsd),
-      highUsd: highUsd == null ? undefined : req(highUsd),
-      lowUsd: lowUsd == null ? undefined : req(lowUsd),
-      volumeBase: existing.volumeBase.add(req(row.volumeBase)),
-      volumeQuote: existing.volumeQuote.add(req(row.volumeQuote)),
+      close: req(row.close, 60, 30),
+      closeUsd: d(row.closeUsd, 60, 30),
+      highUsd: highUsd == null ? undefined : req(highUsd, 60, 30),
+      lowUsd: lowUsd == null ? undefined : req(lowUsd, 60, 30),
+      volumeBase: existing.volumeBase.add(req(row.volumeBase, 78, 18)),
+      volumeQuote: existing.volumeQuote.add(req(row.volumeQuote, 78, 18)),
       volumeUsd:
         existing.volumeUsd != null || row.volumeUsd != null
           ? (existing.volumeUsd ?? new Prisma.Decimal(0)).add(req(row.volumeUsd ?? "0"))
@@ -426,8 +455,8 @@ export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number,
 function decimalMarket(row: DiscoveryMarketRecord) {
   return {
     ...row,
-    priceQuote: d(row.priceQuote),
-    priceUsd: d(row.priceUsd),
-    liquidityUsd: d(row.liquidityUsd),
+    priceQuote: d(row.priceQuote, 60, 30),
+    priceUsd: d(row.priceUsd, 60, 30),
+    liquidityUsd: d(row.liquidityUsd, 38, 6),
   };
 }
