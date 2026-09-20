@@ -1,0 +1,174 @@
+import { EVIDENCE_QUALITY, type IntelWindowId } from "./constants";
+import { parseWindowId } from "./math";
+import type { AskAiDraft, AskContext, AskFact, AskIntent, DyorReport } from "./types";
+
+const INTENT_PATTERNS: Array<{ intent: AskIntent; test: (q: string) => boolean }> = [
+  { intent: "evidence", test: (q) => /\b(evidence|show me the evidence|sources?)\b/.test(q) },
+  { intent: "buyers", test: (q) => /\b(who('s| is)? buying|buyers?|accumulat)\b/.test(q) },
+  { intent: "sellers", test: (q) => /\b(who('s| is)? selling|sellers?)\b/.test(q) },
+  { intent: "deployer", test: (q) => /\b(dev(eloper)?|deployer|creator|what is the (dev|team) doing)\b/.test(q) },
+  { intent: "supply", test: (q) => /\b(supply|holders?|concentration|where is supply)\b/.test(q) },
+  { intent: "liquidity", test: (q) => /\b(liquidity|lp\b|pool (removed|created)|inactive market)\b/.test(q) },
+  { intent: "changes", test: (q) => /\b(what changed|changed|last \d+\s*h|today|6h|24h|1h)\b/.test(q) },
+  { intent: "markets", test: (q) => /\b(which market|strongest|markets?|venues?|pools?)\b/.test(q) },
+  { intent: "external", test: (q) => /\b(coingecko|coinmarketcap|cmc|listed|twitter|github|website|x\.com|\bx\b)\b/.test(q) },
+];
+
+export function detectAskIntent(question: string): AskIntent {
+  const q = question.toLowerCase();
+  for (const row of INTENT_PATTERNS) {
+    if (row.test(q)) return row.intent;
+  }
+  return "overview";
+}
+
+export function detectAskWindow(question: string, fallback: IntelWindowId = "24h"): IntelWindowId {
+  const q = question.toLowerCase();
+  if (/\b7d\b|7 days|week/.test(q)) return "7d";
+  if (/\b24h\b|today|last day/.test(q)) return "24h";
+  if (/\b6h\b|last 6/.test(q)) return "6h";
+  if (/\b1h\b|last hour/.test(q)) return "1h";
+  return parseWindowId(fallback);
+}
+
+export function buildAskContext(input: {
+  report: DyorReport;
+  question: string;
+  window?: IntelWindowId | string;
+}): AskContext {
+  const intent = detectAskIntent(input.question);
+  const windowId = parseWindowId(input.window ?? detectAskWindow(input.question, input.report.window));
+  const facts = selectFacts(input.report, intent);
+  const evidenceIds = new Set(facts.flatMap((f) => f.evidenceIds));
+  const evidence = input.report.evidence.filter((e) => evidenceIds.has(e.id));
+  const unknowns = collectUnknowns(input.report, intent);
+  return {
+    question: input.question,
+    intent,
+    window: windowId,
+    chainId: input.report.chainId,
+    tokenAddress: input.report.tokenAddress,
+    facts,
+    evidence,
+    unknowns,
+    sources: evidence.map((e) => ({
+      id: e.id,
+      sourceType: e.sourceType,
+      sourceName: e.sourceName,
+      url: e.url,
+    })),
+  };
+}
+
+export function composeAskDraft(context: AskContext): AskAiDraft {
+  const observations = context.facts.map((fact) => ({
+    text: observedLanguage(fact.claim),
+    evidenceQuality: fact.evidenceIds.length >= 3 ? EVIDENCE_QUALITY.HIGH : fact.evidenceIds.length === 2 ? EVIDENCE_QUALITY.MEDIUM : EVIDENCE_QUALITY.LOW,
+    evidenceIds: fact.evidenceIds,
+  }));
+  const summary = context.facts[0]
+    ? observedLanguage(context.facts[0].claim)
+    : "Data is unavailable for this question in the selected window.";
+  return {
+    summary,
+    observations,
+    unknowns: context.unknowns,
+    sources: context.sources,
+  };
+}
+
+function observedLanguage(text: string): string {
+  if (/^(Observed|PairFi found|Available data shows|No evidence was found|Data is unavailable)/i.test(text)) {
+    return text;
+  }
+  return `Available data shows: ${text}`;
+}
+
+function selectFacts(report: DyorReport, intent: AskIntent): AskFact[] {
+  switch (intent) {
+    case "buyers":
+      return [
+        ...report.walletActivity.claims.map(toFact("wallet")),
+        ...report.marketActivity.claims.filter((c) => /buy-side/.test(c.text)).map(toFact("activity")),
+      ];
+    case "sellers":
+      return [
+        ...report.walletActivity.claims.map(toFact("wallet")),
+        ...report.marketActivity.claims.filter((c) => /sell-side/.test(c.text)).map(toFact("activity")),
+      ];
+    case "deployer":
+      return report.developerActivity.claims.map(toFact("developer"));
+    case "supply":
+      return report.supplyActivity.claims.map(toFact("supply"));
+    case "liquidity":
+      return report.liquidityActivity.claims.map(toFact("liquidity"));
+    case "changes":
+      return report.recentChanges.claims.map(toFact("changes"));
+    case "markets":
+      return report.marketSummary.claims.map(toFact("markets"));
+    case "external":
+      return [
+        presenceFact(report, "coingecko"),
+        presenceFact(report, "coinmarketcap"),
+        presenceFact(report, "x"),
+        presenceFact(report, "website"),
+        presenceFact(report, "github"),
+      ].filter((f): f is AskFact => Boolean(f));
+    case "evidence":
+      return [
+        ...report.tokenIdentity.claims,
+        ...report.marketSummary.claims,
+        ...report.marketActivity.claims,
+      ].map(toFact("evidence"));
+    default:
+      return [
+        ...report.tokenIdentity.claims.slice(0, 3),
+        ...report.marketSummary.claims.slice(0, 2),
+        ...report.recentChanges.claims.slice(0, 2),
+      ].map(toFact("overview"));
+  }
+}
+
+function toFact(topic: string) {
+  return (claim: { text: string; evidenceIds: string[] }): AskFact => ({
+    topic,
+    claim: claim.text,
+    evidenceIds: claim.evidenceIds,
+  });
+}
+
+function presenceFact(report: DyorReport, key: keyof DyorReport["externalPresence"]): AskFact | null {
+  const row = report.externalPresence[key];
+  if (!row.evidenceIds.length) return null;
+  return {
+    topic: "external",
+    claim: row.reason
+      ? `Data is unavailable or limited for ${key}: ${row.reason}`
+      : `PairFi found ${key} status ${row.status}.`,
+    evidenceIds: row.evidenceIds,
+  };
+}
+
+function collectUnknowns(report: DyorReport, intent: AskIntent): string[] {
+  const out: string[] = [];
+  const maybe = (cond: boolean, text: string) => {
+    if (cond) out.push(text);
+  };
+  if (intent === "buyers" || intent === "sellers" || intent === "overview") {
+    maybe(report.walletActivity.availability !== "available", "Wallet flow is not available for the selected window.");
+    maybe(report.walletActivity.largeBuyerCount == null, "Large-buyer classification was not available.");
+  }
+  if (intent === "supply" || intent === "overview") {
+    maybe(report.supplyActivity.holderConcentration !== "available", "Holder concentration is not available.");
+    maybe(report.supplyActivity.historicalConcentration !== "available", "Historical concentration snapshots are not available.");
+  }
+  if (intent === "deployer" || intent === "overview") {
+    maybe(report.developerActivity.availability !== "available", "Deployer-associated activity is not available.");
+    maybe(report.developerActivity.tokenMovements !== "available", "A complete transfer history for the deployer-associated address is not available.");
+  }
+  if (intent === "external") {
+    maybe(report.externalPresence.coinmarketcap.status === "AUTH_REQUIRED", "CoinMarketCap requires CMC_API_KEY.");
+    maybe(report.externalPresence.x.status === "AUTH_REQUIRED", "X posts require X_BEARER_TOKEN. PairFi does not scrape X.");
+  }
+  return out;
+}
