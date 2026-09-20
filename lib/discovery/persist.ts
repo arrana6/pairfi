@@ -59,21 +59,15 @@ export async function persistEngine(
       console.warn(`[discovery] skip overflow market=${market.id}`);
     }
   }
+  const swaps = [...store.swaps.values()];
+  if (swaps.length) await persistSwaps(swaps);
   if (!opts.catalog) {
-    for (const swap of store.swaps.values()) await persistIgnoringOverflow(`swap=${swap.id}`, () => persistSwap(swap));
     for (const snap of store.snapshots) await persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap));
-    for (const candle of store.candles.values()) {
-      await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
-        persistCandle(candle, { merge: opts.mergeCandles }),
-      );
-    }
-  } else {
-    for (const swap of store.swaps.values()) await persistIgnoringOverflow(`swap=${swap.id}`, () => persistSwap(swap));
-    for (const candle of store.candles.values()) {
-      await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
-        persistCandle(candle, { merge: opts.mergeCandles }),
-      );
-    }
+  }
+  for (const candle of store.candles.values()) {
+    await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
+      persistCandle(candle, { merge: opts.mergeCandles }),
+    );
   }
   for (const cp of checkpoints) await persistCheckpoint(cp);
   store.clearDirty();
@@ -163,20 +157,41 @@ export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
   });
 }
 
+function swapCreateData(row: DiscoverySwapRecord) {
+  return {
+    ...row,
+    amount0: req(row.amount0, 78, 0),
+    amount1: req(row.amount1, 78, 0),
+    baseAmount: req(row.baseAmount, 78, 0),
+    quoteAmount: req(row.quoteAmount, 78, 0),
+    priceQuote: req(row.priceQuote, 60, 30),
+    priceUsd: d(row.priceUsd, 60, 30),
+  };
+}
+
 export async function persistSwap(row: DiscoverySwapRecord) {
   await prisma.discoveredSwap.upsert({
     where: { id: row.id },
-    create: {
-      ...row,
-      amount0: req(row.amount0, 78, 0),
-      amount1: req(row.amount1, 78, 0),
-      baseAmount: req(row.baseAmount, 78, 0),
-      quoteAmount: req(row.quoteAmount, 78, 0),
-      priceQuote: req(row.priceQuote, 60, 30),
-      priceUsd: d(row.priceUsd, 60, 30),
-    },
+    create: swapCreateData(row),
     update: {},
   });
+}
+
+/** Swaps are write-once. Batch insert so live catch-up is not one Neon round-trip per log. */
+export async function persistSwaps(rows: DiscoverySwapRecord[]) {
+  const chunkSize = 200;
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const chunk = rows.slice(i, i + chunkSize);
+    try {
+      await prisma.discoveredSwap.createMany({
+        data: chunk.map(swapCreateData),
+        skipDuplicates: true,
+      });
+    } catch (err) {
+      if (!isNumericOverflow(err)) throw err;
+      for (const row of chunk) await persistIgnoringOverflow(`swap=${row.id}`, () => persistSwap(row));
+    }
+  }
 }
 
 export async function persistSnapshot(row: LiquiditySnapshotRecord) {
