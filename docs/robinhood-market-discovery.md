@@ -46,7 +46,7 @@ The 46630 PairFi protocol indexer (`pnpm indexer`) is **not** this process. Do n
 
 Sources: [Uniswap v4 deployments](https://developers.uniswap.org/docs/protocols/v4/deployments), [Uniswap/contracts deployments/4663.md](https://github.com/Uniswap/contracts/blob/main/deployments/4663.md), existing PairFi fork constants.
 
-### Uniswap V2 — READY for lookback window
+### Uniswap V2 — READY for full catalog
 
 | Field | Value |
 | --- | --- |
@@ -56,7 +56,7 @@ Sources: [Uniswap v4 deployments](https://developers.uniswap.org/docs/protocols/
 | Liquidity | `Sync` reserves |
 | Classification | `OTHER_SUPPORTED_DEX` |
 
-Phase 1 follows pairs **created inside the configured lookback**. It does not download every historical V2 pair (the factory `allPairsLength` is tens of thousands).
+V1 catalog scans every historical `PairCreated` from the proven factory start (block 8928) to a frozen safe-head cap. `PairCreated` is enough to persist the market. Swap history is **not** required before the pair is searchable.
 
 ### Uniswap V3 — documented, not enabled
 
@@ -117,11 +117,22 @@ Proven start blocks (Uniswap/contracts `deployments/4663.md` + Blockscout):
 | Uniswap V2 Factory | `0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f` | 8928 | `0x2fc08b6c72d5f2120cec9f3be8ed0b45c210d51adbc87f33b2135886681edaf7` |
 
 ```
-pnpm discovery:indexer   # live tail, existing Railway worker
-pnpm discovery:backfill  # historical catch-up, separate checkpoints `*-history`
+pnpm discovery:indexer   # live tail, existing Railway worker (do not replace)
+pnpm discovery:backfill  # catalog-only history, checkpoints `uniswap-v4-history` / `uniswap-v2-history`
 ```
 
-Backfill stops at the live worker start / lookback window and does not chase head. Writes are idempotent upserts on the same discovery tables.
+Do **not** scan 67M+ blocks in 200-block windows (~679k RPC calls). Catalog backfill uses adaptive `eth_getLogs` windows (start 2M, min 1k, max 5M) and shrinks when the provider returns `exceeds limit of 10000`. The target end block is frozen at first run (`catalog-target` = head − confirmations) so restarts never chase tip or restart from the deployment block.
+
+Phases:
+
+1. **Catalog** — V4 `Initialize` + V2 `PairCreated` only. A pool with zero swaps is still a market.
+2. **Enrich** — current StateView / `getReserves` price and liquidity. Missing recent trades stay zero, not hidden.
+3. **Recent swaps** — default ~7 days (`DISCOVERY_RECENT_BLOCKS`, ~3.93M blocks). V4 via PoolManager; V2 only for already-active or newly created pairs. Genesis swap ingestion is not automatic.
+4. **On demand** — opening a market with no stored swaps requests that pool’s recent window only (`fillRecentSwapsIfEmpty`). Empty charts stay empty. No fabricated candles.
+
+Live checkpoints stay `uniswap-v4` / `uniswap-v2`. History never overwrites them. Writes are idempotent (`marketKey`, `txHash+logIndex`).
+
+One contract address = one `DiscoveredAsset`. That asset may have many markets (V4 ETH, V4 USDG, V2 WETH, …).
 
 ## Live discovery
 
@@ -131,9 +142,14 @@ ROBINHOOD_MAINNET_WS_URL=wss://…      # optional; HTTP polling always works
 DISCOVERY_LOOKBACK_BLOCKS=5000        # default bounded window
 DISCOVERY_START_BLOCK=                # optional absolute start
 DISCOVERY_END_BLOCK=                  # optional inclusive cap so a bounded run does not chase head
-DISCOVERY_BATCH_SIZE=200
+DISCOVERY_BATCH_SIZE=200              # live near-head batch
 DISCOVERY_CONFIRMATIONS=8
 DISCOVERY_POLL_MS=4000
+DISCOVERY_HISTORY_RANGE=2000000       # catalog adaptive start window
+DISCOVERY_RECENT_BLOCKS=3927000       # ~7d recent swap window
+DISCOVERY_ON_DEMAND_SWAPS=1           # per-market recent backfill when opened
+DISCOVERY_SKIP_ENRICH=0
+DISCOVERY_SKIP_RECENT=0
 ```
 
 Never put these secrets in `NEXT_PUBLIC_*`.
@@ -178,13 +194,14 @@ Holder count, top holder concentration, and creator holdings are **not** shown u
 
 | Item | Requirement |
 | --- | --- |
-| Archive / high-capacity RPC | **YES** for history from PoolManager deployment / V2 factory genesis |
-| WebSocket | **Recommended** for new-pool latency; polling fallback is required |
-| Public `rpc.mainnet.chain.robinhood.com` | Fine for a short lookback smoke test; will rate-limit a full backfill |
-| Estimated V4 history | From PoolManager deploy block to head: tens of millions of logs if scanned naively. Production should start at first `Initialize` (or a known recent window), batch 200–2k blocks, checkpoint, and use a paid archive endpoint |
-| Estimated V2 history | `allPairsLength` is large; do not enumerate `allPairs(i)` for full TV. Event `PairCreated` from a chosen start block only |
+| Archive / high-capacity RPC | Helpful, not required if windows stay under the 10k-log provider cap |
+| WebSocket | Optional. HTTP polling is the live path. |
+| Public `rpc.mainnet.chain.robinhood.com` | Usable for catalog `Initialize` / `PairCreated` with adaptive ranges. Do not hammer it with 200-block swap scans. |
+| Catalog V4 | `Initialize` on PoolManager from block 9070 to frozen cap |
+| Catalog V2 | `PairCreated` on factory from block 8928 to frozen cap. Compare count to `allPairsLength` after the scan. |
+| Swap history | Recent window + live tail + on-demand per market. Not genesis-for-every-pool. |
 
-Phase 1 default is a **bounded recent-block window** (5_000 blocks). Do not run an unbounded genesis scan on the public RPC.
+Live Railway service remains `pnpm discovery:indexer`. Historical catalog is `pnpm discovery:backfill` as a separate one-off process against the same preview Neon. Do not add a paid Railway service without approval.
 
 ## Security
 

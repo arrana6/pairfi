@@ -49,7 +49,9 @@
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
     "discovery:indexer": "tsx indexer/discovery/index.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
-    "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts"
+    "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",
+    "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
+    "validate:historical-coverage": "tsx scripts/validate-historical-coverage.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

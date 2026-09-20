@@ -47,10 +47,10 @@ export function historyCheckpointVenueId(venueId: "uniswap-v4" | "uniswap-v2"): 
 }
 
 export function historyResumeFrom(
-  checkpoint: { safeBlock: bigint } | undefined,
+  checkpoint: { lastBlock: bigint; safeBlock?: bigint } | undefined,
   start: bigint,
 ): bigint {
   if (!checkpoint) return start;
-  const resume = checkpoint.safeBlock + 1n;
+  const resume = checkpoint.lastBlock + 1n;
   return resume < start ? start : resume;
 }

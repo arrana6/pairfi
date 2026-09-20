@@ -21,15 +21,33 @@ function req(value: string): Prisma.Decimal {
   return new Prisma.Decimal(value);
 }
 
-export async function persistEngine(engine: DiscoveryEngine, opts: { mergeCandles?: boolean } = {}): Promise<void> {
+export async function persistEngine(
+  engine: DiscoveryEngine,
+  opts: { mergeCandles?: boolean; catalog?: boolean } = {},
+): Promise<void> {
   const store = engine.store as MemoryDiscoveryStore;
-  for (const venue of store.listVenues()) await persistVenue(venue);
-  for (const asset of store.listAssets()) await persistAsset(asset);
-  for (const market of store.listMarkets()) await persistMarket(market);
-  for (const swap of store.swaps.values()) await persistSwap(swap);
-  for (const snap of store.snapshots) await persistSnapshot(snap);
-  for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
-  for (const cp of store.checkpoints.values()) await persistCheckpoint(cp);
+  const venues = [...store.dirtyVenues].map((id) => store.getVenue(id)).filter((v): v is NonNullable<typeof v> => Boolean(v));
+  const assets = [...store.dirtyAssets].map((id) => store.getAsset(id)).filter((a): a is NonNullable<typeof a> => Boolean(a));
+  const markets = [...store.dirtyMarkets].map((id) => store.getMarket(id)).filter((m): m is NonNullable<typeof m> => Boolean(m));
+  const checkpoints = [...store.dirtyCheckpoints]
+    .map((id) => store.getCheckpoint(id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  for (const venue of venues) await persistVenue(venue);
+  for (const asset of assets) await persistAsset(asset);
+  for (const market of markets) {
+    if (opts.catalog) await persistMarketCatalog(market);
+    else await persistMarket(market);
+  }
+  if (!opts.catalog) {
+    for (const swap of store.swaps.values()) await persistSwap(swap);
+    for (const snap of store.snapshots) await persistSnapshot(snap);
+    for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
+  } else {
+    for (const swap of store.swaps.values()) await persistSwap(swap);
+    for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
+  }
+  for (const cp of checkpoints) await persistCheckpoint(cp);
+  store.clearDirty();
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {
@@ -81,6 +99,37 @@ export async function persistMarket(row: DiscoveryMarketRecord) {
       feeTier: row.feeTier,
       hooks: row.hooks,
       tickSpacing: row.tickSpacing,
+    },
+  });
+}
+
+/** Current-state enrich. Does not clobber live trade counts. */
+export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
+  await prisma.discoveredMarket.update({
+    where: { id: row.id },
+    data: {
+      sqrtPriceX96: row.sqrtPriceX96,
+      tick: row.tick,
+      liquidity: row.liquidity,
+      priceQuote: d(row.priceQuote),
+      priceUsd: d(row.priceUsd),
+      liquidityUsd: d(row.liquidityUsd),
+    },
+  });
+}
+
+/** Identity upsert for catalog discovery. Does not clobber live trade/price stats. */
+export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
+  await prisma.discoveredMarket.upsert({
+    where: { id: row.id },
+    create: decimalMarket(row),
+    update: {
+      feeTier: row.feeTier,
+      hooks: row.hooks,
+      tickSpacing: row.tickSpacing,
+      poolAddress: row.poolAddress,
+      classification: row.classification,
+      status: row.status,
     },
   });
 }
@@ -341,7 +390,10 @@ export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number,
       createdLogIndex: m.createdLogIndex,
     });
   }
-  if (opts.swaps === false) return;
+  if (opts.swaps === false) {
+    store.clearDirty();
+    return;
+  }
   const swaps = await prisma.discoveredSwap.findMany({
     where: { market: { chainId } },
     take: 20_000,
@@ -368,6 +420,7 @@ export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number,
       liquidity: s.liquidity,
     });
   }
+  store.clearDirty();
 }
 
 function decimalMarket(row: DiscoveryMarketRecord) {

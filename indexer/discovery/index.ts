@@ -8,9 +8,9 @@ import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import {
   createDiscoveryClient,
   createDiscoveryEngine,
-  discoveryBatchSize,
   ingestV2Range,
   ingestV4Range,
+  liveCatchUpBatch,
   nextCheckpoint,
   resolveStartBlock,
   seedVenues,
@@ -31,17 +31,18 @@ async function main() {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const store = new MemoryDiscoveryStore();
-  seedVenues(store);
   await hydrateStore(store, chainId);
+  seedVenues(store);
   const engine = createDiscoveryEngine(store, client);
-  const batch = discoveryBatchSize();
   const poll = discoveryPollMs();
   resetRpcRuntimeStats();
 
-  console.log(`[discovery] read-only chain ${chainId} batch ${batch}`);
-  const once = process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true";
+  console.log(`[discovery] read-only chain ${chainId} live-tail`);
+  const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
+  const once = !railway && (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true");
 
   for (;;) {
+    let behindHead = 0n;
     try {
       const head = await withRpcRetry(() => client.getBlockNumber());
       const cap = discoveryEndBlock();
@@ -53,6 +54,9 @@ async function main() {
         const from = await resolveStartBlock(client, cp);
         if (from > latest) continue;
         pending = true;
+        const behind = latest > from ? latest - from : 0n;
+        if (behind > behindHead) behindHead = behind;
+        const batch = liveCatchUpBatch(behind);
         const to = from + batch - 1n > latest ? latest : from + batch - 1n;
         const logs =
           venueId === "uniswap-v4"
@@ -62,9 +66,10 @@ async function main() {
         store.upsertCheckpoint(next);
         await persistEngine(engine);
         await persistCheckpoint(next);
-        if (logs || once) {
+        store.clearVolatile();
+        if (logs || once || behind > 10_000n) {
           console.log(
-            `[discovery] ${venueId} ${from}-${to}: ${logs} logs markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
           );
         }
       }
@@ -75,12 +80,14 @@ async function main() {
         return;
       }
     } catch (err) {
-      console.error(`[discovery] ${(err as Error).message.split("\n")[0]}`);
+      const message = err instanceof Error ? err.message.split("\n")[0] : String(err);
+      console.error(`[discovery] ${message || "unknown_error"}`);
       if (once) throw err;
       await sleep(poll * 2);
       continue;
     }
     if (once) continue;
+    if (behindHead > 2_000n) continue;
     await sleep(poll);
   }
 }

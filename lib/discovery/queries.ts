@@ -6,6 +6,8 @@ import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { discoveryChainId } from "./venues";
+import { fillRecentSwapsIfEmpty } from "./on-demand";
+import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import { percentChange } from "@/lib/home/change";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
@@ -226,6 +228,11 @@ export async function listDiscoveryMarkets(params: {
 
 export async function getDiscoveryMarket(chainId: number, venueId: string, poolId: string) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  try {
+    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
+  } catch {
+    // Chart coverage is progressive. Empty recent swaps stay truthful.
+  }
   const row = await prisma.discoveredMarket.findUnique({ where: { id: key } });
   const market = asMarket(row);
   if (!market) return null;
@@ -300,6 +307,11 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
 
 export async function getDiscoverySwaps(chainId: number, venueId: string, poolId: string, cursor?: string | null, limit = 25) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  try {
+    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
+  } catch {
+    // Empty recent window is a valid state.
+  }
   const take = Math.min(Math.max(limit, 1), 50);
   const swaps = await prisma.discoveredSwap.findMany({
     where: { marketId: key },
@@ -336,6 +348,11 @@ export async function getDiscoverySwaps(chainId: number, venueId: string, poolId
 
 
 export async function getDiscoveryCandles(chainId: number, venueId: string, poolId: string, interval: string, limit = 400) {
+  try {
+    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
+  } catch {
+    // Missing candles remain a truthful empty series.
+  }
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   const take = Math.min(Math.max(limit, 1), 1000);
   const newest = await prisma.discoveredCandle.findMany({
@@ -627,17 +644,42 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
 
 export async function discoveryStatus() {
   const chainId = discoveryChainId();
-  const [markets, assets, swaps, checkpoints] = await Promise.all([
+  const [markets, assets, swaps, checkpoints, venueGroups, bounds] = await Promise.all([
     prisma.discoveredMarket.count({ where: { chainId } }),
     prisma.discoveredAsset.count({ where: { chainId } }),
     prisma.discoveredSwap.count({ where: { market: { chainId } } }),
     prisma.discoveryIndexerState.findMany({ where: { chainId } }),
+    prisma.discoveredMarket.groupBy({
+      by: ["venueId"],
+      where: { chainId },
+      _count: { id: true },
+    }),
+    prisma.discoveredMarket.aggregate({
+      where: { chainId },
+      _min: { createdBlock: true },
+      _max: { createdBlock: true },
+    }),
   ]);
+  const marketsByVenue = Object.fromEntries(venueGroups.map((g) => [g.venueId, g._count.id]));
+  const target = checkpoints.find((c) => c.venueId === CATALOG_TARGET_VENUE);
+  const v4History = checkpoints.find((c) => c.venueId === "uniswap-v4-history");
+  const v2History = checkpoints.find((c) => c.venueId === "uniswap-v2-history");
+  const cap = target?.lastBlock ?? 0n;
   return {
     chainId,
     markets,
     assets,
     swaps,
+    marketsByVenue,
+    earliestCreatedBlock: bounds._min.createdBlock?.toString() ?? null,
+    latestCreatedBlock: bounds._max.createdBlock?.toString() ?? null,
+    history: {
+      targetEnd: cap > 0n ? cap.toString() : null,
+      v4Last: v4History?.lastBlock.toString() ?? null,
+      v2Last: v2History?.lastBlock.toString() ?? null,
+      v4Complete: cap > 0n && historyScanComplete(v4History, cap),
+      v2Complete: cap > 0n && historyScanComplete(v2History, cap),
+    },
     checkpoints: checkpoints.map((c) => ({
       venueId: c.venueId,
       lastBlock: c.lastBlock.toString(),

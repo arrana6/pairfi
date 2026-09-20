@@ -1,0 +1,100 @@
+import type { Log, PublicClient } from "viem";
+import { isRangeTooLarge, shrinkRange, withRpcRetry } from "./rpc";
+
+/** Public Robinhood RPC rejects eth_getLogs above this match count (probed 2026-09-20). */
+export const PROVIDER_GETLOGS_LIMIT = 10_000;
+
+export const HISTORY_DEFAULT_RANGE = 2_000_000n;
+export const HISTORY_MIN_RANGE = 1_000n;
+export const HISTORY_MAX_RANGE = 5_000_000n;
+
+export function historyInitialRange(): bigint {
+  const raw = Number(process.env.DISCOVERY_HISTORY_RANGE ?? HISTORY_DEFAULT_RANGE.toString());
+  if (!Number.isFinite(raw) || raw <= 0) return HISTORY_DEFAULT_RANGE;
+  return clampRange(BigInt(Math.floor(raw)));
+}
+
+export function clampRange(value: bigint): bigint {
+  if (value < HISTORY_MIN_RANGE) return HISTORY_MIN_RANGE;
+  if (value > HISTORY_MAX_RANGE) return HISTORY_MAX_RANGE;
+  return value;
+}
+
+export function estimateRpcCalls(span: bigint, batch: bigint): number {
+  if (batch <= 0n || span <= 0n) return 0;
+  return Number((span + batch - 1n) / batch);
+}
+
+export function catalogScanImpractical(span: bigint, batch: bigint): boolean {
+  return estimateRpcCalls(span, batch) > 5_000;
+}
+
+export class AdaptiveRange {
+  preferred: bigint;
+
+  constructor(initial = historyInitialRange()) {
+    this.preferred = clampRange(initial);
+  }
+
+  next(from: bigint, cap: bigint): { from: bigint; to: bigint } | null {
+    if (from >= cap) return null;
+    const last = cap - 1n;
+    const to = from + this.preferred - 1n > last ? last : from + this.preferred - 1n;
+    if (to < from) return null;
+    return { from, to };
+  }
+
+  observe(logCount: number, span: bigint) {
+    if (span <= 0n) return;
+    if (logCount >= PROVIDER_GETLOGS_LIMIT * 0.8) {
+      this.preferred = clampRange(this.preferred / 2n);
+      return;
+    }
+    if (logCount < 400 && span >= this.preferred / 2n) {
+      this.preferred = clampRange(this.preferred + this.preferred / 2n);
+    }
+  }
+
+  shrink() {
+    this.preferred = clampRange(this.preferred / 2n);
+  }
+}
+
+export async function getLogsSafe(
+  client: PublicClient,
+  params: {
+    address?: `0x${string}` | `0x${string}`[];
+    events: unknown[];
+    args?: Record<string, unknown>;
+    fromBlock: bigint;
+    toBlock: bigint;
+  },
+): Promise<Log[]> {
+  try {
+    return (await withRpcRetry(
+      () =>
+        client.getLogs({
+          ...(params.address ? { address: params.address } : {}),
+          events: params.events as never,
+          ...(params.args ? { args: params.args as never } : {}),
+          fromBlock: params.fromBlock,
+          toBlock: params.toBlock,
+        }),
+      { retries: 6, baseDelayMs: 400, maxDelayMs: 12_000 },
+    )) as Log[];
+  } catch (err) {
+    if (!isRangeTooLarge(err) || params.toBlock <= params.fromBlock) throw err;
+    const parts = shrinkRange(params.fromBlock, params.toBlock);
+    const out: Log[] = [];
+    for (const part of parts) {
+      out.push(
+        ...(await getLogsSafe(client, {
+          ...params,
+          fromBlock: part.from,
+          toBlock: part.to,
+        })),
+      );
+    }
+    return out;
+  }
+}

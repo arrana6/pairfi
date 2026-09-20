@@ -9,4 +9,7 @@ export * from "./engine";
 export * from "./view";
 export * from "./passport";
 export * from "./start-blocks";
+export * from "./adaptive-logs";
 export * from "./backfill";
+export * from "./enrich";
+export * from "./recent";

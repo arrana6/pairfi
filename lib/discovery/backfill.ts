@@ -1,53 +1,98 @@
 import type { PublicClient } from "viem";
+import {
+  AdaptiveRange,
+  catalogScanImpractical,
+  estimateRpcCalls,
+  historyInitialRange,
+} from "./adaptive-logs";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
+import { V2_FACTORY_ABI } from "./events";
 import { checkpointId } from "./identity";
-import { ingestV2Range, ingestV4Range, nextCheckpoint } from "./live";
-import { loadCheckpoint } from "./persist";
+import { ingestV2CatalogRange, ingestV4CatalogRange, nextCheckpoint } from "./live";
 import { historyCheckpointVenueId, historyResumeFrom, provenVenueStartBlock } from "./start-blocks";
 import type { DiscoveryCheckpoint } from "./types";
-import { discoveryEndBlock, discoveryLookbackBlocks } from "./venues";
+import { ROBINHOOD_V2_VENUE } from "./constants";
+import { discoveryConfirmations, discoveryEndBlock } from "./venues";
 
 export type HistoryVenueId = "uniswap-v4" | "uniswap-v2";
 
+export const CATALOG_TARGET_VENUE = "catalog-target";
+
 export { historyResumeFrom } from "./start-blocks";
 
+/** Frozen catalog cap: safe head at first run, persisted so restarts do not chase. */
+export async function freezeHistoryCap(client: PublicClient): Promise<bigint> {
+  const head = await client.getBlockNumber();
+  const confirmations = discoveryConfirmations();
+  const safe = head > confirmations ? head - confirmations : head;
+  const configured = discoveryEndBlock();
+  if (configured != null && configured < safe) return configured;
+  return safe;
+}
+
+export async function resolveFrozenCatalogCap(
+  client: PublicClient,
+  chainId: number,
+): Promise<{ cap: bigint; persisted: boolean }> {
+  const { loadCheckpoint } = await import("./persist");
+  const existing = await loadCheckpoint(chainId, CATALOG_TARGET_VENUE);
+  if (existing && existing.lastBlock > 0n) {
+    return { cap: existing.lastBlock, persisted: true };
+  }
+  const cap = await freezeHistoryCap(client);
+  return { cap, persisted: false };
+}
+
+export function catalogTargetCheckpoint(chainId: number, cap: bigint, startBlock: bigint): DiscoveryCheckpoint {
+  return {
+    id: checkpointId(chainId, CATALOG_TARGET_VENUE),
+    chainId,
+    venueId: CATALOG_TARGET_VENUE,
+    lastBlock: cap,
+    safeBlock: cap,
+    startBlock,
+  };
+}
+
+export function historyScanComplete(checkpoint: { lastBlock: bigint } | undefined, cap: bigint): boolean {
+  if (!checkpoint) return false;
+  return checkpoint.lastBlock + 1n >= cap;
+}
+
+/**
+ * @deprecated Live-lookback cap left a 1.5M-block gap and skipped the catalog.
+ * Kept for tests that assert the old helper is no longer used as the history end.
+ */
 export async function resolveHistoryCap(
   client: PublicClient,
   chainId: number,
   venueId: HistoryVenueId,
 ): Promise<bigint> {
-  const head = await client.getBlockNumber();
-  const lookback = discoveryLookbackBlocks();
-  const live = await loadCheckpoint(chainId, venueId);
-  const leaveForLive = head > lookback ? head - lookback : 0n;
-  const liveStart = live?.startBlock ?? leaveForLive;
-  const configured = discoveryEndBlock();
-  let cap = liveStart < leaveForLive ? liveStart : leaveForLive;
-  if (live && live.startBlock > 0n && live.startBlock < cap) cap = live.startBlock;
-  if (configured != null && configured < cap) cap = configured;
-  return cap;
+  void chainId;
+  void venueId;
+  return freezeHistoryCap(client);
 }
 
 export async function nextHistoryRange(input: {
-  client: PublicClient;
   chainId: number;
   venueId: HistoryVenueId;
-  batch: bigint;
-}): Promise<{ from: bigint; to: bigint; startBlock: bigint; cap: bigint; done: boolean } | null> {
+  cap: bigint;
+  range: AdaptiveRange;
+}): Promise<{ from: bigint; to: bigint; startBlock: bigint; cap: bigint; done: boolean }> {
   const startBlock = provenVenueStartBlock(input.venueId);
   const historyVenue = historyCheckpointVenueId(input.venueId);
+  const { loadCheckpoint } = await import("./persist");
   const cp = await loadCheckpoint(input.chainId, historyVenue);
   const from = historyResumeFrom(cp, startBlock);
-  const cap = await resolveHistoryCap(input.client, input.chainId, input.venueId);
-  if (from >= cap) {
-    return { from, to: cap, startBlock, cap, done: true };
+  if (from >= input.cap) {
+    return { from, to: input.cap, startBlock, cap: input.cap, done: true };
   }
-  const to = from + input.batch - 1n >= cap ? cap - 1n : from + input.batch - 1n;
-  if (to < from) return { from, to, startBlock, cap, done: true };
-  return { from, to, startBlock, cap, done: false };
+  const window = input.range.next(from, input.cap);
+  if (!window) return { from, to: input.cap, startBlock, cap: input.cap, done: true };
+  return { from: window.from, to: window.to, startBlock, cap: input.cap, done: false };
 }
 
-export async function ingestHistoryRange(
+export async function ingestHistoryCatalogRange(
   engine: DiscoveryEngine,
   client: PublicClient,
   venueId: HistoryVenueId,
@@ -55,8 +100,8 @@ export async function ingestHistoryRange(
   to: bigint,
 ): Promise<number> {
   return venueId === "uniswap-v4"
-    ? ingestV4Range(engine, client, from, to)
-    : ingestV2Range(engine, client, from, to);
+    ? ingestV4CatalogRange(engine, client, from, to)
+    : ingestV2CatalogRange(engine, client, from, to);
 }
 
 export function historyCheckpoint(input: {
@@ -79,9 +124,27 @@ export function historyCheckpoint(input: {
 }
 
 export function isHistoryCheckpointVenue(venueId: string): boolean {
-  return venueId.endsWith("-history");
+  return venueId.endsWith("-history") || venueId === CATALOG_TARGET_VENUE;
 }
 
 export function seedHistoryReady(store: MemoryDiscoveryStore): boolean {
   return store.listVenues().length > 0;
+}
+
+export function catalogPlan(span: bigint, batch = historyInitialRange()) {
+  const calls = estimateRpcCalls(span, batch);
+  return {
+    span: span.toString(),
+    batch: batch.toString(),
+    estimatedLogCalls: calls,
+    impractical: catalogScanImpractical(span, batch),
+  };
+}
+
+export async function readV2FactoryPairCount(client: PublicClient): Promise<bigint> {
+  return client.readContract({
+    address: ROBINHOOD_V2_VENUE.factory,
+    abi: V2_FACTORY_ABI,
+    functionName: "allPairsLength",
+  });
 }

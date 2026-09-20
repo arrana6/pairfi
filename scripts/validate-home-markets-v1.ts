@@ -44,7 +44,7 @@ function testHistoryDoesNotCollideWithLive() {
     safeBlock: 11_992n,
     startBlock: 9070n,
   };
-  assert.equal(historyResumeFrom(cp, 9070n), 11_993n);
+  assert.equal(historyResumeFrom(cp, 9070n), 12_001n);
   assert.equal(historyResumeFrom(undefined, 9070n), 9070n);
   const live = read("indexer/discovery/index.ts");
   const backfill = read("indexer/discovery/backfill.ts");

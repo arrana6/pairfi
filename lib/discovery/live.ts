@@ -19,7 +19,8 @@ import {
 } from "./events";
 import { DiscoveryEngine, type DiscoveryStore } from "./engine";
 import { readErc20Metadata, getBlockTimestamp, getTxFrom } from "./erc20";
-import { isRangeTooLarge, shrinkRange, withRpcRetry } from "./rpc";
+import { getLogsSafe } from "./adaptive-logs";
+import { withRpcRetry } from "./rpc";
 import {
   discoveryBatchSize,
   discoveryChainId,
@@ -46,7 +47,7 @@ export function createDiscoveryClient(rpcUrl = robinhoodMainnetRpcUrl()): Public
   });
   return createPublicClient({
     chain,
-    transport: http(url, { timeout: 20_000, batch: true }),
+    transport: http(url, { timeout: 45_000, batch: true }),
   });
 }
 
@@ -243,7 +244,7 @@ export function seedVenues(store: DiscoveryStore) {
   for (const venue of seedVenueRecords()) store.upsertVenue(venue);
 }
 
-export { discoveryBatchSize };
+export { discoveryBatchSize, getLogsSafe };
 
 const V2_PAIR_LOG_CHUNK = 40;
 
@@ -287,39 +288,86 @@ async function getV2PairLogs(
   }
 }
 
-async function getLogsSafe(
+/**
+ * Catalog-only V4 scan. Initialize events establish markets without requiring swaps.
+ */
+export async function ingestV4CatalogRange(
+  engine: DiscoveryEngine,
   client: PublicClient,
-  params: {
-    address?: `0x${string}` | `0x${string}`[];
-    events: unknown[];
-    fromBlock: bigint;
-    toBlock: bigint;
-  },
-): Promise<Log[]> {
-  try {
-    return (await withRpcRetry(() =>
-      client.getLogs({
-        ...(params.address ? { address: params.address } : {}),
-        events: params.events as never,
-        fromBlock: params.fromBlock,
-        toBlock: params.toBlock,
-      }),
-    )) as Log[];
-  } catch (err) {
-    if (!isRangeTooLarge(err) || params.toBlock <= params.fromBlock) throw err;
-    const parts = shrinkRange(params.fromBlock, params.toBlock);
-    const out: Log[] = [];
-    for (const part of parts) {
-      out.push(
-        ...(await getLogsSafe(client, {
-          ...params,
-          fromBlock: part.from,
-          toBlock: part.to,
-        })),
-      );
-    }
-    return out;
+  fromBlock: bigint,
+  toBlock: bigint,
+): Promise<number> {
+  const chainId = discoveryChainId();
+  const logs = await getLogsSafe(client, {
+    address: ROBINHOOD_V4_VENUE.poolManager,
+    events: [V4_INITIALIZE_EVENT],
+    fromBlock,
+    toBlock,
+  });
+  logs.sort(compareLogs);
+  const timestamps = new Map<bigint, Date>();
+  for (const log of logs) {
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
+    const init = decodeV4Initialize(log);
+    if (!init) continue;
+    const ts = await blockTime(client, timestamps, log.blockNumber);
+    await engine.ingestV4Initialize(chainId, init, {
+      timestamp: ts,
+      txHash: log.transactionHash,
+      logIndex: log.logIndex,
+      blockNumber: log.blockNumber,
+    });
   }
+  return logs.length;
+}
+
+/**
+ * Catalog-only V2 scan. PairCreated is enough to persist a market.
+ */
+export async function ingestV2CatalogRange(
+  engine: DiscoveryEngine,
+  client: PublicClient,
+  fromBlock: bigint,
+  toBlock: bigint,
+): Promise<number> {
+  const chainId = discoveryChainId();
+  const logs = await getLogsSafe(client, {
+    address: ROBINHOOD_V2_VENUE.factory,
+    events: [V2_PAIR_CREATED_EVENT],
+    fromBlock,
+    toBlock,
+  });
+  logs.sort(compareLogs);
+  const timestamps = new Map<bigint, Date>();
+  for (const log of logs) {
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
+    const decoded = decodeV2PairCreated(log);
+    if (!decoded) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
+    const ts = await blockTime(client, timestamps, log.blockNumber);
+    try {
+      await engine.ingestV2PairCreated(chainId, decoded, {
+        timestamp: ts,
+        txHash: log.transactionHash,
+        logIndex: log.logIndex,
+        blockNumber: log.blockNumber,
+      });
+    } catch {
+      engine.stats.skippedMalformedLogs += 1;
+    }
+  }
+  return logs.length;
+}
+
+/** Larger windows while the live worker is far behind head. getLogsSafe still splits on provider limits. */
+export function liveCatchUpBatch(behind: bigint): bigint {
+  const configured = discoveryBatchSize();
+  if (behind > 1_000_000n) return 8_000n;
+  if (behind > 100_000n) return 4_000n;
+  if (behind > 10_000n) return 2_000n;
+  return configured;
 }
 
 function compareLogs(a: Log, b: Log) {

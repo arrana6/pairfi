@@ -78,6 +78,30 @@ export const STATE_VIEW_ABI = [
   },
 ] as const;
 
+export const V2_FACTORY_ABI = [
+  {
+    type: "function",
+    name: "allPairsLength",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
+
+export const V2_PAIR_ABI = [
+  {
+    type: "function",
+    name: "getReserves",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      { name: "reserve0", type: "uint112" },
+      { name: "reserve1", type: "uint112" },
+      { name: "blockTimestampLast", type: "uint32" },
+    ],
+  },
+] as const;
+
 export const POOL_MANAGER_VIEW_ABI = [
   { type: "function", name: "protocolFeeController", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
 ] as const;
@@ -104,10 +128,6 @@ export const ERC20_STRING_ABI = [
 export const ERC20_BYTES32_ABI = [
   { type: "function", name: "name", stateMutability: "view", inputs: [], outputs: [{ type: "bytes32" }] },
   { type: "function", name: "symbol", stateMutability: "view", inputs: [], outputs: [{ type: "bytes32" }] },
-] as const;
-
-export const V2_FACTORY_ABI = [
-  { type: "function", name: "allPairsLength", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
 ] as const;
 
 function decode<T>(abi: readonly unknown[], log: { data: Hex; topics: readonly Hex[] }, eventName: string): T | null {

@@ -98,6 +98,10 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   snapshots: LiquiditySnapshotRecord[] = [];
   candles = new Map<string, DiscoveryCandleRecord>();
   checkpoints = new Map<string, DiscoveryCheckpoint>();
+  dirtyVenues = new Set<string>();
+  dirtyAssets = new Set<string>();
+  dirtyMarkets = new Set<string>();
+  dirtyCheckpoints = new Set<string>();
 
   getVenue(id: string) {
     return this.venues.get(id);
@@ -107,6 +111,7 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   }
   upsertVenue(row: DiscoveryVenueRecord) {
     this.venues.set(row.id, row);
+    this.dirtyVenues.add(row.id);
   }
   getAsset(id: string) {
     return this.assets.get(id);
@@ -118,6 +123,7 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
     const prev = this.assets.get(row.id);
     const next = prev ? { ...prev, ...row, firstSeenBlock: prev.firstSeenBlock, firstSeenAt: prev.firstSeenAt } : row;
     this.assets.set(next.id, next);
+    this.dirtyAssets.add(next.id);
     return next;
   }
   getMarket(id: string) {
@@ -133,6 +139,7 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
     const prev = this.markets.get(row.id);
     const next = prev ? { ...prev, ...row } : row;
     this.markets.set(next.id, next);
+    this.dirtyMarkets.add(next.id);
     return next;
   }
   getSwap(id: string) {
@@ -178,12 +185,19 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   }
   upsertCheckpoint(row: DiscoveryCheckpoint) {
     this.checkpoints.set(row.id, row);
+    this.dirtyCheckpoints.add(row.id);
   }
   /** Drop in-memory swaps/candles/snapshots after a persisted historical batch. */
   clearVolatile() {
     this.swaps.clear();
     this.snapshots = [];
     this.candles.clear();
+  }
+  clearDirty() {
+    this.dirtyVenues.clear();
+    this.dirtyAssets.clear();
+    this.dirtyMarkets.clear();
+    this.dirtyCheckpoints.clear();
   }
 }
 
@@ -224,6 +238,9 @@ export class DiscoveryEngine {
     }
     const id = assetId(input.chainId, normalized);
     const existing = this.store.getAsset(id);
+    if (existing && (native || existing.metadataStatus !== METADATA_STATUS.FAILED)) {
+      return existing;
+    }
     let meta: ResolvedTokenMetadata;
     if (native) meta = NATIVE_META;
     else {

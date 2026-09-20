@@ -38,7 +38,7 @@ export function isRetryableRpcError(err: unknown): boolean {
   const message = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${nested?.message ?? ""} ${nested?.code ?? ""} ${deep?.message ?? ""} ${deep?.code ?? ""}`.toLowerCase();
   const code = e?.code ?? nested?.code ?? deep?.code;
   if (code === -32000 || code === -32603 || code === "TIMEOUT" || code === "ECONNRESET" || code === "ENOTFOUND" || code === "EAI_AGAIN") return true;
-  return /timeout|temporar|econnreset|socket hang|503|502|504|header not found|block range|fetch failed|enotfound|eai_again|network|econnrefused|enettunreach/.test(message);
+  return /timeout|temporar|econnreset|socket hang|503|502|504|header not found|block range|fetch failed|http request failed|enotfound|eai_again|network|econnrefused|enettunreach/.test(message);
 }
 
 function delay(ms: number, sleep?: (ms: number) => Promise<void>): Promise<void> {
@@ -81,5 +81,5 @@ export function shrinkRange(fromBlock: bigint, toBlock: bigint): Array<{ from: b
 
 export function isRangeTooLarge(err: unknown): boolean {
   const message = `${(err as Error)?.message ?? ""}`.toLowerCase();
-  return /query returned more than|log response size|block range|too many results|limit exceeded/.test(message);
+  return /query returned more than|log response size|block range|too many results|limit exceeded|exceeds limit|more than \d+ results/.test(message);
 }
