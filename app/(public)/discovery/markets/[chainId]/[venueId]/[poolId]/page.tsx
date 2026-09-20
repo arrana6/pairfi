@@ -2,13 +2,12 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useDiscoveryMarket, useDiscoveryMarketPassport } from "@/hooks/use-api";
+import { useDiscoveryCandles, useDiscoveryMarket } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
-import { PairPassport } from "@/components/discovery/pair-passport";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { shortAddress } from "@/lib/format";
+import { formatPercent, formatUsd, shortAddress, timeAgo } from "@/lib/format";
 import { ClientTime } from "@/components/client-time";
 
 export default function DiscoveryMarketPage({
@@ -18,70 +17,98 @@ export default function DiscoveryMarketPage({
 }) {
   const { chainId, venueId, poolId } = use(params);
   const { data, isLoading, isError } = useDiscoveryMarket(chainId, venueId, poolId);
-  const passportQuery = useDiscoveryMarketPassport(chainId, venueId, poolId);
+  const candles = useDiscoveryCandles(chainId, venueId, poolId, "5m");
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !data) {
-    return <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Market not found in the discovery index.</p>;
+    return <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Market not found in the Robinhood index.</p>;
   }
   const m = data.market;
+  const related = data.relatedMarkets ?? [];
+  const chartAvailable = (candles.data?.candles.length ?? 0) > 0;
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/discovery" className="text-xs text-primary hover:underline">
-          ← Discovery
-        </Link>
-        <Link
-          href={`/discovery/markets/${chainId}/${venueId}/${encodeURIComponent(poolId)}/passport`}
-          className="text-xs text-primary hover:underline"
-        >
-          Open passport
-        </Link>
-      </div>
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1">
+      <Link href="/#live-robinhood-markets" className="text-xs text-primary hover:underline">
+        ← Markets
+      </Link>
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{m.pair}</h1>
-            <VenueBadge classification={m.classification} venueName={m.venueName} />
+            <VenueBadge classification={m.classification} venueName={m.venueName} venueId={m.venueId} />
           </div>
-          <p className="text-sm text-muted-foreground">
-            {m.venueName} · {m.classification} · not a PairFi launch unless labeled PAIRFI
-          </p>
-          <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
-            <span>Pool {shortAddress(m.poolId, 8)}</span>
-            <span>
-              Base <ExplorerLink value={m.base.address} kind="token" chainId={Number(chainId)} />
-              {" · "}
-              <Link href={`/discovery/assets/${m.base.address}/graph`} className="hover:underline">
-                Pair Graph
-              </Link>
-            </span>
-            <span>
-              Quote <ExplorerLink value={m.quote.address} kind="token" chainId={Number(chainId)} />
-              {" · "}
-              <Link href={`/discovery/assets/${m.quote.address}/graph`} className="hover:underline">
-                Pair Graph
-              </Link>
-            </span>
-          </div>
+          <p className="mt-1 text-sm text-muted-foreground">Robinhood Chain Mainnet · 4663 · Analytics / discovery only</p>
+          <p className="text-xs text-muted-foreground">Not a PairFi launch. External Buy/Sell is disabled.</p>
         </div>
       </div>
 
-      {passportQuery.isLoading && <Skeleton className="h-64" />}
-      {passportQuery.data && (
-        <div id="passport">
-          <PairPassport passport={passportQuery.data} />
-          <div className="mt-4">
-            <DiscoveryMarketChart
-              chainId={chainId}
-              venueId={venueId}
-              poolId={poolId}
-              quoteSymbol={passportQuery.data.quote.displaySymbol}
-              hasTrades={passportQuery.data.metrics.hasTrades}
-              chartAvailable={passportQuery.data.metrics.chartAvailable}
-            />
-          </div>
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Price" value={m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
+        <Stat label="24h" value={m.change24hPct != null ? formatPercent(m.change24hPct) : "—"} />
+        <Stat label="Liquidity" value={m.liquidityUsd ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
+        <Stat label="Vol 24h" value={m.volume24hUsd ? formatUsd(m.volume24hUsd) : "—"} />
+        <Stat label="Trades" value={String(m.trades24h || m.tradeCount || "—")} />
+        <Stat label="Buys / Sells" value={`${m.buyCount ?? "—"} / ${m.sellCount ?? "—"}`} />
+        <Stat label="Age" value={timeAgo(m.createdAt)} />
+        <Stat label="Venue" value={m.venueName} />
+      </dl>
+
+      <DiscoveryMarketChart
+        chainId={chainId}
+        venueId={venueId}
+        poolId={poolId}
+        quoteSymbol={m.quote.symbol ?? "QUOTE"}
+        hasTrades={m.tradeCount > 0}
+        chartAvailable={chartAvailable}
+      />
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-md border bg-card p-4">
+          <h2 className="text-sm font-semibold">Token info</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <KV k="Name" v={m.base.name ?? "—"} />
+            <KV k="Symbol" v={m.base.symbol ?? "—"} />
+            <KV k="Decimals" v={m.base.decimals != null ? String(m.base.decimals) : "—"} />
+            <KV k="Total supply" v={m.base.totalSupply ?? "—"} />
+            <KV k="Base contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={Number(chainId)} />} />
+            <KV k="Quote contract" v={<ExplorerLink value={m.quote.address} kind="token" chainId={Number(chainId)} />} />
+          </dl>
         </div>
+        <div className="rounded-md border bg-card p-4">
+          <h2 className="text-sm font-semibold">Contract info</h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <KV k="Pool ID" v={<span className="mono text-xs">{shortAddress(m.poolId, 8)}</span>} />
+            <KV
+              k="Pool address"
+              v={m.poolAddress ? <ExplorerLink value={m.poolAddress} kind="address" chainId={Number(chainId)} /> : "—"}
+            />
+            <KV k="Fee tier" v={m.feeTier != null ? String(m.feeTier) : "—"} />
+            <KV k="Created" v={timeAgo(m.createdAt)} />
+          </dl>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-lg font-semibold">Other markets</h2>
+          <div className="space-y-2">
+            {related.map((r) => (
+              <Link
+                key={r.marketKey}
+                href={`/discovery/markets/${r.chainId}/${r.venueId}/${r.poolId}`}
+                className="flex items-center justify-between rounded-md border bg-card p-3"
+              >
+                <div>
+                  <p className="font-medium">{r.pair}</p>
+                  <VenueBadge classification={r.classification} venueName={r.venueName} venueId={r.venueId} />
+                </div>
+                <p className="text-sm">{r.priceUsd ? formatUsd(r.priceUsd, false) : r.priceQuote ?? "—"}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       <section>
@@ -119,8 +146,26 @@ export default function DiscoveryMarketPage({
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-xs text-muted-foreground">Showing the latest 25 swaps. Older history stays on the indexer.</p>
       </section>
-      <p className="text-xs text-muted-foreground">Buy/Sell routing is not available in this milestone.</p>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md border bg-card px-3 py-2">
+      <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-sm font-medium">{value}</dd>
+    </div>
+  );
+}
+
+function KV({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <dt className="text-muted-foreground">{k}</dt>
+      <dd className="text-right">{v}</dd>
     </div>
   );
 }

@@ -508,11 +508,12 @@ function testSourceIntegrationAndFallback() {
   assert.match(list, /data-pair-graph-list/);
   assert.match(list, /Market relationships/);
   assert.match(canvas, /data-pair-graph-canvas/);
-  assert.match(assetPage, /Pair Graph/);
+  assert.doesNotMatch(assetPage, /Pair Graph/);
   assert.match(assetPage, /Markets using/);
   assert.match(discoveryAsset, /DiscoveryAssetNav/);
-  assert.match(discoveryNav, /Pair Graph/);
-  assert.match(tokenPage, /Pair Graph/);
+  assert.doesNotMatch(discoveryNav, /Pair Graph/);
+  assert.doesNotMatch(tokenPage, /Pair Graph/);
+  assert.equal(existsSync(resolve(ROOT, "lib/discovery/graph-model.ts")), true);
   assert.equal(marketsPage.includes("PairGraphExplorer"), false);
   assert.equal(pairsPage.includes("PairGraphExplorer"), false);
   assert.doesNotMatch(explorer, /risk score|trust score|safety score|AI rating/i);

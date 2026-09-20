@@ -49,9 +49,25 @@ export type SearchPayload = {
     v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
     priceUsd: string | null;
     volume24hUsd: string | null;
+    href?: string;
+    venueLabel?: string;
+    source?: "pairfi" | "discovery";
+    liquidityUsd?: string | null;
+    primary?: boolean;
+    baseAddress?: string;
+    quoteAddress?: string;
   }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
-  tokens?: { address: string; symbol: string; name: string; creator: string; marketCount: number }[];
+  tokens?: {
+    address: string;
+    symbol: string;
+    name: string;
+    creator: string;
+    marketCount: number;
+    source?: "pairfi" | "discovery";
+    href?: string;
+    markets?: SearchPayload["markets"];
+  }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
   meta: DataMeta;

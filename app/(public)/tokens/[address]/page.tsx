@@ -15,7 +15,7 @@ import { TokenSocialLinks } from "@/components/token-socials";
 import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
-import { pairGraphHref } from "@/lib/discovery/graph-model";
+import { VenueBadge } from "@/components/discovery/venue-badge";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
@@ -57,12 +57,11 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
           <TokenSocialLinks fields={t} className="mt-2" />
         </div>
         <div className="flex flex-col gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href={pairGraphHref(t.address, "discovery")}>Pair Graph</Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/creator">Creator dashboard</Link>
-          </Button>
+          {data.pairFiNative !== false && (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/creator">Creator dashboard</Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -77,9 +76,30 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
       <section>
         <h2 className="mb-2 text-lg font-semibold">Markets</h2>
         <p className="mb-3 text-sm text-muted-foreground">
-          One token contract can have multiple PairFi markets. Each row is a distinct {t.symbol} / quote pair.
+          One token contract can have multiple markets. Select a specific pair — no market is chosen automatically.
         </p>
-        <MarketTable markets={data.markets} emptyMessage="No markets indexed for this token." />
+        {data.markets.length > 0 && <MarketTable markets={data.markets} emptyMessage="No PairFi markets indexed for this token." />}
+        {(data.discoveredMarkets?.length ?? 0) > 0 && (
+          <div className="mt-4 space-y-2">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">Robinhood discovered markets</p>
+            {data.discoveredMarkets!.map((m) => (
+              <Link
+                key={m.marketKey}
+                href={`/discovery/markets/${m.chainId}/${m.venueId}/${m.poolId}`}
+                className="flex items-center justify-between rounded-md border bg-card p-3"
+              >
+                <div>
+                  <p className="font-medium">{m.pair}</p>
+                  <VenueBadge classification={m.classification} venueName={m.venueName} venueId={m.venueId} />
+                </div>
+                <p className="text-sm">{m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"}</p>
+              </Link>
+            ))}
+          </div>
+        )}
+        {data.markets.length === 0 && (data.discoveredMarkets?.length ?? 0) === 0 && (
+          <p className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">No markets indexed for this token.</p>
+        )}
       </section>
 
       {(isConnected || isCreator) && (

@@ -23,7 +23,6 @@ const PRIMARY = [
 ];
 
 const MORE = [
-  { href: "/discovery", label: "Discovery" },
   { href: "/categories", label: "Categories" },
   { href: "/narratives", label: "Narratives" },
   { href: "/analytics", label: "Analytics" },

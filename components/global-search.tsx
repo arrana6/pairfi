@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Loader2 } from "lucide-react";
 import { useSearch } from "@/hooks/use-api";
-import { MarketStatusBadge, StatusBadge, assetTypeLabel } from "@/components/status-badge";
+import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { SEARCH_HINTS } from "@/lib/product/catalog";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
@@ -105,7 +105,11 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
           {!hasResults && !isFetching && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
               No results for “{debounced}”.
-              {looksLikePoolId ? " V4 Pool ID search uses the current catalog only." : looksLikeAddress ? " Contract search uses the current catalog only." : ""}
+              {looksLikePoolId
+                ? " No indexed V4 pool matches that pool ID."
+                : looksLikeAddress
+                  ? " No PairFi or Robinhood market matches that contract."
+                  : ""}
             </p>
           )}
           {group(rows, "token").length ? (
@@ -169,7 +173,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
     rows.push({
       key: `token-${t.address}`,
       kind: "token",
-      go: () => go(`/tokens/${t.address}`),
+      go: () => go(t.href ?? `/tokens/${t.address}`),
       children: (
         <>
           <span className="font-medium">{t.symbol}</span>
@@ -179,6 +183,23 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
         </>
       ),
     });
+    if ((t.markets?.length ?? 0) > 1) {
+      for (const m of t.markets ?? []) {
+        rows.push({
+          key: `token-market-${t.address}-${m.pairId}`,
+          kind: "pair",
+          go: () => go(m.href ?? `/pairs/${m.pairId}`),
+          children: (
+            <>
+              <span className="font-medium">{m.symbol}</span>
+              <span className="text-muted-foreground">{m.venueLabel ?? m.name}</span>
+              {m.primary ? <span className="text-[10px] uppercase tracking-wider text-primary">Highest Liquidity</span> : null}
+              <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
+            </>
+          ),
+        });
+      }
+    }
   }
   for (const m of data.markets) {
     const [base, quote] = m.symbol.split(" / ");
@@ -186,7 +207,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
     rows.push({
       key: `pair-${m.pairId}`,
       kind: "pair",
-      go: () => go(`/pairs/${m.pairId}`),
+      go: () => go(m.href ?? `/pairs/${m.pairId}`),
       children: (
         <>
           <span className="font-medium">
@@ -194,8 +215,9 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
             {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
           </span>
           <span className="truncate text-muted-foreground">{match ?? m.name}</span>
-          <span className="ml-auto tabular text-xs">{formatUsd(m.priceUsd, false)}</span>
-          <MarketStatusBadge market={m} />
+          <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}</span>
+          <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
+          {m.source === "pairfi" && m.status ? <span className="text-[10px] text-muted-foreground">{m.status}</span> : null}
         </>
       ),
     });

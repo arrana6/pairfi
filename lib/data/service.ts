@@ -36,6 +36,9 @@ import type {
   TradesResult,
 } from "@/lib/data/types";
 import type { LivePool } from "@/lib/data/types";
+import { mergeDiscoverySearch } from "@/lib/home/search";
+import { getDiscoveryAsset } from "@/lib/discovery/queries";
+import { discoveryChainId } from "@/lib/discovery/venues";
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
@@ -690,32 +693,58 @@ export async function serviceToken(address: string) {
     where: { address: addr },
     include: { metadata: true, pairs: { include: pairInclude } },
   });
-  if (!token) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
-  const markets = withSource(await Promise.all(token.pairs.map((p) => summarize(p as never))));
+  let discovered: Awaited<ReturnType<typeof getDiscoveryAsset>> = null;
+  try {
+    discovered = await getDiscoveryAsset(discoveryChainId(), addr);
+  } catch {
+    discovered = null;
+  }
+  if (!token && !discovered) return { error: TOKEN_NOT_FOUND_MESSAGE, status: 404, code: "TOKEN_NOT_INDEXED" } as const;
+  const markets = token ? withSource(await Promise.all(token.pairs.map((p) => summarize(p as never)))) : [];
   markets.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
+  const discoveredMarkets = discovered?.markets ?? [];
   return {
-    token: {
-      address: token.address,
-      name: token.name,
-      symbol: token.symbol,
-      totalSupply: token.totalSupply.toFixed(),
-      creator: token.creator,
-      createdAt: token.createdAt.toISOString(),
-      txHash: token.txHash,
-      logoUrl: token.metadata?.logoUrl ?? null,
-      description: token.metadata?.description ?? null,
-      website: token.metadata?.website ?? null,
-      x: token.metadata?.x ?? null,
-      telegram: token.metadata?.telegram ?? null,
-      discord: token.metadata?.discord ?? null,
-      github: token.metadata?.github ?? null,
-    },
+    token: token
+      ? {
+          address: token.address,
+          name: token.name,
+          symbol: token.symbol,
+          totalSupply: token.totalSupply.toFixed(),
+          creator: token.creator,
+          createdAt: token.createdAt.toISOString(),
+          txHash: token.txHash,
+          logoUrl: token.metadata?.logoUrl ?? null,
+          description: token.metadata?.description ?? null,
+          website: token.metadata?.website ?? null,
+          x: token.metadata?.x ?? null,
+          telegram: token.metadata?.telegram ?? null,
+          discord: token.metadata?.discord ?? null,
+          github: token.metadata?.github ?? null,
+        }
+      : {
+          address: discovered!.asset.address,
+          name: discovered!.asset.name ?? discovered!.asset.symbol ?? "Unknown",
+          symbol: discovered!.asset.symbol ?? "UNKNOWN",
+          totalSupply: discovered!.asset.totalSupply ?? "0",
+          creator: "",
+          createdAt: discovered!.asset.firstSeenAt.toISOString(),
+          txHash: "",
+          logoUrl: null,
+          description: null,
+          website: null,
+          x: null,
+          telegram: null,
+          discord: null,
+          github: null,
+        },
     markets,
+    discoveredMarkets,
     stats: {
-      markets: markets.length,
+      markets: markets.length + discoveredMarkets.length,
       volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
       liquidityUsd: markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0),
     },
+    pairFiNative: Boolean(token),
     meta: demoMeta(),
   };
 }
@@ -958,7 +987,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
       prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
       follow && isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
     ]);
-    return {
+    const payload = {
       markets: markets.map((m) => ({
         pairId: m.pairId,
         symbol: `${m.base.symbol} / ${m.quote.symbol}`,
@@ -971,6 +1000,11 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
           : null,
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
+        href: `/pairs/${m.pairId}`,
+        venueLabel: "PairFi",
+        source: "pairfi" as const,
+        baseAddress: m.base.address,
+        quoteAddress: m.quote.address,
       })),
       assets: assets.map((a) => ({ address: a.address, symbol: a.symbol, name: a.name, type: a.type, status: a.status, marketCount: a.marketCount })),
       tokens: tokens.map((t) => ({
@@ -979,11 +1013,18 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         name: t.name,
         creator: t.creator,
         marketCount: t._count.pairs,
+        href: `/tokens/${t.address}`,
+        source: "pairfi" as const,
       })),
       narratives,
       creators: creators.map((c) => ({ wallet: c.creator, markets: c._count._all })),
       meta: demoMeta(),
     };
+    try {
+      return await mergeDiscoverySearch(payload, q);
+    } catch {
+      return payload;
+    }
   }
 
   const [gt, catalog] = await Promise.all([geckoSearchPools(q), liveMarkets()]);
@@ -1060,7 +1101,7 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
   const markets = filtered.slice(0, 10).map(livePoolToMarket);
   const { assets } = await serviceAssets();
   const { narratives } = await serviceNarratives();
-  return {
+  const livePayload = {
     markets: markets.map((m) => ({
       pairId: m.pairId,
       symbol: m.symbol,
@@ -1081,6 +1122,11 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
     creators: [],
     meta: meta(["geckoterminal", ...catalog.sources], catalog.warnings),
   };
+  try {
+    return await mergeDiscoverySearch(livePayload, q);
+  } catch {
+    return livePayload;
+  }
 }
 
 export async function serviceCompare(ids: string[]): Promise<{ markets: MarketDetailResult[]; meta: DataMeta }> {

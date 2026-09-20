@@ -116,7 +116,7 @@ export const LAUNCH_FLOW = [
   { id: "launch", label: "Launch", detail: "One on-chain factory transaction." },
 ] as const;
 
-export const SEARCH_HINTS = ["token name", "token symbol", "quote asset", "pair", "contract address", "V4 pool ID", "creator"] as const;
+export const SEARCH_HINTS = ["token name", "token symbol", "pair", "contract address", "pool address", "V4 pool ID"] as const;
 
 export const RECENT_LAUNCH_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -1,11 +1,11 @@
 import { Pill } from "@/components/status-badge";
-import { venueLabel } from "@/lib/discovery/graph-model";
+import { venueChipLabel } from "@/lib/discovery/graph-model";
 
 export function VenueBadge({ classification, venueName, venueId }: { classification: string; venueName?: string; venueId?: string }) {
-  const label = venueLabel({ classification, venueName, venueId });
-  const tone = label === "PAIRFI" ? "green" : label.startsWith("UNISWAP") ? "violet" : "blue";
+  const label = venueChipLabel({ classification, venueName, venueId });
+  const tone = label === "PairFi" ? "green" : label.startsWith("Uniswap") ? "violet" : "blue";
   return (
-    <Pill tone={tone} className="uppercase">
+    <Pill tone={tone}>
       {label}
     </Pill>
   );

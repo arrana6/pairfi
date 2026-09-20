@@ -22,6 +22,7 @@ export function PairHero({ market: m }: { market: Market }) {
             {m.base.symbol} / {m.quote.symbol}
           </h1>
           <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="md" showKicker={false} />
+          <Pill tone="green">PairFi Native</Pill>
           {m.isPrimary ? <Pill tone="blue">Primary</Pill> : <Pill tone="neutral">Secondary</Pill>}
           <MarketStatusBadge market={m} />
           {isTestnet && <TestOracleBadge status={m.quote.oracleStatus} />}
@@ -30,6 +31,7 @@ export function PairHero({ market: m }: { market: Market }) {
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {m.base.symbol} quoted in {m.quote.symbol} · {activeChain.name}
+          {isTestnet ? ` · ${activeChain.id}` : ""}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>

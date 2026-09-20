@@ -9,6 +9,7 @@ import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { PairExamples } from "@/components/pair-examples";
 import { DiscoveryNav } from "@/components/discovery-nav";
+import { HomeMarkets } from "@/components/home-markets";
 import { RelativeFormulaPreview } from "@/components/relative-performance";
 import { useMarkets, useStats } from "@/hooks/use-api";
 import { formatCount, formatUsd } from "@/lib/format";
@@ -49,6 +50,8 @@ export function HomeView({ initial }: { initial?: Stats }) {
           <Metric label="Quote assets" value={data ? formatCount(data.totals.quoteAssets) : undefined} />
         </dl>
       </section>
+
+      <HomeMarkets />
 
       {isError && !data && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">

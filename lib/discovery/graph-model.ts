@@ -107,6 +107,18 @@ export function compactEdgeCaption(edge: Pick<GraphEdge, "venueLabel" | "feeTier
   return fee ? `${edge.venueLabel} ${fee}` : edge.venueLabel;
 }
 
+export function venueChipLabel(input: {
+  classification?: string | null;
+  venueName?: string | null;
+  venueId?: string | null;
+}): string {
+  const raw = venueLabel(input);
+  if (raw === "PAIRFI") return "PairFi";
+  if (raw === "UNISWAP V4") return "Uniswap V4";
+  if (raw === "UNISWAP V2") return "Uniswap V2";
+  return raw;
+}
+
 export function venueLabel(input: {
   classification?: string | null;
   venueName?: string | null;

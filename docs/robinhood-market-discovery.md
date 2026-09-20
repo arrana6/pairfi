@@ -90,6 +90,39 @@ A token with no market can exist as `DiscoveredAsset`. This phase does **not** s
 
 Candles are aggregated from indexed swaps for `1m 5m 15m 1h 4h 1d 1w`. Empty buckets are omitted. Buy/sell counts are stored only when swap direction maps cleanly.
 
+## V1 public product
+
+Public V1 is the existing PairFi launch product plus a Robinhood market explorer on the home page. Pair Graph and Pair Passport stay in the codebase and behind direct routes; they are not part of the public navigation.
+
+Default home ranking is PairFi-first, then other 4663 venues. That is product order, not invented volume or activity.
+
+### Trending formula
+
+Never displayed. Missing inputs are 0.
+
+```
+score = (volume24hUsd ?? 0) + (trades24h ?? 0) * 25 + recencyBoost
+recencyBoost = last trade < 1h → 100; < 24h → 10; else 0
+```
+
+Inactive PairFi markets are not boosted on Trending / Top Volume / Liquidity.
+
+## Historical backfill
+
+Proven start blocks (Uniswap/contracts `deployments/4663.md` + Blockscout):
+
+| Venue | Address | Start block | Deploy tx |
+| --- | --- | --- | --- |
+| Uniswap V4 PoolManager | `0x8366a39CC670B4001A1121B8F6A443A643e40951` | 9070 | `0x4fb28d4935866f462582c6c931c6f2705e55f5be5eb178c7d8d9329a95c44c41` |
+| Uniswap V2 Factory | `0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f` | 8928 | `0x2fc08b6c72d5f2120cec9f3be8ed0b45c210d51adbc87f33b2135886681edaf7` |
+
+```
+pnpm discovery:indexer   # live tail, existing Railway worker
+pnpm discovery:backfill  # historical catch-up, separate checkpoints `*-history`
+```
+
+Backfill stops at the live worker start / lookback window and does not chase head. Writes are idempotent upserts on the same discovery tables.
+
 ## Live discovery
 
 ```
@@ -124,14 +157,20 @@ Restart-safe: resumes from `DiscoveryIndexerState.safeBlock` (last ingested minu
 | `GET /api/discovery/passport/:address` | Pair Passport facts for an asset (no risk scores) |
 | `GET /api/discovery/markets/:chainId/:venueId/:poolId/passport` | Market-centric Pair Passport |
 | `GET /api/discovery/status` | Indexer checkpoints + venue registry |
+| `GET /api/home/markets` | Homepage PairFi-first feed: `board`, `venue`, `offset`, `limit` |
+| `GET /api/discovery/markets/:chainId/:venueId/:poolId/swaps` | Paginated recent swaps |
 
 Existing `/api/markets` is unchanged.
 
+## Public V1 UI
+
+The homepage (`/`) is the Robinhood market explorer. Immediately below the unchanged PairFi hero: **Live Robinhood Markets**. Pair Graph and Pair Passport stay out of public navigation. Market detail `/discovery/markets/:chainId/:venueId/:poolId` shows chart, token/contract info, related markets, and recent swaps — not the Pair Passport presentation.
+
 ## Internal UI
 
-`/discovery` — preview table (Pair, Venue badge, Price, Liquidity, Volume, Trades, Age). Filter **New markets**. Search. No trading controls.
+`/discovery` — internal preview table (Pair, Venue badge, Price, Liquidity, Volume, Trades, Age). Not linked from main nav.
 
-Market detail `/discovery/markets/:chainId/:venueId/:poolId` includes Pair Passport (identity, venue, contracts, metrics, related markets) plus the real discovery OHLCV chart. Deep link: `/discovery/markets/:chainId/:venueId/:poolId/passport`.
+Pair Graph (`/discovery/assets/:address/graph`) and Pair Passport (`/discovery/markets/:chainId/:venueId/:poolId/passport`) remain as internal/direct routes. Backend contracts are unchanged.
 
 Holder count, top holder concentration, and creator holdings are **not** shown unless an authoritative indexer value exists. Discovery does not currently provide those fields for Uniswap markets; they are listed as future Passport enrichment.
 

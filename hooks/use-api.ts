@@ -144,12 +144,72 @@ export type SearchResult = {
     v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
     priceUsd: string | null;
     volume24hUsd: string | null;
+    href?: string;
+    venueLabel?: string;
+    source?: "pairfi" | "discovery";
+    liquidityUsd?: string | null;
+    primary?: boolean;
+    baseAddress?: string;
+    quoteAddress?: string;
   }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
-  tokens?: { address: string; symbol: string; name: string; creator: string; marketCount: number }[];
+  tokens?: {
+    address: string;
+    symbol: string;
+    name: string;
+    creator: string;
+    marketCount: number;
+    source?: "pairfi" | "discovery";
+    href?: string;
+    markets?: SearchResult["markets"];
+  }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
 };
+
+export type HomeMarketRow = {
+  id: string;
+  source: "pairfi" | "discovery";
+  href: string;
+  pair: string;
+  base: { address: string; symbol: string; name: string | null };
+  quote: { address: string; symbol: string; name: string | null };
+  priceUsd: string | null;
+  priceQuote: string | null;
+  change24hPct: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  trades: number | null;
+  trades24h: number | null;
+  createdAt: string;
+  lastTradeAt: string | null;
+  venueId: string;
+  venueLabel: string;
+  classification: string;
+  chainId: number;
+  chainLabel: string;
+  native: boolean;
+  tradingEnabled: boolean;
+};
+
+export const useHomeMarkets = (params: Record<string, string | number | undefined> = {}) => {
+  const qs = new URLSearchParams(
+    Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return useApi<{
+    markets: HomeMarketRow[];
+    count: number;
+    nextOffset: number | null;
+    pairFiCount: number;
+    discoveryCount: number;
+    discoveryError: string | null;
+    board: string;
+    venue: string;
+  }>(["home-markets", qs], `/api/home/markets?${qs}`, { refetchInterval: 15_000 });
+};
+
 export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });
 
 export const useToken = (address: string | undefined) =>
@@ -171,6 +231,8 @@ export const useToken = (address: string | undefined) =>
       github: string | null;
     };
     markets: Market[];
+    discoveredMarkets?: DiscoveryMarketRow[];
+    pairFiNative?: boolean;
     stats: { markets: number; volume24hUsd: number; liquidityUsd: number };
   }>(["token", address], address ? `/api/tokens/${address}` : null, {
     refetchInterval: (query) => (query.state.status === "error" ? 3_000 : 15_000),
@@ -195,7 +257,14 @@ export const useDiscoveryMarkets = (params: Record<string, string | undefined> =
 };
 
 export const useDiscoveryMarket = (chainId: string | undefined, venueId: string | undefined, poolId: string | undefined) =>
-  useApi<{ market: DiscoveryMarketRow; swaps: DiscoverySwapRow[] }>(
+  useApi<{
+    market: DiscoveryMarketRow;
+    swaps: DiscoverySwapRow[];
+    relatedMarkets?: DiscoveryMarketRow[];
+    nextSwapCursor?: string | null;
+    analyticsOnly?: boolean;
+    chainLabel?: string;
+  }>(
     ["discovery-market", chainId, venueId, poolId],
     chainId && venueId && poolId ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}` : null,
     { refetchInterval: 10_000 },
@@ -294,8 +363,8 @@ export type DiscoveryMarketRow = {
   pair: string;
   poolId: string;
   poolAddress: string | null;
-  base: { address: string; symbol: string | null; name: string | null };
-  quote: { address: string; symbol: string | null; name: string | null };
+  base: { address: string; symbol: string | null; name: string | null; decimals?: number | null; totalSupply?: string | null };
+  quote: { address: string; symbol: string | null; name: string | null; decimals?: number | null; totalSupply?: string | null };
   priceQuote: string | null;
   priceUsd: string | null;
   liquidity: string | null;
@@ -306,6 +375,11 @@ export type DiscoveryMarketRow = {
   createdAt: string;
   discoveredAt: string;
   status: string;
+  change24hPct?: string | null;
+  feeTier?: number | null;
+  buyCount?: number;
+  sellCount?: number;
+  lastSwapAt?: string | null;
 };
 
 export type DiscoverySwapRow = {

@@ -21,14 +21,14 @@ function req(value: string): Prisma.Decimal {
   return new Prisma.Decimal(value);
 }
 
-export async function persistEngine(engine: DiscoveryEngine): Promise<void> {
+export async function persistEngine(engine: DiscoveryEngine, opts: { mergeCandles?: boolean } = {}): Promise<void> {
   const store = engine.store as MemoryDiscoveryStore;
   for (const venue of store.listVenues()) await persistVenue(venue);
   for (const asset of store.listAssets()) await persistAsset(asset);
   for (const market of store.listMarkets()) await persistMarket(market);
   for (const swap of store.swaps.values()) await persistSwap(swap);
   for (const snap of store.snapshots) await persistSnapshot(snap);
-  for (const candle of store.candles.values()) await persistCandle(candle);
+  for (const candle of store.candles.values()) await persistCandle(candle, { merge: opts.mergeCandles });
   for (const cp of store.checkpoints.values()) await persistCheckpoint(cp);
 }
 
@@ -135,7 +135,11 @@ export async function persistSnapshot(row: LiquiditySnapshotRecord) {
   });
 }
 
-export async function persistCandle(row: DiscoveryCandleRecord) {
+export async function persistCandle(row: DiscoveryCandleRecord, opts: { merge?: boolean } = {}) {
+  if (opts.merge) {
+    await persistCandleMerged(row);
+    return;
+  }
   await prisma.discoveredCandle.upsert({
     where: {
       marketId_interval_openTime: {
@@ -177,6 +181,72 @@ export async function persistCandle(row: DiscoveryCandleRecord) {
   });
 }
 
+async function persistCandleMerged(row: DiscoveryCandleRecord) {
+  const existing = await prisma.discoveredCandle.findUnique({
+    where: {
+      marketId_interval_openTime: {
+        marketId: row.marketId,
+        interval: row.interval,
+        openTime: row.openTime,
+      },
+    },
+  });
+  if (!existing) {
+    await persistCandle(row);
+    return;
+  }
+  const high = cmpDec(existing.high.toFixed(), row.high) >= 0 ? existing.high : req(row.high);
+  const low = cmpDec(existing.low.toFixed(), row.low) <= 0 ? existing.low : req(row.low);
+  const highUsd = maxUsd(existing.highUsd?.toFixed() ?? null, row.highUsd);
+  const lowUsd = minUsd(existing.lowUsd?.toFixed() ?? null, row.lowUsd);
+  await prisma.discoveredCandle.update({
+    where: {
+      marketId_interval_openTime: {
+        marketId: row.marketId,
+        interval: row.interval,
+        openTime: row.openTime,
+      },
+    },
+    data: {
+      high,
+      low,
+      close: req(row.close),
+      closeUsd: d(row.closeUsd),
+      highUsd: highUsd == null ? undefined : req(highUsd),
+      lowUsd: lowUsd == null ? undefined : req(lowUsd),
+      volumeBase: existing.volumeBase.add(req(row.volumeBase)),
+      volumeQuote: existing.volumeQuote.add(req(row.volumeQuote)),
+      volumeUsd:
+        existing.volumeUsd != null || row.volumeUsd != null
+          ? (existing.volumeUsd ?? new Prisma.Decimal(0)).add(req(row.volumeUsd ?? "0"))
+          : undefined,
+      txCount: existing.txCount + row.txCount,
+      buyCount: existing.buyCount + row.buyCount,
+      sellCount: existing.sellCount + row.sellCount,
+    },
+  });
+}
+
+function cmpDec(a: string, b: string): number {
+  try {
+    return new Prisma.Decimal(a).comparedTo(new Prisma.Decimal(b));
+  } catch {
+    return 0;
+  }
+}
+
+function maxUsd(a: string | null, b: string | null): string | null {
+  if (a == null) return b;
+  if (b == null) return a;
+  return cmpDec(a, b) >= 0 ? a : b;
+}
+
+function minUsd(a: string | null, b: string | null): string | null {
+  if (a == null) return b;
+  if (b == null) return a;
+  return cmpDec(a, b) <= 0 ? a : b;
+}
+
 export async function persistCheckpoint(row: DiscoveryCheckpoint) {
   await prisma.discoveryIndexerState.upsert({
     where: { id: row.id },
@@ -202,7 +272,7 @@ export async function loadCheckpoint(chainId: number, venueId: string): Promise<
   };
 }
 
-export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number) {
+export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number, opts: { swaps?: boolean } = {}) {
   const venues = await prisma.marketVenue.findMany({ where: { chainId } });
   for (const v of venues) {
     store.upsertVenue({
@@ -271,6 +341,7 @@ export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number)
       createdLogIndex: m.createdLogIndex,
     });
   }
+  if (opts.swaps === false) return;
   const swaps = await prisma.discoveredSwap.findMany({
     where: { market: { chainId } },
     take: 20_000,

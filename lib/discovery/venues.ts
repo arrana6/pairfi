@@ -123,7 +123,7 @@ export function venueSpecs(chainId = discoveryChainId()): DiscoveryVenueSpec[] {
       liquidityEvent: "Sync(uint112,uint112)",
       quoteBaseMethod: "token0/token1 + canonical USDG/WETH rank",
       pricingMethod: "swap amount ratio and Sync reserves. USD only via USDG or WETH/USDG",
-      notes: "Phase 1 follows pairs created inside the configured lookback window, not the full historical factory.",
+      notes: "Live tail follows recent PairCreated + swaps. Historical PairCreated is ingested by pnpm discovery:backfill from the proven factory deploy block.",
     },
     {
       venueId: PAIRFI_NATIVE_VENUE_ID,

@@ -668,6 +668,9 @@ model DiscoveredMarket {
   @@index([poolId])
   @@index([poolAddress])
   @@index([classification])
+  @@index([chainId, lastSwapAt(sort: Desc)])
+  @@index([chainId, liquidityUsd(sort: Desc)])
+  @@index([chainId, tradeCount(sort: Desc)])
 }
 
 model DiscoveredSwap {

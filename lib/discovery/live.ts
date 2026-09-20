@@ -199,12 +199,7 @@ export async function ingestV2Range(
     }
   }
   if (pairs.size === 0) return created.length;
-  const pairLogs = await getLogsSafe(client, {
-    address: [...pairs],
-    events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
-    fromBlock,
-    toBlock,
-  });
+  const pairLogs = await getV2PairLogs(client, [...pairs], fromBlock, toBlock);
   pairLogs.sort(compareLogs);
   for (const log of pairLogs) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
@@ -250,10 +245,52 @@ export function seedVenues(store: DiscoveryStore) {
 
 export { discoveryBatchSize };
 
+const V2_PAIR_LOG_CHUNK = 40;
+
+async function getV2PairLogs(
+  client: PublicClient,
+  pairs: `0x${string}`[],
+  fromBlock: bigint,
+  toBlock: bigint,
+): Promise<Log[]> {
+  if (pairs.length === 0) return [];
+  if (pairs.length <= V2_PAIR_LOG_CHUNK) {
+    return getLogsSafe(client, {
+      address: pairs,
+      events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
+      fromBlock,
+      toBlock,
+    });
+  }
+  try {
+    const logs = await getLogsSafe(client, {
+      events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
+      fromBlock,
+      toBlock,
+    });
+    const known = new Set(pairs.map((p) => p.toLowerCase()));
+    return logs.filter((log) => known.has(log.address.toLowerCase()));
+  } catch {
+    const out: Log[] = [];
+    for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
+      const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
+      out.push(
+        ...(await getLogsSafe(client, {
+          address: chunk,
+          events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
+          fromBlock,
+          toBlock,
+        })),
+      );
+    }
+    return out;
+  }
+}
+
 async function getLogsSafe(
   client: PublicClient,
   params: {
-    address: `0x${string}` | `0x${string}`[];
+    address?: `0x${string}` | `0x${string}`[];
     events: unknown[];
     fromBlock: bigint;
     toBlock: bigint;
@@ -262,7 +299,7 @@ async function getLogsSafe(
   try {
     return (await withRpcRetry(() =>
       client.getLogs({
-        address: params.address,
+        ...(params.address ? { address: params.address } : {}),
         events: params.events as never,
         fromBlock: params.fromBlock,
         toBlock: params.toBlock,

@@ -179,6 +179,12 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   upsertCheckpoint(row: DiscoveryCheckpoint) {
     this.checkpoints.set(row.id, row);
   }
+  /** Drop in-memory swaps/candles/snapshots after a persisted historical batch. */
+  clearVolatile() {
+    this.swaps.clear();
+    this.snapshots = [];
+    this.candles.clear();
+  }
 }
 
 export class DiscoveryEngine {

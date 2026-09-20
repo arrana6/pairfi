@@ -47,7 +47,9 @@
     "validate:pair-graph": "tsx scripts/validate-pair-graph.ts",
     "validate:pair-passport": "tsx scripts/validate-pair-passport.ts",
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
-    "discovery:indexer": "tsx indexer/discovery/index.ts"
+    "discovery:indexer": "tsx indexer/discovery/index.ts",
+    "discovery:backfill": "tsx indexer/discovery/backfill.ts",
+    "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

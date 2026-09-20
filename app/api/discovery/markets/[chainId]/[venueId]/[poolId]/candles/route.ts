@@ -16,7 +16,9 @@ export async function GET(
     return error("Unsupported interval");
   }
   try {
-    return json(await getDiscoveryCandles(chain, venueId, poolId, interval));
+    return json(
+      await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400)),
+    );
   } catch (e) {
     return error(e instanceof Error ? e.message : "Failed to load candles", 503);
   }
