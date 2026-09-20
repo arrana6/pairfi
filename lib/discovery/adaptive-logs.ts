@@ -1,5 +1,5 @@
 import type { Log, PublicClient } from "viem";
-import { isRangeTooLarge, isRetryableRpcError, shrinkRange, withRpcRetry } from "./rpc";
+import { isRangeTooLarge, shrinkRange, withRpcRetry } from "./rpc";
 
 /** Public Robinhood RPC rejects eth_getLogs above this match count (probed 2026-09-20). */
 export const PROVIDER_GETLOGS_LIMIT = 10_000;
@@ -80,13 +80,12 @@ export async function getLogsSafe(
           fromBlock: params.fromBlock,
           toBlock: params.toBlock,
         }),
-      { retries: 2, baseDelayMs: 400, maxDelayMs: 4_000 },
+      { retries: 6, baseDelayMs: 500, maxDelayMs: 8_000 },
     )) as Log[];
   } catch (err) {
     const span = params.toBlock - params.fromBlock;
-    const canSplit =
-      span >= HISTORY_MIN_RANGE &&
-      (isRangeTooLarge(err) || isRetryableRpcError(err));
+    const timeoutOrRange = isRangeTooLarge(err) || /timeout|http request failed/.test(`${(err as Error)?.message ?? ""}`.toLowerCase());
+    const canSplit = span >= HISTORY_MIN_RANGE && timeoutOrRange;
     if (!canSplit) throw err;
     const parts = shrinkRange(params.fromBlock, params.toBlock);
     const out: Log[] = [];

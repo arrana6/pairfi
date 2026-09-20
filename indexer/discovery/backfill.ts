@@ -53,6 +53,7 @@ async function main() {
   const poll = discoveryPollMs();
   const once = process.env.DISCOVERY_BACKFILL_ONCE !== "0";
   resetRpcRuntimeStats();
+  let consecutiveFailures = 0;
 
   const frozen = await resolveFrozenCatalogCap(client, chainId);
   const cap = frozen.cap;
@@ -129,13 +130,15 @@ async function main() {
         console.log(
           `[backfill] ${venueId} ${range.from}-${range.to}/${range.cap}: ${logs} logs markets=${engine.stats.marketsCreated} assets=${engine.stats.assetsCreated} skipped=${engine.stats.skippedMalformedLogs} window=${ranges[venueId].preferred} rpcRetries=${rpcRuntimeStats.retries}`,
         );
+        consecutiveFailures = 0;
       }
       if (once && !pending) break;
     } catch (err) {
+      consecutiveFailures += 1;
       const message = err instanceof Error ? err.message.split("\n")[0] : String(err);
-      console.error(`[backfill] ${message || "unknown_error"}`);
-      if (once) throw err;
-      await sleep(poll * 2);
+      console.error(`[backfill] ${message || "unknown_error"} failures=${consecutiveFailures}`);
+      if (once && consecutiveFailures >= 25) throw err;
+      await sleep(Math.min(poll * 2 * consecutiveFailures, 30_000));
       continue;
     }
     if (once && pending) continue;
