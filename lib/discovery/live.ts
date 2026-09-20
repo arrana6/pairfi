@@ -255,37 +255,19 @@ async function getV2PairLogs(
   toBlock: bigint,
 ): Promise<Log[]> {
   if (pairs.length === 0) return [];
-  if (pairs.length <= V2_PAIR_LOG_CHUNK) {
-    return getLogsSafe(client, {
-      address: pairs,
-      events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
-      fromBlock,
-      toBlock,
-    });
+  const out: Log[] = [];
+  for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
+    const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
+    out.push(
+      ...(await getLogsSafe(client, {
+        address: chunk,
+        events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
+        fromBlock,
+        toBlock,
+      })),
+    );
   }
-  try {
-    const logs = await getLogsSafe(client, {
-      events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
-      fromBlock,
-      toBlock,
-    });
-    const known = new Set(pairs.map((p) => p.toLowerCase()));
-    return logs.filter((log) => known.has(log.address.toLowerCase()));
-  } catch {
-    const out: Log[] = [];
-    for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
-      const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
-      out.push(
-        ...(await getLogsSafe(client, {
-          address: chunk,
-          events: [V2_SWAP_EVENT, V2_SYNC_EVENT],
-          fromBlock,
-          toBlock,
-        })),
-      );
-    }
-    return out;
-  }
+  return out;
 }
 
 /**
@@ -361,13 +343,41 @@ export async function ingestV2CatalogRange(
   return logs.length;
 }
 
-/** Larger windows while the live worker is far behind head. getLogsSafe still splits on provider limits. */
-export function liveCatchUpBatch(behind: bigint): bigint {
+const LIVE_MIN_BATCH = 50n;
+const LIVE_MAX_CATCH_UP = 800n;
+
+/**
+ * Catch-up windows stay modest: at ~66.4M the V4 PoolManager exceeds the 10k
+ * getLogs cap inside 2_000 blocks. getLogsSafe still splits; this avoids deep recursion.
+ */
+export function liveCatchUpBatch(behind: bigint, failureStreak = 0): bigint {
   const configured = discoveryBatchSize();
-  if (behind > 1_000_000n) return 8_000n;
-  if (behind > 100_000n) return 4_000n;
-  if (behind > 10_000n) return 2_000n;
-  return configured;
+  let batch = configured;
+  if (behind > 1_000_000n) batch = LIVE_MAX_CATCH_UP;
+  else if (behind > 100_000n) batch = 400n;
+  else if (behind > 10_000n) batch = 200n;
+  if (failureStreak > 0) {
+    const shrunk = batch / 2n ** BigInt(Math.min(failureStreak, 4));
+    batch = shrunk < LIVE_MIN_BATCH ? LIVE_MIN_BATCH : shrunk;
+  }
+  return batch < LIVE_MIN_BATCH ? LIVE_MIN_BATCH : batch;
+}
+
+export function liveIndexerHealth(input: {
+  head: bigint;
+  lastBlock: bigint;
+  updatedAtMs: number;
+  nowMs: number;
+  stallMs?: number;
+}): { behind: bigint; ageMs: number; stalled: boolean } {
+  const behind = input.head > input.lastBlock ? input.head - input.lastBlock : 0n;
+  const ageMs = Math.max(0, input.nowMs - input.updatedAtMs);
+  const stallMs = input.stallMs ?? 120_000;
+  return {
+    behind,
+    ageMs,
+    stalled: behind > 100n && ageMs >= stallMs,
+  };
 }
 
 function compareLogs(a: Log, b: Log) {

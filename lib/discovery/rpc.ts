@@ -17,28 +17,77 @@ export type RpcErrorLike = {
   status?: number;
   code?: number | string;
   message?: string;
+  shortMessage?: string;
   details?: unknown;
+  name?: string;
+  cause?: unknown;
 };
 
+const RANGE_TOO_LARGE =
+  /query returned more than|log response size|block range|too many results|limit exceeded|exceeds limit|more than \d+ results|logs matched by query exceeds/;
+
+/** Walk viem/provider wrappers so "An unknown RPC error occurred." still exposes the real cause. */
+export function collectErrorText(err: unknown): string {
+  const parts: string[] = [];
+  let current: unknown = err;
+  const seen = new Set<unknown>();
+  for (let i = 0; i < 6 && current && !seen.has(current); i += 1) {
+    seen.add(current);
+    if (typeof current === "string") {
+      parts.push(current);
+      break;
+    }
+    const e = current as RpcErrorLike;
+    for (const value of [e.name, e.shortMessage, e.message, e.details, e.code, e.status]) {
+      if (value == null || value === "") continue;
+      parts.push(String(value));
+    }
+    current = e.cause;
+  }
+  return parts.join(" ");
+}
+
+export function formatRpcError(err: unknown): string {
+  const text = collectErrorText(err).replace(/\s+/g, " ").trim();
+  if (!text) return "unknown_rpc_error";
+  return text.slice(0, 400);
+}
+
 export function isRateLimited(err: unknown): boolean {
-  const e = err as RpcErrorLike & { cause?: RpcErrorLike; shortMessage?: string };
+  const e = err as RpcErrorLike;
   const status = e?.status ?? (e as { statusCode?: number }).statusCode;
-  const code = e?.code ?? e?.cause?.code;
-  const message = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${e?.cause?.message ?? ""}`.toLowerCase();
+  const code = e?.code ?? (e.cause as RpcErrorLike | undefined)?.code;
+  const message = collectErrorText(err).toLowerCase();
   if (status === 429) return true;
   if (code === -32005 || code === "429" || code === 429) return true;
   return /rate limit|too many requests|429|over rate|capacity/.test(message);
 }
 
+export function isRangeTooLarge(err: unknown): boolean {
+  return RANGE_TOO_LARGE.test(collectErrorText(err).toLowerCase());
+}
+
 export function isRetryableRpcError(err: unknown): boolean {
+  if (isRangeTooLarge(err)) return false;
   if (isRateLimited(err)) return true;
-  const e = err as RpcErrorLike & { shortMessage?: string; cause?: RpcErrorLike & { cause?: RpcErrorLike } };
-  const nested = e?.cause;
-  const deep = nested?.cause;
-  const message = `${e?.message ?? ""} ${e?.shortMessage ?? ""} ${nested?.message ?? ""} ${nested?.code ?? ""} ${deep?.message ?? ""} ${deep?.code ?? ""}`.toLowerCase();
+  const e = err as RpcErrorLike;
+  const nested = e?.cause as RpcErrorLike | undefined;
+  const deep = nested?.cause as RpcErrorLike | undefined;
+  const message = collectErrorText(err).toLowerCase();
   const code = e?.code ?? nested?.code ?? deep?.code;
-  if (code === -32000 || code === -32603 || code === "TIMEOUT" || code === "ECONNRESET" || code === "ENOTFOUND" || code === "EAI_AGAIN") return true;
-  return /timeout|temporar|econnreset|socket hang|503|502|504|header not found|block range|fetch failed|http request failed|enotfound|eai_again|network|econnrefused|enettunreach/.test(message);
+  if (code === -32000 || code === -32603 || code === "TIMEOUT" || code === "ECONNRESET" || code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "ETIMEDOUT" || code === "ECONNABORTED") {
+    return true;
+  }
+  return /timeout|temporar|econnreset|socket hang|503|502|504|header not found|fetch failed|http request failed|enotfound|eai_again|network|econnrefused|enettunreach|unknown rpc error|etimedout|econnaborted/.test(message);
+}
+
+/** Split getLogs when the window is too wide or the provider flakes on a large payload. Do not split DNS. */
+export function shouldSplitGetLogs(err: unknown, span: bigint, minSpan = 50n): boolean {
+  if (span < minSpan) return false;
+  const message = collectErrorText(err).toLowerCase();
+  if (/enotfound|eai_again/.test(message) && !RANGE_TOO_LARGE.test(message)) return false;
+  if (isRangeTooLarge(err)) return true;
+  return /timeout|http request failed|unknown rpc error|503|502|504|header not found/.test(message);
 }
 
 function delay(ms: number, sleep?: (ms: number) => Promise<void>): Promise<void> {
@@ -77,9 +126,4 @@ export function shrinkRange(fromBlock: bigint, toBlock: bigint): Array<{ from: b
     { from: fromBlock, to: mid },
     { from: mid + 1n, to: toBlock },
   ];
-}
-
-export function isRangeTooLarge(err: unknown): boolean {
-  const message = `${(err as Error)?.message ?? ""}`.toLowerCase();
-  return /query returned more than|log response size|block range|too many results|limit exceeded|exceeds limit|more than \d+ results/.test(message);
 }

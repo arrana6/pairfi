@@ -23,7 +23,7 @@ import {
 import { decideBaseQuote, marketKey, parseMarketKey } from "@/lib/discovery/identity";
 import { resolveTokenMetadata, sanitizeTokenString } from "@/lib/discovery/metadata";
 import { canonicalQuoteUsd, quotePerBaseFromSqrt } from "@/lib/discovery/pricing";
-import { isRateLimited, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isRangeTooLarge, isRateLimited, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { orderMarketsNewestFirst, pairGraph, pairPassport, searchDiscovery } from "@/lib/discovery/view";
 import { discoveryIntervals } from "@/lib/discovery/candles";
 import { checkpointId } from "@/lib/discovery/identity";
@@ -440,6 +440,15 @@ async function testRpcRetry() {
   assert.equal(isRateLimited({ status: 429 }), true);
   assert.equal(isRetryableRpcError({ message: "timeout" }), true);
   assert.equal(isRetryableRpcError({ message: "HTTP request failed.", cause: { message: "fetch failed", cause: { code: "ENOTFOUND" } } }), true);
+  assert.equal(isRetryableRpcError({ message: "An unknown RPC error occurred." }), true);
+  assert.equal(
+    isRangeTooLarge({ message: "An unknown RPC error occurred.", details: "logs matched by query exceeds limit of 10000" }),
+    true,
+  );
+  assert.match(
+    formatRpcError({ message: "An unknown RPC error occurred.", details: "logs matched by query exceeds limit of 10000" }),
+    /exceeds limit/,
+  );
   await assert.rejects(() =>
     withRpcRetry(
       async () => {

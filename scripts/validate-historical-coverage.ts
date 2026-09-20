@@ -14,7 +14,7 @@ import {
   HISTORY_MAX_RANGE,
   HISTORY_MIN_RANGE,
 } from "@/lib/discovery/adaptive-logs";
-import { isRangeTooLarge } from "@/lib/discovery/rpc";
+import { isRangeTooLarge, isRetryableRpcError, shouldSplitGetLogs } from "@/lib/discovery/rpc";
 import {
   CATALOG_TARGET_VENUE,
   catalogPlan,
@@ -25,7 +25,7 @@ import {
 import { CLASSIFICATION, USDG_ADDRESS, WETH_ADDRESS } from "@/lib/discovery/constants";
 import { DiscoveryEngine, MemoryDiscoveryStore, type MetadataResolver } from "@/lib/discovery/engine";
 import { historyResumeFrom, provenVenueStartBlock, V2_FACTORY_START, V4_POOL_MANAGER_START } from "@/lib/discovery/start-blocks";
-import { liveCatchUpBatch } from "@/lib/discovery/live";
+import { liveCatchUpBatch, liveIndexerHealth } from "@/lib/discovery/live";
 import { recentFromBlock, recentWindowBlocks, RECENT_DEFAULT_BLOCKS } from "@/lib/discovery/recent";
 import { decideBaseQuote } from "@/lib/discovery/identity";
 import { searchDiscovery } from "@/lib/discovery/view";
@@ -123,6 +123,27 @@ function testAdaptiveRange() {
   assert.equal(clampRange(9_000_000n), HISTORY_MAX_RANGE);
   assert.equal(isRangeTooLarge({ message: "logs matched by query exceeds limit of 10000" }), true);
   assert.equal(isRangeTooLarge({ message: "query returned more than 10000 results" }), true);
+  assert.equal(
+    isRangeTooLarge({
+      message: "An unknown RPC error occurred.",
+      details: "logs matched by query exceeds limit of 10000",
+    }),
+    true,
+  );
+  assert.equal(
+    isRetryableRpcError({
+      message: "An unknown RPC error occurred.",
+      details: "logs matched by query exceeds limit of 10000",
+    }),
+    false,
+  );
+  assert.equal(
+    shouldSplitGetLogs(
+      { message: "An unknown RPC error occurred.", details: "logs matched by query exceeds limit of 10000" },
+      8_000n,
+    ),
+    true,
+  );
 }
 
 function testCheckpointResumeAndComplete() {
@@ -146,12 +167,24 @@ function testCheckpointResumeAndComplete() {
 }
 
 function testLiveCatchUpCoexists() {
-  assert.equal(liveCatchUpBatch(2_000_000n), 8_000n);
-  assert.equal(liveCatchUpBatch(50_000n), 2_000n);
-  assert.ok(liveCatchUpBatch(100n) <= 2_000n);
+  assert.equal(liveCatchUpBatch(2_000_000n), 800n);
+  assert.equal(liveCatchUpBatch(50_000n), 200n);
+  assert.ok(liveCatchUpBatch(100n) <= 200n);
+  assert.equal(liveCatchUpBatch(2_000_000n, 3), 100n);
+  const stalled = liveIndexerHealth({
+    head: 68_000_000n,
+    lastBlock: 66_409_604n,
+    updatedAtMs: 0,
+    nowMs: 180_000,
+  });
+  assert.equal(stalled.stalled, true);
+  assert.ok(stalled.behind > 1_000_000n);
   const live = read("indexer/discovery/index.ts");
   assert.match(live, /liveCatchUpBatch/);
   assert.match(live, /behindHead/);
+  assert.match(live, /stalled/);
+  assert.match(live, /formatRpcError/);
+  assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 
 function testRecentWindowNotGenesis() {

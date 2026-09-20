@@ -11,12 +11,13 @@ import {
   ingestV2Range,
   ingestV4Range,
   liveCatchUpBatch,
+  liveIndexerHealth,
   nextCheckpoint,
   resolveStartBlock,
   seedVenues,
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
-import { rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 
@@ -40,6 +41,11 @@ async function main() {
   console.log(`[discovery] read-only chain ${chainId} live-tail`);
   const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
   const once = !railway && (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true");
+  const progressAt: Record<"uniswap-v4" | "uniswap-v2", number> = {
+    "uniswap-v4": 0,
+    "uniswap-v2": 0,
+  };
+  let consecutiveFailures = 0;
 
   for (;;) {
     let behindHead = 0n;
@@ -56,7 +62,18 @@ async function main() {
         pending = true;
         const behind = latest > from ? latest - from : 0n;
         if (behind > behindHead) behindHead = behind;
-        const batch = liveCatchUpBatch(behind);
+        const health = liveIndexerHealth({
+          head: latest,
+          lastBlock: cp?.lastBlock ?? 0n,
+          updatedAtMs: progressAt[venueId],
+          nowMs: Date.now(),
+        });
+        if (health.stalled) {
+          console.warn(
+            `[discovery] stalled venue=${venueId} head=${latest} checkpoint=${cp?.lastBlock ?? "none"} behind=${health.behind} ageMs=${health.ageMs} — process running is not indexer healthy`,
+          );
+        }
+        const batch = liveCatchUpBatch(behind, consecutiveFailures);
         const to = from + batch - 1n > latest ? latest : from + batch - 1n;
         const logs =
           venueId === "uniswap-v4"
@@ -67,9 +84,11 @@ async function main() {
         await persistEngine(engine);
         await persistCheckpoint(next);
         store.clearVolatile();
-        if (logs || once || behind > 10_000n) {
+        progressAt[venueId] = Date.now();
+        consecutiveFailures = 0;
+        if (logs || once || behind > 10_000n || health.stalled) {
           console.log(
-            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} ageMs=${health.ageMs} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
           );
         }
       }
@@ -80,10 +99,10 @@ async function main() {
         return;
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message.split("\n")[0] : String(err);
-      console.error(`[discovery] ${message || "unknown_error"}`);
+      consecutiveFailures += 1;
+      console.error(`[discovery] ${formatRpcError(err)} failures=${consecutiveFailures}`);
       if (once) throw err;
-      await sleep(poll * 2);
+      await sleep(Math.min(poll * 2 ** consecutiveFailures, 30_000));
       continue;
     }
     if (once) continue;
