@@ -222,19 +222,34 @@ export function searchDiscovery(input: {
 }): { assets: DiscoveryAssetRecord[]; markets: DiscoveryMarketRecord[] } {
   const q = input.q.trim().toLowerCase();
   if (!q) return { assets: [], markets: [] };
+  const parts = q.split(/[/\s]+/).filter((p) => p.length > 0);
+  const pairQuery = parts.length >= 2 && q.includes("/");
   const assets = input.assets.filter((a) => {
     if (a.normalizedAddress === q || a.address.toLowerCase() === q) return true;
-    if (a.symbol && a.symbol.toLowerCase().includes(q)) return true;
-    if (a.name && a.name.toLowerCase().includes(q)) return true;
+    const symbol = a.symbol?.toLowerCase() ?? "";
+    const name = a.name?.toLowerCase() ?? "";
+    if (symbol && (symbol.includes(q) || parts.some((p) => symbol === p || symbol.includes(p)))) return true;
+    if (name && (name.includes(q) || parts.some((p) => name.includes(p)))) return true;
     return false;
   });
   const assetIds = new Set(assets.map((a) => a.id));
+  const partAssets = pairQuery
+    ? parts.map((p) => new Set(input.assets.filter((a) => a.symbol?.toLowerCase() === p || a.symbol?.toLowerCase().includes(p)).map((a) => a.id)))
+    : [];
   const markets = input.markets.filter((m) => {
     if (m.poolId.toLowerCase() === q) return true;
     if (m.poolAddress && m.poolAddress.toLowerCase() === q) return true;
     if (m.marketKey.toLowerCase() === q) return true;
     if (m.id.toLowerCase() === q) return true;
-    if (assetIds.has(m.baseAssetId) || assetIds.has(m.quoteAssetId)) return true;
+    if (pairQuery && partAssets.length >= 2) {
+      const [left, right] = partAssets;
+      const both =
+        (left.has(m.baseAssetId) && right.has(m.quoteAssetId)) ||
+        (right.has(m.baseAssetId) && left.has(m.quoteAssetId));
+      if (both) return true;
+    } else if (assetIds.has(m.baseAssetId) || assetIds.has(m.quoteAssetId)) {
+      return true;
+    }
     const parsed = parseMarketKey(q);
     if (parsed && parsed.poolId === m.poolId && parsed.venueId === m.venueId) return true;
     return false;

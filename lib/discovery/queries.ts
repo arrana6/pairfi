@@ -402,6 +402,10 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
   const addr = normalizeDiscoveryAddress(query);
   const poolId = /^0x[a-fA-F0-9]{64}$/.test(query) ? query.toLowerCase() : null;
   if (!addr && !poolId && query.length < 2) return { assets: [], markets: [] };
+  const pairParts = query
+    .split(/[/\s]+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2 && p !== query);
   const assets = addr
     ? await prisma.discoveredAsset.findMany({
         where: { chainId, normalizedAddress: addr },
@@ -416,6 +420,10 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
               { symbol: { equals: query, mode: "insensitive" } },
               { symbol: { startsWith: query, mode: "insensitive" } },
               { name: { startsWith: query, mode: "insensitive" } },
+              ...pairParts.flatMap((p) => [
+                { symbol: { equals: p, mode: "insensitive" as const } },
+                { symbol: { startsWith: p, mode: "insensitive" as const } },
+              ]),
             ],
           },
           take: 40,

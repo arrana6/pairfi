@@ -14,6 +14,9 @@ import {
   V4_POOL_MANAGER_START,
 } from "@/lib/discovery/start-blocks";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
+import { searchDiscovery } from "@/lib/discovery/view";
+import { assetId, marketKey, venueRowId } from "@/lib/discovery/identity";
+import { CLASSIFICATION } from "@/lib/discovery/constants";
 
 const ROOT = resolve(process.cwd());
 
@@ -103,6 +106,79 @@ function testPublicV1Surfaces() {
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/passport.ts")), true);
 }
 
+function testPairNameSearch() {
+  const base = {
+    id: assetId(4663, "0x1111111111111111111111111111111111111111"),
+    chainId: 4663,
+    address: "0x1111111111111111111111111111111111111111",
+    normalizedAddress: "0x1111111111111111111111111111111111111111",
+    name: "Ohm",
+    symbol: "oh",
+    decimals: 18,
+    totalSupply: null,
+    firstSeenBlock: 1n,
+    firstSeenAt: new Date("2026-01-01T00:00:00.000Z"),
+    source: "test",
+    metadataStatus: "RESOLVED",
+    metadataError: null,
+  };
+  const quote = {
+    ...base,
+    id: assetId(4663, "0x2222222222222222222222222222222222222222"),
+    address: "0x2222222222222222222222222222222222222222",
+    normalizedAddress: "0x2222222222222222222222222222222222222222",
+    name: "Wrapped Ether",
+    symbol: "WETH",
+  };
+  const extra = {
+    ...base,
+    id: assetId(4663, "0x3333333333333333333333333333333333333333"),
+    address: "0x3333333333333333333333333333333333333333",
+    normalizedAddress: "0x3333333333333333333333333333333333333333",
+    name: "Other",
+    symbol: "OTHER",
+  };
+  const venue = venueRowId(4663, "uniswap-v2");
+  const hit = {
+    id: `${4663}:uniswap-v2:0xabc`,
+    chainId: 4663,
+    marketKey: marketKey(4663, "uniswap-v2", "0xabc"),
+    venueRowId: venue,
+    venueId: "uniswap-v2",
+    poolId: "0xabc",
+    poolAddress: "0xabc",
+    baseAssetId: base.id,
+    quoteAssetId: quote.id,
+    currency0: base.address,
+    currency1: quote.address,
+    feeTier: 30,
+    hooks: null,
+    tickSpacing: null,
+    createdBlock: 1n,
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    discoveredAt: new Date("2026-01-01T00:00:00.000Z"),
+    status: "ACTIVE",
+    classification: CLASSIFICATION.OTHER_SUPPORTED_DEX,
+    sqrtPriceX96: null,
+    tick: null,
+    liquidity: null,
+    priceQuote: "1",
+    priceUsd: null,
+    liquidityUsd: null,
+    tradeCount: 0,
+    buyCount: 0,
+    sellCount: 0,
+    lastSwapAt: null,
+    lastSwapBlock: null,
+    createdTxHash: null,
+    createdLogIndex: null,
+  };
+  const miss = { ...hit, id: "miss", marketKey: "miss", baseAssetId: extra.id, quoteAssetId: quote.id };
+  const found = searchDiscovery({ q: "oh/WETH", assets: [base, quote, extra] as never, markets: [hit, miss] as never });
+  assert.equal(found.markets.length, 1);
+  assert.equal(found.markets[0]?.poolId, "0xabc");
+}
+
 function testSearchAndRouting() {
   const search = read("lib/home/search.ts");
   assert.match(search, /Highest Liquidity|primary/);
@@ -132,6 +208,7 @@ function main() {
   testPairFiFirstAndTrending();
   testVenueChips();
   testPublicV1Surfaces();
+  testPairNameSearch();
   testSearchAndRouting();
   testApiAndIndexes();
   console.log("validate-home-markets-v1: ok");
