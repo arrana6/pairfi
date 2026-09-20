@@ -221,7 +221,8 @@ function testRpcRetryAndPairFiFirstStillPresent() {
   assert.match(read("lib/discovery/rpc.ts"), /rate limit/);
   assert.match(read("lib/home/markets.ts"), /board === \"all\" && venue === \"all\"/);
   assert.match(read("lib/home/markets.ts"), /pairSlice/);
-  assert.match(read("lib/discovery/adaptive-logs.ts"), /retries: 6/);
+  assert.match(read("lib/discovery/adaptive-logs.ts"), /retries: 2/);
+  assert.match(read("lib/discovery/adaptive-logs.ts"), /isRetryableRpcError/);
 }
 
 function testNoGiantClientPayload() {

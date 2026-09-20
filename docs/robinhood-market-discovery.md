@@ -121,7 +121,7 @@ pnpm discovery:indexer   # live tail, existing Railway worker (do not replace)
 pnpm discovery:backfill  # catalog-only history, checkpoints `uniswap-v4-history` / `uniswap-v2-history`
 ```
 
-Do **not** scan 67M+ blocks in 200-block windows (~679k RPC calls). Catalog backfill uses adaptive `eth_getLogs` windows (start 2M, min 1k, max 5M) and shrinks when the provider returns `exceeds limit of 10000`. The target end block is frozen at first run (`catalog-target` = head − confirmations) so restarts never chase tip or restart from the deployment block.
+Do **not** scan 67M+ blocks in 200-block windows (~679k RPC calls). Catalog backfill uses adaptive `eth_getLogs` windows (start 500k, min 1k, max 2M). Windows shrink on provider `exceeds limit of 10000` **and** on timeout / HTTP failures, then grow when ranges are sparse. The target end block is frozen at first run (`catalog-target` = head − confirmations) so restarts never chase tip or restart from the deployment block.
 
 Phases:
 
@@ -145,7 +145,7 @@ DISCOVERY_END_BLOCK=                  # optional inclusive cap so a bounded run 
 DISCOVERY_BATCH_SIZE=200              # live near-head batch
 DISCOVERY_CONFIRMATIONS=8
 DISCOVERY_POLL_MS=4000
-DISCOVERY_HISTORY_RANGE=2000000       # catalog adaptive start window
+DISCOVERY_HISTORY_RANGE=500000        # catalog adaptive start window
 DISCOVERY_RECENT_BLOCKS=3927000       # ~7d recent swap window
 DISCOVERY_ON_DEMAND_SWAPS=1           # per-market recent backfill when opened
 DISCOVERY_SKIP_ENRICH=0
