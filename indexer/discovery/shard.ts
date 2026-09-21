@@ -11,7 +11,7 @@ import { ingestHistoryCatalogRange, type HistoryVenueId } from "@/lib/discovery/
 import { isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "@/lib/discovery/live";
-import { hydrateStore, loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
+import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
 import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import {
   shardCheckpoint,
@@ -73,6 +73,8 @@ async function main() {
     throw new Error(`Discovery shard only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
   const shard = shardFromEnv();
+  let lastCheckpoint: string | null = null;
+  writeStatus(shard, { checkpoint: lastCheckpoint, status: "starting", pid: process.pid });
   const backfillRpc = robinhoodBackfillRpcUrl();
   const client = createDiscoveryClient(backfillRpc ?? undefined);
   const rpcChain = await withRpcRetry(() => client.getChainId());
@@ -80,7 +82,6 @@ async function main() {
     throw new Error(`RPC returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const store = new MemoryDiscoveryStore();
-  await hydrateStore(store, chainId, { swaps: false });
   seedVenues(store);
   const engine = createDiscoveryEngine(store, client);
   const poll = discoveryPollMs();
@@ -88,20 +89,18 @@ async function main() {
   const range = new AdaptiveRange(historyInitialRange());
   let consecutiveFailures = 0;
 
-  console.log(
-    JSON.stringify({
-      source: "discovery-shard",
-      pid: process.pid,
-      venue: shard.venueId,
-      shardId: shard.shardId,
-      start: shard.start.toString(),
-      end: shard.end.toString(),
-      checkpointVenueId: shard.checkpointVenueId,
-      backfillRpc: Boolean(backfillRpc),
-      catalogOnly: true,
-    }),
-  );
-  let lastCheckpoint: string | null = null;
+  const started = JSON.stringify({
+    source: "discovery-shard",
+    pid: process.pid,
+    venue: shard.venueId,
+    shardId: shard.shardId,
+    start: shard.start.toString(),
+    end: shard.end.toString(),
+    checkpointVenueId: shard.checkpointVenueId,
+    backfillRpc: Boolean(backfillRpc),
+    catalogOnly: true,
+  });
+  console.error(started);
   writeStatus(shard, { checkpoint: lastCheckpoint, status: "starting" });
 
   for (;;) {
@@ -109,7 +108,7 @@ async function main() {
       const cp = await loadCheckpoint(chainId, shard.checkpointVenueId);
       if (shardComplete(shard, cp)) {
         writeStatus(shard, { checkpoint: cp?.lastBlock.toString() ?? shard.end.toString(), status: "complete" });
-        console.log(
+        console.error(
           `[shard] complete venue=${shard.venueId} shard=${shard.shardId} last=${cp?.lastBlock.toString() ?? shard.end.toString()} pid=${process.pid}`,
         );
         return;
@@ -138,7 +137,7 @@ async function main() {
         window: range.preferred.toString(),
         rpcRetries: rpcRuntimeStats.retries,
       });
-      console.log(
+      console.error(
         `[shard] ${shard.venueId} s${shard.shardId} ${window.from}-${window.to}/${shard.end}: ${logs} logs markets=${engine.stats.marketsCreated} assets=${engine.stats.assetsCreated} skipped=${engine.stats.skippedMalformedLogs} window=${range.preferred} checkpoint=${next.lastBlock} pid=${process.pid} rpcRetries=${rpcRuntimeStats.retries}`,
       );
     } catch (err) {
