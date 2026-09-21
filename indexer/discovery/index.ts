@@ -22,7 +22,7 @@ import {
   type IngestTimings,
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
-import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 
@@ -47,8 +47,8 @@ async function main() {
   const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
   const once = !railway && (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true");
   const progressAt: Record<"uniswap-v4" | "uniswap-v2", number> = {
-    "uniswap-v4": 0,
-    "uniswap-v2": 0,
+    "uniswap-v4": Date.now(),
+    "uniswap-v2": Date.now(),
   };
   const windows: Record<"uniswap-v4" | "uniswap-v2", LiveAdaptiveRange> = {
     "uniswap-v4": new LiveAdaptiveRange(),
@@ -60,6 +60,7 @@ async function main() {
     last: { "uniswap-v4": null, "uniswap-v2": null },
   };
   let consecutiveFailures = 0;
+  let splitStreak = 0;
 
   for (;;) {
     let behindHead = 0n;
@@ -90,7 +91,7 @@ async function main() {
           );
         }
         const catchUp = isLiveCatchUp(behind);
-        const batch = liveCatchUpBatch(behind, consecutiveFailures, windows[venueId].preferred);
+        const batch = liveCatchUpBatch(behind, splitStreak, windows[venueId].preferred);
         const to = from + batch - 1n > latest ? latest : from + batch - 1n;
         const timings: IngestTimings = { getLogsMs: 0, timestampsMs: 0, txFromMs: 0, ingestMs: 0 };
         const started = Date.now();
@@ -111,6 +112,7 @@ async function main() {
         store.clearVolatile();
         progressAt[venueId] = Date.now();
         consecutiveFailures = 0;
+        splitStreak = 0;
         const durationMs = Date.now() - started;
         const originLast = origin.last[venueId] ?? from;
         const workerBlocks = to > originLast ? to - originLast : 0n;
@@ -135,9 +137,11 @@ async function main() {
     } catch (err) {
       consecutiveFailures += 1;
       const retryable = isRetryableRpcError(err) || isTransientDbError(err);
-      console.error(`[discovery] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable}`);
+      if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
+      console.error(`[discovery] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
       if (once && !retryable) throw err;
-      await sleep(Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
+      const reset = isRateLimited(err) ? rateLimitResetMs(err) ?? 15_000 : 0;
+      await sleep(Math.max(reset, Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
       continue;
     }
     if (once) continue;

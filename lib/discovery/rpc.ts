@@ -63,6 +63,15 @@ export function isRateLimited(err: unknown): boolean {
   return /rate limit|too many requests|429|over rate|capacity/.test(message);
 }
 
+export function rateLimitResetMs(err: unknown): number | null {
+  const text = collectErrorText(err);
+  const match = text.match(/reset in (\d+) seconds/i);
+  if (!match) return null;
+  const sec = Number(match[1]);
+  if (!Number.isFinite(sec) || sec <= 0) return null;
+  return Math.min(90_000, sec * 1_000);
+}
+
 export function isRangeTooLarge(err: unknown): boolean {
   return RANGE_TOO_LARGE.test(collectErrorText(err).toLowerCase());
 }
@@ -124,7 +133,11 @@ export async function withRpcRetry<T>(fn: () => Promise<T>, opts: RpcRetryOption
       rpcRuntimeStats.retries += 1;
       const exp = Math.min(max, base * 2 ** attempt);
       const jitter = Math.floor(exp / 4);
-      const wait = exp + (jitter ? Math.floor(Math.random() * jitter) : 0);
+      let wait = exp + (jitter ? Math.floor(Math.random() * jitter) : 0);
+      if (isRateLimited(err)) {
+        const reset = rateLimitResetMs(err) ?? 15_000;
+        wait = Math.min(90_000, Math.max(wait, reset));
+      }
       await delay(wait, opts.sleep);
     }
   }

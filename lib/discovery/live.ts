@@ -498,25 +498,56 @@ function timestampFromLog(log: Log): Date | null {
   return new Date(sec * 1000);
 }
 
+const BLOCK_TS_CACHE_MAX = 20_000;
+const blockTimestampCache = new Map<bigint, Date>();
+
+function rememberBlockTimestamp(block: bigint, ts: Date) {
+  blockTimestampCache.set(block, ts);
+  if (blockTimestampCache.size <= BLOCK_TS_CACHE_MAX) return;
+  const first = blockTimestampCache.keys().next().value;
+  if (first !== undefined) blockTimestampCache.delete(first);
+}
+
 export async function prefetchBlockTimestamps(
   client: PublicClient,
   cache: Map<bigint, Date>,
   blocks: bigint[],
-  concurrency = 16,
+  concurrency = 4,
 ): Promise<void> {
-  const unique = [...new Set(blocks.filter((block) => !cache.has(block)))];
-  if (unique.length === 0) return;
+  const missing: bigint[] = [];
+  const seen = new Set<bigint>();
+  for (const block of blocks) {
+    if (seen.has(block)) continue;
+    seen.add(block);
+    const local = cache.get(block);
+    if (local) {
+      rememberBlockTimestamp(block, local);
+      continue;
+    }
+    const global = blockTimestampCache.get(block);
+    if (global) {
+      cache.set(block, global);
+      continue;
+    }
+    missing.push(block);
+  }
+  if (missing.length === 0) return;
   let i = 0;
   async function worker() {
-    while (i < unique.length) {
+    while (i < missing.length) {
       const idx = i;
       i += 1;
-      const block = unique[idx]!;
-      const ts = await withRpcRetry(() => getBlockTimestamp(client, block));
+      const block = missing[idx]!;
+      const ts = await withRpcRetry(() => getBlockTimestamp(client, block), {
+        retries: 8,
+        baseDelayMs: 500,
+        maxDelayMs: 20_000,
+      });
       cache.set(block, ts);
+      rememberBlockTimestamp(block, ts);
     }
   }
-  const n = Math.min(concurrency, unique.length);
+  const n = Math.min(concurrency, missing.length);
   await Promise.all(Array.from({ length: n }, () => worker()));
 }
 
@@ -537,8 +568,18 @@ async function prefetchLogTimestamps(client: PublicClient, cache: Map<bigint, Da
 async function blockTime(client: PublicClient, cache: Map<bigint, Date>, block: bigint): Promise<Date> {
   const hit = cache.get(block);
   if (hit) return hit;
-  const ts = await withRpcRetry(() => getBlockTimestamp(client, block));
+  const global = blockTimestampCache.get(block);
+  if (global) {
+    cache.set(block, global);
+    return global;
+  }
+  const ts = await withRpcRetry(() => getBlockTimestamp(client, block), {
+    retries: 8,
+    baseDelayMs: 500,
+    maxDelayMs: 20_000,
+  });
   cache.set(block, ts);
+  rememberBlockTimestamp(block, ts);
   return ts;
 }
 

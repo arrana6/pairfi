@@ -192,7 +192,8 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
   assert.match(live, /hydrateStore\(store, chainId, \{ swaps: false \}\)/);
   assert.match(live, /LiveAdaptiveRange/);
-  assert.match(live, /catchUp/);
+  assert.match(live, /splitStreak/);
+  assert.match(live, /rateLimitResetMs/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 
@@ -233,6 +234,22 @@ async function testRpc403AndDbP1001Retry() {
   assert.equal(isCloudflareChallenge({ status: 403, message: "Just a moment..." }), true);
   assert.equal(isRetryableRpcError({ status: 403, message: "Just a moment..." }), true);
   assert.equal(shouldSplitGetLogs({ status: 403, message: "Just a moment..." }, 8_000n), false);
+  const waits: number[] = [];
+  let limited = 0;
+  await withRpcRetry(
+    async () => {
+      limited += 1;
+      if (limited < 2) {
+        const err = new Error("Rate Limit Hit, limit will reset in 60 seconds");
+        (err as { status?: number }).status = 429;
+        throw err;
+      }
+      return true;
+    },
+    { retries: 3, baseDelayMs: 1, maxDelayMs: 2, sleep: async (ms) => { waits.push(ms); } },
+  );
+  assert.equal(limited, 2);
+  assert.ok(waits[0]! >= 60_000);
   assert.equal(isTransientDbError({ code: "P1001" }), true);
   let rpcAttempts = 0;
   await withRpcRetry(
