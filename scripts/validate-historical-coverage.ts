@@ -349,7 +349,8 @@ function testCheckpointOnlyAfterPersist() {
   assert.match(persist, /mapPool\(markets/);
   assert.match(persist, /mapPool\(candles/);
   const live = read("indexer/discovery/index.ts");
-  assert.match(live, /await persistEngine\(engine\);/);
+  assert.match(live, /skipCandles: catchUp/);
+  assert.match(persist, /skipCandles/);
   assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
   const backfill = read("indexer/discovery/backfill.ts");
   assert.match(backfill, /await persistEngine\(engine, \{ catalog: true \}\);/);

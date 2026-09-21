@@ -53,15 +53,15 @@ async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Prom
 
 export async function persistEngine(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean } = {},
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
 ): Promise<void> {
   await withDbRetry(() => persistEngineOnce(engine, opts));
 }
 
-/** Markets/swaps/candles first. Checkpoints last so a failed write never advances the cursor. */
+/** Markets/swaps first. Checkpoints last so a failed write never advances the cursor. */
 async function persistEngineOnce(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean } = {},
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
 ): Promise<void> {
   const store = engine.store as MemoryDiscoveryStore;
   const venues = [...store.dirtyVenues].map((id) => store.getVenue(id)).filter((v): v is NonNullable<typeof v> => Boolean(v));
@@ -83,17 +83,19 @@ async function persistEngineOnce(
   });
   const swaps = [...store.swaps.values()];
   if (swaps.length) await persistSwaps(swaps);
-  if (!opts.catalog) {
+  if (!opts.catalog && !opts.skipSnapshots) {
     await mapPool(store.snapshots, 8, (snap) =>
       persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap)),
     );
   }
-  const candles = [...store.candles.values()];
-  await mapPool(candles, 20, (candle) =>
-    persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
-      persistCandle(candle, { merge: opts.mergeCandles }),
-    ),
-  );
+  if (!opts.skipCandles) {
+    const candles = [...store.candles.values()];
+    await mapPool(candles, 20, (candle) =>
+      persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
+        persistCandle(candle, { merge: opts.mergeCandles }),
+      ),
+    );
+  }
   for (const cp of checkpoints) await persistCheckpointRow(cp);
   store.clearDirty();
 }

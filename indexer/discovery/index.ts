@@ -103,7 +103,7 @@ async function main() {
         const next = nextCheckpoint({ chainId, venueId, startBlock: cp?.startBlock ?? from, toBlock: to });
         const persistStarted = Date.now();
         try {
-          await persistEngine(engine);
+          await persistEngine(engine, { skipCandles: catchUp, skipSnapshots: catchUp });
           store.upsertCheckpoint(next);
           await persistCheckpoint(next);
         } catch (err) {
