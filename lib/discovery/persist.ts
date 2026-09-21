@@ -71,8 +71,8 @@ async function persistEngineOnce(
     .map((id) => store.getCheckpoint(id))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
   for (const venue of venues) await persistVenue(venue);
-  for (const asset of assets) await persistAsset(asset);
-  for (const market of markets) {
+  await mapPool(assets, 12, (asset) => persistAsset(asset));
+  await mapPool(markets, 12, async (market) => {
     try {
       if (opts.catalog) await persistMarketCatalog(market);
       else await persistMarket(market);
@@ -80,7 +80,7 @@ async function persistEngineOnce(
       if (!isNumericOverflow(err)) throw err;
       console.warn(`[discovery] skip overflow market=${market.id}`);
     }
-  }
+  });
   const swaps = [...store.swaps.values()];
   if (swaps.length) await persistSwaps(swaps);
   if (!opts.catalog) {
@@ -89,7 +89,7 @@ async function persistEngineOnce(
     );
   }
   const candles = [...store.candles.values()];
-  await mapPool(candles, 10, (candle) =>
+  await mapPool(candles, 20, (candle) =>
     persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
       persistCandle(candle, { merge: opts.mergeCandles }),
     ),

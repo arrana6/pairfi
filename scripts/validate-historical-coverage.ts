@@ -193,7 +193,7 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /hydrateStore\(store, chainId, \{ swaps: false \}\)/);
   assert.match(live, /LiveAdaptiveRange/);
   assert.match(live, /splitStreak/);
-  assert.match(live, /rateLimitResetMs/);
+  assert.match(live, /persistMs/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 
@@ -343,6 +343,8 @@ function testCheckpointOnlyAfterPersist() {
   const candle = persist.indexOf("await mapPool(candles");
   const checkpoint = persist.indexOf("for (const cp of checkpoints) await persistCheckpointRow(cp)");
   assert.ok(candle >= 0 && checkpoint > candle);
+  assert.match(persist, /mapPool\(markets/);
+  assert.match(persist, /mapPool\(candles/);
   const live = read("indexer/discovery/index.ts");
   assert.match(live, /await persistEngine\(engine\);/);
   assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);

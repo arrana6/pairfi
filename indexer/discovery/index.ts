@@ -101,6 +101,7 @@ async function main() {
             : await ingestV2Range(engine, client, from, to, { catchUp, timings });
         windows[venueId].observe(logs, to - from + 1n);
         const next = nextCheckpoint({ chainId, venueId, startBlock: cp?.startBlock ?? from, toBlock: to });
+        const persistStarted = Date.now();
         try {
           await persistEngine(engine);
           store.upsertCheckpoint(next);
@@ -109,6 +110,7 @@ async function main() {
           if (cp) store.upsertCheckpoint(cp);
           throw err;
         }
+        const persistMs = Date.now() - persistStarted;
         store.clearVolatile();
         progressAt[venueId] = Date.now();
         consecutiveFailures = 0;
@@ -124,7 +126,7 @@ async function main() {
         });
         if (logs || once || behind > CATCH_UP_BEHIND_BLOCKS || health.stalled) {
           console.log(
-            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${windows[venueId].preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} ageMs=${health.ageMs} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${windows[venueId].preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} persistMs=${persistMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} ageMs=${health.ageMs} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
           );
         }
       }
