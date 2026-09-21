@@ -255,18 +255,22 @@ export async function fetchV2RangeLogs(
     toBlock,
   });
   created.sort(compareLogs);
-  const pairs = new Set<`0x${string}`>();
-  for (const log of created) {
-    const decoded = decodeV2PairCreated(log);
-    if (decoded) pairs.add(decoded.pair);
-  }
-  for (const market of store.listMarkets()) {
-    if (market.venueId === "uniswap-v2" && market.poolAddress) {
-      pairs.add(market.poolAddress as `0x${string}`);
+  // Catch-up only needs PairCreated. Fan-out getLogs across every known V2 pair starves both venues.
+  let pairLogs: Log[] = [];
+  if (!catchUp) {
+    const pairs = new Set<`0x${string}`>();
+    for (const log of created) {
+      const decoded = decodeV2PairCreated(log);
+      if (decoded) pairs.add(decoded.pair);
     }
+    for (const market of store.listMarkets()) {
+      if (market.venueId === "uniswap-v2" && market.poolAddress) {
+        pairs.add(market.poolAddress as `0x${string}`);
+      }
+    }
+    pairLogs = pairs.size === 0 ? [] : await getV2PairLogs(client, [...pairs], fromBlock, toBlock, { skipSync: catchUp });
+    pairLogs.sort(compareLogs);
   }
-  const pairLogs = pairs.size === 0 ? [] : await getV2PairLogs(client, [...pairs], fromBlock, toBlock, { skipSync: catchUp });
-  pairLogs.sort(compareLogs);
   const getLogsMs = Date.now() - tLogs;
   const timestamps = new Map<bigint, Date>();
   const tTs = Date.now();

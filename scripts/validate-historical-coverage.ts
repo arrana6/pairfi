@@ -221,6 +221,13 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /hydrate start/);
   assert.match(live, /unhandledRejection/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
+  const fetchV2 = read("lib/discovery/live.ts");
+  const fetchV2Fn = fetchV2.slice(
+    fetchV2.indexOf("export async function fetchV2RangeLogs"),
+    fetchV2.indexOf("export async function ingestV2Range"),
+  );
+  assert.match(fetchV2Fn, /if \(!catchUp\)/);
+  assert.match(fetchV2Fn, /getV2PairLogs/);
 }
 
 function testAdaptiveLiveWindowsAndNoSkippedRanges() {
