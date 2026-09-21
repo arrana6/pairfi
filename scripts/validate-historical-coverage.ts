@@ -217,6 +217,9 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /Promise\.all/);
   assert.match(live, /cloneHydratedStore/);
   assert.match(live, /prefetch/);
+  assert.match(live, /watchPrefetch/);
+  assert.match(live, /hydrate start/);
+  assert.match(live, /unhandledRejection/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 

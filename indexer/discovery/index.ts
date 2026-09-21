@@ -33,6 +33,12 @@ import type { PublicClient } from "viem";
 
 type LiveVenueId = "uniswap-v4" | "uniswap-v2";
 
+/** Attach a handler immediately so a 429 during persist/sleep cannot crash Node. */
+function watchPrefetch(p: Promise<PrefetchedRange>): Promise<PrefetchedRange> {
+  void p.catch(() => undefined);
+  return p;
+}
+
 async function main() {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
@@ -44,8 +50,13 @@ async function main() {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const hydrated = new MemoryDiscoveryStore();
+  const hydrateStarted = Date.now();
+  console.log(`[discovery] hydrate start`);
   await hydrateStore(hydrated, chainId, { swaps: false });
   seedVenues(hydrated);
+  console.log(
+    `[discovery] hydrate done markets=${hydrated.listMarkets().length} assets=${hydrated.listAssets().length} durationMs=${Date.now() - hydrateStarted}`,
+  );
   const venues: LiveVenueId[] = ["uniswap-v4", "uniswap-v2"];
   const stores: Record<LiveVenueId, MemoryDiscoveryStore> = {
     "uniswap-v4": cloneHydratedStore(hydrated),
@@ -150,9 +161,11 @@ async function runVenue(input: {
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch
-          : input.venueId === "uniswap-v4"
-            ? fetchV4RangeLogs(input.client, from, to, catchUp)
-            : fetchV2RangeLogs(input.client, input.store, from, to, catchUp);
+          : watchPrefetch(
+              input.venueId === "uniswap-v4"
+                ? fetchV4RangeLogs(input.client, from, to, catchUp)
+                : fetchV2RangeLogs(input.client, input.store, from, to, catchUp),
+            );
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;
@@ -190,9 +203,11 @@ async function runVenue(input: {
         prefetchFrom = resumeFrom;
         prefetchTo = nextTo;
         prefetch =
-          input.venueId === "uniswap-v4"
-            ? fetchV4RangeLogs(input.client, resumeFrom, nextTo, nextCatchUp)
-            : fetchV2RangeLogs(input.client, input.store, resumeFrom, nextTo, nextCatchUp);
+          watchPrefetch(
+            input.venueId === "uniswap-v4"
+              ? fetchV4RangeLogs(input.client, resumeFrom, nextTo, nextCatchUp)
+              : fetchV2RangeLogs(input.client, input.store, resumeFrom, nextTo, nextCatchUp),
+          );
       }
       await persistP;
       if (!canIngestPrefetchedNext({ persisted: true, checkpointWritten: true })) {
@@ -244,6 +259,10 @@ async function runVenue(input: {
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
+
+process.on("unhandledRejection", (err) => {
+  console.error(`[discovery] unhandledRejection ${formatRpcError(err)}`);
+});
 
 main().catch((err) => {
   console.error(err);
