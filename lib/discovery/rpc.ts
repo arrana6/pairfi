@@ -67,23 +67,35 @@ export function isRangeTooLarge(err: unknown): boolean {
   return RANGE_TOO_LARGE.test(collectErrorText(err).toLowerCase());
 }
 
+export function isCloudflareChallenge(err: unknown): boolean {
+  const e = err as RpcErrorLike;
+  const status = e?.status ?? (e as { statusCode?: number }).statusCode;
+  const message = collectErrorText(err).toLowerCase();
+  if (status === 403) return true;
+  return /just a moment|cloudflare|cf-ray|attention required/.test(message);
+}
+
 export function isRetryableRpcError(err: unknown): boolean {
   if (isRangeTooLarge(err)) return false;
   if (isRateLimited(err)) return true;
+  if (isCloudflareChallenge(err)) return true;
   const e = err as RpcErrorLike;
   const nested = e?.cause as RpcErrorLike | undefined;
   const deep = nested?.cause as RpcErrorLike | undefined;
   const message = collectErrorText(err).toLowerCase();
   const code = e?.code ?? nested?.code ?? deep?.code;
+  const status = e?.status ?? (e as { statusCode?: number }).statusCode;
+  if (status === 403 || status === 502 || status === 503 || status === 504) return true;
   if (code === -32000 || code === -32603 || code === "TIMEOUT" || code === "ECONNRESET" || code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "ETIMEDOUT" || code === "ECONNABORTED") {
     return true;
   }
-  return /timeout|temporar|econnreset|socket hang|503|502|504|header not found|fetch failed|http request failed|enotfound|eai_again|network|econnrefused|enettunreach|unknown rpc error|etimedout|econnaborted/.test(message);
+  return /timeout|temporar|econnreset|socket hang|503|502|504|403|header not found|fetch failed|http request failed|enotfound|eai_again|network|econnrefused|enettunreach|unknown rpc error|etimedout|econnaborted|just a moment|cloudflare/.test(message);
 }
 
-/** Split getLogs when the window is too wide or the provider flakes on a large payload. Do not split DNS. */
+/** Split getLogs when the window is too wide. Do not split DNS or Cloudflare 403. */
 export function shouldSplitGetLogs(err: unknown, span: bigint, minSpan = 50n): boolean {
   if (span < minSpan) return false;
+  if (isCloudflareChallenge(err)) return false;
   const message = collectErrorText(err).toLowerCase();
   if (/enotfound|eai_again/.test(message) && !RANGE_TOO_LARGE.test(message)) return false;
   if (isRangeTooLarge(err)) return true;

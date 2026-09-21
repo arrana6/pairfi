@@ -1,6 +1,7 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
+import { withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { checkpointId } from "./identity";
 import type {
@@ -37,7 +38,28 @@ async function persistIgnoringOverflow(label: string, fn: () => Promise<void>) {
   }
 }
 
+async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Promise<void>) {
+  if (items.length === 0) return;
+  let i = 0;
+  async function worker() {
+    while (i < items.length) {
+      const idx = i;
+      i += 1;
+      await fn(items[idx]!);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+}
+
 export async function persistEngine(
+  engine: DiscoveryEngine,
+  opts: { mergeCandles?: boolean; catalog?: boolean } = {},
+): Promise<void> {
+  await withDbRetry(() => persistEngineOnce(engine, opts));
+}
+
+/** Markets/swaps/candles first. Checkpoints last so a failed write never advances the cursor. */
+async function persistEngineOnce(
   engine: DiscoveryEngine,
   opts: { mergeCandles?: boolean; catalog?: boolean } = {},
 ): Promise<void> {
@@ -62,14 +84,17 @@ export async function persistEngine(
   const swaps = [...store.swaps.values()];
   if (swaps.length) await persistSwaps(swaps);
   if (!opts.catalog) {
-    for (const snap of store.snapshots) await persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap));
-  }
-  for (const candle of store.candles.values()) {
-    await persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
-      persistCandle(candle, { merge: opts.mergeCandles }),
+    await mapPool(store.snapshots, 8, (snap) =>
+      persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap)),
     );
   }
-  for (const cp of checkpoints) await persistCheckpoint(cp);
+  const candles = [...store.candles.values()];
+  await mapPool(candles, 10, (candle) =>
+    persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
+      persistCandle(candle, { merge: opts.mergeCandles }),
+    ),
+  );
+  for (const cp of checkpoints) await persistCheckpointRow(cp);
   store.clearDirty();
 }
 
@@ -340,7 +365,7 @@ function minUsd(a: string | null, b: string | null): string | null {
   return cmpDec(a, b) <= 0 ? a : b;
 }
 
-export async function persistCheckpoint(row: DiscoveryCheckpoint) {
+async function persistCheckpointRow(row: DiscoveryCheckpoint) {
   await prisma.discoveryIndexerState.upsert({
     where: { id: row.id },
     create: row,
@@ -352,20 +377,30 @@ export async function persistCheckpoint(row: DiscoveryCheckpoint) {
   });
 }
 
+export async function persistCheckpoint(row: DiscoveryCheckpoint) {
+  await withDbRetry(() => persistCheckpointRow(row));
+}
+
 export async function loadCheckpoint(chainId: number, venueId: string): Promise<DiscoveryCheckpoint | undefined> {
-  const row = await prisma.discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venueId) } });
-  if (!row) return undefined;
-  return {
-    id: row.id,
-    chainId: row.chainId,
-    venueId: row.venueId,
-    lastBlock: row.lastBlock,
-    safeBlock: row.safeBlock,
-    startBlock: row.startBlock,
-  };
+  return withDbRetry(async () => {
+    const row = await prisma.discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venueId) } });
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      chainId: row.chainId,
+      venueId: row.venueId,
+      lastBlock: row.lastBlock,
+      safeBlock: row.safeBlock,
+      startBlock: row.startBlock,
+    };
+  });
 }
 
 export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number, opts: { swaps?: boolean } = {}) {
+  await withDbRetry(() => hydrateStoreOnce(store, chainId, opts));
+}
+
+async function hydrateStoreOnce(store: MemoryDiscoveryStore, chainId: number, opts: { swaps?: boolean } = {}) {
   const venues = await prisma.marketVenue.findMany({ where: { chainId } });
   for (const v of venues) {
     store.upsertVenue({

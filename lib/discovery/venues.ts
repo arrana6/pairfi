@@ -39,6 +39,21 @@ export function robinhoodMainnetRpcUrl(): string {
   );
 }
 
+/** Optional extra read-only URL. Empty unless an operator later sets ROBINHOOD_MAINNET_RPC_FALLBACK_URL. */
+export function robinhoodMainnetRpcFallbackUrl(): string | null {
+  const extra = process.env.ROBINHOOD_MAINNET_RPC_FALLBACK_URL?.trim();
+  if (!extra) return null;
+  const primary = robinhoodMainnetRpcUrl();
+  return extra === primary ? null : extra;
+}
+
+export function robinhoodMainnetRpcUrls(): string[] {
+  const urls = [robinhoodMainnetRpcUrl()];
+  const extra = robinhoodMainnetRpcFallbackUrl();
+  if (extra) urls.push(extra);
+  return urls;
+}
+
 export function robinhoodMainnetWsUrl(): string | null {
   const ws = process.env.ROBINHOOD_MAINNET_WS_URL?.trim();
   return ws || null;

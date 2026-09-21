@@ -13,8 +13,14 @@ import {
   HISTORY_DEFAULT_RANGE,
   HISTORY_MAX_RANGE,
   HISTORY_MIN_RANGE,
+  LiveAdaptiveRange,
+  LIVE_DEFAULT_RANGE,
+  LIVE_MAX_RANGE,
+  LIVE_MIN_RANGE,
 } from "@/lib/discovery/adaptive-logs";
-import { isRangeTooLarge, isRetryableRpcError, shouldSplitGetLogs } from "@/lib/discovery/rpc";
+import { isCloudflareChallenge, isRangeTooLarge, isRateLimited, isRetryableRpcError, shouldSplitGetLogs, shrinkRange, withRpcRetry } from "@/lib/discovery/rpc";
+import { isTransientDbError, withDbRetry } from "@/lib/discovery/db-retry";
+import { catchUpHealth } from "@/lib/discovery/health";
 import {
   CATALOG_TARGET_VENUE,
   catalogPlan,
@@ -22,15 +28,14 @@ import {
   historyScanComplete,
   isHistoryCheckpointVenue,
 } from "@/lib/discovery/backfill";
-import { CLASSIFICATION, USDG_ADDRESS, WETH_ADDRESS } from "@/lib/discovery/constants";
+import { CLASSIFICATION, METADATA_STATUS, USDG_ADDRESS, WETH_ADDRESS } from "@/lib/discovery/constants";
 import { DiscoveryEngine, MemoryDiscoveryStore, type MetadataResolver } from "@/lib/discovery/engine";
 import { historyResumeFrom, provenVenueStartBlock, V2_FACTORY_START, V4_POOL_MANAGER_START } from "@/lib/discovery/start-blocks";
-import { liveCatchUpBatch, liveIndexerHealth } from "@/lib/discovery/live";
+import { createCachedMetadataResolver, liveCatchUpBatch, liveIndexerHealth, prefetchBlockTimestamps } from "@/lib/discovery/live";
 import { recentFromBlock, recentWindowBlocks, RECENT_DEFAULT_BLOCKS } from "@/lib/discovery/recent";
 import { decideBaseQuote } from "@/lib/discovery/identity";
 import { searchDiscovery } from "@/lib/discovery/view";
 import { derivePoolId } from "@/lib/trading/v4/pool-key";
-import { isRateLimited } from "@/lib/discovery/rpc";
 
 const ROOT = resolve(process.cwd());
 const CHAIN = 4663;
@@ -167,8 +172,8 @@ function testCheckpointResumeAndComplete() {
 }
 
 function testLiveCatchUpCoexists() {
-  assert.equal(liveCatchUpBatch(2_000_000n), 800n);
-  assert.equal(liveCatchUpBatch(50_000n), 200n);
+  assert.equal(liveCatchUpBatch(2_000_000n), LIVE_DEFAULT_RANGE);
+  assert.equal(liveCatchUpBatch(50_000n), LIVE_DEFAULT_RANGE);
   assert.ok(liveCatchUpBatch(100n) <= 200n);
   assert.equal(liveCatchUpBatch(2_000_000n, 3), 100n);
   const stalled = liveIndexerHealth({
@@ -185,7 +190,153 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /stalled/);
   assert.match(live, /formatRpcError/);
   assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
+  assert.match(live, /hydrateStore\(store, chainId, \{ swaps: false \}\)/);
+  assert.match(live, /LiveAdaptiveRange/);
+  assert.match(live, /catchUp/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
+}
+
+function testAdaptiveLiveWindowsAndNoSkippedRanges() {
+  const live = new LiveAdaptiveRange(800n);
+  assert.equal(live.preferred, 800n);
+  live.observe(100, 800n);
+  assert.ok(live.preferred > 800n);
+  const grown = live.preferred;
+  live.observe(9_000, grown);
+  assert.ok(live.preferred < grown);
+  live.observe(100, live.preferred);
+  assert.ok(live.preferred <= LIVE_MAX_RANGE);
+  const tiny = new LiveAdaptiveRange(1n);
+  assert.equal(tiny.preferred, LIVE_MIN_RANGE);
+
+  let from = 66_475_634n;
+  const cap = from + 5_000n;
+  let covered = 0n;
+  const window = new LiveAdaptiveRange(800n);
+  while (from < cap) {
+    const win = window.next(from, cap);
+    assert.ok(win);
+    assert.equal(win.from, from);
+    covered += win.to - win.from + 1n;
+    from = win.to + 1n;
+  }
+  assert.equal(covered, 5_000n);
+  assert.equal(from, cap);
+
+  const parts = shrinkRange(100n, 250n);
+  assert.equal(parts[0]?.from, 100n);
+  assert.equal(parts[1]?.to, 250n);
+  assert.equal(parts[1]?.from, parts[0]!.to + 1n);
+}
+
+async function testRpc403AndDbP1001Retry() {
+  assert.equal(isCloudflareChallenge({ status: 403, message: "Just a moment..." }), true);
+  assert.equal(isRetryableRpcError({ status: 403, message: "Just a moment..." }), true);
+  assert.equal(shouldSplitGetLogs({ status: 403, message: "Just a moment..." }, 8_000n), false);
+  assert.equal(isTransientDbError({ code: "P1001" }), true);
+  let rpcAttempts = 0;
+  await withRpcRetry(
+    async () => {
+      rpcAttempts += 1;
+      if (rpcAttempts < 3) {
+        const err = new Error("Just a moment...");
+        (err as { status?: number }).status = 403;
+        throw err;
+      }
+      return true;
+    },
+    { retries: 5, baseDelayMs: 1, maxDelayMs: 2, sleep: async () => undefined },
+  );
+  assert.equal(rpcAttempts, 3);
+  let dbAttempts = 0;
+  const value = await withDbRetry(
+    async () => {
+      dbAttempts += 1;
+      if (dbAttempts < 3) {
+        const err = new Error("Can't reach database server");
+        (err as { code?: string }).code = "P1001";
+        throw err;
+      }
+      return 9;
+    },
+    { retries: 5, baseDelayMs: 1, maxDelayMs: 2, sleep: async () => undefined },
+  );
+  assert.equal(value, 9);
+  assert.equal(dbAttempts, 3);
+}
+
+function testCatchUpHealth() {
+  const pass = catchUpHealth({ workerBlocks: 80_000, chainBlocks: 36_000, elapsedMs: 3_600_000 });
+  assert.equal(pass.backlogShrinking, true);
+  assert.ok(pass.workerBlocksPerHour > pass.chainBlocksPerHour);
+  const fail = catchUpHealth({ workerBlocks: 5_000, chainBlocks: 36_000, elapsedMs: 3_600_000 });
+  assert.equal(fail.backlogShrinking, false);
+}
+
+async function testMetadataCacheAndPrefetch() {
+  const store = new MemoryDiscoveryStore();
+  const address = TOKEN_A.toLowerCase();
+  store.upsertAsset({
+    id: `${CHAIN}:${address}`,
+    chainId: CHAIN,
+    address: TOKEN_A,
+    normalizedAddress: address,
+    name: "Alpha",
+    symbol: "ABC",
+    decimals: 18,
+    totalSupply: "1000",
+    firstSeenBlock: 1n,
+    firstSeenAt: new Date("2026-09-01T00:00:00.000Z"),
+    source: "test",
+    metadataStatus: METADATA_STATUS.RESOLVED,
+    metadataError: null,
+  });
+  let fetches = 0;
+  const resolver = createCachedMetadataResolver(store, async () => {
+    fetches += 1;
+    return {
+      name: "Alpha",
+      symbol: "ABC",
+      decimals: 18,
+      totalSupply: "1000",
+      status: METADATA_STATUS.RESOLVED,
+      error: null,
+    };
+  });
+  await resolver(TOKEN_A);
+  await resolver(TOKEN_A);
+  assert.equal(fetches, 0);
+
+  const seen: string[] = [];
+  const client = {
+    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+      seen.push(blockNumber.toString());
+      return { timestamp: 1_700_000_000n };
+    },
+  };
+  const cache = new Map<bigint, Date>();
+  cache.set(1n, new Date(0));
+  await prefetchBlockTimestamps(client as never, cache, [1n, 2n, 2n, 3n], 2);
+  assert.deepEqual(seen.sort(), ["2", "3"]);
+  assert.ok(cache.has(2n) && cache.has(3n));
+}
+
+function testCheckpointOnlyAfterPersist() {
+  const persist = read("lib/discovery/persist.ts");
+  const candle = persist.indexOf("await mapPool(candles");
+  const checkpoint = persist.indexOf("for (const cp of checkpoints) await persistCheckpointRow(cp)");
+  assert.ok(candle >= 0 && checkpoint > candle);
+  const live = read("indexer/discovery/index.ts");
+  assert.match(live, /await persistEngine\(engine\);/);
+  assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
+  const backfill = read("indexer/discovery/backfill.ts");
+  assert.match(backfill, /await persistEngine\(engine, \{ catalog: true \}\);/);
+  assert.match(backfill, /isTransientDbError/);
+  assert.match(backfill, /if \(retryable\)/);
+  assert.match(read("lib/discovery/venues.ts"), /ROBINHOOD_MAINNET_RPC_FALLBACK_URL/);
+  assert.match(read("lib/discovery/live.ts"), /fallback\(/);
+  assert.match(read("lib/discovery/live.ts"), /batch: false/);
+  assert.match(read("lib/discovery/live.ts"), /prefetchBlockTimestamps/);
 }
 
 function testRecentWindowNotGenesis() {
@@ -271,6 +422,11 @@ async function main() {
   testAdaptiveRange();
   testCheckpointResumeAndComplete();
   testLiveCatchUpCoexists();
+  testAdaptiveLiveWindowsAndNoSkippedRanges();
+  await testRpc403AndDbP1001Retry();
+  testCatchUpHealth();
+  await testMetadataCacheAndPrefetch();
+  testCheckpointOnlyAfterPersist();
   testRecentWindowNotGenesis();
   await testMarketExistsWithoutSwaps();
   await testAssetOneToManyAndSearch();

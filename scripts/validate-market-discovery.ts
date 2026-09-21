@@ -24,7 +24,8 @@ import { decideBaseQuote, marketKey, parseMarketKey } from "@/lib/discovery/iden
 import { resolveTokenMetadata, sanitizeTokenString } from "@/lib/discovery/metadata";
 import { canonicalQuoteUsd, quotePerBaseFromSqrt } from "@/lib/discovery/pricing";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
-import { formatRpcError, isRangeTooLarge, isRateLimited, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isCloudflareChallenge, isRangeTooLarge, isRateLimited, isRetryableRpcError, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { isTransientDbError, withDbRetry } from "@/lib/discovery/db-retry";
 import { orderMarketsNewestFirst, pairGraph, pairPassport, searchDiscovery } from "@/lib/discovery/view";
 import { discoveryIntervals } from "@/lib/discovery/candles";
 import { checkpointId } from "@/lib/discovery/identity";
@@ -442,6 +443,40 @@ async function testRpcRetry() {
   assert.equal(isRetryableRpcError({ message: "timeout" }), true);
   assert.equal(isRetryableRpcError({ message: "HTTP request failed.", cause: { message: "fetch failed", cause: { code: "ENOTFOUND" } } }), true);
   assert.equal(isRetryableRpcError({ message: "An unknown RPC error occurred." }), true);
+  assert.equal(isCloudflareChallenge({ status: 403, message: "Just a moment..." }), true);
+  assert.equal(isRetryableRpcError({ status: 403, message: "Just a moment..." }), true);
+  assert.equal(shouldSplitGetLogs({ status: 403, message: "Just a moment..." }, 8_000n), false);
+  assert.equal(isTransientDbError({ code: "P1001", message: "Can't reach database server" }), true);
+  let dbAttempts = 0;
+  const recovered = await withDbRetry(
+    async () => {
+      dbAttempts += 1;
+      if (dbAttempts < 3) {
+        const err = new Error("Can't reach database server at `ep-example`");
+        (err as { code?: string }).code = "P1001";
+        throw err;
+      }
+      return 11;
+    },
+    { retries: 5, baseDelayMs: 1, maxDelayMs: 2, sleep: async () => undefined },
+  );
+  assert.equal(recovered, 11);
+  assert.equal(dbAttempts, 3);
+  let cfAttempts = 0;
+  await withRpcRetry(
+    async () => {
+      cfAttempts += 1;
+      if (cfAttempts < 3) {
+        const err = new Error("HTTP request failed.");
+        (err as { status?: number }).status = 403;
+        (err as { details?: string }).details = "Just a moment...";
+        throw err;
+      }
+      return true;
+    },
+    { retries: 5, baseDelayMs: 1, maxDelayMs: 2, sleep: async () => undefined },
+  );
+  assert.equal(cfAttempts, 3);
   assert.equal(
     isRangeTooLarge({ message: "An unknown RPC error occurred.", details: "logs matched by query exceeds limit of 10000" }),
     true,

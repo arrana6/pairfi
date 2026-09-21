@@ -21,6 +21,7 @@ import {
   resolveFrozenCatalogCap,
   type HistoryVenueId,
 } from "@/lib/discovery/backfill";
+import { isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { enrichMarketCatalog } from "@/lib/discovery/enrich";
 import {
@@ -30,7 +31,7 @@ import {
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
 import { ingestRecentV2Swaps, ingestRecentV4Swaps, recentFromBlock, recentWindowBlocks } from "@/lib/discovery/recent";
-import { rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import { provenVenueStartBlock, V2_FACTORY_START, V4_POOL_MANAGER_START } from "@/lib/discovery/start-blocks";
 import { discoveryChainId, discoveryPollMs } from "@/lib/discovery/venues";
 
@@ -123,8 +124,8 @@ async function main() {
           startBlock: range.startBlock,
           toBlock: range.to,
         });
-        store.upsertCheckpoint(next);
         await persistEngine(engine, { catalog: true });
+        store.upsertCheckpoint(next);
         await persistCheckpoint(next);
         store.clearVolatile();
         console.log(
@@ -135,8 +136,14 @@ async function main() {
       if (once && !pending) break;
     } catch (err) {
       consecutiveFailures += 1;
-      const message = err instanceof Error ? err.message.split("\n")[0] : String(err);
-      console.error(`[backfill] ${message || "unknown_error"} failures=${consecutiveFailures}`);
+      const retryable = isRetryableRpcError(err) || isTransientDbError(err);
+      console.error(
+        `[backfill] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable}`,
+      );
+      if (retryable) {
+        await sleep(Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
+        continue;
+      }
       if (once && consecutiveFailures >= 25) throw err;
       await sleep(Math.min(poll * 2 * consecutiveFailures, 30_000));
       continue;

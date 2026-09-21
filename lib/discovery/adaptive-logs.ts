@@ -29,6 +29,49 @@ export function catalogScanImpractical(span: bigint, batch: bigint): boolean {
   return estimateRpcCalls(span, batch) > 5_000;
 }
 
+export const LIVE_MIN_RANGE = 50n;
+export const LIVE_MAX_RANGE = 2_000n;
+export const LIVE_DEFAULT_RANGE = 800n;
+export const CATCH_UP_BEHIND_BLOCKS = 10_000n;
+
+export function clampLiveRange(value: bigint): bigint {
+  if (value < LIVE_MIN_RANGE) return LIVE_MIN_RANGE;
+  if (value > LIVE_MAX_RANGE) return LIVE_MAX_RANGE;
+  return value;
+}
+
+/** Live catch-up windows grow after sparse success and shrink on dense/10k-limit sections. */
+export class LiveAdaptiveRange {
+  preferred: bigint;
+
+  constructor(initial = LIVE_DEFAULT_RANGE) {
+    this.preferred = clampLiveRange(initial);
+  }
+
+  next(from: bigint, cap: bigint): { from: bigint; to: bigint } | null {
+    if (from >= cap) return null;
+    const last = cap - 1n;
+    const to = from + this.preferred - 1n > last ? last : from + this.preferred - 1n;
+    if (to < from) return null;
+    return { from, to };
+  }
+
+  observe(logCount: number, span: bigint) {
+    if (span <= 0n) return;
+    if (logCount >= PROVIDER_GETLOGS_LIMIT * 0.8) {
+      this.preferred = clampLiveRange(this.preferred / 2n);
+      return;
+    }
+    if (logCount < 3_000 && span >= this.preferred / 2n) {
+      this.preferred = clampLiveRange(this.preferred + this.preferred / 2n);
+    }
+  }
+
+  shrink() {
+    this.preferred = clampLiveRange(this.preferred / 2n);
+  }
+}
+
 export class AdaptiveRange {
   preferred: bigint;
 

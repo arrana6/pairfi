@@ -4,20 +4,25 @@
  */
 import "dotenv/config";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
+import { CATCH_UP_BEHIND_BLOCKS, LiveAdaptiveRange } from "@/lib/discovery/adaptive-logs";
+import { isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
+import { catchUpHealth } from "@/lib/discovery/health";
 import {
   createDiscoveryClient,
   createDiscoveryEngine,
   ingestV2Range,
   ingestV4Range,
+  isLiveCatchUp,
   liveCatchUpBatch,
   liveIndexerHealth,
   nextCheckpoint,
   resolveStartBlock,
   seedVenues,
+  type IngestTimings,
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
-import { formatRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 
@@ -32,7 +37,7 @@ async function main() {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const store = new MemoryDiscoveryStore();
-  await hydrateStore(store, chainId);
+  await hydrateStore(store, chainId, { swaps: false });
   seedVenues(store);
   const engine = createDiscoveryEngine(store, client);
   const poll = discoveryPollMs();
@@ -45,6 +50,15 @@ async function main() {
     "uniswap-v4": 0,
     "uniswap-v2": 0,
   };
+  const windows: Record<"uniswap-v4" | "uniswap-v2", LiveAdaptiveRange> = {
+    "uniswap-v4": new LiveAdaptiveRange(),
+    "uniswap-v2": new LiveAdaptiveRange(),
+  };
+  const startedAt = Date.now();
+  const origin: { head: bigint | null; last: Record<"uniswap-v4" | "uniswap-v2", bigint | null> } = {
+    head: null,
+    last: { "uniswap-v4": null, "uniswap-v2": null },
+  };
   let consecutiveFailures = 0;
 
   for (;;) {
@@ -53,6 +67,7 @@ async function main() {
       const head = await withRpcRetry(() => client.getBlockNumber());
       const cap = discoveryEndBlock();
       const latest = cap != null && cap < head ? cap : head;
+      if (origin.head == null) origin.head = latest;
       let pending = false;
       for (const venueId of ["uniswap-v4", "uniswap-v2"] as const) {
         const cp = store.getCheckpoint(checkpointId(chainId, venueId)) ?? (await loadCheckpoint(chainId, venueId));
@@ -62,6 +77,7 @@ async function main() {
         pending = true;
         const behind = latest > from ? latest - from : 0n;
         if (behind > behindHead) behindHead = behind;
+        if (origin.last[venueId] == null) origin.last[venueId] = from > 0n ? from - 1n : 0n;
         const health = liveIndexerHealth({
           head: latest,
           lastBlock: cp?.lastBlock ?? 0n,
@@ -73,12 +89,16 @@ async function main() {
             `[discovery] stalled venue=${venueId} head=${latest} checkpoint=${cp?.lastBlock ?? "none"} behind=${health.behind} ageMs=${health.ageMs} — process running is not indexer healthy`,
           );
         }
-        const batch = liveCatchUpBatch(behind, consecutiveFailures);
+        const catchUp = isLiveCatchUp(behind);
+        const batch = liveCatchUpBatch(behind, consecutiveFailures, windows[venueId].preferred);
         const to = from + batch - 1n > latest ? latest : from + batch - 1n;
+        const timings: IngestTimings = { getLogsMs: 0, timestampsMs: 0, txFromMs: 0, ingestMs: 0 };
+        const started = Date.now();
         const logs =
           venueId === "uniswap-v4"
-            ? await ingestV4Range(engine, client, from, to)
-            : await ingestV2Range(engine, client, from, to);
+            ? await ingestV4Range(engine, client, from, to, { catchUp, timings })
+            : await ingestV2Range(engine, client, from, to, { catchUp, timings });
+        windows[venueId].observe(logs, to - from + 1n);
         const next = nextCheckpoint({ chainId, venueId, startBlock: cp?.startBlock ?? from, toBlock: to });
         try {
           await persistEngine(engine);
@@ -91,9 +111,18 @@ async function main() {
         store.clearVolatile();
         progressAt[venueId] = Date.now();
         consecutiveFailures = 0;
-        if (logs || once || behind > 10_000n || health.stalled) {
+        const durationMs = Date.now() - started;
+        const originLast = origin.last[venueId] ?? from;
+        const workerBlocks = to > originLast ? to - originLast : 0n;
+        const chainBlocks = origin.head != null && latest > origin.head ? latest - origin.head : 0n;
+        const rates = catchUpHealth({
+          workerBlocks,
+          chainBlocks,
+          elapsedMs: Date.now() - startedAt,
+        });
+        if (logs || once || behind > CATCH_UP_BEHIND_BLOCKS || health.stalled) {
           console.log(
-            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} ageMs=${health.ageMs} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+            `[discovery] ${venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${windows[venueId].preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} ageMs=${health.ageMs} markets=${engine.stats.marketsCreated} swaps=${engine.stats.swapsInserted} skipped=${engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
           );
         }
       }
@@ -105,9 +134,10 @@ async function main() {
       }
     } catch (err) {
       consecutiveFailures += 1;
-      console.error(`[discovery] ${formatRpcError(err)} failures=${consecutiveFailures}`);
-      if (once) throw err;
-      await sleep(Math.min(poll * 2 ** consecutiveFailures, 30_000));
+      const retryable = isRetryableRpcError(err) || isTransientDbError(err);
+      console.error(`[discovery] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable}`);
+      if (once && !retryable) throw err;
+      await sleep(Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
       continue;
     }
     if (once) continue;
