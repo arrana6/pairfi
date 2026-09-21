@@ -179,6 +179,7 @@ async function runVenue(input: {
       const persistP = persistEngineThenCheckpoint(input.engine, input.store, next, cp, {
         skipCandles: catchUp,
         skipSnapshots: catchUp,
+        skipSwaps: catchUp,
       });
       const resumeFrom = next.safeBlock + 1n;
       if (resumeFrom <= latest) {

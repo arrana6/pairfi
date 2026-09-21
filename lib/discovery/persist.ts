@@ -53,7 +53,7 @@ async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Prom
 
 export async function persistEngine(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
 ): Promise<void> {
   await withDbRetry(() => persistEngineOnce(engine, opts));
 }
@@ -61,7 +61,7 @@ export async function persistEngine(
 /** Markets/swaps first. Checkpoints last so a failed write never advances the cursor. */
 async function persistEngineOnce(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
 ): Promise<void> {
   const store = engine.store as MemoryDiscoveryStore;
   const venues = [...store.dirtyVenues].map((id) => store.getVenue(id)).filter((v): v is NonNullable<typeof v> => Boolean(v));
@@ -82,7 +82,7 @@ async function persistEngineOnce(
     }
   });
   const swaps = [...store.swaps.values()];
-  if (swaps.length) await persistSwaps(swaps);
+  if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
   if (!opts.catalog && !opts.skipSnapshots) {
     await mapPool(store.snapshots, 8, (snap) =>
       persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap)),
@@ -393,7 +393,7 @@ export async function persistEngineThenCheckpoint(
   store: MemoryDiscoveryStore,
   next: DiscoveryCheckpoint,
   previous: DiscoveryCheckpoint | undefined,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
 ): Promise<void> {
   try {
     await persistEngine(engine, opts);

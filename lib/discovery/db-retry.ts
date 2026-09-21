@@ -9,9 +9,9 @@ export type DbRetryOptions = {
 
 export function isTransientDbError(err: unknown): boolean {
   const code = (err as { code?: string })?.code;
-  if (code === "P1001" || code === "P1017" || code === "P2024") return true;
+  if (code === "P1001" || code === "P1017" || code === "P2024" || code === "53100") return true;
   const text = collectErrorText(err).toLowerCase();
-  return /p1001|p1017|can't reach database|databasenotreachable|connection terminated|server closed the connection|econnreset|etimedout|too many connections|connection timed out/.test(
+  return /p1001|p1017|53100|disk_full|could not extend file|can't reach database|databasenotreachable|connection terminated|server closed the connection|econnreset|etimedout|too many connections|connection timed out/.test(
     text,
   );
 }

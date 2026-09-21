@@ -282,6 +282,7 @@ async function testRpc403AndDbP1001Retry() {
   assert.equal(limited, 2);
   assert.ok(waits[0]! >= 60_000);
   assert.equal(isTransientDbError({ code: "P1001" }), true);
+  assert.equal(isTransientDbError({ code: "53100", message: "could not extend file because project" }), true);
   let rpcAttempts = 0;
   await withRpcRetry(
     async () => {
@@ -380,7 +381,9 @@ function testCheckpointOnlyAfterPersist() {
   assert.match(persist, /mapPool\(candles/);
   const live = read("indexer/discovery/index.ts");
   assert.match(live, /skipCandles: catchUp/);
+  assert.match(live, /skipSwaps: catchUp/);
   assert.match(persist, /skipCandles/);
+  assert.match(persist, /skipSwaps/);
   assert.match(persist, /persistEngineThenCheckpoint/);
   assert.match(persist, /if \(previous\) store.upsertCheckpoint\(previous\)/);
   assert.match(persist, /chunkSize = 500/);
