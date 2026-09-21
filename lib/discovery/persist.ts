@@ -71,8 +71,8 @@ async function persistEngineOnce(
     .map((id) => store.getCheckpoint(id))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
   for (const venue of venues) await persistVenue(venue);
-  await mapPool(assets, 12, (asset) => persistAsset(asset));
-  await mapPool(markets, 12, async (market) => {
+  await mapPool(assets, 24, (asset) => persistAsset(asset));
+  await mapPool(markets, 24, async (market) => {
     try {
       if (opts.catalog) await persistMarketCatalog(market);
       else await persistMarket(market);
@@ -206,7 +206,7 @@ export async function persistSwap(row: DiscoverySwapRecord) {
 
 /** Swaps are write-once. Batch insert so live catch-up is not one Neon round-trip per log. */
 export async function persistSwaps(rows: DiscoverySwapRecord[]) {
-  const chunkSize = 200;
+  const chunkSize = 500;
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
     try {
@@ -381,6 +381,28 @@ async function persistCheckpointRow(row: DiscoveryCheckpoint) {
 
 export async function persistCheckpoint(row: DiscoveryCheckpoint) {
   await withDbRetry(() => persistCheckpointRow(row));
+}
+
+/**
+ * Persist markets/swaps first. Only then write the cursor.
+ * Callers may prefetch the next RPC window while this runs; they must not ingest
+ * or advance the checkpoint until this resolves.
+ */
+export async function persistEngineThenCheckpoint(
+  engine: DiscoveryEngine,
+  store: MemoryDiscoveryStore,
+  next: DiscoveryCheckpoint,
+  previous: DiscoveryCheckpoint | undefined,
+  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean } = {},
+): Promise<void> {
+  try {
+    await persistEngine(engine, opts);
+    store.upsertCheckpoint(next);
+    await persistCheckpoint(next);
+  } catch (err) {
+    if (previous) store.upsertCheckpoint(previous);
+    throw err;
+  }
 }
 
 export async function loadCheckpoint(chainId: number, venueId: string): Promise<DiscoveryCheckpoint | undefined> {

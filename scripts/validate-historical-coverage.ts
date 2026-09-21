@@ -15,12 +15,13 @@ import {
   HISTORY_MIN_RANGE,
   LiveAdaptiveRange,
   LIVE_DEFAULT_RANGE,
+  LIVE_GROW_BELOW_LOGS,
   LIVE_MAX_RANGE,
   LIVE_MIN_RANGE,
 } from "@/lib/discovery/adaptive-logs";
 import { isCloudflareChallenge, isRangeTooLarge, isRateLimited, isRetryableRpcError, shouldSplitGetLogs, shrinkRange, withRpcRetry } from "@/lib/discovery/rpc";
 import { isTransientDbError, withDbRetry } from "@/lib/discovery/db-retry";
-import { catchUpHealth } from "@/lib/discovery/health";
+import { catchUpHealth, hoursToCatchHead } from "@/lib/discovery/health";
 import {
   CATALOG_TARGET_VENUE,
   catalogPlan,
@@ -29,9 +30,27 @@ import {
   isHistoryCheckpointVenue,
 } from "@/lib/discovery/backfill";
 import { CLASSIFICATION, METADATA_STATUS, USDG_ADDRESS, WETH_ADDRESS } from "@/lib/discovery/constants";
-import { DiscoveryEngine, MemoryDiscoveryStore, type MetadataResolver } from "@/lib/discovery/engine";
+import { cloneHydratedStore, DiscoveryEngine, MemoryDiscoveryStore, type MetadataResolver } from "@/lib/discovery/engine";
 import { historyResumeFrom, provenVenueStartBlock, V2_FACTORY_START, V4_POOL_MANAGER_START } from "@/lib/discovery/start-blocks";
-import { createCachedMetadataResolver, liveCatchUpBatch, liveIndexerHealth, prefetchBlockTimestamps } from "@/lib/discovery/live";
+import {
+  canIngestPrefetchedNext,
+  createCachedMetadataResolver,
+  interpolateRangeTimestamps,
+  liveCatchUpBatch,
+  liveIndexerHealth,
+  prefetchBlockTimestamps,
+  prefetchCatchUpTimestamps,
+} from "@/lib/discovery/live";
+import {
+  adjacentShardBoundaries,
+  coverageGaps,
+  historicalCatalogGaps,
+  planCatalogShards,
+  shardCheckpoint,
+  shardCheckpointVenueId,
+  shardComplete,
+  shardResumeFrom,
+} from "@/lib/discovery/shards";
 import { recentFromBlock, recentWindowBlocks, RECENT_DEFAULT_BLOCKS } from "@/lib/discovery/recent";
 import { decideBaseQuote } from "@/lib/discovery/identity";
 import { searchDiscovery } from "@/lib/discovery/view";
@@ -162,6 +181,7 @@ function testCheckpointResumeAndComplete() {
   assert.equal(cp.venueId, "uniswap-v4-history");
   assert.equal(isHistoryCheckpointVenue("uniswap-v4-history"), true);
   assert.equal(isHistoryCheckpointVenue("uniswap-v4"), false);
+  assert.equal(isHistoryCheckpointVenue("uniswap-v4-history-s0"), true);
   assert.equal(isHistoryCheckpointVenue(CATALOG_TARGET_VENUE), true);
   const live = read("indexer/discovery/index.ts");
   const backfill = read("indexer/discovery/backfill.ts");
@@ -189,18 +209,23 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /behindHead/);
   assert.match(live, /stalled/);
   assert.match(live, /formatRpcError/);
-  assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
-  assert.match(live, /hydrateStore\(store, chainId, \{ swaps: false \}\)/);
+  assert.match(live, /persistEngineThenCheckpoint/);
+  assert.match(live, /hydrateStore\([^,]+, chainId, \{ swaps: false \}\)/);
   assert.match(live, /LiveAdaptiveRange/);
   assert.match(live, /splitStreak/);
   assert.match(live, /persistMs/);
+  assert.match(live, /Promise\.all/);
+  assert.match(live, /cloneHydratedStore/);
+  assert.match(live, /prefetch/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
 }
 
 function testAdaptiveLiveWindowsAndNoSkippedRanges() {
   const dense = new LiveAdaptiveRange(800n);
   dense.observe(2_964, 800n);
-  assert.equal(dense.preferred, 800n);
+  assert.ok(dense.preferred > 800n);
+  assert.ok(dense.preferred <= LIVE_MAX_RANGE);
+  assert.ok(LIVE_GROW_BELOW_LOGS > 2_964);
   const live = new LiveAdaptiveRange(800n);
   assert.equal(live.preferred, 800n);
   live.observe(100, 800n);
@@ -208,10 +233,13 @@ function testAdaptiveLiveWindowsAndNoSkippedRanges() {
   const grown = live.preferred;
   live.observe(9_000, grown);
   assert.ok(live.preferred < grown);
-  live.observe(100, live.preferred);
+  const afterShrink = live.preferred;
+  live.observe(100, afterShrink);
+  assert.ok(live.preferred > afterShrink);
   assert.ok(live.preferred <= LIVE_MAX_RANGE);
   const tiny = new LiveAdaptiveRange(1n);
   assert.equal(tiny.preferred, LIVE_MIN_RANGE);
+  assert.equal(liveCatchUpBatch(2_000_000n, 0, 2_000n), 2_000n);
 
   let from = 66_475_634n;
   const cap = from + 5_000n;
@@ -291,6 +319,8 @@ function testCatchUpHealth() {
   assert.ok(pass.workerBlocksPerHour > pass.chainBlocksPerHour);
   const fail = catchUpHealth({ workerBlocks: 5_000, chainBlocks: 36_000, elapsedMs: 3_600_000 });
   assert.equal(fail.backlogShrinking, false);
+  assert.equal(hoursToCatchHead({ backlog: 1_440_000, workerBlocksPerHour: 80_000, chainBlocksPerHour: 36_000 }), 1_440_000 / 44_000);
+  assert.equal(hoursToCatchHead({ backlog: 1_000, workerBlocksPerHour: 10_000, chainBlocksPerHour: 36_000 }), null);
 }
 
 async function testMetadataCacheAndPrefetch() {
@@ -351,12 +381,20 @@ function testCheckpointOnlyAfterPersist() {
   const live = read("indexer/discovery/index.ts");
   assert.match(live, /skipCandles: catchUp/);
   assert.match(persist, /skipCandles/);
-  assert.match(live, /if \(cp\) store.upsertCheckpoint\(cp\)/);
+  assert.match(persist, /persistEngineThenCheckpoint/);
+  assert.match(persist, /if \(previous\) store.upsertCheckpoint\(previous\)/);
+  assert.match(persist, /chunkSize = 500/);
+  assert.match(live, /persistEngineThenCheckpoint/);
+  assert.match(live, /canIngestPrefetchedNext/);
+  assert.equal(canIngestPrefetchedNext({ persisted: false, checkpointWritten: true }), false);
+  assert.equal(canIngestPrefetchedNext({ persisted: true, checkpointWritten: false }), false);
+  assert.equal(canIngestPrefetchedNext({ persisted: true, checkpointWritten: true }), true);
   const backfill = read("indexer/discovery/backfill.ts");
   assert.match(backfill, /await persistEngine\(engine, \{ catalog: true \}\);/);
   assert.match(backfill, /isTransientDbError/);
   assert.match(backfill, /if \(retryable\)/);
   assert.match(read("lib/discovery/venues.ts"), /ROBINHOOD_MAINNET_RPC_FALLBACK_URL/);
+  assert.match(read("lib/discovery/venues.ts"), /ROBINHOOD_MAINNET_BACKFILL_RPC_URL/);
   assert.match(read("lib/discovery/live.ts"), /fallback\(/);
   assert.match(read("lib/discovery/live.ts"), /batch: false/);
   assert.match(read("lib/discovery/live.ts"), /prefetchBlockTimestamps/);
@@ -440,6 +478,139 @@ function testNoGiantClientPayload() {
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/enrich.ts")), true);
 }
 
+function testCatchUpTimestampInterpolation() {
+  const map = interpolateRangeTimestamps(100n, 110n, new Date(1_000), new Date(2_000));
+  assert.equal(map.get(100n)?.getTime(), 1_000);
+  assert.equal(map.get(110n)?.getTime(), 2_000);
+  assert.equal(map.size, 11);
+  let prev = 0;
+  for (let block = 100n; block <= 110n; block += 1n) {
+    const ts = map.get(block)?.getTime();
+    assert.ok(ts != null);
+    assert.ok(ts >= prev);
+    prev = ts;
+  }
+}
+
+async function testCatchUpPrefetchUsesTwoAnchors() {
+  const seen: string[] = [];
+  const client = {
+    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+      seen.push(blockNumber.toString());
+      return { timestamp: blockNumber === 10n ? 1_700_000_000n : 1_700_000_100n };
+    },
+  };
+  const cache = new Map<bigint, Date>();
+  await prefetchCatchUpTimestamps(client as never, cache, 10n, 20n);
+  assert.deepEqual(seen.sort(), ["10", "20"]);
+  assert.equal(cache.get(10n)?.getTime(), 1_700_000_000_000);
+  assert.equal(cache.get(20n)?.getTime(), 1_700_000_100_000);
+  assert.ok(cache.has(15n));
+  assert.ok(cache.get(15n)!.getTime() > cache.get(10n)!.getTime());
+  assert.ok(cache.get(15n)!.getTime() < cache.get(20n)!.getTime());
+}
+
+function testCatalogShardsCoverWithoutGaps() {
+  const from = 6_934_070n;
+  const cap = 67_921_375n;
+  const shards = planCatalogShards({ venueId: "uniswap-v4", from, cap, shardCount: 4 });
+  assert.equal(shards.length, 4);
+  assert.equal(shards[0]?.start, from);
+  assert.equal(shards[3]?.end, cap - 1n);
+  assert.equal(adjacentShardBoundaries(shards), true);
+  const covered = shards.map((shard) => ({ start: shard.start, end: shard.end }));
+  assert.deepEqual(coverageGaps(from, cap - 1n, covered), []);
+  assert.equal(shardCheckpointVenueId("uniswap-v4", 0), "uniswap-v4-history-s0");
+  assert.equal(shardCheckpointVenueId("uniswap-v2", 2), "uniswap-v2-history-s2");
+  const resumed = shardResumeFrom(shards[0]!, { lastBlock: shards[0]!.start + 50_000n });
+  assert.equal(resumed, shards[0]!.start + 50_001n);
+  assert.equal(shardComplete(shards[0]!, { lastBlock: shards[0]!.end }), true);
+  assert.equal(shardComplete(shards[0]!, { lastBlock: shards[0]!.end - 1n }), false);
+  const cp = shardCheckpoint({ chainId: CHAIN, shard: shards[1]!, toBlock: shards[1]!.start + 10n });
+  assert.equal(cp.venueId, "uniswap-v4-history-s1");
+  assert.equal(cp.lastBlock, shards[1]!.start + 10n);
+  const prefixLast = from - 1n;
+  const unfinished = historicalCatalogGaps({
+    venueId: "uniswap-v4",
+    cap,
+    prefixLast,
+    shards: shards.map((shard) => ({ shard })),
+  });
+  assert.ok(unfinished.length > 0);
+  const finished = historicalCatalogGaps({
+    venueId: "uniswap-v4",
+    cap,
+    prefixLast,
+    shards: shards.map((shard) => ({ shard, lastBlock: shard.end })),
+  });
+  assert.deepEqual(finished, []);
+  const overlap = coverageGaps(1n, 10n, [
+    { start: 1n, end: 4n },
+    { start: 6n, end: 10n },
+  ]);
+  assert.deepEqual(overlap, [{ start: 5n, end: 5n }]);
+}
+
+async function testConcurrentIdempotentMarketWritesAndCloneStores() {
+  const eng = engine();
+  const [first, second] = await Promise.all([
+    initV4(eng, TOKEN_A, WETH_ADDRESS, { block: 12_000n, tx: "0x40" }),
+    initV4(eng, TOKEN_A, WETH_ADDRESS, { block: 12_000n, tx: "0x40" }),
+  ]);
+  assert.equal(first.id, second.id);
+  assert.equal(eng.store.listMarkets().length, 1);
+
+  const source = new MemoryDiscoveryStore();
+  source.upsertAsset({
+    id: `${CHAIN}:${TOKEN_A.toLowerCase()}`,
+    chainId: CHAIN,
+    address: TOKEN_A,
+    normalizedAddress: TOKEN_A.toLowerCase(),
+    name: "Alpha",
+    symbol: "ABC",
+    decimals: 18,
+    totalSupply: "1",
+    firstSeenBlock: 1n,
+    firstSeenAt: new Date("2026-09-01T00:00:00.000Z"),
+    source: "test",
+    metadataStatus: METADATA_STATUS.RESOLVED,
+    metadataError: null,
+  });
+  source.clearDirty();
+  const left = cloneHydratedStore(source);
+  const right = cloneHydratedStore(source);
+  left.upsertAsset({
+    id: `${CHAIN}:${TOKEN_B.toLowerCase()}`,
+    chainId: CHAIN,
+    address: TOKEN_B,
+    normalizedAddress: TOKEN_B.toLowerCase(),
+    name: "Beta",
+    symbol: "XYZ",
+    decimals: 18,
+    totalSupply: "1",
+    firstSeenBlock: 2n,
+    firstSeenAt: new Date("2026-09-01T00:00:00.000Z"),
+    source: "test",
+    metadataStatus: METADATA_STATUS.RESOLVED,
+    metadataError: null,
+  });
+  assert.equal(right.listAssets().length, 1);
+  assert.equal(left.listAssets().length, 2);
+  assert.equal(left.dirtyAssets.size, 1);
+  assert.equal(right.dirtyAssets.size, 0);
+
+  const live = read("indexer/discovery/index.ts");
+  assert.match(live, /Promise\.all\(/);
+  assert.match(live, /venues\.map/);
+  const shard = read("indexer/discovery/shard.ts");
+  assert.match(shard, /ingestHistoryCatalogRange/);
+  assert.match(shard, /catalog: true/);
+  assert.match(shard, /isTransientDbError/);
+  assert.doesNotMatch(shard, /ingestRecent/);
+  assert.match(shard, /robinhoodBackfillRpcUrl/);
+  assert.doesNotMatch(read("indexer/discovery/index.ts"), /ROBINHOOD_MAINNET_BACKFILL_RPC_URL/);
+}
+
 async function main() {
   testDeploymentToHeadPlan();
   testAdaptiveRange();
@@ -456,6 +627,10 @@ async function main() {
   await testDuplicatePrevention();
   testRpcRetryAndPairFiFirstStillPresent();
   testNoGiantClientPayload();
+  testCatchUpTimestampInterpolation();
+  await testCatchUpPrefetchUsesTwoAnchors();
+  testCatalogShardsCoverWithoutGaps();
+  await testConcurrentIdempotentMarketWritesAndCloneStores();
   console.log("validate-historical-coverage: ok");
 }
 

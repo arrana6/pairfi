@@ -201,6 +201,17 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   }
 }
 
+/** Isolated in-memory replica so V4 and V2 can persist concurrently without sharing dirty sets. */
+export function cloneHydratedStore(source: MemoryDiscoveryStore): MemoryDiscoveryStore {
+  const dest = new MemoryDiscoveryStore();
+  for (const row of source.listVenues()) dest.upsertVenue({ ...row });
+  for (const row of source.listAssets()) dest.upsertAsset({ ...row });
+  for (const row of source.listMarkets()) dest.upsertMarket({ ...row });
+  for (const row of source.checkpoints.values()) dest.checkpoints.set(row.id, { ...row });
+  dest.clearDirty();
+  return dest;
+}
+
 export class DiscoveryEngine {
   stats: EngineStats = {
     assetsCreated: 0,

@@ -33,6 +33,8 @@ export const LIVE_MIN_RANGE = 50n;
 export const LIVE_MAX_RANGE = 2_000n;
 export const LIVE_DEFAULT_RANGE = 800n;
 export const CATCH_UP_BEHIND_BLOCKS = 10_000n;
+/** Grow after success unless the window is already near the 10k getLogs ceiling. */
+export const LIVE_GROW_BELOW_LOGS = 5_000;
 
 export function clampLiveRange(value: bigint): bigint {
   if (value < LIVE_MIN_RANGE) return LIVE_MIN_RANGE;
@@ -62,7 +64,7 @@ export class LiveAdaptiveRange {
       this.preferred = clampLiveRange(this.preferred / 2n);
       return;
     }
-    if (logCount < 2_000 && span >= this.preferred / 2n) {
+    if (logCount < LIVE_GROW_BELOW_LOGS && span >= this.preferred / 2n) {
       this.preferred = clampLiveRange(this.preferred + this.preferred / 2n);
     }
   }

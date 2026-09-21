@@ -106,6 +106,7 @@ export function createDiscoveryEngine(store: DiscoveryStore, client: PublicClien
 export type LiveIngestOptions = {
   catchUp?: boolean;
   timings?: IngestTimings;
+  prefetched?: PrefetchedRange;
 };
 
 export type IngestTimings = {
@@ -113,6 +114,16 @@ export type IngestTimings = {
   timestampsMs: number;
   txFromMs: number;
   ingestMs: number;
+};
+
+export type PrefetchedRange = {
+  from: bigint;
+  to: bigint;
+  logs: Log[];
+  pairLogs?: Log[];
+  timestamps: Map<bigint, Date>;
+  getLogsMs: number;
+  timestampsMs: number;
 };
 
 export function isLiveCatchUp(behind: bigint): boolean {
@@ -139,15 +150,12 @@ export async function resolveStartBlock(client: PublicClient, checkpoint: Discov
   return resumeFromCheckpoint(checkpoint, configured, lookbackStart);
 }
 
-export async function ingestV4Range(
-  engine: DiscoveryEngine,
+export async function fetchV4RangeLogs(
   client: PublicClient,
   fromBlock: bigint,
   toBlock: bigint,
-  opts: LiveIngestOptions = {},
-): Promise<number> {
-  const chainId = discoveryChainId();
-  const catchUp = Boolean(opts.catchUp);
+  catchUp: boolean,
+): Promise<PrefetchedRange> {
   const tLogs = Date.now();
   const logs = await getLogsSafe(client, {
     address: ROBINHOOD_V4_VENUE.poolManager,
@@ -157,12 +165,28 @@ export async function ingestV4Range(
     fromBlock,
     toBlock,
   });
-  const getLogsMs = Date.now() - tLogs;
   logs.sort(compareLogs);
+  const getLogsMs = Date.now() - tLogs;
   const timestamps = new Map<bigint, Date>();
   const tTs = Date.now();
-  await prefetchLogTimestamps(client, timestamps, logs);
-  const timestampsMs = Date.now() - tTs;
+  await fillRangeTimestamps(client, timestamps, logs, fromBlock, toBlock, catchUp);
+  return { from: fromBlock, to: toBlock, logs, timestamps, getLogsMs, timestampsMs: Date.now() - tTs };
+}
+
+export async function ingestV4Range(
+  engine: DiscoveryEngine,
+  client: PublicClient,
+  fromBlock: bigint,
+  toBlock: bigint,
+  opts: LiveIngestOptions = {},
+): Promise<number> {
+  const chainId = discoveryChainId();
+  const catchUp = Boolean(opts.catchUp);
+  const fetched = opts.prefetched ?? (await fetchV4RangeLogs(client, fromBlock, toBlock, catchUp));
+  const logs = fetched.logs;
+  const getLogsMs = fetched.getLogsMs;
+  const timestampsMs = fetched.timestampsMs;
+  const timestamps = fetched.timestamps;
   const txFrom = new Map<string, `0x${string}` | null>();
   const tIngest = Date.now();
   let txFromMs = 0;
@@ -216,6 +240,48 @@ export async function ingestV4Range(
   return logs.length;
 }
 
+export async function fetchV2RangeLogs(
+  client: PublicClient,
+  store: DiscoveryStore,
+  fromBlock: bigint,
+  toBlock: bigint,
+  catchUp: boolean,
+): Promise<PrefetchedRange> {
+  const tLogs = Date.now();
+  const created = await getLogsSafe(client, {
+    address: ROBINHOOD_V2_VENUE.factory,
+    events: [V2_PAIR_CREATED_EVENT],
+    fromBlock,
+    toBlock,
+  });
+  created.sort(compareLogs);
+  const pairs = new Set<`0x${string}`>();
+  for (const log of created) {
+    const decoded = decodeV2PairCreated(log);
+    if (decoded) pairs.add(decoded.pair);
+  }
+  for (const market of store.listMarkets()) {
+    if (market.venueId === "uniswap-v2" && market.poolAddress) {
+      pairs.add(market.poolAddress as `0x${string}`);
+    }
+  }
+  const pairLogs = pairs.size === 0 ? [] : await getV2PairLogs(client, [...pairs], fromBlock, toBlock, { skipSync: catchUp });
+  pairLogs.sort(compareLogs);
+  const getLogsMs = Date.now() - tLogs;
+  const timestamps = new Map<bigint, Date>();
+  const tTs = Date.now();
+  await fillRangeTimestamps(client, timestamps, [...created, ...pairLogs], fromBlock, toBlock, catchUp);
+  return {
+    from: fromBlock,
+    to: toBlock,
+    logs: created,
+    pairLogs,
+    timestamps,
+    getLogsMs,
+    timestampsMs: Date.now() - tTs,
+  };
+}
+
 export async function ingestV2Range(
   engine: DiscoveryEngine,
   client: PublicClient,
@@ -225,17 +291,9 @@ export async function ingestV2Range(
 ): Promise<number> {
   const chainId = discoveryChainId();
   const catchUp = Boolean(opts.catchUp);
-  const tLogs = Date.now();
-  const created = await getLogsSafe(client, {
-    address: ROBINHOOD_V2_VENUE.factory,
-    events: [V2_PAIR_CREATED_EVENT],
-    fromBlock,
-    toBlock,
-  });
-  created.sort(compareLogs);
-  const timestamps = new Map<bigint, Date>();
-  await prefetchLogTimestamps(client, timestamps, created);
-  const pairs = new Set<`0x${string}`>();
+  const fetched = opts.prefetched ?? (await fetchV2RangeLogs(client, engine.store, fromBlock, toBlock, catchUp));
+  const created = fetched.logs;
+  const timestamps = fetched.timestamps;
   for (const log of created) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
     const decoded = decodeV2PairCreated(log);
@@ -262,7 +320,6 @@ export async function ingestV2Range(
         logIndex: log.logIndex,
         blockNumber: log.blockNumber,
       });
-      pairs.add(decoded.pair);
     } catch (err) {
       engine.stats.skippedMalformedLogs += 1;
       console.warn(
@@ -278,26 +335,7 @@ export async function ingestV2Range(
       );
     }
   }
-  for (const market of engine.store.listMarkets()) {
-    if (market.venueId === "uniswap-v2" && market.poolAddress) {
-      pairs.add(market.poolAddress as `0x${string}`);
-    }
-  }
-  if (pairs.size === 0) {
-    if (opts.timings) {
-      opts.timings.getLogsMs = Date.now() - tLogs;
-      opts.timings.timestampsMs = 0;
-      opts.timings.txFromMs = 0;
-      opts.timings.ingestMs = 0;
-    }
-    return created.length;
-  }
-  const pairLogs = await getV2PairLogs(client, [...pairs], fromBlock, toBlock, { skipSync: catchUp });
-  const getLogsMs = Date.now() - tLogs;
-  pairLogs.sort(compareLogs);
-  const tTs = Date.now();
-  await prefetchLogTimestamps(client, timestamps, pairLogs);
-  const timestampsMs = Date.now() - tTs;
+  const pairLogs = fetched.pairLogs ?? [];
   const tIngest = Date.now();
   for (const log of pairLogs) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
@@ -318,8 +356,8 @@ export async function ingestV2Range(
     if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
   }
   if (opts.timings) {
-    opts.timings.getLogsMs = getLogsMs;
-    opts.timings.timestampsMs = timestampsMs;
+    opts.timings.getLogsMs = fetched.getLogsMs;
+    opts.timings.timestampsMs = fetched.timestampsMs;
     opts.timings.txFromMs = 0;
     opts.timings.ingestMs = Date.now() - tIngest;
   }
@@ -349,6 +387,10 @@ export function seedVenues(store: DiscoveryStore) {
 }
 
 export { discoveryBatchSize, getLogsSafe };
+
+export function canIngestPrefetchedNext(input: { persisted: boolean; checkpointWritten: boolean }): boolean {
+  return input.persisted && input.checkpointWritten;
+}
 
 const V2_PAIR_LOG_CHUNK = 40;
 
@@ -549,6 +591,69 @@ export async function prefetchBlockTimestamps(
   }
   const n = Math.min(concurrency, missing.length);
   await Promise.all(Array.from({ length: n }, () => worker()));
+}
+
+/** Exact at range endpoints, monotonic linear in between. Used only for live catch-up. */
+export function interpolateRangeTimestamps(fromBlock: bigint, toBlock: bigint, fromTs: Date, toTs: Date): Map<bigint, Date> {
+  const out = new Map<bigint, Date>();
+  if (toBlock < fromBlock) return out;
+  out.set(fromBlock, fromTs);
+  if (toBlock === fromBlock) return out;
+  const span = Number(toBlock - fromBlock);
+  const t0 = fromTs.getTime();
+  const t1 = Math.max(toTs.getTime(), t0);
+  for (let block = fromBlock + 1n; block < toBlock; block += 1n) {
+    const frac = Number(block - fromBlock) / span;
+    out.set(block, new Date(Math.round(t0 + (t1 - t0) * frac)));
+  }
+  out.set(toBlock, new Date(t1));
+  return out;
+}
+
+export async function prefetchCatchUpTimestamps(
+  client: PublicClient,
+  cache: Map<bigint, Date>,
+  fromBlock: bigint,
+  toBlock: bigint,
+): Promise<void> {
+  const start = await blockTime(client, cache, fromBlock);
+  const end = toBlock === fromBlock ? start : await blockTime(client, cache, toBlock);
+  const interpolated = interpolateRangeTimestamps(fromBlock, toBlock, start, end);
+  for (const [block, ts] of interpolated) {
+    if (!cache.has(block)) cache.set(block, ts);
+    rememberBlockTimestamp(block, ts);
+  }
+}
+
+async function overlayLogTimestamps(cache: Map<bigint, Date>, logs: Log[]) {
+  for (const log of logs) {
+    if (log.blockNumber == null) continue;
+    const fromLog = timestampFromLog(log);
+    if (!fromLog) continue;
+    cache.set(log.blockNumber, fromLog);
+    rememberBlockTimestamp(log.blockNumber, fromLog);
+  }
+}
+
+async function fillRangeTimestamps(
+  client: PublicClient,
+  cache: Map<bigint, Date>,
+  logs: Log[],
+  fromBlock: bigint,
+  toBlock: bigint,
+  catchUp: boolean,
+) {
+  await overlayLogTimestamps(cache, logs);
+  if (catchUp) {
+    await prefetchCatchUpTimestamps(client, cache, fromBlock, toBlock);
+    return;
+  }
+  const missing: bigint[] = [];
+  for (const log of logs) {
+    if (log.blockNumber == null || cache.has(log.blockNumber)) continue;
+    missing.push(log.blockNumber);
+  }
+  await prefetchBlockTimestamps(client, cache, missing);
 }
 
 async function prefetchLogTimestamps(client: PublicClient, cache: Map<bigint, Date>, logs: Log[]) {

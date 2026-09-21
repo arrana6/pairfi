@@ -21,3 +21,14 @@ export function catchUpHealth(input: {
     backlogShrinking: workerBlocksPerHour > chainBlocksPerHour,
   };
 }
+
+/** Hours for the worker to reach head at the current net rate. Null if not shrinking. */
+export function hoursToCatchHead(input: {
+  backlog: number | bigint;
+  workerBlocksPerHour: number;
+  chainBlocksPerHour: number;
+}): number | null {
+  const net = input.workerBlocksPerHour - input.chainBlocksPerHour;
+  if (!(net > 0)) return null;
+  return Number(input.backlog) / net;
+}

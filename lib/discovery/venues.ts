@@ -47,6 +47,15 @@ export function robinhoodMainnetRpcFallbackUrl(): string | null {
   return extra === primary ? null : extra;
 }
 
+/**
+ * Optional catalog-only RPC. Never mixed into the live indexer transport.
+ * Live keeps ROBINHOOD_MAINNET_RPC_URL / ROBINHOOD_MAINNET_RPC_FALLBACK_URL.
+ */
+export function robinhoodBackfillRpcUrl(): string | null {
+  const extra = process.env.ROBINHOOD_MAINNET_BACKFILL_RPC_URL?.trim();
+  return extra || null;
+}
+
 export function robinhoodMainnetRpcUrls(): string[] {
   const urls = [robinhoodMainnetRpcUrl()];
   const extra = robinhoodMainnetRpcFallbackUrl();

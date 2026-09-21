@@ -124,7 +124,11 @@ export function historyCheckpoint(input: {
 }
 
 export function isHistoryCheckpointVenue(venueId: string): boolean {
-  return venueId.endsWith("-history") || venueId === CATALOG_TARGET_VENUE;
+  return (
+    venueId.endsWith("-history") ||
+    /-history-s\d+$/.test(venueId) ||
+    venueId === CATALOG_TARGET_VENUE
+  );
 }
 
 export function seedHistoryReady(store: MemoryDiscoveryStore): boolean {

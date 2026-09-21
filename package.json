@@ -49,6 +49,7 @@
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
     "discovery:indexer": "tsx indexer/discovery/index.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
+    "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
     "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:historical-coverage": "tsx scripts/validate-historical-coverage.ts"
