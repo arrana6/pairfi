@@ -62,7 +62,7 @@ export class LiveAdaptiveRange {
       this.preferred = clampLiveRange(this.preferred / 2n);
       return;
     }
-    if (logCount < 3_000 && span >= this.preferred / 2n) {
+    if (logCount < 2_000 && span >= this.preferred / 2n) {
       this.preferred = clampLiveRange(this.preferred + this.preferred / 2n);
     }
   }

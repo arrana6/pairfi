@@ -198,6 +198,9 @@ function testLiveCatchUpCoexists() {
 }
 
 function testAdaptiveLiveWindowsAndNoSkippedRanges() {
+  const dense = new LiveAdaptiveRange(800n);
+  dense.observe(2_964, 800n);
+  assert.equal(dense.preferred, 800n);
   const live = new LiveAdaptiveRange(800n);
   assert.equal(live.preferred, 800n);
   live.observe(100, 800n);
