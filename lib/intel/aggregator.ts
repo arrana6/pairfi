@@ -10,6 +10,7 @@ import { buildLiquidityActivity } from "./onchain/liquidity";
 import { buildMarketSummary } from "./onchain/markets";
 import { buildSupplyActivity } from "./onchain/supply";
 import { buildWalletActivity } from "./onchain/wallets";
+import { buildPhase2Intelligence } from "./phase2/intelligence";
 import { lookupExternalSources, type ExternalLookupSet } from "./providers";
 import type { ProviderResult } from "./providers/types";
 import type { DataAvailability, DyorBundle, DyorReport, ExternalPresence, ExternalPresenceEntry } from "./types";
@@ -43,13 +44,14 @@ export function buildDyorReport(input: BuildDyorInput): DyorReport {
   const developerActivity = buildDeveloperActivity(input.bundle, evidence, windowId, explorerCreator);
   const liquidityActivity = buildLiquidityActivity(input.bundle, evidence, windowId);
 
+  const phase2 = buildPhase2Intelligence(input.bundle, evidence, windowId, walletActivity);
   const walletsByWindow: Partial<Record<ChangeWindowId, typeof walletActivity>> = {};
   const developerByWindow: Partial<Record<ChangeWindowId, typeof developerActivity>> = {};
   for (const w of CHANGE_WINDOWS) {
     walletsByWindow[w] = w === windowId ? walletActivity : buildWalletActivity(input.bundle, evidence, w);
     developerByWindow[w] = w === windowId ? developerActivity : buildDeveloperActivity(input.bundle, evidence, w, explorerCreator);
   }
-  const recentChanges = buildRecentChanges(input.bundle, evidence, walletsByWindow, developerByWindow);
+  const recentChanges = buildRecentChanges(input.bundle, evidence, walletsByWindow, developerByWindow, phase2.changesByWindow);
   const externalPresence = buildExternalPresence(input.bundle, evidence, externals);
 
   return {
@@ -64,6 +66,10 @@ export function buildDyorReport(input: BuildDyorInput): DyorReport {
     supplyActivity,
     developerActivity,
     liquidityActivity,
+    transferActivity: phase2.transferActivity,
+    holderIntelligence: phase2.holderIntelligence,
+    flowClassifications: phase2.flowClassifications,
+    supplyFlow: phase2.supplyFlow,
     externalPresence,
     recentChanges,
     evidence: evidence.all(),
@@ -77,6 +83,9 @@ export function buildDyorReport(input: BuildDyorInput): DyorReport {
       developerActivity: developerActivity.availability,
       liquidityActivity: liquidityActivity.availability,
       recentChanges: recentChanges.availability,
+      transferActivity: phase2.transferActivity.availability,
+      holderIntelligence: phase2.holderIntelligence.availability,
+      supplyFlow: phase2.supplyFlow.availability,
       externalPresence: {
         blockscout: externalPresence.blockscout.availability,
         coingecko: externalPresence.coingecko.availability,

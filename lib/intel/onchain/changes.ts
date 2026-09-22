@@ -8,6 +8,7 @@ import {
 } from "../constants";
 import { EvidenceBag, linkClaim } from "../evidence";
 import { cmpSigned, deltaValue, humanizeRaw, inRange, pctChange, percentileThreshold, sumPlain, windowMs } from "../math";
+import type { Phase2ChangeMetrics } from "../phase2/intelligence";
 import type { ChangeMetric, DeveloperActivity, DyorBundle, RecentChanges, WalletActivity, WindowChangeSet } from "../types";
 
 export function buildRecentChanges(
@@ -15,9 +16,10 @@ export function buildRecentChanges(
   evidence: EvidenceBag,
   walletsByWindow: Partial<Record<ChangeWindowId, WalletActivity>>,
   developerByWindow: Partial<Record<ChangeWindowId, DeveloperActivity>>,
+  phase2ByWindow: Partial<Record<ChangeWindowId, Phase2ChangeMetrics>> = {},
 ): RecentChanges {
   const windows = CHANGE_WINDOWS.map((window) =>
-    buildWindowChange(bundle, evidence, window, walletsByWindow[window], developerByWindow[window]),
+    buildWindowChange(bundle, evidence, window, walletsByWindow[window], developerByWindow[window], phase2ByWindow[window]),
   ).filter((row): row is WindowChangeSet => Boolean(row));
 
   if (windows.length === 0) {
@@ -34,7 +36,26 @@ export function buildRecentChanges(
     windows,
     claims: windows.flatMap((w) => {
       const ids = w.evidenceIds;
-      return [linkClaim(`Compared the last ${w.window} against the previous equal window using indexed data only.`, ids)];
+      const claims = [linkClaim(`Compared the last ${w.window} against the previous equal window using indexed data only.`, ids)];
+      if (w.holderCountChange) {
+        claims.push(linkClaim(`Observed holder count ${w.holderCountChange.current} compared with ${w.holderCountChange.previous} in the previous ${w.window} window.`, w.holderCountChange.evidenceIds));
+      }
+      if (w.top10ConcentrationChange) {
+        claims.push(linkClaim(`Observed top-10 holder share ${w.top10ConcentrationChange.current} compared with ${w.top10ConcentrationChange.previous} in the previous ${w.window} window.`, w.top10ConcentrationChange.evidenceIds));
+      }
+      if (w.largeWalletEntries) {
+        claims.push(linkClaim(`Observed ${w.largeWalletEntries.current} large-wallet entr${Number(w.largeWalletEntries.current) === 1 ? "y" : "ies"} in the ${w.window} window, compared with ${w.largeWalletEntries.previous} in the previous window.`, w.largeWalletEntries.evidenceIds));
+      }
+      if (w.largeWalletExits) {
+        claims.push(linkClaim(`Observed ${w.largeWalletExits.current} large-wallet exit(s) in the ${w.window} window, compared with ${w.largeWalletExits.previous} in the previous window.`, w.largeWalletExits.evidenceIds));
+      }
+      if (w.significantTransferCount) {
+        claims.push(linkClaim(`Observed ${w.significantTransferCount.current} significant transfer(s) in the ${w.window} window, compared with ${w.significantTransferCount.previous} in the previous window.`, w.significantTransferCount.evidenceIds));
+      }
+      if (w.supplyFlowNetChange) {
+        claims.push(linkClaim(`Observed net supply flow to non-pool wallets of ${w.supplyFlowNetChange.current} in the ${w.window} window, compared with ${w.supplyFlowNetChange.previous} in the previous window.`, w.supplyFlowNetChange.evidenceIds));
+      }
+      return claims;
     }),
   };
 }
@@ -45,6 +66,7 @@ function buildWindowChange(
   window: ChangeWindowId,
   wallets?: WalletActivity,
   developer?: DeveloperActivity,
+  phase2?: Phase2ChangeMetrics,
 ): WindowChangeSet | null {
   const now = bundle.now;
   const ms = windowMs(window);
@@ -114,7 +136,40 @@ function buildWindowChange(
   }
   if (developer && developer.availability === AVAILABILITY.AVAILABLE) {
     const prevDev = previousDeveloperCount(bundle, developer.address, previousStart, currentStart);
-    set.deployerActivityCount = metric(developer.observedSwaps, prevDev, [ev.id]);
+    if (phase2?.deployerTransferCounts) {
+      set.deployerActivityCount = metric(
+        developer.observedSwaps + phase2.deployerTransferCounts.current,
+        prevDev + phase2.deployerTransferCounts.previous,
+        [ev.id, ...phase2.deployerTransferCounts.evidenceIds],
+      );
+    } else {
+      set.deployerActivityCount = metric(developer.observedSwaps, prevDev, [ev.id]);
+    }
+  }
+
+  if (phase2?.holderCountChange) set.holderCountChange = phase2.holderCountChange;
+  if (phase2?.top10ConcentrationChange) set.top10ConcentrationChange = phase2.top10ConcentrationChange;
+  if (phase2?.largeWalletEntries) set.largeWalletEntries = phase2.largeWalletEntries;
+  if (phase2?.largeWalletExits) set.largeWalletExits = phase2.largeWalletExits;
+  if (phase2?.significantTransferCount) set.significantTransferCount = phase2.significantTransferCount;
+  if (phase2?.supplyFlowNetChange) set.supplyFlowNetChange = phase2.supplyFlowNetChange;
+  if (phase2) {
+    const extra = [
+      phase2.holderCountChange,
+      phase2.top10ConcentrationChange,
+      phase2.largeWalletEntries,
+      phase2.largeWalletExits,
+      phase2.significantTransferCount,
+      phase2.supplyFlowNetChange,
+      ...(phase2.deployerTransferCounts?.evidenceIds ?? []),
+    ];
+    for (const item of extra) {
+      if (!item) continue;
+      const ids = typeof item === "string" ? [item] : item.evidenceIds;
+      for (const id of ids) {
+        if (!set.evidenceIds.includes(id)) set.evidenceIds.push(id);
+      }
+    }
   }
 
   const included = [
@@ -126,6 +181,12 @@ function buildWindowChange(
     set.largeBuyerCount,
     set.largeSellerCount,
     set.deployerActivityCount,
+    set.holderCountChange,
+    set.top10ConcentrationChange,
+    set.largeWalletEntries,
+    set.largeWalletExits,
+    set.significantTransferCount,
+    set.supplyFlowNetChange,
   ].filter(Boolean);
   return included.length ? set : null;
 }

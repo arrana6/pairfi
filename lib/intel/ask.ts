@@ -4,10 +4,12 @@ import type { AskAiDraft, AskContext, AskFact, AskIntent, DyorReport } from "./t
 
 const INTENT_PATTERNS: Array<{ intent: AskIntent; test: (q: string) => boolean }> = [
   { intent: "evidence", test: (q) => /\b(evidence|show me the evidence|sources?)\b/.test(q) },
-  { intent: "buyers", test: (q) => /\b(who('s| is)? buying|buyers?|accumulat)\b/.test(q) },
-  { intent: "sellers", test: (q) => /\b(who('s| is)? selling|sellers?)\b/.test(q) },
   { intent: "deployer", test: (q) => /\b(dev(eloper)?|deployer|creator|what is the (dev|team) doing)\b/.test(q) },
-  { intent: "supply", test: (q) => /\b(supply|holders?|concentration|where is supply)\b/.test(q) },
+  { intent: "concentration", test: (q) => /\b(concentration|top holders|top-10|top 10|holders own|holder count|percentage)\b/.test(q) },
+  { intent: "accumulation", test: (q) => /\baccumulat/.test(q) },
+  { intent: "buyers", test: (q) => /\b(who('s| is)? buying|buyers?)\b/.test(q) },
+  { intent: "sellers", test: (q) => /\b(who('s| is)? selling|sellers?)\b/.test(q) },
+  { intent: "supply", test: (q) => /\b(supply|holders?|where is supply)\b/.test(q) },
   { intent: "liquidity", test: (q) => /\b(liquidity|lp\b|pool (removed|created)|inactive market)\b/.test(q) },
   { intent: "changes", test: (q) => /\b(what changed|changed|last \d+\s*h|today|6h|24h|1h)\b/.test(q) },
   { intent: "markets", test: (q) => /\b(which market|strongest|markets?|venues?|pools?)\b/.test(q) },
@@ -90,16 +92,30 @@ function selectFacts(report: DyorReport, intent: AskIntent): AskFact[] {
       return [
         ...report.walletActivity.claims.map(toFact("wallet")),
         ...report.marketActivity.claims.filter((c) => /buy-side/.test(c.text)).map(toFact("activity")),
+        ...report.flowClassifications.claims.filter((c) => /repeated buy-side/.test(c.text)).map(toFact("classification")),
       ];
     case "sellers":
       return [
         ...report.walletActivity.claims.map(toFact("wallet")),
         ...report.marketActivity.claims.filter((c) => /sell-side/.test(c.text)).map(toFact("activity")),
+        ...report.flowClassifications.claims.filter((c) => /repeated sell-side|large distribution|net outflow/.test(c.text)).map(toFact("classification")),
+      ];
+    case "accumulation":
+      return report.flowClassifications.claims
+        .filter((c) => /large accumulation|repeated buy-side|net inflow/.test(c.text))
+        .map(toFact("accumulation"));
+    case "concentration":
+      return [
+        ...report.holderIntelligence.claims.map(toFact("holders")),
+        ...report.recentChanges.claims.filter((c) => /holder count|top-10 holder share/.test(c.text)).map(toFact("changes")),
       ];
     case "deployer":
       return report.developerActivity.claims.map(toFact("developer"));
     case "supply":
-      return report.supplyActivity.claims.map(toFact("supply"));
+      return [
+        ...report.supplyActivity.claims.map(toFact("supply")),
+        ...report.supplyFlow.claims.map(toFact("supply-flow")),
+      ];
     case "liquidity":
       return report.liquidityActivity.claims.map(toFact("liquidity"));
     case "changes":
@@ -158,13 +174,18 @@ function collectUnknowns(report: DyorReport, intent: AskIntent): string[] {
     maybe(report.walletActivity.availability !== "available", "Wallet flow is not available for the selected window.");
     maybe(report.walletActivity.largeBuyerCount == null, "Large-buyer classification was not available.");
   }
-  if (intent === "supply" || intent === "overview") {
-    maybe(report.supplyActivity.holderConcentration !== "available", "Holder concentration is not available.");
-    maybe(report.supplyActivity.historicalConcentration !== "available", "Historical concentration snapshots are not available.");
+  if (intent === "supply" || intent === "concentration" || intent === "overview") {
+    maybe(report.holderIntelligence.availability !== "available" && report.supplyActivity.holderConcentration !== "available", "Holder concentration is not available.");
+    maybe(report.holderIntelligence.holderCount == null && report.supplyActivity.holderCount == null, "Holder count is not available.");
+    maybe(report.holderIntelligence.top10Concentration == null && report.supplyActivity.concentrationObservableTop10 == null, "Top-holder share of supply is not available.");
+  }
+  if (intent === "accumulation") {
+    maybe(!report.flowClassifications.items.some((item) => item.classification === "large_accumulation"), "Large accumulation was not observed in the selected window.");
   }
   if (intent === "deployer" || intent === "overview") {
     maybe(report.developerActivity.availability !== "available", "Deployer-associated activity is not available.");
     maybe(report.developerActivity.tokenMovements !== "available", "A complete transfer history for the deployer-associated address is not available.");
+    maybe(report.developerActivity.observedSells === 0 && report.developerActivity.availability === "available", "No sell-side swap by the deployer-associated address was observed in the selected window.");
   }
   if (intent === "external") {
     maybe(report.externalPresence.coinmarketcap.status === "AUTH_REQUIRED", "CoinMarketCap requires CMC_API_KEY.");

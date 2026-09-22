@@ -80,7 +80,12 @@ export const ModelName = {
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   DiscoveredCandle: 'DiscoveredCandle',
-  DiscoveryIndexerState: 'DiscoveryIndexerState'
+  DiscoveryIndexerState: 'DiscoveryIndexerState',
+  TokenTransfer: 'TokenTransfer',
+  WalletTokenBalance: 'WalletTokenBalance',
+  HolderSnapshot: 'HolderSnapshot',
+  WalletObservation: 'WalletObservation',
+  TokenTransferCursor: 'TokenTransferCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -637,6 +642,90 @@ export const DiscoveryIndexerStateScalarFieldEnum = {
 export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
 
 
+export const TokenTransferScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  fromAddress: 'fromAddress',
+  toAddress: 'toAddress',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type TokenTransferScalarFieldEnum = (typeof TokenTransferScalarFieldEnum)[keyof typeof TokenTransferScalarFieldEnum]
+
+
+export const WalletTokenBalanceScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  received: 'received',
+  sent: 'sent',
+  balance: 'balance',
+  inboundCount: 'inboundCount',
+  outboundCount: 'outboundCount',
+  firstObservedAt: 'firstObservedAt',
+  latestObservedAt: 'latestObservedAt',
+  latestTxHash: 'latestTxHash',
+  latestBlock: 'latestBlock',
+  latestLogIndex: 'latestLogIndex',
+  balanceDerivable: 'balanceDerivable',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WalletTokenBalanceScalarFieldEnum = (typeof WalletTokenBalanceScalarFieldEnum)[keyof typeof WalletTokenBalanceScalarFieldEnum]
+
+
+export const HolderSnapshotScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  capturedAt: 'capturedAt',
+  holderCount: 'holderCount',
+  top10Concentration: 'top10Concentration',
+  top20Concentration: 'top20Concentration',
+  completeness: 'completeness',
+  source: 'source'
+} as const
+
+export type HolderSnapshotScalarFieldEnum = (typeof HolderSnapshotScalarFieldEnum)[keyof typeof HolderSnapshotScalarFieldEnum]
+
+
+export const WalletObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  classification: 'classification',
+  window: 'window',
+  observedAt: 'observedAt',
+  netFlow: 'netFlow',
+  txHash: 'txHash',
+  blockNumber: 'blockNumber',
+  logIndex: 'logIndex',
+  evidenceJson: 'evidenceJson'
+} as const
+
+export type WalletObservationScalarFieldEnum = (typeof WalletObservationScalarFieldEnum)[keyof typeof WalletObservationScalarFieldEnum]
+
+
+export const TokenTransferCursorScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  startBlock: 'startBlock',
+  indexedToBlock: 'indexedToBlock',
+  coveredFrom: 'coveredFrom',
+  coveredTo: 'coveredTo',
+  completeness: 'completeness',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TokenTransferCursorScalarFieldEnum = (typeof TokenTransferCursorScalarFieldEnum)[keyof typeof TokenTransferCursorScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -651,6 +740,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

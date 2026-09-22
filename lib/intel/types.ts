@@ -237,6 +237,12 @@ export type WindowChangeSet = {
   largeBuyerCount?: ChangeMetric;
   largeSellerCount?: ChangeMetric;
   deployerActivityCount?: ChangeMetric;
+  holderCountChange?: ChangeMetric;
+  top10ConcentrationChange?: ChangeMetric;
+  largeWalletEntries?: ChangeMetric;
+  largeWalletExits?: ChangeMetric;
+  significantTransferCount?: ChangeMetric;
+  supplyFlowNetChange?: ChangeMetric;
   evidenceIds: string[];
 };
 
@@ -267,6 +273,142 @@ export type ExternalPresence = {
   github: ExternalPresenceEntry;
 };
 
+export type TokenTransferFact = {
+  chainId: number;
+  tokenAddress: string;
+  from: string;
+  to: string;
+  amount: string;
+  txHash: string;
+  logIndex: number;
+  blockNumber: string;
+  timestamp: string;
+};
+
+export type TransferCoverageMode = "full_replay" | "window_only" | "indexed_balances" | "absent";
+
+export type TransferCoverage = {
+  completeness: "complete" | "partial" | "absent";
+  mode: TransferCoverageMode;
+  coveredFrom: string | null;
+  coveredTo: string | null;
+  truncated: boolean;
+};
+
+export type StoredWalletBalance = {
+  wallet: string;
+  balance: string;
+  received: string;
+  sent: string;
+  firstObservedAt: string;
+  latestObservedAt: string;
+  derivable: boolean;
+  latestTxHash: string | null;
+  latestBlock: string | null;
+  latestLogIndex: number | null;
+};
+
+export type StoredHolderSnapshot = {
+  capturedAt: string;
+  holderCount: number | null;
+  top10Concentration: string | null;
+  top20Concentration: string | null;
+  completeness: "complete" | "partial";
+};
+
+export type WalletTokenFlow = {
+  wallet: string;
+  label: string;
+  received: string;
+  sent: string;
+  netFlow: string;
+  observableBalance: string | null;
+  firstObservedAt: string | null;
+  latestObservedAt: string | null;
+  inboundCount: number;
+  outboundCount: number;
+  evidenceIds: string[];
+};
+
+export type TransferActivity = {
+  availability: AvailabilityState;
+  unavailableReason?: string;
+  window: IntelWindowId;
+  wallets: WalletTokenFlow[];
+  evidenceIds: string[];
+  claims: IntelClaim[];
+};
+
+export type HolderIntelligence = {
+  availability: AvailabilityState;
+  unavailableReason?: string;
+  holderCount: number | null;
+  topHolders: HolderRow[];
+  top10Concentration: string | null;
+  top20Concentration: string | null;
+  top10ObservableShare: string | null;
+  top20ObservableShare: string | null;
+  concentrationChange: AvailabilityState;
+  newLargeHolders: WalletTokenFlow[];
+  exitingLargePositions: WalletTokenFlow[];
+  evidenceIds: string[];
+  claims: IntelClaim[];
+};
+
+export type FlowClassificationKind =
+  | "large_accumulation"
+  | "large_distribution"
+  | "repeated_buying"
+  | "repeated_selling"
+  | "net_inflow"
+  | "net_outflow";
+
+export type FlowClassification = {
+  classification: FlowClassificationKind;
+  wallet: string;
+  label: string;
+  netFlow: string;
+  count: number;
+  evidenceIds: string[];
+};
+
+export type FlowClassifications = {
+  availability: AvailabilityState;
+  unavailableReason?: string;
+  window: IntelWindowId;
+  items: FlowClassification[];
+  evidenceIds: string[];
+  claims: IntelClaim[];
+};
+
+export type SupplyMovement = {
+  direction: "inflow" | "outflow";
+  kind: "wallet" | "known_pool" | "mint" | "burn";
+  wallet: string;
+  label: string;
+  counterparty: string;
+  amount: string;
+  txHash: string;
+  blockNumber: string;
+  timestamp: string;
+  evidenceIds: string[];
+};
+
+export type SupplyFlowIntelligence = {
+  availability: AvailabilityState;
+  unavailableReason?: string;
+  window: IntelWindowId;
+  largeWalletInflows: SupplyMovement[];
+  largeWalletOutflows: SupplyMovement[];
+  concentrationChange: ChangeMetric | null;
+  contractInflows: SupplyMovement[];
+  contractOutflows: SupplyMovement[];
+  knownPoolInteractions: SupplyMovement[];
+  significantSupplyMovements: SupplyMovement[];
+  evidenceIds: string[];
+  claims: IntelClaim[];
+};
+
 export type DataAvailability = {
   tokenIdentity: AvailabilityState;
   markets: AvailabilityState;
@@ -277,6 +419,9 @@ export type DataAvailability = {
   developerActivity: AvailabilityState;
   liquidityActivity: AvailabilityState;
   recentChanges: AvailabilityState;
+  transferActivity: AvailabilityState;
+  holderIntelligence: AvailabilityState;
+  supplyFlow: AvailabilityState;
   externalPresence: {
     blockscout: AvailabilityState;
     coingecko: AvailabilityState;
@@ -299,6 +444,10 @@ export type DyorReport = {
   supplyActivity: SupplyActivity;
   developerActivity: DeveloperActivity;
   liquidityActivity: LiquidityActivity;
+  transferActivity: TransferActivity;
+  holderIntelligence: HolderIntelligence;
+  flowClassifications: FlowClassifications;
+  supplyFlow: SupplyFlowIntelligence;
   externalPresence: ExternalPresence;
   recentChanges: RecentChanges;
   evidence: EvidenceRecord[];
@@ -315,6 +464,8 @@ export type AskIntent =
   | "markets"
   | "external"
   | "evidence"
+  | "accumulation"
+  | "concentration"
   | "overview";
 
 export type AskFact = {
@@ -454,4 +605,9 @@ export type DyorBundle = {
     liquidityUsd: string | null;
     source: string;
   }>;
+  transfers?: TokenTransferFact[];
+  transferCoverage?: TransferCoverage;
+  storedBalances?: StoredWalletBalance[] | null;
+  holderSnapshots?: StoredHolderSnapshot[];
+  knownPoolAddresses?: string[];
 };

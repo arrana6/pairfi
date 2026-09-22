@@ -752,3 +752,99 @@ model DiscoveryIndexerState {
 
   @@unique([chainId, venueId])
 }
+
+// ---------------------------------------------------------------------------
+// AI DYOR phase 2 — indexed ERC-20 transfers (additive).
+// Read-only facts for Robinhood Chain 4663. Not a rescan path for DYOR reads.
+// ---------------------------------------------------------------------------
+
+/// One ERC-20 Transfer log. Identity is chain + transaction hash + log index.
+model TokenTransfer {
+  id           String   @id @default(cuid())
+  chainId      Int
+  tokenAddress String
+  fromAddress  String
+  toAddress    String
+  amount       Decimal  @db.Decimal(78, 0)
+  txHash       String
+  logIndex     Int
+  blockNumber  BigInt
+  timestamp    DateTime
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([chainId, tokenAddress, timestamp])
+  @@index([chainId, tokenAddress, fromAddress, timestamp])
+  @@index([chainId, tokenAddress, toAddress, timestamp])
+  @@index([chainId, tokenAddress, blockNumber])
+}
+
+/// Running per-wallet totals maintained by the transfer indexer. DYOR reads this table.
+model WalletTokenBalance {
+  chainId          Int
+  tokenAddress     String
+  wallet           String
+  received         Decimal  @db.Decimal(78, 0)
+  sent             Decimal  @db.Decimal(78, 0)
+  balance          Decimal  @db.Decimal(78, 0)
+  inboundCount     Int      @default(0)
+  outboundCount    Int      @default(0)
+  firstObservedAt  DateTime
+  latestObservedAt DateTime
+  latestTxHash     String?
+  latestBlock      BigInt?
+  latestLogIndex   Int?
+  balanceDerivable Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  @@id([chainId, tokenAddress, wallet])
+  @@index([chainId, tokenAddress, balance])
+}
+
+/// Point-in-time holder census. Incomplete snapshots store null counts.
+model HolderSnapshot {
+  id                 String    @id @default(cuid())
+  chainId            Int
+  tokenAddress       String
+  capturedAt         DateTime
+  holderCount        Int?
+  top10Concentration Decimal?  @db.Decimal(20, 8)
+  top20Concentration Decimal?  @db.Decimal(20, 8)
+  completeness       String
+  source             String
+
+  @@unique([chainId, tokenAddress, capturedAt])
+  @@index([chainId, tokenAddress, capturedAt])
+}
+
+/// Material wallet classification persisted for query. Evidence lives in evidenceJson.
+model WalletObservation {
+  id             String   @id @default(cuid())
+  chainId        Int
+  tokenAddress   String
+  wallet         String
+  classification String
+  window         String
+  observedAt     DateTime
+  netFlow        Decimal  @db.Decimal(78, 0)
+  txHash         String
+  blockNumber    BigInt
+  logIndex       Int?
+  evidenceJson   Json
+
+  @@index([chainId, tokenAddress, classification, observedAt])
+  @@index([chainId, tokenAddress, wallet, observedAt])
+}
+
+/// Per-token transfer index cursor. completeness is complete only after a full read from token start.
+model TokenTransferCursor {
+  chainId        Int
+  tokenAddress   String
+  startBlock     BigInt
+  indexedToBlock BigInt
+  coveredFrom    DateTime?
+  coveredTo      DateTime?
+  completeness   String
+  updatedAt      DateTime @updatedAt
+
+  @@id([chainId, tokenAddress])
+}

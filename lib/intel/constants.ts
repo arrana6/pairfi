@@ -97,6 +97,11 @@ export const MAX_SWAPS_LOADED = 2_500;
 export const MAX_CANDLES_LOADED = 500;
 export const MAX_LIQUIDITY_SNAPSHOTS_PER_MARKET = 200;
 export const MAX_HOLDERS_LOADED = 50;
+/** Full-history replay cap. Larger tokens are read from stored balances, not a chain rescan. */
+export const MAX_TRANSFER_REPLAY = 5_000;
+/** A balance or flow is large when it is at least this share of indexed total supply. */
+export const LARGE_SUPPLY_SHARE = "0.01";
+export const TRANSFER_INDEX_CHAIN_ID = 4663;
 
 export const COINGECKO_PLATFORM_BY_CHAIN: Record<number, string> = {
   4663: "robinhood",

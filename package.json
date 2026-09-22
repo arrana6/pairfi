@@ -47,6 +47,8 @@
     "validate:pair-graph": "tsx scripts/validate-pair-graph.ts",
     "validate:pair-passport": "tsx scripts/validate-pair-passport.ts",
     "validate:ai-dyor": "tsx scripts/validate-ai-dyor.ts",
+    "validate:ai-dyor-phase2": "tsx scripts/validate-ai-dyor-phase2.ts",
+    "indexer:transfers": "tsx indexer/transfers/index.ts",
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
     "discovery:indexer": "tsx indexer/discovery/index.ts"
   },

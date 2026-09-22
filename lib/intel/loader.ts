@@ -1,5 +1,6 @@
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 import { MAX_CANDLES_LOADED, MAX_HOLDERS_LOADED, MAX_LIQUIDITY_SNAPSHOTS_PER_MARKET, MAX_SWAPS_LOADED } from "./constants";
+import { absentCoverage } from "./phase2/model";
 import type { DyorBundle } from "./types";
 
 export async function loadDyorBundle(input: {
@@ -162,5 +163,28 @@ export async function loadDyorBundle(input: {
       liquidityUsd: s.liquidityUsd?.toFixed() ?? null,
       source: s.source,
     })),
+    ...(await loadPhase2(input.chainId, addr, now, markets.map((market) => market.poolAddress).filter((value): value is string => Boolean(value)))),
+  };
+}
+
+async function loadPhase2(chainId: number, tokenAddress: string, now: Date, knownPoolAddresses: string[]) {
+  try {
+    const { isMissingPhase2Table, loadStoredTransferContext } = await import("./transfers/persist");
+    try {
+      const stored = await loadStoredTransferContext({ chainId, tokenAddress, now });
+      return { ...stored, knownPoolAddresses };
+    } catch (err) {
+      if (!isMissingPhase2Table(err)) throw err;
+    }
+  } catch (err) {
+    const { isMissingPhase2Table } = await import("./transfers/persist");
+    if (!isMissingPhase2Table(err)) throw err;
+  }
+  return {
+    transfers: [],
+    transferCoverage: absentCoverage(),
+    storedBalances: null,
+    holderSnapshots: [],
+    knownPoolAddresses,
   };
 }
