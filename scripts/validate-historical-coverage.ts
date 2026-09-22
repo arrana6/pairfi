@@ -293,6 +293,7 @@ async function testRpc403AndDbP1001Retry() {
   assert.ok(waits[0]! >= 60_000);
   assert.equal(isTransientDbError({ code: "P1001" }), true);
   assert.equal(isTransientDbError({ code: "53100", message: "could not extend file because project" }), true);
+  assert.equal(isTransientDbError({ code: "08P01", message: "Authentication timed out" }), true);
   let rpcAttempts = 0;
   await withRpcRetry(
     async () => {
