@@ -80,7 +80,9 @@ export const ModelName = {
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   DiscoveredCandle: 'DiscoveredCandle',
-  DiscoveryIndexerState: 'DiscoveryIndexerState'
+  DiscoveryIndexerState: 'DiscoveryIndexerState',
+  DiscoveryMetricBucket: 'DiscoveryMetricBucket',
+  DiscoveryMetricCursor: 'DiscoveryMetricCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -554,6 +556,7 @@ export const DiscoveredMarketScalarFieldEnum = {
   lastSwapBlock: 'lastSwapBlock',
   createdTxHash: 'createdTxHash',
   createdLogIndex: 'createdLogIndex',
+  metricsSince: 'metricsSince',
   updatedAt: 'updatedAt'
 } as const
 
@@ -635,6 +638,28 @@ export const DiscoveryIndexerStateScalarFieldEnum = {
 } as const
 
 export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
+
+
+export const DiscoveryMetricBucketScalarFieldEnum = {
+  marketId: 'marketId',
+  openTime: 'openTime',
+  quoteAmount: 'quoteAmount',
+  trades: 'trades',
+  buys: 'buys',
+  sells: 'sells'
+} as const
+
+export type DiscoveryMetricBucketScalarFieldEnum = (typeof DiscoveryMetricBucketScalarFieldEnum)[keyof typeof DiscoveryMetricBucketScalarFieldEnum]
+
+
+export const DiscoveryMetricCursorScalarFieldEnum = {
+  id: 'id',
+  lastBlock: 'lastBlock',
+  since: 'since',
+  through: 'through'
+} as const
+
+export type DiscoveryMetricCursorScalarFieldEnum = (typeof DiscoveryMetricCursorScalarFieldEnum)[keyof typeof DiscoveryMetricCursorScalarFieldEnum]
 
 
 export const SortOrder = {

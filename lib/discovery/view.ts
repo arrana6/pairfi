@@ -37,7 +37,11 @@ export type DiscoveryMarketView = {
   volume24hUsd: string | null;
   volume24hQuote: string | null;
   tradeCount: number;
-  trades24h: number;
+  trades24h: number | null;
+  buys24h: number | null;
+  sells24h: number | null;
+  metricsCoverage: "complete" | "incomplete";
+  metricsAsOf: string | null;
   buyCount: number;
   sellCount: number;
   lastSwapAt: string | null;
@@ -152,7 +156,7 @@ export function marketView(
   market: DiscoveryMarketRecord,
   assets: Map<string, DiscoveryAssetRecord>,
   venues: Map<string, DiscoveryVenueRecord>,
-  extras: { volume24hUsd?: string | null; volume24hQuote?: string | null; trades24h?: number } = {},
+  extras: { volume24hUsd?: string | null; volume24hQuote?: string | null; trades24h?: number | null; buys24h?: number | null; sells24h?: number | null; metricsComplete?: boolean; metricsAsOf?: string | null } = {},
 ): DiscoveryMarketView {
   const base = assets.get(market.baseAssetId);
   const quote = assets.get(market.quoteAssetId);
@@ -208,7 +212,11 @@ export function marketView(
     volume24hUsd: extras.volume24hUsd ?? null,
     volume24hQuote: extras.volume24hQuote ?? null,
     tradeCount: market.tradeCount,
-    trades24h: extras.trades24h ?? 0,
+    trades24h: extras.trades24h ?? null,
+    buys24h: extras.buys24h ?? null,
+    sells24h: extras.sells24h ?? null,
+    metricsCoverage: extras.metricsComplete ? "complete" : "incomplete",
+    metricsAsOf: extras.metricsAsOf ?? null,
     buyCount: market.buyCount,
     sellCount: market.sellCount,
     lastSwapAt: market.lastSwapAt?.toISOString() ?? null,
@@ -262,7 +270,7 @@ export function pairGraph(input: {
   markets: DiscoveryMarketRecord[];
   assets: Map<string, DiscoveryAssetRecord>;
   venues: Map<string, DiscoveryVenueRecord>;
-  volumes?: Map<string, { usd: string | null; quote?: string | null; trades?: number }>;
+  volumes?: Map<string, { usd: string | null; quote?: string | null; trades?: number | null }>;
   now?: Date;
 }): PairGraphResponse {
   const related = input.markets.filter(
@@ -276,7 +284,7 @@ export function pairGraph(input: {
         ? {
             volume24hUsd: input.volumes.get(m.id)?.usd ?? null,
             volume24hQuote: input.volumes.get(m.id)?.quote ?? null,
-            trades24h: input.volumes.get(m.id)?.trades ?? 0,
+            trades24h: input.volumes.get(m.id)?.trades ?? null,
           }
         : {};
       const view = marketView(m, input.assets, input.venues, extras);

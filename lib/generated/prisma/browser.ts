@@ -168,3 +168,13 @@ export type DiscoveredCandle = Prisma.DiscoveredCandleModel
  * 
  */
 export type DiscoveryIndexerState = Prisma.DiscoveryIndexerStateModel
+/**
+ * Model DiscoveryMetricBucket
+ *
+ */
+export type DiscoveryMetricBucket = Prisma.DiscoveryMetricBucketModel
+/**
+ * Model DiscoveryMetricCursor
+ *
+ */
+export type DiscoveryMetricCursor = Prisma.DiscoveryMetricCursorModel

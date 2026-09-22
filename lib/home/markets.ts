@@ -1,3 +1,4 @@
+import { metricWindow } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
@@ -31,6 +32,8 @@ export type HomeMarketRow = {
   volume24hUsd: string | null;
   trades: number | null;
   trades24h: number | null;
+  metricsCoverage: "complete" | "incomplete";
+  metricsAsOf: string | null;
   createdAt: string;
   lastTradeAt: string | null;
   venueId: string;
@@ -100,6 +103,8 @@ function pairFiRow(p: {
     volume24hUsd: p.volume24hUsd.toFixed(),
     trades: p.tradeCount,
     trades24h: null,
+    metricsCoverage: "complete",
+    metricsAsOf: null,
     createdAt: p.createdAt.toISOString(),
     lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
     venueId: "pairfi-native",
@@ -130,6 +135,8 @@ function discoveryRow(
     volume24hUsd: view.volume24hUsd,
     trades: view.tradeCount,
     trades24h: view.trades24h,
+    metricsCoverage: view.metricsCoverage,
+    metricsAsOf: view.metricsAsOf,
     createdAt: view.createdAt,
     lastTradeAt: view.lastSwapAt,
     venueId: view.venueId,
@@ -171,7 +178,11 @@ async function loadCatalogPage(input: Parameters<typeof homeCatalogQuery>[0]): P
       byId.set(`discovery:${market.id}`, discoveryRow(marketView(market, assets, venues, {
         volume24hQuote: rankedMetrics ? metric.quoteVolume : vols?.get(market.id)?.quote ?? null,
         volume24hUsd: rankedMetrics ? metric.volume : vols?.get(market.id)?.usd ?? null,
-        trades24h: rankedMetrics ? metric.trades24h ?? 0 : vols?.get(market.id)?.trades ?? 0,
+        trades24h: rankedMetrics ? metric.trades24h : vols?.get(market.id)?.trades ?? null,
+        metricsComplete: rankedMetrics ? metric.metricsComplete : vols?.get(market.id)?.complete ?? false,
+        metricsAsOf: metricWindow(input.now).end.toISOString(),
+        buys24h: rankedMetrics ? metric.buys24h : vols?.get(market.id)?.buys ?? null,
+        sells24h: rankedMetrics ? metric.sells24h : vols?.get(market.id)?.sells ?? null,
       }), { change24hPct: changes.get(market.id) ?? null }));
     }
     const rows = page.entries.map((entry) => {

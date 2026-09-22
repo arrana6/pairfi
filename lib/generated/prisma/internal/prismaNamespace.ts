@@ -426,7 +426,9 @@ export const ModelName = {
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   DiscoveredCandle: 'DiscoveredCandle',
-  DiscoveryIndexerState: 'DiscoveryIndexerState'
+  DiscoveryIndexerState: 'DiscoveryIndexerState',
+  DiscoveryMetricBucket: 'DiscoveryMetricBucket',
+  DiscoveryMetricCursor: 'DiscoveryMetricCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -442,7 +444,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2666,6 +2668,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    DiscoveryMetricBucket: {
+      payload: Prisma.$DiscoveryMetricBucketPayload<ExtArgs>
+      fields: Prisma.DiscoveryMetricBucketFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DiscoveryMetricBucketFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DiscoveryMetricBucketFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        findFirst: {
+          args: Prisma.DiscoveryMetricBucketFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DiscoveryMetricBucketFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        findMany: {
+          args: Prisma.DiscoveryMetricBucketFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>[]
+        }
+        create: {
+          args: Prisma.DiscoveryMetricBucketCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        createMany: {
+          args: Prisma.DiscoveryMetricBucketCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DiscoveryMetricBucketCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>[]
+        }
+        delete: {
+          args: Prisma.DiscoveryMetricBucketDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        update: {
+          args: Prisma.DiscoveryMetricBucketUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        deleteMany: {
+          args: Prisma.DiscoveryMetricBucketDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DiscoveryMetricBucketUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DiscoveryMetricBucketUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>[]
+        }
+        upsert: {
+          args: Prisma.DiscoveryMetricBucketUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricBucketPayload>
+        }
+        aggregate: {
+          args: Prisma.DiscoveryMetricBucketAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDiscoveryMetricBucket>
+        }
+        groupBy: {
+          args: Prisma.DiscoveryMetricBucketGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DiscoveryMetricBucketGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DiscoveryMetricBucketCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DiscoveryMetricBucketCountAggregateOutputType> | number
+        }
+      }
+    }
+    DiscoveryMetricCursor: {
+      payload: Prisma.$DiscoveryMetricCursorPayload<ExtArgs>
+      fields: Prisma.DiscoveryMetricCursorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DiscoveryMetricCursorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DiscoveryMetricCursorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        findFirst: {
+          args: Prisma.DiscoveryMetricCursorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DiscoveryMetricCursorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        findMany: {
+          args: Prisma.DiscoveryMetricCursorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>[]
+        }
+        create: {
+          args: Prisma.DiscoveryMetricCursorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        createMany: {
+          args: Prisma.DiscoveryMetricCursorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DiscoveryMetricCursorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>[]
+        }
+        delete: {
+          args: Prisma.DiscoveryMetricCursorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        update: {
+          args: Prisma.DiscoveryMetricCursorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        deleteMany: {
+          args: Prisma.DiscoveryMetricCursorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DiscoveryMetricCursorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DiscoveryMetricCursorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>[]
+        }
+        upsert: {
+          args: Prisma.DiscoveryMetricCursorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DiscoveryMetricCursorPayload>
+        }
+        aggregate: {
+          args: Prisma.DiscoveryMetricCursorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDiscoveryMetricCursor>
+        }
+        groupBy: {
+          args: Prisma.DiscoveryMetricCursorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DiscoveryMetricCursorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DiscoveryMetricCursorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DiscoveryMetricCursorCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -3160,6 +3310,7 @@ export const DiscoveredMarketScalarFieldEnum = {
   lastSwapBlock: 'lastSwapBlock',
   createdTxHash: 'createdTxHash',
   createdLogIndex: 'createdLogIndex',
+  metricsSince: 'metricsSince',
   updatedAt: 'updatedAt'
 } as const
 
@@ -3241,6 +3392,28 @@ export const DiscoveryIndexerStateScalarFieldEnum = {
 } as const
 
 export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
+
+
+export const DiscoveryMetricBucketScalarFieldEnum = {
+  marketId: 'marketId',
+  openTime: 'openTime',
+  quoteAmount: 'quoteAmount',
+  trades: 'trades',
+  buys: 'buys',
+  sells: 'sells'
+} as const
+
+export type DiscoveryMetricBucketScalarFieldEnum = (typeof DiscoveryMetricBucketScalarFieldEnum)[keyof typeof DiscoveryMetricBucketScalarFieldEnum]
+
+
+export const DiscoveryMetricCursorScalarFieldEnum = {
+  id: 'id',
+  lastBlock: 'lastBlock',
+  since: 'since',
+  through: 'through'
+} as const
+
+export type DiscoveryMetricCursorScalarFieldEnum = (typeof DiscoveryMetricCursorScalarFieldEnum)[keyof typeof DiscoveryMetricCursorScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -3729,6 +3902,8 @@ export type GlobalOmitConfig = {
   liquiditySnapshot?: Prisma.LiquiditySnapshotOmit
   discoveredCandle?: Prisma.DiscoveredCandleOmit
   discoveryIndexerState?: Prisma.DiscoveryIndexerStateOmit
+  discoveryMetricBucket?: Prisma.DiscoveryMetricBucketOmit
+  discoveryMetricCursor?: Prisma.DiscoveryMetricCursorOmit
 }
 
 /* Types for Logging */

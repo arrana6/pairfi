@@ -18,7 +18,7 @@ import {
   seedVenues,
   type PrefetchedRange,
 } from "@/lib/discovery/live";
-import { isTransientDbError } from "@/lib/discovery/db-retry";
+import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
 import { hydrateStore, persistEngine } from "@/lib/discovery/persist";
 import { formatRpcError, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryChainId } from "@/lib/discovery/venues";
@@ -124,7 +124,7 @@ async function main() {
         );
         store.clearVolatile();
         store.clearDirty();
-        if (!retryable || attempt >= WINDOW_RETRIES) throw err;
+        if (isStorageFullError(err) || !retryable || attempt >= WINDOW_RETRIES) throw err;
         await sleep(Math.min(60_000, 2_000 * 2 ** Math.min(attempt, 5)));
       }
     }

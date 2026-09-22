@@ -1,13 +1,14 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeDiscoveryAddress, parseMarketKey } from "./identity";
-import { addAmounts, humanAmount, isUsdPegQuote } from "./pricing";
+import { isUsdPegQuote } from "./pricing";
 import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
+import { readRollingMetrics } from "./rolling-metrics";
 import { percentChange } from "@/lib/home/change";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
 
@@ -105,37 +106,11 @@ export async function maps(chainId: number, marketRows: DiscoveryMarketRecord[],
 }
 
 export async function volume24h(markets: DiscoveryMarketRecord[], assets: Map<string, DiscoveryAssetRecord>, db: Prisma.TransactionClient = prisma, now = new Date()) {
-  const marketIds = markets.map((m) => m.id);
-  const result = new Map<string, { usd: string | null; quote: string | null; trades: number }>();
-  if (marketIds.length === 0) return result;
-  const since = new Date(now.getTime() - 86_400_000);
-  const swaps = await db.discoveredSwap.findMany({
-    where: { marketId: { in: marketIds }, timestamp: { gte: since } },
-    select: { marketId: true, quoteAmount: true },
-  });
-  const byMarket = new Map(markets.map((m) => [m.id, m]));
-  const acc = new Map<string, { quoteHuman: string; usd: string | null; trades: number }>();
-  for (const s of swaps) {
-    const market = byMarket.get(s.marketId);
-    const quoteAsset = market ? assets.get(market.quoteAssetId) : undefined;
-    let quoteHuman = "0";
-    try {
-      const raw = BigInt(s.quoteAmount.toFixed().split(".")[0] ?? "0");
-      quoteHuman = quoteAsset?.decimals != null ? (humanAmount(raw, quoteAsset.decimals) ?? "0") : raw.toString();
-    } catch {
-      quoteHuman = "0";
-    }
-    const prev = acc.get(s.marketId) ?? { quoteHuman: "0", usd: null, trades: 0 };
-    const nextQuote = addAmounts(prev.quoteHuman, quoteHuman);
-    const usd =
-      quoteAsset && isUsdPegQuote(quoteAsset.normalizedAddress)
-        ? addAmounts(prev.usd ?? "0", quoteHuman)
-        : prev.usd;
-    acc.set(s.marketId, { quoteHuman: nextQuote, usd, trades: prev.trades + 1 });
-  }
-  for (const id of marketIds) {
-    const g = acc.get(id);
-    result.set(id, { usd: g?.usd ?? null, quote: g?.quoteHuman ?? "0", trades: g?.trades ?? 0 });
+  const result = await readRollingMetrics(db, markets.map(m => m.id), now);
+  for (const market of markets) {
+    const metric = result.get(market.id);
+    const quote = assets.get(market.quoteAssetId);
+    if (metric && quote && isUsdPegQuote(quote.normalizedAddress)) metric.usd = metric.quote;
   }
   return result;
 }
@@ -217,7 +192,11 @@ export async function listDiscoveryMarkets(params: {
       marketView(m, assets, venues, {
         volume24hQuote: vols.get(m.id)?.quote ?? null,
         volume24hUsd: vols.get(m.id)?.usd ?? null,
-        trades24h: vols.get(m.id)?.trades ?? 0,
+        trades24h: vols.get(m.id)?.trades ?? null,
+        metricsComplete: vols.get(m.id)?.complete ?? false,
+        metricsAsOf: vols.get(m.id)?.asOf ?? null,
+        buys24h: vols.get(m.id)?.buys ?? null,
+        sells24h: vols.get(m.id)?.sells ?? null,
       }),
     ),
     nextCursor: rows.length > take ? page[page.length - 1]?.id ?? null : null,
@@ -240,8 +219,9 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
     take: 20,
   });
   const related = relatedRows.map((r) => asMarket(r)!).filter(Boolean);
-  const { assets, venues } = await maps(chainId, related.length ? related : [market]);
-  const vols = await volume24h(related.length ? related : [market], assets);
+  const metricMarkets = [market, ...related.filter(m => m.id !== market.id)];
+  const { assets, venues } = await maps(chainId, metricMarkets);
+  const vols = await volume24h(metricMarkets, assets);
   const since = new Date(Date.now() - 86_400_000);
   const [swaps, priceAnchor] = await Promise.all([
     prisma.discoveredSwap.findMany({
@@ -258,7 +238,11 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
   const view = marketView(market, assets, venues, {
     volume24hQuote: vols.get(market.id)?.quote ?? null,
     volume24hUsd: vols.get(market.id)?.usd ?? null,
-    trades24h: vols.get(market.id)?.trades ?? 0,
+    trades24h: vols.get(market.id)?.trades ?? null,
+    metricsComplete: vols.get(market.id)?.complete ?? false,
+    metricsAsOf: vols.get(market.id)?.asOf ?? null,
+    buys24h: vols.get(market.id)?.buys ?? null,
+    sells24h: vols.get(market.id)?.sells ?? null,
   });
   const change24hPct = percentChange(priceAnchor?.priceQuote.toFixed() ?? null, market.priceQuote);
   const swapPage = swaps.map((s) =>
@@ -292,7 +276,11 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
         marketView(m, assets, venues, {
           volume24hQuote: vols.get(m.id)?.quote ?? null,
           volume24hUsd: vols.get(m.id)?.usd ?? null,
-          trades24h: vols.get(m.id)?.trades ?? 0,
+          trades24h: vols.get(m.id)?.trades ?? null,
+          metricsComplete: vols.get(m.id)?.complete ?? false,
+          metricsAsOf: vols.get(m.id)?.asOf ?? null,
+          buys24h: vols.get(m.id)?.buys ?? null,
+          sells24h: vols.get(m.id)?.sells ?? null,
         }),
       ),
     analyticsOnly: market.classification !== CLASSIFICATION.PAIRFI_NATIVE,
@@ -393,7 +381,11 @@ export async function getDiscoveryAsset(chainId: number, address: string) {
     marketCount: markets.length,
     markets: markets.map((m) =>
       marketView(m, assets, venues, {
-        trades24h: vols.get(m.id)?.trades ?? 0,
+        trades24h: vols.get(m.id)?.trades ?? null,
+        metricsComplete: vols.get(m.id)?.complete ?? false,
+        metricsAsOf: vols.get(m.id)?.asOf ?? null,
+        buys24h: vols.get(m.id)?.buys ?? null,
+        sells24h: vols.get(m.id)?.sells ?? null,
         volume24hQuote: vols.get(m.id)?.quote ?? null,
       }),
     ),
@@ -597,8 +589,9 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
     orderBy: { createdAt: "desc" },
   });
   const related = relatedRows.map((r) => asMarket(r)!);
-  const { assets, venues } = await maps(chainId, related.length ? related : [market]);
-  const vols = await volume24h(related.length ? related : [market], assets);
+  const metricMarkets = [market, ...related.filter(m => m.id !== market.id)];
+  const { assets, venues } = await maps(chainId, metricMarkets);
+  const vols = await volume24h(metricMarkets, assets);
   const since = new Date(Date.now() - 86_400_000);
   const [traderGroups, candleCount, priceAnchor, baseAsset] = await Promise.all([
     prisma.discoveredSwap.groupBy({

@@ -45,13 +45,16 @@ export default function DiscoveryMarketPage({
         </div>
       </div>
 
+      <p role="status" className="text-xs text-muted-foreground">
+        {m.metricsCoverage === "complete" ? `24h metrics through ${m.metricsAsOf ?? "the last completed window"}.` : "24h metrics unavailable: continuous live coverage is incomplete."}
+      </p>
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Price" value={m.priceUsd != null ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
         <Stat label="24h" value={m.change24hPct != null ? formatPercent(m.change24hPct) : "—"} />
         <Stat label="Liquidity" value={m.liquidityUsd != null ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
         <Stat label="Vol 24h" value={m.volume24hUsd != null ? formatUsd(m.volume24hUsd) : "—"} />
-        <Stat label="Trades" value={discoveryTradeCount(m.trades24h, m.tradeCount)} />
-        <Stat label="Buys / Sells" value={`${m.buyCount ?? "—"} / ${m.sellCount ?? "—"}`} />
+        <Stat label="Trades" value={m.metricsCoverage === "complete" ? discoveryTradeCount(m.trades24h, null) : "—"} />
+        <Stat label="Buys / Sells 24h" value={`${m.buys24h ?? "—"} / ${m.sells24h ?? "—"}`} />
         <Stat label="Age" value={timeAgo(m.createdAt)} />
         <Stat label="Venue" value={m.venueName} />
       </dl>

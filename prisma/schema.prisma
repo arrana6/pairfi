@@ -597,7 +597,6 @@ model DiscoveredAsset {
   @@unique([chainId, normalizedAddress])
   @@index([symbol])
   @@index([name])
-  @@index([normalizedAddress])
 }
 
 model MarketVenue {
@@ -650,6 +649,7 @@ model DiscoveredMarket {
   lastSwapBlock   BigInt?
   createdTxHash   String?
   createdLogIndex Int?
+  metricsSince    DateTime?
   updatedAt       DateTime  @updatedAt
 
   venue      MarketVenue         @relation(fields: [venueRowId], references: [id])
@@ -662,7 +662,6 @@ model DiscoveredMarket {
   @@unique([chainId, venueId, poolId])
   @@index([chainId, createdAt(sort: Desc)])
   @@index([chainId, createdBlock(sort: Desc)])
-  @@index([chainId, venueId])
   @@index([baseAssetId])
   @@index([quoteAssetId])
   @@index([poolId])
@@ -716,7 +715,6 @@ model LiquiditySnapshot {
   market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
 
   @@unique([marketId, blockNumber, source])
-  @@index([marketId, timestamp(sort: Desc)])
 }
 
 model DiscoveredCandle {
@@ -741,7 +739,7 @@ model DiscoveredCandle {
   market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
 
   @@id([marketId, interval, openTime])
-  @@index([marketId, interval, openTime(sort: Desc)])
+  @@index([openTime])
 }
 
 model DiscoveryIndexerState {
@@ -754,4 +752,24 @@ model DiscoveryIndexerState {
   updatedAt  DateTime @updatedAt
 
   @@unique([chainId, venueId])
+}
+
+// Bounded derived metrics. No raw-event dependency; cursor is the replay watermark.
+model DiscoveryMetricBucket {
+  marketId    String
+  openTime    DateTime
+  quoteAmount Decimal @db.Decimal(78, 0)
+  trades      Int
+  buys        Int
+  sells       Int
+
+  @@id([marketId, openTime])
+  @@index([openTime])
+}
+
+model DiscoveryMetricCursor {
+  id        String @id
+  lastBlock BigInt
+  since     DateTime?
+  through   DateTime
 }

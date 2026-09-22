@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CandleChart } from "@/components/candle-chart";
 import { useDiscoveryCandles } from "@/hooks/use-api";
-import { DEFAULT_CHART_INTERVAL, CHART_INTERVALS } from "@/lib/chart/config";
+import { DISCOVERY_CHART_INTERVALS } from "@/lib/discovery/storage-policy";
 import type { Candle } from "@/lib/api/types";
 import { UNAVAILABLE } from "@/lib/discovery/passport";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,7 +47,7 @@ export function DiscoveryMarketChart({
   chartAvailable: boolean;
   className?: string;
 }) {
-  const [interval, setInterval] = useState<(typeof CHART_INTERVALS)[number]>(DEFAULT_CHART_INTERVAL);
+  const [interval, setInterval] = useState<(typeof DISCOVERY_CHART_INTERVALS)[number]>("5m");
   const { data, isLoading } = useDiscoveryCandles(chainId, venueId, poolId, interval);
   const candles = useMemo(() => toChartCandles(data?.candles ?? []), [data]);
   const hasUsd = candles.some((c) => c.cUsd && c.cUsd !== c.c);
@@ -58,7 +58,7 @@ export function DiscoveryMarketChart({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Chart</h2>
         <div className="flex flex-wrap gap-1">
-          {CHART_INTERVALS.map((b) => (
+          {DISCOVERY_CHART_INTERVALS.map((b) => (
             <button
               key={b}
               type="button"

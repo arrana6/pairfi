@@ -7,6 +7,7 @@
  * Phase D: recent swap window for charts — not full historical swaps.
  */
 import "dotenv/config";
+import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { AdaptiveRange, catalogScanImpractical, historyInitialRange } from "@/lib/discovery/adaptive-logs";
 import {
@@ -21,7 +22,7 @@ import {
   resolveFrozenCatalogCap,
   type HistoryVenueId,
 } from "@/lib/discovery/backfill";
-import { isTransientDbError } from "@/lib/discovery/db-retry";
+import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { enrichMarketCatalog } from "@/lib/discovery/enrich";
 import {
@@ -141,7 +142,7 @@ async function main() {
         `[backfill] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable}`,
       );
       if (retryable) {
-        await sleep(Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
+        await sleep(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
         continue;
       }
       if (once && consecutiveFailures >= 25) throw err;

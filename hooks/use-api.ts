@@ -181,6 +181,8 @@ export type HomeMarketRow = {
   volume24hUsd: string | null;
   trades: number | null;
   trades24h: number | null;
+  metricsCoverage: "complete" | "incomplete";
+  metricsAsOf: string | null;
   createdAt: string;
   lastTradeAt: string | null;
   venueId: string;
@@ -372,7 +374,11 @@ export type DiscoveryMarketRow = {
   liquidityUsd: string | null;
   volume24hUsd: string | null;
   tradeCount: number;
-  trades24h: number;
+  trades24h: number | null;
+  buys24h: number | null;
+  sells24h: number | null;
+  metricsCoverage: "complete" | "incomplete";
+  metricsAsOf: string | null;
   createdAt: string;
   discoveredAt: string;
   status: string;

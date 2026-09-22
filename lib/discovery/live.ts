@@ -191,7 +191,10 @@ export async function ingestV4Range(
   const tIngest = Date.now();
   let txFromMs = 0;
   for (const log of logs) {
-    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
     const ts = await blockTime(client, timestamps, log.blockNumber);
     const init = decodeV4Initialize(log);
     if (init) {
@@ -229,6 +232,8 @@ export async function ingestV4Range(
     const liq = decodeV4ModifyLiquidity(log);
     if (liq) {
       engine.ingestV4Liquidity(chainId, liq, { timestamp: ts, blockNumber: log.blockNumber });
+    } else {
+      engine.stats.skippedMalformedLogs += 1;
     }
   }
   if (opts.timings) {
@@ -299,7 +304,10 @@ export async function ingestV2Range(
   const created = fetched.logs;
   const timestamps = fetched.timestamps;
   for (const log of created) {
-    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
     const decoded = decodeV2PairCreated(log);
     if (!decoded) {
       engine.stats.skippedMalformedLogs += 1;
@@ -342,7 +350,10 @@ export async function ingestV2Range(
   const pairLogs = fetched.pairLogs ?? [];
   const tIngest = Date.now();
   for (const log of pairLogs) {
-    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) continue;
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
     const ts = await blockTime(client, timestamps, log.blockNumber);
     const swap = decodeV2Swap(log);
     if (swap) {
@@ -358,6 +369,7 @@ export async function ingestV2Range(
     if (catchUp) continue;
     const sync = decodeV2Sync(log);
     if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
+    else engine.stats.skippedMalformedLogs += 1;
   }
   if (opts.timings) {
     opts.timings.getLogsMs = fetched.getLogsMs;

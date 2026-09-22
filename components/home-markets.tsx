@@ -91,6 +91,10 @@ export function HomeMarkets() {
         </div>
       </div>
 
+      {rows.some(m => !m.native && m.metricsCoverage === "incomplete") && (
+        <p role="status" className="text-xs text-muted-foreground">Some markets do not yet have complete 24h coverage. Unavailable metrics are shown as —.</p>
+      )}
+      <p className="text-xs text-muted-foreground">External 24h metrics use completed five-minute windows.</p>
       {data?.nativeError && (
         <p role="status" className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
           PairFi-native markets are temporarily unavailable. Please try again shortly.
@@ -196,7 +200,7 @@ function HomeMarketList({
                 <td className={cn("tabular px-3 text-right", changeClass(m.change24hPct))}>{dash(m.change24hPct, (v) => formatPercent(v))}</td>
                 <td className="tabular px-3 text-right">{dash(m.liquidityUsd, (v) => formatUsd(v))}</td>
                 <td className="tabular px-3 text-right">{dash(m.volume24hUsd, (v) => formatUsd(v))}</td>
-                <td className="tabular px-3 text-right">{dash(m.trades24h ?? m.trades)}</td>
+                <td className="tabular px-3 text-right">{dash(m.native ? m.trades24h ?? m.trades : m.trades24h)}</td>
                 <td className="px-3 text-right text-muted-foreground">{timeAgo(m.createdAt)}</td>
                 <td className="px-3">
                   <VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />

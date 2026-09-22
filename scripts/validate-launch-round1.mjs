@@ -9,7 +9,7 @@ mkdirSync(resolve(root, ".local"), { recursive: true });
 const dir = mkdtempSync(resolve(root, ".local/launch-round1-"));
 const data = join(dir, "postgres");
 const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
-  LANG: "en_US.UTF-8", NEXT_TELEMETRY_DISABLED: "1" };
+  LANG: "en_US.UTF-8", TZ: "UTC", NEXT_TELEMETRY_DISABLED: "1" };
 const run = (bin, args, extra = {}) => execFileSync(bin, args, { cwd: root, env: { ...env, ...extra }, stdio: "inherit" });
 const socket = createServer();
 await new Promise((resolve, reject) => { socket.once("error", reject); socket.listen(0, "127.0.0.1", resolve); });
@@ -27,6 +27,10 @@ try {
   run("createdb", ["-h", "127.0.0.1", "-p", String(port), "-U", "pairfi_test", "pairfi_launch_round1_integration"]);
   run("pnpm", ["exec", "tsx", "scripts/validate-launch-round1-integration.ts"], {
     PAIRFI_TEST_DATABASE_URL: url + "_integration", NEXT_PUBLIC_CHAIN_ID: "46630",
+  });
+  run("createdb", ["-h", "127.0.0.1", "-p", String(port), "-U", "pairfi_test", "pairfi_discovery_storage"]);
+  run("pnpm", ["exec", "tsx", "scripts/validate-discovery-storage.ts"], {
+    PAIRFI_TEST_DATABASE_URL: `postgresql://pairfi_test@127.0.0.1:${port}/pairfi_discovery_storage`,
   });
 } finally {
   // Stops only the disposable cluster this invocation successfully started.

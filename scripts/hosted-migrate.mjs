@@ -12,6 +12,13 @@ if (process.env.VERCEL !== "1") {
   process.exit(0);
 }
 
+// Storage rollout requires a separately approved maintenance window. Fail BEFORE
+// connecting, migrating, or building an application against the old schema.
+if (process.env.PAIRFI_DISCOVERY_STORAGE_ROLLOUT_APPROVED !== "true") {
+  console.error("[pairfi] Storage schema rollout is not approved. Hosted build blocked before database access.");
+  process.exit(1);
+}
+
 if (!process.env.DATABASE_URL) {
   console.error("[pairfi] DATABASE_URL is required on Vercel. Refusing to build without Postgres.");
   process.exit(1);

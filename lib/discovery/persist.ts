@@ -1,17 +1,18 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
-import { withDbRetry } from "./db-retry";
+import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
+import { discoveryStorage } from "./storage";
+import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
+import { commitLiveWindow, type LiveStorageWindow } from "./live-storage";
 import { checkpointId } from "./identity";
 import type {
   DiscoveryAssetRecord,
-  DiscoveryCandleRecord,
   DiscoveryCheckpoint,
   DiscoveryMarketRecord,
   DiscoverySwapRecord,
   DiscoveryVenueRecord,
-  LiquiditySnapshotRecord,
 } from "./types";
 
 function d(value: string | null | undefined, precision = 60, scale = 30): Prisma.Decimal | null {
@@ -48,20 +49,33 @@ async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Prom
       await fn(items[idx]!);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+  const results = await Promise.allSettled(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+  const failed = results.find(r => r.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
 }
+
+export type PersistOptions = { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean;
+  skipSnapshots?: boolean; skipSwaps?: boolean; deferClear?: boolean; liveWindow?: LiveStorageWindow };
 
 export async function persistEngine(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
+  opts: PersistOptions = {},
 ): Promise<void> {
-  await withDbRetry(() => persistEngineOnce(engine, opts));
+  const writes = derivedWrites(await discoveryStorage.tick());
+  try {
+    // Manual/history replay may supply bounded raw trades, never additive rollups/candles.
+    await withDbRetry(() => persistEngineOnce(engine, { ...opts, skipSwaps: opts.skipSwaps || !writes.swaps,
+      skipCandles: true, skipSnapshots: true }));
+  } catch (error) {
+    if (isStorageFullError(error)) { discoveryStorage.storageFull(); await discoveryStorage.tick(); }
+    throw error;
+  }
 }
 
 /** Markets/swaps first. Checkpoints last so a failed write never advances the cursor. */
 async function persistEngineOnce(
   engine: DiscoveryEngine,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
+  opts: PersistOptions = {},
 ): Promise<void> {
   const store = engine.store as MemoryDiscoveryStore;
   const venues = [...store.dirtyVenues].map((id) => store.getVenue(id)).filter((v): v is NonNullable<typeof v> => Boolean(v));
@@ -73,31 +87,15 @@ async function persistEngineOnce(
   for (const venue of venues) await persistVenue(venue);
   await mapPool(assets, 24, (asset) => persistAsset(asset));
   await mapPool(markets, 24, async (market) => {
-    try {
-      if (opts.catalog) await persistMarketCatalog(market);
-      else await persistMarket(market);
-    } catch (err) {
-      if (!isNumericOverflow(err)) throw err;
-      console.warn(`[discovery] skip overflow market=${market.id}`);
-    }
+    if (opts.catalog) await persistMarketCatalog(market);
+    else await persistMarket(market);
   });
-  const swaps = [...store.swaps.values()];
+  const retention = discoveryStoragePolicy();
+  const cutoff = Date.now() - retention.rawHours * 3_600_000;
+  const swaps = retention.rawHours > 0 ? [...store.swaps.values()].filter(s => s.timestamp.getTime() >= cutoff) : [];
   if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
-  if (!opts.catalog && !opts.skipSnapshots) {
-    await mapPool(store.snapshots, 8, (snap) =>
-      persistIgnoringOverflow(`snapshot=${snap.marketId}:${snap.blockNumber}`, () => persistSnapshot(snap)),
-    );
-  }
-  if (!opts.skipCandles) {
-    const candles = [...store.candles.values()];
-    await mapPool(candles, 20, (candle) =>
-      persistIgnoringOverflow(`candle=${candle.marketId}:${candle.interval}:${candle.openTime.toISOString()}`, () =>
-        persistCandle(candle, { merge: opts.mergeCandles }),
-      ),
-    );
-  }
-  for (const cp of checkpoints) await persistCheckpointRow(cp);
-  store.clearDirty();
+  if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpointRow(cp);
+  if (!opts.deferClear) store.clearDirty();
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {
@@ -109,6 +107,10 @@ export async function persistVenue(row: DiscoveryVenueRecord) {
 }
 
 export async function persistAsset(row: DiscoveryAssetRecord) {
+  const existing = await prisma.discoveredAsset.findUnique({ where: { id: row.id } });
+  if (existing && existing.address === row.address && existing.name === row.name && existing.symbol === row.symbol &&
+      existing.decimals === row.decimals && (existing.totalSupply?.toFixed() ?? null) === row.totalSupply &&
+      existing.metadataStatus === row.metadataStatus && existing.metadataError === row.metadataError && existing.source === row.source) return;
   await prisma.discoveredAsset.upsert({
     where: { id: row.id },
     create: {
@@ -170,6 +172,9 @@ export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
 
 /** Identity upsert for catalog discovery. Does not clobber live trade/price stats. */
 export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
+  const existing = await prisma.discoveredMarket.findUnique({ where: { id: row.id } });
+  if (existing && existing.feeTier === row.feeTier && existing.hooks === row.hooks && existing.tickSpacing === row.tickSpacing &&
+      existing.poolAddress === row.poolAddress && existing.classification === row.classification && existing.status === row.status) return;
   await prisma.discoveredMarket.upsert({
     where: { id: row.id },
     create: decimalMarket(row),
@@ -221,152 +226,6 @@ export async function persistSwaps(rows: DiscoverySwapRecord[]) {
   }
 }
 
-export async function persistSnapshot(row: LiquiditySnapshotRecord) {
-  await prisma.liquiditySnapshot.upsert({
-    where: {
-      marketId_blockNumber_source: {
-        marketId: row.marketId,
-        blockNumber: row.blockNumber,
-        source: row.source,
-      },
-    },
-    create: {
-      marketId: row.marketId,
-      blockNumber: row.blockNumber,
-      timestamp: row.timestamp,
-      liquidity: row.liquidity,
-      reserveBase: d(row.reserveBase, 78, 0),
-      reserveQuote: d(row.reserveQuote, 78, 0),
-      token0Amount: d(row.token0Amount, 78, 0),
-      token1Amount: d(row.token1Amount, 78, 0),
-      liquidityUsd: d(row.liquidityUsd, 38, 6),
-      sqrtPriceX96: row.sqrtPriceX96,
-      source: row.source,
-    },
-    update: {
-      liquidity: row.liquidity,
-      reserveBase: d(row.reserveBase, 78, 0),
-      reserveQuote: d(row.reserveQuote, 78, 0),
-      token0Amount: d(row.token0Amount, 78, 0),
-      token1Amount: d(row.token1Amount, 78, 0),
-      liquidityUsd: d(row.liquidityUsd, 38, 6),
-      sqrtPriceX96: row.sqrtPriceX96,
-    },
-  });
-}
-
-export async function persistCandle(row: DiscoveryCandleRecord, opts: { merge?: boolean } = {}) {
-  if (opts.merge) {
-    await persistCandleMerged(row);
-    return;
-  }
-  await prisma.discoveredCandle.upsert({
-    where: {
-      marketId_interval_openTime: {
-        marketId: row.marketId,
-        interval: row.interval,
-        openTime: row.openTime,
-      },
-    },
-    create: {
-      ...row,
-      open: req(row.open, 60, 30),
-      high: req(row.high, 60, 30),
-      low: req(row.low, 60, 30),
-      close: req(row.close, 60, 30),
-      openUsd: d(row.openUsd, 60, 30),
-      highUsd: d(row.highUsd, 60, 30),
-      lowUsd: d(row.lowUsd, 60, 30),
-      closeUsd: d(row.closeUsd, 60, 30),
-      volumeBase: req(row.volumeBase, 78, 18),
-      volumeQuote: req(row.volumeQuote, 78, 18),
-      volumeUsd: d(row.volumeUsd, 38, 6),
-    },
-    update: {
-      open: req(row.open, 60, 30),
-      high: req(row.high, 60, 30),
-      low: req(row.low, 60, 30),
-      close: req(row.close, 60, 30),
-      openUsd: d(row.openUsd, 60, 30),
-      highUsd: d(row.highUsd, 60, 30),
-      lowUsd: d(row.lowUsd, 60, 30),
-      closeUsd: d(row.closeUsd, 60, 30),
-      volumeBase: req(row.volumeBase, 78, 18),
-      volumeQuote: req(row.volumeQuote, 78, 18),
-      volumeUsd: d(row.volumeUsd, 38, 6),
-      txCount: row.txCount,
-      buyCount: row.buyCount,
-      sellCount: row.sellCount,
-    },
-  });
-}
-
-async function persistCandleMerged(row: DiscoveryCandleRecord) {
-  const existing = await prisma.discoveredCandle.findUnique({
-    where: {
-      marketId_interval_openTime: {
-        marketId: row.marketId,
-        interval: row.interval,
-        openTime: row.openTime,
-      },
-    },
-  });
-  if (!existing) {
-    await persistCandle(row);
-    return;
-  }
-  const high = cmpDec(existing.high.toFixed(), row.high) >= 0 ? existing.high : req(row.high, 60, 30);
-  const low = cmpDec(existing.low.toFixed(), row.low) <= 0 ? existing.low : req(row.low, 60, 30);
-  const highUsd = maxUsd(existing.highUsd?.toFixed() ?? null, row.highUsd);
-  const lowUsd = minUsd(existing.lowUsd?.toFixed() ?? null, row.lowUsd);
-  await prisma.discoveredCandle.update({
-    where: {
-      marketId_interval_openTime: {
-        marketId: row.marketId,
-        interval: row.interval,
-        openTime: row.openTime,
-      },
-    },
-    data: {
-      high,
-      low,
-      close: req(row.close, 60, 30),
-      closeUsd: d(row.closeUsd, 60, 30),
-      highUsd: highUsd == null ? undefined : req(highUsd, 60, 30),
-      lowUsd: lowUsd == null ? undefined : req(lowUsd, 60, 30),
-      volumeBase: existing.volumeBase.add(req(row.volumeBase, 78, 18)),
-      volumeQuote: existing.volumeQuote.add(req(row.volumeQuote, 78, 18)),
-      volumeUsd:
-        existing.volumeUsd != null || row.volumeUsd != null
-          ? (existing.volumeUsd ?? new Prisma.Decimal(0)).add(req(row.volumeUsd ?? "0"))
-          : undefined,
-      txCount: existing.txCount + row.txCount,
-      buyCount: existing.buyCount + row.buyCount,
-      sellCount: existing.sellCount + row.sellCount,
-    },
-  });
-}
-
-function cmpDec(a: string, b: string): number {
-  try {
-    return new Prisma.Decimal(a).comparedTo(new Prisma.Decimal(b));
-  } catch {
-    return 0;
-  }
-}
-
-function maxUsd(a: string | null, b: string | null): string | null {
-  if (a == null) return b;
-  if (b == null) return a;
-  return cmpDec(a, b) >= 0 ? a : b;
-}
-
-function minUsd(a: string | null, b: string | null): string | null {
-  if (a == null) return b;
-  if (b == null) return a;
-  return cmpDec(a, b) <= 0 ? a : b;
-}
-
 async function persistCheckpointRow(row: DiscoveryCheckpoint) {
   await prisma.discoveryIndexerState.upsert({
     where: { id: row.id },
@@ -389,18 +248,27 @@ export async function persistCheckpoint(row: DiscoveryCheckpoint) {
  * or advance the checkpoint until this resolves.
  */
 export async function persistEngineThenCheckpoint(
-  engine: DiscoveryEngine,
-  store: MemoryDiscoveryStore,
-  next: DiscoveryCheckpoint,
-  previous: DiscoveryCheckpoint | undefined,
-  opts: { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean; skipSnapshots?: boolean; skipSwaps?: boolean } = {},
+  engine: DiscoveryEngine, store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
+  previous: DiscoveryCheckpoint | undefined, opts: PersistOptions = {},
 ): Promise<void> {
   try {
-    await persistEngine(engine, opts);
-    store.upsertCheckpoint(next);
-    await persistCheckpoint(next);
+    if (opts.liveWindow) {
+      const mode = await discoveryStorage.tick();
+      await withDbRetry(() => persistEngineOnce(engine, { ...opts, deferClear: true,
+        skipSwaps: true, skipCandles: true, skipSnapshots: true }));
+      await commitLiveWindow(store, next, opts.liveWindow, mode);
+      store.upsertCheckpoint(next);
+      store.clearDirty();
+    } else {
+      await persistEngine(engine, opts);
+      await persistCheckpoint(next);
+      store.upsertCheckpoint(next);
+      store.clearDirty();
+    }
   } catch (err) {
     if (previous) store.upsertCheckpoint(previous);
+    else store.checkpoints.delete(next.id);
+    if (isStorageFullError(err)) { discoveryStorage.storageFull(); await discoveryStorage.tick(); }
     throw err;
   }
 }

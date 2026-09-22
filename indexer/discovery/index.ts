@@ -5,7 +5,7 @@
 import "dotenv/config";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { CATCH_UP_BEHIND_BLOCKS, LiveAdaptiveRange } from "@/lib/discovery/adaptive-logs";
-import { isTransientDbError } from "@/lib/discovery/db-retry";
+import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
 import { cloneHydratedStore, MemoryDiscoveryStore, type DiscoveryEngine } from "@/lib/discovery/engine";
 import { catchUpHealth, hoursToCatchHead } from "@/lib/discovery/health";
 import {
@@ -27,7 +27,8 @@ import {
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
 import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
-import { discoveryChainId, discoveryEndBlock, discoveryPollMs } from "@/lib/discovery/venues";
+import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
+import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 import type { PublicClient } from "viem";
 
@@ -129,7 +130,8 @@ async function runVenue(input: {
     try {
       const head = await withRpcRetry(() => input.client.getBlockNumber());
       const cap = discoveryEndBlock();
-      const latest = cap != null && cap < head ? cap : head;
+      const confirmed = head > discoveryConfirmations() ? head - discoveryConfirmations() : 0n;
+      const latest = cap != null && cap < confirmed ? cap : confirmed;
       if (input.origin.head == null) input.origin.head = latest;
       const cp =
         input.store.getCheckpoint(checkpointId(input.chainId, input.venueId)) ??
@@ -177,6 +179,7 @@ async function runVenue(input: {
         ingestMs: 0,
       };
       const started = Date.now();
+      const unknownBefore = input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs;
       const logs =
         input.venueId === "uniswap-v4"
           ? await ingestV4Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched })
@@ -188,8 +191,16 @@ async function runVenue(input: {
         startBlock: cp?.startBlock ?? from,
         toBlock: to,
       });
+      const [fromHeader, toHeader] = await Promise.all([
+        withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
+        withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
+      ]);
+      const liveWindow = { from, fromTime: new Date(Number(fromHeader.timestamp) * 1000),
+        toTime: new Date(Number(toHeader.timestamp) * 1000),
+        complete: !catchUp && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
       const persistStarted = Date.now();
       const persistP = persistEngineThenCheckpoint(input.engine, input.store, next, cp, {
+        liveWindow,
         skipCandles: catchUp,
         skipSnapshots: catchUp,
         skipSwaps: catchUp,
@@ -247,7 +258,7 @@ async function runVenue(input: {
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
       if (input.once && !retryable) throw err;
       const reset = isRateLimited(err) ? rateLimitResetMs(err) ?? 15_000 : 0;
-      await sleep(Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
+      await sleep(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
       continue;
     }
     if (input.once) continue;

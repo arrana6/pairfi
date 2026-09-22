@@ -44,11 +44,17 @@ async function main() {
       const id = `4663:${venueId}:${poolId}`;
       return {id,marketKey:id,chainId:4663,venueRowId:venueId,venueId,poolId,baseAssetId:'d-base',quoteAssetId:'d-quote',
         currency0:'base',currency1:USDG_ADDRESS,createdBlock:BigInt(i),createdAt:now,discoveredAt:now,
-        status:'ACTIVE',classification:'OTHER_SUPPORTED_DEX',priceQuote:'1',priceUsd:'1',liquidityUsd:String(i)};
+        metricsSince:new Date(now.getTime()-25*3600000),status:'ACTIVE',classification:'OTHER_SUPPORTED_DEX',priceQuote:'1',priceUsd:'1',liquidityUsd:String(i)};
     });
     await writer.discoveredMarket.createMany({data:rows});
     await writer.discoveredSwap.create({data:{id:'swap',marketId:rows[319].id,txHash:'swap',logIndex:0,blockNumber:1n,
       timestamp:now,amount0:'1',amount1:'1',baseAmount:'1',quoteAmount:'9000000000',priceQuote:'1',side:'BUY'}});
+    for (const venue of ['uniswap-v2','uniswap-v4']) await writer.discoveryMetricCursor.create({data:{
+      id:`4663:${venue}`,lastBlock:1n,since:new Date(now.getTime()-25*3600000),through:now}});
+    await writer.discoveryMetricBucket.create({data:{marketId:rows[319].id,
+      openTime:new Date(Math.floor(now.getTime()/300000)*300000-300000),quoteAmount:'9000000000',trades:1,buys:1,sells:0}});
+    // Ranking must survive deletion of every raw trade.
+    await writer.discoveredSwap.deleteMany();
     await db.query(`CREATE ROLE pairfi_reader LOGIN;
       GRANT CONNECT ON DATABASE pairfi_launch_round1_integration TO pairfi_reader;
       GRANT USAGE ON SCHEMA public TO pairfi_reader;
@@ -78,6 +84,15 @@ async function main() {
       assert.equal(Number(page.markets[0].volume24hUsd),9000);
       assert.equal(page.markets[0].trades24h,1);
     }
+    const farDetail = await getDiscoveryMarket(4663, rows[319].venueId, rows[319].poolId);
+    assert.equal(farDetail?.market.trades24h, 1, 'own metrics survive related-market page truncation');
+    assert.equal(Number(farDetail?.market.volume24hUsd), 9000);
+    await writer.discoveryMetricCursor.update({ where: { id: '4663:uniswap-v4' }, data: { since: null } });
+    const incompleteDetail = await getDiscoveryMarket(4663, rows[319].venueId, rows[319].poolId);
+    assert.equal(incompleteDetail?.market.trades24h, null);
+    assert.equal(incompleteDetail?.market.volume24hUsd, null);
+    assert.equal(incompleteDetail?.market.metricsCoverage, 'incomplete');
+    await writer.discoveryMetricCursor.update({ where: { id: '4663:uniswap-v4' }, data: { since: new Date(now.getTime()-25*3600000) } });
     // Empty-swap details for both venues render under SELECT-only credentials.
     for (const row of rows.slice(0,2)) {
       const detail=await getDiscoveryMarket(4663,row.venueId,row.poolId);

@@ -7,6 +7,10 @@ export type DbRetryOptions = {
   sleep?: (ms: number) => Promise<void>;
 };
 
+export function isStorageFullError(err: unknown): boolean {
+  return /53100|disk_full|could not extend file|project.*storage.*limit/i.test(collectErrorText(err));
+}
+
 export function isTransientDbError(err: unknown): boolean {
   const code = (err as { code?: string })?.code;
   if (code === "P1001" || code === "P1017" || code === "P2024" || code === "53100") return true;
@@ -32,7 +36,8 @@ export async function withDbRetry<T>(fn: () => Promise<T>, opts: DbRetryOptions 
       return await fn();
     } catch (err) {
       last = err;
-      if (attempt === retries || !isTransientDbError(err)) throw err;
+      // Capacity does not recover through rapid retries. The worker owns retention/backoff.
+      if (isStorageFullError(err) || attempt === retries || !isTransientDbError(err)) throw err;
       const exp = Math.min(max, base * 2 ** attempt);
       const jitter = Math.floor(exp / 5);
       const wait = exp + (jitter ? Math.floor(Math.random() * jitter) : 0);

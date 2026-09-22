@@ -157,7 +157,9 @@ export type MarketPassport = {
     volume24hQuote: string | null;
     volume24hUsd: string | null;
     tradeCount: number;
-    trades24h: number;
+    trades24h: number | null;
+    metricsCoverage: "complete" | "incomplete";
+    metricsAsOf: string | null;
     buyCount: number;
     sellCount: number;
     uniqueTraders: number | null;
@@ -184,7 +186,9 @@ export type MarketPassport = {
 export type MarketPassportVolume = {
   usd: string | null;
   quote: string | null;
-  trades: number;
+  trades: number | null;
+  complete?: boolean;
+  asOf?: string;
 };
 
 export type MarketPassportInput = {
@@ -574,10 +578,12 @@ export function buildMarketPassport(input: MarketPassportInput): MarketPassport 
       priceChange24hPct,
       liquidity: market.liquidity,
       liquidityUsd: market.liquidityUsd,
-      volume24hQuote: vol?.quote ?? (hasTrades ? null : "0"),
+      volume24hQuote: vol?.quote ?? null,
       volume24hUsd: vol?.usd ?? null,
       tradeCount: market.tradeCount,
-      trades24h: vol?.trades ?? 0,
+      trades24h: vol?.trades ?? null,
+      metricsCoverage: vol?.complete ? "complete" : "incomplete",
+      metricsAsOf: vol?.asOf ?? null,
       buyCount: market.buyCount,
       sellCount: market.sellCount,
       uniqueTraders: unique,

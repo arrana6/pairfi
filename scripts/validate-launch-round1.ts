@@ -30,6 +30,9 @@ async function fixtures() {
     CREATE TABLE "DiscoveredMarket" (id text PRIMARY KEY, "chainId" int, "venueId" text,
       "quoteAssetId" text, "liquidityUsd" numeric, "createdAt" timestamp, "lastSwapAt" timestamp, "tradeCount" int);
     CREATE TABLE "DiscoveredSwap" ("marketId" text, "quoteAmount" numeric, timestamp timestamp);
+    CREATE TABLE "DiscoveryMetricBucket" ("marketId" text,"openTime" timestamp,"quoteAmount" numeric,trades int,buys int,sells int);
+    CREATE TABLE "DiscoveryMetricCursor" (id text,since timestamp,through timestamp);
+    INSERT INTO "DiscoveryMetricCursor" VALUES ('4663:uniswap-v4','2026-09-20','2026-09-22 12:00'),('4663:uniswap-v2','2026-09-20','2026-09-22 12:00');
     INSERT INTO "Asset" VALUES ('quote', 18, 1);
     INSERT INTO "Pair"
       SELECT 'native-' || lpad(i::text, 4, '0'), 'quote', false, 'ACTIVE_CURVE', i * 1e18,
@@ -51,6 +54,8 @@ async function fixtures() {
       ('market-0001',99999999999999,'2026-09-01');
     INSERT INTO "DiscoveredSwap" SELECT 'far-trending', 0, '2026-09-22'::timestamp FROM generate_series(1,2001);
   `);
+  await db.query(`ALTER TABLE "DiscoveredMarket" ADD COLUMN "metricsSince" timestamp DEFAULT '2026-09-01';
+    INSERT INTO "DiscoveryMetricBucket" SELECT "marketId",timestamp,sum("quoteAmount"),count(*)::int,count(*)::int,0 FROM "DiscoveredSwap" GROUP BY 1,2;`);
   await db.query(`INSERT INTO "DiscoveredAsset" VALUES ('usd',$1,6), ('unknown','0xunknown',18)`, [usdQuote]);
 }
 
@@ -103,13 +108,13 @@ async function rankings() {
   const all = (await read('volume','all',0,1000)).entries;
   assert.equal(Number(all.find(e=>e.id==='zero-volume')?.volume),0);
   assert.equal(all.find(e=>e.id==='unknown-usd')?.volume,null);
-  assert.equal(all.find(e=>e.id==='market-0001')?.volume,null,'exclude swaps older than 24h');
+  assert.equal(Number(all.find(e=>e.id==='market-0001')?.volume),0,'complete coverage with no trades is zero');
   assert.ok(all.findIndex(e=>e.id==='zero-volume') < all.findIndex(e=>e.id==='unknown-usd'));
   console.log('PASS global numeric volume/trending, existing score semantics, null/zero, old-swap exclusion');
 }
 
 async function catalogScale() {
-  await db.query(`INSERT INTO "DiscoveredMarket"
+  await db.query(`INSERT INTO "DiscoveredMarket" (id,"chainId","venueId","quoteAssetId","liquidityUsd","createdAt","lastSwapAt","tradeCount")
     SELECT 'scale-' || lpad(i::text, 6, '0'), 4663,
       CASE WHEN i % 2 = 0 THEN 'uniswap-v2' ELSE 'uniswap-v4' END,
       'usd', 0, '2026-09-21'::timestamp, NULL, 0 FROM generate_series(1, 150000) i`);

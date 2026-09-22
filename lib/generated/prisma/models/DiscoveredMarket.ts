@@ -91,6 +91,7 @@ export type DiscoveredMarketMinAggregateOutputType = {
   lastSwapBlock: bigint | null
   createdTxHash: string | null
   createdLogIndex: number | null
+  metricsSince: Date | null
   updatedAt: Date | null
 }
 
@@ -127,6 +128,7 @@ export type DiscoveredMarketMaxAggregateOutputType = {
   lastSwapBlock: bigint | null
   createdTxHash: string | null
   createdLogIndex: number | null
+  metricsSince: Date | null
   updatedAt: Date | null
 }
 
@@ -163,6 +165,7 @@ export type DiscoveredMarketCountAggregateOutputType = {
   lastSwapBlock: number
   createdTxHash: number
   createdLogIndex: number
+  metricsSince: number
   updatedAt: number
   _all: number
 }
@@ -233,6 +236,7 @@ export type DiscoveredMarketMinAggregateInputType = {
   lastSwapBlock?: true
   createdTxHash?: true
   createdLogIndex?: true
+  metricsSince?: true
   updatedAt?: true
 }
 
@@ -269,6 +273,7 @@ export type DiscoveredMarketMaxAggregateInputType = {
   lastSwapBlock?: true
   createdTxHash?: true
   createdLogIndex?: true
+  metricsSince?: true
   updatedAt?: true
 }
 
@@ -305,6 +310,7 @@ export type DiscoveredMarketCountAggregateInputType = {
   lastSwapBlock?: true
   createdTxHash?: true
   createdLogIndex?: true
+  metricsSince?: true
   updatedAt?: true
   _all?: true
 }
@@ -428,6 +434,7 @@ export type DiscoveredMarketGroupByOutputType = {
   lastSwapBlock: bigint | null
   createdTxHash: string | null
   createdLogIndex: number | null
+  metricsSince: Date | null
   updatedAt: Date
   _count: DiscoveredMarketCountAggregateOutputType | null
   _avg: DiscoveredMarketAvgAggregateOutputType | null
@@ -487,6 +494,7 @@ export type DiscoveredMarketWhereInput = {
   lastSwapBlock?: Prisma.BigIntNullableFilter<"DiscoveredMarket"> | bigint | number | null
   createdTxHash?: Prisma.StringNullableFilter<"DiscoveredMarket"> | string | null
   createdLogIndex?: Prisma.IntNullableFilter<"DiscoveredMarket"> | number | null
+  metricsSince?: Prisma.DateTimeNullableFilter<"DiscoveredMarket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"DiscoveredMarket"> | Date | string
   venue?: Prisma.XOR<Prisma.MarketVenueScalarRelationFilter, Prisma.MarketVenueWhereInput>
   baseAsset?: Prisma.XOR<Prisma.DiscoveredAssetScalarRelationFilter, Prisma.DiscoveredAssetWhereInput>
@@ -529,6 +537,7 @@ export type DiscoveredMarketOrderByWithRelationInput = {
   lastSwapBlock?: Prisma.SortOrderInput | Prisma.SortOrder
   createdTxHash?: Prisma.SortOrderInput | Prisma.SortOrder
   createdLogIndex?: Prisma.SortOrderInput | Prisma.SortOrder
+  metricsSince?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   venue?: Prisma.MarketVenueOrderByWithRelationInput
   baseAsset?: Prisma.DiscoveredAssetOrderByWithRelationInput
@@ -575,6 +584,7 @@ export type DiscoveredMarketWhereUniqueInput = Prisma.AtLeast<{
   lastSwapBlock?: Prisma.BigIntNullableFilter<"DiscoveredMarket"> | bigint | number | null
   createdTxHash?: Prisma.StringNullableFilter<"DiscoveredMarket"> | string | null
   createdLogIndex?: Prisma.IntNullableFilter<"DiscoveredMarket"> | number | null
+  metricsSince?: Prisma.DateTimeNullableFilter<"DiscoveredMarket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"DiscoveredMarket"> | Date | string
   venue?: Prisma.XOR<Prisma.MarketVenueScalarRelationFilter, Prisma.MarketVenueWhereInput>
   baseAsset?: Prisma.XOR<Prisma.DiscoveredAssetScalarRelationFilter, Prisma.DiscoveredAssetWhereInput>
@@ -617,6 +627,7 @@ export type DiscoveredMarketOrderByWithAggregationInput = {
   lastSwapBlock?: Prisma.SortOrderInput | Prisma.SortOrder
   createdTxHash?: Prisma.SortOrderInput | Prisma.SortOrder
   createdLogIndex?: Prisma.SortOrderInput | Prisma.SortOrder
+  metricsSince?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.DiscoveredMarketCountOrderByAggregateInput
   _avg?: Prisma.DiscoveredMarketAvgOrderByAggregateInput
@@ -661,6 +672,7 @@ export type DiscoveredMarketScalarWhereWithAggregatesInput = {
   lastSwapBlock?: Prisma.BigIntNullableWithAggregatesFilter<"DiscoveredMarket"> | bigint | number | null
   createdTxHash?: Prisma.StringNullableWithAggregatesFilter<"DiscoveredMarket"> | string | null
   createdLogIndex?: Prisma.IntNullableWithAggregatesFilter<"DiscoveredMarket"> | number | null
+  metricsSince?: Prisma.DateTimeNullableWithAggregatesFilter<"DiscoveredMarket"> | Date | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"DiscoveredMarket"> | Date | string
 }
 
@@ -694,6 +706,7 @@ export type DiscoveredMarketCreateInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
@@ -736,6 +749,7 @@ export type DiscoveredMarketUncheckedCreateInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
@@ -772,6 +786,7 @@ export type DiscoveredMarketUpdateInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
@@ -814,6 +829,7 @@ export type DiscoveredMarketUncheckedUpdateInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
@@ -853,6 +869,7 @@ export type DiscoveredMarketCreateManyInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -886,6 +903,7 @@ export type DiscoveredMarketUpdateManyMutationInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -922,6 +940,7 @@ export type DiscoveredMarketUncheckedUpdateManyInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -974,6 +993,7 @@ export type DiscoveredMarketCountOrderByAggregateInput = {
   lastSwapBlock?: Prisma.SortOrder
   createdTxHash?: Prisma.SortOrder
   createdLogIndex?: Prisma.SortOrder
+  metricsSince?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -1026,6 +1046,7 @@ export type DiscoveredMarketMaxOrderByAggregateInput = {
   lastSwapBlock?: Prisma.SortOrder
   createdTxHash?: Prisma.SortOrder
   createdLogIndex?: Prisma.SortOrder
+  metricsSince?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -1062,6 +1083,7 @@ export type DiscoveredMarketMinOrderByAggregateInput = {
   lastSwapBlock?: Prisma.SortOrder
   createdTxHash?: Prisma.SortOrder
   createdLogIndex?: Prisma.SortOrder
+  metricsSince?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -1292,6 +1314,7 @@ export type DiscoveredMarketCreateWithoutBaseAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
@@ -1332,6 +1355,7 @@ export type DiscoveredMarketUncheckedCreateWithoutBaseAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
@@ -1378,6 +1402,7 @@ export type DiscoveredMarketCreateWithoutQuoteAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
@@ -1418,6 +1443,7 @@ export type DiscoveredMarketUncheckedCreateWithoutQuoteAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
@@ -1486,6 +1512,7 @@ export type DiscoveredMarketScalarWhereInput = {
   lastSwapBlock?: Prisma.BigIntNullableFilter<"DiscoveredMarket"> | bigint | number | null
   createdTxHash?: Prisma.StringNullableFilter<"DiscoveredMarket"> | string | null
   createdLogIndex?: Prisma.IntNullableFilter<"DiscoveredMarket"> | number | null
+  metricsSince?: Prisma.DateTimeNullableFilter<"DiscoveredMarket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"DiscoveredMarket"> | Date | string
 }
 
@@ -1535,6 +1562,7 @@ export type DiscoveredMarketCreateWithoutVenueInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
   quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
@@ -1575,6 +1603,7 @@ export type DiscoveredMarketUncheckedCreateWithoutVenueInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
@@ -1637,6 +1666,7 @@ export type DiscoveredMarketCreateWithoutSwapsInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
@@ -1678,6 +1708,7 @@ export type DiscoveredMarketUncheckedCreateWithoutSwapsInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
@@ -1729,6 +1760,7 @@ export type DiscoveredMarketUpdateWithoutSwapsInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
@@ -1770,6 +1802,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutSwapsInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
@@ -1805,6 +1838,7 @@ export type DiscoveredMarketCreateWithoutSnapshotsInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
@@ -1846,6 +1880,7 @@ export type DiscoveredMarketUncheckedCreateWithoutSnapshotsInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
@@ -1897,6 +1932,7 @@ export type DiscoveredMarketUpdateWithoutSnapshotsInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
@@ -1938,6 +1974,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutSnapshotsInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
@@ -1973,6 +2010,7 @@ export type DiscoveredMarketCreateWithoutCandlesInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
   baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
@@ -2014,6 +2052,7 @@ export type DiscoveredMarketUncheckedCreateWithoutCandlesInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
@@ -2065,6 +2104,7 @@ export type DiscoveredMarketUpdateWithoutCandlesInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
@@ -2106,6 +2146,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutCandlesInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
@@ -2143,6 +2184,7 @@ export type DiscoveredMarketCreateManyBaseAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -2178,6 +2220,7 @@ export type DiscoveredMarketCreateManyQuoteAssetInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -2211,6 +2254,7 @@ export type DiscoveredMarketUpdateWithoutBaseAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
@@ -2251,6 +2295,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutBaseAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
@@ -2289,6 +2334,7 @@ export type DiscoveredMarketUncheckedUpdateManyWithoutBaseAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -2322,6 +2368,7 @@ export type DiscoveredMarketUpdateWithoutQuoteAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
@@ -2362,6 +2409,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutQuoteAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
@@ -2400,6 +2448,7 @@ export type DiscoveredMarketUncheckedUpdateManyWithoutQuoteAssetInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -2435,6 +2484,7 @@ export type DiscoveredMarketCreateManyVenueInput = {
   lastSwapBlock?: bigint | number | null
   createdTxHash?: string | null
   createdLogIndex?: number | null
+  metricsSince?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -2468,6 +2518,7 @@ export type DiscoveredMarketUpdateWithoutVenueInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
   quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
@@ -2508,6 +2559,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutVenueInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
@@ -2546,6 +2598,7 @@ export type DiscoveredMarketUncheckedUpdateManyWithoutVenueInput = {
   lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -2631,6 +2684,7 @@ export type DiscoveredMarketSelect<ExtArgs extends runtime.Types.Extensions.Inte
   lastSwapBlock?: boolean
   createdTxHash?: boolean
   createdLogIndex?: boolean
+  metricsSince?: boolean
   updatedAt?: boolean
   venue?: boolean | Prisma.MarketVenueDefaultArgs<ExtArgs>
   baseAsset?: boolean | Prisma.DiscoveredAssetDefaultArgs<ExtArgs>
@@ -2674,6 +2728,7 @@ export type DiscoveredMarketSelectCreateManyAndReturn<ExtArgs extends runtime.Ty
   lastSwapBlock?: boolean
   createdTxHash?: boolean
   createdLogIndex?: boolean
+  metricsSince?: boolean
   updatedAt?: boolean
   venue?: boolean | Prisma.MarketVenueDefaultArgs<ExtArgs>
   baseAsset?: boolean | Prisma.DiscoveredAssetDefaultArgs<ExtArgs>
@@ -2713,6 +2768,7 @@ export type DiscoveredMarketSelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
   lastSwapBlock?: boolean
   createdTxHash?: boolean
   createdLogIndex?: boolean
+  metricsSince?: boolean
   updatedAt?: boolean
   venue?: boolean | Prisma.MarketVenueDefaultArgs<ExtArgs>
   baseAsset?: boolean | Prisma.DiscoveredAssetDefaultArgs<ExtArgs>
@@ -2752,10 +2808,11 @@ export type DiscoveredMarketSelectScalar = {
   lastSwapBlock?: boolean
   createdTxHash?: boolean
   createdLogIndex?: boolean
+  metricsSince?: boolean
   updatedAt?: boolean
 }
 
-export type DiscoveredMarketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chainId" | "marketKey" | "venueRowId" | "venueId" | "poolId" | "poolAddress" | "baseAssetId" | "quoteAssetId" | "currency0" | "currency1" | "feeTier" | "hooks" | "tickSpacing" | "createdBlock" | "createdAt" | "discoveredAt" | "status" | "classification" | "sqrtPriceX96" | "tick" | "liquidity" | "priceQuote" | "priceUsd" | "liquidityUsd" | "tradeCount" | "buyCount" | "sellCount" | "lastSwapAt" | "lastSwapBlock" | "createdTxHash" | "createdLogIndex" | "updatedAt", ExtArgs["result"]["discoveredMarket"]>
+export type DiscoveredMarketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chainId" | "marketKey" | "venueRowId" | "venueId" | "poolId" | "poolAddress" | "baseAssetId" | "quoteAssetId" | "currency0" | "currency1" | "feeTier" | "hooks" | "tickSpacing" | "createdBlock" | "createdAt" | "discoveredAt" | "status" | "classification" | "sqrtPriceX96" | "tick" | "liquidity" | "priceQuote" | "priceUsd" | "liquidityUsd" | "tradeCount" | "buyCount" | "sellCount" | "lastSwapAt" | "lastSwapBlock" | "createdTxHash" | "createdLogIndex" | "metricsSince" | "updatedAt", ExtArgs["result"]["discoveredMarket"]>
 export type DiscoveredMarketInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   venue?: boolean | Prisma.MarketVenueDefaultArgs<ExtArgs>
   baseAsset?: boolean | Prisma.DiscoveredAssetDefaultArgs<ExtArgs>
@@ -2819,6 +2876,7 @@ export type $DiscoveredMarketPayload<ExtArgs extends runtime.Types.Extensions.In
     lastSwapBlock: bigint | null
     createdTxHash: string | null
     createdLogIndex: number | null
+    metricsSince: Date | null
     updatedAt: Date
   }, ExtArgs["result"]["discoveredMarket"]>
   composites: {}
@@ -3281,6 +3339,7 @@ export interface DiscoveredMarketFieldRefs {
   readonly lastSwapBlock: Prisma.FieldRef<"DiscoveredMarket", 'BigInt'>
   readonly createdTxHash: Prisma.FieldRef<"DiscoveredMarket", 'String'>
   readonly createdLogIndex: Prisma.FieldRef<"DiscoveredMarket", 'Int'>
+  readonly metricsSince: Prisma.FieldRef<"DiscoveredMarket", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"DiscoveredMarket", 'DateTime'>
 }
     

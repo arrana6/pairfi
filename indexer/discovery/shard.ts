@@ -4,11 +4,12 @@
  * Does not touch live venue cursors or the sequential *-history prefix.
  */
 import "dotenv/config";
+import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { writeFileSync } from "node:fs";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { AdaptiveRange, historyInitialRange } from "@/lib/discovery/adaptive-logs";
 import { ingestHistoryCatalogRange, type HistoryVenueId } from "@/lib/discovery/backfill";
-import { isTransientDbError } from "@/lib/discovery/db-retry";
+import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "@/lib/discovery/live";
 import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
@@ -151,7 +152,7 @@ async function main() {
         failures: consecutiveFailures,
       });
       console.error(`[shard] ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} pid=${process.pid}`);
-      await sleep(Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
+      await sleep(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.min(poll * 2 ** Math.min(consecutiveFailures, 8), 60_000));
       continue;
     }
   }
