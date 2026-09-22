@@ -8,6 +8,7 @@ import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatUsd, shortAddress, timeAgo } from "@/lib/format";
+import { discoveryTradeCount } from "@/lib/discovery/view";
 import { ClientTime } from "@/components/client-time";
 
 export default function DiscoveryMarketPage({
@@ -45,11 +46,11 @@ export default function DiscoveryMarketPage({
       </div>
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Price" value={m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
+        <Stat label="Price" value={m.priceUsd != null ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
         <Stat label="24h" value={m.change24hPct != null ? formatPercent(m.change24hPct) : "—"} />
-        <Stat label="Liquidity" value={m.liquidityUsd ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
-        <Stat label="Vol 24h" value={m.volume24hUsd ? formatUsd(m.volume24hUsd) : "—"} />
-        <Stat label="Trades" value={String(m.trades24h || m.tradeCount || "—")} />
+        <Stat label="Liquidity" value={m.liquidityUsd != null ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
+        <Stat label="Vol 24h" value={m.volume24hUsd != null ? formatUsd(m.volume24hUsd) : "—"} />
+        <Stat label="Trades" value={discoveryTradeCount(m.trades24h, m.tradeCount)} />
         <Stat label="Buys / Sells" value={`${m.buyCount ?? "—"} / ${m.sellCount ?? "—"}`} />
         <Stat label="Age" value={timeAgo(m.createdAt)} />
         <Stat label="Venue" value={m.venueName} />
@@ -104,7 +105,7 @@ export default function DiscoveryMarketPage({
                   <p className="font-medium">{r.pair}</p>
                   <VenueBadge classification={r.classification} venueName={r.venueName} venueId={r.venueId} />
                 </div>
-                <p className="text-sm">{r.priceUsd ? formatUsd(r.priceUsd, false) : r.priceQuote ?? "—"}</p>
+                <p className="text-sm">{r.priceUsd != null ? formatUsd(r.priceUsd, false) : r.priceQuote ?? "—"}</p>
               </Link>
             ))}
           </div>

@@ -128,7 +128,7 @@ Phases:
 1. **Catalog** — V4 `Initialize` + V2 `PairCreated` only. A pool with zero swaps is still a market.
 2. **Enrich** — current StateView / `getReserves` price and liquidity. Missing recent trades stay zero, not hidden.
 3. **Recent swaps** — default ~7 days (`DISCOVERY_RECENT_BLOCKS`, ~3.93M blocks). V4 via PoolManager; V2 only for already-active or newly created pairs. Genesis swap ingestion is not automatic.
-4. **On demand** — opening a market with no stored swaps requests that pool’s recent window only (`fillRecentSwapsIfEmpty`). Empty charts stay empty. No fabricated candles.
+4. **Detail reads** — market, candle and swap APIs render existing indexed data only. Opening a market does not start RPC ingestion or persist swaps/candles. Missing history remains empty until an explicitly started ingestion worker supplies it. No fabricated candles.
 
 Live checkpoints stay `uniswap-v4` / `uniswap-v2`. History never overwrites them. Writes are idempotent (`marketKey`, `txHash+logIndex`).
 
@@ -147,7 +147,6 @@ DISCOVERY_CONFIRMATIONS=8
 DISCOVERY_POLL_MS=4000
 DISCOVERY_HISTORY_RANGE=500000        # catalog adaptive start window
 DISCOVERY_RECENT_BLOCKS=3927000       # ~7d recent swap window
-DISCOVERY_ON_DEMAND_SWAPS=1           # per-market recent backfill when opened
 DISCOVERY_SKIP_ENRICH=0
 DISCOVERY_SKIP_RECENT=0
 ```
@@ -199,7 +198,7 @@ Holder count, top holder concentration, and creator holdings are **not** shown u
 | Public `rpc.mainnet.chain.robinhood.com` | Usable for catalog `Initialize` / `PairCreated` with adaptive ranges. Do not hammer it with 200-block swap scans. |
 | Catalog V4 | `Initialize` on PoolManager from block 9070 to frozen cap |
 | Catalog V2 | `PairCreated` on factory from block 8928 to frozen cap. Compare count to `allPairsLength` after the scan. |
-| Swap history | Recent window + live tail + on-demand per market. Not genesis-for-every-pool. |
+| Swap history | Explicit recent-window ingestion + live tail. Detail page reads never ingest or persist. Not genesis-for-every-pool. |
 
 Live Railway service remains `pnpm discovery:indexer`. Historical catalog is `pnpm discovery:backfill` as a separate one-off process against the same preview Neon. Do not add a paid Railway service without approval.
 
@@ -219,3 +218,11 @@ External `name`/`symbol` are truncated, control/HTML stripped, and never execute
 - No Solidity / fee / graduation / admin changes
 - No Preview Neon usage in this milestone (local `DATABASE_URL` only)
 - Do not merge until live-discovery accuracy is reviewed
+
+## Homepage pagination and ranking
+
+The homepage ranks and paginates in PostgreSQL before hydrating the selected page. Default All keeps PairFi-native markets first; every ordering has a source/ID tie-breaker. New uses a seven-day creation window. Top Volume aggregates indexed swaps across the selected discovery catalog, valuing canonical USDG quotes only; unavailable USD volume remains null. Trending retains the formula above, with missing inputs contributing zero. Counts, page membership and hydration use one repeatable-read snapshot per response. Offset pagination is deterministic for unchanged data; live changes between requests can move rows.
+
+Native and external feed failures are reported separately from valid empty results. No schema migration is required for this change.
+
+Run `pnpm validate:launch-round1` for local PostgreSQL regression tests. It requires `initdb`, `pg_ctl`, and `createdb` on PATH, creates disposable loopback-only clusters under `.local/`, clears inherited database settings, and stops only its own cluster. It never reads `.env` or contacts hosted services. `pnpm build` still invokes hosted migrations; use isolated static validation instead when hosted access is prohibited.

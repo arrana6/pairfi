@@ -205,6 +205,7 @@ export const useHomeMarkets = (params: Record<string, string | number | undefine
     pairFiCount: number;
     discoveryCount: number;
     discoveryError: string | null;
+    nativeError: string | null;
     board: string;
     venue: string;
   }>(["home-markets", qs], `/api/home/markets?${qs}`, { refetchInterval: 15_000 });

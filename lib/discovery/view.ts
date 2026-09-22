@@ -392,3 +392,8 @@ export function serializeCandle(c: DiscoveryCandleRecord) {
 }
 
 export { displayName, displaySymbol };
+
+/** A known zero in the recent window must not fall back to lifetime trades. */
+export function discoveryTradeCount(recent: number | null | undefined, lifetime: number | null | undefined): string {
+  return String(recent ?? lifetime ?? "—");
+}

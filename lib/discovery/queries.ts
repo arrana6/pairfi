@@ -6,7 +6,6 @@ import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { discoveryChainId } from "./venues";
-import { fillRecentSwapsIfEmpty } from "./on-demand";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import { percentChange } from "@/lib/home/change";
@@ -92,25 +91,25 @@ function asVenue(row: { id: string; venueId: string; name: string; protocol: str
   return row;
 }
 
-export async function maps(chainId: number, marketRows: DiscoveryMarketRecord[]) {
+export async function maps(chainId: number, marketRows: DiscoveryMarketRecord[], db: Prisma.TransactionClient = prisma) {
   const ids = [...new Set(marketRows.flatMap((m) => [m.baseAssetId, m.quoteAssetId]))];
   const venueIds = [...new Set(marketRows.map((m) => m.venueRowId))];
-  const [assets, venues] = await Promise.all([
-    ids.length ? prisma.discoveredAsset.findMany({ where: { id: { in: ids } } }) : [],
-    venueIds.length ? prisma.marketVenue.findMany({ where: { id: { in: venueIds } } }) : prisma.marketVenue.findMany({ where: { chainId } }),
-  ]);
+  const assets = ids.length ? await db.discoveredAsset.findMany({ where: { id: { in: ids } } }) : [];
+  const venues = venueIds.length
+    ? await db.marketVenue.findMany({ where: { id: { in: venueIds } } })
+    : await db.marketVenue.findMany({ where: { chainId } });
   return {
     assets: new Map(assets.map((a) => [a.id, asAsset(a)])),
     venues: new Map(venues.map((v) => [v.id, asVenue(v)])),
   };
 }
 
-export async function volume24h(markets: DiscoveryMarketRecord[], assets: Map<string, DiscoveryAssetRecord>) {
+export async function volume24h(markets: DiscoveryMarketRecord[], assets: Map<string, DiscoveryAssetRecord>, db: Prisma.TransactionClient = prisma, now = new Date()) {
   const marketIds = markets.map((m) => m.id);
   const result = new Map<string, { usd: string | null; quote: string | null; trades: number }>();
   if (marketIds.length === 0) return result;
-  const since = new Date(Date.now() - 86_400_000);
-  const swaps = await prisma.discoveredSwap.findMany({
+  const since = new Date(now.getTime() - 86_400_000);
+  const swaps = await db.discoveredSwap.findMany({
     where: { marketId: { in: marketIds }, timestamp: { gte: since } },
     select: { marketId: true, quoteAmount: true },
   });
@@ -228,11 +227,7 @@ export async function listDiscoveryMarkets(params: {
 
 export async function getDiscoveryMarket(chainId: number, venueId: string, poolId: string) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
-  try {
-    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
-  } catch {
-    // Chart coverage is progressive. Empty recent swaps stay truthful.
-  }
+  // Read indexed data only. Ingestion belongs to explicitly started workers.
   const row = await prisma.discoveredMarket.findUnique({ where: { id: key } });
   const market = asMarket(row);
   if (!market) return null;
@@ -307,11 +302,7 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
 
 export async function getDiscoverySwaps(chainId: number, venueId: string, poolId: string, cursor?: string | null, limit = 25) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
-  try {
-    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
-  } catch {
-    // Empty recent window is a valid state.
-  }
+  // Read indexed data only. Ingestion belongs to explicitly started workers.
   const take = Math.min(Math.max(limit, 1), 50);
   const swaps = await prisma.discoveredSwap.findMany({
     where: { marketId: key },
@@ -348,11 +339,7 @@ export async function getDiscoverySwaps(chainId: number, venueId: string, poolId
 
 
 export async function getDiscoveryCandles(chainId: number, venueId: string, poolId: string, interval: string, limit = 400) {
-  try {
-    await fillRecentSwapsIfEmpty(chainId, venueId, poolId);
-  } catch {
-    // Missing candles remain a truthful empty series.
-  }
+  // Read indexed data only. Ingestion belongs to explicitly started workers.
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   const take = Math.min(Math.max(limit, 1), 1000);
   const newest = await prisma.discoveredCandle.findMany({

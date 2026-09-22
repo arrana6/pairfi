@@ -1,0 +1,94 @@
+import { Prisma } from "@/lib/generated/prisma/client";
+import type { HomeBoard, HomeVenue } from "./ranking";
+
+export type CatalogEntry = {
+  id: string;
+  source: "pairfi" | "discovery";
+  volume: string | null;
+  quoteVolume: string | null;
+  trades24h: number | null;
+};
+export type CatalogPage = {
+  entries: CatalogEntry[];
+  pairFiCount: number;
+  discoveryCount: number;
+};
+
+/** One PostgreSQL snapshot for counts, global ranking and the requested page.
+ * Only page IDs/metrics leave the database. No candidate cap or browser-side sort.
+ * Offset pagination is deterministic for unchanged data; live metric/catalog changes
+ * between requests may still move rows, as with any live offset-based feed.
+ */
+export function homeCatalogQuery(input: {
+  board: HomeBoard; venue: HomeVenue; offset: number; limit: number;
+  native: boolean; discovery: boolean; chainId: number; usdQuote: string; now: Date;
+}) {
+  const { board, venue, now } = input;
+  const since = new Date(now.getTime() - 86_400_000);
+  const week = new Date(now.getTime() - 7 * 86_400_000);
+  const metrics = board === "volume" || board === "trending";
+  const empty = Prisma.sql`SELECT NULL::text AS id, NULL::text AS source,
+    NULL::numeric AS volume, NULL::numeric AS "quoteVolume", NULL::int AS "trades24h",
+    NULL::numeric AS liquidity, NULL::timestamp AS created, NULL::timestamp AS last,
+    NULL::int AS trades WHERE FALSE`;
+  const native = input.native ? Prisma.sql`
+    SELECT p."pairId" AS id, 'pairfi'::text AS source, p."volume24hUsd" AS volume,
+      NULL::numeric AS "quoteVolume", NULL::int AS "trades24h",
+      CASE WHEN p.status::text IN ('ACTIVE_CURVE', 'GRADUATING') THEN
+        trunc(trunc(greatest(p."realQuoteReserve", 0) / power(10::numeric,
+          greatest(0, least(36, a.decimals))), 18) * greatest(coalesce(a."priceUsd", 0), 0), 18)
+        ELSE p."liquidityUsd" END AS liquidity,
+      p."createdAt" AS created, p."lastTradeAt" AS last, p."tradeCount" AS trades
+    FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset"
+    WHERE NOT p.hidden ${board === "new" ? Prisma.sql`AND p."createdAt" >= ${week}` : Prisma.empty}
+  ` : empty;
+  const discovery = input.discovery ? Prisma.sql`
+    SELECT m.id, 'discovery'::text AS source,
+      ${metrics ? Prisma.sql`CASE WHEN lower(a."normalizedAddress") = ${input.usdQuote.toLowerCase()}
+        AND a.decimals BETWEEN 0 AND 36 THEN s.quote / power(10::numeric, a.decimals) END` : Prisma.sql`NULL::numeric`} AS volume,
+      ${metrics ? Prisma.sql`CASE WHEN a.decimals BETWEEN 0 AND 36 THEN s.quote / power(10::numeric, a.decimals) END` : Prisma.sql`NULL::numeric`} AS "quoteVolume",
+      ${metrics ? Prisma.sql`coalesce(s.trades, 0)` : Prisma.sql`NULL::int`} AS "trades24h",
+      m."liquidityUsd" AS liquidity, m."createdAt" AS created, m."lastSwapAt" AS last,
+      m."tradeCount" AS trades
+    FROM "DiscoveredMarket" m
+    ${metrics ? Prisma.sql`LEFT JOIN "DiscoveredAsset" a ON a.id = m."quoteAssetId"
+      LEFT JOIN recent s ON s."marketId" = m.id` : Prisma.empty}
+    WHERE m."chainId" = ${input.chainId}
+      ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId" = ${venue}` : Prisma.empty}
+      ${board === "new" ? Prisma.sql`AND m."createdAt" >= ${week}` : Prisma.empty}
+  ` : empty;
+  // Same formula as homeTrendingScore: unavailable volume/trades contribute zero.
+  // Native trades24h was unavailable in the existing feed; keep that semantics.
+  const score = Prisma.sql`coalesce(volume, 0) + coalesce("trades24h", 0) * 25 +
+    CASE WHEN last <= ${now} AND last > ${new Date(now.getTime() - 3_600_000)} THEN 100
+      WHEN last <= ${now} AND last > ${since} THEN 10 ELSE 0 END`;
+  const order = board === "trending" ? Prisma.sql`${score} DESC, source, id`
+    : board === "volume" ? Prisma.sql`volume DESC NULLS LAST, coalesce("trades24h", trades, 0) DESC, source, id`
+    : board === "liquidity" ? Prisma.sql`liquidity DESC NULLS LAST, source, id`
+    : board === "new" || board === "pairfi" || venue === "pairfi" ? Prisma.sql`created DESC, source, id`
+    : Prisma.sql`CASE WHEN source = 'pairfi' THEN 0 ELSE 1 END,
+        last DESC NULLS LAST, trades DESC, created DESC, source, id`;
+  return Prisma.sql`WITH
+    ${input.discovery && metrics ? Prisma.sql`recent AS (
+      SELECT s."marketId", sum(s."quoteAmount") AS quote, count(*)::int AS trades
+      FROM "DiscoveredSwap" s JOIN "DiscoveredMarket" m ON m.id = s."marketId"
+      WHERE s.timestamp >= ${since} AND m."chainId" = ${input.chainId}
+        ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId" = ${venue}` : Prisma.empty}
+      GROUP BY s."marketId"
+    ),` : Prisma.empty}
+    native AS (${native}), discovery AS (${discovery}),
+    catalog AS (SELECT * FROM native UNION ALL SELECT * FROM discovery),
+    page AS (
+      SELECT id, source, volume::text, "quoteVolume"::text, "trades24h",
+        row_number() OVER (ORDER BY ${order}) AS ordinal
+      FROM catalog ORDER BY ordinal LIMIT ${input.limit} OFFSET ${input.offset}
+    )
+    SELECT (SELECT count(*)::int FROM native) AS "pairFiCount",
+      (SELECT count(*)::int FROM discovery) AS "discoveryCount",
+      coalesce((SELECT jsonb_agg(to_jsonb(page) - 'ordinal' ORDER BY ordinal) FROM page), '[]'::jsonb) AS entries`;
+}
+
+export function nextCatalogOffset(offset: number, page: CatalogPage): number | null {
+  const end = offset + page.entries.length;
+  return page.entries.length > 0 && end < page.pairFiCount + page.discoveryCount ? end : null;
+}

@@ -8,12 +8,18 @@ import { loadDeployment } from "@/lib/chain/deployment.server";
  * archived-factory rows would otherwise leak into Testnet Beta APIs.
  * This does not delete data.
  */
-export async function indexerFollowsLiveFactory(): Promise<boolean> {
+export async function indexerFollowsLiveFactory(options: { throwOnError?: boolean } = {}): Promise<boolean> {
   const { factory } = loadDeployment(activeChain.id);
   if (!factory) return false;
-  const state = await prisma.indexerState.findUnique({ where: { id: 1 } }).catch(() => null);
+  const state = await prisma.indexerState.findUnique({ where: { id: 1 } }).catch((error) => {
+    if (options.throwOnError) throw error;
+    return null;
+  });
   if (!state) {
-    const leftoverPairs = await prisma.pair.count().catch(() => 1);
+    const leftoverPairs = await prisma.pair.count().catch((error) => {
+      if (options.throwOnError) throw error;
+      return 1;
+    });
     return leftoverPairs === 0;
   }
   if (state.chainId !== activeChain.id) return false;

@@ -52,6 +52,7 @@
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
     "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
+    "validate:launch-round1": "node scripts/validate-launch-round1.mjs",
     "validate:historical-coverage": "tsx scripts/validate-historical-coverage.ts"
   },
   "dependencies": {

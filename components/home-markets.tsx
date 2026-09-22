@@ -41,6 +41,7 @@ export function HomeMarkets() {
   const empty = useMemo(() => {
     if (isLoading) return null;
     if (rows.length) return null;
+    if (data?.nativeError) return "PairFi-native markets are temporarily unavailable.";
     if (data?.discoveryError && (data.pairFiCount ?? 0) === 0) {
       return "Robinhood market index is still catching up. PairFi markets will appear here when indexed.";
     }
@@ -90,9 +91,15 @@ export function HomeMarkets() {
         </div>
       </div>
 
+      {data?.nativeError && (
+        <p role="status" className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+          PairFi-native markets are temporarily unavailable. Please try again shortly.
+        </p>
+      )}
+
       {data?.discoveryError && (
         <p className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-          External Robinhood markets are temporarily unavailable. PairFi-native markets remain listed.
+          External Robinhood markets are temporarily unavailable. Please try again shortly.
         </p>
       )}
 
