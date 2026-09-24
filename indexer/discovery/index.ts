@@ -6,7 +6,7 @@ import "dotenv/config";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { CATCH_UP_BEHIND_BLOCKS, LiveAdaptiveRange } from "@/lib/discovery/adaptive-logs";
 import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
-import { cloneHydratedStore, MemoryDiscoveryStore, type DiscoveryEngine } from "@/lib/discovery/engine";
+import type { DiscoveryEngine } from "@/lib/discovery/engine";
 import { catchUpHealth, hoursToCatchHead } from "@/lib/discovery/health";
 import {
   canIngestPrefetchedNext,
@@ -21,16 +21,19 @@ import {
   liveIndexerHealth,
   nextCheckpoint,
   resolveStartBlock,
-  seedVenues,
   type IngestTimings,
   type PrefetchedRange,
 } from "@/lib/discovery/live";
-import { hydrateStore, loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
+import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
 import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
 import type { PublicClient } from "viem";
+
+import { startLiveStores, type LiveCatalogStore } from "@/lib/discovery/live-catalog";
+import { liveCatalogReader } from "@/lib/discovery/live-catalog-db";
+import { CacheCapacityError } from "@/lib/discovery/lru";
 
 type LiveVenueId = "uniswap-v4" | "uniswap-v2";
 
@@ -50,19 +53,9 @@ async function main() {
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
-  const hydrated = new MemoryDiscoveryStore();
-  const hydrateStarted = Date.now();
-  console.log(`[discovery] hydrate start`);
-  await hydrateStore(hydrated, chainId, { swaps: false });
-  seedVenues(hydrated);
-  console.log(
-    `[discovery] hydrate done markets=${hydrated.listMarkets().length} assets=${hydrated.listAssets().length} durationMs=${Date.now() - hydrateStarted}`,
-  );
   const venues: LiveVenueId[] = ["uniswap-v4", "uniswap-v2"];
-  const stores: Record<LiveVenueId, MemoryDiscoveryStore> = {
-    "uniswap-v4": cloneHydratedStore(hydrated),
-    "uniswap-v2": cloneHydratedStore(hydrated),
-  };
+  const stores = await startLiveStores(chainId, liveCatalogReader(chainId));
+  console.log(`[discovery] bounded live startup ${JSON.stringify(process.memoryUsage())}`);
   const engines: Record<LiveVenueId, DiscoveryEngine> = {
     "uniswap-v4": createDiscoveryEngine(stores["uniswap-v4"], client),
     "uniswap-v2": createDiscoveryEngine(stores["uniswap-v2"], client),
@@ -111,7 +104,7 @@ async function runVenue(input: {
   chainId: number;
   client: PublicClient;
   engine: DiscoveryEngine;
-  store: MemoryDiscoveryStore;
+  store: LiveCatalogStore;
   window: LiveAdaptiveRange;
   once: boolean;
   poll: number;
@@ -119,6 +112,8 @@ async function runVenue(input: {
   startedAt: number;
   progressAt: Record<LiveVenueId, number>;
 }): Promise<void> {
+  let memoryRangeCap: bigint | null = null;
+  let attemptedSpan = 0n;
   let consecutiveFailures = 0;
   let splitStreak = 0;
   let prefetch: Promise<PrefetchedRange> | null = null;
@@ -158,7 +153,9 @@ async function runVenue(input: {
         );
       }
       const catchUp = isLiveCatchUp(behind);
-      const batch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
+      const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
+      const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
+      attemptedSpan = batch;
       const to = from + batch - 1n > latest ? latest : from + batch - 1n;
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
@@ -172,6 +169,7 @@ async function runVenue(input: {
       prefetchFrom = null;
       prefetchTo = null;
       const fetched = await reuse;
+      await input.store.prepare(fetched.logs, fetched.pairLogs);
       const timings: IngestTimings = {
         getLogsMs: fetched.getLogsMs,
         timestampsMs: fetched.timestampsMs,
@@ -206,7 +204,7 @@ async function runVenue(input: {
         skipSwaps: catchUp,
       });
       const resumeFrom = next.safeBlock + 1n;
-      if (resumeFrom <= latest) {
+      if (resumeFrom <= latest && memoryRangeCap == null) {
         const nextBehind = latest > resumeFrom ? latest - resumeFrom : 0n;
         const nextCatchUp = isLiveCatchUp(nextBehind);
         const nextBatch = liveCatchUpBatch(nextBehind, splitStreak, input.window.preferred);
@@ -225,6 +223,10 @@ async function runVenue(input: {
         prefetch = null;
       }
       input.store.clearVolatile();
+      if (memoryRangeCap != null && logs < 2_500) {
+        const grown: bigint = memoryRangeCap + memoryRangeCap / 2n;
+        memoryRangeCap = grown >= preferredBatch ? null : grown;
+      }
       input.progressAt[input.venueId] = Date.now();
       consecutiveFailures = 0;
       splitStreak = 0;
@@ -252,8 +254,13 @@ async function runVenue(input: {
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;
+      if (err instanceof CacheCapacityError) {
+        // Never advance the checkpoint or evict dirty rows when a dense range cannot fit.
+        const minimum = discoveryConfirmations() + 1n;
+        memoryRangeCap = attemptedSpan / 2n > minimum ? attemptedSpan / 2n : minimum;
+      }
       consecutiveFailures += 1;
-      const retryable = isRetryableRpcError(err) || isTransientDbError(err);
+      const retryable = err instanceof CacheCapacityError || isRetryableRpcError(err) || isTransientDbError(err);
       if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
       if (input.once && !retryable) throw err;

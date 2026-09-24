@@ -1,0 +1,211 @@
+{
+  "observedAt": "2026-09-24T18:16:25Z",
+  "heapLimitMiB": 256,
+  "service": "masked/inactive",
+  "mainServiceStarted": false,
+  "readonlyPostgres": true,
+  "alchemyRequests": 0,
+  "result": "PASS",
+  "durationMs": 14598,
+  "stages": [
+    {
+      "stage": "modules-and-db",
+      "ms": 600,
+      "rss": 84545536,
+      "heapTotal": 22274048,
+      "heapUsed": 19072200,
+      "external": 2456779,
+      "arrayBuffers": 19895,
+      "host": {
+        "total": 1000349696,
+        "available": 486342656,
+        "used": 514007040,
+        "swapUsed": 82063360
+      }
+    },
+    {
+      "stage": "startup-complete",
+      "ms": 2003,
+      "rss": 152588288,
+      "heapTotal": 32235520,
+      "heapUsed": 28795320,
+      "external": 4555121,
+      "arrayBuffers": 20149,
+      "host": {
+        "total": 1000349696,
+        "available": 420782080,
+        "used": 579567616,
+        "swapUsed": 82423808
+      },
+      "limits": {
+        "markets": 2048,
+        "assets": 4096,
+        "metadata": 1024,
+        "timestamps": 4096,
+        "logs": 5000,
+        "query": 250
+      },
+      "stores": [
+        {
+          "venue": "uniswap-v4",
+          "markets": 0,
+          "assets": 0,
+          "checkpoints": 1
+        },
+        {
+          "venue": "uniswap-v2",
+          "markets": 0,
+          "assets": 0,
+          "checkpoints": 1
+        }
+      ],
+      "engines": 2
+    },
+    {
+      "stage": "lazy-read-uniswap-v4",
+      "ms": 4427,
+      "rss": 189534208,
+      "heapTotal": 33021952,
+      "heapUsed": 29380448,
+      "external": 4666884,
+      "arrayBuffers": 51869,
+      "host": {
+        "total": 1000349696,
+        "available": 391577600,
+        "used": 608772096,
+        "swapUsed": 82411520
+      },
+      "markets": 64,
+      "assets": 69
+    },
+    {
+      "stage": "lazy-read-uniswap-v2",
+      "ms": 4713,
+      "rss": 190844928,
+      "heapTotal": 33546240,
+      "heapUsed": 29650952,
+      "external": 4642306,
+      "arrayBuffers": 107752,
+      "host": {
+        "total": 1000349696,
+        "available": 391692288,
+        "used": 608657408,
+        "swapUsed": 82411520
+      },
+      "markets": 64,
+      "assets": 67
+    },
+    {
+      "stage": "validation-complete",
+      "ms": 4934,
+      "rss": 190844928,
+      "heapTotal": 33808384,
+      "heapUsed": 29646760,
+      "external": 4585816,
+      "arrayBuffers": 36339,
+      "host": {
+        "total": 1000349696,
+        "available": 390135808,
+        "used": 610213888,
+        "swapUsed": 82411520
+      },
+      "markets": 130644,
+      "assets": 106871,
+      "connections": 4,
+      "readOnly": true,
+      "rpcRequests": 0
+    },
+    {
+      "stage": "dry-live-uniswap-v4",
+      "ms": 10305,
+      "rss": 201170944,
+      "heapTotal": 40759296,
+      "heapUsed": 34974208,
+      "external": 6284492,
+      "arrayBuffers": 88671,
+      "host": {
+        "total": 1000349696,
+        "available": 377393152,
+        "used": 622956544,
+        "swapUsed": 82382848
+      },
+      "iteration": 0,
+      "from": "71577196",
+      "to": "71577295",
+      "logs": 437,
+      "markets": 97,
+      "assets": 99,
+      "swaps": 154,
+      "candles": 36
+    },
+    {
+      "stage": "dry-live-uniswap-v2",
+      "ms": 10829,
+      "rss": 201302016,
+      "heapTotal": 40497152,
+      "heapUsed": 33908480,
+      "external": 5875088,
+      "arrayBuffers": 90014,
+      "host": {
+        "total": 1000349696,
+        "available": 377421824,
+        "used": 622927872,
+        "swapUsed": 82382848
+      },
+      "iteration": 0,
+      "from": "71577196",
+      "to": "71577295",
+      "logs": 31,
+      "markets": 77,
+      "assets": 79,
+      "swaps": 15,
+      "candles": 3
+    },
+    {
+      "stage": "dry-live-uniswap-v4",
+      "ms": 14105,
+      "rss": 201891840,
+      "heapTotal": 40759296,
+      "heapUsed": 35182440,
+      "external": 6255694,
+      "arrayBuffers": 100064,
+      "host": {
+        "total": 1000349696,
+        "available": 377290752,
+        "used": 623058944,
+        "swapUsed": 82382848
+      },
+      "iteration": 1,
+      "from": "71577257",
+      "to": "71577356",
+      "logs": 366,
+      "markets": 113,
+      "assets": 118,
+      "swaps": 137,
+      "candles": 48
+    },
+    {
+      "stage": "dry-live-uniswap-v2",
+      "ms": 14597,
+      "rss": 201891840,
+      "heapTotal": 39710720,
+      "heapUsed": 34084000,
+      "external": 5871135,
+      "arrayBuffers": 87700,
+      "host": {
+        "total": 1000349696,
+        "available": 377192448,
+        "used": 623157248,
+        "swapUsed": 82382848
+      },
+      "iteration": 1,
+      "from": "71577257",
+      "to": "71577356",
+      "logs": 22,
+      "markets": 83,
+      "assets": 86,
+      "swaps": 10,
+      "candles": 0
+    }
+  ]
+}

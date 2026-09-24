@@ -1,0 +1,76 @@
+{
+  "result": "PASS",
+  "fixtureGrowth": "100x",
+  "results": [
+    {
+      "markets": 1600,
+      "assets": 1280,
+      "before": {
+        "rss": 108773376,
+        "heapTotal": 36323328,
+        "heapUsed": 17355752,
+        "external": 4719280,
+        "arrayBuffers": 2133444
+      },
+      "startup": {
+        "rss": 108822528,
+        "heapTotal": 36323328,
+        "heapUsed": 17249576,
+        "external": 4459793,
+        "arrayBuffers": 2133444
+      },
+      "end": {
+        "rss": 134430720,
+        "heapTotal": 57032704,
+        "heapUsed": 19179552,
+        "external": 4502903,
+        "arrayBuffers": 2133444
+      },
+      "peakHeap": 36373576,
+      "peakRss": 135872512,
+      "retainedMarkets": 801,
+      "retainedAssets": 642,
+      "maxQuery": 250,
+      "counts": {
+        "market": 10,
+        "asset": 5,
+        "checkpoint": 2
+      }
+    },
+    {
+      "markets": 160000,
+      "assets": 128000,
+      "before": {
+        "rss": 97861632,
+        "heapTotal": 36323328,
+        "heapUsed": 17225920,
+        "external": 4719675,
+        "arrayBuffers": 2124551
+      },
+      "startup": {
+        "rss": 97910784,
+        "heapTotal": 36323328,
+        "heapUsed": 17118896,
+        "external": 4450908,
+        "arrayBuffers": 2124551
+      },
+      "end": {
+        "rss": 140967936,
+        "heapTotal": 64094208,
+        "heapUsed": 22913800,
+        "external": 4667088,
+        "arrayBuffers": 2124551
+      },
+      "peakHeap": 43851872,
+      "peakRss": 141033472,
+      "retainedMarkets": 2049,
+      "retainedAssets": 4098,
+      "maxQuery": 250,
+      "counts": {
+        "market": 69,
+        "asset": 99,
+        "checkpoint": 2
+      }
+    }
+  ]
+}

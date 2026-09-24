@@ -1,3 +1,4 @@
+import { CacheCapacityError } from "./lru";
 import type { Log, PublicClient } from "viem";
 import { shouldSplitGetLogs, shrinkRange, withRpcRetry } from "./rpc";
 
@@ -108,6 +109,7 @@ export class AdaptiveRange {
 export async function getLogsSafe(
   client: PublicClient,
   params: {
+    maxLogs?: number;
     address?: `0x${string}` | `0x${string}`[];
     events: unknown[];
     args?: Record<string, unknown>;
@@ -116,7 +118,7 @@ export async function getLogsSafe(
   },
 ): Promise<Log[]> {
   try {
-    return (await withRpcRetry(
+    const logs = (await withRpcRetry(
       () =>
         client.getLogs({
           ...(params.address ? { address: params.address } : {}),
@@ -127,7 +129,10 @@ export async function getLogsSafe(
         }),
       { retries: 6, baseDelayMs: 500, maxDelayMs: 8_000 },
     )) as Log[];
+    if (params.maxLogs != null && logs.length > params.maxLogs) throw new CacheCapacityError();
+    return logs;
   } catch (err) {
+    if (err instanceof CacheCapacityError) throw err;
     const span = params.toBlock - params.fromBlock;
     const timeoutOrRange = shouldSplitGetLogs(err, span, 50n);
     if (!timeoutOrRange) throw err;
@@ -141,6 +146,7 @@ export async function getLogsSafe(
           toBlock: part.to,
         })),
       );
+      if (params.maxLogs != null && out.length > params.maxLogs) throw new CacheCapacityError();
     }
     return out;
   }

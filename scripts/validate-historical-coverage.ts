@@ -210,15 +210,16 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /stalled/);
   assert.match(live, /formatRpcError/);
   assert.match(live, /persistEngineThenCheckpoint/);
-  assert.match(live, /hydrateStore\([^,]+, chainId, \{ swaps: false \}\)/);
+  assert.match(live, /startLiveStores\(chainId, liveCatalogReader\(chainId\)\)/);
+  assert.doesNotMatch(live, /hydrateStore|cloneHydratedStore/);
   assert.match(live, /LiveAdaptiveRange/);
   assert.match(live, /splitStreak/);
   assert.match(live, /persistMs/);
   assert.match(live, /Promise\.all/);
-  assert.match(live, /cloneHydratedStore/);
+  assert.match(live, /input\.store\.prepare\(fetched\.logs, fetched\.pairLogs\)/);
   assert.match(live, /prefetch/);
   assert.match(live, /watchPrefetch/);
-  assert.match(live, /hydrate start/);
+  assert.match(live, /bounded live startup/);
   assert.match(live, /unhandledRejection/);
   assert.doesNotMatch(live, /uniswap-v4-history/);
   const fetchV2 = read("lib/discovery/live.ts");
@@ -385,11 +386,13 @@ async function testMetadataCacheAndPrefetch() {
 
 function testCheckpointOnlyAfterPersist() {
   const persist = read("lib/discovery/persist.ts");
-  const candle = persist.indexOf("await mapPool(candles");
+  const market = persist.indexOf("await mapPool(markets");
   const checkpoint = persist.indexOf("for (const cp of checkpoints) await persistCheckpointRow(cp)");
-  assert.ok(candle >= 0 && checkpoint > candle);
+  assert.ok(market >= 0 && checkpoint > market);
   assert.match(persist, /mapPool\(markets/);
-  assert.match(persist, /mapPool\(candles/);
+  // Live derived writes and the checkpoint now share commitLiveWindow's transaction.
+  const storage = read("lib/discovery/live-storage.ts");
+  assert.ok(storage.indexOf("await writeCandles") < storage.indexOf("await tx.discoveryIndexerState.upsert"));
   const live = read("indexer/discovery/index.ts");
   assert.match(live, /skipCandles: catchUp/);
   assert.match(live, /skipSwaps: catchUp/);
@@ -479,8 +482,9 @@ async function testDuplicatePrevention() {
 function testRpcRetryAndPairFiFirstStillPresent() {
   assert.equal(isRateLimited({ status: 429 }), true);
   assert.match(read("lib/discovery/rpc.ts"), /rate limit/);
-  assert.match(read("lib/home/markets.ts"), /board === \"all\" && venue === \"all\"/);
-  assert.match(read("lib/home/markets.ts"), /pairSlice/);
+  // The current ranking path selects native markets via wantPairFi, not pairSlice.
+  assert.match(read("lib/home/markets.ts"), /native = wantPairFi\(board, venue\)/);
+  assert.match(read("lib/home/markets.ts"), /source: "pairfi"/);
   assert.match(read("lib/discovery/adaptive-logs.ts"), /retries: 6/);
   assert.match(read("lib/discovery/adaptive-logs.ts"), /timeoutOrRange/);
 }

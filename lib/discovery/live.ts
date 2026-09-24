@@ -17,6 +17,8 @@ import {
   V4_MODIFY_LIQUIDITY_EVENT,
   V4_SWAP_EVENT,
 } from "./events";
+import { LiveCatalogStore, LIVE_CACHE_LIMITS } from "./live-catalog";
+import { BoundedLru } from "./lru";
 import { DiscoveryEngine, type DiscoveryStore } from "./engine";
 import { readErc20Metadata, getBlockTimestamp, getTxFrom } from "./erc20";
 import {
@@ -73,15 +75,9 @@ export function createCachedMetadataResolver(
   store: DiscoveryStore,
   fetchMeta: (address: `0x${string}`) => Promise<ResolvedTokenMetadata>,
 ): (address: string) => Promise<ResolvedTokenMetadata> {
-  const cache = new Map<string, ResolvedTokenMetadata>();
-  for (const asset of store.listAssets()) {
-    const meta = resolvedMetaFromAsset(asset);
-    if (meta) cache.set(asset.normalizedAddress, meta);
-  }
+  const cache = new BoundedLru<string, ResolvedTokenMetadata>(LIVE_CACHE_LIMITS.metadata);
   return async (address) => {
     const key = address.toLowerCase();
-    const hit = cache.get(key);
-    if (hit) return hit;
     const existing = store.getAsset(`${discoveryChainId()}:${key}`);
     if (existing) {
       const cached = resolvedMetaFromAsset(existing);
@@ -90,6 +86,8 @@ export function createCachedMetadataResolver(
         return cached;
       }
     }
+    const hit = cache.get(key);
+    if (hit) return hit;
     const meta = await fetchMeta(address as `0x${string}`);
     cache.set(key, meta);
     return meta;
@@ -158,6 +156,7 @@ export async function fetchV4RangeLogs(
 ): Promise<PrefetchedRange> {
   const tLogs = Date.now();
   const logs = await getLogsSafe(client, {
+    maxLogs: LIVE_CACHE_LIMITS.logs,
     address: ROBINHOOD_V4_VENUE.poolManager,
     events: catchUp
       ? [V4_INITIALIZE_EVENT, V4_SWAP_EVENT]
@@ -254,6 +253,7 @@ export async function fetchV2RangeLogs(
 ): Promise<PrefetchedRange> {
   const tLogs = Date.now();
   const created = await getLogsSafe(client, {
+    maxLogs: store instanceof LiveCatalogStore ? LIVE_CACHE_LIMITS.logs : undefined,
     address: ROBINHOOD_V2_VENUE.factory,
     events: [V2_PAIR_CREATED_EVENT],
     fromBlock,
@@ -262,7 +262,11 @@ export async function fetchV2RangeLogs(
   created.sort(compareLogs);
   // Catch-up only needs PairCreated. Fan-out getLogs across every known V2 pair starves both venues.
   let pairLogs: Log[] = [];
-  if (!catchUp) {
+  if (!catchUp && store instanceof LiveCatalogStore) {
+    const all = await getLogsSafe(client, { events: [V2_SWAP_EVENT, V2_SYNC_EVENT], fromBlock, toBlock, maxLogs: LIVE_CACHE_LIMITS.logs });
+    pairLogs = await store.filterV2Logs(created, all);
+    pairLogs.sort(compareLogs);
+  } else if (!catchUp) {
     const pairs = new Set<`0x${string}`>();
     for (const log of created) {
       const decoded = decodeV2PairCreated(log);
@@ -556,14 +560,10 @@ function timestampFromLog(log: Log): Date | null {
   return new Date(sec * 1000);
 }
 
-const BLOCK_TS_CACHE_MAX = 20_000;
-const blockTimestampCache = new Map<bigint, Date>();
+const blockTimestampCache = new BoundedLru<bigint, Date>(LIVE_CACHE_LIMITS.timestamps);
 
 function rememberBlockTimestamp(block: bigint, ts: Date) {
   blockTimestampCache.set(block, ts);
-  if (blockTimestampCache.size <= BLOCK_TS_CACHE_MAX) return;
-  const first = blockTimestampCache.keys().next().value;
-  if (first !== undefined) blockTimestampCache.delete(first);
 }
 
 export async function prefetchBlockTimestamps(

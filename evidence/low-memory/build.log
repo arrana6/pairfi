@@ -1,0 +1,167 @@
+▲ Next.js 16.3.4 (webpack)
+✓ Running next.config.ts took 119ms
+
+  Creating an optimized production build ...
+⚠ Compiled with warnings in 34.6s
+
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+Module not found: Can't resolve '@react-native-async-storage/async-storage' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/metaMask.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/exports/index.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/connectors.js
+./lib/wagmi.ts
+./components/providers.tsx
+
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/pino@7.11.0/node_modules/pino/lib/tools.js
+Module not found: Can't resolve 'pino-pretty' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/pino@7.11.0/node_modules/pino/lib'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/pino@7.11.0/node_modules/pino/lib/tools.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/pino@7.11.0/node_modules/pino/pino.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@walletconnect+logger@2.1.2/node_modules/@walletconnect/logger/dist/index.es.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@walletconnect+universal-provider@2.21.1_aws4fetch@1.0.20_bufferutil@4.1.0_ioredis@6.0._7fc4ce26a2d9e6ea03292f2699761997/node_modules/@walletconnect/universal-provider/dist/index.es.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@walletconnect+ethereum-provider@2.21.1_@types+react@19.2.18_aws4fetch@1.0.20_bufferuti_ee8367ec68667162a17180dd27cfc5a0/node_modules/@walletconnect/ethereum-provider/dist/index.es.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/walletConnect.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/exports/index.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/connectors.js
+./lib/wagmi.ts
+./components/providers.tsx
+
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@4.5.4/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+Critical dependency: the request of a dependency is an expression
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@4.5.4/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@4.5.4/node_modules/ox/_esm/tempo/VirtualMaster.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@4.5.4/node_modules/ox/_esm/tempo/index.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@4.5.4/node_modules/viem/_esm/tempo/chainConfig.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@4.5.4/node_modules/viem/_esm/chains/definitions/tempo.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@4.5.4/node_modules/viem/_esm/chains/index.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/chains.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@rainbow-me+rainbowkit@2.2.11_@tanstack+react-query@5.102.8_react@19.2.8__@types+react@_8cbd31f0bc39e8f5af3d4de7e3945e3b/node_modules/@rainbow-me/rainbowkit/dist/index.js
+./components/providers.tsx
+
+⚠ Compiled with warnings in 21.7s
+
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+Module not found: Can't resolve '@react-native-async-storage/async-storage' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/metaMask.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/exports/index.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/connectors.js
+../../Projects/pairfi-worktrees/robinhood-discovery-integration/node_modules/.pnpm/@rainbow-me+rainbowkit@2.2.11_@tanstack+react-query@5.102.8_react@19.2.8__@types+react@_8cbd31f0bc39e8f5af3d4de7e3945e3b/node_modules/@rainbow-me/rainbowkit/dist/index.js
+./components/providers.tsx
+
+✓ Compiled successfully in 57s
+  Running TypeScript ...
+  Finished TypeScript in 21.7s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/33) ...
+  Generating static pages using 7 workers (8/33) 
+  Generating static pages using 7 workers (16/33) 
+  Generating static pages using 7 workers (24/33) 
+✓ Generating static pages using 7 workers (33/33) in 1482ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/assets
+├ ○ /admin/audit
+├ ○ /admin/contracts
+├ ○ /admin/emergency
+├ ○ /admin/fees
+├ ○ /admin/governance
+├ ○ /admin/liquidity
+├ ○ /admin/markets
+├ ○ /admin/oracles
+├ ○ /admin/risk
+├ ○ /admin/roles
+├ ○ /admin/settings
+├ ○ /admin/treasury
+├ ○ /admin/users
+├ ○ /analytics
+├ ƒ /api/admin/assets
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/auth/me
+├ ƒ /api/admin/auth/nonce
+├ ƒ /api/admin/auth/verify
+├ ƒ /api/admin/dashboard
+├ ƒ /api/admin/fees
+├ ƒ /api/admin/markets
+├ ƒ /api/admin/markets/[pairId]
+├ ƒ /api/admin/oracles
+├ ƒ /api/admin/proposals
+├ ƒ /api/admin/risk
+├ ƒ /api/admin/treasury
+├ ƒ /api/admin/users
+├ ƒ /api/assets
+├ ƒ /api/assets/[address]
+├ ƒ /api/categories
+├ ƒ /api/compare
+├ ƒ /api/config
+├ ƒ /api/creator/[wallet]
+├ ƒ /api/data/status
+├ ƒ /api/discovery/assets/[address]
+├ ƒ /api/discovery/graph/[address]
+├ ƒ /api/discovery/markets
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/candles
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/passport
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps
+├ ƒ /api/discovery/passport/[address]
+├ ƒ /api/discovery/search
+├ ƒ /api/discovery/status
+├ ƒ /api/home/markets
+├ ƒ /api/internal/preview-cutover
+├ ƒ /api/launch/metadata
+├ ƒ /api/launch/token/[address]
+├ ƒ /api/leaderboard
+├ ƒ /api/markets
+├ ƒ /api/markets/[pairId]
+├ ƒ /api/narratives
+├ ƒ /api/pairs/[pairId]/chart
+├ ƒ /api/pairs/[pairId]/holders
+├ ƒ /api/pairs/[pairId]/position/[wallet]
+├ ƒ /api/pairs/[pairId]/relative-performance
+├ ƒ /api/pairs/[pairId]/trades
+├ ƒ /api/portfolio/[wallet]
+├ ƒ /api/search
+├ ƒ /api/stats
+├ ƒ /api/tokens
+├ ƒ /api/tokens/[address]
+├ ○ /apple-icon.png
+├ ƒ /assets/[address]
+├ ƒ /assets/[address]/graph
+├ ○ /categories
+├ ○ /compare
+├ ○ /creator
+├ ○ /discovery
+├ ƒ /discovery/assets/[address]
+├ ƒ /discovery/assets/[address]/graph
+├ ƒ /discovery/markets/[chainId]/[venueId]/[poolId]
+├ ƒ /discovery/markets/[chainId]/[venueId]/[poolId]/passport
+├ ○ /docs
+├ ○ /icon.png
+├ ○ /launch
+├ ○ /leaderboard
+├ ○ /markets
+├ ○ /narratives
+├ ƒ /narratives/[slug]
+├ ○ /pairs
+├ ƒ /pairs/[pairId]
+├ ○ /portfolio
+├ ○ /tokens
+└ ƒ /tokens/[address]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
