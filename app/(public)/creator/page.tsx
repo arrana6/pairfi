@@ -1,5 +1,7 @@
 "use client";
 
+import { activeChain } from "@/lib/chain/config";
+
 import Link from "next/link";
 import { useAccount, useReadContracts } from "wagmi";
 import type { Address } from "viem";
@@ -21,8 +23,8 @@ export default function CreatorPage() {
   const curves = data?.tokens.flatMap((t) => t.markets.map((m) => ({ ...m, token: t.symbol, tokenAddress: t.address }))) ?? [];
   const reads = useReadContracts({
     contracts: curves.flatMap((m) => [
-      { address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "creatorFeesAccrued" as const },
-      { address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "quoteAsset" as const },
+      { chainId: activeChain.id, address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "creatorFeesAccrued" as const },
+      { chainId: activeChain.id, address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "quoteAsset" as const },
     ]),
     query: { enabled: curves.length > 0 },
   });

@@ -501,12 +501,14 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
   const tx = useTransaction();
   const isCreator = address && address.toLowerCase() === m.creator.toLowerCase();
   const { data: accrued, refetch } = useReadContract({
+    chainId: activeChain.id,
     address: m.bondingCurve as Address,
     abi: BondingCurveAbi,
     functionName: "creatorFeesAccrued",
     query: { enabled: Boolean(isCreator), refetchInterval: 8_000 },
   });
   const { data: claimed } = useReadContract({
+    chainId: activeChain.id,
     address: m.bondingCurve as Address,
     abi: BondingCurveAbi,
     functionName: "totalCreatorFeesClaimed",
