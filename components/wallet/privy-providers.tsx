@@ -82,7 +82,7 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
 export default function SocialProviders(props: { children: ReactNode; onFallback: () => void }) {
   return (
     <PrivyProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID!} config={{
-      loginMethods: ["google", "apple", "email"],
+      loginMethods: ["google", "email"],
       appearance: { theme: "dark", accentColor: "#6ba3ba", walletChainType: "ethereum-only", walletList: ["metamask", "rabby_wallet", "detected_ethereum_wallets", "wallet_connect"] },
       embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: true },
       defaultChain: activeChain, supportedChains: walletChains,
