@@ -33,7 +33,7 @@ Only `codex/latest-hosted-preview` may receive these settings:
 
 Do not copy Oracle database credentials. Native Pair/Token/Asset reads, the current-factory guard, wallet configuration and Buy/Sell remain on the existing native path. If Oracle is unavailable, the homepage preserves native rows and shows an external-feed error. If native reads fail, the native-feed error is visible.
 
-`vercel.json` bypasses the hosted migration/seed script. Automatic Git deployment for this isolated branch is disabled until its native configuration is verified; an explicit Preview deployment can then be made. Never change Production or another branch's variables. Never accept an older Ready deployment as this result.
+`vercel.json` bypasses the hosted migration/seed script. Automatic Git deployment is enabled for the isolated `codex/latest-hosted-preview` branch to create Preview deployments. Never change Production or another branch's variables. Never accept an older Ready deployment as this result.
 
 Quick Tunnel hostnames change when the tunnel restarts. API restarts are deliberately not coupled to tunnel restarts. After an actual tunnel restart, update only this branch's URL and create a fresh Preview. No paid Cloudflare account or domain is required.
 
