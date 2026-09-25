@@ -1,3 +1,4 @@
+import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
 import { metricWindow } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -6,8 +7,8 @@ import { overviewLiquidityUsd } from "@/lib/markets/stats";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 import { discoveryChainId } from "@/lib/discovery/venues";
 import { asMarket, maps, volume24h } from "@/lib/discovery/queries";
-import { marketView, type DiscoveryMarketView } from "@/lib/discovery/view";
-import { venueChipLabel } from "@/lib/discovery/graph-model";
+import { marketView } from "@/lib/discovery/view";
+import { discoveryRow } from "./discovery-row";
 import { percentChange } from "@/lib/home/change";
 import { homeCatalogQuery, nextCatalogOffset, type CatalogPage } from "./catalog-query";
 import { readHomeSources } from "./feed-errors";
@@ -47,10 +48,10 @@ export type HomeMarketRow = {
 
 export type HomeMarketsResult = {
   markets: HomeMarketRow[];
-  count: number;
+  count: number | null;
   nextOffset: number | null;
   pairFiCount: number;
-  discoveryCount: number;
+  discoveryCount: number | null;
   discoveryError: string | null;
   nativeError: string | null;
   board: HomeBoard;
@@ -117,37 +118,6 @@ function pairFiRow(p: {
   };
 }
 
-function discoveryRow(
-  view: DiscoveryMarketView,
-  extras: { change24hPct?: string | null } = {},
-): HomeMarketRow {
-  return {
-    id: `discovery:${view.marketKey}`,
-    source: "discovery",
-    href: `/discovery/markets/${view.chainId}/${view.venueId}/${encodeURIComponent(view.poolId)}`,
-    pair: view.pair,
-    base: { address: view.base.address, symbol: view.base.symbol ?? "—", name: view.base.name },
-    quote: { address: view.quote.address, symbol: view.quote.symbol ?? "—", name: view.quote.name },
-    priceUsd: view.priceUsd,
-    priceQuote: view.priceQuote,
-    change24hPct: extras.change24hPct ?? null,
-    liquidityUsd: view.liquidityUsd,
-    volume24hUsd: view.volume24hUsd,
-    trades: view.tradeCount,
-    trades24h: view.trades24h,
-    metricsCoverage: view.metricsCoverage,
-    metricsAsOf: view.metricsAsOf,
-    createdAt: view.createdAt,
-    lastTradeAt: view.lastSwapAt,
-    venueId: view.venueId,
-    venueLabel: venueChipLabel({ classification: view.classification, venueName: view.venueName, venueId: view.venueId }),
-    classification: view.classification,
-    chainId: view.chainId,
-    chainLabel: "Robinhood Chain Mainnet · 4663",
-    native: false,
-    tradingEnabled: false,
-  };
-}
 
 async function loadCatalogPage(input: Parameters<typeof homeCatalogQuery>[0]): Promise<HomeMarketsResult> {
   if (!input.native && !input.discovery) {
@@ -243,6 +213,35 @@ export async function listHomeMarkets(params: {
       native = false;
       nativeError = "PairFi markets unavailable";
     }
+  }
+  if (oracleConfigured()) {
+    // Preserve the authoritative native database and factory guard. Only small
+    // ranking records cross HTTPS; native detail and trading keep their path.
+    let nativeRows: HomeMarketRow[] = [];
+    if(native) {
+      try {
+        const pairs=await prisma.pair.findMany({where:{hidden:false},include:{base:true,quote:true},take:201});
+        if(pairs.length>200)throw new Error("Native catalog exceeds Preview federation limit");
+        nativeRows=pairs.map(pairFiRow);
+      } catch { nativeError="PairFi markets unavailable"; }
+    }
+    if(!wantDiscovery(board,venue)) {
+      return {...(await loadCatalogPage({board,venue,offset,limit,now,native,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS})),nativeError};
+    }
+    const nativeById=new Map(nativeRows.map(row=>[row.id,row]));
+    let result:HomeMarketsResult;
+    try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRows.map(row=>({
+      id:row.id.slice("pairfi:".length),volume:row.volume24hUsd??"0",liquidity:row.liquidityUsd,created:row.createdAt,last:row.lastTradeAt,trades:row.trades??0,
+    }))}); } catch {
+      const fallback=await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS});
+      return {...fallback,nativeError,discoveryError:"External discovery temporarily unavailable"};
+    }
+    return {...result,nativeError,markets:result.markets.map(row=>{
+      if(row.source!=="pairfi")return row;
+      const nativeRow=nativeById.get(row.id);
+      if(!nativeRow)throw new Error("Native catalog row unavailable");
+      return nativeRow;
+    })};
   }
   const result = await readHomeSources(native, wantDiscovery(board, venue), (includeNative, includeDiscovery) =>
     loadCatalogPage({ board, venue, offset, limit, now, native: includeNative, discovery: includeDiscovery,

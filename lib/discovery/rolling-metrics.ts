@@ -24,9 +24,14 @@ export type RollingMetrics = {
 };
 export async function readRollingMetrics(db: Prisma.TransactionClient, ids: string[], now = new Date()) {
   if (!ids.length) return new Map<string, RollingMetrics>();
-  const complete = metricCoverageSql(now);
   const { end } = metricWindow(now);
-  const rows = await db.$queryRaw<Omit<RollingMetrics, "asOf">[]>(Prisma.sql`
+  const rows = await db.$queryRaw<Omit<RollingMetrics, "asOf">[]>(rollingMetricsQuery(ids, now));
+  return new Map(rows.map(r => [r.id, { ...r, asOf: end.toISOString() }]));
+}
+
+export function rollingMetricsQuery(ids: string[], now = new Date()) {
+  const complete = metricCoverageSql(now);
+  return Prisma.sql`
     WITH recent AS (${metricRecentSql(now, ids)})
     SELECT m.id, coalesce(${complete},false) AS complete,
       CASE WHEN ${complete} AND a.decimals BETWEEN 0 AND 36 THEN
@@ -39,6 +44,5 @@ export async function readRollingMetrics(db: Prisma.TransactionClient, ids: stri
     LEFT JOIN "DiscoveredAsset" a ON a.id=m."quoteAssetId"
     LEFT JOIN "DiscoveryMetricCursor" c ON c.id=(m."chainId"::text || ':' || m."venueId")
     LEFT JOIN recent r ON r."marketId"=m.id
-    WHERE m.id IN (${Prisma.join(ids)})`);
-  return new Map(rows.map(r => [r.id, { ...r, asOf: end.toISOString() }]));
+    WHERE m.id IN (${Prisma.join(ids)})`;
 }

@@ -2,6 +2,8 @@ import { metricCoverageSql, metricRecentSql } from "@/lib/discovery/rolling-metr
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { HomeBoard, HomeVenue } from "./ranking";
 
+export type NativeRankRow = { id: string; volume: string; liquidity: string | null; created: string; last: string | null; trades: number };
+
 export type CatalogEntry = {
   id: string;
   source: "pairfi" | "discovery";
@@ -23,7 +25,7 @@ export type CatalogPage = {
  */
 export function homeCatalogQuery(input: {
   board: HomeBoard; venue: HomeVenue; offset: number; limit: number;
-  native: boolean; discovery: boolean; chainId: number; usdQuote: string; now: Date;
+  native: boolean; nativeRows?: NativeRankRow[]; discoveryIds?: string[]; skipDiscoveryCount?: boolean; discovery: boolean; chainId: number; usdQuote: string; now: Date;
 }) {
   const { board, venue, now } = input;
   const since = new Date(now.getTime() - 86_400_000);
@@ -33,7 +35,15 @@ export function homeCatalogQuery(input: {
     NULL::numeric AS volume, NULL::numeric AS "quoteVolume", NULL::int AS "trades24h",
     NULL::numeric AS liquidity, NULL::timestamp AS created, NULL::timestamp AS last,
     NULL::int AS trades, false AS complete, NULL::int AS buys, NULL::int AS sells WHERE FALSE`;
-  const native = input.native ? Prisma.sql`
+  const native = input.nativeRows ? Prisma.sql`
+    SELECT n.id, 'pairfi'::text AS source, n.volume::numeric AS volume,
+      NULL::numeric AS "quoteVolume", NULL::int AS "trades24h", n.liquidity::numeric AS liquidity,
+      n.created::timestamp AS created, n.last::timestamp AS last, n.trades,
+      true AS complete, NULL::int AS buys, NULL::int AS sells
+    FROM jsonb_to_recordset(${JSON.stringify(input.nativeRows)}::jsonb)
+      AS n(id text, volume text, liquidity text, created text, last text, trades int)
+    ${board === "new" ? Prisma.sql`WHERE n.created::timestamp >= ${week}` : Prisma.empty}
+  ` : input.native ? Prisma.sql`
     SELECT p."pairId" AS id, 'pairfi'::text AS source, p."volume24hUsd" AS volume,
       NULL::numeric AS "quoteVolume", NULL::int AS "trades24h",
       CASE WHEN p.status::text IN ('ACTIVE_CURVE', 'GRADUATING') THEN
@@ -61,6 +71,7 @@ export function homeCatalogQuery(input: {
       LEFT JOIN recent s ON s."marketId" = m.id
       LEFT JOIN "DiscoveryMetricCursor" c ON c.id=(m."chainId"::text || ':' || m."venueId")` : Prisma.empty}
     WHERE m."chainId" = ${input.chainId}
+      ${input.discoveryIds ? Prisma.sql`AND m.id IN (${Prisma.join(input.discoveryIds.length ? input.discoveryIds : ["__empty__"])})` : Prisma.empty}
       ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId" = ${venue}` : Prisma.empty}
       ${board === "new" ? Prisma.sql`AND m."createdAt" >= ${week}` : Prisma.empty}
   ` : empty;
@@ -79,15 +90,18 @@ export function homeCatalogQuery(input: {
     ${input.discovery && metrics ? Prisma.sql`recent AS (
       ${metricRecentSql(now)}
     ),` : Prisma.empty}
-    native AS (${native}), discovery AS (${discovery}),
+    native AS NOT MATERIALIZED (${native}), discovery AS NOT MATERIALIZED (${discovery}),
     catalog AS (SELECT * FROM native UNION ALL SELECT * FROM discovery),
+    page_candidates AS (SELECT * FROM catalog ORDER BY ${order} LIMIT ${input.limit} OFFSET ${input.offset}),
     page AS (
       SELECT id, source, volume::text, "quoteVolume"::text, "trades24h", buys AS "buys24h", sells AS "sells24h", complete AS "metricsComplete",
         row_number() OVER (ORDER BY ${order}) AS ordinal
-      FROM catalog ORDER BY ordinal LIMIT ${input.limit} OFFSET ${input.offset}
+      FROM page_candidates
     )
     SELECT (SELECT count(*)::int FROM native) AS "pairFiCount",
-      (SELECT count(*)::int FROM discovery) AS "discoveryCount",
+      ${input.discovery && !input.skipDiscoveryCount ? Prisma.sql`(SELECT count(*)::int FROM "DiscoveredMarket" m WHERE m."chainId"=${input.chainId}
+      ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId"=${venue}` : Prisma.empty}
+      ${board === "new" ? Prisma.sql`AND m."createdAt">=${week}` : Prisma.empty})` : Prisma.sql`0`} AS "discoveryCount",
       coalesce((SELECT jsonb_agg(to_jsonb(page) - 'ordinal' ORDER BY ordinal) FROM page), '[]'::jsonb) AS entries`;
 }
 

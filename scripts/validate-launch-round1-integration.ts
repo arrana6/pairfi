@@ -70,7 +70,8 @@ async function main() {
       do {
         const page=await listHomeMarkets({venue,offset,limit:25});
         assert.equal(page.nativeError,null); assert.equal(page.discoveryError,null);
-        count=page.count;
+        assert.notEqual(page.count,null);
+        count=page.count!;
         for (const row of page.markets) { assert.ok(!seen.has(row.id)); seen.add(row.id); }
         if (offset===0 && venue==='all') assert.equal(page.markets[0].native,true);
         assert.ok(page.nextOffset===null || page.nextOffset>offset);

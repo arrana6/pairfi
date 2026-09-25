@@ -1,17 +1,1 @@
-import { error, isAddress, json } from "@/lib/api/serialize";
-import { getPairGraph } from "@/lib/discovery/queries";
-import { discoveryChainId } from "@/lib/discovery/venues";
-
-export const dynamic = "force-dynamic";
-
-export async function GET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
-  const { address } = await params;
-  if (!isAddress(address)) return error("Invalid address");
-  try {
-    const result = await getPairGraph(discoveryChainId(), address);
-    if (!result) return error("Asset not found", 404);
-    return json(result);
-  } catch (e) {
-    return error(e instanceof Error ? e.message : "Failed to load pair graph", 503);
-  }
-}
+export async function GET() { return Response.json({ error: "not_found" }, { status: 404 }); }

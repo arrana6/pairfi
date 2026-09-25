@@ -60,7 +60,7 @@ function DiscoveryInner() {
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
-          {counts ? `${counts.markets ?? 0} markets · ${counts.assets ?? 0} assets · ${counts.swaps ?? 0} swaps` : ""}
+          {counts ? `${counts.markets ?? "—"} markets · ${counts.assets ?? "—"} assets · ${counts.swaps ?? "—"} swaps` : ""}
         </p>
       </div>
 

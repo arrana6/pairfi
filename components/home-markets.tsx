@@ -125,7 +125,7 @@ export function HomeMarkets() {
           >
             Previous
           </button>
-          <p className="text-xs text-muted-foreground">{data.count} markets</p>
+          <p className="text-xs text-muted-foreground">{data.count == null ? "Live market catalog" : `${data.count} markets`}</p>
           <button
             type="button"
             disabled={data.nextOffset == null}
