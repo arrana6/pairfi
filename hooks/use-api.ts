@@ -429,16 +429,18 @@ export type DiscoverySwapRow = {
   trader: string | null;
 };
 
+export type Creator = {
+  wallet: string;
+  tokens: {
+    address: string;
+    name: string;
+    symbol: string;
+    createdAt: string;
+    logoUrl: string | null;
+    markets: { pairId: string; quote: string; quoteAddress: string; quoteDecimals: number; status: string; isPrimary: boolean; bondingCurve: string }[];
+  }[];
+  markets: Market[];
+};
+
 export const useCreator = (wallet: string | undefined) =>
-  useApi<{
-    wallet: string;
-    tokens: {
-      address: string;
-      name: string;
-      symbol: string;
-      createdAt: string;
-      logoUrl: string | null;
-      markets: { pairId: string; quote: string; quoteAddress: string; quoteDecimals: number; status: string; isPrimary: boolean; bondingCurve: string }[];
-    }[];
-    markets: Market[];
-  }>(["creator", wallet], wallet ? `/api/creator/${wallet}` : null, { refetchInterval: 15_000 });
+  useApi<Creator>(["creator", wallet?.toLowerCase()], wallet ? `/api/creator/${wallet}` : null, { refetchInterval: 15_000 });

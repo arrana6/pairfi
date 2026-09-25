@@ -33,7 +33,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
   }
 
   const t = data.token;
-  const isCreator = wallet && wallet.toLowerCase() === t.creator.toLowerCase();
+  const isCreator = isConnected && wallet && wallet.toLowerCase() === t.creator.toLowerCase();
 
   return (
     <div className="space-y-6">
@@ -57,7 +57,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
           <TokenSocialLinks fields={t} className="mt-2" />
         </div>
         <div className="flex flex-col gap-2">
-          {data.pairFiNative !== false && (
+          {data.pairFiNative !== false && isCreator && (
             <Button asChild variant="outline" size="sm">
               <Link href="/creator">Creator dashboard</Link>
             </Button>
@@ -102,14 +102,16 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
         )}
       </section>
 
-      {(isConnected || isCreator) && (
-        <AddPairPanel
-          tokenAddress={t.address}
-          tokenSymbol={t.symbol}
-          existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
-          primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
-          onDone={() => refetch()}
-        />
+      {data.pairFiNative !== false && isCreator && (
+        <div id="secondary-pairs" className="scroll-mt-28">
+          <AddPairPanel
+            tokenAddress={t.address}
+            tokenSymbol={t.symbol}
+            existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
+            primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
+            onDone={() => refetch()}
+          />
+        </div>
       )}
     </div>
   );

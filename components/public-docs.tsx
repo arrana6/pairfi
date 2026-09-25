@@ -79,6 +79,7 @@ export function PublicDocs() {
         </Section>
         <Section id="wallet" title="Wallet & account">
           <p>Current behavior: use Connect Wallet to connect an external wallet and select the network shown by PairFi. Keep some test ETH for gas. Portfolio shows holdings and PairFi activity for that wallet.</p>
+          <p>If this wallet has launched PairFi tokens, Portfolio shows My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google, Apple or email identity does not replace it.</p>
           <p>Google, Apple, email sign-in and embedded wallets are pending integration in this version. They are not available through this Preview’s current wallet flow.</p>
         </Section>
         <Section id="contracts" title="Contracts & explorer links">

@@ -50,3 +50,12 @@ Local browser checks are not a substitute for acceptance of the final hosted URL
 ## Isolation
 
 No wallet/provider/auth implementation, contract, worker, Neon data, Railway, Production or main-branch changes. No transactions submitted. No hosted migrations. Oracle profiling used temporary scripts, one read-only connection, a 3.5-second SQL timeout and a 64 MiB Node heap. Existing live worker remained PID 75057 with zero restarts during the read-only checks. Preview API update must respect the user's instruction not to disturb shared infrastructure.
+
+
+## Contextual creator tools — follow-up
+
+The public primary navigation remains Markets, Launch, Portfolio and Docs. Portfolio independently checks the connected on-chain wallet's existing creator endpoint and shows My Launches / Creator Dashboard only when that matching wallet has launched tokens. Creator access survives a separate positions/P&L request failure. No creator entries appear for disconnected, empty, unavailable or mismatched-wallet responses. Token pages restrict creator dashboard and secondary-pair controls to the token's connected creator wallet; external discovery tokens do not expose native secondary-pair controls.
+
+The existing dashboard, backend and `claimCreatorFees` contract call remain. The dashboard distinguishes loading, unavailable and empty states; shows wallet identity, token and pair-curve contract links, primary/secondary status, V2/V4 graduation and curve progress; and links to the existing secondary-pair panel after primary graduation. Fee balances stay separate by quote asset, read the configured native chain, disable claims while unavailable/zero/busy, and refresh after confirmation. Child transaction state remounts when the wallet changes. No Google/Apple/email identity is used as creator ownership. Auth/provider implementation and contracts are unchanged.
+
+`node scripts/validate-creator-ux.mjs` renders the actual pages with isolated wallet/API/RPC boundaries. It covers disconnected/loading/error/empty states, case-insensitive wallet matching, wallet changes, contextual access during portfolio failure, token-owner visibility, unsupported external tokens, quote decimals, zero/unavailable/busy claim controls, the unchanged claim method and post-confirmation refresh, secondary-pair eligibility, graduation and contract links. Test fixtures never connect to a wallet, RPC or database. Live populated-creator acceptance still depends on resolving the previously recorded native database/Preview configuration blockers. No real transaction was attempted.
