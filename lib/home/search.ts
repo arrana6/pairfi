@@ -38,11 +38,12 @@ function uniqMarkets(markets: MarketHit[]): MarketHit[] {
   return out;
 }
 
-export async function mergeDiscoverySearch(base: SearchPayload, q: string): Promise<SearchPayload> {
+export async function mergeDiscoverySearch(base: SearchPayload, q: string, options: { requireDiscovery?: boolean } = {}): Promise<SearchPayload> {
   let discovered: Awaited<ReturnType<typeof searchDiscoveryApi>>;
   try {
     discovered = await searchDiscoveryApi(q);
-  } catch {
+  } catch (error) {
+    if (options.requireDiscovery) throw error;
     return base;
   }
 

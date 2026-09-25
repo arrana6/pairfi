@@ -134,6 +134,7 @@ export type Leaderboard = {
 export const useLeaderboard = () => useApi<Leaderboard>(["leaderboard"], "/api/leaderboard", { refetchInterval: 30_000 });
 
 export type SearchResult = {
+  warning?: string;
   markets: {
     pairId: string;
     symbol: string;

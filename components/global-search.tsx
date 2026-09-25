@@ -102,6 +102,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
       )}
       {open && debounced && (
         <div className="absolute left-0 right-0 top-9 z-50 max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl">
+          {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
           {!hasResults && !isFetching && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
               No results for “{debounced}”.

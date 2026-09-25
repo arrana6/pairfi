@@ -35,7 +35,7 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
       AND c."openTime" >= $2::timestamp - make_interval(mins=>w.minutes) - CASE WHEN w.minutes<=60 THEN interval '5 minutes' ELSE interval '1 hour' END
       ORDER BY c."openTime" DESC LIMIT 1) a ON true WHERE m.id=ANY($1::text[])`,[ids,now]);
   const anchorMap = new Map(anchors.map(a=>[`${a.id}:${a.minutes}`,a.priceQuote]));
-  const reserves=await rows<{id:string;reserveBase:string|null;reserveQuote:string|null}>(db,`SELECT m.id,s."reserveBase"::text,s."reserveQuote"::text FROM "DiscoveredMarket" m LEFT JOIN LATERAL (SELECT "reserveBase","reserveQuote" FROM "LiquiditySnapshot" WHERE "marketId"=m.id ORDER BY "blockNumber" DESC LIMIT 1) s ON true WHERE m.id=ANY($1::text[])`,[ids]);
+  const reserves=await rows<{id:string;reserveBase:string|null;reserveQuote:string|null}>(db,`SELECT m.id,s."reserveBase"::text,s."reserveQuote"::text FROM "DiscoveredMarket" m LEFT JOIN LATERAL (SELECT "reserveBase","reserveQuote" FROM "LiquiditySnapshot" WHERE "marketId"=m.id AND timestamp>=now()-interval '5 minutes' AND (m."lastSwapAt" IS NULL OR timestamp>=m."lastSwapAt") ORDER BY "blockNumber" DESC LIMIT 1) s ON true WHERE m.id=ANY($1::text[])`,[ids]);
   const reserveMap=new Map(reserves.map(r=>[r.id,r]));
   return markets.map(m => {
     const metric = metricMap.get(m.id);
@@ -156,7 +156,9 @@ export async function candles(db:PoolClient,id:string,interval:string,limit:numb
   const items=await rows<DiscoveryCandleRecord>(db,'SELECT * FROM "DiscoveredCandle" WHERE "marketId"=$1 AND interval=$2 ORDER BY "openTime" DESC LIMIT $3',[id,interval,take]);
   // Unknown pools can invalidate the venue coverage watermark while known swaps
   // are retained. Recover only a bounded recent tail; never backfill or write DB.
-  const recent=await rows<DiscoverySwapRecord>(db,`SELECT * FROM "DiscoveredSwap" WHERE "marketId"=$1 AND timestamp>=now()-interval '2 hours' ORDER BY timestamp DESC,"blockNumber" DESC,"logIndex" DESC LIMIT 2000`,[id]);
+  const seconds=interval==='1d'?86400:interval==='1h'?3600:300;
+  const rawSince=new Date(Date.now()-Math.min(7200,(take+1)*seconds)*1000);
+  const recent=await rows<DiscoverySwapRecord>(db,`SELECT * FROM "DiscoveredSwap" WHERE "marketId"=$1 AND timestamp>=$2 ORDER BY timestamp DESC,"blockNumber" DESC,"logIndex" DESC LIMIT 2000`,[id,rawSince]);
   const [decimals]=recent.length?await rows<{base:number|null;quote:number|null}>(db,`SELECT a.decimals base,b.decimals quote FROM "DiscoveredMarket" m JOIN "DiscoveredAsset" a ON a.id=m."baseAssetId" JOIN "DiscoveredAsset" b ON b.id=m."quoteAssetId" WHERE m.id=$1`,[id]):[];
   const derived=decimals?.base!=null&&decimals?.quote!=null?aggregateDiscoveryCandles(recent.reverse(),interval,s=>{
     const base=humanAmount(BigInt(s.baseAmount),decimals.base)!;
@@ -167,7 +169,7 @@ export async function candles(db:PoolClient,id:string,interval:string,limit:numb
     const previous=merged.get(candle.openTime.getTime());
     // Replace only buckets fully inside the retained, untruncated raw time range.
     // Never add volumes: stored and raw data may overlap.
-    if(!previous||(recent.length<2000 && candle.openTime.getTime()>=Date.now()-2*3600000))merged.set(candle.openTime.getTime(),candle);
+    if(!previous||(recent.length<2000 && candle.openTime.getTime()>=rawSince.getTime()))merged.set(candle.openTime.getTime(),candle);
   }
   return {interval,history:'partial-indexed',candles:[...merged.values()].sort((a,b)=>a.openTime.getTime()-b.openTime.getTime()).slice(-take).map(serializeCandle)};
 }
