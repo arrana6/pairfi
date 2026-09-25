@@ -79,6 +79,7 @@ export function CandleChart({
   candles,
   unit,
   quoteSymbol,
+  volumeSymbol,
   currentPrice,
   onHoverOhlc,
   className,
@@ -86,6 +87,7 @@ export function CandleChart({
   candles: Candle[];
   unit: Unit;
   quoteSymbol: string;
+  volumeSymbol?: string;
   currentPrice?: string | null;
   onHoverOhlc?: (ohlc: OhlcValues | null) => void;
   className?: string;
@@ -138,7 +140,7 @@ export function CandleChart({
 
   const last = rows.at(-1);
   const summary = last
-    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}, volume ${formatOhlcvVolume(last.volume)}, ${last.trades} trades.`
+    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}, volume ${volumeSymbol ? formatOhlcvPrice(last.volume, 'quote', volumeSymbol) : formatOhlcvVolume(last.volume)}, ${last.trades} trades.`
     : "Candlestick chart. No trades in this interval.";
 
   useEffect(() => {
@@ -342,7 +344,7 @@ export function CandleChart({
             <dt className="text-muted-foreground">Close</dt>
             <dd className="text-right font-medium">{formatOhlcvPrice(hover.close, unit, quoteSymbol)}</dd>
             <dt className="text-muted-foreground">Volume</dt>
-            <dd className="text-right font-medium">{formatOhlcvVolume(hover.volume)}</dd>
+            <dd className="text-right font-medium">{volumeSymbol ? formatOhlcvPrice(hover.volume, 'quote', volumeSymbol) : formatOhlcvVolume(hover.volume)}</dd>
             <dt className="text-muted-foreground">Trades</dt>
             <dd className="text-right font-medium">{hover.trades}</dd>
           </dl>
