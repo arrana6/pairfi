@@ -24,7 +24,7 @@ const CATEGORIES: { key: "all" | AssetType; label: string }[] = [
 ];
 
 export function AssetSelector({ value, onChange }: { value: Asset | null; onChange: (a: Asset) => void }) {
-  const { data, isLoading } = useAssets("ACTIVE", { source: "registry" });
+  const { data, isLoading, isError, refetch } = useAssets("ACTIVE", { source: "registry" });
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("all");
 
@@ -48,7 +48,7 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
         <Search className="size-4 text-muted-foreground" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search assets…" className="w-full bg-transparent outline-none" />
       </div>
-      {categories.length > 1 && (
+      {categories.length > 3 && (
         <div className="flex gap-1 overflow-x-auto pb-1 text-xs">
           {categories.map((c) => (
             <button key={c.key} type="button" onClick={() => setCat(c.key)} className={cn("shrink-0 rounded-md border px-2.5 py-1", activeCat === c.key ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
@@ -58,7 +58,7 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
         </div>
       )}
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <ShieldCheck className="size-3.5 text-emerald-400" /> Only ACTIVE Asset Registry contracts are listed. Approved quotes persist across launches and are identified by chain id and contract address — never by ticker or logo.
+        <ShieldCheck className="size-3.5 text-emerald-400" /> Choose an approved quote asset. Check its contract address before launching.
       </p>
       {isLoading ? (
         <div className="grid gap-2 md:grid-cols-2">
@@ -66,8 +66,10 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
             <Skeleton key={i} className="h-28" />
           ))}
         </div>
+      ) : isError ? (
+        <p role="alert" className="rounded-md border p-4 text-sm">Quote assets are temporarily unavailable. <button className="text-primary" onClick={() => void refetch()}>Retry</button></p>
       ) : list.length === 0 ? (
-        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">No approved quote assets match. Ask the protocol team to register one.</div>
+        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">No approved quote assets match. Try another search.</div>
       ) : (
         <div className="grid gap-2 md:grid-cols-2">
           {list.map((a) => {

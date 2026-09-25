@@ -15,7 +15,7 @@ export function metricRecentSql(now = new Date(), ids?: string[]) {
   return Prisma.sql`SELECT "marketId", sum("quoteAmount") AS quote,
     sum(trades)::int AS trades, sum(buys)::int AS buys, sum(sells)::int AS sells
     FROM "DiscoveryMetricBucket" WHERE "openTime" >= ${start} AND "openTime" < ${end}
-    ${ids ? Prisma.sql`AND "marketId" IN (${Prisma.join(ids)})` : Prisma.empty}
+    ${ids ? Prisma.sql`AND "marketId" IN (${Prisma.join(ids.length ? ids : ["__empty__"])})` : Prisma.empty}
     GROUP BY "marketId"`;
 }
 export type RollingMetrics = {
@@ -44,5 +44,5 @@ export function rollingMetricsQuery(ids: string[], now = new Date()) {
     LEFT JOIN "DiscoveredAsset" a ON a.id=m."quoteAssetId"
     LEFT JOIN "DiscoveryMetricCursor" c ON c.id=(m."chainId"::text || ':' || m."venueId")
     LEFT JOIN recent r ON r."marketId"=m.id
-    WHERE m.id IN (${Prisma.join(ids)})`;
+    WHERE m.id IN (${Prisma.join(ids.length ? ids : ["__empty__"])})`;
 }

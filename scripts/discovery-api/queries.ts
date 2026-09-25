@@ -1,7 +1,7 @@
 import { tokenAmount } from "@/lib/discovery/terminal";
 import { aggregateDiscoveryCandles } from "@/lib/discovery/candles";
 import { humanAmount, mulPrice } from "@/lib/discovery/pricing";
-import { canonicalPoolSql } from "@/lib/discovery/pair-sql";
+import { pairRankRepresentativeSql, canonicalPoolOrderSql } from "@/lib/discovery/pair-sql";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { PoolClient } from "pg";
 import { rows, sqlRows } from "./db";
@@ -56,7 +56,7 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
 // Select IDs using existing indexes BEFORE shared ranking SQL; never hydrate K rows.
 async function candidates(db:PoolClient, board:string, venue:string, k:number, now:Date):Promise<string[]|undefined> {
   const venueSql=venue==='uniswap-v4'||venue==='uniswap-v2'?Prisma.sql`AND m."venueId"=${venue}`:Prisma.empty;
-  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:canonicalPoolSql(venue)} ORDER BY ${order} LIMIT ${k}`);
+  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:pairRankRepresentativeSql(venue)} ORDER BY ${order} LIMIT ${k}`);
   if(board==='new')return (await select(Prisma.sql`AND m."createdAt">=${new Date(now.getTime()-7*86400000)}`,Prisma.sql`m."createdAt" DESC,m.id`)).map(r=>r.id);
   if(board==='liquidity') {
     const high=await select(Prisma.sql`AND m."liquidityUsd" IS NOT NULL`,Prisma.sql`m."liquidityUsd" DESC,m.id`);
@@ -91,9 +91,14 @@ export async function home(db: PoolClient, input: HomeInput) {
   const hasMore=page.entries.length>limit;
   page.entries=page.entries.slice(0,limit);
   const ids=page.entries.filter(e=>e.source==='discovery').map(e=>e.id);
-  const markets=ids.length?await rows<DiscoveryMarketRecord & {representativeId?:string}>(db,board==='new'?`SELECT p.*,m.id AS "representativeId" FROM "DiscoveredMarket" m CROSS JOIN LATERAL (SELECT * FROM "DiscoveredMarket" p WHERE p."chainId"=m."chainId" AND p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" AND ($2::text='all' OR p."venueId"=$2) ORDER BY p."liquidityUsd" DESC NULLS LAST,p."lastSwapAt" DESC NULLS LAST,p."tradeCount" DESC,p.id DESC LIMIT 1) p WHERE m.id=ANY($1::text[])`:'SELECT * FROM "DiscoveredMarket" WHERE id=ANY($1::text[])',board==='new'?[ids,venue]:[ids]):[];
+  const markets=ids.length ? await sqlRows<DiscoveryMarketRecord & {representativeId?:string}>(db,
+    Prisma.sql`SELECT p.*,m.id AS "representativeId" FROM "DiscoveredMarket" m CROSS JOIN LATERAL (
+      SELECT p.* FROM (SELECT * FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p
+      WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND (${venue}::text='all' OR p."venueId"=${venue})
+      ORDER BY ${canonicalPoolOrderSql(now)} LIMIT 1
+    ) p WHERE m.id=ANY(${ids}::text[])`) : [];
   const views=await hydrate(db,markets,now);
-  const counts=ids.length?await rows<{id:string;count:number}>(db,`SELECT m.id,(SELECT count(*)::int FROM "DiscoveredMarket" p WHERE p."chainId"=m."chainId" AND p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" AND ($2::text='all' OR p."venueId"=$2)) count FROM "DiscoveredMarket" m WHERE m.id=ANY($1::text[])`,[ids,venue]):[];
+  const counts=ids.length?await rows<{id:string;count:number}>(db,`SELECT m.id,(SELECT count(*)::int FROM (SELECT "chainId","quoteAssetId","venueId" FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND ($2::text='all' OR p."venueId"=$2)) count FROM "DiscoveredMarket" m WHERE m.id=ANY($1::text[])`,[ids,venue]):[];
   const countMap=new Map(counts.map(c=>[c.id,c.count]));
   const byId=new Map(views.map((v,i)=>[markets[i].representativeId??v.marketKey,{...discoveryRow(v,{change24hPct:v.change24hPct}),poolCount:countMap.get(markets[i].representativeId??v.marketKey)??1}]));
   const count=null;

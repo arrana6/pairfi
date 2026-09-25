@@ -1,14 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import type { Market } from "@/lib/api/types";
 import { PairAvatar } from "@/components/token-avatar";
 import { MarketStatusBadge, Pill } from "@/components/status-badge";
-import { ExplorerLink } from "@/components/explorer-link";
-import { isV2Graduated, isV4Graduated } from "@/lib/product/graduation";
 import { PairIdentity } from "@/components/pair-identity";
 import { TokenSocialLinks } from "@/components/token-socials";
-import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { activeChain, isTestnet } from "@/lib/chain/config";
 
@@ -23,7 +19,6 @@ export function PairHero({ market: m }: { market: Market }) {
           </h1>
           <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="md" showKicker={false} />
           <Pill tone="green">PairFi Native</Pill>
-          {m.isPrimary ? <Pill tone="blue">Primary</Pill> : <Pill tone="neutral">Secondary</Pill>}
           <MarketStatusBadge market={m} />
           {isTestnet && <TestOracleBadge status={m.quote.oracleStatus} />}
           {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}
@@ -33,37 +28,9 @@ export function PairHero({ market: m }: { market: Market }) {
           {m.base.symbol} quoted in {m.quote.symbol} · {activeChain.name}
           {isTestnet ? ` · ${activeChain.id}` : ""}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            Token CA <ExplorerLink value={m.base.address} kind="token" />
-          </span>
-          {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && (
-            <span>
-              Bonding Curve CA <ExplorerLink value={m.bondingCurve} />
-            </span>
-          )}
-          {isV2Graduated(m) && m.ammPool && (
-            <span>
-              V2 Pool <ExplorerLink value={m.ammPool} />
-            </span>
-          )}
-          {isV4Graduated(m) && m.v4?.poolId && (
-            <span>
-              V4 Pool ID <ExplorerLink value={m.v4.poolId} kind="bytes32" />
-            </span>
-          )}
-          <span>
-            Creator <ExplorerLink value={m.creator} />
-          </span>
-          <Link href={`/tokens/${m.base.address}`} className="text-foreground hover:underline">
-            All {m.base.symbol} markets
-          </Link>
-        </div>
         <TokenSocialLinks fields={m.base} className="mt-2" />
       </div>
-      <Button asChild variant="outline" size="sm" className="shrink-0">
-        <Link href={`/compare?a=${m.pairId}`}>Compare</Link>
-      </Button>
+
     </div>
   );
 }

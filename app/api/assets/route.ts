@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { serviceAssets } from "@/lib/data/service";
-import { json } from "@/lib/api/serialize";
+import { error, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +10,6 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  return json(await serviceAssets(sp.get("status"), sp.get("type"), sp.get("source")));
+  try { return json(await serviceAssets(sp.get("status"), sp.get("type"), sp.get("source"))); }
+  catch { return error("Quote assets are temporarily unavailable. Please try again.", 503); }
 }

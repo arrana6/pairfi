@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 /** Shows only ACTIVE registry quotes. Grows automatically when new assets are approved. */
 export function LaunchApprovedQuotes({ className }: { className?: string }) {
-  const { data, isLoading } = useAssets("ACTIVE", { source: "registry" });
+  const { data, isLoading, isError } = useAssets("ACTIVE", { source: "registry" });
   const quotes = (data?.assets ?? []).filter((a) => a.status === "ACTIVE");
 
   return (
@@ -30,7 +30,7 @@ export function LaunchApprovedQuotes({ className }: { className?: string }) {
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
         </div>
-      ) : quotes.length === 0 ? (
+      ) : isError ? <p role="status" className="mt-4 text-sm text-muted-foreground">Quote assets are temporarily unavailable. Please try again.</p> : quotes.length === 0 ? (
         <p className="mt-4 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
           No ACTIVE quote assets are registered yet. The protocol team must add and approve a real contract in the Asset
           Registry before a launch can choose a quote.

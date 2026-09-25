@@ -10,7 +10,7 @@ import { asMarket, maps, volume24h } from "@/lib/discovery/queries";
 import { marketView } from "@/lib/discovery/view";
 import { discoveryRow } from "./discovery-row";
 import { percentChange } from "@/lib/home/change";
-import { homeCatalogQuery, nextCatalogOffset, type CatalogPage } from "./catalog-query";
+import { homeCatalogQuery, nextCatalogOffset, type CatalogPage, type NativeRankRow } from "./catalog-query";
 import { readHomeSources } from "./feed-errors";
 import { CLASSIFICATION, USDG_ADDRESS } from "@/lib/discovery/constants";
 import { clampHomeLimit, parseHomeBoard, parseHomeVenue, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
@@ -218,31 +218,43 @@ export async function listHomeMarkets(params: {
   if (oracleConfigured()) {
     // Preserve the authoritative native database and factory guard. Only small
     // ranking records cross HTTPS; native detail and trading keep their path.
-    let nativeRows: HomeMarketRow[] = [];
-    if(native) {
+    // Federation sends only bounded ranking fields. Full native records are
+    // hydrated for the returned page, never for the whole native catalog.
+    let nativeRanks: NativeRankRow[] = [];
+    if (native) {
       try {
-        const pairs=await prisma.pair.findMany({where:{hidden:false},include:{base:true,quote:true},take:201});
-        if(pairs.length>200)throw new Error("Native catalog exceeds Preview federation limit");
-        nativeRows=pairs.map(pairFiRow);
-      } catch { nativeError="PairFi markets unavailable"; }
+        const ranks = await prisma.$queryRaw<(Omit<NativeRankRow,"created"|"last"> & {created:Date;last:Date|null})[]>`SELECT p."pairId" AS id, p."volume24hUsd"::text AS volume,
+          CASE WHEN p.status::text IN ('ACTIVE_CURVE','GRADUATING') THEN
+            (greatest(p."realQuoteReserve",0)/power(10::numeric,a.decimals)*a."priceUsd")::text
+            ELSE p."liquidityUsd"::text END AS liquidity,
+          p."createdAt" AS created,p."lastTradeAt" AS last,p."tradeCount" AS trades
+          FROM "Pair" p JOIN "Asset" a ON a.address=p."quoteAsset" WHERE NOT p.hidden ORDER BY p."pairId" LIMIT 201`;
+        nativeRanks=ranks.map(row=>({...row,created:row.created.toISOString(),last:row.last?.toISOString()??null}));
+        if (nativeRanks.length > 200) throw new Error("Native federation limit exceeded");
+      } catch { nativeError="PairFi markets unavailable"; nativeRanks=[]; }
     }
-    if(!wantDiscovery(board,venue)) {
-      return {...(await loadCatalogPage({board,venue,offset,limit,now,native,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS})),nativeError};
+    if (!wantDiscovery(board,venue)) {
+      try { return {...(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS})),nativeError}; }
+      catch { return {markets:[],count:null,nextOffset:null,pairFiCount:0,discoveryCount:0,nativeError:"PairFi markets unavailable",discoveryError:null,board,venue}; }
     }
-    const nativeById=new Map(nativeRows.map(row=>[row.id,row]));
     let result:HomeMarketsResult;
-    try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRows.map(row=>({
-      id:row.id.slice("pairfi:".length),volume:row.volume24hUsd??"0",liquidity:row.liquidityUsd,created:row.createdAt,last:row.lastTradeAt,trades:row.trades??0,
-    }))}); } catch {
+    try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRanks}); } catch {
       const fallback=await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS});
       return {...fallback,nativeError,discoveryError:"External discovery temporarily unavailable"};
     }
-    return {...result,nativeError,markets:result.markets.map(row=>{
+    const nativeIds=result.markets.filter(row=>row.source==='pairfi').map(row=>row.id.slice('pairfi:'.length));
+    const nativePage=nativeIds.length ? await prisma.pair.findMany({where:{pairId:{in:nativeIds}},include:{base:true,quote:true}}).catch(()=>{
+      nativeError="PairFi markets unavailable";
+      return [];
+    }) : [];
+    const nativeById=new Map(nativePage.map(pair=>{const row=pairFiRow(pair);return [row.id,row] as const;}));
+    const markets=result.markets.flatMap(row=>{
       if(row.source!=="pairfi")return row;
       const nativeRow=nativeById.get(row.id);
-      if(!nativeRow)throw new Error("Native catalog row unavailable");
+      if(!nativeRow){nativeError="PairFi markets unavailable";return [];}
       return nativeRow;
-    })};
+    });
+    return {...result,nativeError,markets};
   }
   const result = await readHomeSources(native, wantDiscovery(board, venue), (includeNative, includeDiscovery) =>
     loadCatalogPage({ board, venue, offset, limit, now, native: includeNative, discovery: includeDiscovery,

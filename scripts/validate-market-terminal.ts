@@ -25,5 +25,5 @@ const candle={t:'2026-09-25T00:00:00Z',o:'1',h:'1',l:'1',c:'1',oUsd:'1',hUsd:'1'
 assert.equal(chartCandles([candle]).hasUsd,true);assert.equal(chartCandles([candle,candle]).candles.length,1);
 assert.equal(chartCandles([{...candle,oUsd:null}]).hasUsd,false);assert.equal(chartCandles([{...candle,t:'invalid'}]).candles.length,0);
 const view=readFileSync('lib/discovery/view.ts','utf8');assert.match(view,/liquidity: null/);
-const query=readFileSync('scripts/discovery-api/queries.ts','utf8');assert.match(query,/canonicalPoolSql\(venue\)/);assert.match(query,/slice\(0,limit\)/);
+const query=readFileSync('scripts/discovery-api/queries.ts','utf8');assert.match(query,/pairRankRepresentativeSql\(venue\)/);assert.match(query,/slice\(0,limit\)/);
 console.log('Market terminal identity, grouping, selection, metadata, orientation, V4, decimals, zero, candle and bounded-query checks: PASS');

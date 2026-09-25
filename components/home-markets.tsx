@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useHomeMarkets, type HomeMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPercent, formatQuotePrice, formatUsd, timeAgo, shortAddress } from "@/lib/format";
+import { formatPercent, formatQuotePrice, formatUsd, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const BOARDS = [
@@ -14,7 +14,6 @@ const BOARDS = [
   { id: "trending", label: "Trending" },
   { id: "new", label: "New" },
   { id: "volume", label: "Top Volume" },
-  { id: "liquidity", label: "Liquidity" },
 ] as const;
 
 const VENUES = [
@@ -43,7 +42,7 @@ export function HomeMarkets() {
     if (rows.length) return null;
     if (data?.nativeError) return "PairFi-native markets are temporarily unavailable.";
     if (data?.discoveryError && (data.pairFiCount ?? 0) === 0) {
-      return "Robinhood market index is still catching up. PairFi markets will appear here when indexed.";
+      return "External markets are temporarily unavailable. Please try again shortly.";
     }
     return "No markets match these filters yet.";
   }, [isLoading, rows.length, data]);
@@ -54,7 +53,7 @@ export function HomeMarkets() {
         <p className="kicker text-primary">Markets</p>
         <h2 className="mt-1 text-xl font-semibold tracking-tight">Live Robinhood Markets</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          PairFi-native markets first, then other Robinhood Chain venues. Missing values stay unavailable — they are never invented.
+          Trade PairFi tokens or explore markets on Uniswap V4 and V2.
         </p>
       </div>
 
@@ -64,6 +63,8 @@ export function HomeMarkets() {
             <button
               key={b.id}
               type="button"
+              role="tab"
+              aria-selected={board === b.id}
               onClick={() => {
                 setBoard(b.id);
                 setOffset(0);
@@ -74,27 +75,16 @@ export function HomeMarkets() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1.5 sm:ml-auto" aria-label="Venue filter">
-          {VENUES.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => {
-                setVenue(v.id);
-                setOffset(0);
-              }}
-              className={chip(venue === v.id)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground sm:ml-auto">Venue
+          <select aria-label="Venue" value={venue} onChange={e => { setVenue(e.target.value as typeof venue); setOffset(0); }} className="rounded-md border bg-background px-2 py-2 text-foreground">
+            {VENUES.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </label>
       </div>
 
       {rows.some(m => !m.native && m.metricsCoverage === "incomplete") && (
-        <p role="status" className="text-xs text-muted-foreground">Some markets do not yet have complete 24h coverage. Unavailable metrics are shown as —.</p>
+        <p role="status" className="text-xs text-muted-foreground">Partial history · Some 24h metrics are unavailable.</p>
       )}
-      <p className="text-xs text-muted-foreground">External 24h metrics use completed five-minute windows.</p>
       {data?.nativeError && (
         <p role="status" className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
           PairFi-native markets are temporarily unavailable. Please try again shortly.
@@ -167,8 +157,6 @@ function HomeMarketList({
               <th className="text-right">24h</th>
               <th className="text-right">Liquidity</th>
               <th className="text-right">Vol 24h</th>
-              <th className="text-right">Trades</th>
-              <th className="text-right">Age</th>
               <th className="text-left">Venue</th>
             </tr>
           </thead>
@@ -176,14 +164,14 @@ function HomeMarketList({
             {loading &&
               Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i} className="border-t">
-                  <td colSpan={8} className="px-3 py-2.5">
+                  <td colSpan={6} className="px-3 py-2.5">
                     <Skeleton className="h-6 w-full" />
                   </td>
                 </tr>
               ))}
             {!loading && rows?.length === 0 && (
               <tr className="border-t">
-                <td colSpan={8} className="px-3 py-10 text-center text-muted-foreground">
+                <td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">
                   {empty}
                 </td>
               </tr>
@@ -200,8 +188,6 @@ function HomeMarketList({
                 <td className={cn("tabular px-3 text-right", changeClass(m.change24hPct))}>{dash(m.change24hPct, (v) => formatPercent(v))}</td>
                 <td className="tabular px-3 text-right">{dash(m.liquidityUsd, (v) => formatUsd(v))}</td>
                 <td className="tabular px-3 text-right">{dash(m.volume24hUsd, (v) => formatUsd(v))}</td>
-                <td className="tabular px-3 text-right">{dash(m.native ? m.trades24h ?? m.trades : m.trades24h)}</td>
-                <td className="px-3 text-right text-muted-foreground">{timeAgo(m.createdAt)}</td>
                 <td className="px-3">
                   <span className="inline-flex flex-wrap items-center gap-1"><VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />{(m.poolCount??1)>1&&<span className="text-[10px] text-muted-foreground">· {m.poolCount} pools</span>}</span>
                 </td>

@@ -525,8 +525,9 @@ async function serviceRegistryAssets(status?: string | null, type?: string | nul
   try {
     onchain = await readOnchainRegistryAssets();
     sources.push("asset-registry");
-  } catch (err) {
-    warnings.push(`AssetRegistry: ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    console.error("quote_registry_unavailable");
+    warnings.push("Quote registry temporarily unavailable.");
   }
 
   let indexed: Asset[] = [];
@@ -534,8 +535,9 @@ async function serviceRegistryAssets(status?: string | null, type?: string | nul
     const rows = await prisma.asset.findMany();
     indexed = rows.map(fromIndexedAsset);
     sources.push("indexer");
-  } catch (err) {
-    warnings.push(`Indexer: ${err instanceof Error ? err.message : String(err)}`);
+  } catch {
+    console.error("native_quote_enrichment_unavailable");
+    warnings.push("Market totals temporarily unavailable.");
   }
 
   const byAddress = new Map<string, Asset>();

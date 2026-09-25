@@ -2,37 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Home, LineChart, ArrowLeftRight, Briefcase, Layers, ChevronDown } from "lucide-react";
+import { Menu, LineChart, ArrowLeftRight, Briefcase, BookOpen, UserRound } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
 import { GlobalSearch } from "@/components/global-search";
 import { Logo } from "@/components/logo";
 import { PreviewState, previewKindFromConfig } from "@/components/preview-state";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfig } from "@/hooks/use-api";
-import { BRAND } from "@/lib/product/catalog";
 import { cn } from "@/lib/utils";
 import { activeChain, isTestnet } from "@/lib/chain/config";
 
 const PRIMARY = [
   { href: "/markets", label: "Markets" },
-  { href: "/tokens", label: "Assets" },
-  { href: "/pairs", label: "Pairs" },
   { href: "/launch", label: "Launch" },
-];
-
-const MORE = [
-  { href: "/categories", label: "Categories" },
-  { href: "/narratives", label: "Narratives" },
-  { href: "/analytics", label: "Analytics" },
-  { href: "/leaderboard", label: "Leaderboard" },
   { href: "/portfolio", label: "Portfolio" },
-  { href: "/creator", label: "Creator" },
   { href: "/docs", label: "Docs" },
 ];
-
-const ALL_NAV = [{ href: "/", label: "Home" }, ...PRIMARY, ...MORE];
+const ALL_NAV = PRIMARY;
 
 export { Logo } from "@/components/logo";
 
@@ -49,10 +36,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
       {onDiscovery && (
         <div className="border-b border-sky-500/20 bg-sky-500/10 px-4 py-1 text-center text-[11px] text-sky-200">
-          DISCOVERY · Robinhood Chain Mainnet · 4663 · Read-only. External markets cannot be traded on PairFi testnet.
+          Robinhood Chain · 4663 · Discovery only
         </div>
       )}
-      {isTestnet && (
+      {isTestnet && !onDiscovery && (
         <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-1 text-center text-[11px] text-amber-200">
           PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only
         </div>
@@ -80,7 +67,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Logo />
-          <p className="hidden truncate text-[10px] uppercase tracking-[0.18em] text-muted-foreground xl:block">{BRAND.line}</p>
+
         </div>
         <nav className="hidden items-center gap-1 lg:flex">
           {PRIMARY.map((n) => {
@@ -98,21 +85,10 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex items-center gap-1 rounded px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground">
-              More <ChevronDown className="size-3.5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {MORE.map((n) => (
-                <DropdownMenuItem key={n.href} asChild>
-                  <Link href={n.href}>{n.label}</Link>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <GlobalSearch className="hidden w-72 md:block xl:w-96" />
+          <GlobalSearch className="hidden w-56 md:block xl:w-72" />
           <WalletButton />
           <Sheet>
             <SheetTrigger asChild>
@@ -139,11 +115,11 @@ export function SiteHeader() {
 }
 
 const MOBILE = [
-  { href: "/", label: "Home", icon: Home },
   { href: "/markets", label: "Markets", icon: LineChart },
-  { href: "/pairs", label: "Pairs", icon: Layers },
   { href: "/launch", label: "Launch", icon: ArrowLeftRight },
   { href: "/portfolio", label: "Portfolio", icon: Briefcase },
+  { href: "/docs", label: "Docs", icon: BookOpen },
+  { href: "/portfolio#account", label: "Account", icon: UserRound },
 ];
 
 export function MobileNav() {

@@ -1,8 +1,23 @@
 import { Prisma } from '@/lib/generated/prisma/client';
-/** Index each priority separately. A combined row comparison makes PostgreSQL
- * repeatedly scan every market for a popular quote asset on this catalog.
- * V4 active L is never used as token liquidity. */
-export function canonicalPoolSql(venue?: string) {
+import { metricWindow } from './rolling-metrics';
+
+/** Only complete, closed windows can win on volume. Amounts are comparable
+ * within a pair because all peers use the same quote asset and decimals. */
+export function canonicalPoolOrderSql(now = new Date()) {
+  const { start, end } = metricWindow(now);
+  return Prisma.sql`p."liquidityUsd" DESC NULLS LAST,
+    CASE WHEN p."metricsSince" <= ${start} AND EXISTS (
+      SELECT 1 FROM "DiscoveryMetricCursor" c
+      WHERE c.id=(p."chainId"::text || ':' || p."venueId") AND c.since <= ${start} AND c.through >= ${end}
+    ) THEN (SELECT sum(b."quoteAmount") FROM "DiscoveryMetricBucket" b
+      WHERE b."marketId"=p.id AND b."openTime">=${start} AND b."openTime"<${end}) END DESC NULLS LAST,
+    p."lastSwapAt" DESC NULLS LAST, p."tradeCount" DESC, p.id ASC`;
+}
+
+/** Select one stable ranking record per pair using the existing activity indexes.
+ * This is not the headline pool: canonicalPoolOrderSql independently chooses that
+ * pool for the bounded returned page. Changing headline pools cannot duplicate pairs. */
+export function pairRankRepresentativeSql(venue?: string) {
   const venueFilter=venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty;
   if(venue==='uniswap-v2')return Prisma.sql`true`; // One pair per token set in this single V2 factory.
   return Prisma.sql`NOT EXISTS (

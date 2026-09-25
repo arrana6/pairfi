@@ -6,7 +6,6 @@ import { Search, Loader2 } from "lucide-react";
 import { useSearch } from "@/hooks/use-api";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
-import { SEARCH_HINTS } from "@/lib/product/catalog";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +17,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const { data, isFetching } = useSearch(debounced);
+  const { data, isFetching, isError } = useSearch(debounced);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -89,7 +88,8 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Token, pair, quote, contract, V4 pool ID…"
+          aria-label="Search markets"
+          placeholder="Search tokens, pairs or pools…"
           className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
@@ -97,13 +97,14 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
       {open && !debounced && (
         <div className="absolute left-0 right-0 top-9 z-50 rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl">
           <p className="kicker">Search</p>
-          <p className="mt-1">Find {SEARCH_HINTS.join(" · ")} where the current catalog supports it.</p>
+          <p className="mt-1">Search a token name, pair, contract address or pool ID.</p>
         </div>
       )}
       {open && debounced && (
         <div className="absolute left-0 right-0 top-9 z-50 max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl">
           {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
-          {!hasResults && !isFetching && (
+          {isError && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</p>}
+          {!hasResults && !isFetching && !isError && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
               No results for “{debounced}”.
               {looksLikePoolId
@@ -223,27 +224,6 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
           <span className="mono text-[10px] text-muted-foreground">{shortAddress(a.address, 4)}</span>
           <span className="ml-auto text-xs text-muted-foreground">{a.marketCount} markets</span>
           <StatusBadge status={a.status} />
-        </>
-      ),
-    });
-  }
-  for (const n of data.narratives) {
-    rows.push({
-      key: `nar-${n.slug}`,
-      kind: "narrative",
-      go: () => go(`/narratives/${n.slug}`),
-      children: <span className="font-medium">{n.name}</span>,
-    });
-  }
-  for (const c of data.creators) {
-    rows.push({
-      key: `cre-${c.wallet}`,
-      kind: "creator",
-      go: () => go(`/markets?creator=${c.wallet}`),
-      children: (
-        <>
-          <span className="mono">{shortAddress(c.wallet, 6)}</span>
-          <span className="ml-auto text-xs text-muted-foreground">{c.markets} markets</span>
         </>
       ),
     });

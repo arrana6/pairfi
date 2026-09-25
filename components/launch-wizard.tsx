@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatBps, formatQuotePrice, formatTokenAmount, formatUsd } from "@/lib/format";
+import { formatBps, formatTokenAmount, formatUsd } from "@/lib/format";
 import { optionalLinkError, TOKEN_LINK_KINDS, type TokenLinkKind } from "@/lib/token-links";
 import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ type LaunchResult = {
   chainId: number;
 };
 
-const STEPS = ["Token", "Quote asset", "Configuration", "Preview"];
+const STEPS = ["Token", "Pair", "Review"];
 const MAX_LOGO_BYTES = 200 * 1024;
 
 type TokenForm = {
@@ -119,7 +119,7 @@ export function LaunchWizard() {
       { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
     ],
   });
-  const launchFee = (fees?.[0]?.result as bigint | undefined) ?? 0n;
+  const launchFee = fees?.[0]?.result as bigint | undefined;
   const tradingFee = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
 
   const preview = useReadContract({
@@ -141,7 +141,7 @@ export function LaunchWizard() {
   };
 
   const launch = async () => {
-    if (!quote || !address || !publicClient) return;
+    if (!quote || !address || !publicClient || launchFee == null || !launchConfig || !tradingFee || !preview.data) return;
     if (!protocolReady) {
       tx.reset();
       alert(readyError ?? "PairFi contracts are not configured for this network.");
@@ -156,9 +156,9 @@ export function LaunchWizard() {
     try {
       const meta = await api<{ metadataURI: string }>("/api/launch/metadata", { method: "POST", body: JSON.stringify({ ...form, creator: address }) });
       metadataURI = meta.metadataURI;
-    } catch (err) {
+    } catch {
       tx.reset();
-      alert(`Could not save token metadata: ${(err as Error).message}`);
+      alert("Could not save token details. Please try again.");
       return;
     }
     await tx.run(
@@ -169,7 +169,7 @@ export function LaunchWizard() {
           abi: PairFiFactoryAbi,
           functionName: "launch",
           args: [{ name: form.name.trim(), symbol: form.symbol, quoteAsset: quote.address as Address, metadataURI }],
-          value: launchFee,
+          value: launchFee ?? 0n,
         },
       ] as never,
       async (h: Hash) => {
@@ -209,14 +209,14 @@ export function LaunchWizard() {
     );
   };
 
-  const canNext = step === 0 ? Object.keys(errors).length === 0 : step === 1 ? Boolean(quote) : true;
+  const canNext = step === 0 ? Object.keys(errors).length === 0 : step === 1 ? quoteValid && !preview.isError && Boolean(preview.data) : true;
 
   if (existingToken) {
     return <ExistingTokenLaunch address={existingToken} />;
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <div className="mx-auto max-w-3xl">
       <div className="space-y-6">
         <ol className="flex items-center gap-2 text-xs">
           {STEPS.map((s, i) => (
@@ -247,7 +247,7 @@ export function LaunchWizard() {
         )}
         {previewLocked && (
           <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Launch is locked for this public preview. Local demo launches still work when PAIRFI_PREVIEW_LOCK_TRADING is off.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Launch is unavailable in this Preview. You can review the steps without signing.
           </div>
         )}
 
@@ -255,7 +255,7 @@ export function LaunchWizard() {
           <section className="space-y-4 rounded-md border bg-card p-5">
             <div>
               <h2 className="text-lg font-semibold">Token information</h2>
-              <p className="text-sm text-muted-foreground">A fixed supply of {launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "—"} tokens is minted at launch. There is no mint function afterwards.</p>
+              <p className="text-sm text-muted-foreground">Choose a name and symbol for your token.</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <FieldBlock label="Token name" error={errors.name}>
@@ -288,6 +288,8 @@ export function LaunchWizard() {
                 )}
               </div>
             </FieldBlock>
+            <FieldBlock label="Supply"><Input aria-label="Supply" readOnly value={launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "Unavailable"} /><p className="mt-1 text-xs text-muted-foreground">Fixed by the current launch settings.</p></FieldBlock>
+            <details className="space-y-4"><summary className="cursor-pointer text-sm text-muted-foreground">Optional description and links</summary>
             <FieldBlock label="Description" hint="optional" error={errors.description}>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What is this token about?" rows={3} maxLength={600} />
             </FieldBlock>
@@ -305,6 +307,7 @@ export function LaunchWizard() {
                 ))}
               </div>
             </div>
+            </details>
           </section>
         )}
 
@@ -314,53 +317,26 @@ export function LaunchWizard() {
               <h2 className="text-lg font-semibold">What should your token trade against?</h2>
               <p className="text-sm text-muted-foreground">
                 The quote asset defines the market. {form.symbol || "Your token"} will be priced, bought and sold in the asset you pick.
-                PairFi reads ACTIVE Asset Registry contracts — approved quotes persist and can be reused for future launches.
-                Only entries with a healthy oracle can be selected.
               </p>
             </div>
-            {activeChain.testnet && (
-              <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                {activeChain.name} quotes come only from the on-chain Asset Registry. Some official testnet tokens use an explicitly labelled TEST mock oracle because this network has no documented production Chainlink feeds. Unregistered tickers are not shown.
-              </p>
-            )}
             <AssetSelector value={quote} onChange={setQuote} />
-          </section>
-        )}
-
-        {step === 2 && (
-          <section className="space-y-4 rounded-md border bg-card p-5">
-            <div>
-              <h2 className="text-lg font-semibold">Launch configuration</h2>
-              <p className="text-sm text-muted-foreground">Standard Launch. Curve parameters are protocol-owned so every market is comparable; advanced settings are not exposed to creators in this version.</p>
-            </div>
-            <div className="rounded-md border border-primary/40 bg-primary/5 p-4">
-              <div className="flex items-center gap-2">
-                <Rocket className="size-4 text-primary" />
-                <h3 className="font-semibold">Standard Launch</h3>
-              </div>
-              <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
-                <Row k="Initial supply" v={launchConfig ? `${formatTokenAmount(launchConfig[0], 18, 0)} ${form.symbol || "tokens"}` : "—"} />
-                <Row k="Bonding curve" v="Constant product with virtual reserves" />
-                <Row k="Graduation target" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent in ${quote?.symbol ?? "quote"}` : "—"} />
-                <Row k="Graduation target (quote units)" v={preview.data && quote ? `${formatTokenAmount(preview.data[0], quote.decimals, 4)} ${quote.symbol}` : preview.isError ? "Oracle unavailable" : "—"} />
-                <Row k="Curve supply" v={preview.data ? `${formatTokenAmount(preview.data[3], 18, 0)} sold on curve` : "—"} />
-                <Row k="Reserved for graduation" v={preview.data && launchConfig ? `${formatTokenAmount(launchConfig[0] - preview.data[3], 18, 0)} + collected ${quote?.symbol}` : "—"} />
-                <Row k="Starting price" v={preview.data && quote ? `${formatQuotePrice(startingPrice(preview.data[1], preview.data[2]), quote.symbol)} (${formatUsd(startingPrice(preview.data[1], preview.data[2]) * Number(quote.priceUsd ?? 0), false)})` : "—"} />
-                <Row k="Trading fee (curve)" v={tradingFee ? `${formatBps(tradingFee[0])} · ${formatBps(tradingFee[1])} creator / ${formatBps(tradingFee[2])} protocol` : "—"} />
-                <Row k="Creator allocation" v="None pre-minted. Creators earn the creator share of trading fees." />
-                <Row k="Protocol allocation" v="None pre-minted. Protocol earns the protocol share of trading fees." />
-                <Row k="Launch fee" v={launchFee === 0n ? "FREE (gas only)" : `${formatUnits(launchFee, 18)} ETH`} />
-                <Row k="Primary pair fee" v="FREE" />
-                <Row k="Liquidity after graduation" v="Permanently locked at graduation (contract-enforced)" />
-              </dl>
-            </div>
+            <dl className="grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
+              <Row k="Selected pair" v={quote ? `${form.symbol} / ${quote.symbol}` : "Choose a quote asset"} />
+              <Row k="Trading fee" v={tradingFee ? formatBps(tradingFee[0]) : "Unavailable"} />
+              <Row k="Graduation target" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent` : "Unavailable"} />
+              <Row k="Creator fee" v={tradingFee ? formatBps(tradingFee[1]) : "Unavailable"} />
+            </dl>
+            <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Advanced</summary>
+              <p className="mt-2">Standard launch uses a constant-product bonding curve. Supply and graduation settings are set by the protocol.</p>
+              <p className="mt-2">Quote target: {preview.data && quote ? `${formatTokenAmount(preview.data[0], quote.decimals, 4)} ${quote.symbol}` : "Unavailable"}. Testnet quotes may use test price feeds.</p>
+            </details>
             {preview.isError && (
               <p className="text-sm text-amber-300">The oracle for {quote?.symbol} is stale or unavailable, so the factory cannot size the curve. Launching will revert until the feed recovers.</p>
             )}
           </section>
         )}
 
-        {step === 3 && quote && (
+        {step === 2 && quote && (
           <section className="space-y-4 rounded-md border bg-card p-5">
             <div className="flex items-center gap-4">
               <PairAvatar base={form.symbol} quote={quote.symbol} baseLogo={form.logoUrl || null} size={56} />
@@ -375,22 +351,26 @@ export function LaunchWizard() {
               </div>
             </div>
             <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
-              <Row k="Token" v={form.symbol} />
+              <Row k="Token name" v={form.name} />
+              <Row k="Symbol" v={form.symbol} />
+              <Row k="Supply" v={launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "Unavailable"} />
               <Row k="Quote" v={`${quote.symbol} (${quote.address.slice(0, 10)}…)`} />
               <Row k="Pair" v={`${form.symbol} / ${quote.symbol}`} />
               <Row k="Launch" v="Bonding curve" />
               <Row k="Graduation" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent` : "—"} />
               <Row k="Trading fee" v={tradingFee ? formatBps(tradingFee[0]) : "—"} />
-              <Row k="Launch fee" v={launchFee === 0n ? "FREE (gas only)" : `${formatUnits(launchFee, 18)} ETH`} />
+              <Row k="Launch fee" v={launchFee == null ? "Unavailable" : launchFee === 0n ? "Free (gas only)" : `${formatUnits(launchFee, 18)} ETH`} />
               <Row k="Primary pair" v="FREE" />
-              <Row k="Creator" v={address ?? "—"} />
+              <Row k="Creator fee" v={tradingFee ? formatBps(tradingFee[1]) : "Unavailable"} />
+              <Row k="Wallet" v={address ?? "Connect wallet to launch"} />
+              <Row k="Estimated gas" v="Shown by your wallet before signing" />
             </dl>
             <p className="text-xs text-muted-foreground">Quote asset prices and market conditions may change. The graduation target in {quote.symbol} units is fixed at launch time from the oracle price.</p>
             {!isConnected ? (
               <WalletButton />
             ) : (
-              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked || Boolean(readyError) || !quoteValid}>
-                <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : readyError ? "Contracts not configured" : tx.busy ? "Confirm in wallet…" : "Launch Market"}
+              <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked || Boolean(readyError) || !quoteValid || launchFee == null || !launchConfig || !tradingFee || !preview.data}>
+                <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : readyError ? "Contracts not configured" : tx.busy ? "Confirm in wallet…" : "Launch Token"}
               </Button>
             )}
             <TransactionStatus state={tx.state} onDismiss={tx.reset} />
@@ -418,33 +398,6 @@ export function LaunchWizard() {
         </div>
       </div>
 
-      <aside className="space-y-3">
-        <div className="rounded-md border bg-card p-4">
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Preview</p>
-          <div className="mt-2 flex items-center gap-3">
-            <PairAvatar base={form.symbol || "?"} quote={quote?.symbol ?? "?"} baseLogo={form.logoUrl || null} size={40} />
-            <div>
-              <p className="text-lg font-semibold">
-                {form.symbol || "TOKEN"} <span className="text-muted-foreground">/</span> {quote?.symbol ?? "QUOTE"}
-              </p>
-              <p className="text-xs text-muted-foreground">{quote ? `Quote: ${quote.name}` : "Pick a quote asset in step 2"}</p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-md border bg-card p-4 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">How launching works</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-4">
-            <li>The factory mints the full supply and deploys a bonding curve denominated in your quote asset.</li>
-            <li>Buyers pay the quote asset; the price rises along the curve as supply is sold.</li>
-            <li>When the graduation target is collected, remaining supply and all collected quote migrate to external liquidity with permanently locked principal.</li>
-          </ol>
-        </div>
-        {quote?.type === "STOCK_TOKEN" && (
-          <div className="rounded-md border bg-card p-4 text-[11px] text-muted-foreground">
-            {quote.symbol} is a Stock Token issued by a third party that provides economic exposure to the underlying security. PairFi does not issue it. Availability and trading of certain assets may be restricted by jurisdiction.
-          </div>
-        )}
-      </aside>
     </div>
   );
 }
@@ -595,10 +548,6 @@ function ExistingTokenLaunch({ address }: { address: string }) {
   );
 }
 
-function startingPrice(virtualQuote0: bigint, virtualToken0: bigint) {
-  if (virtualToken0 === 0n) return 0;
-  return Number(virtualQuote0) / Number(virtualToken0);
-}
 
 function validate(f: TokenForm): Partial<Record<keyof TokenForm, string>> {
   const e: Partial<Record<keyof TokenForm, string>> = {};
@@ -630,7 +579,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-white/5 py-1">
       <dt className="text-muted-foreground">{k}</dt>
-      <dd className="tabular text-right">{v}</dd>
+      <dd className="min-w-0 break-words tabular text-right [overflow-wrap:anywhere]">{v}</dd>
     </div>
   );
 }

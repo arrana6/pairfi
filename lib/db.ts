@@ -8,7 +8,7 @@ function createClient() {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new PrismaPg({ connectionString, connectionTimeoutMillis: 1500, idleTimeoutMillis: 10_000, max: 3, options: "-c statement_timeout=4000" });
   return new PrismaClient({ adapter });
 }
 

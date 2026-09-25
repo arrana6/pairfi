@@ -2,7 +2,7 @@
   "buildCommand": "pnpm exec next build --webpack",
   "git": {
     "deploymentEnabled": {
-      "codex/latest-hosted-preview": true
+      "codex/v1-simple-ui": true
     }
   }
 }

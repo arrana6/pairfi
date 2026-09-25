@@ -37,8 +37,8 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   if (isError || !data) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center">
-        <p className="font-medium">Market not found</p>
-        <p className="mt-1 text-sm text-muted-foreground">This pair is not indexed yet or the id is invalid. Verify the contract address before trading anything.</p>
+        <p className="font-medium">Market unavailable</p>
+        <p className="mt-1 text-sm text-muted-foreground">This market could not be loaded. Please try again shortly.</p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/markets">Back to markets</Link>
         </Button>
@@ -94,32 +94,23 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
       {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && <PairGraduationCard market={m} />}
 
       <Tabs defaultValue="overview">
-        <TabsList className="w-full justify-start overflow-x-auto">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="trades">Trades</TabsTrigger>
-          <TabsTrigger value="holders">Holders</TabsTrigger>
-          <TabsTrigger value="liquidity">Liquidity</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
-          <TabsTrigger value="about">About</TabsTrigger>
+        <TabsList className="w-full sm:w-fit" aria-label="Market details">
+          <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="token">Token</TabsTrigger><TabsTrigger value="pool">Pool</TabsTrigger><TabsTrigger value="other">Other Pools</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-4 pt-3">
-          <OverviewPanel m={m} />
-          <QuoteAssetHealth m={m} />
-        </TabsContent>
-        <TabsContent value="trades" className="pt-3">
+          <h2 className="text-sm font-semibold">Recent trades</h2>
           <TradesTable pairId={m.pairId} quoteSymbol={m.quote.symbol} baseSymbol={m.base.symbol} quoteDecimals={m.quote.decimals} />
         </TabsContent>
-        <TabsContent value="holders" className="pt-3">
-          <HoldersTable pairId={m.pairId} symbol={m.base.symbol} />
-        </TabsContent>
-        <TabsContent value="liquidity" className="pt-3">
-          <LiquidityPanel m={m} />
-        </TabsContent>
-        <TabsContent value="analytics" className="space-y-4 pt-3">
-          <AnalyticsPanel data={data} />
-        </TabsContent>
-        <TabsContent value="about" className="pt-3">
+        <TabsContent value="token" className="space-y-4 pt-3">
           <AboutPanel m={m} />
+          <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">Token holders</summary><HoldersTable pairId={m.pairId} symbol={m.base.symbol} /></details>
+        </TabsContent>
+        <TabsContent value="pool" className="space-y-4 pt-3">
+          <OverviewPanel m={m} /><LiquidityPanel m={m} />
+          <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">Advanced / Technical Details</summary><QuoteAssetHealth m={m} /><AnalyticsPanel data={data} /></details>
+        </TabsContent>
+        <TabsContent value="other" className="pt-3">
+          <Link href={`/tokens/${m.base.address}`} className="text-sm text-primary">View other {m.base.symbol} markets →</Link>
         </TabsContent>
       </Tabs>
 
@@ -197,8 +188,9 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairId: string; quoteSymbol: string; baseSymbol: string; quoteDecimals: number }) {
-  const { data, isLoading } = useTrades(pairId, 100);
+  const { data, isLoading, isError } = useTrades(pairId, 25);
   if (isLoading) return <Skeleton className="h-48" />;
+  if (isError) return <Empty>Recent trades are temporarily unavailable.</Empty>;
   if (!data?.trades.length) return <Empty>No trades yet. The first buy on the bonding curve sets the opening price.</Empty>;
   return (
     <div className="overflow-x-auto rounded-md border">

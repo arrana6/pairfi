@@ -1,4 +1,4 @@
-import { canonicalPoolSql } from "@/lib/discovery/pair-sql";
+import { pairRankRepresentativeSql } from "@/lib/discovery/pair-sql";
 import { metricCoverageSql, metricRecentSql } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { HomeBoard, HomeVenue } from "./ranking";
@@ -72,7 +72,7 @@ export function homeCatalogQuery(input: {
       LEFT JOIN recent s ON s."marketId" = m.id
       LEFT JOIN "DiscoveryMetricCursor" c ON c.id=(m."chainId"::text || ':' || m."venueId")` : Prisma.empty}
     WHERE m."chainId" = ${input.chainId}
-      ${input.discoveryIds ? Prisma.empty : Prisma.sql`AND ${canonicalPoolSql(venue)}`}
+      ${input.discoveryIds ? Prisma.empty : Prisma.sql`AND ${pairRankRepresentativeSql(venue)}`}
       ${input.discoveryIds ? Prisma.sql`AND m.id IN (${Prisma.join(input.discoveryIds.length ? input.discoveryIds : ["__empty__"])})` : Prisma.empty}
       ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId" = ${venue}` : Prisma.empty}
       ${board === "new" ? Prisma.sql`AND m."createdAt" >= ${week}` : Prisma.empty}
@@ -90,7 +90,7 @@ export function homeCatalogQuery(input: {
         last DESC NULLS LAST, trades DESC, created DESC, source, id`;
   return Prisma.sql`WITH
     ${input.discovery && metrics ? Prisma.sql`recent AS (
-      ${metricRecentSql(now)}
+      ${metricRecentSql(now, input.discoveryIds)}
     ),` : Prisma.empty}
     native AS NOT MATERIALIZED (${native}), discovery AS NOT MATERIALIZED (${discovery}),
     catalog AS (SELECT * FROM native UNION ALL SELECT * FROM discovery),

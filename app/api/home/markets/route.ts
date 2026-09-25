@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
         limit: Number(sp.get("limit") ?? 25),
       }),
     );
-  } catch (e) {
-    return error(e instanceof Error ? e.message : "Failed to load markets", 503);
+  } catch {
+    return error("Markets are temporarily unavailable. Please try again.", 503);
   }
 }

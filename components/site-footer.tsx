@@ -4,17 +4,15 @@ import { Logo } from "@/components/logo";
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t pb-20 lg:pb-8">
-      <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-[1400px] gap-8 px-4 py-10 md:grid-cols-[2fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-            ANY ASSET. ANY PAIR. ANY MARKET. The market starts with the pair. Creators choose a verified quote asset, the
-            protocol creates the market, and the relationship becomes discoverable and analyzable.
+            Discover Robinhood markets, launch a token, and trade PairFi-native pairs.
           </p>
         </div>
-        <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Quote assets", "/pairs"], ["Analytics", "/analytics"]]} />
+        <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
         <FooterCol title="Learn" links={[["What is PairFi?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
-        <FooterCol title="Developers" links={[["Smart contracts", "/docs#contracts"], ["API", "/docs#api"], ["Fees", "/docs#fees"]]} />
       </div>
       <div className="mx-auto max-w-[1400px] px-4 text-[11px] leading-relaxed text-muted-foreground">
         <p>

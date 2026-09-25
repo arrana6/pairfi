@@ -14,14 +14,14 @@ import { cn } from "@/lib/utils";
 
 export default function PortfolioPage() {
   const { address, isConnected } = useAccount();
-  const { data, isLoading } = usePortfolio(address);
+  const { data, isLoading, isError, refetch } = usePortfolio(address);
 
   if (!isConnected) {
     return (
-      <div className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
+      <div id="account" className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
         <Wallet className="mx-auto size-8 text-muted-foreground" />
         <h1 className="mt-3 text-lg font-semibold">Connect a wallet</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Your positions, P&L and created markets are derived from indexed on-chain activity for the connected address.</p>
+        <p className="mt-1 text-sm text-muted-foreground">View your token holdings, PairFi positions, launched tokens and recent activity.</p>
         <div className="mt-4 flex justify-center">
           <WalletButton />
         </div>
@@ -29,13 +29,15 @@ export default function PortfolioPage() {
     );
   }
 
+  if (isError) return <div role="alert" className="rounded-md border p-8 text-center">Portfolio is temporarily unavailable. <button className="text-primary" onClick={() => void refetch()}>Retry</button></div>;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">
-            <ExplorerLink value={address!} /> · balances from indexed Transfer events; P&L is an indexer estimate using the latest indexed prices.
+            <ExplorerLink value={address!} /> · Your PairFi holdings and activity. Values reflect the latest available prices.
           </p>
         </div>
       </div>
@@ -58,8 +60,8 @@ export default function PortfolioPage() {
       <Tabs defaultValue="positions">
         <TabsList>
           <TabsTrigger value="positions">Positions</TabsTrigger>
-          <TabsTrigger value="created">My markets</TabsTrigger>
-          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="created">Launched tokens</TabsTrigger>
+          <TabsTrigger value="history">Recent activity</TabsTrigger>
         </TabsList>
         <TabsContent value="positions" className="pt-3">
           {!data ? (
