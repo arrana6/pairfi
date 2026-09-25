@@ -63,7 +63,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
             </div>
           ) : (
             <div className="space-y-3">
-              {(["google", "apple", "email"] as const).map((method) => <Button key={method} className="w-full" variant="outline" disabled={!session?.ready || session.busy} onClick={() => session && closeFor(() => session.login(method))}>Continue with {method[0].toUpperCase() + method.slice(1)}</Button>)}
+              {(["google", "email"] as const).map((method) => <Button key={method} className="w-full" variant="outline" disabled={!session?.ready || session.busy} onClick={() => session && closeFor(() => session.login(method))}>Continue with {method[0].toUpperCase() + method.slice(1)}</Button>)}
               {!session && <p className="text-xs text-muted-foreground">Social sign-in is unavailable. You can still connect an existing wallet and browse markets.</p>}
               {!session && process.env.NEXT_PUBLIC_PRIVY_APP_ID && <Button variant="ghost" className="w-full" onClick={() => window.location.reload()}>Retry social sign-in</Button>}
               {session && !session.ready && <p className="text-xs text-muted-foreground">Sign-in is starting. If it doesn’t respond, use the independent wallet connection below.</p>}
