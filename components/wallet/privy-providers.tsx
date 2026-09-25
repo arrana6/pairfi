@@ -18,7 +18,7 @@ function ownedEmbeddedAddress(user: User | null) {
 
 function Session({ children, onFallback }: { children: ReactNode; onFallback: () => void }) {
   const { ready, authenticated, user, logout } = usePrivy();
-  const { wallets, ready: walletsReady } = useWallets();
+  const { wallets } = useWallets();
   const { isOpen } = useModalStatus();
   const { exportWallet } = useExportWallet();
   const { promptMfa, clear } = useMfa();
@@ -53,7 +53,8 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
     <QueryClientProvider client={queryClient}>
       <WagmiProvider config={config} setActiveWalletForWagmi={pickWallet}>
         <WalletSessionContext.Provider value={{
-          ready: ready && walletsReady, authenticated, busy: busy || isOpen, error,
+          // Authentication can begin before a wallet has finished initializing.
+          ready, authenticated, busy: busy || isOpen, error,
           wallets: wallets.map((wallet) => ({ address: wallet.address, embedded: wallet.walletClientType === "privy" })),
           selectedAddress: activeAddress,
           login: (method) => { setError(null); login({ loginMethods: [method] }); },

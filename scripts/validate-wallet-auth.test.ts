@@ -3,20 +3,23 @@ import { test } from "node:test";
 import { createConfig, http } from "wagmi";
 import { mock } from "wagmi/connectors";
 import { connect, disconnect, getAccount } from "wagmi/actions";
-import { defineChain, type Address } from "viem";
+import { defineChain, encodeFunctionData, type Address, type Abi } from "viem";
 import { prepareWallet } from "../lib/wallet/prepare";
 import { assertWalletUnchanged, isAdminPath, selectedWallet, walletError } from "../lib/wallet/policy";
 import { resolveAdminPortalGate } from "../lib/admin/portal-gate";
 const address = "0x0000000000000000000000000000000000000001" as Address;
 const other = "0x0000000000000000000000000000000000000002" as Address;
 const chain = (id: number) => defineChain({ id, name: `Test ${id}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: ["http://127.0.0.1:1"] } } });
-function setup(rejectSwitch = false) {
+function setup(rejectSwitch = false, requests: { method: string; params?: unknown }[] = []) {
   const config = createConfig({ chains: [chain(46630), chain(4663)], transports: { 46630: http(), 4663: http() }, connectors: [mock({ accounts: [address], features: { switchChainError: rejectSwitch } })], storage: null });
   const connector = config.connectors[0];
   const original = connector.getProvider.bind(connector);
   connector.getProvider = async (args) => {
     const provider = await original(args);
-    return { ...provider, request: ((request: { method: string }) => {
+    return { ...provider, request: ((request: { method: string; params?: unknown }) => {
+      requests.push(request);
+      if (request.method === "eth_sendTransaction") return Promise.resolve(`0x${"1".repeat(64)}`);
+      if (request.method === "personal_sign") return Promise.resolve(`0x${"2".repeat(130)}`);
       if (request.method === "eth_accounts") return Promise.resolve([address]);
       // All other mock operations are handled locally. Never forward an RPC read/write.
       if (!["eth_chainId", "eth_requestAccounts", "wallet_switchEthereumChain"].includes(request.method)) throw new Error(`Unexpected RPC: ${request.method}`);
@@ -69,4 +72,35 @@ test("errors do not leak arbitrary provider details", () => {
   assert.equal(walletError(new Error("sensitive RPC detail")), "We couldn’t complete that request. Please try again, or connect an existing wallet.");
   assert.match(walletError(new Error("User rejected")), /cancelled/);
   assert.match(walletError(new Error("insufficient funds")), /gas/);
+});
+
+// These signing requests terminate at an in-memory provider, never at an RPC endpoint.
+test("Buy, Sell, Launch and fee claims reach the selected EVM signing interface", async () => {
+  const { BondingCurveAbi } = await import("../lib/abis/BondingCurve");
+  const { PairFiFactoryAbi } = await import("../lib/abis/PairFiFactory");
+  const requests: { method: string; params?: unknown }[] = [];
+  const config = setup(false, requests);
+  await connect(config, { connector: config.connectors[0], chainId: 46630 });
+  const signer = await prepareWallet(config, address, 46630);
+  const calls = [
+    { abi: BondingCurveAbi, functionName: "buy", args: [1n, 0n, 9999999999n] },
+    { abi: BondingCurveAbi, functionName: "sell", args: [1n, 0n, 9999999999n] },
+    { abi: BondingCurveAbi, functionName: "claimCreatorFees", args: [] },
+    { abi: PairFiFactoryAbi, functionName: "launch", args: [{ name: "Test", symbol: "TEST", quoteAsset: other, metadataURI: "test-only" }] },
+  ] as const;
+  for (const call of calls) {
+    const data = encodeFunctionData({ abi: call.abi as Abi, functionName: call.functionName, args: call.args });
+    await signer.sendTransaction({ account: address, to: other, data, chain: chain(46630) });
+  }
+  await signer.signMessage({ account: address, message: "PairFi local adapter test only" });
+  const sent = requests.filter((request) => request.method === "eth_sendTransaction");
+  assert.equal(sent.length, 4);
+  for (const request of sent) {
+    const transaction = (request.params as { from: string; to: string; data: string }[])[0];
+    assert.equal(transaction.from.toLowerCase(), address);
+    assert.equal(transaction.to.toLowerCase(), other);
+    assert.ok(transaction.data.startsWith("0x"));
+  }
+  assert.equal(requests.filter((request) => request.method === "personal_sign").length, 1);
+  await disconnect(config);
 });

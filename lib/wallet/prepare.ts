@@ -16,5 +16,7 @@ export async function prepareWallet(config: Config, expectedAddress: Address, ex
     assertWalletUnchanged(expectedAddress, getAccount(config).address, await client.getChainId(), expectedChainId);
     const addresses = await client.getAddresses();
     assertWalletUnchanged(expectedAddress, addresses[0]);
+    const finalAccount = getAccount(config);
+    assertWalletUnchanged(expectedAddress, finalAccount.address, finalAccount.chainId, expectedChainId);
     return client;
 }

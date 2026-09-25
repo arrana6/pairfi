@@ -27,7 +27,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   const connected = isConnected && address && (!session || session.selectedAddress?.toLowerCase() === address.toLowerCase());
   const embedded = session?.wallets.find((wallet) => wallet.address.toLowerCase() === address?.toLowerCase())?.embedded;
   const wrongNetwork = connected && chainId !== activeChain.id;
-  const explorer = address ? explorerUrl("address", address, chainId) : null;
+  const explorer = address && (chainId === 46630 || chainId === 4663 || chainId === activeChain.id) ? explorerUrl("address", address, chainId) : null;
   const closeFor = (action: () => void) => { setOpen(false); action(); };
   async function copy() {
     try { await navigator.clipboard.writeText(address!); setNotice("Address copied."); }
@@ -38,6 +38,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
       <Button size="sm" variant={connected ? "outline" : "default"} onClick={() => { setNotice(null); setOpen(true); }}>
         {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : session?.busy ? "Signing in…" : "Sign In"}
       </Button>
+      {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Sign-in interrupted. Open Sign In to retry.</span>}
       <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) { setReceive(false); setSecurity(false); } }}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogTitle>{connected ? "Your PairFi account" : "Welcome to PairFi"}</DialogTitle>
@@ -64,6 +65,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
             <div className="space-y-3">
               {(["google", "apple", "email"] as const).map((method) => <Button key={method} className="w-full" variant="outline" disabled={!session?.ready || session.busy} onClick={() => session && closeFor(() => session.login(method))}>Continue with {method[0].toUpperCase() + method.slice(1)}</Button>)}
               {!session && <p className="text-xs text-muted-foreground">Social sign-in is unavailable. You can still connect an existing wallet and browse markets.</p>}
+              {!session && process.env.NEXT_PUBLIC_PRIVY_APP_ID && <Button variant="ghost" className="w-full" onClick={() => window.location.reload()}>Retry social sign-in</Button>}
               {session && !session.ready && <p className="text-xs text-muted-foreground">Sign-in is starting. If it doesn’t respond, use the independent wallet connection below.</p>}
               {session?.authenticated && !connected && <p className="text-xs">Signed in. Your wallet may still be loading. Reopen sign-in to retry, or select a connected wallet below.</p>}
               {session?.wallets.map((wallet) => <Button key={wallet.address} variant="outline" className="w-full" onClick={() => void session.select(wallet.address)}>Use {shortAddress(wallet.address)}</Button>)}

@@ -20,7 +20,7 @@ export default function PortfolioPage() {
     return (
       <div className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
         <Wallet className="mx-auto size-8 text-muted-foreground" />
-        <h1 className="mt-3 text-lg font-semibold">Connect a wallet</h1>
+        <h1 className="mt-3 text-lg font-semibold">Sign in to your portfolio</h1>
         <p className="mt-1 text-sm text-muted-foreground">Your positions, P&L and created markets are derived from indexed on-chain activity for the connected address.</p>
         <div className="mt-4 flex justify-center">
           <WalletButton />
