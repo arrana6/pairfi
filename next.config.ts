@@ -73,6 +73,11 @@ const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
 
 const nextConfig: NextConfig = {
   env: addressesFromDeployment(),
+  // Server registry/config reads resolve these paths dynamically. Include the
+  // authoritative artifacts in Vercel functions as well as at build time.
+  outputFileTracingIncludes: {
+    "/*": ["./contracts/deployments/46630.json", "./contracts/deployments/46630.test-assets.json"],
+  },
   // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
   experimental: {
     turbopackFileSystemCacheForDev: !inDocker,

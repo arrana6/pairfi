@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, LineChart, ArrowLeftRight, Briefcase, BookOpen, UserRound } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
@@ -24,6 +25,7 @@ const ALL_NAV = PRIMARY;
 export { Logo } from "@/components/logo";
 
 export function SiteHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const { data: config } = useConfig();
   const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
@@ -90,7 +92,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <GlobalSearch className="hidden w-56 md:block xl:w-72" />
           <WalletButton />
-          <Sheet>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu">
                 <Menu className="size-4" />
@@ -99,9 +101,9 @@ export function SiteHeader() {
             <SheetContent side="right" className="w-72">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <div className="mt-6 flex flex-col gap-1">
-                <GlobalSearch className="mb-3 md:hidden" />
+                <GlobalSearch className="mb-3 md:hidden" onNavigate={() => setMenuOpen(false)} />
                 {ALL_NAV.map((n) => (
-                  <Link key={n.href} href={n.href} className="rounded px-3 py-2 text-sm hover:bg-muted">
+                  <Link key={n.href} href={n.href} onClick={() => setMenuOpen(false)} className="rounded px-3 py-2 text-sm hover:bg-muted">
                     {n.label}
                   </Link>
                 ))}

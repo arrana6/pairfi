@@ -9,7 +9,7 @@ import { formatUsd, shortAddress } from "@/lib/format";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
-export function GlobalSearch({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
+export function GlobalSearch({ className, autoFocus = false, onNavigate }: { className?: string; autoFocus?: boolean; onNavigate?: () => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
@@ -51,6 +51,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
     setOpen(false);
     setQ("");
     setActive(0);
+    onNavigate?.();
     router.push(href);
   };
 
