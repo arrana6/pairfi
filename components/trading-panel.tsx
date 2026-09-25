@@ -1,9 +1,11 @@
 "use client";
 
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
+
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { erc20Abi, formatUnits, type Address } from "viem";
-import { useAccount, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
 import { ArrowDownUp, Droplets, Info } from "lucide-react";
 import type { Market } from "@/lib/api/types";
 import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi, Permit2Abi, UniversalRouterAbi } from "@/lib/abis";
@@ -55,7 +57,7 @@ function unixNowSeconds(): bigint {
 }
 
 export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
-  const { address, isConnected, chainId: walletChainId } = useAccount();
+  const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
   const queryClient = useQueryClient();
   const { data: config } = useConfig();
   const [mode, setModeState] = useState<Mode>("buy");
@@ -125,6 +127,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   // ---- curve quotes
   const curveBuy = useReadContract({
+    chainId: activeChain.id,
     address: curve,
     abi: BondingCurveAbi,
     functionName: "quoteBuy",
@@ -132,6 +135,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     query: { enabled: onCurve && mode === "buy" && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
   });
   const curveSell = useReadContract({
+    chainId: activeChain.id,
     address: curve,
     abi: BondingCurveAbi,
     functionName: "quoteSell",
@@ -139,6 +143,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     query: { enabled: onCurve && mode === "sell" && !!amountIn && amountIn > 0n, refetchInterval: 5_000 },
   });
   const spot = useReadContract({
+    chainId: activeChain.id,
     address: curve,
     abi: BondingCurveAbi,
     functionName: "currentPrice",
@@ -147,6 +152,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   // ---- AMM quotes
   const ammOut = useReadContract({
+    chainId: activeChain.id,
     address: router,
     abi: MockUniswapV2RouterAbi,
     functionName: "getAmountsOut",

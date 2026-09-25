@@ -1,8 +1,10 @@
 "use client";
 
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
+
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAccount, useReadContract, useReadContracts } from "wagmi";
+import { useReadContract, useReadContracts } from "wagmi";
 import { decodeEventLog, formatUnits, type Address, type Hash } from "viem";
 import { usePublicClient } from "wagmi";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Rocket, Upload } from "lucide-react";
@@ -79,8 +81,8 @@ export function LaunchWizard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const existingToken = searchParams.get("token");
-  const { address, isConnected, chainId: walletChainId } = useAccount();
-  const publicClient = usePublicClient();
+  const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
+  const publicClient = usePublicClient({ chainId: activeChain.id });
   const { data: config } = useConfig();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<TokenForm>(emptyForm);
@@ -112,17 +114,19 @@ export function LaunchWizard() {
     return () => clearTimeout(t);
   }, [form.symbol]);
 
-  const { data: launchConfig } = useReadContract({ address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
+  const { data: launchConfig } = useReadContract({
+    chainId: activeChain.id, address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
   const { data: fees } = useReadContracts({
     contracts: [
-      { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" },
-      { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
+      { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" },
+      { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
     ],
   });
   const launchFee = fees?.[0]?.result as bigint | undefined;
   const tradingFee = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
 
   const preview = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "previewCurve",

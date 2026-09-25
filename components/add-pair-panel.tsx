@@ -1,8 +1,10 @@
 "use client";
 
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
+
 import { useState } from "react";
 import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
-import { useAccount, useReadContract } from "wagmi";
+import { useReadContract } from "wagmi";
 import { PairFiFactoryAbi } from "@/lib/abis";
 import { addresses } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
@@ -28,7 +30,7 @@ export function AddPairPanel({
   primaryGraduated: boolean;
   onDone?: () => void;
 }) {
-  const { address, isConnected, chainId } = useAccount();
+  const { address, isConnected, chainId } = useTransactionWallet();
   const { data: config } = useConfig();
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
@@ -41,6 +43,7 @@ export function AddPairPanel({
   const selected = available.find((a) => a.address.toLowerCase() === quote.toLowerCase());
 
   const { data: tokenDecimals } = useReadContract({
+    chainId: activeChain.id,
     address: tokenAddress as Address,
     abi: erc20Abi,
     functionName: "decimals",
@@ -48,6 +51,7 @@ export function AddPairPanel({
   const decimals = tokenDecimals ?? 18;
 
   const { data: minSeed } = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "minSecondarySeedAmount",
@@ -55,12 +59,14 @@ export function AddPairPanel({
   });
 
   const { data: seedBps } = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "secondaryMinSeedBps",
   });
 
   const { data: minGraduationUsd } = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "secondaryMinGraduationUsd",
@@ -77,6 +83,7 @@ export function AddPairPanel({
   const seedMeetsMinimum = minSeed !== undefined && seedRaw >= minSeed;
 
   const { data: activationFee } = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "quoteSecondaryActivationFee",
@@ -85,6 +92,7 @@ export function AddPairPanel({
   });
 
   const { data: preview } = useReadContract({
+    chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
     functionName: "previewCurveForSupply",

@@ -2,7 +2,8 @@
   "buildCommand": "pnpm exec next build --webpack",
   "git": {
     "deploymentEnabled": {
-      "codex/native-46630-oracle": true
+      "codex/native-46630-oracle": true,
+      "integration/pairfi-v1-final": false
     }
   }
 }

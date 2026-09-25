@@ -1,5 +1,7 @@
 "use client";
 
+import { activeChain } from "@/lib/chain/config";
+
 import Link from "next/link";
 import { useAccount, useReadContracts } from "wagmi";
 import type { Address } from "viem";
@@ -18,7 +20,26 @@ import { formatTokenAmount } from "@/lib/format";
 
 export default function CreatorPage() {
   const { address, isConnected } = useAccount();
+<<<<<<< HEAD
   const { data, isLoading, isError, refetch } = useCreator(isConnected ? address : undefined);
+=======
+  const { data, refetch } = useCreator(address);
+  const tx = useTransaction();
+  const curves = data?.tokens.flatMap((t) => t.markets.map((m) => ({ ...m, token: t.symbol, tokenAddress: t.address }))) ?? [];
+  const reads = useReadContracts({
+    contracts: curves.flatMap((m) => [
+      { chainId: activeChain.id, address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "creatorFeesAccrued" as const },
+      { chainId: activeChain.id, address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "quoteAsset" as const },
+    ]),
+    query: { enabled: curves.length > 0 },
+  });
+
+  const claim = async (curve: Address) => {
+    await tx.run([{ label: "Claim creator fees", address: curve, abi: BondingCurveAbi, functionName: "claimCreatorFees" }], async () => {
+      await refetch();
+    });
+  };
+>>>>>>> 155b2a3 (feat: integrate Privy user wallets with isolated external admin authentication)
 
   if (!isConnected || !address) {
     return (

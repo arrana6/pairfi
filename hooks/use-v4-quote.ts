@@ -1,5 +1,7 @@
 "use client";
 
+import { activeChain } from "@/lib/chain/config";
+
 import { useQuery } from "@tanstack/react-query";
 import type { Address } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
@@ -12,7 +14,7 @@ export function useV4ExactInputQuote(params: {
   tokenIn?: Address;
   amountIn: bigint | null;
 }) {
-  const publicClient = usePublicClient();
+  const publicClient = usePublicClient({ chainId: activeChain.id });
   const { address } = useAccount();
   const ready = params.enabled && params.gate.ok && !!params.tokenIn && !!params.amountIn && params.amountIn > 0n && !!publicClient;
 

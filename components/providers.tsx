@@ -1,39 +1,26 @@
 "use client";
-
-import { useState, type ReactNode } from "react";
-import { WagmiProvider } from "wagmi";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
-import "@rainbow-me/rainbowkit/styles.css";
-import { getWagmiConfig } from "@/lib/wagmi";
-import { TooltipProvider } from "@/components/ui/tooltip";
-
+import { Component, lazy, Suspense, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { ExternalProviders } from "@/components/wallet/external-providers";
+import { isAdminPath } from "@/lib/wallet/policy";
+const SocialProviders = lazy(() => import("@/components/wallet/privy-providers"));
+class WalletBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
 export function Providers({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 },
-        },
-      }),
-  );
-  const [config] = useState(() => getWagmiConfig());
-
+  const path = usePathname();
+  const [externalOnly, setExternalOnly] = useState(false);
+  const admin = isAdminPath(path);
+  const fallback = <ExternalProviders key={admin ? "admin" : "public"} admin={admin}>{children}</ExternalProviders>;
+  // Admin only gets native external connectors and the existing SIWE/role checks.
+  if (admin || externalOnly || !process.env.NEXT_PUBLIC_PRIVY_APP_ID) return fallback;
   return (
-    <WagmiProvider config={config}>
-      <QueryClientProvider client={queryClient}>
-        <RainbowKitProvider
-          modalSize="compact"
-          theme={darkTheme({
-            accentColor: "oklch(0.68 0.10 232)",
-            accentColorForeground: "#f4f8fb",
-            borderRadius: "small",
-            overlayBlur: "small",
-          })}
-        >
-          <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
-        </RainbowKitProvider>
-      </QueryClientProvider>
-    </WagmiProvider>
+    <WalletBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <SocialProviders onFallback={() => setExternalOnly(true)}>{children}</SocialProviders>
+      </Suspense>
+    </WalletBoundary>
   );
 }
