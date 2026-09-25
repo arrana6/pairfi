@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { withNativeApi } from "@/lib/native-api";
 import { activeChain, isLocalChain, isTestnet } from "@/lib/chain/config";
 import { loadDeployment, loadTestAssets, missingDeploymentMessage, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import { dataFlags } from "@/lib/data/service";
@@ -13,7 +14,7 @@ function hasAddress(value: string | undefined): boolean {
 }
 
 /** Runtime configuration for the client: chain, contract addresses, protocol state, test assets. */
-export async function GET() {
+async function localGET() {
   const [state, indexer] = await Promise.all([
     prisma.protocolState.findUnique({ where: { id: 1 } }).catch(() => null),
     prisma.indexerState.findUnique({ where: { id: 1 } }).catch(() => null),
@@ -47,3 +48,5 @@ export async function GET() {
     ...flags,
   });
 }
+
+export const GET = withNativeApi(localGET);

@@ -73,6 +73,11 @@ const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
 
 const nextConfig: NextConfig = {
   env: addressesFromDeployment(),
+  // Optional for migration-free verification on machines with limited disk space.
+  webpack: process.env.PAIRFI_BUILD_MEMORY_CACHE === "1" ? (config) => {
+    config.cache = Object.freeze({ type: "memory" });
+    return config;
+  } : undefined,
   // Server registry/config reads resolve these paths dynamically. Include the
   // authoritative artifacts in Vercel functions as well as at build time.
   outputFileTracingIncludes: {
@@ -80,6 +85,7 @@ const nextConfig: NextConfig = {
   },
   // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
   experimental: {
+    webpackBuildWorker: true,
     turbopackFileSystemCacheForDev: !inDocker,
     turbopackFileSystemCacheForBuild: !inDocker,
   },

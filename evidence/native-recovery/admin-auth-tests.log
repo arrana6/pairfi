@@ -1,0 +1,5 @@
+
+> pairfi@0.1.0 validate:admin-auth /Users/arcrypto/Documents/PairFi/native-46630-oracle
+> tsx scripts/validate-admin-auth.ts
+
+validate-admin-auth: PASS

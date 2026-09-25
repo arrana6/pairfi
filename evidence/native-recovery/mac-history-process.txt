@@ -1,0 +1,1 @@
+No signal, restart, worktree write, or configuration change was made to any Mac historical worker. The prior handoff report PID 14064 was not present in the final read-only PID probe; current historical-worker health is not established by this recovery.

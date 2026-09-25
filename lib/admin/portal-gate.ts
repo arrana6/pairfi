@@ -8,6 +8,7 @@ export const ADMIN_PORTAL_GATE_STATES = [
   "UNAUTHENTICATED",
   "SESSION_LOCKED_WALLET_DISCONNECTED",
   "SESSION_WALLET_MISMATCH",
+  "WRONG_CHAIN",
   "AUTHENTICATED_AND_MATCHED",
 ] as const;
 
@@ -24,6 +25,8 @@ export type AdminPortalGateInput = {
   sessionAuthenticated: boolean;
   sessionWallet?: string | null;
   connectedWallet?: string | null;
+  connectedChainId?: number;
+  expectedChainId: number;
 };
 
 export function adminWalletsMatch(a?: string | null, b?: string | null): boolean {
@@ -38,6 +41,7 @@ export function formatAdminWalletPreview(address: string): string {
 
 export function resolveAdminPortalGate(input: AdminPortalGateInput): AdminPortalGateState {
   if (input.sessionLoading) return "LOADING";
+  if (input.walletReady && input.connectedWallet && input.connectedChainId !== input.expectedChainId) return "WRONG_CHAIN";
   if (!input.sessionAuthenticated || !input.sessionWallet) return "UNAUTHENTICATED";
   if (!input.walletReady) return "LOADING";
   if (!input.connectedWallet) return "SESSION_LOCKED_WALLET_DISCONNECTED";

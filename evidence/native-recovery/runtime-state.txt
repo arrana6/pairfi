@@ -1,0 +1,57 @@
+MainPID=75057
+NRestarts=0
+MemoryCurrent=234639360
+MemoryPeak=282116096
+Id=pairfi-live.service
+ActiveState=active
+
+MainPID=112478
+NRestarts=0
+MemoryCurrent=38887424
+MemoryPeak=54435840
+Id=pairfi-discovery-api.service
+ActiveState=active
+
+MainPID=101254
+NRestarts=0
+MemoryCurrent=27320320
+MemoryPeak=39591936
+Id=pairfi-discovery-tunnel.service
+ActiveState=active
+
+MainPID=127145
+NRestarts=0
+MemoryCurrent=157396992
+MemoryPeak=201326592
+Id=pairfi-native-api.service
+ActiveState=active
+
+MainPID=125164
+NRestarts=0
+MemoryCurrent=18186240
+MemoryPeak=51195904
+Id=pairfi-native-tunnel.service
+ActiveState=active
+               total        used        free      shared  buff/cache   available
+Mem:             954         800          69         137         367         153
+Swap:           2047         177        1870
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      40         127.0.0.1:5432      0.0.0.0:*    users:(("postgres",pid=5093,fd=6))
+LISTEN 0      4096   127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=508,fd=15))
+LISTEN 0      4096      127.0.0.54:53        0.0.0.0:*    users:(("systemd-resolve",pid=508,fd=17))
+LISTEN 0      4096         0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=1356,fd=3),("systemd",pid=1,fd=206))
+LISTEN 0      4096         0.0.0.0:111       0.0.0.0:*    users:(("rpcbind",pid=493,fd=4),("systemd",pid=1,fd=241))
+LISTEN 0      4096       127.0.0.1:4189      0.0.0.0:*    users:(("cloudflared",pid=101254,fd=8))
+LISTEN 0      511        127.0.0.1:4188      0.0.0.0:*    users:(("node",pid=112478,fd=21))
+LISTEN 0      4096       127.0.0.1:4191      0.0.0.0:*    users:(("cloudflared",pid=125164,fd=7))
+LISTEN 0      511        127.0.0.1:4190      0.0.0.0:*    users:(("node",pid=127145,fd=21))
+LISTEN 0      4096            [::]:22           [::]:*    users:(("sshd",pid=1356,fd=4),("systemd",pid=1,fd=211))
+LISTEN 0      4096            [::]:111          [::]:*    users:(("rpcbind",pid=493,fd=6),("systemd",pid=1,fd=243))
+{"path":"/api/creator/0xa5c5814ba8f5a3926513fd78ddb0968711ebe8d4","status":200,"ms":96,"rssMiB":133}
+{"path":"/api/creator/0xa5c5814ba8f5a3926513fd78ddb0968711ebe8d4","status":200,"ms":201,"rssMiB":133}
+{"path":"/api/creator/0xa5c5814ba8f5a3926513fd78ddb0968711ebe8d4","status":200,"ms":254,"rssMiB":133}
+{"path":"/api/admin/auth/nonce","status":200,"ms":7,"rssMiB":133}
+{"path":"/api/admin/auth/nonce","status":200,"ms":6,"rssMiB":133}
+{"path":"/api/admin/auth/nonce","status":200,"ms":4,"rssMiB":133}
+f6055c280ecfc25fc35e281e83a33dbaff39069fb9c2cb94017048d0a6230fc5  /opt/pairfi-native/server.mjs
+fab848e4c7496a2b4250d30834d60d4517445ae9943c2cb0e15a17e069d99339  /opt/pairfi-native/reconstruct.mjs

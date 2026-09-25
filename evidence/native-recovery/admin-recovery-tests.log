@@ -1,0 +1,17 @@
+
+> pairfi@0.1.0 validate:admin-recovery /Users/arcrypto/Documents/PairFi/native-46630-oracle
+> node --import tsx scripts/validate-admin-recovery.ts
+
+PASS authorized wallet signs in without a preexisting admin row; roles come from chain
+PASS stale metadata neither removes nor adds on-chain authority
+PASS nonce replay and simultaneous double use denied by real database transaction
+PASS unauthorized and social/embedded wallet denied even with a SUPER_ADMIN database row
+PASS no wallet proof/session denied
+PASS wrong SIWE chain, wrong RPC chain and failed role reads deny; no DB privilege fallback
+PASS backup DEFAULT_ADMIN visible without invented operational roles
+PASS server middleware checks current action role on every request; revocation and role-edit payloads denied
+PASS connected account and network changes lock portal and controls
+PASS logout revokes the persisted session
+PASS native database configuration never falls back to discovery
+PASS storage outage produces an explicit 503 without a sign-in challenge
+PASS failed session creation rolls back nonce consumption

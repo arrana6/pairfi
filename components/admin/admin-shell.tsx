@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAccount } from "wagmi";
+import { useAccount, useSwitchChain } from "wagmi";
 import {
   LayoutDashboard,
   LineChart,
@@ -86,6 +86,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     connectedAddress,
   } = useAdminSession();
   const { isConnected } = useAccount();
+  const { switchChain, isPending: switchingChain, error: switchError } = useSwitchChain();
   const { data: config } = useConfig();
   const showIdentity = adminIdentityVisible(portalGate);
   const showSidebar = adminSidebarVisible(portalGate);
@@ -94,6 +95,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="grid min-h-screen place-items-center text-sm text-muted-foreground" data-admin-gate="LOADING">
         Checking admin session…
+      </div>
+    );
+  }
+
+  if (portalGate === "WRONG_CHAIN") {
+    return (
+      <div className="grid min-h-screen place-items-center bg-grid p-4" data-admin-gate="WRONG_CHAIN">
+        <div className="w-full max-w-md space-y-4 rounded-md border bg-card p-6">
+          <h1 className="text-lg font-semibold">Switch admin network</h1>
+          <p className="text-sm text-muted-foreground">Admin access requires Robinhood Chain Testnet (46630). Switch networks to continue.</p>
+          <Button onClick={() => switchChain({ chainId: 46630 })} disabled={switchingChain}>Switch to Robinhood Chain Testnet</Button>
+          {switchError && <p className="text-xs text-rose-300">Network switch failed. Select Robinhood Chain Testnet (46630) in your wallet.</p>}
+          <WalletButton switchLabel="Switch wallet" />
+        </div>
       </div>
     );
   }
@@ -123,7 +138,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
           <p className="mt-4 text-[11px] text-muted-foreground">
-            Chain: {activeChain.name} ({activeChain.id}). The admin session stays valid until you sign out; reconnecting the same wallet unlocks the portal without a new signature.
+            Chain: {activeChain.name} ({activeChain.id}). The admin session expires after eight hours or when you sign out; reconnecting the same wallet unlocks the portal without a new signature.
           </p>
           <Link href="/" className="mt-3 inline-block text-xs text-primary hover:underline">
             Back to public app
@@ -207,7 +222,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
           <p className="mt-4 text-[11px] text-muted-foreground">
-            Chain: {activeChain.name} ({activeChain.id}). Access is restricted to active wallets in the admin user table.
+            Chain: {activeChain.name} ({activeChain.id}). Access requires a wallet signature and a current on-chain admin role. Profile labels and social sign-in grant no permissions.
           </p>
           <Link href="/" className="mt-3 inline-block text-xs text-primary hover:underline">
             Back to public app

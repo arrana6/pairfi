@@ -1,0 +1,8 @@
+{
+  "baseBranch": "codex/v1-simple-ui",
+  "baseCommit": "131a58f5e30eb2cd438051b31d85b2831c8eae89",
+  "adminSourceBranch": "codex/admin-wallet-recovery",
+  "adminTrackedDiffSha256": "6ef82294cc558939828e800c13184e74abfb7b948913def47d6bcd18cac9eb79",
+  "nativeServerBundleSha256": "f6055c280ecfc25fc35e281e83a33dbaff39069fb9c2cb94017048d0a6230fc5",
+  "nativeRecoveryBundleSha256": "fab848e4c7496a2b4250d30834d60d4517445ae9943c2cb0e15a17e069d99339"
+}

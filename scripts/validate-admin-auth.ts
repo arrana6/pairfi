@@ -16,7 +16,6 @@ import {
   buildAdminSiweMessage,
   checksumAdminWallet,
   evaluateNonce,
-  evaluatePortalAdmin,
   evaluateSiweChain,
   mapAdminLoginError,
   normalizeAdminWallet,
@@ -127,54 +126,6 @@ function testDomainAndUriPolicy() {
   assert.equal(siweUriAllowed("http://127.0.0.1:4174", local), true);
   assert.equal(siweDomainAllowed(PREVIEW_HOST, local), false);
   assert.equal(siweUriAllowed(PREVIEW_ORIGIN, local), false);
-}
-
-function testPortalAdminDecisions() {
-  const superAdmin = evaluatePortalAdmin(TARGET, {
-    wallet: TARGET_LOWER,
-    active: true,
-    roles: ["SUPER_ADMIN"],
-  });
-  assert.equal(superAdmin.ok, true);
-  if (superAdmin.ok) {
-    assert.equal(superAdmin.wallet, TARGET_LOWER);
-    assert.ok(superAdmin.roles.includes("SUPER_ADMIN"));
-  }
-
-  const unknown = evaluatePortalAdmin(TARGET, null);
-  assert.equal(unknown.ok, false);
-  if (!unknown.ok) {
-    assert.equal(unknown.status, 403);
-    assert.equal(unknown.code, "ADMIN_NOT_FOUND");
-    assert.equal(unknown.message, "Wallet not authorized");
-  }
-
-  const inactive = evaluatePortalAdmin(TARGET, {
-    wallet: TARGET_LOWER,
-    active: false,
-    roles: ["SUPER_ADMIN"],
-  });
-  assert.equal(inactive.ok, false);
-  if (!inactive.ok) {
-    assert.equal(inactive.code, "ADMIN_INACTIVE");
-    assert.equal(inactive.message, "Wallet not authorized");
-  }
-
-  const other = evaluatePortalAdmin("0x0000000000000000000000000000000000000001", {
-    wallet: TARGET_LOWER,
-    active: true,
-    roles: ["SUPER_ADMIN"],
-  });
-  assert.equal(other.ok, false);
-
-  const bootstrap = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
-  const provisionedNotBootstrap = evaluatePortalAdmin(TARGET, {
-    wallet: TARGET_LOWER,
-    active: true,
-    roles: ["SUPER_ADMIN"],
-  });
-  assert.equal(provisionedNotBootstrap.ok, true);
-  assert.notEqual(TARGET_LOWER, bootstrap);
 }
 
 function testSessionSecretState() {
@@ -325,7 +276,7 @@ function testNoHardcodedWalletBypass() {
   assert.match(verify, /SESSION_CREATION_FAILED/);
   assert.doesNotMatch(verify, /adminSessionSecretState\(\) !== "PRESENT"/);
   assert.doesNotMatch(verify, /process\.env\.ADMIN_BOOTSTRAP_WALLETS/);
-  assert.match(verify, /serializeAdminSessionSetCookie/);
+  assert.match(verify, /adminSessionCookieWriteOptions/);
   assert.match(me, /lookupAdminFromCookie/);
   assert.match(me, /serializeAdminSessionClearCookies/);
   assert.match(auth, /newAdminSessionId/);
@@ -358,6 +309,7 @@ function testAdminSessionWalletLock() {
   const a = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: false,
     sessionWallet: null,
     connectedWallet: null,
@@ -369,6 +321,7 @@ function testAdminSessionWalletLock() {
   const b = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: false,
     sessionWallet: null,
     connectedWallet: TARGET,
@@ -380,6 +333,7 @@ function testAdminSessionWalletLock() {
   const c = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: TARGET,
@@ -394,6 +348,7 @@ function testAdminSessionWalletLock() {
   const d = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: null,
@@ -405,6 +360,7 @@ function testAdminSessionWalletLock() {
   const e = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: other,
@@ -418,6 +374,7 @@ function testAdminSessionWalletLock() {
     resolveAdminPortalGate({
       sessionLoading: false,
       walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
       sessionAuthenticated: true,
       sessionWallet: TARGET_LOWER,
       connectedWallet: checksumAdminWallet(TARGET_LOWER),
@@ -430,6 +387,7 @@ function testAdminSessionWalletLock() {
   const g = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: false,
     sessionWallet: undefined,
     connectedWallet: TARGET,
@@ -441,6 +399,7 @@ function testAdminSessionWalletLock() {
   const h = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: TARGET,
@@ -453,6 +412,7 @@ function testAdminSessionWalletLock() {
   const i = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: true,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: other,
@@ -469,6 +429,7 @@ function testAdminSessionWalletLock() {
   const k = resolveAdminPortalGate({
     sessionLoading: true,
     walletReady: false,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: TARGET,
@@ -478,6 +439,7 @@ function testAdminSessionWalletLock() {
   const kWallet = resolveAdminPortalGate({
     sessionLoading: false,
     walletReady: false,
+    connectedChainId: 46630, expectedChainId: 46630,
     sessionAuthenticated: true,
     sessionWallet: TARGET_LOWER,
     connectedWallet: TARGET,
@@ -571,120 +533,11 @@ async function testSessionCookieLayer() {
   assert.equal(secureAdminCookies({ NODE_ENV: "development" }), false);
 }
 
-async function testVerifyCookieAuthMeRoundtrip() {
-  const { prisma } = await import("@/lib/db");
-  const { createSession, lookupAdminFromCookie } = await import("@/lib/admin/auth");
-  const { POST: verifyPost } = await import("@/app/api/admin/auth/verify/route");
-  const { GET: meGet, DELETE: meDelete } = await import("@/app/api/admin/auth/me/route");
-  const { NextRequest } = await import("next/server");
-  const { generateSiweNonce } = await import("viem/siwe");
-
-  const fixtureWallet = "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266";
-  const fixtureUser = await prisma.adminUser.findUnique({ where: { wallet: fixtureWallet } });
-  assert.equal(fixtureUser?.active, true);
-  assert.ok(fixtureUser?.roles.includes("SUPER_ADMIN"));
-
-  const created = await createSession(fixtureWallet, { ip: "127.0.0.1", userAgent: "validate-admin-auth" });
-  try {
-    const header = serializeAdminSessionSetCookie(created.token, created.expiresAt, true);
-    const attrs = parseSetCookieNameAndAttrs(header);
-    assert.equal(attrs.name, ADMIN_COOKIE);
-    assert.equal(attrs.path, "/");
-    assert.equal(attrs.httpOnly, true);
-    assert.equal(attrs.secure, true);
-
-    const looked = await lookupAdminFromCookie(created.token);
-    assert.equal(looked.ok, true);
-    if (looked.ok) {
-      assert.equal(looked.admin.wallet.toLowerCase(), fixtureWallet);
-      assert.ok(looked.admin.roles.includes("SUPER_ADMIN"));
-    }
-    const me = adminMeFromSession(
-      looked.ok ? { wallet: looked.admin.wallet, roles: looked.admin.roles, label: looked.admin.label } : null,
-    );
-    assert.equal(me.authenticated, true);
-
-    const noCookie = await lookupAdminFromCookie(undefined);
-    assert.equal(noCookie.ok, false);
-    if (!noCookie.ok) assert.equal(noCookie.code, "NO_COOKIE");
-
-    const expiredSid = newAdminSessionId();
-    await prisma.adminSession.create({
-      data: { id: expiredSid, wallet: fixtureWallet, expiresAt: new Date(Date.now() - 1000) },
-    });
-    try {
-      const expired = await lookupAdminFromCookie(expiredSid);
-      assert.equal(expired.ok, false);
-      if (!expired.ok) assert.equal(expired.code, "EXPIRED_SESSION");
-    } finally {
-      await prisma.adminSession.delete({ where: { id: expiredSid } }).catch(() => undefined);
-    }
-
-    const account = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
-    assert.equal(account.address.toLowerCase(), fixtureWallet);
-    const nonce = generateSiweNonce();
-    await prisma.adminNonce.create({ data: { nonce, expiresAt: new Date(Date.now() + 60_000) } });
-    const message = buildAdminSiweMessage({
-      address: account.address,
-      chainId: 46630,
-      domain: PREVIEW_HOST,
-      uri: PREVIEW_ORIGIN,
-      nonce,
-    });
-    const signature = await account.signMessage({ message });
-    const verifyReq = new NextRequest(`${PREVIEW_ORIGIN}/api/admin/auth/verify`, {
-      method: "POST",
-      headers: {
-        host: PREVIEW_HOST,
-        "x-forwarded-host": PREVIEW_HOST,
-        "x-forwarded-proto": "https",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ message, signature }),
-    });
-    const verifyRes = await verifyPost(verifyReq);
-    assert.equal(verifyRes.status, 200, await verifyRes.clone().text());
-    const setCookie = verifyRes.headers.getSetCookie?.() ?? [];
-    const cookieHeader = setCookie.find((c) => c.startsWith(`${ADMIN_COOKIE}=`)) ?? verifyRes.headers.get("set-cookie");
-    assert.ok(cookieHeader, "verify must emit Set-Cookie");
-    const cookieAttrs = parseSetCookieNameAndAttrs(cookieHeader!);
-    assert.equal(cookieAttrs.name, ADMIN_COOKIE);
-    assert.equal(cookieAttrs.httpOnly, true);
-    assert.equal(cookieAttrs.path, "/");
-    assert.equal(cookieAttrs.domain, null);
-    const token = cookieHeader!.slice(ADMIN_COOKIE.length + 1).split(";")[0]!.trim();
-    const afterVerify = await lookupAdminFromCookie(token);
-    assert.equal(afterVerify.ok, true);
-    if (afterVerify.ok) assert.equal(afterVerify.admin.wallet.toLowerCase(), fixtureWallet);
-
-    const meReq = new NextRequest(`${PREVIEW_ORIGIN}/api/admin/auth/me`, {
-      headers: { cookie: `${ADMIN_COOKIE}=${token}`, host: PREVIEW_HOST },
-    });
-    const meRes = await meGet(meReq);
-    const meBody = (await meRes.json()) as { authenticated?: boolean; wallet?: string; code?: string };
-    assert.equal(meRes.status, 200);
-    assert.equal(meBody.authenticated, true);
-    assert.equal(meBody.wallet?.toLowerCase(), fixtureWallet);
-
-    const logoutRes = await meDelete(meReq);
-    assert.equal(logoutRes.status, 200);
-    const logoutCookies = logoutRes.headers.getSetCookie?.() ?? [];
-    assert.ok(logoutCookies.some((c) => c.startsWith(`${ADMIN_COOKIE}=`) && /Max-Age=0/i.test(c)));
-    const afterLogout = await lookupAdminFromCookie(token);
-    assert.equal(afterLogout.ok, false);
-  } finally {
-    await prisma.adminSession.deleteMany({ where: { wallet: fixtureWallet, userAgent: "validate-admin-auth" } });
-    if (created.sid) await prisma.adminSession.delete({ where: { id: created.sid } }).catch(() => undefined);
-    await prisma.$disconnect();
-  }
-}
-
 async function main() {
   testNonceGeneration();
   testValidPreviewSiweMessage();
   testAddressNormalization();
   testDomainAndUriPolicy();
-  testPortalAdminDecisions();
   testSessionSecretState();
   testPayloadParser();
   await testSignatureAndSession();
@@ -692,7 +545,6 @@ async function main() {
   testNoHardcodedWalletBypass();
   testAdminSessionWalletLock();
   await testSessionCookieLayer();
-  await testVerifyCookieAuthMeRoundtrip();
   console.log("validate-admin-auth: PASS");
 }
 

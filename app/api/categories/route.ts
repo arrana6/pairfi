@@ -1,10 +1,11 @@
+import { withNativeApi } from "@/lib/native-api";
 import { serviceAssets, serviceListMarkets } from "@/lib/data/service";
 import { json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
 /** Category = quote-asset type. Live and demo both derive from markets, never fabricated. */
-export async function GET() {
+async function localGET() {
   const [{ assets }, { markets, meta }] = await Promise.all([serviceAssets(), serviceListMarkets({ limit: 500 })]);
   const types = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA", "FAN_TOKEN", "OTHER"] as const;
   const categories = types.map((type) => {
@@ -21,3 +22,5 @@ export async function GET() {
   }).filter((c) => c.marketCount > 0 || c.assetCount > 0);
   return json({ categories, meta });
 }
+
+export const GET = withNativeApi(localGET);

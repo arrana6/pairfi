@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { error, isAddress, json } from "@/lib/api/serialize";
 import { toNumber, rawToDecimal, D } from "@/lib/analytics/math";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * Portfolio combines indexed token balances (from Transfer events) with cost basis from indexed trades.
  * Balances are chain-derived; P&L figures are indexer estimates and are labelled as such in the UI.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ wallet: string }> }) {
+async function localGET(_req: Request, { params }: { params: Promise<{ wallet: string }> }) {
   const { wallet } = await params;
   if (!isAddress(wallet)) return error("Invalid wallet");
   const w = wallet.toLowerCase();
@@ -113,3 +114,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ wallet:
     })),
   });
 }
+
+export const GET = withNativeApi(localGET);

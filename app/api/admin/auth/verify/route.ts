@@ -1,13 +1,13 @@
+import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { parseSiweMessage } from "viem/siwe";
 import { recoverMessageAddress } from "viem";
 import { prisma } from "@/lib/db";
-import { ADMIN_COOKIE, createSession, publicClient } from "@/lib/admin/auth";
-import { adminSessionCookieWriteOptions, serializeAdminSessionSetCookie, secureAdminCookies } from "@/lib/admin/session-cookie";
+import { ADMIN_COOKIE, AdminAuthError, createSession, publicClient } from "@/lib/admin/auth";
+import { adminSessionCookieWriteOptions, secureAdminCookies } from "@/lib/admin/session-cookie";
 import {
   evaluateNonce,
-  evaluatePortalAdmin,
   evaluateSiweChain,
   logAdminAuthDiagnostic,
   normalizeAdminWallet,
@@ -18,16 +18,16 @@ import {
   userMessageForAuthCode,
 } from "@/lib/admin/siwe";
 import { error } from "@/lib/api/serialize";
-import { activeChain } from "@/lib/chain/config";
+import { ADMIN_CHAIN_ID } from "@/lib/admin/roles";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Sign-In with Ethereum. The wallet must (1) produce a valid signature over the exact message it signed,
- * carrying a nonce we issued, (2) exist as an active AdminUser. Database roles gate the portal UI;
- * on-chain roles gate execution. Indexer bootstrap wallets are not consulted at login.
+ * carrying a nonce we issued, (2) hold a current 46630 ProtocolAccessManager role.
+ * Native AdminUser metadata is reconstructed only after that proof; it grants no authority.
  */
-export async function POST(req: NextRequest) {
+async function localPOST(req: NextRequest) {
   const parsedBody = parseAdminVerifyPayload(await req.json().catch(() => null));
   if (!parsedBody.ok) return error(parsedBody.message, 400, undefined, parsedBody.code);
   const { message, signature } = parsedBody;
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     return error(userMessageForAuthCode("INVALID_SIWE_MESSAGE"), 400, undefined, "INVALID_SIWE_MESSAGE");
   }
 
-  const chain = evaluateSiweChain(parsed.chainId, activeChain.id);
+  const chain = evaluateSiweChain(parsed.chainId, ADMIN_CHAIN_ID);
   if (!chain.ok) return error(userMessageForAuthCode(chain.code), 400, undefined, chain.code);
 
   if (!siweDomainAllowed(parsed.domain, req.headers)) {
@@ -49,7 +49,12 @@ export async function POST(req: NextRequest) {
     return error(userMessageForAuthCode("URI_MISMATCH"), 400, undefined, "URI_MISMATCH");
   }
 
-  const nonceRow = await prisma.adminNonce.findUnique({ where: { nonce: parsed.nonce } });
+  let nonceRow;
+  try {
+    nonceRow = await prisma.adminNonce.findUnique({ where: { nonce: parsed.nonce } });
+  } catch {
+    return error(userMessageForAuthCode("ADMIN_STORAGE_UNAVAILABLE"), 503, undefined, "ADMIN_STORAGE_UNAVAILABLE");
+  }
   const nonce = evaluateNonce(nonceRow);
   if (!nonce.ok) return error(userMessageForAuthCode(nonce.code), 401, undefined, nonce.code);
 
@@ -73,17 +78,14 @@ export async function POST(req: NextRequest) {
   }
 
   const wallet = normalizeAdminWallet(parsed.address);
-  const user = await prisma.adminUser.findUnique({ where: { wallet } });
-  const decision = evaluatePortalAdmin(wallet, user);
-  if (!decision.ok) return error(decision.message, decision.status, undefined, decision.code);
-
-  await prisma.adminNonce.update({ where: { nonce: parsed.nonce }, data: { wallet } });
   const meta = requestMetaFromHeaders(req.headers);
   let token: string;
   let expiresAt: Date;
+  let roles: string[];
   try {
-    ({ token, expiresAt } = await createSession(wallet, meta));
+    ({ token, expiresAt, roles } = await createSession(wallet, meta, parsed.nonce));
   } catch (err) {
+    if (err instanceof AdminAuthError) return error(err.message, err.status, undefined, err.code);
     logAdminAuthDiagnostic("session_create", {
       name: err instanceof Error ? err.name : "unknown",
       prisma: err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : undefined,
@@ -92,16 +94,17 @@ export async function POST(req: NextRequest) {
   }
 
   const secure = secureAdminCookies();
-  const res = NextResponse.json({ ok: true, wallet, roles: decision.roles, code: "OK" });
+  const res = NextResponse.json({ ok: true, wallet, roles, code: "OK" }, { headers: { "Cache-Control": "no-store" } });
   res.cookies.set(ADMIN_COOKIE, token, adminSessionCookieWriteOptions(expiresAt, secure));
-  res.headers.append("Set-Cookie", serializeAdminSessionSetCookie(token, expiresAt, secure));
 
   try {
     await prisma.adminAction.create({
-      data: { wallet, role: decision.roles.join(","), action: "LOGIN", ip: meta.ip, userAgent: meta.userAgent },
+      data: { wallet, role: roles.join(","), action: "LOGIN", ip: meta.ip, userAgent: meta.userAgent },
     });
   } catch (err) {
     logAdminAuthDiagnostic("login_audit", { name: err instanceof Error ? err.name : "unknown" });
   }
   return res;
 }
+
+export const POST = withNativeApi(localPOST);

@@ -68,7 +68,7 @@ export function AdminAction({
   const dialogOpen = open && mutationsAllowed;
 
   const execute = async () => {
-    if (!mutationsAllowed) return;
+    if (!mutationsAllowed || !holds) return;
     const hash = await tx.run(
       [{ label: spec.title, address: spec.target, abi: spec.abi, functionName: spec.functionName, args: spec.args, value: spec.value }] as never,
       async (h) => {
@@ -175,7 +175,7 @@ export function AdminAction({
           <Button variant="outline" size="sm" onClick={propose} disabled={Boolean(proposalId) || !mutationsAllowed}>
             Create multisig proposal
           </Button>
-          <Button size="sm" onClick={execute} disabled={tx.busy || tx.state.stage === "confirmed" || !mutationsAllowed} variant={holds ? "default" : "secondary"}>
+          <Button size="sm" onClick={execute} disabled={tx.busy || tx.state.stage === "confirmed" || !mutationsAllowed || !holds} variant={holds ? "default" : "secondary"}>
             {tx.busy ? "Confirm in wallet…" : tx.state.stage === "confirmed" ? "Executed" : "Execute with wallet"}
           </Button>
         </DialogFooter>

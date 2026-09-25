@@ -2,7 +2,7 @@
   "buildCommand": "pnpm exec next build --webpack",
   "git": {
     "deploymentEnabled": {
-      "codex/v1-simple-ui": true
+      "codex/native-46630-oracle": true
     }
   }
 }

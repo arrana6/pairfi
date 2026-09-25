@@ -1,0 +1,276 @@
+[
+  {
+    "file": "app/api/admin/assets/route.ts",
+    "path": "/api/admin/assets",
+    "methods": [
+      "GET",
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/admin/audit/route.ts",
+    "path": "/api/admin/audit",
+    "methods": [
+      "GET",
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/admin/auth/me/route.ts",
+    "path": "/api/admin/auth/me",
+    "methods": [
+      "GET",
+      "DELETE"
+    ]
+  },
+  {
+    "file": "app/api/admin/auth/nonce/route.ts",
+    "path": "/api/admin/auth/nonce",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/admin/auth/verify/route.ts",
+    "path": "/api/admin/auth/verify",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/admin/dashboard/route.ts",
+    "path": "/api/admin/dashboard",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/admin/fees/route.ts",
+    "path": "/api/admin/fees",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/admin/markets/route.ts",
+    "path": "/api/admin/markets",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/admin/markets/[pairId]/route.ts",
+    "path": "/api/admin/markets/[pairId]",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/admin/oracles/route.ts",
+    "path": "/api/admin/oracles",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/admin/proposals/route.ts",
+    "path": "/api/admin/proposals",
+    "methods": [
+      "GET",
+      "POST",
+      "PATCH"
+    ]
+  },
+  {
+    "file": "app/api/admin/risk/route.ts",
+    "path": "/api/admin/risk",
+    "methods": [
+      "GET",
+      "PATCH"
+    ]
+  },
+  {
+    "file": "app/api/admin/treasury/route.ts",
+    "path": "/api/admin/treasury",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/admin/users/route.ts",
+    "path": "/api/admin/users",
+    "methods": [
+      "GET",
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/assets/route.ts",
+    "path": "/api/assets",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/assets/[address]/route.ts",
+    "path": "/api/assets/[address]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/categories/route.ts",
+    "path": "/api/categories",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/compare/route.ts",
+    "path": "/api/compare",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/config/route.ts",
+    "path": "/api/config",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/creator/[wallet]/route.ts",
+    "path": "/api/creator/[wallet]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/data/status/route.ts",
+    "path": "/api/data/status",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/home/markets/route.ts",
+    "path": "/api/home/markets",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/launch/metadata/route.ts",
+    "path": "/api/launch/metadata",
+    "methods": [
+      "GET",
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/launch/token/[address]/route.ts",
+    "path": "/api/launch/token/[address]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/leaderboard/route.ts",
+    "path": "/api/leaderboard",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/markets/route.ts",
+    "path": "/api/markets",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/markets/[pairId]/route.ts",
+    "path": "/api/markets/[pairId]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/narratives/route.ts",
+    "path": "/api/narratives",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/pairs/[pairId]/chart/route.ts",
+    "path": "/api/pairs/[pairId]/chart",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/pairs/[pairId]/holders/route.ts",
+    "path": "/api/pairs/[pairId]/holders",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/pairs/[pairId]/position/[wallet]/route.ts",
+    "path": "/api/pairs/[pairId]/position/[wallet]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/pairs/[pairId]/relative-performance/route.ts",
+    "path": "/api/pairs/[pairId]/relative-performance",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/pairs/[pairId]/trades/route.ts",
+    "path": "/api/pairs/[pairId]/trades",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/portfolio/[wallet]/route.ts",
+    "path": "/api/portfolio/[wallet]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/search/route.ts",
+    "path": "/api/search",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/stats/route.ts",
+    "path": "/api/stats",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/tokens/route.ts",
+    "path": "/api/tokens",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/tokens/[address]/route.ts",
+    "path": "/api/tokens/[address]",
+    "methods": [
+      "GET"
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { json } from "@/lib/api/serialize";
 import { isDemoData } from "@/lib/data/mode";
@@ -5,7 +6,7 @@ import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function localGET() {
   if (!isDemoData()) return json({ tokens: [] });
   if (!(await indexerFollowsLiveFactory())) return json({ tokens: [] });
   const tokens = await prisma.token.findMany({
@@ -30,3 +31,5 @@ export async function GET() {
     })),
   });
 }
+
+export const GET = withNativeApi(localGET);

@@ -9,7 +9,7 @@ export function appPublicClient(): PublicClient {
   const url = process.env.INDEXER_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? activeChain.rpcUrls.default.http[0];
   cached = createPublicClient({
     chain: activeChain,
-    transport: http(url),
+    transport: http(url, { timeout: 1800, retryCount: 0, batch: { wait: 5 } }),
   });
   return cached;
 }

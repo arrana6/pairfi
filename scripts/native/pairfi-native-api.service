@@ -1,0 +1,40 @@
+[Unit]
+Description=PairFi native 46630 Preview API and event indexer
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/pairfi-native
+StateDirectory=pairfi-native
+StateDirectoryMode=0700
+LoadCredential=runtime.json:/etc/pairfi-native/runtime.json
+LoadCredential=token:/etc/pairfi-native/token
+LoadCredential=discovery-token:/etc/pairfi-discovery-api/token
+Environment=PAIRFI_NATIVE_CONFIG=%d/runtime.json
+Environment=PAIRFI_NATIVE_TOKEN_FILE=%d/token
+Environment=PAIRFI_NATIVE_DISCOVERY_TOKEN_FILE=%d/discovery-token
+Environment=PAIRFI_NATIVE_INDEXING=1
+Environment=PAIRFI_NATIVE_DISCOVERY_LOOPBACK=1
+ExecStart=/opt/pairfi-live/node-v22.23.2-linux-x64/bin/node --max-old-space-size=96 /opt/pairfi-native/runtime.mjs
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=120
+MemoryMax=192M
+MemorySwapMax=32M
+CPUQuota=35%
+Nice=10
+TasksMax=48
+LimitNOFILE=256
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

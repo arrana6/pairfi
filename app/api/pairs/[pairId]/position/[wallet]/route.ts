@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { error, isAddress, isBytes32, json } from "@/lib/api/serialize";
 import { isLiveData } from "@/lib/data/mode";
@@ -13,7 +14,7 @@ function usdFromRaw(raw: bigint | null): string | null {
   return neg ? `-${body}` : body;
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ pairId: string; wallet: string }> }) {
+async function localGET(_req: Request, { params }: { params: Promise<{ pairId: string; wallet: string }> }) {
   const { pairId, wallet } = await params;
   if (!isBytes32(pairId)) return error("Invalid pair id");
   if (!isAddress(wallet)) return error("Invalid wallet");
@@ -86,3 +87,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ pairId:
     available: true,
   });
 }
+
+export const GET = withNativeApi(localGET);

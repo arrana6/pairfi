@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -38,7 +39,7 @@ const schema = z.object({
  * the on-chain metadataURI (pairfi://meta/<id>) and linked to the token when PairCreated is indexed.
  * Nothing here affects on-chain behaviour; it is display metadata only.
  */
-export async function POST(req: NextRequest) {
+async function localPOST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return error("Invalid metadata", 400, parsed.error.flatten());
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
   return json({ id: meta.id, metadataURI: `pairfi://meta/${meta.id}`, similarSymbols: similar });
 }
 
-export async function GET(req: NextRequest) {
+async function localGET(req: NextRequest) {
   const symbol = req.nextUrl.searchParams.get("symbol");
   if (!symbol) return json({ similar: [] });
   const similar = await prisma.token.findMany({
@@ -74,3 +75,6 @@ export async function GET(req: NextRequest) {
   });
   return json({ similar });
 }
+
+export const GET = withNativeApi(localGET);
+export const POST = withNativeApi(localPOST);

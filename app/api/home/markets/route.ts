@@ -1,10 +1,11 @@
+import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
 import { listHomeMarkets } from "@/lib/home/markets";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   try {
     return json(
@@ -19,3 +20,5 @@ export async function GET(req: NextRequest) {
     return error("Markets are temporarily unavailable. Please try again.", 503);
   }
 }
+
+export const GET = withNativeApi(localGET);

@@ -1,9 +1,10 @@
+import { withNativeApi } from "@/lib/native-api";
 import { serviceLaunchToken } from "@/lib/data/service";
 import { error, isAddress, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
+async function localGET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!address || !isAddress(address)) return error("Invalid address");
   const result = await serviceLaunchToken(address);
@@ -12,3 +13,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ address
   }
   return json(result);
 }
+
+export const GET = withNativeApi(localGET);

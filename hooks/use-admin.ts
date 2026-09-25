@@ -7,6 +7,7 @@ import { useAccount, useWalletClient } from "wagmi";
 import { parseSiweMessage } from "viem/siwe";
 import { api, ApiError } from "@/hooks/use-api";
 import { activeChain } from "@/lib/chain/config";
+import { ADMIN_CHAIN_ID } from "@/lib/admin/roles";
 import {
   ADMIN_QUERY_ROOT,
   adminMutationsAllowed,
@@ -56,7 +57,9 @@ export function useAdminSession() {
         throw e;
       }
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 15_000,
+    retry: false,
   });
 
   const signIn = useMutation({
@@ -64,7 +67,7 @@ export function useAdminSession() {
       if (!address || !isConnected) {
         throw new AdminLoginError("Connect a wallet first.", "disconnected");
       }
-      if (chainId !== activeChain.id) {
+      if (chainId !== ADMIN_CHAIN_ID || activeChain.id !== ADMIN_CHAIN_ID) {
         throw new AdminLoginError(
           `Wrong network. Switch your wallet to ${activeChain.name} (${activeChain.id}) and try again.`,
           "wrong_chain",
@@ -97,7 +100,7 @@ export function useAdminSession() {
       const parsed = parseSiweMessage(message);
       if (!parsed.address) throw new AdminLoginError("Unable to construct the sign-in message.", "siwe_parse");
       assertMatchingSiweAddress(parsed.address, signingAddress);
-      if (parsed.chainId !== activeChain.id) {
+      if (parsed.chainId !== ADMIN_CHAIN_ID || activeChain.id !== ADMIN_CHAIN_ID) {
         throw new AdminLoginError(
           `Wrong network. Switch your wallet to ${activeChain.name} (${activeChain.id}) and try again.`,
           "wrong_chain",
@@ -143,20 +146,22 @@ export function useAdminSession() {
     },
   });
 
-  const walletReadyForGate = hydrated && status !== "reconnecting";
+  const walletReadyForGate = hydrated && status !== "reconnecting" && status !== "connecting";
 
   const portalGate: AdminPortalGateState = resolveAdminPortalGate({
     sessionLoading: me.isPending,
     walletReady: walletReadyForGate,
-    sessionAuthenticated: Boolean(me.data?.authenticated),
+    sessionAuthenticated: Boolean(me.data?.authenticated) && !me.isError,
     sessionWallet: me.data?.wallet,
     connectedWallet: address,
+    connectedChainId: chainId,
+    expectedChainId: ADMIN_CHAIN_ID,
   });
 
   const portalUnlocked = adminPortalContentVisible(portalGate);
   const mutationsAllowed = adminMutationsAllowed(portalGate);
   const sessionMismatch = portalGate === "SESSION_WALLET_MISMATCH";
-  const loginError = signIn.isError ? mapAdminLoginError(signIn.error) : null;
+  const loginError = signIn.isError ? mapAdminLoginError(signIn.error) : me.isError ? mapAdminLoginError(me.error) : null;
 
   return {
     me: me.data,

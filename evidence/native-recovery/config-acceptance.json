@@ -1,0 +1,32 @@
+{
+  "chain": {
+    "id": 46630,
+    "name": "Robinhood Chain Testnet",
+    "testnet": true,
+    "local": false,
+    "explorer": "https://explorer.testnet.chain.robinhood.com"
+  },
+  "protocol": {
+    "id": 1,
+    "creatorFeeBps": 30,
+    "protocolFeeBps": 95,
+    "launchFee": "0",
+    "secondaryPairActivationFeeUsd": "1000000000000000000",
+    "launchesPaused": false,
+    "tradingPaused": false,
+    "assetRegistryPaused": false,
+    "updatedAt": "2026-09-25T17:25:57.067Z"
+  },
+  "indexer": {
+    "lastBlock": "124212928",
+    "updatedAt": "2026-09-25T17:25:51.686Z",
+    "startBlock": "119872450",
+    "factory": "0x16E0362187c31a35eed7D46c41c0B66aDC3EBf49",
+    "chainId": 46630
+  },
+  "protocolConfigured": true,
+  "latestIndexing": {
+    "indexedThrough": "124212928",
+    "markets": 5
+  }
+}

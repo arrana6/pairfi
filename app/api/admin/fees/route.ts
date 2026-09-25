@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
 import { publicClient } from "@/lib/admin/auth";
@@ -8,7 +9,7 @@ import { FeeManagerAbi } from "@/lib/abis";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const { feeManager } = loadDeployment(activeChain.id);
   const [history, proposals, state] = await Promise.all([
     prisma.feeChange.findMany({ orderBy: { timestamp: "desc" }, take: 50 }),
@@ -63,3 +64,5 @@ export const GET = adminRoute(undefined, async () => {
   }
   return json({ onChain, indexed: state, history, proposals, feeManager });
 });
+
+export const GET = withNativeApi(localGET);

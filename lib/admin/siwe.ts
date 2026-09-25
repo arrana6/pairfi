@@ -12,16 +12,6 @@ export type AdminWalletSigner = {
 
 export type HeaderLike = { get(name: string): string | null };
 
-export type PortalAdminRecord = {
-  wallet: string;
-  active: boolean;
-  roles: string[];
-};
-
-export type PortalAdminDecision =
-  | { ok: true; wallet: string; roles: string[] }
-  | { ok: false; status: 403; code: "ADMIN_NOT_FOUND" | "ADMIN_INACTIVE"; message: string };
-
 export type AdminAuthFailCode =
   | "INVALID_PAYLOAD"
   | "INVALID_SIWE_MESSAGE"
@@ -175,6 +165,10 @@ export function parseAdminVerifyPayload(body: unknown): { ok: true; message: str
 
 export function userMessageForAuthCode(code: AdminAuthFailCode | string): string {
   switch (code) {
+    case "ADMIN_STORAGE_UNAVAILABLE":
+      return "Admin sign-in storage is unavailable. The native database must be restored before signing in.";
+    case "ROLE_LOOKUP_UNAVAILABLE":
+      return "Unable to verify admin roles on Robinhood Chain Testnet (46630). Please retry.";
     case "SIGNATURE_INVALID":
       return "Wallet signature invalid";
     case "SESSION_CREATION_FAILED":
@@ -192,17 +186,6 @@ export function userMessageForAuthCode(code: AdminAuthFailCode | string): string
     default:
       return "Admin authentication failed.";
   }
-}
-
-export function evaluatePortalAdmin(wallet: string, user: PortalAdminRecord | null): PortalAdminDecision {
-  const normalized = normalizeAdminWallet(wallet);
-  if (!user || normalizeAdminWallet(user.wallet) !== normalized) {
-    return { ok: false, status: 403, code: "ADMIN_NOT_FOUND", message: "Wallet not authorized" };
-  }
-  if (!user.active) {
-    return { ok: false, status: 403, code: "ADMIN_INACTIVE", message: "Wallet not authorized" };
-  }
-  return { ok: true, wallet: normalized, roles: user.roles };
 }
 
 export function adminSessionCookieOptions(expiresAt: Date, secure: boolean) {

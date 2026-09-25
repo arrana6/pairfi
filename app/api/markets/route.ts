@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { serviceListMarkets } from "@/lib/data/service";
 import type { MarketSort } from "@/lib/api/markets";
@@ -5,7 +6,7 @@ import { error, intParam, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   try {
     const result = await serviceListMarkets({
@@ -24,3 +25,5 @@ export async function GET(req: NextRequest) {
     return error(message, 503);
   }
 }
+
+export const GET = withNativeApi(localGET);

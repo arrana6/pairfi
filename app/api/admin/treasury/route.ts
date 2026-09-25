@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { erc20Abi, type Address } from "viem";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -11,7 +12,7 @@ import { BondingCurveAbi } from "@/lib/abis";
 export const dynamic = "force-dynamic";
 
 /** Treasury balances are read live from chain; the database only supplies the asset list and history. */
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const { treasury } = loadDeployment(activeChain.id);
   const [assets, txs, proposals, pairs, feeEvents] = await Promise.all([
     prisma.asset.findMany(),
@@ -63,3 +64,5 @@ export const GET = adminRoute(undefined, async () => {
     proposals,
   });
 });
+
+export const GET = withNativeApi(localGET);

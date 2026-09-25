@@ -1,0 +1,25 @@
+{
+  "throwawayWallet": "0xb550E8685348b69B98E2aEeb8D12D4D41426B3B9",
+  "results": [
+    {
+      "chainId": 4663,
+      "status": 400,
+      "body": {
+        "error": "Wrong network. Switch your wallet to the configured PairFi chain and try again.",
+        "code": "CHAIN_MISMATCH"
+      },
+      "hasCookie": false,
+      "ms": 275
+    },
+    {
+      "chainId": 46630,
+      "status": 403,
+      "body": {
+        "error": "Wallet has no PairFi admin role on chain 46630.",
+        "code": "ADMIN_NOT_FOUND"
+      },
+      "hasCookie": false,
+      "ms": 2114
+    }
+  ]
+}
