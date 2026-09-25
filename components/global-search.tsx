@@ -185,7 +185,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
           <span className="font-medium">{t.symbol}</span>
           <span className="text-muted-foreground">{t.name}</span>
           <span className="mono text-[10px] text-muted-foreground">{shortAddress(t.address, 4)}</span>
-          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} markets</span>
+          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} {t.source === 'discovery' ? 'matched pairs' : 'markets'}</span>
         </>
       ),
     });
