@@ -94,7 +94,9 @@ export function decideBaseQuote(currency0: Address, currency1: Address): QuoteDe
   } else if (r1 != null && r0 == null) {
     return { base: c0, quote: c1, baseIsCurrency0: true, quoteRank: r1, reason: "canonical_quote" };
   }
-  return { base: c0, quote: c1, baseIsCurrency0: true, quoteRank: null, reason: "address_sort" };
+  return c0.toLowerCase() < c1.toLowerCase()
+    ? { base: c0, quote: c1, baseIsCurrency0: true, quoteRank: null, reason: "address_sort" }
+    : { base: c1, quote: c0, baseIsCurrency0: false, quoteRank: null, reason: "address_sort" };
 }
 
 export function isPoolId(value: string): boolean {

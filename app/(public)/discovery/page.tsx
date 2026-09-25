@@ -27,6 +27,9 @@ function DiscoveryInner() {
   const [draft, setDraft] = useState(q);
   const { data, isLoading, isError } = useDiscoveryMarkets({
     venue,
+    base: sp.get("base") ?? undefined,
+    quote: sp.get("quote") ?? undefined,
+    cursor: sp.get("cursor") ?? undefined,
     q: q || undefined,
     sort: "new",
     new: onlyNew ? "1" : undefined,
@@ -54,9 +57,9 @@ function DiscoveryInner() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker">Internal preview</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Robinhood market discovery</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Robinhood pool catalog</h1>
           <p className="text-sm text-muted-foreground">
-            Read-only index of on-chain markets on Robinhood Chain Mainnet · 4663. External venues are labeled and are not PairFi launches. Trading is not enabled.
+            Pool-level view of on-chain markets on Robinhood Chain Mainnet · 4663. External venues are labeled and are not PairFi launches. Trading is not enabled.
           </p>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -64,6 +67,7 @@ function DiscoveryInner() {
         </p>
       </div>
 
+      {data?.nextCursor && <Link className="text-xs text-primary" href={href({cursor:data.nextCursor})}>Next pools →</Link>}
       <div className="flex flex-wrap items-center gap-2">
         <Link href={href({ new: undefined, venue: undefined })} className={chip(!onlyNew && !venue)}>
           All

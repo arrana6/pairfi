@@ -1,3 +1,4 @@
+import { canonicalPoolSql } from "@/lib/discovery/pair-sql";
 import { metricCoverageSql, metricRecentSql } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { HomeBoard, HomeVenue } from "./ranking";
@@ -71,6 +72,7 @@ export function homeCatalogQuery(input: {
       LEFT JOIN recent s ON s."marketId" = m.id
       LEFT JOIN "DiscoveryMetricCursor" c ON c.id=(m."chainId"::text || ':' || m."venueId")` : Prisma.empty}
     WHERE m."chainId" = ${input.chainId}
+      ${input.discoveryIds ? Prisma.empty : Prisma.sql`AND ${canonicalPoolSql(venue)}`}
       ${input.discoveryIds ? Prisma.sql`AND m.id IN (${Prisma.join(input.discoveryIds.length ? input.discoveryIds : ["__empty__"])})` : Prisma.empty}
       ${venue === "uniswap-v4" || venue === "uniswap-v2" ? Prisma.sql`AND m."venueId" = ${venue}` : Prisma.empty}
       ${board === "new" ? Prisma.sql`AND m."createdAt" >= ${week}` : Prisma.empty}
@@ -80,7 +82,7 @@ export function homeCatalogQuery(input: {
   const score = Prisma.sql`coalesce(volume, 0) + coalesce("trades24h", 0) * 25 +
     CASE WHEN last <= ${now} AND last > ${new Date(now.getTime() - 3_600_000)} THEN 100
       WHEN last <= ${now} AND last > ${since} THEN 10 ELSE 0 END`;
-  const order = board === "trending" ? Prisma.sql`complete DESC, ${score} DESC, source, id`
+  const order = board === "trending" ? Prisma.sql`complete DESC, ${score} DESC, last DESC NULLS LAST, source, id`
     : board === "volume" ? Prisma.sql`volume DESC NULLS LAST, coalesce("trades24h", 0) DESC, source, id`
     : board === "liquidity" ? Prisma.sql`liquidity DESC NULLS LAST, source, id`
     : board === "new" || board === "pairfi" || venue === "pairfi" ? Prisma.sql`created DESC, source, id`

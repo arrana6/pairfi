@@ -184,8 +184,8 @@ function testSearchAndRouting() {
   assert.match(search, /Highest Liquidity|primary/);
   assert.match(search, /mergeDiscoverySearch/);
   const global = read("components/global-search.tsx");
-  assert.match(global, /t\.markets/);
-  assert.match(global, /Highest Liquidity/);
+  assert.match(global, /m\.poolCount/);
+  assert.match(global, /Section title="Pools"/);
   const svc = read("lib/data/service.ts");
   assert.match(svc, /mergeDiscoverySearch/);
   assert.match(svc, /discoveredMarkets/);

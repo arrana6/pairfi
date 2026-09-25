@@ -20,6 +20,7 @@ export type { HomeBoard, HomeVenue } from "@/lib/home/ranking";
 
 
 export type HomeMarketRow = {
+  poolCount?: number;
   id: string;
   source: "pairfi" | "discovery";
   href: string;

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useHomeMarkets, type HomeMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPercent, formatUsd, timeAgo } from "@/lib/format";
+import { formatPercent, formatQuotePrice, formatUsd, timeAgo, shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const BOARDS = [
@@ -192,7 +192,7 @@ function HomeMarketList({
               <tr key={m.id} className="border-t hover:bg-white/[0.02]">
                 <td className="px-3 py-2.5">
                   <Link href={m.href} className="leading-tight">
-                    <p className="font-medium">{m.pair}</p>
+                    <p className="font-medium">{m.pair}</p>{!m.native&&<p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{shortAddress(m.base.address)} / {shortAddress(m.quote.address)}</p>}
                     <p className="text-[11px] text-muted-foreground">{m.native ? "PairFi Native" : m.chainLabel}</p>
                   </Link>
                 </td>
@@ -203,7 +203,7 @@ function HomeMarketList({
                 <td className="tabular px-3 text-right">{dash(m.native ? m.trades24h ?? m.trades : m.trades24h)}</td>
                 <td className="px-3 text-right text-muted-foreground">{timeAgo(m.createdAt)}</td>
                 <td className="px-3">
-                  <VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />
+                  <span className="inline-flex flex-wrap items-center gap-1"><VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />{(m.poolCount??1)>1&&<span className="text-[10px] text-muted-foreground">· {m.poolCount} pools</span>}</span>
                 </td>
               </tr>
             ))}
@@ -220,10 +220,10 @@ function HomeMarketList({
           <Link key={m.id} href={m.href} className="block rounded-md border bg-card p-3">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-medium">{m.pair}</p>
+                <p className="font-medium">{m.pair}</p>{!m.native&&<p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{shortAddress(m.base.address)} / {shortAddress(m.quote.address)}</p>}
                 <p className="text-[11px] text-muted-foreground">{priceCell(m)}</p>
               </div>
-              <VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />
+              <span className="inline-flex flex-wrap items-center gap-1"><VenueBadge classification={m.classification} venueName={m.venueLabel} venueId={m.venueId} />{(m.poolCount??1)>1&&<span className="text-[10px] text-muted-foreground">· {m.poolCount} pools</span>}</span>
             </div>
             <dl className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
               <div>
@@ -247,8 +247,8 @@ function HomeMarketList({
 }
 
 function priceCell(m: HomeMarketRow) {
-  if (m.priceUsd) return formatUsd(m.priceUsd, false);
-  if (m.priceQuote) return m.priceQuote;
+  if (m.priceUsd != null) return formatUsd(m.priceUsd, false);
+  if (m.priceQuote != null) return formatQuotePrice(m.priceQuote, m.quote.symbol);
   return "—";
 }
 

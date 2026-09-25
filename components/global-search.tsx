@@ -113,7 +113,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
             </p>
           )}
           {group(rows, "token").length ? (
-            <Section title="Assets">
+            <Section title="Tokens">
               {group(rows, "token").map((row) => (
                 <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
@@ -122,12 +122,17 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
             </Section>
           ) : null}
           {group(rows, "pair").length ? (
-            <Section title="Markets">
+            <Section title="Pairs">
               {group(rows, "pair").map((row) => (
                 <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
+            </Section>
+          ) : null}
+          {group(rows, "pool").length ? (
+            <Section title="Pools">
+              {group(rows, "pool").map(row => <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>{row.children}</Row>)}
             </Section>
           ) : null}
           {group(rows, "quote").length ? (
@@ -163,7 +168,7 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
   );
 }
 
-type RowKind = "token" | "pair" | "quote" | "narrative" | "creator";
+type RowKind = "token" | "pair" | "pool" | "quote" | "narrative" | "creator";
 type SearchRow = { key: string; kind: RowKind; go: () => void; children: React.ReactNode };
 
 function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (href: string) => void): SearchRow[] {
@@ -171,7 +176,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
   const rows: SearchRow[] = [];
   for (const t of data.tokens ?? []) {
     rows.push({
-      key: `token-${t.address}`,
+      key: `token-${t.source}-${t.address}`,
       kind: "token",
       go: () => go(t.href ?? `/tokens/${t.address}`),
       children: (
@@ -183,30 +188,13 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
         </>
       ),
     });
-    if ((t.markets?.length ?? 0) > 1) {
-      for (const m of t.markets ?? []) {
-        rows.push({
-          key: `token-market-${t.address}-${m.pairId}`,
-          kind: "pair",
-          go: () => go(m.href ?? `/pairs/${m.pairId}`),
-          children: (
-            <>
-              <span className="font-medium">{m.symbol}</span>
-              <span className="text-muted-foreground">{m.venueLabel ?? m.name}</span>
-              {m.primary ? <span className="text-[10px] uppercase tracking-wider text-primary">Highest Liquidity</span> : null}
-              <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
-            </>
-          ),
-        });
-      }
-    }
   }
   for (const m of data.markets) {
     const [base, quote] = m.symbol.split(" / ");
     const match = searchMatchLabel(searchMatchKind(q, m));
     rows.push({
       key: `pair-${m.pairId}`,
-      kind: "pair",
+      kind: m.resultKind ?? "pair",
       go: () => go(m.href ?? `/pairs/${m.pairId}`),
       children: (
         <>
@@ -214,8 +202,8 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
             {base ?? m.symbol}
             {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
           </span>
-          <span className="truncate text-muted-foreground">{match ?? m.name}</span>
-          <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}</span>
+          <span className="truncate text-muted-foreground">{m.source === "discovery" && m.baseAddress ? shortAddress(m.baseAddress) : match ?? m.name}</span>
+          <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}{m.poolCount && m.poolCount > 1 ? ` · ${m.poolCountLowerBound ? "≥" : ""}${m.poolCount} pools` : ""}</span>
           <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
           {m.source === "pairfi" && m.status ? <span className="text-[10px] text-muted-foreground">{m.status}</span> : null}
         </>

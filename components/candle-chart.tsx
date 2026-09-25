@@ -96,6 +96,7 @@ export function CandleChart({
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const priceLineRef = useRef<IPriceLine | null>(null);
   const fittedRef = useRef(false);
+  const priorRowsRef = useRef<ChartRow[]>([]);
   const byTimeRef = useRef<Map<UTCTimestamp, ChartRow>>(new Map());
   const axisDigitsRef = useRef(8);
   const onHoverRef = useRef(onHoverOhlc);
@@ -150,7 +151,7 @@ export function CandleChart({
         background: { type: ColorType.Solid, color: "transparent" },
         textColor: "rgba(255,255,255,0.55)",
         fontSize: 11,
-        attributionLogo: false,
+        attributionLogo: true,
       },
       grid: {
         vertLines: { color: "rgba(255,255,255,0.05)" },
@@ -237,6 +238,7 @@ export function CandleChart({
     volumeSeriesRef.current = volumeSeries;
     priceLineRef.current = null;
     fittedRef.current = false;
+    priorRowsRef.current = [];
 
     return () => {
       onHoverRef.current?.(null);
@@ -254,22 +256,20 @@ export function CandleChart({
     const chart = chartRef.current;
     byTimeRef.current = new Map(rows.map((r) => [r.time, r]));
     if (!candleSeries || !volumeSeries || !chart) return;
-    candleSeries.setData(
-      rows.map((r) => ({
-        time: r.time,
-        open: r.openN,
-        high: r.highN,
-        low: r.lowN,
-        close: r.closeN,
-      })),
-    );
-    volumeSeries.setData(
-      rows.map((r) => ({
-        time: r.time,
-        value: r.volumeN,
-        color: r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)",
-      })),
-    );
+    const previous = priorRowsRef.current;
+    const candleData = (r: ChartRow) => ({time:r.time,open:r.openN,high:r.highN,low:r.lowN,close:r.closeN});
+    const volumeData = (r: ChartRow) => ({time:r.time,value:r.volumeN,color:r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)"});
+    const incremental = previous.length > 0 && rows.length >= previous.length && previous.slice(0,-1).every((r,i)=>JSON.stringify(r)===JSON.stringify(rows[i])) && rows[previous.length-1]?.time===previous.at(-1)?.time;
+    if (incremental) {
+      for (const row of rows.slice(previous.length-1)) {
+        candleSeries.update(candleData(row));
+        volumeSeries.update(volumeData(row));
+      }
+    } else {
+      candleSeries.setData(rows.map(candleData));
+      volumeSeries.setData(rows.map(volumeData));
+    }
+    priorRowsRef.current = rows;
     if (!fittedRef.current && rows.length > 0) {
       chart.timeScale().fitContent();
       fittedRef.current = true;

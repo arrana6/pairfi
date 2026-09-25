@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import type {
   AppConfig,
   Asset,
@@ -149,6 +149,9 @@ export type SearchResult = {
     source?: "pairfi" | "discovery";
     liquidityUsd?: string | null;
     primary?: boolean;
+    resultKind?: "pair" | "pool";
+    poolCount?: number;
+    poolCountLowerBound?: boolean;
     baseAddress?: string;
     quoteAddress?: string;
   }[];
@@ -168,6 +171,7 @@ export type SearchResult = {
 };
 
 export type HomeMarketRow = {
+  poolCount?: number;
   id: string;
   source: "pairfi" | "discovery";
   href: string;
@@ -326,13 +330,7 @@ export const useDiscoveryMarketPassport = (
     { refetchInterval: 15_000 },
   );
 
-export const useDiscoveryCandles = (
-  chainId: string | undefined,
-  venueId: string | undefined,
-  poolId: string | undefined,
-  interval = "5m",
-) =>
-  useApi<{
+export type DiscoveryCandleResponse = {
     interval: string;
     candles: {
       t: string;
@@ -349,13 +347,30 @@ export const useDiscoveryCandles = (
       v: string;
       n: number;
     }[];
-  }>(
-    ["discovery-candles", chainId, venueId, poolId, interval],
-    chainId && venueId && poolId
-      ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}/candles?interval=${interval}`
-      : null,
-    { refetchInterval: 15_000 },
-  );
+  };
+export const useDiscoveryCandles = (
+  chainId: string | undefined, venueId: string | undefined, poolId: string | undefined, interval = "5m",
+) => {
+  const client = useQueryClient();
+  const key = ["discovery-candles", chainId, venueId, poolId, interval];
+  return useQuery<DiscoveryCandleResponse>({
+    queryKey: key,
+    enabled: Boolean(chainId && venueId && poolId),
+    queryFn: async () => {
+      const previous = client.getQueryData<DiscoveryCandleResponse>(key);
+      // Fetch just a bounded tail after initial history. Widen it after a suspended tab.
+      const seconds = interval === "1d" ? 86400 : interval === "1h" ? 3600 : 300;
+      const last = previous?.candles.at(-1);
+      const limit = last ? Math.min(400, Math.max(2, Math.ceil((Date.now()-Date.parse(last.t))/1000/seconds)+2)) : 400;
+      const next = await api<DiscoveryCandleResponse>(`/api/discovery/markets/${chainId}/${venueId}/${poolId}/candles?interval=${interval}&limit=${limit}`);
+      if (!previous || !last) return next;
+      const merged = new Map(previous.candles.map(c => [c.t,c]));
+      for (const candle of next.candles) merged.set(candle.t,candle);
+      return {...next, candles:[...merged.values()].sort((a,b)=>Date.parse(a.t)-Date.parse(b.t)).slice(-400)};
+    },
+    refetchInterval: 15000,
+  });
+};
 
 export type DiscoveryMarketRow = {
   marketKey: string;
@@ -366,6 +381,18 @@ export type DiscoveryMarketRow = {
   pair: string;
   poolId: string;
   poolAddress: string | null;
+  poolManager?: string | null;
+  currency0?: string;
+  currency1?: string;
+  hooks?: string | null;
+  tickSpacing?: number | null;
+  createdBlock?: string;
+  volume24hQuote?: string | null;
+  liquidityBase?: string | null;
+  liquidityQuote?: string | null;
+  change5mPct?: string | null;
+  change1hPct?: string | null;
+  change6hPct?: string | null;
   base: { address: string; symbol: string | null; name: string | null; decimals?: number | null; totalSupply?: string | null };
   quote: { address: string; symbol: string | null; name: string | null; decimals?: number | null; totalSupply?: string | null };
   priceQuote: string | null;
@@ -390,6 +417,10 @@ export type DiscoveryMarketRow = {
 };
 
 export type DiscoverySwapRow = {
+  id: string;
+  baseAmount: string;
+  quoteAmount: string;
+  priceUsd: string | null;
   txHash: string;
   timestamp: string;
   side: string;

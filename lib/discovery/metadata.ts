@@ -136,10 +136,10 @@ export function resolveTokenMetadata(input: TokenMetadataInput): ResolvedTokenMe
   };
 }
 
-export function displaySymbol(asset: { symbol: string | null; normalizedAddress: string }): string {
-  return asset.symbol || `${asset.normalizedAddress.slice(0, 6)}…${asset.normalizedAddress.slice(-4)}`;
+export function displaySymbol(asset: { symbol: string | null; normalizedAddress: string; metadataStatus?: string }): string {
+  return (asset.metadataStatus !== "FAILED" && asset.metadataStatus !== "UNSAFE" ? asset.symbol : null) || `${asset.normalizedAddress.slice(0, 6)}…${asset.normalizedAddress.slice(-4)}`;
 }
 
-export function displayName(asset: { name: string | null; symbol: string | null; normalizedAddress: string }): string {
+export function displayName(asset: { name: string | null; symbol: string | null; normalizedAddress: string; metadataStatus?: string }): string {
   return asset.name || displaySymbol(asset);
 }

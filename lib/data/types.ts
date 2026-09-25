@@ -54,6 +54,9 @@ export type SearchPayload = {
     source?: "pairfi" | "discovery";
     liquidityUsd?: string | null;
     primary?: boolean;
+    resultKind?: "pair" | "pool";
+    poolCount?: number;
+    poolCountLowerBound?: boolean;
     baseAddress?: string;
     quoteAddress?: string;
   }[];

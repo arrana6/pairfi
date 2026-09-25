@@ -1,3 +1,4 @@
+import { groupPools } from "@/lib/discovery/terminal";
 import type { SearchPayload } from "@/lib/data/types";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
@@ -51,7 +52,12 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string): Prom
     venueLabel: m.venueLabel ?? "PairFi",
     source: m.source ?? "pairfi",
   }));
-  const discoveryMarkets: MarketHit[] = (discovered.markets ?? []).map((m) => ({
+  const exactPool = /^0x[0-9a-f]{64}$/i.test(q) || discovered.markets.some(m=>m.poolId.toLowerCase()===q.toLowerCase());
+  const grouped = exactPool ? discovered.markets.map(m=>({...m,poolCount:1})) : groupPools(discovered.markets ?? []);
+  const discoveryMarkets: MarketHit[] = grouped.map((m) => ({
+    resultKind: exactPool ? "pool" : "pair",
+    poolCount: m.poolCount,
+    poolCountLowerBound: discovered.markets.length >= 50,
     pairId: m.marketKey,
     symbol: m.pair.replace("/", " / "),
     name: m.base.name ?? m.base.symbol ?? m.pair,
@@ -70,7 +76,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string): Prom
   const tokenMap = new Map<string, TokenHit>();
   for (const t of base.tokens ?? []) {
     const addr = t.address.toLowerCase();
-    tokenMap.set(addr, {
+    tokenMap.set(`native:${addr}`, {
       ...t,
       source: t.source ?? "pairfi",
       href: t.href ?? `/tokens/${t.address}`,
@@ -82,19 +88,19 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string): Prom
     const related = discoveryMarkets.filter(
       (m) => m.baseAddress?.toLowerCase() === addr || m.quoteAddress?.toLowerCase() === addr,
     );
-    const existing = tokenMap.get(addr);
+    const existing = tokenMap.get(`4663:${addr}`);
     if (existing) {
       existing.markets = markPrimary(uniqMarkets([...(existing.markets ?? []), ...related]));
       existing.marketCount = existing.markets.length || existing.marketCount;
     } else {
-      tokenMap.set(addr, {
+      tokenMap.set(`4663:${addr}`, {
         address: a.address,
         symbol: a.symbol ?? `${a.address.slice(0, 6)}…`,
         name: a.name ?? a.symbol ?? "Unknown",
         creator: "",
         marketCount: related.length,
         source: "discovery",
-        href: `/tokens/${a.address}`,
+        href: `/discovery/assets/${a.address}`,
         markets: markPrimary(related),
       });
     }
@@ -105,7 +111,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string): Prom
     const extra = markets.filter(
       (m) => m.baseAddress?.toLowerCase() === addr || m.quoteAddress?.toLowerCase() === addr,
     );
-    const token = tokenMap.get(addr);
+    const token = tokenMap.get(`4663:${addr}`);
     if (token) {
       token.markets = markPrimary(uniqMarkets([...(token.markets ?? []), ...extra]));
       token.marketCount = token.markets.length;

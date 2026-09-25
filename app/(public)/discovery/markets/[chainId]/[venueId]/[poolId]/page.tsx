@@ -2,174 +2,42 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useDiscoveryCandles, useDiscoveryMarket } from "@/hooks/use-api";
+import { useDiscoveryMarket } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { ExplorerLink } from "@/components/explorer-link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPercent, formatUsd, shortAddress, timeAgo } from "@/lib/format";
-import { discoveryTradeCount } from "@/lib/discovery/view";
+import { formatPercent, formatUsd, formatQuotePrice, formatDecimalString, shortAddress, timeAgo } from "@/lib/format";
+import { mulPrice } from "@/lib/discovery/pricing";
+import { feeLabel, pairIdentity, tokenAmount } from "@/lib/discovery/terminal";
 import { ClientTime } from "@/components/client-time";
 
-export default function DiscoveryMarketPage({
-  params,
-}: {
-  params: Promise<{ chainId: string; venueId: string; poolId: string }>;
-}) {
-  const { chainId, venueId, poolId } = use(params);
-  const { data, isLoading, isError } = useDiscoveryMarket(chainId, venueId, poolId);
-  const candles = useDiscoveryCandles(chainId, venueId, poolId, "5m");
-
-  if (isLoading) return <Skeleton className="h-96" />;
-  if (isError || !data) {
-    return <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Market not found in the Robinhood index.</p>;
-  }
-  const m = data.market;
-  const related = data.relatedMarkets ?? [];
-  const chartAvailable = (candles.data?.candles.length ?? 0) > 0;
-
-  return (
-    <div className="space-y-5">
-      <Link href="/#live-robinhood-markets" className="text-xs text-primary hover:underline">
-        ← Markets
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{m.pair}</h1>
-            <VenueBadge classification={m.classification} venueName={m.venueName} venueId={m.venueId} />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">Robinhood Chain Mainnet · 4663 · Analytics / discovery only</p>
-          <p className="text-xs text-muted-foreground">Not a PairFi launch. External Buy/Sell is disabled.</p>
-        </div>
-      </div>
-
-      <p role="status" className="text-xs text-muted-foreground">
-        {m.metricsCoverage === "complete" ? `24h metrics through ${m.metricsAsOf ?? "the last completed window"}.` : "24h metrics unavailable: continuous live coverage is incomplete."}
-      </p>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Price" value={m.priceUsd != null ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"} />
-        <Stat label="24h" value={m.change24hPct != null ? formatPercent(m.change24hPct) : "—"} />
-        <Stat label="Liquidity" value={m.liquidityUsd != null ? formatUsd(m.liquidityUsd) : m.liquidity ?? "—"} />
-        <Stat label="Vol 24h" value={m.volume24hUsd != null ? formatUsd(m.volume24hUsd) : "—"} />
-        <Stat label="Trades" value={m.metricsCoverage === "complete" ? discoveryTradeCount(m.trades24h, null) : "—"} />
-        <Stat label="Buys / Sells 24h" value={`${m.buys24h ?? "—"} / ${m.sells24h ?? "—"}`} />
-        <Stat label="Age" value={timeAgo(m.createdAt)} />
-        <Stat label="Venue" value={m.venueName} />
-      </dl>
-
-      <DiscoveryMarketChart
-        chainId={chainId}
-        venueId={venueId}
-        poolId={poolId}
-        quoteSymbol={m.quote.symbol ?? "QUOTE"}
-        hasTrades={m.tradeCount > 0}
-        chartAvailable={chartAvailable}
-      />
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-md border bg-card p-4">
-          <h2 className="text-sm font-semibold">Token info</h2>
-          <dl className="mt-3 space-y-2 text-sm">
-            <KV k="Name" v={m.base.name ?? "—"} />
-            <KV k="Symbol" v={m.base.symbol ?? "—"} />
-            <KV k="Decimals" v={m.base.decimals != null ? String(m.base.decimals) : "—"} />
-            <KV k="Total supply" v={m.base.totalSupply ?? "—"} />
-            <KV k="Base contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={Number(chainId)} />} />
-            <KV k="Quote contract" v={<ExplorerLink value={m.quote.address} kind="token" chainId={Number(chainId)} />} />
-          </dl>
-        </div>
-        <div className="rounded-md border bg-card p-4">
-          <h2 className="text-sm font-semibold">Contract info</h2>
-          <dl className="mt-3 space-y-2 text-sm">
-            <KV k="Pool ID" v={<span className="mono text-xs">{shortAddress(m.poolId, 8)}</span>} />
-            <KV
-              k="Pool address"
-              v={m.poolAddress ? <ExplorerLink value={m.poolAddress} kind="address" chainId={Number(chainId)} /> : "—"}
-            />
-            <KV k="Fee tier" v={m.feeTier != null ? String(m.feeTier) : "—"} />
-            <KV k="Created" v={timeAgo(m.createdAt)} />
-          </dl>
-        </div>
-      </section>
-
-      {related.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-lg font-semibold">Other markets</h2>
-          <div className="space-y-2">
-            {related.map((r) => (
-              <Link
-                key={r.marketKey}
-                href={`/discovery/markets/${r.chainId}/${r.venueId}/${r.poolId}`}
-                className="flex items-center justify-between rounded-md border bg-card p-3"
-              >
-                <div>
-                  <p className="font-medium">{r.pair}</p>
-                  <VenueBadge classification={r.classification} venueName={r.venueName} venueId={r.venueId} />
-                </div>
-                <p className="text-sm">{r.priceUsd != null ? formatUsd(r.priceUsd, false) : r.priceQuote ?? "—"}</p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">Recent swaps</h2>
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <thead className="bg-white/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
-              <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left">
-                <th>Time</th>
-                <th>Side</th>
-                <th className="!text-right">Price</th>
-                <th>Tx</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.swaps.length === 0 && (
-                <tr className="border-t">
-                  <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
-                    No trade history yet.
-                  </td>
-                </tr>
-              )}
-              {data.swaps.map((s) => (
-                <tr key={s.txHash + s.timestamp} className="border-t">
-                  <td className="px-3 py-2">
-                    <ClientTime date={s.timestamp} />
-                  </td>
-                  <td className="px-3">{s.side}</td>
-                  <td className="tabular px-3 text-right">{s.priceQuote}</td>
-                  <td className="px-3">
-                    <ExplorerLink value={s.txHash} kind="tx" chainId={Number(chainId)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">Showing the latest 25 swaps. Older history stays on the indexer.</p>
-      </section>
-    </div>
-  );
+export default function DiscoveryMarketPage({params}: {params: Promise<{chainId:string;venueId:string;poolId:string}>}) {
+  const {chainId,venueId,poolId}=use(params);
+  const {data,isLoading,isError,refetch}=useDiscoveryMarket(chainId,venueId,poolId);
+  if(isLoading)return <Skeleton className="h-96"/>;
+  if(isError||!data)return <div role="alert" className="rounded-xl border p-10 text-center">Market could not load. <button onClick={()=>void refetch()} className="text-primary">Retry</button></div>;
+  const m=data.market, chain=Number(chainId), v4=venueId==='uniswap-v4';
+  const symbol=m.base.symbol||shortAddress(m.base.address),quote=m.quote.symbol||shortAddress(m.quote.address);
+  const related=data.relatedMarkets??[], otherPools=related.filter(r=>pairIdentity(r)===pairIdentity(m));
+  const liquidity=m.liquidityUsd!=null?formatUsd(m.liquidityUsd):m.liquidityBase!=null&&m.liquidityQuote!=null?`${formatDecimalString(m.liquidityBase)} ${symbol} + ${formatDecimalString(m.liquidityQuote)} ${quote}`:"—";
+  const supply=tokenAmount(m.base.totalSupply,m.base.decimals);
+  const fdv=supply!=null&&m.priceUsd!=null?mulPrice(supply,m.priceUsd):null;
+  const price=m.priceUsd!=null?formatUsd(m.priceUsd,false):m.priceQuote!=null?formatQuotePrice(m.priceQuote,quote):'—';
+  return <div className="min-w-0 space-y-5">
+    <Link href="/#live-robinhood-markets" className="text-xs text-primary">← Markets</Link>
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-semibold tracking-tight">{symbol} <span className="text-muted-foreground">/ {quote}</span></h1><VenueBadge classification={m.classification} venueName={m.venueName} venueId={m.venueId}/></div><p className="mt-1 text-sm text-muted-foreground">{m.base.name||shortAddress(m.base.address)} · Robinhood Chain</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground"><ExplorerLink value={m.base.address} kind="token" chainId={chain}/><span title={m.poolId}>{v4?'Pool ID':'Pool'} {shortAddress(m.poolId,6)}</span></div></div>
+      <div><p className="break-all text-3xl font-semibold tabular">{price}</p><p className="mt-1 text-right text-sm text-muted-foreground">{m.change24hPct!=null?formatPercent(m.change24hPct):'—'} <span className="text-xs">24h</span></p></div>
+    </header>
+    <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground" role="status"><span className="rounded-full border px-2 py-1">{m.metricsCoverage==='complete'?'Live coverage':'Partial history'}</span>{(!m.base.symbol||m.base.decimals==null)&&<span className="rounded-full border px-2 py-1">Metadata unresolved</span>}{data.swaps.length===0&&<span className="rounded-full border px-2 py-1">No recent indexed trades</span>}<span className="py-1">Analytics / discovery only · External Buy/Sell is disabled.</span></div>
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"><Stat label="Liquidity" value={liquidity}/><Stat label="Volume 24h" value={m.volume24hUsd!=null?formatUsd(m.volume24hUsd):m.volume24hQuote!=null?`${formatDecimalString(m.volume24hQuote)} ${quote}`:'—'}/><Stat label="Trades 24h" value={String(m.trades24h??'—')}/><Stat label="Buys 24h" value={String(m.buys24h??'—')}/><Stat label="Sells 24h" value={String(m.sells24h??'—')}/><Stat label="Age" value={timeAgo(m.createdAt)}/></dl>
+    <dl className="grid grid-cols-4 gap-2">{[['5m',m.change5mPct],['1h',m.change1hPct],['6h',m.change6hPct],['24h',m.change24hPct]].map(([label,value])=><div key={label} className="text-center text-xs"><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 tabular">{value!=null?formatPercent(value):'—'}</dd></div>)}</dl>
+    <DiscoveryMarketChart chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quote}/>
+    <section className="min-w-0 rounded-xl border bg-card"><h2 className="p-4 text-sm font-semibold">Recent trades <span className="font-normal text-muted-foreground">· latest 25 indexed</span></h2><div className="overflow-x-auto"><table className="w-full whitespace-nowrap text-xs"><thead className="border-y text-left text-[10px] uppercase text-muted-foreground"><tr>{['Time','Side','Price','Amount','USD value','Wallet','Tx'].map(h=><th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead><tbody>{data.swaps.length===0&&<tr><td colSpan={7} className="p-8 text-center text-muted-foreground">No trades in retained indexed history.</td></tr>}{data.swaps.map(s=>{const amount=tokenAmount(s.baseAmount,m.base.decimals);return <tr key={s.id} className="border-b last:border-0"><td className="px-3 py-3"><ClientTime date={s.timestamp}/></td><td className="px-3 font-medium">{s.side}</td><td className="px-3 tabular">{s.priceUsd!=null?formatUsd(s.priceUsd,false):formatQuotePrice(s.priceQuote,quote)}</td><td className="px-3 tabular">{amount!=null?formatDecimalString(amount):'—'} {symbol}</td><td className="px-3 tabular">{amount!=null&&s.priceUsd!=null?formatUsd(mulPrice(amount,s.priceUsd)):"—"}</td><td className="px-3">{s.trader?<ExplorerLink value={s.trader} kind="address" chainId={chain}/>:'—'}</td><td className="px-3"><ExplorerLink value={s.txHash} kind="tx" chainId={chain}/></td></tr>})}</tbody></table></div></section>
+    <section className="grid min-w-0 gap-4 lg:grid-cols-2"><div className="min-w-0 rounded-xl border bg-card p-4"><h2 className="text-sm font-semibold">Token information</h2><dl className="mt-4 space-y-3 text-xs"><KV k="Name" v={m.base.name||shortAddress(m.base.address)}/><KV k="Symbol" v={symbol}/><KV k="Contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain}/>}/><KV k="Decimals" v={m.base.decimals??'—'}/><KV k="Total supply" v={supply!=null?formatDecimalString(supply):'—'}/><KV k="Price" v={price}/>{fdv!=null&&<KV k="FDV" v={formatUsd(fdv)}/>}</dl></div><div className="min-w-0 rounded-xl border bg-card p-4"><h2 className="text-sm font-semibold">Pool information</h2><dl className="mt-4 space-y-3 text-xs"><KV k="Venue" v={m.venueName}/>{v4?<><KV k="Pool ID" v={<span className="break-all font-mono" title={m.poolId}>{m.poolId}</span>}/><KV k="PoolManager" v={m.poolManager?<ExplorerLink value={m.poolManager} kind="address" chainId={chain}/>:'—'}/><KV k="Fee" v={feeLabel(m.feeTier)}/><KV k="Tick spacing" v={m.tickSpacing??'—'}/><KV k="Hook" v={m.hooks&& !/^0x0{40}$/i.test(m.hooks)?<ExplorerLink value={m.hooks} kind="address" chainId={chain}/>:m.hooks?'None':'—'}/></>:<KV k="Pair contract" v={m.poolAddress?<ExplorerLink value={m.poolAddress} kind="address" chainId={chain}/>:'—'}/>}<KV k="Token 0" v={m.currency0?<ExplorerLink value={m.currency0} kind="token" chainId={chain}/>:'—'}/><KV k="Token 1" v={m.currency1?<ExplorerLink value={m.currency1} kind="token" chainId={chain}/>:'—'}/><KV k="Created" v={<ClientTime date={m.createdAt}/>}/><KV k="Created block" v={m.createdBlock??'—'}/><KV k="Liquidity" v={liquidity}/></dl></div></section>
+    <section><h2 className="mb-3 text-sm font-semibold">Other pools · {symbol} / {quote}</h2><Link className="mb-3 inline-block text-xs text-primary" href={`/discovery?base=${m.base.address}&quote=${m.quote.address}`}>Browse all pools →</Link>{otherPools.length===0?<p className="text-xs text-muted-foreground">No other pools in the related result set.</p>:<div className="grid gap-2 md:grid-cols-2">{otherPools.map(r=><Link key={r.marketKey} href={`/discovery/markets/${r.chainId}/${r.venueId}/${r.poolId}`} className="min-w-0 rounded-xl border bg-card p-3 text-xs"><div className="flex justify-between gap-2"><span>{r.venueName} · {feeLabel(r.feeTier)}</span><span>{r.liquidityUsd!=null?formatUsd(r.liquidityUsd):'—'} liquidity</span></div><p className="mt-2 font-mono text-muted-foreground">{shortAddress(r.poolId,8)} · Tick {r.tickSpacing??'—'}</p></Link>)}</div>}</section>
+  </div>;
 }
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md border bg-card px-3 py-2">
-      <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-sm font-medium">{value}</dd>
-    </div>
-  );
-}
-
-function KV({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <dt className="text-muted-foreground">{k}</dt>
-      <dd className="text-right">{v}</dd>
-    </div>
-  );
-}
+function Stat({label,value}:{label:string;value:string}) {return <div className="min-w-0 rounded-xl border bg-card px-3 py-3"><dt className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm font-medium tabular">{value}</dd></div>;}
+function KV({k,v}:{k:string;v:React.ReactNode}) {return <div className="flex items-start justify-between gap-4"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 text-right">{v}</dd></div>;}

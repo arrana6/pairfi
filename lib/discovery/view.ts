@@ -20,6 +20,11 @@ export type DiscoveryMarketView = {
   pair: string;
   poolId: string;
   poolAddress: string | null;
+  poolManager?: string | null;
+  currency0?: string;
+  currency1?: string;
+  sqrtPriceX96?: string | null;
+  tick?: number | null;
   base: DiscoveryAssetView;
   quote: DiscoveryAssetView;
   feeTier: number | null;
@@ -143,8 +148,8 @@ export function assetView(asset: DiscoveryAssetRecord): DiscoveryAssetView {
   return {
     address: asset.address,
     normalizedAddress: asset.normalizedAddress,
-    name: asset.name,
-    symbol: asset.symbol,
+    name: asset.metadataStatus === "FAILED" || asset.metadataStatus === "UNSAFE" ? null : asset.name,
+    symbol: asset.metadataStatus === "FAILED" || asset.metadataStatus === "UNSAFE" ? null : asset.symbol,
     decimals: asset.decimals,
     totalSupply: asset.totalSupply,
     metadataStatus: asset.metadataStatus,
@@ -195,6 +200,11 @@ export function marketView(
     pair: `${displaySymbol(baseView)}/${displaySymbol(quoteView)}`,
     poolId: market.poolId,
     poolAddress: market.poolAddress,
+    poolManager: market.venueId === "uniswap-v4" ? venue?.factory ?? null : null,
+    currency0: market.currency0,
+    currency1: market.currency1,
+    sqrtPriceX96: market.sqrtPriceX96,
+    tick: market.tick,
     base: baseView,
     quote: quoteView,
     feeTier: market.feeTier,
@@ -207,7 +217,8 @@ export function marketView(
     status: market.status,
     priceQuote: market.priceQuote,
     priceUsd: market.priceUsd,
-    liquidity: market.liquidity,
+    // V4 L and V2 summed raw reserves are not token-denominated liquidity.
+    liquidity: null,
     liquidityUsd: market.liquidityUsd,
     volume24hUsd: extras.volume24hUsd ?? null,
     volume24hQuote: extras.volume24hQuote ?? null,
