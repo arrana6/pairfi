@@ -104,6 +104,18 @@ Social identity and wallet ownership remain separate. Do not transmit email, App
 
 ## Proposed integration, after setup is unblocked
 
+### Mandatory admin boundary — user instruction added 2026-09-25
+
+- Social/email authentication is for normal users only. It must never replace admin wallet authentication or confer admin authority.
+- Admin portal access and actions require an explicitly connected external admin wallet, matching the existing authorized address and applicable role checks. An embedded user wallet cannot inherit privileges from a linked social identity or another linked wallet.
+- Sensitive admin actions must be signed by the authorized external wallet. Do not fall back to an embedded signer. Recheck the selected address before signing and lock the admin UI if the admin wallet disconnects or changes.
+- Preserve existing SIWE verification, admin session/address matching, server-side role checks and contract authorization. Do not change admin role assignments, permissions or on-chain access controls.
+- Optional social profile display is informational only. It cannot unlock the admin portal or satisfy a signing requirement.
+- Source inspection: `hooks/use-admin.ts` currently requests a wallet-signed SIWE message and checks the connected address against the admin session through `lib/admin/portal-gate.ts`; `lib/admin/auth.ts` and `lib/admin/route.ts` enforce server roles. The current hook uses generic wagmi state, so the future provider integration must explicitly enforce external-wallet provenance for admin flows rather than assuming every connected wallet is eligible.
+- Required regression cases: social-only login denied; embedded wallet denied as admin signer; unauthorized external wallet denied; authorized external wallet still follows existing SIWE/role checks; switch/disconnect locks admin actions; a linked social account never transfers authority between wallets.
+
+This addendum records requirements and source findings only. No admin implementation, roles, permissions, database records or contracts were modified.
+
 1. Read bundled Next.js guidance as required by AGENTS.md before editing app code; install and verify compatible SDK versions in this worktree only.
 2. Configure Privy login UI for Google/Apple/email, EVM automatic wallet creation and explicit transaction confirmation. Keep the first-time UI compact and branded for PairFi.
 3. Use Privy's wagmi adapter for embedded/external wallets while retaining a separately bootable native wagmi/RainbowKit fallback for missing configuration or provider failures. Read-only browsing must render without provider readiness.
