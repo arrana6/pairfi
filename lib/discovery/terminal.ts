@@ -4,8 +4,9 @@ export function tokenAmount(raw: string | null | undefined, decimals: number | n
   if (raw == null || decimals == null || !Number.isInteger(decimals) || decimals < 0 || decimals > 36 || !/^-?\d+$/.test(raw)) return null;
   return formatUnits(BigInt(raw), decimals);
 }
-export function feeLabel(fee: number | null | undefined): string {
+export function feeLabel(fee: number | null | undefined, venue = "uniswap-v4"): string {
   if (fee == null) return '—';
+  if (venue === 'uniswap-v2') return `${fee / 100}%`; // V2 cache uses basis points; V4 uses pips.
   return fee === 0x800000 ? 'Dynamic' : `${fee / 10000}%`;
 }
 export function pairIdentity(m: {chainId: number; base: {address: string}; quote: {address: string}}): string {

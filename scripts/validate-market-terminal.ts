@@ -18,7 +18,7 @@ assert.equal(pairIdentity(pool),pairIdentity({...pool,base:quote,quote:base}));
 assert.equal(decideBaseQuote(USDG_ADDRESS,base.address as `0x${string}`).quote,USDG_ADDRESS);
 assert.equal(decideBaseQuote(base.address as `0x${string}`,NATIVE_ETH_ADDRESS).quote,NATIVE_ETH_ADDRESS);
 assert.equal(tokenAmount('1234567',6),'1.234567');assert.equal(tokenAmount('0',0),'0');assert.equal(tokenAmount('100',null),null);
-assert.equal(feeLabel(3000),'0.3%');assert.equal(feeLabel(8388608),'Dynamic');assert.equal(feeLabel(0),'0%');
+assert.equal(feeLabel(30,'uniswap-v2'),'0.3%');assert.equal(feeLabel(3000),'0.3%');assert.equal(feeLabel(8388608),'Dynamic');assert.equal(feeLabel(0),'0%');
 assert.equal(resolveTokenMetadata({}).status,'FAILED');assert.equal(resolveTokenMetadata({name:'A',symbol:'A',decimals:0}).decimals,0);
 assert.equal(displaySymbol({symbol:'WRONG',normalizedAddress:base.address,metadataStatus:'FAILED'}),'0x1111…1111');
 const candle={t:'2026-09-25T00:00:00Z',o:'1',h:'1',l:'1',c:'1',oUsd:'1',hUsd:'1',lUsd:'1',cUsd:'1',volumeBase:'0',volumeQuote:'0',v:'0',n:1};
