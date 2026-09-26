@@ -8,6 +8,7 @@ import { ChevronDown, Copy, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ExternalWalletButton } from "@/components/wallet/external-wallet-button";
+import { CreatorAccountLinks } from "@/components/creator-account-links";
 import { useWalletSession } from "@/components/wallet/session";
 import { isAdminPath, walletError } from "@/lib/wallet/policy";
 import { activeChain, explorerUrl } from "@/lib/chain/config";
@@ -54,6 +55,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
                 <Button variant="outline" asChild><Link href="/portfolio" onClick={() => setOpen(false)}>Portfolio</Link></Button>
                 <Button variant="outline" onClick={() => setReceive(!receive)}>Receive / deposit</Button>
               </div>
+              <CreatorAccountLinks wallet={address} onNavigate={() => setOpen(false)} />
               {receive && <p className="rounded border p-3 text-xs">Receive at the address above on {activeChain.name}. PairFi actions currently use testnet assets on 46630. Do not send mainnet funds for testnet trading.</p>}
               <Button className="w-full" variant="outline" onClick={() => session && closeFor(session.connect)}>Connect another wallet</Button>
               {session && session.wallets.length > 1 && <div className="space-y-2"><p className="text-xs">Select active wallet</p>{session.wallets.map((wallet) => <Button key={wallet.address} variant={wallet.address.toLowerCase() === address.toLowerCase() ? "secondary" : "outline"} className="w-full text-xs" onClick={() => void session.select(wallet.address)}>{wallet.embedded ? "Embedded" : "External"} · {shortAddress(wallet.address)}</Button>)}</div>}

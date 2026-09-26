@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useAccount } from "wagmi";
 import { Wallet } from "lucide-react";
 import { usePortfolio } from "@/hooks/use-api";
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { CreatorAccess } from "@/components/creator-access";
 import { WalletButton } from "@/components/wallet-button";
 import { StatusBadge } from "@/components/status-badge";
@@ -14,7 +14,7 @@ import { formatPercent, formatTokenAmount, formatUsd, timeAgo, trendClass } from
 import { cn } from "@/lib/utils";
 
 export default function PortfolioPage() {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useTransactionWallet();
   const { data, isLoading, isError, refetch } = usePortfolio(address);
 
   if (!isConnected || !address) {

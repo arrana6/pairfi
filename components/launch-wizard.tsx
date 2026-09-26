@@ -12,7 +12,7 @@ import type { Asset } from "@/lib/api/types";
 import { PairFiFactoryAbi, FeeManagerAbi } from "@/lib/abis";
 import { addresses, isProtocolConfigured, protocolNotReadyReason } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
-import { api, useConfig } from "@/hooks/use-api";
+import { api, ApiError, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { AssetSelector } from "@/components/asset-selector";
 import { TokenAvatar, PairAvatar } from "@/components/token-avatar";
@@ -90,6 +90,9 @@ export function LaunchWizard() {
   const [similar, setSimilar] = useState<{ address: string; name: string }[]>([]);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [launchResult, setLaunchResult] = useState<LaunchResult | null>(null);
+  const [metadataURI, setMetadataURI] = useState("");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
   const tx = useTransaction();
 
   const errors = useMemo(() => validate(form), [form]);
@@ -144,6 +147,27 @@ export function LaunchWizard() {
     reader.readAsDataURL(file);
   };
 
+  const saveTokenDetails = async (): Promise<string | null> => {
+    if (!address) {
+      setSaveState("failed");
+      setSaveError("Sign in or connect a wallet before saving token details.");
+      return null;
+    }
+    setSaveState("saving");
+    setSaveError(null);
+    try {
+      const meta = await api<{ metadataURI: string }>("/api/launch/metadata", { method: "POST", body: JSON.stringify({ ...form, creator: address }) });
+      setMetadataURI(meta.metadataURI);
+      setSaveState("saved");
+      return meta.metadataURI;
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : "Could not save token details. Please try again.";
+      setSaveState("failed");
+      setSaveError(message);
+      return null;
+    }
+  };
+
   const launch = async () => {
     if (!quote || !address || !publicClient || launchFee == null || !launchConfig || !tradingFee || !preview.data) return;
     if (!protocolReady) {
@@ -156,13 +180,9 @@ export function LaunchWizard() {
       alert("The selected quote asset is not an ACTIVE Asset Registry entry with a healthy oracle.");
       return;
     }
-    let metadataURI = "";
-    try {
-      const meta = await api<{ metadataURI: string }>("/api/launch/metadata", { method: "POST", body: JSON.stringify({ ...form, creator: address }) });
-      metadataURI = meta.metadataURI;
-    } catch {
+    const uri = metadataURI || (await saveTokenDetails());
+    if (!uri) {
       tx.reset();
-      alert("Could not save token details. Please try again.");
       return;
     }
     await tx.run(
@@ -172,7 +192,7 @@ export function LaunchWizard() {
           address: addresses.factory,
           abi: PairFiFactoryAbi,
           functionName: "launch",
-          args: [{ name: form.name.trim(), symbol: form.symbol, quoteAsset: quote.address as Address, metadataURI }],
+          args: [{ name: form.name.trim(), symbol: form.symbol, quoteAsset: quote.address as Address, metadataURI: uri }],
           value: launchFee ?? 0n,
         },
       ] as never,
@@ -370,8 +390,23 @@ export function LaunchWizard() {
               <Row k="Estimated gas" v="Shown by your wallet before signing" />
             </dl>
             <p className="text-xs text-muted-foreground">Quote asset prices and market conditions may change. The graduation target in {quote.symbol} units is fixed at launch time from the oracle price.</p>
+            {saveState === "saving" && <p className="text-sm text-muted-foreground">Saving token details…</p>}
+            {saveState === "saved" && <p className="text-sm text-emerald-200">Token details saved. This does not send the launch transaction.</p>}
+            {saveState === "failed" && saveError && (
+              <div role="alert" className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                <div>
+                  <p>{saveError}</p>
+                  <button type="button" className="mt-2 text-primary hover:underline" onClick={() => void saveTokenDetails()}>Retry save</button>
+                </div>
+              </div>
+            )}
             {!isConnected ? (
               <WalletButton />
+            ) : saveState !== "saved" ? (
+              <Button size="lg" className="w-full" onClick={() => void saveTokenDetails()} disabled={saveState === "saving"}>
+                {saveState === "saving" ? "Saving token details…" : "Save token details"}
+              </Button>
             ) : (
               <Button size="lg" className="w-full" onClick={launch} disabled={tx.busy || Boolean(launchesPaused) || previewLocked || Boolean(readyError) || !quoteValid || launchFee == null || !launchConfig || !tradingFee || !preview.data}>
                 <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : readyError ? "Contracts not configured" : tx.busy ? "Confirm in wallet…" : "Launch Token"}

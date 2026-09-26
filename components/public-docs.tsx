@@ -79,7 +79,8 @@ export function PublicDocs() {
         </Section>
         <Section id="wallet" title="Wallet & account">
           <p>Use Sign In to open the V1 wallet flow. Google login, email login, and an embedded wallet are supported. Connect Existing Wallet is also supported for an independent external wallet. Apple is not enabled for V1. Select the network shown by PairFi and keep some test ETH for gas. Portfolio shows holdings and PairFi activity for the active wallet.</p>
-          <p>If this wallet has launched PairFi tokens, Portfolio shows My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google or email identity does not replace it.</p>
+          <p>If this wallet has launched PairFi tokens, Portfolio and the account menu show My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google or email identity does not replace it.</p>
+          <p>MetaMask may warn that this temporary Vercel Preview domain is unfamiliar. That is a Preview-domain limitation. PairFi does not bypass or suppress wallet security warnings.</p>
         </Section>
         <Section id="contracts" title="Contracts & explorer links">
           <h3 className="font-medium text-foreground">Robinhood Chain Testnet · 46630 · Testnet deployed</h3>

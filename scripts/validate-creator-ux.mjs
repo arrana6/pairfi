@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve('tsx'))('esbuild');
 const mocks = {
   'creator-test-state': `export const state = { account: {}, query: {}, reads: {}, buttons: [], contracts: [], calls: [], refreshes: 0, balanceRefreshes: 0, busy: false };`,
+  '@/hooks/use-transaction-wallet': `import { state } from 'creator-test-state'; export const useTransactionWallet = () => state.account;`,
   'wagmi': `import { state } from 'creator-test-state'; export const useAccount = () => state.account; export const useReadContracts = (options) => { state.contracts = options.contracts; return { ...state.reads, refetch: async () => { state.balanceRefreshes++; } }; };`,
   '@/hooks/use-api': `import { state } from 'creator-test-state'; export const useCreator = () => ({ ...state.query, refetch: async () => { state.refreshes++; } }); export const usePortfolio = () => ({ isError: true }); export const useToken = () => ({ data: state.tokenData });`,
   '@/hooks/use-transaction': `import { state } from 'creator-test-state'; export const useTransaction = () => ({ busy: state.busy, state: { stage: 'idle' }, reset() {}, async run(steps, confirmed) { state.calls.push(steps); await confirmed(); } });`,
@@ -51,10 +52,10 @@ function render(Page) { state.buttons = []; return renderToStaticMarkup(React.cr
 function access() { return renderToStaticMarkup(<CreatorAccess wallet={state.account.address} />); }
 const noManagement = (html) => { assert.doesNotMatch(html, /Claim creator fees|Creator fee balance|Manage secondary pairs/); };
 reset(); state.account = { isConnected: false }; noManagement(render(CreatorPage)); assert.match(render(CreatorPage), /Connect Wallet/); assert.doesNotMatch(render(PortfolioPage), /Creator tools/);
-for (const query of [{ isLoading: true }, { isError: true }, { data: { ...data, tokens: [] } }, { data: { ...data, wallet: other } }]) {
-  reset(query); assert.equal(access(), ''); noManagement(render(CreatorPage));
-}
-reset({ isError: true }); assert.match(render(CreatorPage), /temporarily unavailable/); assert.doesNotMatch(render(CreatorPage), /No launched tokens/);
+reset({ isLoading: true }); assert.match(access(), /Checking creator tools/); noManagement(render(CreatorPage));
+reset({ isError: true }); assert.match(access(), /temporarily unavailable/); assert.match(access(), /Creator Dashboard/); assert.match(render(CreatorPage), /temporarily unavailable/); assert.doesNotMatch(render(CreatorPage), /No launched tokens/);
+reset({ data: { ...data, tokens: [] } }); assert.equal(access(), ''); noManagement(render(CreatorPage));
+reset({ data: { ...data, wallet: other } }); assert.equal(access(), ''); noManagement(render(CreatorPage));
 reset({ isLoading: true }); assert.match(render(CreatorPage), /Loading creator tools/); assert.doesNotMatch(render(CreatorPage), /No launched tokens/);
 reset({ data: { ...data, tokens: [] } }); assert.match(render(CreatorPage), /No launched tokens/);
 reset(); assert.match(access(), /My Launches/); assert.match(access(), /Creator Dashboard/);

@@ -2,8 +2,8 @@
 
 import { use } from "react";
 import Link from "next/link";
-import { useAccount } from "wagmi";
 import { useToken } from "@/hooks/use-api";
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { TokenAvatar } from "@/components/token-avatar";
 import { MarketTable } from "@/components/market-table";
 import { ExplorerLink } from "@/components/explorer-link";
@@ -20,7 +20,7 @@ import { VenueBadge } from "@/components/discovery/venue-badge";
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
   const { data, isLoading, isError, refetch } = useToken(address);
-  const { address: wallet, isConnected } = useAccount();
+  const { address: wallet, isConnected } = useTransactionWallet();
 
   if (isLoading) return <Skeleton className="h-96" />;
   if (isError || !data) {

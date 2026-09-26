@@ -1,4 +1,4 @@
-import { withNativeApi } from "@/lib/native-api";
+import { hostedNativeUnavailableResponse, shouldRefuseHostedLocalNative, withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -40,6 +40,7 @@ const schema = z.object({
  * Nothing here affects on-chain behaviour; it is display metadata only.
  */
 async function localPOST(req: NextRequest) {
+  if (shouldRefuseHostedLocalNative()) return hostedNativeUnavailableResponse();
   const body = await req.json().catch(() => null);
   const parsed = schema.safeParse(body);
   if (!parsed.success) return error("Invalid metadata", 400, parsed.error.flatten());
@@ -66,6 +67,7 @@ async function localPOST(req: NextRequest) {
 }
 
 async function localGET(req: NextRequest) {
+  if (shouldRefuseHostedLocalNative()) return json({ similar: [] });
   const symbol = req.nextUrl.searchParams.get("symbol");
   if (!symbol) return json({ similar: [] });
   const similar = await prisma.token.findMany({

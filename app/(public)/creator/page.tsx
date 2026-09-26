@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useAccount, useReadContracts } from "wagmi";
+import { useReadContracts } from "wagmi";
 import type { Address } from "viem";
 import { BondingCurveAbi } from "@/lib/abis";
 import { activeChain } from "@/lib/chain/config";
 import { useCreator, type Creator } from "@/hooks/use-api";
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { useTransaction } from "@/hooks/use-transaction";
 import { TokenAvatar } from "@/components/token-avatar";
 import { TransactionStatus } from "@/components/transaction-status";
@@ -17,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatTokenAmount } from "@/lib/format";
 
 export default function CreatorPage() {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useTransactionWallet();
   const { data, isLoading, isError, refetch } = useCreator(isConnected ? address : undefined);
 
   if (!isConnected || !address) {
