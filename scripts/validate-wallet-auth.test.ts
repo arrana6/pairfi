@@ -62,11 +62,12 @@ test("wallet selection cannot fall through from an absent external wallet to emb
 test("admin routes are isolated while public browsing remains outside admin", () => {
   for (const path of ["/admin", "/admin/users", "/admin/fees"]) assert.equal(isAdminPath(path), true);
   for (const path of ["/", "/markets", "/portfolio", "/administrator"]) assert.equal(isAdminPath(path), false);
-  const base = { sessionLoading: false, walletReady: true, sessionAuthenticated: false, connectedWallet: address };
+  const base = { sessionLoading: false, walletReady: true, sessionAuthenticated: false, connectedWallet: address, connectedChainId: 46630, expectedChainId: 46630 };
   assert.equal(resolveAdminPortalGate(base), "UNAUTHENTICATED");
   assert.equal(resolveAdminPortalGate({ ...base, sessionAuthenticated: true, sessionWallet: other }), "SESSION_WALLET_MISMATCH");
   assert.equal(resolveAdminPortalGate({ ...base, sessionAuthenticated: true, sessionWallet: address, connectedWallet: undefined }), "SESSION_LOCKED_WALLET_DISCONNECTED");
   assert.equal(resolveAdminPortalGate({ ...base, sessionAuthenticated: true, sessionWallet: address }), "AUTHENTICATED_AND_MATCHED");
+  assert.equal(resolveAdminPortalGate({ ...base, connectedChainId: 4663 }), "WRONG_CHAIN");
 });
 test("errors do not leak arbitrary provider details", () => {
   assert.equal(walletError(new Error("sensitive RPC detail")), "We couldn’t complete that request. Please try again, or connect an existing wallet.");
