@@ -78,9 +78,8 @@ export function PublicDocs() {
           <details className="rounded-md border p-3"><summary className="cursor-pointer text-foreground">Advanced / Technical Details</summary><p className="mt-3">Fee is the pool’s trading charge. Tick spacing controls the available liquidity price steps. A hook is an optional contract that customizes pool behavior. These settings can differ between pools of the same pair.</p></details>
         </Section>
         <Section id="wallet" title="Wallet & account">
-          <p>Current behavior: use Connect Wallet to connect an external wallet and select the network shown by PairFi. Keep some test ETH for gas. Portfolio shows holdings and PairFi activity for that wallet.</p>
-          <p>If this wallet has launched PairFi tokens, Portfolio shows My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google, Apple or email identity does not replace it.</p>
-          <p>Google, Apple, email sign-in and embedded wallets are pending integration in this version. They are not available through this Preview’s current wallet flow.</p>
+          <p>Use Sign In to open the V1 wallet flow. Google login, email login, and an embedded wallet are supported. Connect Existing Wallet is also supported for an independent external wallet. Apple is not enabled for V1. Select the network shown by PairFi and keep some test ETH for gas. Portfolio shows holdings and PairFi activity for the active wallet.</p>
+          <p>If this wallet has launched PairFi tokens, Portfolio shows My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google or email identity does not replace it.</p>
         </Section>
         <Section id="contracts" title="Contracts & explorer links">
           <h3 className="font-medium text-foreground">Robinhood Chain Testnet · 46630 · Testnet deployed</h3>
