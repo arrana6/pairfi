@@ -85,9 +85,10 @@ function testPublicV1Surfaces() {
   assert.match(home, /<HomeMarkets/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");
-  assert.match(markets, /Live Robinhood Markets/);
+  assert.match(markets, /PAIRFI MARKETS/);
+  assert.doesNotMatch(markets, /Live Robinhood Markets|uniswap-v4/);
   assert.doesNotMatch(markets, /placeholder=\"Search/);
-  assert.match(markets, /PairFi Native/);
+  assert.match(markets, /PairFi-native/);
   const header = read("components/site-header.tsx");
   assert.doesNotMatch(header, /href: \"\/discovery\"/);
   assert.match(header, /GlobalSearch/);

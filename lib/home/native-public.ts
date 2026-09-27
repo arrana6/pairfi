@@ -1,0 +1,166 @@
+import { relativePerformance } from "@/lib/analytics/relative";
+import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
+import { CLASSIFICATION } from "@/lib/discovery/constants";
+import { prisma } from "@/lib/db";
+import { PUBLIC_COPY, publicMarketStatusLabel } from "@/lib/home/public-copy";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { overviewLiquidityUsd } from "@/lib/markets/stats";
+
+export { PUBLIC_COPY, publicMarketStatusLabel };
+
+export type PublicNativeMarketRow = {
+  id: string;
+  source: "pairfi";
+  href: string;
+  pair: string;
+  base: { address: string; symbol: string; name: string | null };
+  quote: { address: string; symbol: string; name: string | null };
+  priceUsd: string | null;
+  priceQuote: string | null;
+  change24hPct: string | null;
+  liquidityUsd: string | null;
+  volume24hUsd: string | null;
+  trades: number | null;
+  trades24h: number | null;
+  metricsCoverage: "complete" | "incomplete";
+  metricsAsOf: string | null;
+  createdAt: string;
+  lastTradeAt: string | null;
+  venueId: string;
+  venueLabel: string;
+  classification: string;
+  chainId: number;
+  chainLabel: string;
+  native: true;
+  tradingEnabled: boolean;
+  status: string;
+  statusLabel: string;
+};
+
+export type PublicNativeMarketsResult = {
+  markets: PublicNativeMarketRow[];
+  count: number | null;
+  nextOffset: number | null;
+  pairFiCount: number;
+  discoveryCount: number | null;
+  discoveryError: null;
+  nativeError: string | null;
+  board: "pairfi";
+  venue: "pairfi";
+};
+
+const DAY_MS = 86_400_000;
+
+function clamp(limit: number | undefined) {
+  const n = Number(limit ?? 25);
+  if (!Number.isFinite(n)) return 25;
+  return Math.min(50, Math.max(1, Math.floor(n)));
+}
+
+function empty(nativeError: string | null, count = 0): PublicNativeMarketsResult {
+  return {
+    markets: [],
+    count: nativeError ? null : count,
+    nextOffset: null,
+    pairFiCount: nativeError ? 0 : count,
+    discoveryCount: 0,
+    discoveryError: null,
+    nativeError,
+    board: "pairfi",
+    venue: "pairfi",
+  };
+}
+
+/**
+ * Public V1 market list. PairFi-launched rows only.
+ * Does not read the external discovery catalog or the discovery oracle.
+ */
+export async function listPublicNativeMarkets(params: { offset?: number; limit?: number } = {}): Promise<PublicNativeMarketsResult> {
+  const limit = clamp(params.limit);
+  const rawOffset = Number(params.offset ?? 0);
+  const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+  try {
+    const follows = await indexerFollowsLiveFactory({ throwOnError: true });
+    if (!follows) {
+      const leftover = await prisma.pair.count({ where: { hidden: false } });
+      return empty(leftover > 0 ? PUBLIC_COPY.nativeUnavailable : null, 0);
+    }
+    const where = { hidden: false };
+    const [count, pairs] = await Promise.all([
+      prisma.pair.count({ where }),
+      prisma.pair.findMany({
+        where,
+        include: { base: true, quote: true },
+        orderBy: [{ createdAt: "desc" }],
+        skip: offset,
+        take: limit,
+      }),
+    ]);
+    if (pairs.length === 0) return empty(null, count);
+    const since = new Date(Date.now() - DAY_MS);
+    const ids = pairs.map((p) => p.pairId);
+    const [tradeCounts, changes] = await Promise.all([
+      prisma.trade.groupBy({
+        by: ["pairId"],
+        where: { pairId: { in: ids }, timestamp: { gte: since } },
+        _count: { _all: true },
+      }),
+      Promise.all(ids.map((id) => relativePerformance(id, "24h").catch(() => null))),
+    ]);
+    const trades24h = new Map(tradeCounts.map((row) => [row.pairId, row._count._all]));
+    const markets: PublicNativeMarketRow[] = pairs.map((p, index) => {
+      const rel = changes[index];
+      const change = rel && !rel.insufficientData && rel.tokenReturn != null ? String(rel.tokenReturn) : null;
+      const olderThanDay = Date.now() - p.createdAt.getTime() >= DAY_MS;
+      const liquidityUsd = overviewLiquidityUsd({
+        status: p.status,
+        storedLiquidityUsd: p.liquidityUsd.toFixed(),
+        realQuoteReserve: p.realQuoteReserve.toFixed(),
+        quoteDecimals: p.quote.decimals,
+        quoteUsd: p.quote.priceUsd?.toFixed() ?? null,
+      });
+      return {
+        id: `pairfi:${p.pairId}`,
+        source: "pairfi",
+        href: `/pairs/${p.pairId}`,
+        pair: `${p.base.symbol}/${p.quote.symbol}`,
+        base: { address: p.base.address, symbol: p.base.symbol, name: p.base.name },
+        quote: { address: p.quote.address, symbol: p.quote.symbol, name: p.quote.name },
+        priceUsd: p.priceUsd.toFixed(),
+        priceQuote: p.priceQuote.toFixed(),
+        change24hPct: change,
+        liquidityUsd,
+        volume24hUsd: p.volume24hUsd.toFixed(),
+        trades: p.tradeCount,
+        trades24h: trades24h.get(p.pairId) ?? 0,
+        metricsCoverage: change == null && olderThanDay && p.tradeCount > 0 ? "incomplete" : "complete",
+        metricsAsOf: new Date().toISOString(),
+        createdAt: p.createdAt.toISOString(),
+        lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
+        venueId: "pairfi-native",
+        venueLabel: "PairFi",
+        classification: CLASSIFICATION.PAIRFI_NATIVE,
+        chainId: ROBINHOOD_TESTNET_CHAIN_ID,
+        chainLabel: "Robinhood Chain Testnet · 46630",
+        native: true,
+        tradingEnabled: p.status === "ACTIVE_CURVE" || p.status === "GRADUATED",
+        status: p.status,
+        statusLabel: publicMarketStatusLabel(p.status),
+      };
+    });
+    const nextOffset = offset + markets.length < count ? offset + markets.length : null;
+    return {
+      markets,
+      count,
+      nextOffset,
+      pairFiCount: count,
+      discoveryCount: 0,
+      discoveryError: null,
+      nativeError: null,
+      board: "pairfi",
+      venue: "pairfi",
+    };
+  } catch {
+    return empty(PUBLIC_COPY.nativeUnavailable);
+  }
+}

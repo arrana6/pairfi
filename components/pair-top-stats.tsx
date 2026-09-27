@@ -48,19 +48,32 @@ export function PairMarketOverview({ market: m }: { market: Market }) {
 
 export function PairGraduationCard({ market: m }: { market: Market }) {
   const onCurve = m.status === "ACTIVE_CURVE" || m.status === "GRADUATING";
-  if (!onCurve) {
+  if (m.status === "GRADUATED") {
     return (
       <div className="rounded-md border bg-card p-4">
         <p className="kicker">Graduation</p>
+        <p className="mt-1 text-sm font-medium">Graduated</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {m.status === "GRADUATING" ? "Graduation pending finalization." : "This market has left the bonding curve."}
+          This market left the bonding curve. The same token continues on the graduated pool.
         </p>
       </div>
     );
   }
+  if (!onCurve) {
+    return (
+      <div className="rounded-md border bg-card p-4">
+        <p className="kicker">Graduation</p>
+        <p className="mt-1 text-sm text-muted-foreground">Bonding curve progress is unavailable for this market status.</p>
+      </div>
+    );
+  }
 
+  const raisedRaw = toBigInt(m.curve.realQuoteReserve);
+  const targetRaw = toBigInt(m.curve.graduationTarget);
+  const remainingRaw = targetRaw > raisedRaw ? targetRaw - raisedRaw : 0n;
   const raised = formatTokenAmount(m.curve.realQuoteReserve, m.quote.decimals, 6);
   const target = formatTokenAmount(m.curve.graduationTarget, m.quote.decimals, 6);
+  const remaining = formatTokenAmount(remainingRaw.toString(), m.quote.decimals, 6);
   const usd = graduationUsd(m);
   const pct = m.graduationProgress * 100;
   const bar = Math.min(100, Math.max(0, pct));
@@ -73,6 +86,7 @@ export function PairGraduationCard({ market: m }: { market: Market }) {
         <p className="tabular text-sm text-muted-foreground">
           {raised} / {target} {m.quote.symbol}
         </p>
+        <p className="tabular text-sm text-muted-foreground">Remaining {remaining} {m.quote.symbol}</p>
       </div>
       {usd ? (
         <p className="tabular mt-1 text-sm text-muted-foreground">

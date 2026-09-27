@@ -73,7 +73,7 @@ export const useTrades = (pairId: string | undefined, limit = 50) =>
   useApi<{ trades: Trade[] }>(["trades", pairId, limit], pairId ? `/api/pairs/${pairId}/trades?limit=${limit}` : null, { refetchInterval: 8_000 });
 
 export const useChart = (pairId: string | undefined, bucket: string) =>
-  useApi<{ bucket: string; candles: Candle[]; tradeCandles: Candle[] }>(
+  useApi<{ bucket: string; candles: Candle[]; tradeCandles: Candle[]; history?: "empty" | "partial" | "complete" }>(
     ["chart", pairId, bucket],
     pairId ? `/api/pairs/${pairId}/chart?bucket=${bucket}&limit=400` : null,
     {
@@ -197,6 +197,8 @@ export type HomeMarketRow = {
   chainLabel: string;
   native: boolean;
   tradingEnabled: boolean;
+  status?: string;
+  statusLabel?: string;
 };
 
 export const useHomeMarkets = (params: Record<string, string | number | undefined> = {}) => {

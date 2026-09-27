@@ -1,6 +1,9 @@
 export const CHART_INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"] as const;
 export type ChartInterval = (typeof CHART_INTERVALS)[number];
 
+/** Public PairFi-native chart. 5m, 1h, and 1d are required. 15m and 4h are derived from the same trades. */
+export const PUBLIC_CHART_INTERVALS = ["5m", "15m", "1h", "4h", "1d"] as const;
+
 export const DEFAULT_CHART_INTERVAL: ChartInterval = "5m";
 export const DEFAULT_PRICE_CHART_STYLE = "candles" as const;
 

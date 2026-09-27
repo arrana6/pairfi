@@ -15,7 +15,7 @@ export function HomeView() {
         <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight md:text-6xl">{titleCase(BRAND.line)}</h1>
         <p className="mt-4 text-sm font-medium uppercase tracking-[0.18em] text-muted-foreground">{BRAND.thesis}</p>
         <p className="mt-5 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Discover Robinhood markets. Launch a token. Buy and sell PairFi-native tokens.
+          Launch a PairFi token. Buy and sell on the bonding curve. The same token continues after graduation.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg">

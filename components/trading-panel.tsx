@@ -11,6 +11,7 @@ import type { Market } from "@/lib/api/types";
 import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi, Permit2Abi, UniversalRouterAbi } from "@/lib/abis";
 import { addresses, isProtocolConfigured } from "@/lib/chain/addresses";
 import { ROBINHOOD_CHAIN_ID, activeChain, isTestnet } from "@/lib/chain/config";
+import { PUBLIC_COPY } from "@/lib/home/public-copy";
 import { formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
 import { useTokenBalance, useAllowance, usePermit2Allowance } from "@/hooks/use-token";
 import { useTransaction } from "@/hooks/use-transaction";
@@ -239,7 +240,9 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     : !isProtocolConfigured
       ? "PairFi contracts are not configured for this network"
     : !isConnected
-    ? "Connect your wallet to trade"
+    ? PUBLIC_COPY.walletRequired
+    : walletChainId != null && walletChainId !== activeChain.id
+      ? PUBLIC_COPY.wrongNetwork
     : showV4Trading && walletChainId != null && walletChainId !== ROBINHOOD_CHAIN_ID
       ? "Switch to Robinhood Chain to trade"
     : tradingPaused
@@ -481,7 +484,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
                 mode === mm ? (mm === "buy" ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200") : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {mm}
+              {mm === "buy" ? "Buy" : "Sell"}
             </button>
           ))}
         </div>

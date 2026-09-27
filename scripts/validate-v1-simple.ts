@@ -9,7 +9,7 @@ assert.deepEqual([...header.slice(header.indexOf('const PRIMARY'),header.indexOf
 for(const name of ['Compare','Categories','Narratives','Leaderboard','Analytics','Pair Passport','Pair Graph','AI DYOR'])assert(!header.includes(`label: "${name}"`));
 assert.match(header,/label: "Account"/);assert.match(header,/WalletButton/);
 const home=read('components/home-view.tsx');assert.match(home,/BRAND.line/);assert.equal((home.match(/<HomeMarkets/g)||[]).length,1);assert.doesNotMatch(home,/useMarkets|useStats|DiscoveryNav|PairExamples/);
-const table=read('components/home-markets.tsx');assert.deepEqual([...table.slice(table.indexOf('const BOARDS'),table.indexOf('const VENUES')).matchAll(/label: "([^"]+)"/g)].map(m=>m[1]),['All','PairFi','Trending','New','Top Volume']);assert.match(table,/const limit = 25/);assert.match(table,/aria-selected/);
+const table=read('components/home-markets.tsx');assert.match(table,/PAIRFI MARKETS/);assert.doesNotMatch(table,/Live Robinhood Markets|Uniswap V4|uniswap-v2/);assert.match(table,/const limit = 25/);assert.match(table,/>Pair</);assert.match(table,/>Status</);
 const token={address:'0x01'},quote={address:'0x02'};const a={marketKey:'a',chainId:4663,base:token,quote,liquidityUsd:null,volume24hUsd:null,trades24h:null};
 const b={...a,marketKey:'b',volume24hUsd:'10',trades24h:1};const c={...a,marketKey:'c',liquidityUsd:'1'};
 for(const input of [[a,b,c],[c,a,b],[b,c,a]])assert.equal(groupPools(input)[0].marketKey,'c');

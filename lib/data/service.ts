@@ -19,6 +19,7 @@ import { uniswapFactoryPairCount, uniswapRecentPools } from "@/lib/data/provider
 import { cmcSpotPairs, cmcRobinhoodSupported } from "@/lib/data/providers/cmc";
 import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
 import { CHART_CANDLE_LIMIT, CHART_TRADE_FETCH_LIMIT } from "@/lib/chart/config";
+import { chartHistory } from "@/lib/chart/history";
 import { aggregateOhlcv, ohlcvToApiCandle } from "@/lib/chart/ohlcv";
 import { NARRATIVE_DEFS, isStableSymbol } from "@/lib/data/classify";
 import { gtTradesToTrades, livePoolToMarket, liveTokenToAsset, mergePools, ohlcvToCandles, relativeFromChanges } from "@/lib/data/normalize";
@@ -305,7 +306,7 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
   const id = pairId.toLowerCase();
   const cap = Math.min(Math.max(limit, 1), CHART_CANDLE_LIMIT * 5);
   if (!isLiveData()) {
-    const [rows, trades] = await Promise.all([
+    const [rows, trades, pair] = await Promise.all([
       prisma.priceSnapshot.findMany({
         where: { pairId: id, bucket },
         orderBy: { timestamp: "desc" },
@@ -315,12 +316,19 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
         where: { pairId: id },
         orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
         take: CHART_TRADE_FETCH_LIMIT,
-        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true },
+        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true, venue: true },
       }),
+      prisma.pair.findUnique({ where: { pairId: id }, select: { tradeCount: true } }),
     ]);
     rows.reverse();
     const chronological = trades.slice().reverse();
+    // Curve fills and later V4/V2 swaps share this pair id. Later venues extend the same series.
     const tradeCandles = aggregateOhlcv(chronological, bucket).slice(-cap).map(ohlcvToApiCandle);
+    const history = chartHistory({
+      candleCount: tradeCandles.length,
+      indexedTrades: pair?.tradeCount ?? chronological.length,
+      fetchedTrades: chronological.length,
+    });
     return {
       bucket,
       candles: rows.map((r) => ({
@@ -337,6 +345,7 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
         n: r.trades,
       })),
       tradeCandles,
+      history,
       meta: demoMeta(),
     };
   }
@@ -352,12 +361,12 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
   };
   const spec = map[bucket];
   if (!spec) {
-    return { bucket, candles: [], tradeCandles: [], meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
+    return { bucket, candles: [], tradeCandles: [], history: "empty", meta: meta(["geckoterminal"], [`No OHLCV mapping for interval ${bucket}`]) };
   }
   const rows = await geckoOhlcv(id, spec.tf, spec.agg, Math.min(cap, 1000));
   const pool = await findLivePool(id);
   const candles = ohlcvToCandles(rows, pool?.quotePriceUsd ?? null);
-  return { bucket, candles, tradeCandles: candles, meta: meta(["geckoterminal"]) };
+  return { bucket, candles, tradeCandles: candles, history: candles.length ? "complete" : "empty", meta: meta(["geckoterminal"]) };
 }
 
 export async function serviceRelative(pairId: string, period: string): Promise<{
@@ -929,19 +938,29 @@ export async function serviceStats(): Promise<StatsResult> {
   };
 }
 
-export async function serviceSearch(q: string): Promise<SearchPayload> {
+export async function serviceSearch(q: string, options: { discovery?: boolean; nativeOnly?: boolean } = {}): Promise<SearchPayload> {
   if (!q.trim()) return { markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: meta([]) };
-  if (!isLiveData()) {
+  if (options.nativeOnly || !isLiveData()) {
     const follow = await indexerFollowsLiveFactory();
     const lower = q.trim().toLowerCase();
     const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
     const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
+    const slash = q.split("/").map((part) => part.trim()).filter(Boolean);
+    const pairMatch = slash.length === 2
+      ? [{
+          AND: [
+            { base: { symbol: { equals: slash[0], mode: "insensitive" as const } } },
+            { quote: { symbol: { equals: slash[1], mode: "insensitive" as const } } },
+          ],
+        }]
+      : [];
     const [markets, assets, tokens, narratives, creators] = await Promise.all([
       follow
         ? prisma.pair.findMany({
         where: {
           hidden: false,
           OR: [
+            ...pairMatch,
             { base: { symbol: { contains: q, mode: "insensitive" } } },
             { base: { name: { contains: q, mode: "insensitive" } } },
             { quote: { symbol: { contains: q, mode: "insensitive" } } },
@@ -1018,15 +1037,18 @@ export async function serviceSearch(q: string): Promise<SearchPayload> {
         href: `/tokens/${t.address}`,
         source: "pairfi" as const,
       })),
-      narratives,
+      narratives: options.discovery ? narratives : [],
       creators: creators.map((c) => ({ wallet: c.creator, markets: c._count._all })),
       meta: demoMeta(),
     };
-    try {
-      return await mergeDiscoverySearch(payload, q);
-    } catch {
-      return payload;
+    if (options.discovery) {
+      try {
+        return await mergeDiscoverySearch(payload, q);
+      } catch {
+        return payload;
+      }
     }
+    return payload;
   }
 
   const [gt, catalog] = await Promise.all([geckoSearchPools(q), liveMarkets()]);

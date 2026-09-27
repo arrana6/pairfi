@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-            Discover Robinhood markets, launch a token, and trade PairFi-native pairs.
+            Launch a PairFi token, trade the bonding curve, and follow the same market through graduation.
           </p>
         </div>
         <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />

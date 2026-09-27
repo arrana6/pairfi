@@ -161,7 +161,8 @@ export function LaunchWizard() {
       setSaveState("saved");
       return meta.metadataURI;
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : "Could not save token details. Please try again.";
+      const unavailable = err instanceof ApiError && (err.status >= 500 || err.code === "NATIVE_API_UNAVAILABLE" || err.code === "NATIVE_API_NOT_CONFIGURED");
+      const message = unavailable || !(err instanceof ApiError) ? "Metadata unavailable" : err.message;
       setSaveState("failed");
       setSaveError(message);
       return null;
@@ -261,7 +262,7 @@ export function LaunchWizard() {
         )}
         {wrongChain && (
           <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wallet is on chain {walletChainId}. PairFi will switch you to {activeChain.name} ({activeChain.id}) before sending a launch transaction.
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. PairFi uses {activeChain.name} ({activeChain.id}).
           </div>
         )}
         {launchesPaused && (

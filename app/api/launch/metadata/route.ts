@@ -47,23 +47,26 @@ async function localPOST(req: NextRequest) {
   const d = parsed.data;
   const links = persistTokenLinks(d);
 
-  const similar = await prisma.token.count({ where: { symbol: { equals: d.symbol, mode: "insensitive" } } });
-
-  const meta = await prisma.tokenMetadata.create({
-    data: {
-      creator: d.creator.toLowerCase(),
-      name: d.name,
-      symbol: d.symbol,
-      description: d.description || null,
-      logoUrl: d.logoUrl ? sanitizeLogoUrl(d.logoUrl) : null,
-      website: links.website,
-      x: links.x,
-      telegram: links.telegram,
-      discord: links.discord,
-      github: links.github,
-    },
-  });
-  return json({ id: meta.id, metadataURI: `pairfi://meta/${meta.id}`, similarSymbols: similar });
+  try {
+    const similar = await prisma.token.count({ where: { symbol: { equals: d.symbol, mode: "insensitive" } } });
+    const meta = await prisma.tokenMetadata.create({
+      data: {
+        creator: d.creator.toLowerCase(),
+        name: d.name,
+        symbol: d.symbol,
+        description: d.description || null,
+        logoUrl: d.logoUrl ? sanitizeLogoUrl(d.logoUrl) : null,
+        website: links.website,
+        x: links.x,
+        telegram: links.telegram,
+        discord: links.discord,
+        github: links.github,
+      },
+    });
+    return json({ id: meta.id, metadataURI: `pairfi://meta/${meta.id}`, similarSymbols: similar });
+  } catch {
+    return error("Metadata unavailable", 503);
+  }
 }
 
 async function localGET(req: NextRequest) {

@@ -13,7 +13,7 @@ import { formatBps, formatUsd } from "@/lib/format";
 const SECTIONS = [
   ["about", "What is PairFi?"], ["markets", "How markets work"], ["launch", "Launch a token"],
   ["trading", "Buy and sell"], ["bonding-curves", "Bonding curve & graduation"], ["fees", "PairFi fees"],
-  ["quotes", "Supported quote assets"], ["discovery", "Robinhood discovery"], ["venues", "Uniswap V4 / V2"],
+  ["quotes", "Supported quote assets"], ["discovery", "External discovery"], ["venues", "After graduation"],
   ["wallet", "Wallet & account"], ["contracts", "Contracts & explorers"], ["faq", "FAQ"], ["risks", "Risks & important information"],
 ];
 
@@ -33,17 +33,17 @@ export function PublicDocs() {
     <aside className="hidden lg:block"><div className="sticky top-28">{navigation}</div></aside>
     <div className="min-w-0 max-w-3xl">
       <h1 className="text-3xl font-semibold tracking-tight">PairFi Docs</h1>
-      <p className="mt-2 text-muted-foreground">A quick guide to discovering markets, launching tokens and trading.</p>
+      <p className="mt-2 text-muted-foreground">A guide to the PairFi launchpad, native trading, bonding curves, and graduation.</p>
       <details className="mt-5 rounded-md border p-3 lg:hidden"><summary className="cursor-pointer text-sm font-medium">Browse sections</summary>{navigation}</details>
       <div className="mt-8 space-y-10 text-sm leading-relaxed text-muted-foreground">
         <Section id="about" title="What is PairFi?">
-          <p>PairFi helps you discover Robinhood markets, launch a token and trade tokens launched through PairFi. A pair shows what one token trades against: for example, TOKEN / WETH.</p>
-          <p>The current launch and trading experience uses Robinhood Chain Testnet (46630), with test assets only. External Robinhood mainnet markets are available for discovery.</p>
+          <p>PairFi V1 is a launchpad for PairFi-native tokens. A pair shows what one token trades against: for example, ABC / WETH. You can launch a token, buy and sell on its bonding curve, and follow that same token through graduation.</p>
+          <p>Launch and trading use Robinhood Chain Testnet (46630), with test assets only. External Robinhood market discovery is coming later, after launch. It is not part of public V1.</p>
         </Section>
         <Section id="markets" title="How PairFi markets work">
           <p><strong className="text-foreground">PairFi-native markets</strong> are launched through PairFi. They have Buy and Sell controls, a bonding curve and a graduation target. Creators receive the creator share of trading fees. Eligible tokens can add secondary pairs where supported.</p>
-          <p><strong className="text-foreground">External Robinhood markets</strong> are discovered on supported venues. V1 shows their prices, charts and recent trades. PairFi does not execute Buy or Sell transactions for these external markets.</p>
-          <p>A token is an asset. A pair is a relationship between two assets. A pool is a particular market for that pair. Several genuine pools can share a pair; open Other Pools to inspect them. Tokens with identical symbols can still have different contracts.</p>
+          <p>V1 lists only markets launched through PairFi. Each row shows the pair, price, 24h change, liquidity, 24h volume, trades, and status: Bonding Curve, Graduating, or Graduated.</p>
+          <p>A token is one contract address. The primary pair trades first. A later secondary pair uses that same contract and does not mint additional supply. The primary pair must graduate before a secondary pair can activate.</p>
         </Section>
         <Section id="launch" title="How to launch a token">
           <ol className="list-decimal space-y-2 pl-5"><li>Enter a name, symbol and optional logo. Supply is fixed by the current launch settings.</li><li>Choose an approved quote asset in Pair and check the fees and graduation target.</li><li>Review the token, supply, quote, fees and wallet.</li><li>Choose Launch Token and confirm the transaction in your wallet.</li><li>After confirmation and indexing, your token market becomes available.</li></ol>
@@ -53,29 +53,27 @@ export function PublicDocs() {
         <Section id="trading" title="How to buy and sell">
           <p>Open a PairFi-native market, connect your wallet and select Buy or Sell. Enter an amount, review the quote and slippage, then confirm in your wallet. A token approval may be needed before a trade.</p>
           <p>Buying exchanges the quote asset for the token. Selling exchanges the token for the quote asset. The price changes as trades move along the bonding curve; the displayed price is not a guaranteed execution price.</p>
-          <p>After graduation, supported native markets trade through their configured pool. If a market shows trading unavailable, PairFi cannot execute that route yet. External discovery pages do not have an execution panel.</p>
+          <p>After graduation, the same token continues on its graduated pool. Charts keep using PairFi trade history from the bonding curve and then from that pool. PairFi does not invent missing candles.</p>
         </Section>
         <Section id="bonding-curves" title="Bonding curve & graduation">
           <p>The bonding curve sets the token price from its reserves. Buys generally move the price up; sells move it down. The progress indicator shows how much quote reserve has been collected toward graduation.</p>
-          <p id="graduation">At the target, curve trading stops while the market graduates. Remaining tokens and collected quote become pool liquidity. Graduation principal is locked by the contracts. Current 46630 deployment uses a test V2-style AMM; mainnet PairFi V4 deployment is planned.</p>
+          <p id="graduation">At the target, the market shows Graduating and curve buying stops until graduation is finalized. Remaining tokens and collected quote become pool liquidity. Graduation principal is locked by the contracts. The market page stays on the same token after graduation.</p>
         </Section>
         <Section id="fees" title="PairFi fees">
           <p>These values are read from the current {activeChain.name} contracts. Network gas is separate.</p>
           <dl className="grid grid-cols-2 gap-3 rounded-md border p-4"><dt>Launch fee</dt><dd>{launchFee == null ? "Unavailable" : launchFee === 0n ? "Free (gas only)" : `${formatUnits(launchFee, 18)} ETH`}</dd><dt>Curve trading fee</dt><dd>{trading ? formatBps(trading[0]) : "Unavailable"}</dd><dt>Creator share per trade</dt><dd>{trading ? formatBps(trading[1]) : "Unavailable"}</dd><dt>Protocol share per trade</dt><dd>{trading ? formatBps(trading[2]) : "Unavailable"}</dd><dt>Secondary-pair activation</dt><dd>{secondaryFee != null ? `${formatUsd(formatUnits(secondaryFee, 18))} equivalent` : "Shown in the activation review"}</dd></dl>
-          <p>The creator and protocol shares make up the total curve trading fee. After graduation, the pool’s fee applies. External pool fees appear in the Pool tab.</p>
+          <p>The creator and protocol shares make up the total curve trading fee. After graduation, the pool’s fee applies. Fee details stay on the market page.</p>
         </Section>
         <Section id="quotes" title="Supported quote assets">
           <p>Only currently ACTIVE assets from the native registry appear below and in Launch. Approval on testnet does not imply mainnet support.</p>
           {quoteError ? <p>Quote assets are temporarily unavailable.</p> : quoteLoading ? <p>Loading approved quotes…</p> : <ul className="space-y-3">{quotes?.assets.map(a => <li key={a.address} className="flex flex-wrap items-center gap-2"><strong className="text-foreground">{a.symbol}</strong><span>{a.name}</span><ExplorerLink value={a.address} kind="token" chainId={a.chainId}/></li>)}{quotes?.assets.length === 0 && <li>No active quote assets are currently available.</li>}</ul>}
         </Section>
-        <Section id="discovery" title="Robinhood Chain discovery">
-          <p>PairFi discovers tradeable markets on currently supported Robinhood venues: Uniswap V4, Uniswap V2 and PairFi-native markets. Deploying an ERC-20 alone does not guarantee a listing; there must be a supported, discoverable market.</p>
-          <p>The homepage groups genuine pools by token addresses, with native pairs first on All. Missing values appear as —. Partial history means older or uninterrupted data is not yet available. No recent trades means there are no trades in the available recent history.</p>
-          <p>TradingView Lightweight Charts displays the charts. PairFi supplies its own indexed Robinhood prices and OHLCV data; TradingView does not supply PairFi’s market data.</p>
+        <Section id="discovery" title="External discovery">
+          <p>Coming later / post-launch. Public V1 does not list external Robinhood V2 or V4 markets, and it does not depend on that catalog. PairFi-native launch, trading, bonding curves, graduation, and creator tools are the V1 product.</p>
+          <p>TradingView Lightweight Charts displays PairFi charts. PairFi supplies its own prices and OHLCV from indexed buys and sells. TradingView does not supply PairFi’s market data. Partial history means the indexed window is incomplete. PairFi does not invent missing candles.</p>
         </Section>
-        <Section id="venues" title="Uniswap V4 and V2 discovery">
-          <p>V2 pools have a pair contract address. V4 pools are identified by a Pool ID inside a shared PoolManager; an individual V4 pool need not have its own pair contract. Pool details and alternative pools are available on the market page.</p>
-          <details className="rounded-md border p-3"><summary className="cursor-pointer text-foreground">Advanced / Technical Details</summary><p className="mt-3">Fee is the pool’s trading charge. Tick spacing controls the available liquidity price steps. A hook is an optional contract that customizes pool behavior. These settings can differ between pools of the same pair.</p></details>
+        <Section id="venues" title="After graduation">
+          <p>A graduated PairFi market keeps the same token contract. Chart, trades, and the market page continue from the graduated pool. External Uniswap discovery across Robinhood is coming later and is not active V1 functionality.</p>
         </Section>
         <Section id="wallet" title="Wallet & account">
           <p>Use Sign In to open the V1 wallet flow. Google login, email login, and an embedded wallet are supported. Connect Existing Wallet is also supported for an independent external wallet. Apple is not enabled for V1. Select the network shown by PairFi and keep some test ETH for gas. Portfolio shows holdings and PairFi activity for the active wallet.</p>
@@ -86,10 +84,10 @@ export function PublicDocs() {
           <h3 className="font-medium text-foreground">Robinhood Chain Testnet · 46630 · Testnet deployed</h3>
           <dl className="space-y-3">{([['Factory', 'factory'], ['Asset Registry', 'assetRegistry'], ['Pair Registry', 'pairRegistry'], ['Fee Manager', 'feeManager']] as const).map(([label,key]) => <div key={key} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd>{config?.chain.id === 46630 && config.addresses[key] ? <ExplorerLink value={config.addresses[key]} kind="address" chainId={46630}/> : 'Unavailable'}</dd></div>)}</dl>
           <h3 className="font-medium text-foreground">Robinhood Chain Mainnet · 4663 · Mainnet planned</h3>
-          <p>PairFi contracts are not deployed on mainnet in this version. External Uniswap market discovery is live; it is separate from a PairFi deployment.</p>
+          <p>PairFi contracts are not deployed on mainnet in this version. External Robinhood discovery is coming later / post-launch.</p>
         </Section>
         <Section id="faq" title="FAQ">
-          <p><strong className="text-foreground">Why can’t I trade this market?</strong> External markets are discovery only. A native market may also be paused, graduating or unavailable on the connected network.</p>
+          <p><strong className="text-foreground">Why can’t I trade this market?</strong> Public V1 trades PairFi-native markets. A market may be paused, graduating, on the wrong network, or waiting for a connected wallet.</p>
           <p><strong className="text-foreground">Why are some prices or candles missing?</strong> Data can be incomplete or temporarily unavailable. PairFi displays the history it has and does not invent missing values.</p>
           <p><strong className="text-foreground">Why do two tokens have the same name?</strong> Names and symbols are not unique. Compare contract addresses before choosing a market.</p>
         </Section>

@@ -20,7 +20,13 @@ export type MarketDetailResult = {
   meta: DataMeta;
 };
 
-export type ChartResult = { bucket: string; candles: Candle[]; tradeCandles: Candle[]; meta: DataMeta };
+export type ChartResult = {
+  bucket: string;
+  candles: Candle[];
+  tradeCandles: Candle[];
+  history: "empty" | "partial" | "complete";
+  meta: DataMeta;
+};
 export type TradesResult = { trades: Trade[]; meta: DataMeta };
 export type HoldersResult = {
   totalSupply: string;

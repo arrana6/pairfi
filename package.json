@@ -53,6 +53,7 @@
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
     "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",
+    "validate:native-v1-core": "tsx scripts/validate-native-v1-core.ts",
     "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:creator-ux": "node scripts/validate-creator-ux.mjs",
     "validate:launch-round1": "node scripts/validate-launch-round1.mjs",

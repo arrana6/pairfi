@@ -37,8 +37,8 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   if (isError || !data) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center">
-        <p className="font-medium">Market unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">This market could not be loaded. Please try again shortly.</p>
+        <p className="font-medium">Native API unavailable</p>
+        <p className="mt-1 text-sm text-muted-foreground">This PairFi market could not be loaded. Please try again shortly.</p>
         <Button asChild variant="outline" className="mt-4">
           <Link href="/markets">Back to markets</Link>
         </Button>
@@ -91,26 +91,37 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         </div>
       </div>
 
-      {(m.status === "ACTIVE_CURVE" || m.status === "GRADUATING") && <PairGraduationCard market={m} />}
+      <PairGraduationCard market={m} />
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold">Recent trades</h2>
+        <TradesTable pairId={m.pairId} quoteSymbol={m.quote.symbol} baseSymbol={m.base.symbol} quoteDecimals={m.quote.decimals} />
+      </section>
 
       <Tabs defaultValue="overview">
-        <TabsList className="w-full sm:w-fit" aria-label="Market details">
-          <TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="token">Token</TabsTrigger><TabsTrigger value="pool">Pool</TabsTrigger><TabsTrigger value="other">Other Pools</TabsTrigger>
+        <TabsList className="w-full overflow-x-auto sm:w-fit" aria-label="Market details">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="token">Token</TabsTrigger>
+          <TabsTrigger value="creator">Creator</TabsTrigger>
+          <TabsTrigger value="market">Market</TabsTrigger>
+          <TabsTrigger value="contracts">Contracts</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-4 pt-3">
-          <h2 className="text-sm font-semibold">Recent trades</h2>
-          <TradesTable pairId={m.pairId} quoteSymbol={m.quote.symbol} baseSymbol={m.base.symbol} quoteDecimals={m.quote.decimals} />
+          <OverviewPanel m={m} />
         </TabsContent>
         <TabsContent value="token" className="space-y-4 pt-3">
           <AboutPanel m={m} />
           <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">Token holders</summary><HoldersTable pairId={m.pairId} symbol={m.base.symbol} /></details>
         </TabsContent>
-        <TabsContent value="pool" className="space-y-4 pt-3">
-          <OverviewPanel m={m} /><LiquidityPanel m={m} />
+        <TabsContent value="creator" className="space-y-4 pt-3">
+          <CreatorPanel m={m} />
+        </TabsContent>
+        <TabsContent value="market" className="space-y-4 pt-3">
+          <LiquidityPanel m={m} />
           <details className="rounded-md border p-4"><summary className="cursor-pointer text-sm">Advanced / Technical Details</summary><QuoteAssetHealth m={m} /><AnalyticsPanel data={data} /></details>
         </TabsContent>
-        <TabsContent value="other" className="pt-3">
-          <Link href={`/tokens/${m.base.address}`} className="text-sm text-primary">View other {m.base.symbol} markets →</Link>
+        <TabsContent value="contracts" className="space-y-4 pt-3">
+          <ContractsPanel m={m} />
         </TabsContent>
       </Tabs>
 
@@ -191,7 +202,7 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
   const { data, isLoading, isError } = useTrades(pairId, 25);
   if (isLoading) return <Skeleton className="h-48" />;
   if (isError) return <Empty>Recent trades are temporarily unavailable.</Empty>;
-  if (!data?.trades.length) return <Empty>No trades yet. The first buy on the bonding curve sets the opening price.</Empty>;
+  if (!data?.trades.length) return <Empty>No trades yet</Empty>;
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full min-w-[720px] text-xs">
@@ -484,6 +495,45 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
           <p className="mt-3 text-[11px] text-amber-300/90">Similar symbols may already exist. Verify the contract address before trading.</p>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CreatorPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
+  return (
+    <div className="space-y-3 rounded-md border bg-card p-4 text-sm">
+      <h3 className="font-semibold">Creator</h3>
+      <p className="text-xs text-muted-foreground">Creator identity is the wallet that launched this token. Google or email login does not determine ownership.</p>
+      <dl className="space-y-1.5 text-xs">
+        <Row k="Creator wallet" v={<ExplorerLink value={m.creator} />} />
+        <Row k="Primary pair" v={m.isPrimary ? "Yes" : "Secondary pair"} />
+        <Row k="Graduation" v={m.status === "GRADUATED" ? "Graduated" : m.status === "GRADUATING" ? "Graduating" : "Bonding Curve"} />
+      </dl>
+      <div className="flex flex-wrap gap-3 text-sm">
+        <Link href="/creator#my-launches" className="text-primary">My Launches</Link>
+        <Link href="/creator" className="text-primary">Creator Dashboard</Link>
+      </div>
+      <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+        <p className="font-medium text-foreground">Secondary pairs</p>
+        <p className="mt-1">One token contract stays forever. A later pair uses the same {m.base.symbol} contract and does not mint more supply. The primary pair must graduate before a secondary pair can activate. Secondary activation is not sent from this page.</p>
+        <Link href={`/tokens/${m.base.address}`} className="mt-2 inline-block text-primary">View pairs for this token</Link>
+      </div>
+    </div>
+  );
+}
+
+function ContractsPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
+  return (
+    <div className="rounded-md border bg-card p-4 text-sm">
+      <h3 className="font-semibold">Contracts</h3>
+      <dl className="mt-3 space-y-1.5 text-xs">
+        <Row k={IDENTITY_LABELS.token} v={<ExplorerLink value={m.base.address} kind="token" />} />
+        {m.bondingCurve && !/^0x0{40}$/i.test(m.bondingCurve) && <Row k={IDENTITY_LABELS.curve} v={<ExplorerLink value={m.bondingCurve} />} />}
+        <Row k="Creator" v={<ExplorerLink value={m.creator} />} />
+        <Row k="Pair ID" v={<ExplorerLink value={m.pairId} kind="bytes32" />} />
+        {isV4Graduated(m) && m.v4?.poolId && <Row k={IDENTITY_LABELS.v4PoolId} v={<ExplorerLink value={m.v4.poolId} kind="bytes32" />} />}
+        {isV2Graduated(m) && m.ammPool && <Row k={IDENTITY_LABELS.v2Pool} v={<ExplorerLink value={m.ammPool} />} />}
+      </dl>
     </div>
   );
 }
