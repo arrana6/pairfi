@@ -7,7 +7,7 @@ export type WalletSession = {
   error: string | null;
   wallets: { address: string; embedded: boolean }[];
   selectedAddress: string | null;
-  login: (method: "google" | "apple" | "email") => void;
+  login: (method: "google" | "email") => void;
   connect: () => void;
   select: (address: string) => Promise<void>;
   logout: () => Promise<void>;
