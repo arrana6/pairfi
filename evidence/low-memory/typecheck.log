@@ -1,0 +1,4 @@
+
+> pairfi@0.1.0 typecheck /Users/arcrypto/Documents/PairFi/low-memory-discovery
+> tsc --noEmit --incremental false
+

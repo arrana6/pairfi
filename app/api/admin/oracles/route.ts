@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
 import { json } from "@/lib/api/serialize";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 const DEVIATION_WARN_PCT = 10;
 
 /** Oracle monitoring: last update, price, deviation vs. 1h ago and status for every quote asset. */
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const assets = await prisma.asset.findMany({ orderBy: { symbol: "asc" } });
   const hourAgo = new Date(Date.now() - 3_600_000);
   const rows = [];
@@ -40,3 +41,5 @@ export const GET = adminRoute(undefined, async () => {
   }
   return json({ oracles: rows, deviationThresholdPct: DEVIATION_WARN_PCT });
 });
+
+export const GET = withNativeApi(localGET);

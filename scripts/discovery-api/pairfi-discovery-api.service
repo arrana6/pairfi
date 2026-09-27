@@ -1,0 +1,32 @@
+[Unit]
+Description=PairFi Preview read-only discovery API
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=db.json:/root/.config/pairfi/postgres.json
+LoadCredential=token:/etc/pairfi-discovery-api/token
+Environment=PAIRFI_API_DB_CONFIG=%d/db.json
+Environment=PAIRFI_API_TOKEN_FILE=%d/token
+ExecStart=/opt/pairfi-live/node-v22.23.2-linux-x64/bin/node --max-old-space-size=64 /opt/pairfi-discovery-api/server.mjs
+Restart=on-failure
+RestartSec=15
+MemoryMax=128M
+MemorySwapMax=0
+CPUQuota=35%
+Nice=10
+TasksMax=32
+LimitNOFILE=256
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

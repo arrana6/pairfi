@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
 import { json } from "@/lib/api/serialize";
@@ -5,7 +6,7 @@ import { toNumber, rawToDecimal } from "@/lib/analytics/math";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const dayAgo = new Date(Date.now() - 86_400_000);
   const [agg, tokens, users, feeAgg, alerts, assets, state, indexer, recentFees, tradesToday, latestBlock] = await Promise.all([
     prisma.pair.aggregate({ _sum: { volume24hUsd: true, volumeTotalUsd: true, liquidityUsd: true }, _count: { _all: true } }),
@@ -72,3 +73,5 @@ export const GET = adminRoute(undefined, async () => {
     recentFeeChanges: recentFees,
   });
 });
+
+export const GET = withNativeApi(localGET);

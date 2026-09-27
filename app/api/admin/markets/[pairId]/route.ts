@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -16,7 +17,7 @@ const schema = z.object({
  * Discovery-level controls. These change what the frontend shows; they do NOT stop on-chain trading.
  * On-chain pauses go through PairRegistry.pauseMarket from the admin's wallet and are logged separately.
  */
-export const POST = adminRoute(["RISK_MANAGER", "OPERATIONS"], async (admin, req, ctx: { params: Promise<{ pairId: string }> }) => {
+const localPOST = adminRoute(["RISK_MANAGER", "OPERATIONS"], async (admin, req, ctx: { params: Promise<{ pairId: string }> }) => {
   const { pairId } = await ctx.params;
   const body = schema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
@@ -44,3 +45,5 @@ export const POST = adminRoute(["RISK_MANAGER", "OPERATIONS"], async (admin, req
   });
   return json({ ok: true, pair: { hidden: updated.hidden, flagged: updated.flagged, flagNote: updated.flagNote } });
 });
+
+export const POST = withNativeApi(localPOST);

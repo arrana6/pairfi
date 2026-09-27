@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -6,7 +7,7 @@ import { error, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async (_a, req) => {
+const localGET = adminRoute(undefined, async (_a, req) => {
   const sp = new URL(req.url).searchParams;
   const kind = sp.get("kind");
   const proposals = await prisma.multisigProposal.findMany({ where: kind ? { kind } : undefined, orderBy: { createdAt: "desc" }, take: 100 });
@@ -27,7 +28,7 @@ const createSchema = z.object({
  * Proposals are prepared transactions for the multisig/timelock. The server never holds signing keys:
  * it stores the target + calldata, signers load it into their Safe, and the indexer confirms execution.
  */
-export const POST = adminRoute(["SUPER_ADMIN", "TREASURY_MANAGER", "RISK_MANAGER", "ASSET_MANAGER", "OPERATIONS"], async (admin, req) => {
+const localPOST = adminRoute(["SUPER_ADMIN", "TREASURY_MANAGER", "RISK_MANAGER", "ASSET_MANAGER", "OPERATIONS"], async (admin, req) => {
   const body = createSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
   const p = await prisma.multisigProposal.create({
@@ -54,7 +55,7 @@ const updateSchema = z.object({
   safeTxHash: z.string().max(80).optional(),
 });
 
-export const PATCH = adminRoute(["SUPER_ADMIN", "TREASURY_MANAGER", "OPERATIONS"], async (admin, req) => {
+const localPATCH = adminRoute(["SUPER_ADMIN", "TREASURY_MANAGER", "OPERATIONS"], async (admin, req) => {
   const body = updateSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
   const before = await prisma.multisigProposal.findUnique({ where: { id: body.data.id } });
@@ -63,3 +64,7 @@ export const PATCH = adminRoute(["SUPER_ADMIN", "TREASURY_MANAGER", "OPERATIONS"
   await audit(admin, "PROPOSAL_STATUS", { target: after.id, oldValue: before.status, newValue: after.status, txHash: body.data.txHash });
   return json({ proposal: after });
 });
+
+export const GET = withNativeApi(localGET);
+export const POST = withNativeApi(localPOST);
+export const PATCH = withNativeApi(localPATCH);

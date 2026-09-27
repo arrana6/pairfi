@@ -6,18 +6,24 @@ import { Search, Loader2 } from "lucide-react";
 import { useSearch } from "@/hooks/use-api";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
+import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
-export function GlobalSearch({ className, autoFocus = false }: { className?: string; autoFocus?: boolean }) {
+export function GlobalSearch({ className, autoFocus = false, onNavigate }: { className?: string; autoFocus?: boolean; onNavigate?: () => void }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
+  const [active, setActive] = useState(0);
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
-  const { data, isFetching } = useSearch(debounced);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { data, isFetching, isError } = useSearch(debounced);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(q.trim()), 350);
+    const t = setTimeout(() => {
+      setDebounced(q.trim());
+      setActive(0);
+    }, 350);
     return () => clearTimeout(t);
   }, [q]);
 
@@ -29,19 +35,52 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "/" && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   const go = (href: string) => {
     setOpen(false);
     setQ("");
+    setActive(0);
+    onNavigate?.();
     router.push(href);
   };
 
-  const hasResults = data && (data.markets.length || data.assets.length || data.narratives.length || data.creators.length);
+  const rows = buildRows(data, debounced, go);
+  const hasResults = rows.length > 0;
+  const looksLikeAddress = looksLikeContractAddress(debounced);
+  const looksLikePoolId = looksLikeV4PoolId(debounced);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => Math.min(rows.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(0, i - 1));
+    } else if (e.key === "Enter" && rows[active]) {
+      e.preventDefault();
+      rows[active].go();
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   return (
     <div ref={ref} className={cn("relative", className)}>
       <div className="flex h-8 items-center gap-2 rounded-md border bg-input/30 px-2.5 text-sm focus-within:border-ring">
         {isFetching ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : <Search className="size-3.5 text-muted-foreground" />}
         <input
+          ref={inputRef}
           autoFocus={autoFocus}
           value={q}
           onChange={(e) => {
@@ -49,53 +88,79 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          placeholder="Search token, pair, quote asset, contract…"
+          onKeyDown={onKeyDown}
+          aria-label="Search markets"
+          placeholder="Search tokens, pairs or pools…"
           className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
       </div>
+      {open && !debounced && (
+        <div className="absolute left-0 right-0 top-9 z-50 rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl">
+          <p className="kicker">Search</p>
+          <p className="mt-1">Search a token name, pair, contract address or pool ID.</p>
+        </div>
+      )}
       {open && debounced && (
         <div className="absolute left-0 right-0 top-9 z-50 max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl">
-          {!hasResults && !isFetching && <p className="px-3 py-4 text-sm text-muted-foreground">No results for “{debounced}”.</p>}
-          {data?.markets.length ? (
-            <Section title="Markets">
-              {data.markets.map((m) => (
-                <Row key={m.pairId} onClick={() => go(`/pairs/${m.pairId}`)}>
-                  <span className="font-medium">{m.symbol}</span>
-                  <span className="text-muted-foreground truncate">{m.name}</span>
-                  <span className="ml-auto tabular text-xs">{formatUsd(m.priceUsd)}</span>
-                  <StatusBadge status={m.status} />
+          {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
+          {isError && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</p>}
+          {!hasResults && !isFetching && !isError && (
+            <p className="px-3 py-4 text-sm text-muted-foreground">
+              No results for “{debounced}”.
+              {looksLikePoolId
+                ? " No indexed V4 pool matches that pool ID."
+                : looksLikeAddress
+                  ? " No PairFi or Robinhood market matches that contract."
+                  : ""}
+            </p>
+          )}
+          {group(rows, "token").length ? (
+            <Section title="Tokens">
+              {group(rows, "token").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
                 </Row>
               ))}
             </Section>
           ) : null}
-          {data?.assets.length ? (
-            <Section title="Quote assets">
-              {data.assets.map((a) => (
-                <Row key={a.address} onClick={() => go(`/assets/${a.address}`)}>
-                  <span className="font-medium">{a.symbol}</span>
-                  <span className="text-muted-foreground">{assetTypeLabel(a.type)}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">{a.marketCount} markets</span>
-                  <StatusBadge status={a.status} />
+          {group(rows, "pair").length ? (
+            <Section title="Pairs">
+              {group(rows, "pair").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
                 </Row>
               ))}
             </Section>
           ) : null}
-          {data?.narratives.length ? (
+          {group(rows, "pool").length ? (
+            <Section title="Pools">
+              {group(rows, "pool").map(row => <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>{row.children}</Row>)}
+            </Section>
+          ) : null}
+          {group(rows, "quote").length ? (
+            <Section title={looksLikePoolId ? "Quote assets" : looksLikeAddress ? "Contracts · quote assets" : "Quote assets"}>
+              {group(rows, "quote").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
+                </Row>
+              ))}
+            </Section>
+          ) : null}
+          {group(rows, "narrative").length ? (
             <Section title="Narratives">
-              {data.narratives.map((n) => (
-                <Row key={n.slug} onClick={() => go(`/narratives/${n.slug}`)}>
-                  <span className="font-medium">{n.name}</span>
+              {group(rows, "narrative").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
                 </Row>
               ))}
             </Section>
           ) : null}
-          {data?.creators.length ? (
+          {group(rows, "creator").length ? (
             <Section title="Creators">
-              {data.creators.map((c) => (
-                <Row key={c.wallet} onClick={() => go(`/markets?creator=${c.wallet}`)}>
-                  <span className="mono">{shortAddress(c.wallet, 6)}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">{c.markets} markets</span>
+              {group(rows, "creator").map((row) => (
+                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                  {row.children}
                 </Row>
               ))}
             </Section>
@@ -104,6 +169,71 @@ export function GlobalSearch({ className, autoFocus = false }: { className?: str
       )}
     </div>
   );
+}
+
+type RowKind = "token" | "pair" | "pool" | "quote" | "narrative" | "creator";
+type SearchRow = { key: string; kind: RowKind; go: () => void; children: React.ReactNode };
+
+function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (href: string) => void): SearchRow[] {
+  if (!data) return [];
+  const rows: SearchRow[] = [];
+  for (const t of data.tokens ?? []) {
+    rows.push({
+      key: `token-${t.source}-${t.address}`,
+      kind: "token",
+      go: () => go(t.href ?? `/tokens/${t.address}`),
+      children: (
+        <>
+          <span className="font-medium">{t.symbol}</span>
+          <span className="text-muted-foreground">{t.name}</span>
+          <span className="mono text-[10px] text-muted-foreground">{shortAddress(t.address, 4)}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} {t.source === 'discovery' ? 'matched pairs' : 'markets'}</span>
+        </>
+      ),
+    });
+  }
+  for (const m of data.markets) {
+    const [base, quote] = m.symbol.split(" / ");
+    const match = searchMatchLabel(searchMatchKind(q, m));
+    rows.push({
+      key: `pair-${m.pairId}`,
+      kind: m.resultKind ?? "pair",
+      go: () => go(m.href ?? `/pairs/${m.pairId}`),
+      children: (
+        <>
+          <span className="font-medium">
+            {base ?? m.symbol}
+            {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
+          </span>
+          <span className="truncate text-muted-foreground">{m.source === "discovery" && m.baseAddress ? shortAddress(m.baseAddress) : match ?? m.name}</span>
+          <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}{m.poolCount && m.poolCount > 1 ? ` · ${m.poolCountLowerBound ? "≥" : ""}${m.poolCount} pools` : ""}</span>
+          <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
+          {m.source === "pairfi" && m.status ? <span className="text-[10px] text-muted-foreground">{m.status}</span> : null}
+        </>
+      ),
+    });
+  }
+  for (const a of data.assets) {
+    rows.push({
+      key: `quote-${a.address}`,
+      kind: "quote",
+      go: () => go(`/assets/${a.address}`),
+      children: (
+        <>
+          <span className="font-medium">{a.symbol}</span>
+          <span className="text-muted-foreground">{assetTypeLabel(a.type)}</span>
+          <span className="mono text-[10px] text-muted-foreground">{shortAddress(a.address, 4)}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{a.marketCount} markets</span>
+          <StatusBadge status={a.status} />
+        </>
+      ),
+    });
+  }
+  return rows;
+}
+
+function group(rows: SearchRow[], kind: RowKind) {
+  return rows.filter((r) => r.kind === kind);
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -115,10 +245,16 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Row({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+function Row({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted">
+    <button type="button" onClick={onClick} className={cn("flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted", active && "bg-muted")}>
       {children}
     </button>
   );
+}
+
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
 }

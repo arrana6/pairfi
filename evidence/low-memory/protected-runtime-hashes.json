@@ -1,0 +1,42 @@
+[
+  {
+    "file": "lib/discovery/budget-rpc.ts",
+    "sha256": "3b2b6cd32f94113d1c0958a6e9cb3864e8673f42844f13c1ff7fab58517e5727",
+    "unchanged": true
+  },
+  {
+    "file": "lib/discovery/venues.ts",
+    "sha256": "6bd3791cd1960921093095d1ef9cc4120b5e1f40c6339356437fc81718ef72f5",
+    "unchanged": true
+  },
+  {
+    "file": "lib/discovery/rpc.ts",
+    "sha256": "e1d70da95aa7a94011f7dc48f8af1821a3b223c71680a229798cc64a4181beaf",
+    "unchanged": true
+  },
+  {
+    "file": "lib/discovery/persist.ts",
+    "sha256": "2456d4287ffdca9244a9b498d5879ebc93a68877a2710f29b5028a8e654a0caa",
+    "unchanged": true
+  },
+  {
+    "file": "lib/discovery/live-storage.ts",
+    "sha256": "9d1e1bd67cbaae8e80ed8ea9ef9132267772d2d4b067c5c460b82165c1a5906c",
+    "unchanged": true
+  },
+  {
+    "file": "fresh-rpc.cjs",
+    "sha256": "935cf9b2e5277ca3a1e18adeb2b724e03c9c4e6ebeaf98c4f8804d7953602de2",
+    "unchanged": true
+  },
+  {
+    "file": "fresh-http.cjs",
+    "sha256": "e467cbce2569fc6318746e12ba284169868f6c4bb925d26bff36d9a57d1465e8",
+    "unchanged": true
+  },
+  {
+    "file": "indexer/discovery/shard.ts",
+    "sha256": "1820d4c7ad8680703d83a88f7817a6a8b25d959db13e87db736d4f65847c2ee9",
+    "unchanged": true
+  }
+]

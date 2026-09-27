@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const STAGES: { key: TxState["stage"]; label: string }[] = [
   { key: "preparing", label: "Preparing" },
   { key: "wallet", label: "Wallet confirmation" },
-  { key: "pending", label: "Pending" },
+  { key: "pending", label: "Confirming" },
   { key: "confirmed", label: "Confirmed" },
 ];
 

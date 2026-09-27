@@ -1,3 +1,7 @@
+import type { GraduationKind, V4Graduation } from "@/lib/graduation";
+
+export type { GraduationKind, V4Graduation };
+
 export type MarketStatus = "CREATED" | "ACTIVE_CURVE" | "GRADUATING" | "GRADUATED" | "PAUSED" | "DEPRECATED";
 export type AssetStatus = "PENDING" | "ACTIVE" | "PAUSED" | "DEPRECATED";
 export type OracleStatus = "UNKNOWN" | "HEALTHY" | "STALE" | "DEVIATING" | "HALTED";
@@ -18,6 +22,7 @@ export type Market = {
     x: string | null;
     telegram: string | null;
     discord: string | null;
+    github: string | null;
   };
   quote: {
     address: string;
@@ -38,7 +43,15 @@ export type Market = {
   createdAt: string;
   graduatedAt: string | null;
   bondingCurve: string;
+  /** V2 Uniswap pair address. Null / omitted for V4 (on-chain ammPool stays address(0)). */
   ammPool: string | null;
+  /** Derived: V4 sidecar wins, else a non-zero V2 ammPool, else none. */
+  graduationKind: GraduationKind;
+  /** PairRegistry V4 sidecar. Null for legacy V2 / live catalog pools. */
+  v4: V4Graduation | null;
+  /** uint256 decimal strings from BondingCurve graduation dust. Null unless a V4 sidecar recorded them. */
+  graduationDustBase: string | null;
+  graduationDustQuote: string | null;
   curve: {
     totalSupply: string;
     curveSupply: string;
@@ -67,6 +80,8 @@ export type Market = {
   health: number;
   trendingScore: number;
   narratives: string[];
+  /** True for the first PairFi market created for this base token. */
+  isPrimary: boolean;
   /** indexer = PairFi Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
   dataSource?: "indexer" | "live";
   dex?: string | null;
@@ -91,6 +106,24 @@ export type Asset = {
   liquidityTotalUsd: string;
 };
 
+export type PairWalletPosition = {
+  pairId: string;
+  wallet: string;
+  quoteDecimals: number;
+  quoteSymbol: string;
+  baseDecimals: number;
+  quantityRaw: string;
+  costBasisQuoteRaw: string;
+  costBasisUsd: string | null;
+  realizedPnlQuoteRaw: string;
+  realizedPnlUsd: string | null;
+  buyCount: number;
+  sellCount: number;
+  usdComplete: boolean;
+  usdSource: "indexed_trade_value" | "unavailable";
+  available?: boolean;
+};
+
 export type Trade = {
   id: string;
   pairId: string;
@@ -100,13 +133,16 @@ export type Trade = {
   timestamp: string;
   wallet: string;
   side: "BUY" | "SELL";
-  venue: "CURVE" | "AMM";
+  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = PairFi PoolManager Swap. */
+  venue: "CURVE" | "AMM" | "V4";
   amountIn: string;
   amountOut: string;
   fee: string;
   priceQuote: string;
   priceUsd: string;
   valueUsd: string;
+  poolId?: string | null;
+  poolFeePips?: number | null;
 };
 
 export type Candle = {
@@ -115,6 +151,9 @@ export type Candle = {
   h: string;
   l: string;
   c: string;
+  oUsd?: string;
+  hUsd?: string;
+  lUsd?: string;
   cUsd: string;
   quoteUsd: string;
   v: string;
@@ -142,6 +181,7 @@ export type ProtocolState = {
   creatorFeeBps: number;
   protocolFeeBps: number;
   launchFee: string;
+  secondaryPairActivationFeeUsd?: string;
   launchesPaused: boolean;
   tradingPaused: boolean;
   assetRegistryPaused: boolean;
@@ -151,13 +191,17 @@ export type ProtocolState = {
 export type AppConfig = {
   chain: { id: number; name: string; testnet: boolean; local: boolean; explorer: string | null };
   addresses: Record<string, string>;
-  testAssets: { symbol: string; token: string; feed: string }[];
+  testAssets: { symbol: string; token: string; feed: string; officialToken?: boolean; oracleKind?: string }[];
   protocol: ProtocolState;
   indexer: { lastBlock: string; updatedAt: string } | null;
   dataMode: "demo" | "live";
   previewLockTrading: boolean;
+  /** Server flag PAIRFI_ENABLE_V4_TRADING. Default false. */
+  v4TradingEnabled?: boolean;
   liveExplorer: string | null;
   liveChainId: number;
+  protocolConfigured?: boolean;
+  deploymentError?: string | null;
 };
 
 export type Stats = {
@@ -187,6 +231,7 @@ export type Portfolio = {
     baseSymbol: string;
     quoteSymbol: string;
     status: MarketStatus;
+    graduationKind?: GraduationKind;
     quantity: string;
     priceUsd: string;
     valueUsd: string;
@@ -201,7 +246,7 @@ export type Portfolio = {
     pairId: string;
     symbol: string;
     side: "BUY" | "SELL";
-    venue: "CURVE" | "AMM";
+    venue: "CURVE" | "AMM" | "V4";
     amountIn: string;
     amountOut: string;
     valueUsd: string;
@@ -209,11 +254,14 @@ export type Portfolio = {
     txHash: string;
     timestamp: string;
     quoteDecimals: number;
+    poolId?: string | null;
+    poolFeePips?: number | null;
   }[];
   created: {
     pairId: string;
     symbol: string;
     status: MarketStatus;
+    graduationKind?: GraduationKind;
     volumeTotalUsd: string;
     liquidityUsd: string;
     holderCount: number;

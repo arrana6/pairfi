@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/hooks/use-api";
 import { MarketTable } from "@/components/market-table";
+import { DiscoveryNav } from "@/components/discovery-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { assetTypeLabel } from "@/components/status-badge";
+import { DISCOVERY_CATEGORIES } from "@/lib/product/catalog";
 import { formatCount, formatUsd } from "@/lib/format";
 import type { Market } from "@/lib/api/types";
 
@@ -25,12 +27,37 @@ export default function CategoriesPage() {
     refetchInterval: 30_000,
   });
 
+  const byType = new Map((data?.categories ?? []).map((c) => [c.type, c]));
+
   return (
     <div className="space-y-6">
       <div>
+        <p className="kicker">Discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
-        <p className="text-sm text-muted-foreground">Quote-asset types from the same market catalog as /markets. No AI classification.</p>
+        <p className="text-sm text-muted-foreground">
+          Browse PairFi by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
+        </p>
       </div>
+
+      <DiscoveryNav items={DISCOVERY_CATEGORIES} />
+
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {DISCOVERY_CATEGORIES.map((cat) => {
+          const live = cat.registryType ? byType.get(cat.registryType) : undefined;
+          return (
+            <Link key={cat.id} href={cat.href} className="rounded-md border bg-card p-4 hover:border-primary/40">
+              <h2 className="text-lg font-semibold">{cat.label}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{cat.blurb}</p>
+              {live && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {isLoading ? "…" : `${formatCount(live.marketCount)} markets · ${formatCount(live.assetCount)} quotes`}
+                </p>
+              )}
+            </Link>
+          );
+        })}
+      </section>
+
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (

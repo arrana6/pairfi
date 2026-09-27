@@ -11,7 +11,8 @@ import {IPairRegistry} from "../interfaces/IPairRegistry.sol";
 import {IUniswapV2Factory, IUniswapV2Router02} from "../interfaces/IUniswapV2.sol";
 
 /// @title LiquidityManager
-/// @notice Receives graduation reserves from a bonding curve, creates (or reuses) the Uniswap V2 pool for the
+/// @notice LEGACY / TESTNET Uniswap V2 graduation. Production target is V4LiquidityManager.
+///         Receives graduation reserves from a bonding curve, creates (or reuses) the Uniswap V2 pool for the
 ///         pair, deposits the liquidity and holds the LP tokens forever.
 ///
 ///         Liquidity lock is enforced at the contract level: this contract has no function that can transfer

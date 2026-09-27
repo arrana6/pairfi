@@ -14,7 +14,15 @@ import { Label } from "@/components/ui/label";
 import { formatBps, timeAgo } from "@/lib/format";
 
 type Fees = {
-  onChain: { creatorFeeBps: number; protocolFeeBps: number; launchFee: string; maxTradingFeeBps: number; maxLaunchFee: string } | null;
+  onChain: {
+    creatorFeeBps: number;
+    protocolFeeBps: number;
+    launchFee: string;
+    secondaryPairActivationFeeUsd: string;
+    maxTradingFeeBps: number;
+    maxLaunchFee: string;
+    maxSecondaryActivationUsd: string;
+  } | null;
   indexed: { creatorFeeBps: number; protocolFeeBps: number; launchFee: string } | null;
   history: { id: string; feeType: string; previous: string; current: string; changedBy: string; txHash: string; timestamp: string }[];
   proposals: { id: string; title: string; status: string; createdAt: string; createdBy: string; txHash: string | null }[];
@@ -27,6 +35,7 @@ export default function AdminFees() {
   const [creator, setCreator] = useState<string>("");
   const [protocol, setProtocol] = useState<string>("");
   const [launchFee, setLaunchFee] = useState<string>("");
+  const [activationUsd, setActivationUsd] = useState<string>("");
 
   const c = creator === "" ? oc?.creatorFeeBps ?? 0 : Number(creator);
   const p = protocol === "" ? oc?.protocolFeeBps ?? 0 : Number(protocol);
@@ -41,16 +50,30 @@ export default function AdminFees() {
     }
   })();
   const launchValid = launchWei !== null && oc !== null && oc !== undefined && launchWei <= BigInt(oc.maxLaunchFee);
+  const activationWei = (() => {
+    try {
+      return activationUsd === "" ? BigInt(oc?.secondaryPairActivationFeeUsd ?? "0") : parseEther(activationUsd);
+    } catch {
+      return null;
+    }
+  })();
+  const activationValid =
+    activationWei !== null && oc !== null && oc !== undefined && oc.maxSecondaryActivationUsd !== "0" && activationWei <= BigInt(oc.maxSecondaryActivationUsd);
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Fees" description="Fee changes flow: edit → validation → decoded proposal → FEE_MANAGER (multisig/timelock) → chain → indexer → audit log. Nothing changes silently." />
+      <PageHeader title="Fees" description="Curve trading and launch fees are protocol-controlled. Legacy V2 pool fees are Uniswap's. V4 pool fees stay in-pool — collection and autocompound are not implemented. Graduation principal cannot be withdrawn." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Metric label="Trading fee (curve)" value={oc && formatBps(oc.creatorFeeBps + oc.protocolFeeBps)} sub={`cap ${oc ? formatBps(oc.maxTradingFeeBps) : "—"}`} />
         <Metric label="Creator share" value={oc && formatBps(oc.creatorFeeBps)} />
         <Metric label="Protocol share" value={oc && formatBps(oc.protocolFeeBps)} />
-        <Metric label="LP fee (AMM)" value="0.30%" sub="Uniswap V2, not protocol-controlled" />
-        <Metric label="Launch fee" value={oc && `${formatUnits(BigInt(oc.launchFee), 18)} ETH`} sub={`cap ${oc ? formatUnits(BigInt(oc.maxLaunchFee), 18) : "—"} ETH`} />
+        <Metric label="Legacy V2 LP fee" value="0.30%" sub="Uniswap V2 only · not protocol-controlled" />
+        <Metric label="Launch fee" value={oc && `${formatUnits(BigInt(oc.launchFee), 18)} ETH`} sub={`cap ${oc ? formatUnits(BigInt(oc.maxLaunchFee), 18) : "—"} ETH · policy FREE`} />
+        <Metric
+          label="Secondary activation"
+          value={oc && `${formatUnits(BigInt(oc.secondaryPairActivationFeeUsd || "0"), 18)} USD`}
+          sub={oc?.maxSecondaryActivationUsd && oc.maxSecondaryActivationUsd !== "0" ? `cap ${formatUnits(BigInt(oc.maxSecondaryActivationUsd), 18)} USD` : "not on this deployment"}
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -131,6 +154,40 @@ export default function AdminFees() {
         </Panel>
       </div>
 
+      <Panel title="Secondary pair activation fee" description="USD-denominated (1e18 = $1), converted to the selected quote asset at activation. 100% goes to the PairFi treasury contract. First / primary pair remains free.">
+        <div className="space-y-1">
+          <Label className="text-xs">Activation fee (USD)</Label>
+          <Input value={activationUsd} onChange={(e) => setActivationUsd(e.target.value)} placeholder={oc ? formatUnits(BigInt(oc.secondaryPairActivationFeeUsd || "0"), 18) : ""} />
+        </div>
+        <dl className="mt-3">
+          <KV k="Current" v={oc ? `${formatUnits(BigInt(oc.secondaryPairActivationFeeUsd || "0"), 18)} USD` : "—"} />
+          <KV k="New" v={activationWei !== null ? `${formatUnits(activationWei, 18)} USD` : "invalid"} />
+          <KV k="Cap" v={oc?.maxSecondaryActivationUsd && oc.maxSecondaryActivationUsd !== "0" ? `${formatUnits(BigInt(oc.maxSecondaryActivationUsd), 18)} USD` : "function not on deployed FeeManager"} />
+        </dl>
+        <div className="mt-3">
+          <AdminAction
+            spec={{
+              title: "Change secondary activation fee",
+              auditAction: "FEE_SECONDARY_ACTIVATION_CHANGE",
+              target: addresses.feeManager,
+              targetLabel: "FeeManager",
+              abi: FeeManagerAbi,
+              functionName: "setSecondaryPairActivationFeeUsd",
+              args: [activationWei ?? 0n],
+              requiredRole: "FEE_MANAGER_ROLE",
+              governance: "multisig+timelock",
+              oldValue: oc ? `${formatUnits(BigInt(oc.secondaryPairActivationFeeUsd || "0"), 18)} USD` : undefined,
+              newValue: activationWei !== null ? `${formatUnits(activationWei, 18)} USD` : undefined,
+              onSuccess: () => refetch(),
+            }}
+            disabled={!activationValid || activationUsd === ""}
+            variant="default"
+          >
+            Review activation fee
+          </AdminAction>
+        </div>
+      </Panel>
+
       <Panel title="Fee change history" description="Indexed from FeeChanged events — the authoritative record.">
         <AdminTable columns={["When", "Fee", "Previous", "New", "By", "Transaction"]} minWidth={700}>
           {data && data.history.length === 0 && <EmptyRow colSpan={6}>No fee changes yet.</EmptyRow>}
@@ -174,5 +231,7 @@ export default function AdminFees() {
 }
 
 function fmtFee(type: string, v: string) {
-  return type === "LAUNCH_FEE" ? `${formatUnits(BigInt(v), 18)} ETH` : formatBps(Number(v));
+  if (type === "LAUNCH_FEE") return `${formatUnits(BigInt(v), 18)} ETH`;
+  if (type === "SECONDARY_PAIR_ACTIVATION_FEE_USD") return `${formatUnits(BigInt(v), 18)} USD`;
+  return formatBps(Number(v));
 }

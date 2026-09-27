@@ -1,0 +1,9 @@
+{
+  "buildCommand": "pnpm exec next build --webpack",
+  "git": {
+    "deploymentEnabled": {
+      "integration/pairfi-v1-final": true,
+      "cursor/v1-wallet-final": true
+    }
+  }
+}

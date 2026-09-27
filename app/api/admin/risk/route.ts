@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -6,7 +7,7 @@ import { error, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async (_a, req) => {
+const localGET = adminRoute(undefined, async (_a, req) => {
   const sp = new URL(req.url).searchParams;
   const status = sp.get("status");
   const alerts = await prisma.riskAlert.findMany({
@@ -26,7 +27,7 @@ export const GET = adminRoute(undefined, async (_a, req) => {
 
 const schema = z.object({ id: z.string().uuid(), status: z.enum(["OPEN", "REVIEW", "RESOLVED", "DISMISSED"]) });
 
-export const PATCH = adminRoute(["RISK_MANAGER"], async (admin, req) => {
+const localPATCH = adminRoute(["RISK_MANAGER"], async (admin, req) => {
   const body = schema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
   const before = await prisma.riskAlert.findUnique({ where: { id: body.data.id } });
@@ -38,3 +39,6 @@ export const PATCH = adminRoute(["RISK_MANAGER"], async (admin, req) => {
   await audit(admin, "RISK_ALERT_STATUS", { target: body.data.id, oldValue: before.status, newValue: after.status });
   return json({ alert: after });
 });
+
+export const GET = withNativeApi(localGET);
+export const PATCH = withNativeApi(localPATCH);

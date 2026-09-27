@@ -21,8 +21,9 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div>
+        <p className="kicker">Protocol</p>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Protocol-wide view built from live Robinhood markets or indexed PairFi events — never mixed silently.</p>
+        <p className="text-sm text-muted-foreground">Protocol-wide view built from live Robinhood markets or indexed PairFi events — never mixed silently. Relative performance is token return minus quote return.</p>
       </div>
 
       {isLoading || !stats ? (
@@ -88,7 +89,7 @@ export default function AnalyticsPage() {
               {relative.slice(0, 8).map((m) => (
                 <li key={m.pairId} className="flex items-center justify-between px-3 py-2">
                   <Link href={`/pairs/${m.pairId}`} className="hover:underline">
-                    {m.symbol}
+                    {m.base.symbol} / {m.quote.symbol}
                   </Link>
                   <span className="flex gap-4 tabular text-xs">
                     <span className={trendClass(m.change24h)}>{m.base.symbol} {formatPercent(m.change24h, 1)}</span>

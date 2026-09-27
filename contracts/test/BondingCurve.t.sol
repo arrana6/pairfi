@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
+/// @notice LEGACY / TESTNET state-machine tests for mock Uniswap V2 graduation.
+///         Production target is Uniswap V4 — see test/v4/.
+
 import {BaseTest} from "./BaseTest.t.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {BondingCurve} from "../src/bonding/BondingCurve.sol";
@@ -53,9 +56,7 @@ contract BondingCurveTest is BaseTest {
         (uint256 expectedOut,,) = curve.quoteBuy(10 ether);
         vm.startPrank(alice);
         nvda.approve(address(curve), type(uint256).max);
-        vm.expectRevert(
-            abi.encodeWithSelector(BondingCurve.InsufficientOutput.selector, expectedOut + 1, expectedOut)
-        );
+        vm.expectRevert(abi.encodeWithSelector(BondingCurve.InsufficientOutput.selector, expectedOut + 1, expectedOut));
         curve.buy(10 ether, expectedOut + 1, block.timestamp + 1);
         vm.stopPrank();
     }
@@ -331,7 +332,8 @@ contract BondingCurveTest is BaseTest {
 
         // AMM opening price matches the curve's final price within rounding
         uint256 ammPrice = (poolQuote * 1e18) / poolBase;
-        uint256 finalCurvePrice = ((curve.virtualQuote0() + quoteReserve) * 1e18) / (curve.virtualToken0() - curve.tokensSold());
+        uint256 finalCurvePrice =
+            ((curve.virtualQuote0() + quoteReserve) * 1e18) / (curve.virtualToken0() - curve.tokensSold());
         assertApproxEqRel(ammPrice, finalCurvePrice, 1e14);
     }
 
@@ -352,12 +354,41 @@ contract BondingCurveTest is BaseTest {
         curve.graduate();
     }
 
-    function test_graduate_blockedWhilePaused() public {
+    /// @dev S2: reaching GRADUATING then pausing must not trap reserves. graduate() stays permissionless.
+    function test_graduate_succeedsWhileMarketPaused_s2TrapClosed() public {
         _reachGraduation();
         vm.prank(riskManager);
         pairRegistry.pauseMarket(pairId, "hold");
-        vm.expectRevert(BondingCurve.MarketPaused.selector);
+        address pool = curve.graduate();
+        assertTrue(pool != address(0));
+        assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATED));
+        assertEq(uint8(pairRegistry.getPair(pairId).status), uint8(IPairRegistry.MarketStatus.GRADUATED));
+    }
+
+    function test_graduate_blockedByGlobalPause_recoveryCompletes() public {
+        _reachGraduation();
+        vm.prank(emergency);
+        emergencyManager.pauseTrading();
+        vm.expectRevert(BondingCurve.TradingPausedGlobally.selector);
         curve.graduate();
+
+        vm.prank(alice);
+        vm.expectRevert(BondingCurve.UnauthorizedRecovery.selector);
+        curve.completeGraduation();
+
+        vm.prank(admin);
+        address pool = curve.completeGraduation();
+        assertTrue(pool != address(0));
+        assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATED));
+    }
+
+    function test_graduate_succeedsAfterDeprecate_s2TrapClosed() public {
+        _reachGraduation();
+        vm.prank(admin);
+        pairRegistry.deprecateMarket(pairId, "sunset");
+        address pool = curve.graduate();
+        assertTrue(pool != address(0));
+        assertEq(uint8(curve.state()), uint8(IBondingCurve.CurveState.GRADUATED));
     }
 
     function test_graduated_cannotTradeCurve() public {

@@ -1,0 +1,119 @@
+{
+  "chainId": 46630,
+  "block": "124201825",
+  "factory": "0x16E0362187c31a35eed7D46c41c0B66aDC3EBf49",
+  "markets": [
+    {
+      "pairId": "0xf1bd069091a35e027646eddd40325b46038f1fd8a4afa7cef6969c5d6702f2f7",
+      "token": "0x42650c0766fBab65AeaF37698EAdC34DA8fA0bC0",
+      "curve": "0x9734a6718ba471bD4584D43a21980F247e7EAc32",
+      "creator": "0xA5c5814BA8F5a3926513fD78DDb0968711Ebe8D4",
+      "quote": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "status": "ACTIVE_CURVE",
+      "isPrimary": true,
+      "creatorFees": "0"
+    },
+    {
+      "pairId": "0x3cb078a26441279b2b869e4273312e0e0ce13a79448683024af4f07f374a8092",
+      "token": "0xab8a9a77d17AD3fb28EF46d613EC2883315b3F3c",
+      "curve": "0x4533fCB4bB3DFF1907861aC6Edf30A34F3ecd961",
+      "creator": "0xA5c5814BA8F5a3926513fD78DDb0968711Ebe8D4",
+      "quote": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "status": "ACTIVE_CURVE",
+      "isPrimary": true,
+      "creatorFees": "0"
+    },
+    {
+      "pairId": "0x2eddebc72cc75102c0bd2fccab6c5b7607d0abc54d881b96c1694e4dd2391168",
+      "token": "0xB1af97929eB0Ad01838fa97E4a9C25E52ea402E8",
+      "curve": "0xa6ede1A36aB4e2331e6Cc5c549f82C6E3464f3f2",
+      "creator": "0x253e0a8A2D02B50c1F3B370350c4D290a266D5f3",
+      "quote": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "status": "ACTIVE_CURVE",
+      "isPrimary": true,
+      "creatorFees": "0"
+    },
+    {
+      "pairId": "0x437a261aa08f39d8f24c56bfefc27888d4b0f253ad43dc1c1f00a0eb613dddbe",
+      "token": "0x7C4f7a54A8B60Fa31FAe2363aAda7DE3b3e00030",
+      "curve": "0x07C0148262818B54aED8D10B39D2eCb774017a7B",
+      "creator": "0x253e0a8A2D02B50c1F3B370350c4D290a266D5f3",
+      "quote": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "status": "ACTIVE_CURVE",
+      "isPrimary": true,
+      "creatorFees": "0"
+    },
+    {
+      "pairId": "0xd5d2fd4fdc4fcd67803e07fc74990a492cee1f25852c5de48fa1cc39a55a2ba0",
+      "token": "0x786a8E12F629C106746EBC59b7E1eDE444f2ff81",
+      "curve": "0x29A4C61E05515E6039290Ad61F1CE33e9BaD09f1",
+      "creator": "0x253e0a8A2D02B50c1F3B370350c4D290a266D5f3",
+      "quote": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "status": "ACTIVE_CURVE",
+      "isPrimary": true,
+      "creatorFees": "0"
+    }
+  ],
+  "assets": [
+    {
+      "address": "0x7943e237c7f95da44e0301572d358911207852fa",
+      "chainId": 46630,
+      "symbol": "WETH",
+      "name": "WETH (Robinhood Testnet token; TEST mock oracle, not a production feed)",
+      "type": "CRYPTO",
+      "decimals": 18,
+      "oracle": "0x529cb12dc235d862d276911846911455c1e1ec73",
+      "status": "ACTIVE",
+      "verificationLevel": "EXPERIMENTAL",
+      "addedAt": "2026-09-15T11:40:03.000Z",
+      "priceUsd": "3200",
+      "oracleUpdatedAt": "2026-09-25T16:53:42.000Z",
+      "oracleStatus": "HEALTHY",
+      "marketCount": 0,
+      "volumeTotalUsd": "0",
+      "liquidityTotalUsd": "0"
+    },
+    {
+      "address": "0x7e955252e15c84f5768b83c41a71f9eba181802f",
+      "chainId": 46630,
+      "symbol": "USDG",
+      "name": "USDG (Robinhood Testnet token; TEST mock oracle, not a production feed)",
+      "type": "STABLECOIN",
+      "decimals": 6,
+      "oracle": "0xb23a5cdf198c3539c9233a47788b788df2c2c678",
+      "status": "ACTIVE",
+      "verificationLevel": "EXPERIMENTAL",
+      "addedAt": "2026-09-15T11:40:35.000Z",
+      "priceUsd": "1",
+      "oracleUpdatedAt": "2026-09-25T16:53:42.000Z",
+      "oracleStatus": "HEALTHY",
+      "marketCount": 0,
+      "volumeTotalUsd": "0",
+      "liquidityTotalUsd": "0"
+    }
+  ],
+  "holdersVerified": 11,
+  "tokens": 5,
+  "trades": 10,
+  "positions": 1,
+  "roles": {
+    "primary": {
+      "DEFAULT_ADMIN_ROLE": true,
+      "ASSET_MANAGER_ROLE": true,
+      "RISK_MANAGER_ROLE": true,
+      "FEE_MANAGER_ROLE": true,
+      "TREASURY_MANAGER_ROLE": true,
+      "EMERGENCY_ROLE": true,
+      "OPERATIONS_ROLE": true
+    },
+    "backup": {
+      "DEFAULT_ADMIN_ROLE": true,
+      "ASSET_MANAGER_ROLE": false,
+      "RISK_MANAGER_ROLE": false,
+      "FEE_MANAGER_ROLE": false,
+      "TREASURY_MANAGER_ROLE": false,
+      "EMERGENCY_ROLE": false,
+      "OPERATIONS_ROLE": false
+    }
+  }
+}

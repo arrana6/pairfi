@@ -1,0 +1,581 @@
+--- a/indexer/discovery/index.ts
++++ b/indexer/discovery/index.ts
+@@ -9,7 +9,7 @@
+ import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
+ import { CATCH_UP_BEHIND_BLOCKS, LiveAdaptiveRange } from "@/lib/discovery/adaptive-logs";
+ import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
+-import { cloneHydratedStore, MemoryDiscoveryStore, type DiscoveryEngine } from "@/lib/discovery/engine";
++import type { DiscoveryEngine } from "@/lib/discovery/engine";
+ import { catchUpHealth, hoursToCatchHead } from "@/lib/discovery/health";
+ import {
+   canIngestPrefetchedNext,
+@@ -25,17 +25,19 @@
+   liveIndexerHealth,
+   nextCheckpoint,
+   resolveStartBlock,
+-  seedVenues,
+   type IngestTimings,
+   type PrefetchedRange,
+ } from "@/lib/discovery/live";
+-import { hydrateStore, refreshMissingCatalog, loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
++import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
+ import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+ import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
+ import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
+ import { checkpointId } from "@/lib/discovery/identity";
+ import type { PublicClient } from "viem";
+ 
++import { startLiveStores, type LiveCatalogStore } from "@/lib/discovery/live-catalog";
++import { liveCatalogReader } from "@/lib/discovery/live-catalog-db";
++import { CacheCapacityError } from "@/lib/discovery/lru";
+ let stopping=false;process.on('SIGTERM',()=>{stopping=true});
+ let liveMetadata:CatalogMetadataCache|undefined;
+ const venueLag:Record<string,number>={'uniswap-v4':Infinity,'uniswap-v2':Infinity};
+@@ -58,19 +60,9 @@
+   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
+     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
+   }
+-  const hydrated = new MemoryDiscoveryStore();
+-  const hydrateStarted = Date.now();
+-  console.log(`[discovery] hydrate start`);
+-  await hydrateStore(hydrated, chainId, { swaps: false });
+-  seedVenues(hydrated);
+-  console.log(
+-    `[discovery] hydrate done markets=${hydrated.listMarkets().length} assets=${hydrated.listAssets().length} durationMs=${Date.now() - hydrateStarted}`,
+-  );
+   const venues: LiveVenueId[] = ["uniswap-v4", "uniswap-v2"];
+-  const stores: Record<LiveVenueId, MemoryDiscoveryStore> = {
+-    "uniswap-v4": cloneHydratedStore(hydrated),
+-    "uniswap-v2": cloneHydratedStore(hydrated),
+-  };
++  const stores = await startLiveStores(chainId, liveCatalogReader(chainId));
++  console.log(`[discovery] bounded live startup ${JSON.stringify(process.memoryUsage())}`);
+   const engines: Record<LiveVenueId, DiscoveryEngine> = {
+     "uniswap-v4": createDiscoveryEngine(stores["uniswap-v4"], client),
+     "uniswap-v2": createDiscoveryEngine(stores["uniswap-v2"], client),
+@@ -119,7 +111,6 @@
+         origin,
+         startedAt,
+         progressAt,
+-        refreshSince:new Date(hydrateStarted-60000),
+       }),
+     ),
+   );
+@@ -132,17 +123,16 @@
+   chainId: number;
+   client: PublicClient;
+   engine: DiscoveryEngine;
+-  store: MemoryDiscoveryStore;
++  store: LiveCatalogStore;
+   window: LiveAdaptiveRange;
+   once: boolean;
+   poll: number;
+   origin: { head: bigint | null; last: Record<LiveVenueId, bigint | null> };
+   startedAt: number;
+   progressAt: Record<LiveVenueId, number>;
+-  refreshSince: Date;
+ }): Promise<void> {
+-  // Include identities committed by history during the bounded startup scan.
+-  let refreshSince=input.refreshSince,nextRefreshAt=Date.now();
++  let memoryRangeCap: bigint | null = null;
++  let attemptedSpan = 0n;
+   let consecutiveFailures = 0;
+   let splitStreak = 0;
+   let prefetch: Promise<PrefetchedRange> | null = null;
+@@ -153,11 +143,6 @@
+     let behindHead = 0n;
+     beginBatch(input.venueId);
+     try {
+-      if(Date.now()>=nextRefreshAt){
+-        const started=Date.now();const added=await timed('db.catalogRefresh',()=>refreshMissingCatalog(input.store,input.chainId,input.venueId,refreshSince));
+-        refreshSince=new Date(started-60000);nextRefreshAt=started+300000;
+-        console.log(`[discovery] catalog refresh venue=${input.venueId} added=${added}`);
+-      }
+       const head = await withRpcRetry(() => input.client.getBlockNumber());
+       const cap = discoveryEndBlock();
+       const confirmed = head > discoveryConfirmations() ? head - discoveryConfirmations() : 0n;
+@@ -189,7 +174,9 @@
+         );
+       }
+       const catchUp = isLiveCatchUp(behind);
+-      const batch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
++      const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
++      const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
++      attemptedSpan = batch;
+       const to = from + batch - 1n > latest ? latest : from + batch - 1n;
+       const reuse =
+         prefetch && prefetchFrom === from && prefetchTo === to
+@@ -203,6 +190,7 @@
+       prefetchFrom = null;
+       prefetchTo = null;
+       const fetched = await reuse;
++      await input.store.prepare(fetched.logs, fetched.pairLogs);
+       const timings: IngestTimings = {
+         getLogsMs: fetched.getLogsMs,
+         timestampsMs: fetched.timestampsMs,
+@@ -238,7 +226,7 @@
+         skipSwaps: catchUp,
+       });
+       const resumeFrom = next.safeBlock + 1n;
+-      if (resumeFrom <= latest) {
++      if (resumeFrom <= latest && memoryRangeCap == null) {
+         const nextBehind = latest > resumeFrom ? latest - resumeFrom : 0n;
+         const nextCatchUp = isLiveCatchUp(nextBehind);
+         const nextBatch = liveCatchUpBatch(nextBehind, splitStreak, input.window.preferred);
+@@ -258,6 +246,10 @@
+         prefetch = null;
+       }
+       input.store.clearVolatile();
++      if (memoryRangeCap != null && logs < 2_500) {
++        const grown: bigint = memoryRangeCap + memoryRangeCap / 2n;
++        memoryRangeCap = grown >= preferredBatch ? null : grown;
++      }
+       input.progressAt[input.venueId] = Date.now();
+       consecutiveFailures = 0;
+       splitStreak = 0;
+@@ -287,8 +279,13 @@
+       prefetch = null;
+       prefetchFrom = null;
+       prefetchTo = null;
++      if (err instanceof CacheCapacityError) {
++        // Never advance the checkpoint or evict dirty rows when a dense range cannot fit.
++        const minimum = discoveryConfirmations() + 1n;
++        memoryRangeCap = attemptedSpan / 2n > minimum ? attemptedSpan / 2n : minimum;
++      }
+       consecutiveFailures += 1;
+-      const retryable = isRetryableRpcError(err) || isTransientDbError(err);
++      const retryable = err instanceof CacheCapacityError || isRetryableRpcError(err) || isTransientDbError(err);
+       if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
+       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
+       if (input.once && !retryable) throw err;
+--- a/lib/discovery/live.ts
++++ b/lib/discovery/live.ts
+@@ -20,6 +20,8 @@
+   V4_MODIFY_LIQUIDITY_EVENT,
+   V4_SWAP_EVENT,
+ } from "./events";
++import { LiveCatalogStore, LIVE_CACHE_LIMITS } from "./live-catalog";
++import { BoundedLru } from "./lru";
+ import { DiscoveryEngine, type DiscoveryStore } from "./engine";
+ import { readErc20Metadata, getBlockTimestamp, getTxFrom } from "./erc20";
+ import {
+@@ -78,14 +80,9 @@
+   store: DiscoveryStore,
+   fetchMeta: (address: `0x${string}`) => Promise<ResolvedTokenMetadata>,
+ ): (address: string) => Promise<ResolvedTokenMetadata> {
+-  const cache = new Map<string, ResolvedTokenMetadata>();
+-  for (const asset of store.listAssets()) {
+-    const meta = process.env.ALCHEMY_CU_BUDGET_MODE==='1' ? {name:asset.name,symbol:asset.symbol,decimals:asset.decimals,totalSupply:asset.totalSupply,status:asset.metadataStatus,error:asset.metadataError} : resolvedMetaFromAsset(asset);
+-    if (meta) cache.set(asset.normalizedAddress, meta);
+-  }
++  const cache = new BoundedLru<string, ResolvedTokenMetadata>(LIVE_CACHE_LIMITS.metadata);
+   return async (address) => {
+     const key = address.toLowerCase();
+-    const hit = cache.get(key);
+     const existing = store.getAsset(`${discoveryChainId()}:${key}`);
+     if (existing) {
+       const cached = process.env.ALCHEMY_CU_BUDGET_MODE==='1' ? {name:existing.name,symbol:existing.symbol,decimals:existing.decimals,totalSupply:existing.totalSupply,status:existing.metadataStatus,error:existing.metadataError} : resolvedMetaFromAsset(existing);
+@@ -94,6 +91,7 @@
+         return cached;
+       }
+     }
++    const hit = cache.get(key);
+     if (hit) {record('metadata.cacheHit',0);return hit;}
+     if(process.env.ALCHEMY_CU_BUDGET_MODE==='1'){
+       const deferred:ResolvedTokenMetadata={name:null,symbol:null,decimals:null,totalSupply:null,status:'FAILED',error:'catalog_metadata_deferred'};
+@@ -167,6 +165,7 @@
+ ): Promise<PrefetchedRange> {
+   const tLogs = Date.now();
+   const logs = await getLogsSafe(client, {
++    maxLogs: LIVE_CACHE_LIMITS.logs,
+     address: ROBINHOOD_V4_VENUE.poolManager,
+     events: catchUp
+       ? [V4_INITIALIZE_EVENT, V4_SWAP_EVENT]
+@@ -263,6 +262,7 @@
+ ): Promise<PrefetchedRange> {
+   const tLogs = Date.now();
+   const created = await getLogsSafe(client, {
++    maxLogs: store instanceof LiveCatalogStore ? LIVE_CACHE_LIMITS.logs : undefined,
+     address: ROBINHOOD_V2_VENUE.factory,
+     events: [V2_PAIR_CREATED_EVENT],
+     fromBlock,
+@@ -271,7 +271,11 @@
+   created.sort(compareLogs);
+   // Catch-up only needs PairCreated. Fan-out getLogs across every known V2 pair starves both venues.
+   let pairLogs: Log[] = [];
+-  if (!catchUp) {
++  if (!catchUp && store instanceof LiveCatalogStore) {
++    const all = await getLogsSafe(client, { events: [V2_SWAP_EVENT, V2_SYNC_EVENT], fromBlock, toBlock, maxLogs: LIVE_CACHE_LIMITS.logs });
++    pairLogs = await store.filterV2Logs(created, all);
++    pairLogs.sort(compareLogs);
++  } else if (!catchUp) {
+     const pairs = new Set<`0x${string}`>();
+     for (const log of created) {
+       const decoded = syncTimed("decode",()=>decodeV2PairCreated(log));
+@@ -579,8 +583,7 @@
+   return new Date(sec * 1000);
+ }
+ 
+-const BLOCK_TS_CACHE_MAX = 20_000;
+-const blockTimestampCache = new Map<bigint, Date>();
++const blockTimestampCache = new BoundedLru<bigint, Date>(LIVE_CACHE_LIMITS.timestamps);
+ const blockTimestampPending = new Map<bigint, Promise<Date>>();
+ 
+ /** Shared by both venues, range endpoints and prefetch; only exact timestamps enter this cache. */
+@@ -594,9 +597,6 @@
+ 
+ function rememberBlockTimestamp(block: bigint, ts: Date) {
+   blockTimestampCache.set(block, ts);
+-  if (blockTimestampCache.size <= BLOCK_TS_CACHE_MAX) return;
+-  const first = blockTimestampCache.keys().next().value;
+-  if (first !== undefined) blockTimestampCache.delete(first);
+ }
+ 
+ export async function prefetchBlockTimestamps(
+--- a/lib/discovery/adaptive-logs.ts
++++ b/lib/discovery/adaptive-logs.ts
+@@ -1,3 +1,4 @@
++import { CacheCapacityError } from "./lru";
+ import type { Log, PublicClient } from "viem";
+ import {record} from '../../fresh-profile';
+ import { shouldSplitGetLogs, shrinkRange, withRpcRetry, collectErrorText } from "./rpc";
+@@ -109,6 +110,7 @@
+ export async function getLogsSafe(
+   client: PublicClient,
+   params: {
++    maxLogs?: number;
+     address?: `0x${string}` | `0x${string}`[];
+     events: unknown[];
+     args?: Record<string, unknown>;
+@@ -147,7 +149,7 @@
+     }
+   }
+   try {
+-    return (await withRpcRetry(
++    const logs = (await withRpcRetry(
+       () =>
+         client.getLogs({
+           ...(params.address ? { address: params.address } : {}),
+@@ -158,7 +160,10 @@
+         }),
+       { retries: 6, baseDelayMs: 500, maxDelayMs: 8_000 },
+     )) as Log[];
++    if (params.maxLogs != null && logs.length > params.maxLogs) throw new CacheCapacityError();
++    return logs;
+   } catch (err) {
++    if (err instanceof CacheCapacityError) throw err;
+     const span = params.toBlock - params.fromBlock;
+     const timeoutOrRange = shouldSplitGetLogs(err, span, 50n);
+     if (!timeoutOrRange) throw err;
+@@ -174,6 +179,7 @@
+           toBlock: part.to,
+         })),
+       );
++      if (params.maxLogs != null && out.length > params.maxLogs) throw new CacheCapacityError();
+     }
+     return out;
+   }
+--- a/catalog-metadata.ts
++++ b/catalog-metadata.ts
+@@ -1,3 +1,4 @@
++import {BoundedLru} from "./lib/discovery/lru";
+ import {record,timed} from './fresh-profile';
+ import {readErc20Metadata} from './lib/discovery/erc20';
+ import type {PublicClient} from 'viem';
+@@ -9,12 +10,13 @@
+ }
+ /** Cache survives batch stores. Persisted assets share metadata across worker restarts. */
+ export class CatalogMetadataCache {
+- cache=new Map<string,ResolvedTokenMetadata>();
++ cache=process.env.FRESH_KIND==='live'?new BoundedLru<string,ResolvedTokenMetadata>(1024):new Map<string,ResolvedTokenMetadata>();
+  pending=new Set<string>();
+  inFlight=new Map<string,Promise<ResolvedTokenMetadata>>();
+  primed=false;
+  constructor(private db:any,private client:PublicClient,private defer=true){}
+  async prime(){
++  if(process.env.FRESH_KIND==='live')throw Error('Full catalog metadata priming is forbidden in live mode');
+   let after:string|undefined;
+   for(;;){const rows=await this.db.discoveredAsset.findMany({where:{chainId:4663,...(after?{id:{gt:after}}:{})},orderBy:{id:'asc'},take:500});if(!rows.length)break;
+    for(const row of rows)this.cache.set(row.normalizedAddress,metadataFromRow(row));after=rows.at(-1).id;
+@@ -38,12 +40,13 @@
+   this.inFlight.set(key,job);try{return await job}finally{this.inFlight.delete(key)}
+  };
+  /** Only successfully persisted identities enter the enrichment queue. */
+- committed(assets:Iterable<DiscoveryAssetRecord>){for(const a of assets)if(a.metadataError===DEFERRED_METADATA)this.pending.add(a.normalizedAddress);}
++ committed(assets:Iterable<DiscoveryAssetRecord>){for(const a of assets)if(a.metadataError===DEFERRED_METADATA&&(process.env.FRESH_KIND!=='live'||this.pending.size<256))this.pending.add(a.normalizedAddress);}
+  async refill(){
+   const rows=await this.db.discoveredAsset.findMany({where:{chainId:4663,metadataError:DEFERRED_METADATA},select:{normalizedAddress:true},orderBy:{id:'asc'},take:100});
+-  for(const a of rows)this.pending.add(a.normalizedAddress);
++  for(const a of rows)if(process.env.FRESH_KIND!=='live'||this.pending.size<256)this.pending.add(a.normalizedAddress);
+  }
+  async enrichOne(){
++  if(process.env.FRESH_KIND==='live'&&!this.pending.size)await this.refill();
+   const key=this.pending.values().next().value;if(!key)return false;this.pending.delete(key);
+   const id='4663:'+key,row=await this.db.discoveredAsset.findUnique({where:{id}});
+   if(!row)return false;
+--- /dev/null
++++ b/lib/discovery/lru.ts
+@@ -0,0 +1,43 @@
++/** Explicitly bounded LRU. Pinned rows cannot be evicted before their batch commits. */
++export class CacheCapacityError extends Error {
++  constructor(message = "Live batch exceeds memory limits; retry a smaller block range") {
++    super(message);
++    this.name = "CacheCapacityError";
++  }
++}
++
++export class BoundedLru<K, V> extends Map<K, V> {
++  private pinned = new Set<K>();
++  constructor(readonly limit: number) {
++    super();
++    if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Invalid cache limit");
++  }
++  override get(key: K): V | undefined {
++    const value = super.get(key);
++    if (super.has(key)) { super.delete(key); super.set(key, value!); }
++    return value;
++  }
++  /** Reserve capacity for misses too, before ingestion can dirty any row. */
++  reserve(keys: Iterable<K>) {
++    const next = new Set(keys);
++    if (next.size > this.limit) throw new CacheCapacityError();
++    this.pinned = next;
++    let missing = 0;
++    for (const key of next) if (!this.has(key)) missing++;
++    this.trim(this.limit - missing);
++  }
++  release() { this.pinned.clear(); }
++  pin(key: K) { if (!this.pinned.has(key)) this.reserve([...this.pinned, key]); }
++  override set(key: K, value: V): this {
++    if (!this.has(key)) this.trim(this.limit - 1);
++    super.delete(key);
++    return super.set(key, value);
++  }
++  private trim(size: number) {
++    for (const key of this.keys()) {
++      if (this.size <= size) break;
++      if (!this.pinned.has(key)) super.delete(key);
++    }
++    if (this.size > size) throw new CacheCapacityError("All cache entries are pinned by an uncommitted batch");
++  }
++}
+--- /dev/null
++++ b/lib/discovery/catalog-records.ts
+@@ -0,0 +1,57 @@
++import type { DiscoveredAsset, DiscoveredMarket } from "@/lib/generated/prisma/client";
++import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "./types";
++
++export function catalogAsset(a: DiscoveredAsset): DiscoveryAssetRecord {
++  return {
++    id: a.id,
++    chainId: a.chainId,
++    address: a.address,
++    normalizedAddress: a.normalizedAddress,
++    name: a.name,
++    symbol: a.symbol,
++    decimals: a.decimals,
++    totalSupply: a.totalSupply?.toFixed() ?? null,
++    firstSeenBlock: a.firstSeenBlock,
++    firstSeenAt: a.firstSeenAt,
++    source: a.source,
++    metadataStatus: a.metadataStatus as DiscoveryAssetRecord["metadataStatus"],
++    metadataError: a.metadataError,
++  };
++}
++
++export function catalogMarket(m: DiscoveredMarket): DiscoveryMarketRecord {
++  return {
++    id: m.id,
++    chainId: m.chainId,
++    marketKey: m.marketKey,
++    venueRowId: m.venueRowId,
++    venueId: m.venueId,
++    poolId: m.poolId,
++    poolAddress: m.poolAddress,
++    baseAssetId: m.baseAssetId,
++    quoteAssetId: m.quoteAssetId,
++    currency0: m.currency0,
++    currency1: m.currency1,
++    feeTier: m.feeTier,
++    hooks: m.hooks,
++    tickSpacing: m.tickSpacing,
++    createdBlock: m.createdBlock,
++    createdAt: m.createdAt,
++    discoveredAt: m.discoveredAt,
++    status: m.status as DiscoveryMarketRecord["status"],
++    classification: m.classification as DiscoveryMarketRecord["classification"],
++    sqrtPriceX96: m.sqrtPriceX96,
++    tick: m.tick,
++    liquidity: m.liquidity,
++    priceQuote: m.priceQuote?.toFixed() ?? null,
++    priceUsd: m.priceUsd?.toFixed() ?? null,
++    liquidityUsd: m.liquidityUsd?.toFixed() ?? null,
++    tradeCount: m.tradeCount,
++    buyCount: m.buyCount,
++    sellCount: m.sellCount,
++    lastSwapAt: m.lastSwapAt,
++    lastSwapBlock: m.lastSwapBlock,
++    createdTxHash: m.createdTxHash,
++    createdLogIndex: m.createdLogIndex,
++  };
++}
+--- /dev/null
++++ b/lib/discovery/live-catalog.ts
+@@ -0,0 +1,113 @@
++import type { Log } from "viem";
++import { MemoryDiscoveryStore } from "./engine";
++import { assetId, marketKey } from "./identity";
++import { decodeV2PairCreated, decodeV4Initialize } from "./events";
++import { BoundedLru, CacheCapacityError } from "./lru";
++import { seedVenueRecords } from "./venues";
++import type { DiscoveryAssetRecord, DiscoveryCheckpoint, DiscoveryMarketRecord } from "./types";
++
++export const LIVE_CACHE_LIMITS = Object.freeze({ markets: 2_048, assets: 4_096, metadata: 1_024, timestamps: 4_096, logs: 5_000, query: 250 });
++export type LiveVenue = "uniswap-v4" | "uniswap-v2";
++export interface LiveCatalogReader {
++  markets(ids: string[]): Promise<DiscoveryMarketRecord[]>;
++  assets(ids: string[]): Promise<DiscoveryAssetRecord[]>;
++  /** An indexed, bounded canonical ETH/USD reference lookup, not a catalog scan. */
++  quoteReference(): Promise<DiscoveryMarketRecord[]>;
++  checkpoint(venue: LiveVenue): Promise<DiscoveryCheckpoint | undefined>;
++}
++
++/** Live keeps only identities needed by recent batches. History retains its own store. */
++export class LiveCatalogStore extends MemoryDiscoveryStore {
++  override markets: BoundedLru<string, DiscoveryMarketRecord>;
++  override assets: BoundedLru<string, DiscoveryAssetRecord>;
++  private assetRefreshAt = 0;
++  constructor(readonly chainId: number, readonly venue: LiveVenue, readonly reader: LiveCatalogReader,
++    limits: { markets: number; assets: number } = LIVE_CACHE_LIMITS) {
++    super();
++    this.markets = new BoundedLru(limits.markets);
++    this.assets = new BoundedLru(limits.assets);
++  }
++  override upsertMarket(row: DiscoveryMarketRecord) {
++    this.markets.pin(row.id);
++    return super.upsertMarket(row);
++  }
++  override upsertAsset(row: DiscoveryAssetRecord) {
++    this.assets.pin(row.id);
++    return super.upsertAsset(row);
++  }
++  async start() {
++    // No market/asset hydration, metadata priming, pair map or rolling metrics load.
++    for (const row of seedVenueRecords()) this.upsertVenue(row);
++    this.clearDirty();
++    const checkpoint = await this.reader.checkpoint(this.venue);
++    if (checkpoint) this.checkpoints.set(checkpoint.id, checkpoint);
++  }
++  /** Prefetch may read identities, but must never mutate the current batch's cache. */
++  async filterV2Logs(created: Log[], logs: Log[]): Promise<Log[]> {
++    const known = new Set<string>();
++    for (const log of created) {
++      const event = decodeV2PairCreated(log);
++      if (event) known.add(event.pair.toLowerCase());
++    }
++    const addresses = [...new Set(logs.map(log => log.address.toLowerCase()))];
++    for (let i = 0; i < addresses.length; i += LIVE_CACHE_LIMITS.query) {
++      const ids = addresses.slice(i, i + LIVE_CACHE_LIMITS.query).map(pool => marketKey(this.chainId, this.venue, pool));
++      for (const market of await this.reader.markets(ids)) known.add(market.poolId);
++    }
++    return logs.filter(log => known.has(log.address.toLowerCase()));
++  }
++  async prepare(logs: Log[], pairLogs: Log[] = []) {
++    if (logs.length + pairLogs.length > LIVE_CACHE_LIMITS.logs) throw new CacheCapacityError();
++    const marketIds = new Set(this.dirtyMarkets), assetIds = new Set(this.dirtyAssets);
++    for (const log of logs) {
++      if (this.venue === "uniswap-v4") {
++        const pool = log.topics[1];
++        if (pool) marketIds.add(marketKey(this.chainId, this.venue, pool));
++        const init = decodeV4Initialize(log);
++        if (init) for (const address of [init.currency0, init.currency1]) assetIds.add(assetId(this.chainId, address));
++      } else {
++        const init = decodeV2PairCreated(log);
++        if (init) {
++          marketIds.add(marketKey(this.chainId, this.venue, init.pair));
++          for (const address of [init.token0, init.token1]) assetIds.add(assetId(this.chainId, address));
++        }
++      }
++    }
++    for (const log of pairLogs) marketIds.add(marketKey(this.chainId, this.venue, log.address));
++    const references = await this.reader.quoteReference();
++    for (const row of references) marketIds.add(row.id);
++    this.markets.reserve(marketIds);
++    for (const row of references) if (!this.dirtyMarkets.has(row.id)) this.markets.set(row.id, row);
++    const missing = [...marketIds].filter(id => !this.markets.has(id));
++    for (let i = 0; i < missing.length; i += LIVE_CACHE_LIMITS.query) {
++      for (const row of await this.reader.markets(missing.slice(i, i + LIVE_CACHE_LIMITS.query))) this.markets.set(row.id, row);
++    }
++    for (const id of marketIds) {
++      const row = this.markets.get(id);
++      if (row) { assetIds.add(row.baseAssetId); assetIds.add(row.quoteAssetId); }
++    }
++    this.assets.reserve(assetIds);
++    // Refresh touched clean assets periodically so historical enrichment becomes visible.
++    const refresh = Date.now() >= this.assetRefreshAt;
++    const wanted = [...assetIds].filter(id => !this.dirtyAssets.has(id) && (refresh || !this.assets.has(id)));
++    for (let i = 0; i < wanted.length; i += LIVE_CACHE_LIMITS.query) {
++      for (const row of await this.reader.assets(wanted.slice(i, i + LIVE_CACHE_LIMITS.query))) this.assets.set(row.id, row);
++    }
++    if (refresh) this.assetRefreshAt = Date.now() + 300_000;
++  }
++  override clearVolatile() {
++    super.clearVolatile();
++    if (this.dirtyMarkets.size || this.dirtyAssets.size) throw new Error("Cannot release an uncommitted live batch");
++    this.markets.release();
++    this.assets.release();
++  }
++}
++
++export async function startLiveStores(chainId: number, reader: LiveCatalogReader) {
++  const stores = {
++    "uniswap-v4": new LiveCatalogStore(chainId, "uniswap-v4", reader),
++    "uniswap-v2": new LiveCatalogStore(chainId, "uniswap-v2", reader),
++  };
++  for (const store of Object.values(stores)) await store.start();
++  return stores;
++}
+--- /dev/null
++++ b/lib/discovery/live-catalog-db.ts
+@@ -0,0 +1,41 @@
++import { prisma } from "@/lib/db";
++import { catalogAsset, catalogMarket } from "./catalog-records";
++import { NATIVE_ETH_ADDRESS, USDG_ADDRESS, WETH_ADDRESS } from "./constants";
++import { withDbRetry } from "./db-retry";
++import { assetId, checkpointId } from "./identity";
++import { LIVE_CACHE_LIMITS, type LiveCatalogReader } from "./live-catalog";
++
++export function liveCatalogReader(chainId: number): LiveCatalogReader {
++  const check = (ids: string[]) => {
++    if (ids.length > LIVE_CACHE_LIMITS.query) throw new Error("Live identity query exceeds batch limit");
++  };
++  return {
++    async markets(ids) {
++      check(ids);
++      if (!ids.length) return [];
++      const rows = await withDbRetry(() => prisma.discoveredMarket.findMany({
++        where: { chainId, id: { in: ids } }, take: LIVE_CACHE_LIMITS.query,
++      }));
++      return rows.map(catalogMarket);
++    },
++    async assets(ids) {
++      check(ids);
++      if (!ids.length) return [];
++      const rows = await withDbRetry(() => prisma.discoveredAsset.findMany({
++        where: { chainId, id: { in: ids } }, take: LIVE_CACHE_LIMITS.query,
++      }));
++      return rows.map(catalogAsset);
++    },
++    async quoteReference() {
++      const rows = await withDbRetry(() => prisma.discoveredMarket.findMany({
++        where: { chainId, baseAssetId: { in: [assetId(chainId, WETH_ADDRESS), assetId(chainId, NATIVE_ETH_ADDRESS)] },
++          quoteAssetId: assetId(chainId, USDG_ADDRESS), priceQuote: { not: null } },
++        orderBy: { id: "asc" }, take: 1,
++      }));
++      return rows.map(catalogMarket);
++    },
++    async checkpoint(venue) {
++      return (await withDbRetry(() => prisma.discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venue) } }))) ?? undefined;
++    },
++  };
++}

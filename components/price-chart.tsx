@@ -2,33 +2,75 @@
 
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CandleChart } from "@/components/candle-chart";
 import { useChart } from "@/hooks/use-api";
-import { formatUsd } from "@/lib/format";
+import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
+import { ohlcHeaderView, type OhlcValues } from "@/lib/chart/ohlc-header";
+import { formatQuotePrice, formatUsd } from "@/lib/format";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-const BUCKETS = ["1m", "5m", "15m", "1h", "4h", "1d", "1w"] as const;
 const TYPES = [
   { key: "price", label: "Price" },
-  { key: "mcap", label: "Market cap" },
+  { key: "mcap", label: "FDV" },
   { key: "volume", label: "Volume" },
 ] as const;
 
-type ChartType = (typeof TYPES)[number]["key"];
+const STYLES = [
+  { key: "line", label: "Line" },
+  { key: "candles", label: "Candles" },
+] as const;
 
-export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string; quoteSymbol: string; className?: string }) {
-  const [bucket, setBucket] = useState<(typeof BUCKETS)[number]>("1h");
+type ChartType = (typeof TYPES)[number]["key"];
+type ChartStyle = (typeof STYLES)[number]["key"];
+type ChartPoint = {
+  t: number;
+  price: number;
+  priceUsd: string;
+  priceQuote: string;
+  mcap: number;
+  mcapRaw: string;
+  volume: number;
+  volumeRaw: string;
+};
+
+export function PriceChart({
+  pairId,
+  quoteSymbol,
+  pairLabel,
+  currentPriceUsd,
+  currentPriceQuote,
+  className,
+}: {
+  pairId: string;
+  quoteSymbol: string;
+  pairLabel?: string;
+  currentPriceUsd?: string | null;
+  currentPriceQuote?: string | null;
+  className?: string;
+}) {
+  const [bucket, setBucket] = useState<(typeof CHART_INTERVALS)[number]>(DEFAULT_CHART_INTERVAL);
   const [type, setType] = useState<ChartType>("price");
+  const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");
+  const [hoverOhlc, setHoverOhlc] = useState<OhlcValues | null>(null);
   const { data, isLoading } = useChart(pairId, bucket);
+
+  const showCandles = type === "price" && style === "candles";
+  const tradeCandles = useMemo(() => data?.tradeCandles ?? [], [data]);
 
   const points = useMemo(
     () =>
       (data?.candles ?? []).map((c) => ({
         t: new Date(c.t).getTime(),
         price: denom === "usd" ? Number(c.cUsd) : Number(c.c),
+        priceUsd: c.cUsd,
+        priceQuote: c.c,
         mcap: Number(c.mcap),
+        mcapRaw: c.mcap,
         volume: Number(c.v),
+        volumeRaw: c.v,
       })),
     [data, denom],
   );
@@ -37,51 +79,157 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
   const first = points[0];
   const up = last && first ? last.price >= first.price : true;
   const color = up ? "oklch(0.78 0.17 160)" : "oklch(0.72 0.19 22)";
+  const changePct =
+    first && last && Number.isFinite(first.price) && first.price !== 0 ? ((last.price - first.price) / first.price) * 100 : null;
 
-  const fmtValue = (v: number) => (type === "price" && denom === "quote" ? `${v.toPrecision(4)} ${quoteSymbol}` : formatUsd(v));
+  const latestOhlc = useMemo<OhlcValues | null>(() => {
+    const c = tradeCandles.at(-1);
+    if (!c) return null;
+    if (denom === "usd") return { o: c.oUsd ?? c.cUsd, h: c.hUsd ?? c.cUsd, l: c.lUsd ?? c.cUsd, c: c.cUsd };
+    return { o: c.o, h: c.h, l: c.l, c: c.c };
+  }, [tradeCandles, denom]);
+
+  const ohlc = latestOhlc
+    ? ohlcHeaderView({
+        pairLabel: pairLabel && pairLabel.length > 0 ? pairLabel : quoteSymbol,
+        interval: bucket,
+        unit: denom,
+        quoteSymbol,
+        latest: latestOhlc,
+        hovered: hoverOhlc,
+      })
+    : null;
+
+  const currentPrice = denom === "usd" ? currentPriceUsd : currentPriceQuote;
+  const lineAxisDigits = useMemo(() => {
+    if (type !== "price") return 2;
+    return formatAxisTickPrices(
+      points.map((p) => p.price),
+      denom,
+    ).digits;
+  }, [points, type, denom]);
+  const fmtAxis = (v: number) => (type === "price" ? formatChartAxisPrice(v, denom, lineAxisDigits) : formatUsd(v));
+  const fmtTip = (row: ChartPoint) => {
+    if (type === "volume") return formatUsd(row.volumeRaw ?? row.volume);
+    if (type === "mcap") return formatUsd(row.mcapRaw ?? row.mcap);
+    if (denom === "quote") return formatQuotePrice(row.priceQuote, quoteSymbol);
+    return formatUsd(row.priceUsd, false);
+  };
+
+  const lineEmpty = points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0));
+  const candleEmpty = tradeCandles.length === 0;
+  const empty = showCandles ? candleEmpty : lineEmpty;
 
   return (
-    <div className={cn("flex flex-col rounded-md border bg-card", className)}>
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs">
-        <div className="flex gap-0.5">
+    <div
+      className={cn("flex min-w-0 flex-col rounded-md border bg-card", className)}
+      data-chart-interval={bucket}
+      data-chart-style={type === "price" ? style : type}
+      data-chart-type={type}
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-2 text-xs">
+        <div className="flex gap-0.5" role="group" aria-label="Chart metric">
           {TYPES.map((t) => (
-            <button key={t.key} type="button" onClick={() => setType(t.key)} className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            <button
+              key={t.key}
+              type="button"
+              aria-pressed={type === t.key}
+              onClick={() => setType(t.key)}
+              className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
               {t.label}
             </button>
           ))}
         </div>
         {type === "price" && (
-          <div className="flex gap-0.5 border-l pl-2">
+          <div className="flex gap-0.5 border-l pl-2" role="group" aria-label="Chart style">
+            {STYLES.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                aria-label={`${s.label} chart`}
+                aria-pressed={style === s.key}
+                onClick={() => setStyle(s.key)}
+                className={cn("rounded px-2 py-1", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {type === "price" && (
+          <div className="flex gap-0.5 border-l pl-2" role="group" aria-label="Price unit">
             {(["usd", "quote"] as const).map((d) => (
-              <button key={d} type="button" onClick={() => setDenom(d)} className={cn("rounded px-2 py-1 uppercase", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+              <button
+                key={d}
+                type="button"
+                aria-pressed={denom === d}
+                onClick={() => {
+                  setDenom(d);
+                  setHoverOhlc(null);
+                }}
+                className={cn("rounded px-2 py-1", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
                 {d === "usd" ? "USD" : quoteSymbol}
               </button>
             ))}
           </div>
         )}
-        <div className="ml-auto flex gap-0.5">
-          {BUCKETS.map((b) => (
-            <button key={b} type="button" onClick={() => setBucket(b)} className={cn("rounded px-1.5 py-1 uppercase", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+        <div className="ml-auto flex flex-wrap gap-0.5" role="group" aria-label="Chart interval">
+          {CHART_INTERVALS.map((b) => (
+            <button
+              key={b}
+              type="button"
+              aria-label={`Interval ${b}`}
+              aria-pressed={bucket === b}
+              onClick={() => {
+                setBucket(b);
+                setHoverOhlc(null);
+              }}
+              className={cn("rounded px-1.5 py-1", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+            >
               {b}
             </button>
           ))}
         </div>
       </div>
-      <div className="h-[320px] p-2">
+      {showCandles && ohlc ? (
+        <div
+          data-ohlc-header
+          data-ohlc-source={ohlc.source}
+          className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-3 py-1.5 text-[11px] leading-4"
+        >
+          <span className="shrink-0 text-muted-foreground">{ohlc.title}</span>
+          <span className="tabular">O {ohlc.open}</span>
+          <span className="tabular">H {ohlc.high}</span>
+          <span className="tabular">L {ohlc.low}</span>
+          <span className="tabular">C {ohlc.close}</span>
+          <span className={cn("tabular", ohlc.up ? "text-emerald-400" : "text-rose-400")}>{ohlc.changeLabel}</span>
+        </div>
+      ) : null}
+      <div className="h-[360px] p-2 sm:h-[400px] lg:h-[520px]">
         {isLoading ? (
           <Skeleton className="h-full w-full" />
-        ) : points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0)) ? (
+        ) : empty ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-            <p>{type === "mcap" ? "Market-cap history is not available." : `Not enough ${bucket} data yet.`}</p>
+            <p>{type === "mcap" ? "FDV history is not available." : "Waiting for more price history."}</p>
             <p className="text-xs">Not available for this interval — PairFi does not invent candles.</p>
           </div>
+        ) : showCandles ? (
+          <CandleChart
+            candles={tradeCandles}
+            unit={denom}
+            quoteSymbol={quoteSymbol}
+            currentPrice={currentPrice}
+            onHoverOhlc={setHoverOhlc}
+          />
         ) : type === "volume" ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
               <XAxis dataKey="t" tickFormatter={(v) => tickLabel(v, bucket)} stroke="rgba(255,255,255,0.3)" fontSize={10} minTickGap={40} />
-              <YAxis orientation="right" tickFormatter={(v) => formatUsd(v)} stroke="rgba(255,255,255,0.3)" fontSize={10} width={70} />
-              <Tooltip content={<ChartTooltip fmt={formatUsd} label="Volume" />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+              <YAxis orientation="right" tickFormatter={fmtAxis} stroke="rgba(255,255,255,0.3)" fontSize={10} width={88} />
+              <Tooltip content={<ChartTooltip fmtTip={fmtTip} label="Volume" changePct={null} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
               <Bar dataKey="volume" fill="oklch(0.68 0.10 232)" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -96,8 +244,8 @@ export function PriceChart({ pairId, quoteSymbol, className }: { pairId: string;
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
               <XAxis dataKey="t" tickFormatter={(v) => tickLabel(v, bucket)} stroke="rgba(255,255,255,0.3)" fontSize={10} minTickGap={40} />
-              <YAxis orientation="right" domain={["auto", "auto"]} tickFormatter={(v) => (type === "price" && denom === "quote" ? Number(v).toPrecision(3) : formatUsd(v))} stroke="rgba(255,255,255,0.3)" fontSize={10} width={70} />
-              <Tooltip content={<ChartTooltip fmt={fmtValue} label={type === "price" ? "Price" : "Market cap"} />} cursor={{ stroke: "rgba(255,255,255,0.2)" }} />
+              <YAxis orientation="right" domain={["auto", "auto"]} tickFormatter={fmtAxis} stroke="rgba(255,255,255,0.3)" fontSize={10} width={88} />
+              <Tooltip content={<ChartTooltip fmtTip={fmtTip} label={type === "price" ? "Price" : "FDV"} changePct={type === "price" ? changePct : null} />} cursor={{ stroke: "rgba(255,255,255,0.2)" }} />
               <Area type="monotone" dataKey={type === "price" ? "price" : "mcap"} stroke={color} strokeWidth={1.5} fill={`url(#g-${pairId})`} isAnimationActive={false} />
             </AreaChart>
           </ResponsiveContainer>
@@ -113,15 +261,36 @@ function tickLabel(v: number, bucket: string) {
   return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 }
 
-export function ChartTooltip({ active, payload, fmt, label }: { active?: boolean; payload?: { value: number; payload: { t: number } }[]; fmt: (v: number) => string; label: string }) {
+export function ChartTooltip({
+  active,
+  payload,
+  fmtTip,
+  label,
+  changePct,
+}: {
+  active?: boolean;
+  payload?: { value: number; payload: ChartPoint }[];
+  fmtTip: (row: ChartPoint) => string;
+  label: string;
+  changePct: number | null;
+}) {
   if (!active || !payload?.length) return null;
   const p = payload[0];
+  const when = new Date(p.payload.t);
   return (
     <div className="rounded border bg-popover px-2 py-1.5 text-xs shadow">
-      <p className="text-muted-foreground">{new Date(p.payload.t).toLocaleString()}</p>
-      <p className="tabular font-medium">
-        {label}: {fmt(p.value)}
+      <p className="text-muted-foreground">
+        {when.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
       </p>
+      <p className="tabular font-medium">
+        {label}: {fmtTip(p.payload)}
+      </p>
+      {changePct !== null && Number.isFinite(changePct) ? (
+        <p className="tabular text-muted-foreground">
+          {changePct >= 0 ? "+" : ""}
+          {changePct.toFixed(2)}% in view
+        </p>
+      ) : null}
     </div>
   );
 }

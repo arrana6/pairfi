@@ -1,9 +1,10 @@
+import { withNativeApi } from "@/lib/native-api";
 import { serviceGetMarket } from "@/lib/data/service";
 import { error, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ pairId: string }> }) {
+async function localGET(_req: Request, { params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = await params;
   try {
     const result = await serviceGetMarket(pairId);
@@ -13,3 +14,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ pairId:
     return error(e instanceof Error ? e.message : "Failed to load market", 503);
   }
 }
+
+export const GET = withNativeApi(localGET);

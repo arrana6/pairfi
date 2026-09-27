@@ -9,9 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { timeAgo } from "@/lib/format";
-import { cn } from "@/lib/utils";
-
-const ROLES = ["SUPER_ADMIN", "OPERATIONS", "ASSET_MANAGER", "RISK_MANAGER", "TREASURY_MANAGER", "ANALYST", "SUPPORT"] as const;
 
 const MATRIX: [string, string][] = [
   ["Fee change", "FEE_MANAGER_ROLE on-chain (policy: SUPER_ADMIN via multisig + timelock)"],
@@ -20,26 +17,24 @@ const MATRIX: [string, string][] = [
   ["Treasury withdrawal", "TREASURY_MANAGER_ROLE (multisig)"],
   ["Deprecate / oracle change / launch config", "DEFAULT_ADMIN_ROLE (multisig + timelock)"],
   ["Global pause", "EMERGENCY_ROLE (multisig)"],
-  ["Hide / flag market, narratives", "Portal: RISK_MANAGER or OPERATIONS (no on-chain effect)"],
-  ["Portal user management", "Portal: SUPER_ADMIN"],
+  ["Hide / flag market, narratives", "RISK_MANAGER_ROLE or OPERATIONS_ROLE on-chain (metadata action)"],
+  ["Admin label management", "DEFAULT_ADMIN_ROLE on-chain"],
 ];
 
-type User = { wallet: string; label: string | null; roles: string[]; active: boolean; createdAt: string; _count: { actions: number; sessions: number } };
+type User = { wallet: string; label: string | null; roles: string[]; active: boolean; createdAt: string | null; _count: { actions: number; sessions: number } };
 
 export default function AdminUsers() {
   const { data } = useAdminQuery<{ users: User[] }>("users", "/api/admin/users");
-  const save = useAdminMutation<{ wallet: string; label?: string; roles: string[]; active?: boolean }>("/api/admin/users", "POST");
-  const [form, setForm] = useState({ wallet: "", label: "", roles: ["ANALYST"] as string[] });
-
-  const toggleRole = (r: string) => setForm((f) => ({ ...f, roles: f.roles.includes(r) ? f.roles.filter((x) => x !== r) : [...f.roles, r] }));
+  const save = useAdminMutation<{ wallet: string; label?: string; }>("/api/admin/users", "POST");
+  const [form, setForm] = useState({ wallet: "", label: "" });
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Users & roles" description="Portal roles gate what the admin UI shows. On-chain roles in ProtocolAccessManager gate what actually executes. All three layers (frontend, backend, contracts) must agree." />
+      <PageHeader title="Users & roles" description="Wallet signatures establish identity. Current ProtocolAccessManager roles on chain 46630 authorize access and actions. Database labels are supplemental." />
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <Panel title="Admin users">
-          <AdminTable columns={["Wallet", "Label", "Portal roles", "Active", "Actions", "Added", ""]} minWidth={800}>
-            {data && data.users.length === 0 && <EmptyRow colSpan={7}>No admin users.</EmptyRow>}
+          <AdminTable columns={["Wallet", "Label", "On-chain permissions", "Authorized", "Actions", "Added"]} minWidth={800}>
+            {data && data.users.length === 0 && <EmptyRow colSpan={6}>No admin users.</EmptyRow>}
             {data?.users.map((u) => (
               <tr key={u.wallet}>
                 <td>
@@ -57,17 +52,13 @@ export default function AdminUsers() {
                 </td>
                 <td>{u.active ? <Pill tone="green">active</Pill> : <Pill tone="red">disabled</Pill>}</td>
                 <td className="tabular">{u._count.actions}</td>
-                <td className="text-muted-foreground">{timeAgo(u.createdAt)}</td>
-                <td>
-                  <Button size="xs" variant="ghost" onClick={() => save.mutate({ wallet: u.wallet, label: u.label ?? undefined, roles: u.roles, active: !u.active })}>
-                    {u.active ? "Disable" : "Enable"}
-                  </Button>
-                </td>
+                <td className="text-muted-foreground">{u.createdAt ? timeAgo(u.createdAt) : "No profile needed"}</td>
+
               </tr>
             ))}
           </AdminTable>
         </Panel>
-        <Panel title="Add or update user">
+        <Panel title="Add or update label">
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">Wallet</Label>
@@ -77,21 +68,11 @@ export default function AdminUsers() {
               <Label className="text-xs">Label</Label>
               <Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Ops lead" />
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Portal roles</Label>
-              <div className="flex flex-wrap gap-1">
-                {ROLES.map((r) => (
-                  <button key={r} type="button" onClick={() => toggleRole(r)} className={cn("rounded border px-2 py-1 text-[11px]", form.roles.includes(r) ? "border-primary bg-primary/15" : "hover:bg-muted")}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Button size="sm" onClick={() => save.mutate({ wallet: form.wallet, label: form.label || undefined, roles: form.roles })} disabled={!/^0x[0-9a-fA-F]{40}$/.test(form.wallet) || form.roles.length === 0 || save.isPending}>
-              Save user
+            <Button size="sm" onClick={() => save.mutate({ wallet: form.wallet, label: form.label })} disabled={!/^0x[0-9a-fA-F]{40}$/.test(form.wallet) || save.isPending}>
+              Save label
             </Button>
             {save.isError && <p className="text-xs text-rose-300">{save.error.message}</p>}
-            <p className="text-[11px] text-muted-foreground">Granting a portal role never grants an on-chain role. Use ProtocolAccessManager.grantRole from the super admin (timelocked multisig) for that.</p>
+            <p className="text-[11px] text-muted-foreground">Saving a label does not grant access or change roles. Permissions are read from the existing 46630 contracts.</p>
           </div>
         </Panel>
       </div>

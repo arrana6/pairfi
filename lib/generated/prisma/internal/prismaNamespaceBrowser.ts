@@ -55,6 +55,7 @@ export const ModelName = {
   Token: 'Token',
   TokenMetadata: 'TokenMetadata',
   Pair: 'Pair',
+  PairV4Graduation: 'PairV4Graduation',
   Trade: 'Trade',
   Holder: 'Holder',
   Position: 'Position',
@@ -63,6 +64,7 @@ export const ModelName = {
   ProtocolState: 'ProtocolState',
   FeeChange: 'FeeChange',
   TreasuryTransaction: 'TreasuryTransaction',
+  ProtocolFeeEvent: 'ProtocolFeeEvent',
   IndexerState: 'IndexerState',
   Narrative: 'Narrative',
   PairNarrative: 'PairNarrative',
@@ -71,7 +73,16 @@ export const ModelName = {
   AdminNonce: 'AdminNonce',
   AdminAction: 'AdminAction',
   RiskAlert: 'RiskAlert',
-  MultisigProposal: 'MultisigProposal'
+  MultisigProposal: 'MultisigProposal',
+  DiscoveredAsset: 'DiscoveredAsset',
+  MarketVenue: 'MarketVenue',
+  DiscoveredMarket: 'DiscoveredMarket',
+  DiscoveredSwap: 'DiscoveredSwap',
+  LiquiditySnapshot: 'LiquiditySnapshot',
+  DiscoveredCandle: 'DiscoveredCandle',
+  DiscoveryIndexerState: 'DiscoveryIndexerState',
+  DiscoveryMetricBucket: 'DiscoveryMetricBucket',
+  DiscoveryMetricCursor: 'DiscoveryMetricCursor'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -140,6 +151,7 @@ export const TokenMetadataScalarFieldEnum = {
   x: 'x',
   telegram: 'telegram',
   discord: 'discord',
+  github: 'github',
   createdAt: 'createdAt'
 } as const
 
@@ -180,12 +192,41 @@ export const PairScalarFieldEnum = {
   lastTradeAt: 'lastTradeAt',
   launchPriceUsd: 'launchPriceUsd',
   launchQuoteUsd: 'launchQuoteUsd',
+  isPrimary: 'isPrimary',
   hidden: 'hidden',
   flagged: 'flagged',
   flagNote: 'flagNote'
 } as const
 
 export type PairScalarFieldEnum = (typeof PairScalarFieldEnum)[keyof typeof PairScalarFieldEnum]
+
+
+export const PairV4GraduationScalarFieldEnum = {
+  pairId: 'pairId',
+  poolId: 'poolId',
+  positionId: 'positionId',
+  hook: 'hook',
+  locker: 'locker',
+  fee: 'fee',
+  tickSpacing: 'tickSpacing',
+  currency0: 'currency0',
+  currency1: 'currency1',
+  sqrtPriceX96: 'sqrtPriceX96',
+  tickLower: 'tickLower',
+  tickUpper: 'tickUpper',
+  liquidity: 'liquidity',
+  baseAmount: 'baseAmount',
+  quoteAmount: 'quoteAmount',
+  dustBase: 'dustBase',
+  dustQuote: 'dustQuote',
+  recordedAt: 'recordedAt',
+  txHash: 'txHash',
+  blockNumber: 'blockNumber',
+  logIndex: 'logIndex',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PairV4GraduationScalarFieldEnum = (typeof PairV4GraduationScalarFieldEnum)[keyof typeof PairV4GraduationScalarFieldEnum]
 
 
 export const TradeScalarFieldEnum = {
@@ -203,7 +244,9 @@ export const TradeScalarFieldEnum = {
   fee: 'fee',
   priceQuote: 'priceQuote',
   priceUsd: 'priceUsd',
-  valueUsd: 'valueUsd'
+  valueUsd: 'valueUsd',
+  poolId: 'poolId',
+  poolFeePips: 'poolFeePips'
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]
@@ -273,6 +316,7 @@ export const ProtocolStateScalarFieldEnum = {
   creatorFeeBps: 'creatorFeeBps',
   protocolFeeBps: 'protocolFeeBps',
   launchFee: 'launchFee',
+  secondaryPairActivationFeeUsd: 'secondaryPairActivationFeeUsd',
   launchesPaused: 'launchesPaused',
   tradingPaused: 'tradingPaused',
   assetRegistryPaused: 'assetRegistryPaused',
@@ -312,10 +356,26 @@ export const TreasuryTransactionScalarFieldEnum = {
 export type TreasuryTransactionScalarFieldEnum = (typeof TreasuryTransactionScalarFieldEnum)[keyof typeof TreasuryTransactionScalarFieldEnum]
 
 
+export const ProtocolFeeEventScalarFieldEnum = {
+  id: 'id',
+  pairId: 'pairId',
+  asset: 'asset',
+  source: 'source',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type ProtocolFeeEventScalarFieldEnum = (typeof ProtocolFeeEventScalarFieldEnum)[keyof typeof ProtocolFeeEventScalarFieldEnum]
+
+
 export const IndexerStateScalarFieldEnum = {
   id: 'id',
   lastBlock: 'lastBlock',
   chainId: 'chainId',
+  factory: 'factory',
   updatedAt: 'updatedAt'
 } as const
 
@@ -424,6 +484,182 @@ export const MultisigProposalScalarFieldEnum = {
 } as const
 
 export type MultisigProposalScalarFieldEnum = (typeof MultisigProposalScalarFieldEnum)[keyof typeof MultisigProposalScalarFieldEnum]
+
+
+export const DiscoveredAssetScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  address: 'address',
+  normalizedAddress: 'normalizedAddress',
+  name: 'name',
+  symbol: 'symbol',
+  decimals: 'decimals',
+  totalSupply: 'totalSupply',
+  firstSeenBlock: 'firstSeenBlock',
+  firstSeenAt: 'firstSeenAt',
+  source: 'source',
+  metadataStatus: 'metadataStatus',
+  metadataError: 'metadataError',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveredAssetScalarFieldEnum = (typeof DiscoveredAssetScalarFieldEnum)[keyof typeof DiscoveredAssetScalarFieldEnum]
+
+
+export const MarketVenueScalarFieldEnum = {
+  id: 'id',
+  venueId: 'venueId',
+  name: 'name',
+  protocol: 'protocol',
+  chainId: 'chainId',
+  factory: 'factory',
+  version: 'version',
+  enabled: 'enabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MarketVenueScalarFieldEnum = (typeof MarketVenueScalarFieldEnum)[keyof typeof MarketVenueScalarFieldEnum]
+
+
+export const DiscoveredMarketScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  marketKey: 'marketKey',
+  venueRowId: 'venueRowId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  poolAddress: 'poolAddress',
+  baseAssetId: 'baseAssetId',
+  quoteAssetId: 'quoteAssetId',
+  currency0: 'currency0',
+  currency1: 'currency1',
+  feeTier: 'feeTier',
+  hooks: 'hooks',
+  tickSpacing: 'tickSpacing',
+  createdBlock: 'createdBlock',
+  createdAt: 'createdAt',
+  discoveredAt: 'discoveredAt',
+  status: 'status',
+  classification: 'classification',
+  sqrtPriceX96: 'sqrtPriceX96',
+  tick: 'tick',
+  liquidity: 'liquidity',
+  priceQuote: 'priceQuote',
+  priceUsd: 'priceUsd',
+  liquidityUsd: 'liquidityUsd',
+  tradeCount: 'tradeCount',
+  buyCount: 'buyCount',
+  sellCount: 'sellCount',
+  lastSwapAt: 'lastSwapAt',
+  lastSwapBlock: 'lastSwapBlock',
+  createdTxHash: 'createdTxHash',
+  createdLogIndex: 'createdLogIndex',
+  metricsSince: 'metricsSince',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveredMarketScalarFieldEnum = (typeof DiscoveredMarketScalarFieldEnum)[keyof typeof DiscoveredMarketScalarFieldEnum]
+
+
+export const DiscoveredSwapScalarFieldEnum = {
+  id: 'id',
+  marketId: 'marketId',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp',
+  trader: 'trader',
+  sender: 'sender',
+  amount0: 'amount0',
+  amount1: 'amount1',
+  baseAmount: 'baseAmount',
+  quoteAmount: 'quoteAmount',
+  priceQuote: 'priceQuote',
+  priceUsd: 'priceUsd',
+  side: 'side',
+  sqrtPriceX96: 'sqrtPriceX96',
+  liquidity: 'liquidity'
+} as const
+
+export type DiscoveredSwapScalarFieldEnum = (typeof DiscoveredSwapScalarFieldEnum)[keyof typeof DiscoveredSwapScalarFieldEnum]
+
+
+export const LiquiditySnapshotScalarFieldEnum = {
+  id: 'id',
+  marketId: 'marketId',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp',
+  liquidity: 'liquidity',
+  reserveBase: 'reserveBase',
+  reserveQuote: 'reserveQuote',
+  token0Amount: 'token0Amount',
+  token1Amount: 'token1Amount',
+  liquidityUsd: 'liquidityUsd',
+  sqrtPriceX96: 'sqrtPriceX96',
+  source: 'source'
+} as const
+
+export type LiquiditySnapshotScalarFieldEnum = (typeof LiquiditySnapshotScalarFieldEnum)[keyof typeof LiquiditySnapshotScalarFieldEnum]
+
+
+export const DiscoveredCandleScalarFieldEnum = {
+  marketId: 'marketId',
+  interval: 'interval',
+  openTime: 'openTime',
+  open: 'open',
+  high: 'high',
+  low: 'low',
+  close: 'close',
+  openUsd: 'openUsd',
+  highUsd: 'highUsd',
+  lowUsd: 'lowUsd',
+  closeUsd: 'closeUsd',
+  volumeBase: 'volumeBase',
+  volumeQuote: 'volumeQuote',
+  volumeUsd: 'volumeUsd',
+  txCount: 'txCount',
+  buyCount: 'buyCount',
+  sellCount: 'sellCount'
+} as const
+
+export type DiscoveredCandleScalarFieldEnum = (typeof DiscoveredCandleScalarFieldEnum)[keyof typeof DiscoveredCandleScalarFieldEnum]
+
+
+export const DiscoveryIndexerStateScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  lastBlock: 'lastBlock',
+  safeBlock: 'safeBlock',
+  startBlock: 'startBlock',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
+
+
+export const DiscoveryMetricBucketScalarFieldEnum = {
+  marketId: 'marketId',
+  openTime: 'openTime',
+  quoteAmount: 'quoteAmount',
+  trades: 'trades',
+  buys: 'buys',
+  sells: 'sells'
+} as const
+
+export type DiscoveryMetricBucketScalarFieldEnum = (typeof DiscoveryMetricBucketScalarFieldEnum)[keyof typeof DiscoveryMetricBucketScalarFieldEnum]
+
+
+export const DiscoveryMetricCursorScalarFieldEnum = {
+  id: 'id',
+  lastBlock: 'lastBlock',
+  since: 'since',
+  through: 'through'
+} as const
+
+export type DiscoveryMetricCursorScalarFieldEnum = (typeof DiscoveryMetricCursorScalarFieldEnum)[keyof typeof DiscoveryMetricCursorScalarFieldEnum]
 
 
 export const SortOrder = {

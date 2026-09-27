@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { intParam, json } from "@/lib/api/serialize";
@@ -13,7 +14,7 @@ const MIN_VOLUME_FOR_ROI = 100;
  * Leaderboards are computed from indexed positions/trades. ROI-style boards require a minimum number of
  * trades and volume so incomplete data never produces misleading rankings.
  */
-export async function GET(req: NextRequest) {
+async function localGET(req: NextRequest) {
   const limit = intParam(req.nextUrl.searchParams.get("limit"), 25, 100);
 
   if (isLiveData()) {
@@ -106,3 +107,5 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = withNativeApi(localGET);

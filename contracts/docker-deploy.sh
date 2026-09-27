@@ -28,6 +28,8 @@ fi
 export PRIVATE_KEY="${PRIVATE_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}"
 export OPERATOR="${OPERATOR:-0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266}"
 export DEPLOY_TEST_ASSETS="${DEPLOY_TEST_ASSETS:-true}"
+# Explicit local/legacy V2 only. Do not silently imply production V4.
+export PAIRFI_GRADUATION_MODE="${PAIRFI_GRADUATION_MODE:-V2_LEGACY_TEST}"
 
 echo "[deploy] broadcasting Deploy.s.sol to ${RPC_URL}"
 cd /work/contracts

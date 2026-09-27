@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { erc20Abi, type Address } from "viem";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -11,13 +12,14 @@ import { BondingCurveAbi } from "@/lib/abis";
 export const dynamic = "force-dynamic";
 
 /** Treasury balances are read live from chain; the database only supplies the asset list and history. */
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const { treasury } = loadDeployment(activeChain.id);
-  const [assets, txs, proposals, pairs] = await Promise.all([
+  const [assets, txs, proposals, pairs, feeEvents] = await Promise.all([
     prisma.asset.findMany(),
     prisma.treasuryTransaction.findMany({ orderBy: { timestamp: "desc" }, take: 100 }),
     prisma.multisigProposal.findMany({ where: { kind: "TREASURY_WITHDRAWAL" }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.pair.findMany({ include: { quote: true } }),
+    prisma.protocolFeeEvent.findMany({ orderBy: { timestamp: "desc" }, take: 100, include: { pair: { include: { quote: true, base: true } } } }).catch(() => []),
   ]);
 
   const balances: { token: string; symbol: string; decimals: number; balance: string; valueUsd: number }[] = [];
@@ -48,7 +50,19 @@ export const GET = adminRoute(undefined, async () => {
     totalUsd: balances.reduce((s, b) => s + b.valueUsd, 0),
     unswept,
     unsweptUsd,
+    feeEvents: feeEvents.map((e) => ({
+      id: e.id,
+      pairId: e.pairId,
+      market: `${e.pair.base.symbol}/${e.pair.quote.symbol}`,
+      asset: e.asset,
+      source: e.source,
+      amount: e.amount.toString(),
+      txHash: e.txHash,
+      timestamp: e.timestamp.toISOString(),
+    })),
     transactions: txs,
     proposals,
   });
 });
+
+export const GET = withNativeApi(localGET);

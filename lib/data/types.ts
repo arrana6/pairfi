@@ -20,7 +20,7 @@ export type MarketDetailResult = {
   meta: DataMeta;
 };
 
-export type ChartResult = { bucket: string; candles: Candle[]; meta: DataMeta };
+export type ChartResult = { bucket: string; candles: Candle[]; tradeCandles: Candle[]; meta: DataMeta };
 export type TradesResult = { trades: Trade[]; meta: DataMeta };
 export type HoldersResult = {
   totalSupply: string;
@@ -39,8 +39,38 @@ export type AssetDetailResult = {
 };
 
 export type SearchPayload = {
-  markets: { pairId: string; symbol: string; name: string; status: string; priceUsd: string | null; volume24hUsd: string | null }[];
+  markets: {
+    pairId: string;
+    symbol: string;
+    name: string;
+    status: string;
+    graduationKind?: string;
+    ammPool?: string | null;
+    v4?: { poolId?: string | null; locker?: string | null; hook?: string | null } | null;
+    priceUsd: string | null;
+    volume24hUsd: string | null;
+    href?: string;
+    venueLabel?: string;
+    source?: "pairfi" | "discovery";
+    liquidityUsd?: string | null;
+    primary?: boolean;
+    resultKind?: "pair" | "pool";
+    poolCount?: number;
+    poolCountLowerBound?: boolean;
+    baseAddress?: string;
+    quoteAddress?: string;
+  }[];
   assets: { address: string; symbol: string; name: string; type: string; status: string; marketCount: number }[];
+  tokens?: {
+    address: string;
+    symbol: string;
+    name: string;
+    creator: string;
+    marketCount: number;
+    source?: "pairfi" | "discovery";
+    href?: string;
+    markets?: SearchPayload["markets"];
+  }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
   meta: DataMeta;

@@ -1,0 +1,139 @@
+{
+  "processes": {
+    "at": "2026-09-24T18:35:53.932Z",
+    "supervisorPid": 86550,
+    "tunnelPid": 71910,
+    "lowDisk": false,
+    "pressure": false,
+    "workers": [
+      {
+        "key": "uniswap-v4-s0",
+        "pid": 14064,
+        "kind": "history",
+        "started": "2026-09-24T07:31:02.909Z",
+        "logPath": "/Users/arcrypto/Documents/PairFi/oracle-fresh/logs/uniswap-v4-s0.log",
+        "venueId": "uniswap-v4",
+        "shardId": 0,
+        "start": "9070",
+        "end": "17627517",
+        "checkpointVenueId": "uniswap-v4-history-s0"
+      },
+      {
+        "key": "live",
+        "pid": 37454,
+        "kind": "live",
+        "started": "2026-09-24T13:11:53.691Z",
+        "logPath": "/Users/arcrypto/Documents/PairFi/oracle-fresh/logs/live.log"
+      }
+    ]
+  },
+  "guard": {
+    "at": 1790274931763,
+    "safeHead": 71588661,
+    "v4Behind": 1009,
+    "v2Behind": 148,
+    "state": {
+      "at": 1790274931763,
+      "errors": 0,
+      "over2000At": null,
+      "over5000At": null
+    },
+    "pause": false,
+    "reason": "Live backlog above 2000 for 180 seconds"
+  },
+  "shards": [
+    {
+      "venue": "uniswap-v2",
+      "shardId": 0,
+      "pid": 14063,
+      "start": "8928",
+      "end": "17627411",
+      "logPath": "logs/uniswap-v2-s0.log",
+      "at": "2026-09-24T08:53:56.078Z",
+      "status": "complete",
+      "checkpoint": "17627411"
+    },
+    {
+      "venue": "uniswap-v2",
+      "shardId": 1,
+      "pid": 22736,
+      "start": "17627412",
+      "end": "35245894",
+      "logPath": "logs/uniswap-v2-s1.log",
+      "at": "2026-09-24T09:50:18.684Z",
+      "status": "complete",
+      "checkpoint": "35245894"
+    },
+    {
+      "venue": "uniswap-v2",
+      "shardId": 2,
+      "pid": 52916,
+      "start": "35245895",
+      "end": "52864377",
+      "logPath": "logs/uniswap-v2-s2.log",
+      "at": "2026-09-24T10:05:34.117Z",
+      "status": "complete",
+      "checkpoint": "52864377"
+    },
+    {
+      "venue": "uniswap-v2",
+      "shardId": 3,
+      "pid": 87561,
+      "start": "52864378",
+      "end": "70482860",
+      "logPath": "logs/uniswap-v2-s3.log",
+      "at": "2026-09-24T13:56:02.472Z",
+      "status": "complete",
+      "checkpoint": "70482860"
+    },
+    {
+      "venue": "uniswap-v4",
+      "shardId": 0,
+      "pid": 14064,
+      "start": "9070",
+      "end": "17627517",
+      "logPath": "logs/uniswap-v4-s0.log",
+      "at": "2026-09-24T18:24:16.593Z",
+      "status": "scanning",
+      "checkpoint": "10561608",
+      "from": "10561609",
+      "to": "10661608"
+    },
+    {
+      "venueId": "uniswap-v4",
+      "shardId": 1,
+      "start": "17627518",
+      "end": "35245965",
+      "checkpointVenueId": "uniswap-v4-history-s1",
+      "pid": null,
+      "checkpoint": null,
+      "status": "queued",
+      "logPath": "logs/uniswap-v4-s1.log"
+    },
+    {
+      "venueId": "uniswap-v4",
+      "shardId": 2,
+      "start": "35245966",
+      "end": "52864413",
+      "checkpointVenueId": "uniswap-v4-history-s2",
+      "pid": null,
+      "checkpoint": null,
+      "status": "queued",
+      "logPath": "logs/uniswap-v4-s2.log"
+    },
+    {
+      "venueId": "uniswap-v4",
+      "shardId": 3,
+      "start": "52864414",
+      "end": "70482860",
+      "checkpointVenueId": "uniswap-v4-history-s3",
+      "pid": null,
+      "checkpoint": null,
+      "status": "queued",
+      "logPath": "logs/uniswap-v4-s3.log"
+    }
+  ],
+  "v2ZeroUnresolvedShardGaps": true,
+  "alchemySpent": 500000,
+  "alchemyLedgerNotEdited": true
+}

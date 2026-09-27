@@ -1,0 +1,5 @@
+PASS native Oracle selection rejects discovery and legacy fallback
+PASS reconstruction rollback and checkpoint replay preserve exact transfer balance
+PASS native detail retains token/pair/curve; creator ownership follows wallet
+PASS native holdings and launches stay wallet-scoped
+PASS native API forwards only to configured origin; direct DB and spoofed hosts blocked

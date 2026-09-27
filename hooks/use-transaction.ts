@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { useAccount, usePublicClient, useSwitchChain, useWalletClient } from "wagmi";
+import { usePublicClient } from "wagmi";
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import type { Abi, Address, Hash, ContractFunctionArgs, ContractFunctionName } from "viem";
 import { activeChain } from "@/lib/chain/config";
+import { isProtocolConfigured, protocolNotReadyReason, ZERO_ADDRESS } from "@/lib/chain/addresses";
 import { humanizeError } from "@/lib/errors";
 
 export type TxStage = "idle" | "preparing" | "wallet" | "submitting" | "pending" | "confirmed" | "failed";
@@ -32,10 +34,8 @@ export type WriteStep<TAbi extends Abi = Abi> = {
  * Simulates before sending so contract reverts surface as readable messages before the wallet opens.
  */
 export function useTransaction() {
-  const { address, chainId } = useAccount();
-  const { data: walletClient } = useWalletClient();
-  const publicClient = usePublicClient();
-  const { switchChainAsync } = useSwitchChain();
+  const { address, walletClient, getSigningClient } = useTransactionWallet();
+  const publicClient = usePublicClient({ chainId: activeChain.id });
   const [state, setState] = useState<TxState>({ stage: "idle" });
 
   const reset = useCallback(() => setState({ stage: "idle" }), []);
@@ -43,15 +43,27 @@ export function useTransaction() {
   const run = useCallback(
     async (steps: WriteStep[], onConfirmed?: (hash: Hash, stepIndex: number) => void | Promise<void>): Promise<Hash | null> => {
       if (!address || !walletClient || !publicClient) {
-        setState({ stage: "failed", error: "Connect your wallet first." });
+        setState({ stage: "failed", error: "Sign in or connect your wallet first." });
         return null;
+      }
+      const notReady = protocolNotReadyReason(activeChain.id);
+      if (notReady || !isProtocolConfigured) {
+        setState({ stage: "failed", error: notReady ?? protocolNotReadyReason(activeChain.id) ?? "PairFi contracts are not configured." });
+        return null;
+      }
+      for (const step of steps) {
+        if (!step.address || step.address === ZERO_ADDRESS) {
+          setState({
+            stage: "failed",
+            error: `A required contract address is missing for "${step.label}". Refusing to send a transaction on the wrong or unconfigured chain.`,
+          });
+          return null;
+        }
       }
       let lastHash: Hash | null = null;
       try {
-        if (chainId !== activeChain.id) {
-          setState({ stage: "preparing", label: `Switching to ${activeChain.name}` });
-          await switchChainAsync({ chainId: activeChain.id });
-        }
+        setState({ stage: "preparing", label: `Checking wallet on ${activeChain.name}` });
+        await getSigningClient(address, true);
         for (let i = 0; i < steps.length; i++) {
           const step = steps[i];
           if (step.skip && (await step.skip())) continue;
@@ -67,8 +79,9 @@ export function useTransaction() {
             chain: activeChain,
           } as never);
 
+          const signer = await getSigningClient(address);
           setState({ stage: "wallet", label: step.label });
-          const hash = await walletClient.writeContract(request as never);
+          const hash = await signer.writeContract({ ...(request as object), chain: activeChain } as never);
           lastHash = hash;
           setState({ stage: "pending", hash, label: step.label });
           const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1 });
@@ -84,7 +97,7 @@ export function useTransaction() {
         return null;
       }
     },
-    [address, walletClient, publicClient, chainId, switchChainAsync],
+    [address, walletClient, publicClient, getSigningClient],
   );
 
   return { state, run, reset, busy: ["preparing", "wallet", "submitting", "pending"].includes(state.stage) };

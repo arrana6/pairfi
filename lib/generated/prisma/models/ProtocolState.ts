@@ -31,6 +31,7 @@ export type ProtocolStateAvgAggregateOutputType = {
   creatorFeeBps: number | null
   protocolFeeBps: number | null
   launchFee: runtime.Decimal | null
+  secondaryPairActivationFeeUsd: runtime.Decimal | null
 }
 
 export type ProtocolStateSumAggregateOutputType = {
@@ -38,6 +39,7 @@ export type ProtocolStateSumAggregateOutputType = {
   creatorFeeBps: number | null
   protocolFeeBps: number | null
   launchFee: runtime.Decimal | null
+  secondaryPairActivationFeeUsd: runtime.Decimal | null
 }
 
 export type ProtocolStateMinAggregateOutputType = {
@@ -45,6 +47,7 @@ export type ProtocolStateMinAggregateOutputType = {
   creatorFeeBps: number | null
   protocolFeeBps: number | null
   launchFee: runtime.Decimal | null
+  secondaryPairActivationFeeUsd: runtime.Decimal | null
   launchesPaused: boolean | null
   tradingPaused: boolean | null
   assetRegistryPaused: boolean | null
@@ -56,6 +59,7 @@ export type ProtocolStateMaxAggregateOutputType = {
   creatorFeeBps: number | null
   protocolFeeBps: number | null
   launchFee: runtime.Decimal | null
+  secondaryPairActivationFeeUsd: runtime.Decimal | null
   launchesPaused: boolean | null
   tradingPaused: boolean | null
   assetRegistryPaused: boolean | null
@@ -67,6 +71,7 @@ export type ProtocolStateCountAggregateOutputType = {
   creatorFeeBps: number
   protocolFeeBps: number
   launchFee: number
+  secondaryPairActivationFeeUsd: number
   launchesPaused: number
   tradingPaused: number
   assetRegistryPaused: number
@@ -80,6 +85,7 @@ export type ProtocolStateAvgAggregateInputType = {
   creatorFeeBps?: true
   protocolFeeBps?: true
   launchFee?: true
+  secondaryPairActivationFeeUsd?: true
 }
 
 export type ProtocolStateSumAggregateInputType = {
@@ -87,6 +93,7 @@ export type ProtocolStateSumAggregateInputType = {
   creatorFeeBps?: true
   protocolFeeBps?: true
   launchFee?: true
+  secondaryPairActivationFeeUsd?: true
 }
 
 export type ProtocolStateMinAggregateInputType = {
@@ -94,6 +101,7 @@ export type ProtocolStateMinAggregateInputType = {
   creatorFeeBps?: true
   protocolFeeBps?: true
   launchFee?: true
+  secondaryPairActivationFeeUsd?: true
   launchesPaused?: true
   tradingPaused?: true
   assetRegistryPaused?: true
@@ -105,6 +113,7 @@ export type ProtocolStateMaxAggregateInputType = {
   creatorFeeBps?: true
   protocolFeeBps?: true
   launchFee?: true
+  secondaryPairActivationFeeUsd?: true
   launchesPaused?: true
   tradingPaused?: true
   assetRegistryPaused?: true
@@ -116,6 +125,7 @@ export type ProtocolStateCountAggregateInputType = {
   creatorFeeBps?: true
   protocolFeeBps?: true
   launchFee?: true
+  secondaryPairActivationFeeUsd?: true
   launchesPaused?: true
   tradingPaused?: true
   assetRegistryPaused?: true
@@ -214,6 +224,7 @@ export type ProtocolStateGroupByOutputType = {
   creatorFeeBps: number
   protocolFeeBps: number
   launchFee: runtime.Decimal
+  secondaryPairActivationFeeUsd: runtime.Decimal
   launchesPaused: boolean
   tradingPaused: boolean
   assetRegistryPaused: boolean
@@ -248,6 +259,7 @@ export type ProtocolStateWhereInput = {
   creatorFeeBps?: Prisma.IntFilter<"ProtocolState"> | number
   protocolFeeBps?: Prisma.IntFilter<"ProtocolState"> | number
   launchFee?: Prisma.DecimalFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
   tradingPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
   assetRegistryPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
@@ -259,6 +271,7 @@ export type ProtocolStateOrderByWithRelationInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
   launchesPaused?: Prisma.SortOrder
   tradingPaused?: Prisma.SortOrder
   assetRegistryPaused?: Prisma.SortOrder
@@ -273,6 +286,7 @@ export type ProtocolStateWhereUniqueInput = Prisma.AtLeast<{
   creatorFeeBps?: Prisma.IntFilter<"ProtocolState"> | number
   protocolFeeBps?: Prisma.IntFilter<"ProtocolState"> | number
   launchFee?: Prisma.DecimalFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
   tradingPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
   assetRegistryPaused?: Prisma.BoolFilter<"ProtocolState"> | boolean
@@ -284,6 +298,7 @@ export type ProtocolStateOrderByWithAggregationInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
   launchesPaused?: Prisma.SortOrder
   tradingPaused?: Prisma.SortOrder
   assetRegistryPaused?: Prisma.SortOrder
@@ -303,6 +318,7 @@ export type ProtocolStateScalarWhereWithAggregatesInput = {
   creatorFeeBps?: Prisma.IntWithAggregatesFilter<"ProtocolState"> | number
   protocolFeeBps?: Prisma.IntWithAggregatesFilter<"ProtocolState"> | number
   launchFee?: Prisma.DecimalWithAggregatesFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalWithAggregatesFilter<"ProtocolState"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolWithAggregatesFilter<"ProtocolState"> | boolean
   tradingPaused?: Prisma.BoolWithAggregatesFilter<"ProtocolState"> | boolean
   assetRegistryPaused?: Prisma.BoolWithAggregatesFilter<"ProtocolState"> | boolean
@@ -314,6 +330,7 @@ export type ProtocolStateCreateInput = {
   creatorFeeBps: number
   protocolFeeBps: number
   launchFee: runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -325,6 +342,7 @@ export type ProtocolStateUncheckedCreateInput = {
   creatorFeeBps: number
   protocolFeeBps: number
   launchFee: runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -336,6 +354,7 @@ export type ProtocolStateUpdateInput = {
   creatorFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   protocolFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   launchFee?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tradingPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   assetRegistryPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -347,6 +366,7 @@ export type ProtocolStateUncheckedUpdateInput = {
   creatorFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   protocolFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   launchFee?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tradingPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   assetRegistryPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -358,6 +378,7 @@ export type ProtocolStateCreateManyInput = {
   creatorFeeBps: number
   protocolFeeBps: number
   launchFee: runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -369,6 +390,7 @@ export type ProtocolStateUpdateManyMutationInput = {
   creatorFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   protocolFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   launchFee?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tradingPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   assetRegistryPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -380,6 +402,7 @@ export type ProtocolStateUncheckedUpdateManyInput = {
   creatorFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   protocolFeeBps?: Prisma.IntFieldUpdateOperationsInput | number
   launchFee?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  secondaryPairActivationFeeUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   launchesPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   tradingPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
   assetRegistryPaused?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -391,6 +414,7 @@ export type ProtocolStateCountOrderByAggregateInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
   launchesPaused?: Prisma.SortOrder
   tradingPaused?: Prisma.SortOrder
   assetRegistryPaused?: Prisma.SortOrder
@@ -402,6 +426,7 @@ export type ProtocolStateAvgOrderByAggregateInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
 }
 
 export type ProtocolStateMaxOrderByAggregateInput = {
@@ -409,6 +434,7 @@ export type ProtocolStateMaxOrderByAggregateInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
   launchesPaused?: Prisma.SortOrder
   tradingPaused?: Prisma.SortOrder
   assetRegistryPaused?: Prisma.SortOrder
@@ -420,6 +446,7 @@ export type ProtocolStateMinOrderByAggregateInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
   launchesPaused?: Prisma.SortOrder
   tradingPaused?: Prisma.SortOrder
   assetRegistryPaused?: Prisma.SortOrder
@@ -431,6 +458,7 @@ export type ProtocolStateSumOrderByAggregateInput = {
   creatorFeeBps?: Prisma.SortOrder
   protocolFeeBps?: Prisma.SortOrder
   launchFee?: Prisma.SortOrder
+  secondaryPairActivationFeeUsd?: Prisma.SortOrder
 }
 
 
@@ -440,6 +468,7 @@ export type ProtocolStateSelect<ExtArgs extends runtime.Types.Extensions.Interna
   creatorFeeBps?: boolean
   protocolFeeBps?: boolean
   launchFee?: boolean
+  secondaryPairActivationFeeUsd?: boolean
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -451,6 +480,7 @@ export type ProtocolStateSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   creatorFeeBps?: boolean
   protocolFeeBps?: boolean
   launchFee?: boolean
+  secondaryPairActivationFeeUsd?: boolean
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -462,6 +492,7 @@ export type ProtocolStateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   creatorFeeBps?: boolean
   protocolFeeBps?: boolean
   launchFee?: boolean
+  secondaryPairActivationFeeUsd?: boolean
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
@@ -473,13 +504,14 @@ export type ProtocolStateSelectScalar = {
   creatorFeeBps?: boolean
   protocolFeeBps?: boolean
   launchFee?: boolean
+  secondaryPairActivationFeeUsd?: boolean
   launchesPaused?: boolean
   tradingPaused?: boolean
   assetRegistryPaused?: boolean
   updatedAt?: boolean
 }
 
-export type ProtocolStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "creatorFeeBps" | "protocolFeeBps" | "launchFee" | "launchesPaused" | "tradingPaused" | "assetRegistryPaused" | "updatedAt", ExtArgs["result"]["protocolState"]>
+export type ProtocolStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "creatorFeeBps" | "protocolFeeBps" | "launchFee" | "secondaryPairActivationFeeUsd" | "launchesPaused" | "tradingPaused" | "assetRegistryPaused" | "updatedAt", ExtArgs["result"]["protocolState"]>
 
 export type $ProtocolStatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ProtocolState"
@@ -489,6 +521,7 @@ export type $ProtocolStatePayload<ExtArgs extends runtime.Types.Extensions.Inter
     creatorFeeBps: number
     protocolFeeBps: number
     launchFee: runtime.Decimal
+    secondaryPairActivationFeeUsd: runtime.Decimal
     launchesPaused: boolean
     tradingPaused: boolean
     assetRegistryPaused: boolean
@@ -920,6 +953,7 @@ export interface ProtocolStateFieldRefs {
   readonly creatorFeeBps: Prisma.FieldRef<"ProtocolState", 'Int'>
   readonly protocolFeeBps: Prisma.FieldRef<"ProtocolState", 'Int'>
   readonly launchFee: Prisma.FieldRef<"ProtocolState", 'Decimal'>
+  readonly secondaryPairActivationFeeUsd: Prisma.FieldRef<"ProtocolState", 'Decimal'>
   readonly launchesPaused: Prisma.FieldRef<"ProtocolState", 'Boolean'>
   readonly tradingPaused: Prisma.FieldRef<"ProtocolState", 'Boolean'>
   readonly assetRegistryPaused: Prisma.FieldRef<"ProtocolState", 'Boolean'>

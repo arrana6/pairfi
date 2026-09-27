@@ -17,7 +17,7 @@ export default function AdminEmergency() {
 
   const items = [
     { key: "launchesPaused", label: "Launches", paused: p?.launchesPaused, pause: "pauseLaunches", unpause: "unpauseLaunches", note: "Blocks PairFiFactory.launch. Existing markets keep trading." },
-    { key: "tradingPaused", label: "Trading", paused: p?.tradingPaused, pause: "pauseTrading", unpause: "unpauseTrading", note: "Halts buy, sell and graduate on every bonding curve. AMM pools are outside protocol control." },
+    { key: "tradingPaused", label: "Trading", paused: p?.tradingPaused, pause: "pauseTrading", unpause: "unpauseTrading", note: "Halts buy and sell on bonding curves. Global trading pause blocks a normal graduate(); emergency completion, when used, still sends liquidity to the deterministic V4 destination. Legacy V2 pools remain outside protocol control." },
     { key: "assetRegistryPaused", label: "Asset Registry", paused: p?.assetRegistryPaused, pause: "pauseAssetRegistry", unpause: "unpauseAssetRegistry", note: "Freezes registry mutations and blocks new launches (quote validation unavailable)." },
   ] as const;
 

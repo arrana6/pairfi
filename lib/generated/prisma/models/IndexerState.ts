@@ -42,6 +42,7 @@ export type IndexerStateMinAggregateOutputType = {
   id: number | null
   lastBlock: bigint | null
   chainId: number | null
+  factory: string | null
   updatedAt: Date | null
 }
 
@@ -49,6 +50,7 @@ export type IndexerStateMaxAggregateOutputType = {
   id: number | null
   lastBlock: bigint | null
   chainId: number | null
+  factory: string | null
   updatedAt: Date | null
 }
 
@@ -56,6 +58,7 @@ export type IndexerStateCountAggregateOutputType = {
   id: number
   lastBlock: number
   chainId: number
+  factory: number
   updatedAt: number
   _all: number
 }
@@ -77,6 +80,7 @@ export type IndexerStateMinAggregateInputType = {
   id?: true
   lastBlock?: true
   chainId?: true
+  factory?: true
   updatedAt?: true
 }
 
@@ -84,6 +88,7 @@ export type IndexerStateMaxAggregateInputType = {
   id?: true
   lastBlock?: true
   chainId?: true
+  factory?: true
   updatedAt?: true
 }
 
@@ -91,6 +96,7 @@ export type IndexerStateCountAggregateInputType = {
   id?: true
   lastBlock?: true
   chainId?: true
+  factory?: true
   updatedAt?: true
   _all?: true
 }
@@ -185,6 +191,7 @@ export type IndexerStateGroupByOutputType = {
   id: number
   lastBlock: bigint
   chainId: number
+  factory: string
   updatedAt: Date
   _count: IndexerStateCountAggregateOutputType | null
   _avg: IndexerStateAvgAggregateOutputType | null
@@ -215,6 +222,7 @@ export type IndexerStateWhereInput = {
   id?: Prisma.IntFilter<"IndexerState"> | number
   lastBlock?: Prisma.BigIntFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntFilter<"IndexerState"> | number
+  factory?: Prisma.StringFilter<"IndexerState"> | string
   updatedAt?: Prisma.DateTimeFilter<"IndexerState"> | Date | string
 }
 
@@ -222,6 +230,7 @@ export type IndexerStateOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
+  factory?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -232,6 +241,7 @@ export type IndexerStateWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.IndexerStateWhereInput | Prisma.IndexerStateWhereInput[]
   lastBlock?: Prisma.BigIntFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntFilter<"IndexerState"> | number
+  factory?: Prisma.StringFilter<"IndexerState"> | string
   updatedAt?: Prisma.DateTimeFilter<"IndexerState"> | Date | string
 }, "id">
 
@@ -239,6 +249,7 @@ export type IndexerStateOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
+  factory?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.IndexerStateCountOrderByAggregateInput
   _avg?: Prisma.IndexerStateAvgOrderByAggregateInput
@@ -254,6 +265,7 @@ export type IndexerStateScalarWhereWithAggregatesInput = {
   id?: Prisma.IntWithAggregatesFilter<"IndexerState"> | number
   lastBlock?: Prisma.BigIntWithAggregatesFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntWithAggregatesFilter<"IndexerState"> | number
+  factory?: Prisma.StringWithAggregatesFilter<"IndexerState"> | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"IndexerState"> | Date | string
 }
 
@@ -261,6 +273,7 @@ export type IndexerStateCreateInput = {
   id?: number
   lastBlock: bigint | number
   chainId: number
+  factory?: string
   updatedAt?: Date | string
 }
 
@@ -268,6 +281,7 @@ export type IndexerStateUncheckedCreateInput = {
   id?: number
   lastBlock: bigint | number
   chainId: number
+  factory?: string
   updatedAt?: Date | string
 }
 
@@ -275,6 +289,7 @@ export type IndexerStateUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  factory?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -282,6 +297,7 @@ export type IndexerStateUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  factory?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -289,6 +305,7 @@ export type IndexerStateCreateManyInput = {
   id?: number
   lastBlock: bigint | number
   chainId: number
+  factory?: string
   updatedAt?: Date | string
 }
 
@@ -296,6 +313,7 @@ export type IndexerStateUpdateManyMutationInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  factory?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -303,6 +321,7 @@ export type IndexerStateUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  factory?: Prisma.StringFieldUpdateOperationsInput | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -310,6 +329,7 @@ export type IndexerStateCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
+  factory?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -323,6 +343,7 @@ export type IndexerStateMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
+  factory?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -330,6 +351,7 @@ export type IndexerStateMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
+  factory?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -345,6 +367,7 @@ export type IndexerStateSelect<ExtArgs extends runtime.Types.Extensions.Internal
   id?: boolean
   lastBlock?: boolean
   chainId?: boolean
+  factory?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -352,6 +375,7 @@ export type IndexerStateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   id?: boolean
   lastBlock?: boolean
   chainId?: boolean
+  factory?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -359,6 +383,7 @@ export type IndexerStateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   id?: boolean
   lastBlock?: boolean
   chainId?: boolean
+  factory?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -366,10 +391,11 @@ export type IndexerStateSelectScalar = {
   id?: boolean
   lastBlock?: boolean
   chainId?: boolean
+  factory?: boolean
   updatedAt?: boolean
 }
 
-export type IndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "lastBlock" | "chainId" | "updatedAt", ExtArgs["result"]["indexerState"]>
+export type IndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "lastBlock" | "chainId" | "factory" | "updatedAt", ExtArgs["result"]["indexerState"]>
 
 export type $IndexerStatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "IndexerState"
@@ -378,6 +404,11 @@ export type $IndexerStatePayload<ExtArgs extends runtime.Types.Extensions.Intern
     id: number
     lastBlock: bigint
     chainId: number
+    /**
+     * PairFiFactory being indexed. A factory change on the same chain clears protocol rows so
+     * historical deployments (e.g. legacy PFTL) cannot mix with a public-ready redeploy.
+     */
+    factory: string
     updatedAt: Date
   }, ExtArgs["result"]["indexerState"]>
   composites: {}
@@ -805,6 +836,7 @@ export interface IndexerStateFieldRefs {
   readonly id: Prisma.FieldRef<"IndexerState", 'Int'>
   readonly lastBlock: Prisma.FieldRef<"IndexerState", 'BigInt'>
   readonly chainId: Prisma.FieldRef<"IndexerState", 'Int'>
+  readonly factory: Prisma.FieldRef<"IndexerState", 'String'>
   readonly updatedAt: Prisma.FieldRef<"IndexerState", 'DateTime'>
 }
     

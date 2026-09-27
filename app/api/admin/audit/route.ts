@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { adminRoute } from "@/lib/admin/route";
@@ -6,7 +7,7 @@ import { error, intParam, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async (_a, req) => {
+const localGET = adminRoute(undefined, async (_a, req) => {
   const sp = new URL(req.url).searchParams;
   const limit = intParam(sp.get("limit"), 100, 500);
   const wallet = sp.get("wallet")?.toLowerCase();
@@ -23,9 +24,12 @@ const schema = z.object({
 });
 
 /** Record an on-chain admin action that was executed from the portal with the admin's own wallet. */
-export const POST = adminRoute(undefined, async (admin, req) => {
+const localPOST = adminRoute(undefined, async (admin, req) => {
   const body = schema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
   const entry = await audit(admin, body.data.action, body.data);
   return json({ entry });
 });
+
+export const GET = withNativeApi(localGET);
+export const POST = withNativeApi(localPOST);

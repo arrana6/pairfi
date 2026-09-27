@@ -24,14 +24,40 @@ const TYPES = ["CRYPTO", "STABLECOIN", "STOCK_TOKEN", "ETF", "COMMODITY", "RWA",
 const VERIFICATION = ["EXPERIMENTAL", "COMMUNITY", "VERIFIED"];
 
 type AdminAsset = Asset & { openAlerts: number };
+type LaunchedToken = {
+  address: string;
+  name: string;
+  symbol: string;
+  creator: string;
+  createdAt: string;
+  marketCount: number;
+  logoUrl: string | null;
+};
 
 export default function AdminAssets() {
-  const { data, isLoading, refetch } = useAdminQuery<{ assets: AdminAsset[] }>("assets", "/api/admin/assets");
+  const { data, isLoading, refetch } = useAdminQuery<{ assets: AdminAsset[]; launchedTokens?: LaunchedToken[] }>("assets", "/api/admin/assets");
   return (
     <div>
       <PageHeader title="Quote assets" description="Lifecycle: add (ASSET_MANAGER) → PENDING → approve (RISK_MANAGER) → ACTIVE. Pause/unpause by RISK_MANAGER; deprecate and oracle changes by the timelocked super admin.">
         <AddAssetDialog onDone={() => refetch()} />
       </PageHeader>
+      <Panel title="Launched PairFi tokens" className="mb-5">
+        <AdminTable columns={["Token", "Contract", "Creator", "Markets"]} minWidth={720}>
+          {isLoading && <EmptyRow colSpan={4}>Loading…</EmptyRow>}
+          {!isLoading && !(data?.launchedTokens?.length) && <EmptyRow colSpan={4}>No launched tokens indexed yet.</EmptyRow>}
+          {data?.launchedTokens?.map((t) => (
+            <tr key={t.address}>
+              <td>
+                <p className="font-medium">{t.symbol}</p>
+                <p className="text-[10px] text-muted-foreground">{t.name}</p>
+              </td>
+              <td><ExplorerLink value={t.address} kind="token" /></td>
+              <td><ExplorerLink value={t.creator} /></td>
+              <td className="tabular">{t.marketCount}</td>
+            </tr>
+          ))}
+        </AdminTable>
+      </Panel>
       <AdminTable columns={["Asset", "Type", "Contract", "Oracle", "Status", "Verification", "Risk", "Markets", "Volume", "Actions"]} minWidth={1150}>
         {isLoading && <EmptyRow colSpan={10}>Loading…</EmptyRow>}
         {data?.assets.map((a) => (
@@ -109,7 +135,7 @@ function AssetActions({ a, onDone }: { a: AdminAsset; onDone: () => void }) {
         <AdminAction
           spec={{
             title: `Pause ${a.symbol}`,
-            description: "Blocks new launches and new curve buys using this asset. Existing holders can still sell. Graduated AMM pools are unaffected.",
+            description: "Blocks new launches and new curve buys using this asset. Existing holders can still sell. Graduated V2 and V4 pools remain on-chain.",
             auditAction: "ASSET_PAUSE",
             target: addresses.assetRegistry,
             targetLabel: "AssetRegistry",

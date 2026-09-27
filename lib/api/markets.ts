@@ -3,15 +3,19 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { toNumber } from "@/lib/analytics/math";
 import { relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
+import { serializeGraduation } from "@/lib/graduation";
+import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { curveGraduationProgress, overviewLiquidityUsd } from "@/lib/markets/stats";
 
 export type PairWithRelations = Prisma.PairGetPayload<{
-  include: { base: { include: { metadata: true } }; quote: true; narratives: true };
+  include: { base: { include: { metadata: true } }; quote: true; narratives: true; v4Graduation: true };
 }>;
 
 export const pairInclude = {
   base: { include: { metadata: true } },
   quote: true,
   narratives: true,
+  v4Graduation: true,
 } satisfies Prisma.PairInclude;
 
 export type MarketSummary = Awaited<ReturnType<typeof summarize>>;
@@ -21,8 +25,15 @@ export async function summarize(p: PairWithRelations) {
   const tradesLast24h = await prisma.trade.count({
     where: { pairId: p.pairId, timestamp: { gte: new Date(Date.now() - 86_400_000) } },
   });
+  const liquidityUsd = overviewLiquidityUsd({
+    status: p.status,
+    storedLiquidityUsd: p.liquidityUsd.toFixed(),
+    realQuoteReserve: p.realQuoteReserve.toFixed(),
+    quoteDecimals: p.quote.decimals,
+    quoteUsd: p.quote.priceUsd?.toFixed() ?? null,
+  });
   const health = marketHealth({
-    liquidityUsd: toNumber(p.liquidityUsd),
+    liquidityUsd: Number(liquidityUsd) || 0,
     volume24hUsd: toNumber(p.volume24hUsd),
     holderCount: p.holderCount,
     ageSeconds: (Date.now() - p.createdAt.getTime()) / 1000,
@@ -30,9 +41,13 @@ export async function summarize(p: PairWithRelations) {
     tradesLast24h,
     status: p.status,
   });
-  const progressByQuote = p.graduationTarget.gt(0) ? toNumber(p.realQuoteReserve.div(p.graduationTarget)) : 0;
-  const progressBySupply = p.curveSupply.gt(0) ? toNumber(p.tokensSold.div(p.curveSupply)) : 0;
-  const graduationProgress = p.status === "GRADUATED" ? 1 : Math.min(1, Math.max(progressByQuote, progressBySupply));
+  const graduationProgress = curveGraduationProgress({
+    status: p.status,
+    realQuoteReserve: p.realQuoteReserve.toFixed(),
+    graduationTarget: p.graduationTarget.toFixed(),
+    tokensSold: p.tokensSold.toFixed(),
+    curveSupply: p.curveSupply.toFixed(),
+  });
 
   const change24h = rel.tokenReturn;
   const trendingScore = computeTrendingScore({
@@ -51,13 +66,14 @@ export async function summarize(p: PairWithRelations) {
       address: p.base.address,
       symbol: p.base.symbol,
       name: p.base.name,
-      totalSupply: p.base.totalSupply.toString(),
+      totalSupply: p.base.totalSupply.toFixed(),
       logoUrl: p.base.metadata?.logoUrl ?? null,
       description: p.base.metadata?.description ?? null,
       website: p.base.metadata?.website ?? null,
       x: p.base.metadata?.x ?? null,
       telegram: p.base.metadata?.telegram ?? null,
       discord: p.base.metadata?.discord ?? null,
+      github: p.base.metadata?.github ?? null,
     },
     quote: {
       address: p.quote.address,
@@ -78,22 +94,27 @@ export async function summarize(p: PairWithRelations) {
     createdAt: p.createdAt.toISOString(),
     graduatedAt: p.graduatedAt?.toISOString() ?? null,
     bondingCurve: p.bondingCurve,
-    ammPool: p.ammPool,
+    ...serializeGraduation({
+      ammPool: p.ammPool,
+      v4: p.v4Graduation,
+      graduationDustBase: p.v4Graduation?.dustBase,
+      graduationDustQuote: p.v4Graduation?.dustQuote,
+    }),
     curve: {
-      totalSupply: p.totalSupply.toString(),
-      curveSupply: p.curveSupply.toString(),
-      virtualQuote0: p.virtualQuote0.toString(),
-      virtualToken0: p.virtualToken0.toString(),
-      graduationTarget: p.graduationTarget.toString(),
-      realQuoteReserve: p.realQuoteReserve.toString(),
-      tokensSold: p.tokensSold.toString(),
+      totalSupply: p.totalSupply.toFixed(),
+      curveSupply: p.curveSupply.toFixed(),
+      virtualQuote0: p.virtualQuote0.toFixed(),
+      virtualToken0: p.virtualToken0.toFixed(),
+      graduationTarget: p.graduationTarget.toFixed(),
+      realQuoteReserve: p.realQuoteReserve.toFixed(),
+      tokensSold: p.tokensSold.toFixed(),
     },
-    priceQuote: p.priceQuote.toString(),
-    priceUsd: p.priceUsd.toString(),
-    marketCapUsd: p.marketCapUsd.toString(),
-    liquidityUsd: p.liquidityUsd.toString(),
-    volume24hUsd: p.volume24hUsd.toString(),
-    volumeTotalUsd: p.volumeTotalUsd.toString(),
+    priceQuote: p.priceQuote.toFixed(),
+    priceUsd: p.priceUsd.toFixed(),
+    marketCapUsd: p.marketCapUsd.toFixed(),
+    liquidityUsd,
+    volume24hUsd: p.volume24hUsd.toFixed(),
+    volumeTotalUsd: p.volumeTotalUsd.toFixed(),
     tradeCount: p.tradeCount,
     buyCount: p.buyCount,
     sellCount: p.sellCount,
@@ -107,6 +128,7 @@ export async function summarize(p: PairWithRelations) {
     health: health.score,
     trendingScore,
     narratives: p.narratives.map((n) => n.narrativeSlug),
+    isPrimary: p.isPrimary,
   };
 }
 
@@ -168,6 +190,7 @@ export async function listMarkets(opts: {
   sort?: MarketSort;
   limit?: number;
 }) {
+  if (!(await indexerFollowsLiveFactory())) return [];
   const where: Prisma.PairWhereInput = {};
   if (!opts.includeHidden) where.hidden = false;
   if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();
@@ -177,12 +200,23 @@ export async function listMarkets(opts: {
   if (opts.narrative) where.narratives = { some: { narrativeSlug: opts.narrative } };
   if (opts.q) {
     const q = opts.q.trim();
+    const lower = q.toLowerCase();
+    const isAddr = /^0x[0-9a-f]{40}$/.test(lower);
+    const isBytes32 = /^0x[0-9a-f]{64}$/.test(lower);
     where.OR = [
       { base: { symbol: { contains: q, mode: "insensitive" } } },
       { base: { name: { contains: q, mode: "insensitive" } } },
       { quote: { symbol: { contains: q, mode: "insensitive" } } },
-      { baseToken: q.toLowerCase() },
-      { pairId: q.toLowerCase() },
+      { baseToken: lower },
+      { pairId: lower },
+      ...(isAddr
+        ? [
+            { ammPool: lower },
+            { v4Graduation: { is: { locker: lower } } },
+            { v4Graduation: { is: { hook: lower } } },
+          ]
+        : []),
+      ...(isBytes32 ? [{ v4Graduation: { is: { poolId: lower } } }] : []),
     ];
   }
   const pairs = await prisma.pair.findMany({ where, include: pairInclude, take: 500 });

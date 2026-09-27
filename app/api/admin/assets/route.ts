@@ -1,3 +1,4 @@
+import { withNativeApi } from "@/lib/native-api";
 import { z } from "zod";
 import { erc20Abi, type Address } from "viem";
 import { prisma } from "@/lib/db";
@@ -10,11 +11,27 @@ import { MockAggregatorV3Abi } from "@/lib/abis";
 
 export const dynamic = "force-dynamic";
 
-export const GET = adminRoute(undefined, async () => {
+const localGET = adminRoute(undefined, async () => {
   const assets = await prisma.asset.findMany({ orderBy: [{ status: "asc" }, { symbol: "asc" }] });
   const riskCounts = await prisma.riskAlert.groupBy({ by: ["asset"], where: { status: { in: ["OPEN", "REVIEW"] }, asset: { not: null } }, _count: { _all: true } });
   const risk = new Map(riskCounts.map((r) => [r.asset, r._count._all]));
-  return json({ assets: assets.map((a) => ({ ...a, openAlerts: risk.get(a.address) ?? 0 })) });
+  const launchedTokens = await prisma.token.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: { metadata: true, _count: { select: { pairs: true } } },
+  });
+  return json({
+    assets: assets.map((a) => ({ ...a, openAlerts: risk.get(a.address) ?? 0 })),
+    launchedTokens: launchedTokens.map((t) => ({
+      address: t.address,
+      name: t.name,
+      symbol: t.symbol,
+      creator: t.creator,
+      createdAt: t.createdAt.toISOString(),
+      marketCount: t._count.pairs,
+      logoUrl: t.metadata?.logoUrl ?? null,
+    })),
+  });
 });
 
 const validateSchema = z.object({
@@ -27,7 +44,7 @@ const validateSchema = z.object({
  * ASSET_MANAGER signs addAsset: contract exists, is ERC-20, decimals readable, oracle responds, not already
  * registered. For Stock Tokens the canonical address list should be cross-checked by the operator.
  */
-export const POST = adminRoute(["ASSET_MANAGER", "RISK_MANAGER"], async (_admin, req) => {
+const localPOST = adminRoute(["ASSET_MANAGER", "RISK_MANAGER"], async (_admin, req) => {
   const body = validateSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return error("Invalid request", 400, body.error.flatten());
   const contract = body.data.contract as Address;
@@ -73,3 +90,6 @@ export const POST = adminRoute(["ASSET_MANAGER", "RISK_MANAGER"], async (_admin,
 
   return json({ symbol, name, decimals, oraclePrice, checks, canonicalNote: "For Stock Tokens, compare this address against the issuer's canonical Stock Token list before approval." });
 });
+
+export const GET = withNativeApi(localGET);
+export const POST = withNativeApi(localPOST);

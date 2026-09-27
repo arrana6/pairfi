@@ -1,0 +1,26 @@
+[Unit]
+Description=PairFi native Preview HTTPS tunnel
+After=network-online.target pairfi-native-api.service
+Wants=network-online.target pairfi-native-api.service
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+DynamicUser=yes
+ExecStart=/opt/pairfi-discovery-api/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:4190 --metrics 127.0.0.1:4191
+Environment=GOMEMLIMIT=32MiB
+Restart=on-failure
+RestartSec=20
+MemoryMax=64M
+MemorySwapMax=0
+CPUQuota=15%
+Nice=10
+TasksMax=32
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

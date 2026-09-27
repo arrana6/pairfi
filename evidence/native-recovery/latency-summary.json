@@ -1,0 +1,52 @@
+{
+  "/api/admin/auth/nonce": {
+    "samples": 4,
+    "medianMs": 122.5,
+    "maxMs": 775
+  },
+  "/api/config": {
+    "samples": 1,
+    "medianMs": 196,
+    "maxMs": 196
+  },
+  "/api/markets": {
+    "samples": 4,
+    "medianMs": 104.5,
+    "maxMs": 726
+  },
+  "/api/home/markets?board=pairfi": {
+    "samples": 1,
+    "medianMs": 111,
+    "maxMs": 111
+  },
+  "/api/markets/0x3cb078a26441279b2b869e4273312e0e0ce13a79448683024af4f07f374a8092": {
+    "samples": 4,
+    "medianMs": 81.0,
+    "maxMs": 195
+  },
+  "/api/assets?source=launch&status=ACTIVE": {
+    "samples": 4,
+    "medianMs": 962.0,
+    "maxMs": 1171
+  },
+  "/api/creator/0xa5c5814ba8f5a3926513fd78ddb0968711ebe8d4": {
+    "samples": 4,
+    "medianMs": 228.5,
+    "maxMs": 630
+  },
+  "/api/portfolio/0xa5c5814ba8f5a3926513fd78ddb0968711ebe8d4": {
+    "samples": 1,
+    "medianMs": 408,
+    "maxMs": 408
+  },
+  "/api/launch/metadata?symbol=TEST": {
+    "samples": 1,
+    "medianMs": 89,
+    "maxMs": 89
+  },
+  "/api/tokens/0xab8a9a77d17ad3fb28ef46d613ec2883315b3f3c": {
+    "samples": 1,
+    "medianMs": 108,
+    "maxMs": 108
+  }
+}

@@ -1,0 +1,16 @@
+LoadState=masked
+ActiveState=inactive
+catalog-target|8928|70482860
+uniswap-v2|70482860|71585657
+uniswap-v2-history-s0|8928|17627411
+uniswap-v2-history-s1|17627412|35245894
+uniswap-v2-history-s2|35245895|52864377
+uniswap-v2-history-s3|52864378|70482860
+uniswap-v4|70482860|71585607
+uniswap-v4-history-s0|9070|10561608
+               total        used        free      shared  buff/cache   available
+Mem:             954         449          79         139         716         504
+Swap:           2047          78        1969
+ 0  0  79908  81064   1132 732192    0    0     0     0  102   84  0  0 100  0  0  0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        45G  5.0G   40G  12% /
