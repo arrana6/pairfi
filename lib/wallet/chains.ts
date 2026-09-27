@@ -14,3 +14,8 @@ export const robinhoodMainnet = defineChain({
 });
 // Wallet network support does not enable PairFi contracts on that network.
 export const walletChains: [Chain, ...Chain[]] = [activeChain, ...[robinhoodTestnet, robinhoodMainnet].filter((chain) => chain.id !== activeChain.id)];
+
+/** Admin stays on the configured transaction chain. Public connectors may also see mainnet. */
+export function connectorChains(admin: boolean): [Chain, ...Chain[]] {
+  return admin ? [activeChain] : walletChains;
+}

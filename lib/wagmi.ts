@@ -4,6 +4,7 @@ import { connectorsForWallets } from "@rainbow-me/rainbowkit";
 import { injectedWallet, metaMaskWallet, rabbyWallet, walletConnectWallet, coinbaseWallet } from "@rainbow-me/rainbowkit/wallets";
 import { activeChain, isLocalChain } from "@/lib/chain/config";
 import { devWallet } from "@/lib/dev-wallet";
+import { connectorChains } from "@/lib/wallet/chains";
 
 const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID;
 const enableDevWallet = process.env.NEXT_PUBLIC_ENABLE_DEV_WALLET === "true" && isLocalChain;
@@ -27,11 +28,12 @@ export function getWagmiConfig(admin = false): Config {
       )
     : [injected()];
   const connectors = enableDevWallet && !admin ? [devWallet({ chain: activeChain }), ...base] : base;
+  const chains = connectorChains(admin);
   const config = createConfig({
     storage: createStorage({ key: admin ? "pairfi.admin.external" : "pairfi.external", storage: typeof window === "undefined" ? undefined : window.localStorage }),
-    chains: [activeChain],
+    chains,
     connectors,
-    transports: { [activeChain.id]: http(activeChain.rpcUrls.default.http[0]) },
+    transports: Object.fromEntries(chains.map((chain) => [chain.id, http(chain.rpcUrls.default.http[0])])),
     ssr: true,
   });
   configs.set(admin, config);

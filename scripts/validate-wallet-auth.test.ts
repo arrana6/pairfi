@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { createConfig, http } from "wagmi";
 import { mock } from "wagmi/connectors";
 import { connect, disconnect, getAccount } from "wagmi/actions";
 import { defineChain, encodeFunctionData, type Address, type Abi } from "viem";
 import { prepareWallet } from "../lib/wallet/prepare";
-import { assertWalletUnchanged, isAdminPath, selectedWallet, walletError } from "../lib/wallet/policy";
+import { assertWalletUnchanged, embeddedWalletAddress, isAdminPath, selectedWallet, walletError } from "../lib/wallet/policy";
+import { connectorChains } from "../lib/wallet/chains";
+import { activeChain } from "../lib/chain/config";
+import { FORBIDDEN_GOOGLE_API_SCOPES, PRIVY_APPEARANCE, PRIVY_EMBEDDED_WALLETS, PRIVY_OAUTH_CALLBACK, PRIVY_RETURN_OAUTH_TOKENS, PRIVY_WALLET_LIST, V1_LOGIN_METHODS, isAllowedPrivyWallet } from "../lib/wallet/privy-config";
 import { resolveAdminPortalGate } from "../lib/admin/portal-gate";
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (path: string) => readFileSync(join(root, path), "utf8");
 const address = "0x0000000000000000000000000000000000000001" as Address;
 const other = "0x0000000000000000000000000000000000000002" as Address;
 const chain = (id: number) => defineChain({ id, name: `Test ${id}`, nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: ["http://127.0.0.1:1"] } } });
@@ -104,4 +112,69 @@ test("Buy, Sell, Launch and fee claims reach the selected EVM signing interface"
   }
   assert.equal(requests.filter((request) => request.method === "personal_sign").length, 1);
   await disconnect(config);
+});
+
+test("Google and email are the only V1 login methods and Apple stays off", () => {
+  assert.deepEqual([...V1_LOGIN_METHODS], ["google", "email"]);
+  assert.equal(PRIVY_RETURN_OAUTH_TOKENS, false);
+  assert.equal(PRIVY_OAUTH_CALLBACK, "https://auth.privy.io/api/v1/oauth/callback");
+  assert.equal(PRIVY_EMBEDDED_WALLETS.ethereum.createOnLogin, "all-users");
+  assert.deepEqual([...PRIVY_WALLET_LIST], ["metamask", "rabby_wallet", "detected_ethereum_wallets", "wallet_connect"]);
+  assert.deepEqual(PRIVY_APPEARANCE.walletList, [...PRIVY_WALLET_LIST]);
+  for (const wallet of PRIVY_WALLET_LIST) assert.equal(isAllowedPrivyWallet(wallet), true);
+  assert.equal(isAllowedPrivyWallet("apple"), false);
+  const provider = read("components/wallet/privy-providers.tsx");
+  const button = read("components/wallet-button.tsx");
+  const session = read("components/wallet/session.tsx");
+  for (const source of [provider, button, session]) {
+    assert.doesNotMatch(source, /apple/i);
+    for (const scope of FORBIDDEN_GOOGLE_API_SCOPES) assert.equal(source.toLowerCase().includes(scope), false);
+    assert.doesNotMatch(source, /privateKey|mnemonic|seed phrase|seedPhrase/i);
+    assert.doesNotMatch(source, /console\.(log|debug|info|warn)/);
+  }
+  assert.match(button, /Continue with Google/);
+  assert.match(button, /Continue with Email/);
+  assert.match(button, /Connect Existing Wallet/);
+  assert.match(read("app/(public)/layout.tsx"), /SiteHeader/);
+  assert.doesNotMatch(read("app/(public)/layout.tsx"), /redirect\(|usePrivy|authenticated/);
+});
+
+test("returning login resolves the same embedded wallet and ignores social identity", () => {
+  const embedded = "0x00000000000000000000000000000000000000aa";
+  const external = "0x00000000000000000000000000000000000000bb";
+  const linked = [
+    { type: "google_oauth", address: "not-a-wallet" },
+    { type: "email", address: "person@example.com" },
+    { type: "wallet", address: external, walletClientType: "metamask", chainType: "ethereum" },
+    { type: "wallet", address: embedded, walletClientType: "privy", chainType: "ethereum" },
+  ];
+  assert.equal(embeddedWalletAddress(linked), embedded);
+  assert.equal(embeddedWalletAddress(linked), embeddedWalletAddress([...linked]));
+  assert.equal(embeddedWalletAddress([{ type: "google_oauth" }, { type: "email" }]), null);
+  assert.equal(embeddedWalletAddress([{ type: "wallet", address: external, walletClientType: "metamask", chainType: "ethereum" }]), null);
+});
+
+test("public connectors include 46630 and 4663 while admin stays on the transaction chain", () => {
+  assert.deepEqual(connectorChains(true).map((chain) => chain.id), [activeChain.id]);
+  const ids = connectorChains(false).map((chain) => chain.id);
+  assert.ok(ids.includes(46630));
+  assert.ok(ids.includes(4663));
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("admin authorization does not mount Privy and creator identity stays the wallet", () => {
+  const providers = read("components/providers.tsx");
+  assert.match(providers, /isAdminPath/);
+  assert.match(providers, /admin \|\| externalOnly \|\| !process\.env\.NEXT_PUBLIC_PRIVY_APP_ID/);
+  for (const path of ["components/admin/admin-shell.tsx", "lib/admin/auth.ts", "app/api/admin/auth/verify/route.ts", "app/api/creator/[wallet]/route.ts"]) {
+    assert.doesNotMatch(read(path), /@privy-io|usePrivy|loginMethods/);
+  }
+  const links = read("components/creator-account-links.tsx");
+  assert.match(links, /on-chain wallet/);
+  assert.match(links, /Google\/email identity is never the authority/);
+  assert.doesNotMatch(links, /usePrivy/);
+  for (const path of ["components/launch-wizard.tsx", "components/trading-panel.tsx", "app/(public)/portfolio/page.tsx", "app/(public)/creator/page.tsx", "components/add-pair-panel.tsx"]) {
+    assert.match(read(path), /useTransactionWallet/);
+  }
+  assert.match(read("hooks/use-transaction.ts"), /getSigningClient/);
 });
