@@ -9,11 +9,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletSessionContext } from "./session";
 import { activeChain } from "@/lib/chain/config";
 import { walletChains } from "@/lib/wallet/chains";
-import { selectedWallet, walletError } from "@/lib/wallet/policy";
+import { PRIVY_APPEARANCE, PRIVY_EMBEDDED_WALLETS, V1_LOGIN_METHODS } from "@/lib/wallet/privy-config";
+import { embeddedWalletAddress, selectedWallet, walletError } from "@/lib/wallet/policy";
 
 function ownedEmbeddedAddress(user: User | null) {
-  const wallet = user?.linkedAccounts.find((account) => account.type === "wallet" && account.walletClientType === "privy" && account.chainType === "ethereum");
-  return wallet?.type === "wallet" ? wallet.address : null;
+  return embeddedWalletAddress(user?.linkedAccounts);
 }
 
 function Session({ children, onFallback }: { children: ReactNode; onFallback: () => void }) {
@@ -82,9 +82,9 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
 export default function SocialProviders(props: { children: ReactNode; onFallback: () => void }) {
   return (
     <PrivyProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID!} config={{
-      loginMethods: ["google", "email"],
-      appearance: { theme: "dark", accentColor: "#6ba3ba", walletChainType: "ethereum-only", walletList: ["metamask", "rabby_wallet", "detected_ethereum_wallets", "wallet_connect"] },
-      embeddedWallets: { ethereum: { createOnLogin: "all-users" }, showWalletUIs: true },
+      loginMethods: [...V1_LOGIN_METHODS],
+      appearance: PRIVY_APPEARANCE,
+      embeddedWallets: PRIVY_EMBEDDED_WALLETS,
       defaultChain: activeChain, supportedChains: walletChains,
       walletConnectCloudProjectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || undefined,
     }}>

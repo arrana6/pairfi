@@ -2,6 +2,20 @@
 export function isAdminPath(path: string) {
   return path === "/admin" || path.startsWith("/admin/");
 }
+
+export type LinkedWalletAccount = {
+  type: string;
+  address?: string;
+  walletClientType?: string;
+  chainType?: string;
+};
+
+/** Embedded EVM address linked to the authenticated user. Social identity is not a wallet. */
+export function embeddedWalletAddress(accounts: LinkedWalletAccount[] | null | undefined): string | null {
+  const wallet = accounts?.find((account) => account.type === "wallet" && account.walletClientType === "privy" && account.chainType === "ethereum" && account.address);
+  return wallet?.address ?? null;
+}
+
 export type WalletIdentity = { address: string; walletClientType: string };
 /** A disappeared selection must not silently resolve to a different wallet. */
 export function selectedWallet<T extends WalletIdentity>(wallets: T[], address: string | null): T | undefined {
