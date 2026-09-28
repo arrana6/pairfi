@@ -31,8 +31,12 @@ async function main() {
       status:'ACTIVE_CURVE',createdAt:now,blockNumber:1n,txHash:'native-tx',totalSupply:'1000',curveSupply:'1000',
       virtualQuote0:'1',virtualToken0:'1',graduationTarget:'1000',realQuoteReserve:'2000000',priceUsd:'1',volume24hUsd:'7'}});
     const { USDG_ADDRESS } = await import("@/lib/discovery/constants");
+    const bases = Array.from({length:320}, (_,i) => {
+      const address = `0x${(i + 3).toString(16).padStart(40, "0")}`;
+      return {id:`d-base-${i}`,chainId:4663,address,normalizedAddress:address,name:'External',symbol:'EXT',decimals:18,firstSeenBlock:1n,firstSeenAt:now,source:'test',metadataStatus:'RESOLVED'};
+    });
     await writer.discoveredAsset.createMany({data:[
-      {id:'d-base',chainId:4663,address:'0x2222222222222222222222222222222222222222',normalizedAddress:'0x2222222222222222222222222222222222222222',name:'External',symbol:'EXT',decimals:18,firstSeenBlock:1n,firstSeenAt:now,source:'test',metadataStatus:'RESOLVED'},
+      ...bases,
       {id:'d-quote',chainId:4663,address:USDG_ADDRESS,normalizedAddress:USDG_ADDRESS.toLowerCase(),name:'USDG',symbol:'USDG',decimals:6,firstSeenBlock:1n,firstSeenAt:now,source:'test',metadataStatus:'RESOLVED'},
     ]});
     for (const venueId of ['uniswap-v2','uniswap-v4']) {
@@ -42,7 +46,7 @@ async function main() {
       const venueId = i%2 ? 'uniswap-v4' : 'uniswap-v2';
       const poolId = '0x'+i.toString(16).padStart(venueId==='uniswap-v4'?64:40,'0');
       const id = `4663:${venueId}:${poolId}`;
-      return {id,marketKey:id,chainId:4663,venueRowId:venueId,venueId,poolId,baseAssetId:'d-base',quoteAssetId:'d-quote',
+      return {id,marketKey:id,chainId:4663,venueRowId:venueId,venueId,poolId,baseAssetId:`d-base-${i}`,quoteAssetId:'d-quote',
         currency0:'base',currency1:USDG_ADDRESS,createdBlock:BigInt(i),createdAt:now,discoveredAt:now,
         metricsSince:new Date(now.getTime()-25*3600000),status:'ACTIVE',classification:'OTHER_SUPPORTED_DEX',priceQuote:'1',priceUsd:'1',liquidityUsd:String(i)};
     });

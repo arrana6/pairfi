@@ -28,7 +28,7 @@ async function fixtures() {
       "createdAt" timestamp, "lastTradeAt" timestamp, "tradeCount" int);
     CREATE TABLE "DiscoveredAsset" (id text PRIMARY KEY, "normalizedAddress" text, decimals int);
     CREATE TABLE "DiscoveredMarket" (id text PRIMARY KEY, "chainId" int, "venueId" text,
-      "quoteAssetId" text, "liquidityUsd" numeric, "createdAt" timestamp, "lastSwapAt" timestamp, "tradeCount" int);
+      "baseAssetId" text NOT NULL, "quoteAssetId" text, "liquidityUsd" numeric, "createdAt" timestamp, "lastSwapAt" timestamp, "tradeCount" int);
     CREATE TABLE "DiscoveredSwap" ("marketId" text, "quoteAmount" numeric, timestamp timestamp);
     CREATE TABLE "DiscoveryMetricBucket" ("marketId" text,"openTime" timestamp,"quoteAmount" numeric,trades int,buys int,sells int);
     CREATE TABLE "DiscoveryMetricCursor" (id text,since timestamp,through timestamp);
@@ -40,14 +40,15 @@ async function fixtures() {
     INSERT INTO "Pair" VALUES ('hidden', 'quote', true, 'ACTIVE_CURVE', 0, 0, 999999, '2026-09-21', NULL, 0);
     INSERT INTO "DiscoveredMarket"
       SELECT 'market-' || lpad(i::text, 4, '0'), 4663,
-        CASE WHEN i % 2 = 0 THEN 'uniswap-v2' ELSE 'uniswap-v4' END, 'usd',
+        CASE WHEN i % 2 = 0 THEN 'uniswap-v2' ELSE 'uniswap-v4' END,
+        'base-' || lpad(i::text, 4, '0'), 'usd',
         i, '2026-09-21'::timestamp, '2026-09-22 11:59'::timestamp, 0 FROM generate_series(1, 620) i;
     INSERT INTO "DiscoveredMarket" VALUES
-      ('far-volume',4663,'uniswap-v4','usd',5,'2026-09-01','2026-09-21 13:00',1),
-      ('far-trending',4663,'uniswap-v2','usd',6,'2026-09-01','2026-09-21 13:00',2001),
-      ('unknown-usd',4663,'uniswap-v4','unknown',NULL,'2026-09-21',NULL,1),
-      ('zero-volume',4663,'uniswap-v4','usd',0,'2026-09-21',NULL,1),
-      ('other-chain',1,'uniswap-v4','usd',999999,'2026-09-21',NULL,1);
+      ('far-volume',4663,'uniswap-v4','base-far-volume','usd',5,'2026-09-01','2026-09-21 13:00',1),
+      ('far-trending',4663,'uniswap-v2','base-far-trending','usd',6,'2026-09-01','2026-09-21 13:00',2001),
+      ('unknown-usd',4663,'uniswap-v4','base-unknown-usd','unknown',NULL,'2026-09-21',NULL,1),
+      ('zero-volume',4663,'uniswap-v4','base-zero-volume','usd',0,'2026-09-21',NULL,1),
+      ('other-chain',1,'uniswap-v4','base-other-chain','usd',999999,'2026-09-21',NULL,1);
     INSERT INTO "DiscoveredSwap" VALUES ('far-volume',10000000000,'2026-09-22'),
       ('unknown-usd',999999999999999999,'2026-09-22'),
       ('zero-volume',0,'2026-09-22'),
@@ -56,6 +57,15 @@ async function fixtures() {
   `);
   await db.query(`ALTER TABLE "DiscoveredMarket" ADD COLUMN "metricsSince" timestamp DEFAULT '2026-09-01';
     INSERT INTO "DiscoveryMetricBucket" SELECT "marketId",timestamp,sum("quoteAmount"),count(*)::int,count(*)::int,0 FROM "DiscoveredSwap" GROUP BY 1,2;`);
+  await db.query(`
+    CREATE INDEX "DiscoveredMarket_baseAssetId_idx" ON "DiscoveredMarket"("baseAssetId");
+    CREATE INDEX "DiscoveredMarket_quoteAssetId_idx" ON "DiscoveredMarket"("quoteAssetId");
+    CREATE INDEX "DiscoveredMarket_chainId_venueId_idx" ON "DiscoveredMarket"("chainId", "venueId");
+    CREATE INDEX "DiscoveredMarket_chainId_createdAt_idx" ON "DiscoveredMarket"("chainId", "createdAt" DESC);
+    CREATE INDEX "DiscoveredMarket_chainId_lastSwapAt_idx" ON "DiscoveredMarket"("chainId", "lastSwapAt" DESC);
+    CREATE INDEX "DiscoveredMarket_chainId_liquidityUsd_idx" ON "DiscoveredMarket"("chainId", "liquidityUsd" DESC);
+    CREATE INDEX "DiscoveredMarket_chainId_tradeCount_idx" ON "DiscoveredMarket"("chainId", "tradeCount" DESC);
+  `);
   await db.query(`INSERT INTO "DiscoveredAsset" VALUES ('usd',$1,6), ('unknown','0xunknown',18)`, [usdQuote]);
 }
 
@@ -114,9 +124,10 @@ async function rankings() {
 }
 
 async function catalogScale() {
-  await db.query(`INSERT INTO "DiscoveredMarket" (id,"chainId","venueId","quoteAssetId","liquidityUsd","createdAt","lastSwapAt","tradeCount")
+  await db.query(`INSERT INTO "DiscoveredMarket" (id,"chainId","venueId","baseAssetId","quoteAssetId","liquidityUsd","createdAt","lastSwapAt","tradeCount")
     SELECT 'scale-' || lpad(i::text, 6, '0'), 4663,
       CASE WHEN i % 2 = 0 THEN 'uniswap-v2' ELSE 'uniswap-v4' END,
+      'base-scale-' || lpad(i::text, 6, '0'),
       'usd', 0, '2026-09-21'::timestamp, NULL, 0 FROM generate_series(1, 150000) i`);
   const start=performance.now();
   const page=await read('all','uniswap-v4',75000);
