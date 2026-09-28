@@ -9,6 +9,7 @@ import { PUBLIC_CHART_INTERVALS } from "@/lib/chart/config";
 import { chartHistory } from "@/lib/chart/history";
 import { percentChange } from "@/lib/home/change";
 import { publicMarketStatusLabel, PUBLIC_COPY } from "@/lib/home/public-copy";
+import { mergeNativeHomeDisplay, nativeHomeRowNeedsSummary } from "@/lib/home/native-public";
 import { curveGraduationProgress, overviewLiquidityUsd } from "@/lib/markets/stats";
 import { formatPercent, formatUsd } from "@/lib/format";
 import { amountOutMinimum, slippagePercentToBps } from "@/lib/trading/v4/slippage";
@@ -45,6 +46,24 @@ function testHomepageColumns() {
   assert.equal(publicMarketStatusLabel("ACTIVE_CURVE"), "Bonding Curve");
   assert.equal(publicMarketStatusLabel("GRADUATING"), "Graduating");
   assert.equal(publicMarketStatusLabel("GRADUATED"), "Graduated");
+  const dropped = { source: "pairfi", change24hPct: null, metricsAsOf: null };
+  assert.equal(nativeHomeRowNeedsSummary(dropped), true);
+  const filled = mergeNativeHomeDisplay(dropped, { status: "ACTIVE_CURVE", change24h: 0 });
+  assert.equal(filled.statusLabel, "Bonding Curve");
+  assert.equal(filled.change24hPct, "0");
+  assert.equal(formatPercent(filled.change24hPct), "0.00%");
+  const liveRow = { source: "pairfi", change24hPct: null, metricsAsOf: null, metricsCoverage: "complete" };
+  const fromSummary = mergeNativeHomeDisplay(liveRow, { status: "ACTIVE_CURVE", change24h: "0" });
+  assert.equal(fromSummary.statusLabel, "Bonding Curve");
+  assert.equal(fromSummary.change24hPct, "0");
+  const missingReturn = mergeNativeHomeDisplay(liveRow, { status: "ACTIVE_CURVE", change24h: null });
+  assert.equal(missingReturn.statusLabel, "Bonding Curve");
+  assert.equal(missingReturn.change24hPct, null);
+  assert.equal(mergeNativeHomeDisplay(dropped, { status: "GRADUATING", change24h: null }).change24hPct, null);
+  assert.equal(mergeNativeHomeDisplay(dropped, { status: "GRADUATED", change24h: 1.5 }).statusLabel, "Graduated");
+  const resolved = { change24hPct: null, metricsAsOf: "2026-09-28T00:00:00.000Z", status: "ACTIVE_CURVE", statusLabel: "Bonding Curve" };
+  assert.equal(nativeHomeRowNeedsSummary(resolved), false);
+  assert.equal(mergeNativeHomeDisplay(resolved, { status: "ACTIVE_CURVE", change24h: 4 }).change24hPct, null);
 }
 
 function testPriceAnd24h() {

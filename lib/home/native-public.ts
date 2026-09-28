@@ -8,6 +8,48 @@ import { overviewLiquidityUsd } from "@/lib/markets/stats";
 
 export { PUBLIC_COPY, publicMarketStatusLabel };
 
+export type NativeHomeDisplaySource = {
+  status?: string | null;
+  statusLabel?: string | null;
+  change24hPct?: string | null;
+  metricsAsOf?: string | null;
+};
+
+/** Use a market summary only when the home row never carried the field. A resolved null stays null. */
+export function nativeHomeRowNeedsSummary(row: NativeHomeDisplaySource): boolean {
+  const statusMissing = !row.status && !row.statusLabel;
+  const changeDropped = row.change24hPct == null && row.metricsAsOf == null;
+  return statusMissing || changeDropped;
+}
+
+/** Keep a real zero. Reject blanks and non-numeric values instead of inventing a return. */
+export function numericMarketChange(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) return null;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Copy status and 24h from the authoritative market summary.
+ * Does not invent a percent when that summary has no numeric return.
+ */
+export function mergeNativeHomeDisplay<T extends NativeHomeDisplaySource>(
+  row: T,
+  summary: { status?: string | null; change24h?: unknown } | null,
+): T & { status?: string; statusLabel?: string; change24hPct: string | null } {
+  const status = row.status || (typeof summary?.status === "string" && summary.status ? summary.status : "");
+  const statusLabel = row.statusLabel || (status ? publicMarketStatusLabel(status) : "");
+  let change24hPct = row.change24hPct ?? null;
+  const change = numericMarketChange(summary?.change24h);
+  if (change24hPct == null && row.metricsAsOf == null && change != null) {
+    change24hPct = String(change);
+  }
+  return { ...row, ...(status ? { status } : {}), ...(statusLabel ? { statusLabel } : {}), change24hPct };
+}
+
 export type PublicNativeMarketRow = {
   id: string;
   source: "pairfi";

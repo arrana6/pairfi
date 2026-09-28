@@ -13,6 +13,7 @@ import { percentChange } from "@/lib/home/change";
 import { homeCatalogQuery, nextCatalogOffset, type CatalogPage, type NativeRankRow } from "./catalog-query";
 import { readHomeSources } from "./feed-errors";
 import { CLASSIFICATION, USDG_ADDRESS } from "@/lib/discovery/constants";
+import { publicMarketStatusLabel } from "@/lib/home/public-copy";
 import { clampHomeLimit, parseHomeBoard, parseHomeVenue, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
 
 export { HOME_BOARDS, HOME_VENUES, HOME_DEFAULT_LIMIT, HOME_MAX_LIMIT, clampHomeLimit, homeTrendingScore, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
@@ -45,6 +46,8 @@ export type HomeMarketRow = {
   chainLabel: string;
   native: boolean;
   tradingEnabled: boolean;
+  status?: string;
+  statusLabel?: string;
 };
 
 export type HomeMarketsResult = {
@@ -115,7 +118,9 @@ function pairFiRow(p: {
     chainId: ROBINHOOD_TESTNET_CHAIN_ID,
     chainLabel: "Robinhood Chain Testnet · 46630",
     native: true,
-    tradingEnabled: true,
+    tradingEnabled: p.status === "ACTIVE_CURVE" || p.status === "GRADUATED",
+    status: p.status,
+    statusLabel: publicMarketStatusLabel(p.status),
   };
 }
 
