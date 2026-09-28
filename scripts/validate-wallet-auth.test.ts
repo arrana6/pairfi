@@ -6,6 +6,7 @@ import { connect, disconnect, getAccount } from "wagmi/actions";
 import { defineChain, encodeFunctionData, type Address, type Abi } from "viem";
 import { prepareWallet } from "../lib/wallet/prepare";
 import { assertWalletUnchanged, isAdminPath, selectedWallet, walletError } from "../lib/wallet/policy";
+import { embeddedAddressFromAccounts, isPairFiSignedOut, rememberedWallets, resumePairFiWalletSession, signOutPairFi, type PairFiWalletStore } from "../lib/wallet/logout";
 import { resolveAdminPortalGate } from "../lib/admin/portal-gate";
 const address = "0x0000000000000000000000000000000000000001" as Address;
 const other = "0x0000000000000000000000000000000000000002" as Address;
@@ -104,4 +105,93 @@ test("Buy, Sell, Launch and fee claims reach the selected EVM signing interface"
   }
   assert.equal(requests.filter((request) => request.method === "personal_sign").length, 1);
   await disconnect(config);
+});
+
+function memoryStore(initial: Record<string, string> = {}): PairFiWalletStore & { snapshot(): Record<string, string> } {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value); },
+    removeItem: (key) => { data.delete(key); },
+    key: (index) => [...data.keys()][index] ?? null,
+    get length() { return data.size; },
+    snapshot: () => Object.fromEntries(data),
+  };
+}
+const embedded = "0x0000000000000000000000000000000000000003";
+const external = "0xA5c5814ba8f5a3926513fd78ddb0968711ebe8d4";
+function accounts() {
+  return [{ type: "wallet", walletClientType: "privy", chainType: "ethereum", address: embedded }];
+}
+async function signOut(wallets: { address: string; embedded: boolean; disconnect: () => void }[], local = memoryStore({
+  "pairfi.public-wallet.store": "{\"recent\":\"external\"}",
+  "pairfi.external.recentConnectorId": "injected",
+  "pairfi.admin.external.store": "admin-session",
+  "privy:token": "keep-embedded-user",
+})) {
+  const calls = { wagmi: 0, privy: 0, selection: 0, queries: 0 };
+  await signOutPairFi({
+    wallets,
+    disconnectWagmi: async () => { calls.wagmi += 1; },
+    logoutPrivy: async () => { calls.privy += 1; },
+    clearSelection: () => { calls.selection += 1; },
+    clearQueries: () => { calls.queries += 1; },
+    local,
+  });
+  return { calls, local };
+}
+test("external wallet sign out clears the remembered wallet", async () => {
+  let disconnected = 0;
+  const { calls, local } = await signOut([{ address: external, embedded: false, disconnect: () => { disconnected += 1; } }]);
+  assert.equal(disconnected, 1);
+  assert.equal(calls.wagmi, 1);
+  assert.equal(calls.selection, 1);
+  assert.equal(isPairFiSignedOut(local), true);
+  assert.deepEqual(rememberedWallets([{ address: external }], true), []);
+  assert.equal(local.getItem("pairfi.public-wallet.store"), null);
+  assert.equal(local.getItem("pairfi.external.recentConnectorId"), null);
+});
+test("embedded wallet sign out clears the embedded session without destroying it", async () => {
+  let disconnected = 0;
+  const { calls, local } = await signOut([{ address: embedded, embedded: true, disconnect: () => { disconnected += 1; } }]);
+  assert.equal(disconnected, 0);
+  assert.equal(calls.privy, 1);
+  assert.equal(calls.queries, 1);
+  assert.equal(local.getItem("privy:token"), "keep-embedded-user");
+  assert.deepEqual(rememberedWallets([{ address: embedded, embedded: true }], isPairFiSignedOut(local)), []);
+});
+test("mixed session sign out removes both wallets from PairFi", async () => {
+  const disconnected: string[] = [];
+  const { local } = await signOut([
+    { address: embedded, embedded: true, disconnect: () => { disconnected.push(embedded); } },
+    { address: external, embedded: false, disconnect: () => { disconnected.push(external); } },
+  ]);
+  assert.deepEqual(disconnected, [external]);
+  assert.deepEqual(rememberedWallets([{ address: embedded }, { address: external }], isPairFiSignedOut(local)), []);
+});
+test("the same Google or email login restores the same embedded wallet", async () => {
+  const { local } = await signOut([{ address: embedded, embedded: true, disconnect: () => undefined }]);
+  resumePairFiWalletSession(local);
+  assert.equal(isPairFiSignedOut(local), false);
+  assert.equal(embeddedAddressFromAccounts(accounts()), embedded);
+  assert.equal(embeddedAddressFromAccounts(accounts()), embeddedAddressFromAccounts(accounts()));
+});
+test("an external wallet can be connected again after logout", async () => {
+  let disconnected = 0;
+  const { local } = await signOut([{ address: external, embedded: false, disconnect: () => { disconnected += 1; } }]);
+  assert.equal(rememberedWallets([{ address: external }], isPairFiSignedOut(local)).length, 0);
+  resumePairFiWalletSession(local);
+  assert.equal(disconnected, 1);
+  assert.deepEqual(rememberedWallets([{ address: external }], isPairFiSignedOut(local)), [{ address: external }]);
+});
+test("admin wallet storage and routing stay unchanged by public logout", async () => {
+  const local = memoryStore({ "pairfi.admin.external.store": "admin-session", "pairfi.public-wallet.store": "public" });
+  await signOut([], local);
+  assert.equal(local.getItem("pairfi.admin.external.store"), "admin-session");
+  assert.equal(local.getItem("pairfi.public-wallet.store"), null);
+  assert.equal(isAdminPath("/admin"), true);
+  assert.equal(isAdminPath("/portfolio"), false);
+  const button = await import("node:fs").then((fs) => fs.readFileSync(new URL("../components/wallet-button.tsx", import.meta.url), "utf8"));
+  assert.match(button, /if \(isAdminPath\(path\)\) return <ExternalWalletButton/);
+  assert.match(button, /Use \{shortAddress\(wallet\.address\)\}/);
 });
