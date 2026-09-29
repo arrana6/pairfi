@@ -17,9 +17,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function AgentPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function AgentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const query = await searchParams;
   const agent = getAgent(slug);
   if (!agent) notFound();
-  return <AgentDetail agent={agent} />;
+  return <AgentDetail agent={agent} query={query} />;
 }

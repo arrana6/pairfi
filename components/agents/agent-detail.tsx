@@ -1,8 +1,18 @@
 import Link from "next/link";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
+import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
+import { PairBuilderPanel } from "@/components/agents/live/pair-builder-panel";
+import { PairScoutPanel } from "@/components/agents/live/pair-scout-panel";
 import type { Agent, AutonomousTraderAgent, LiveAgent, TradeCopilotAgent } from "@/lib/agents/catalog";
+import { dyorContextFromQuery } from "@/lib/agents/live/dyor/context";
 
-export function AgentDetail({ agent }: { agent: Agent }) {
+export function AgentDetail({
+  agent,
+  query = {},
+}: {
+  agent: Agent;
+  query?: Record<string, string | string[] | undefined>;
+}) {
   return (
     <article className="mx-auto w-full max-w-3xl space-y-6" data-agent-detail={agent.slug}>
       <p className="text-sm">
@@ -17,14 +27,14 @@ export function AgentDetail({ agent }: { agent: Agent }) {
           {agent.status === "live" ? agent.summary : agent.description}
         </p>
       </header>
-      {agent.status === "live" ? <LiveDetail agent={agent} /> : null}
+      {agent.status === "live" ? <LiveDetail agent={agent} query={query} /> : null}
       {agent.status === "coming-soon" ? <TradeCopilotDetail agent={agent} /> : null}
       {agent.status === "coming-later" ? <AutonomousTraderDetail agent={agent} /> : null}
     </article>
   );
 }
 
-function LiveDetail({ agent }: { agent: LiveAgent }) {
+function LiveDetail({ agent, query }: { agent: LiveAgent; query: Record<string, string | string[] | undefined> }) {
   return (
     <div className="space-y-4">
       <p className="text-sm leading-relaxed text-foreground/90">{agent.explanation}</p>
@@ -35,6 +45,9 @@ function LiveDetail({ agent }: { agent: LiveAgent }) {
           </li>
         ))}
       </ul>
+      {agent.slug === "pair-scout" ? <PairScoutPanel /> : null}
+      {agent.slug === "dyor" ? <DyorAgentPanel context={dyorContextFromQuery(query)} /> : null}
+      {agent.slug === "pair-builder" ? <PairBuilderPanel suggestionId={textQuery(query.suggestion)} proposalId={textQuery(query.proposal)} /> : null}
       <Link
         href={agent.continueTo.href}
         className="inline-flex h-8 items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground"
@@ -43,6 +56,11 @@ function LiveDetail({ agent }: { agent: LiveAgent }) {
       </Link>
     </div>
   );
+}
+
+function textQuery(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ? raw.trim() : null;
 }
 
 function TradeCopilotDetail({ agent }: { agent: TradeCopilotAgent }) {

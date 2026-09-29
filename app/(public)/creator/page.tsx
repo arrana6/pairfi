@@ -15,6 +15,7 @@ import { ExplorerLink } from "@/components/explorer-link";
 import { Pill, MarketStatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreatorSuggestions } from "@/components/agents/live/creator-suggestions";
 import { formatTokenAmount } from "@/lib/format";
 
 export default function CreatorPage() {
@@ -117,6 +118,8 @@ function CreatorDashboard({ data, onRefresh }: { data: Creator; onRefresh: () =>
           })}
         </div>
       </section>
+
+      <CreatorSuggestions wallet={data.wallet} />
 
       <section>
         <h2 className="text-lg font-semibold">Creator fee balance</h2>

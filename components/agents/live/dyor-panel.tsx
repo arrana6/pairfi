@@ -1,0 +1,130 @@
+"use client";
+
+import { useState } from "react";
+import { activeChain } from "@/lib/chain/config";
+import { DYOR_MODE, dyorMissingContext, type DyorContext } from "@/lib/agents/live/dyor/context";
+import { isAgentAddress, normalizeAgentAddress } from "@/lib/agents/live/types";
+
+type Availability = "available" | "not_available" | "unavailable" | string;
+
+type DyorReport = {
+  tokenAddress: string;
+  generatedAt: string;
+  tokenIdentity: { name: string | null; symbol: string | null; claims: { text: string }[]; availability: Availability; unavailableReason?: string };
+  marketSummary: { availability: Availability; unavailableReason?: string; claims: { text: string }[]; marketCount: number };
+  marketActivity: { availability: Availability; unavailableReason?: string; tradeCount?: number; swapCount: number; buyCount: number; sellCount: number };
+  liquidityActivity: { availability: Availability; unavailableReason?: string; claims: { text: string }[] };
+  developerActivity: { availability: Availability; unavailableReason?: string; claims: { text: string }[] };
+  dataAvailability: Record<string, Availability | Record<string, Availability>>;
+};
+
+export function DyorAgentPanel({ context }: { context: DyorContext }) {
+  const [address, setAddress] = useState(context.baseToken ?? "");
+  const [report, setReport] = useState<DyorReport | null>(null);
+  const [message, setMessage] = useState<string | null>(dyorMissingContext({ ...context, baseToken: context.baseToken }));
+  const [loading, setLoading] = useState(false);
+
+  const research = async (token: string) => {
+    const normalized = normalizeAgentAddress(token);
+    if (!normalized || !isAgentAddress(normalized)) {
+      setReport(null);
+      setMessage("Token contract address is missing. DYOR will not invent a report.");
+      return;
+    }
+    setLoading(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/intel/dyor/${activeChain.id}/${normalized}`);
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? "DYOR is unavailable.");
+      setReport(body as DyorReport);
+    } catch (err) {
+      setReport(null);
+      setMessage(err instanceof Error ? err.message : "DYOR is unavailable. PairFi stays usable.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="space-y-4" aria-label="DYOR Agent" data-agent-live="dyor" data-dyor-mode={DYOR_MODE}>
+      <p className="text-sm text-muted-foreground">DYOR Agent is read-only. It researches a token or suggested pair and does not create, sign, or block a pair.</p>
+      <ContextLine context={context} />
+      <label className="block text-sm">
+        Token contract
+        <input className="mt-1 h-9 w-full rounded-md border bg-transparent px-2" value={address} onChange={(event) => setAddress(event.target.value)} placeholder="0x…" />
+      </label>
+      <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => void research(address)}>
+        {loading ? "Researching…" : "Research"}
+      </button>
+      {message ? <p className="text-sm text-amber-200">{message}</p> : null}
+      {report ? <ReportView report={report} /> : null}
+    </section>
+  );
+}
+
+function ContextLine({ context }: { context: DyorContext }) {
+  const parts = [
+    context.baseToken ? `Base ${context.baseToken}` : null,
+    context.quoteAsset ? `Quote ${context.quoteAsset}` : null,
+    context.pairId ? `Pair ${context.pairId}` : null,
+    context.proposalId ? `Proposal ${context.proposalId}` : null,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return <p className="text-xs text-muted-foreground">{parts.join(" · ")}</p>;
+}
+
+function ReportView({ report }: { report: DyorReport }) {
+  const missing = missingSections(report);
+  return (
+    <div className="space-y-3 rounded-md border bg-card p-4" data-dyor-report="true">
+      <p className="text-sm font-medium">{report.tokenIdentity.symbol ?? "Token"} {report.tokenIdentity.name ? `· ${report.tokenIdentity.name}` : ""}</p>
+      <p className="text-xs text-muted-foreground">Generated {report.generatedAt}</p>
+      <ClaimList title="Token overview" claims={report.tokenIdentity.claims} availability={report.tokenIdentity.availability} reason={report.tokenIdentity.unavailableReason} />
+      <ClaimList title="Markets" claims={report.marketSummary.claims} availability={report.marketSummary.availability} reason={report.marketSummary.unavailableReason} />
+      <section>
+        <h3 className="text-sm font-medium">Trade activity</h3>
+        {report.marketActivity.availability === "available" ? (
+          <p className="text-sm text-muted-foreground">{report.marketActivity.swapCount} swaps · {report.marketActivity.buyCount} buys · {report.marketActivity.sellCount} sells</p>
+        ) : (
+          <p className="text-sm text-amber-200">{report.marketActivity.unavailableReason ?? "Trade activity is unavailable."}</p>
+        )}
+      </section>
+      <ClaimList title="Liquidity" claims={report.liquidityActivity.claims} availability={report.liquidityActivity.availability} reason={report.liquidityActivity.unavailableReason} />
+      <ClaimList title="Creator" claims={report.developerActivity.claims} availability={report.developerActivity.availability} reason={report.developerActivity.unavailableReason} />
+      {missing.length ? (
+        <section>
+          <h3 className="text-sm font-medium">Missing data</h3>
+          <ul className="mt-1 space-y-1 text-sm text-amber-200">
+            {missing.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function ClaimList({ title, claims, availability, reason }: { title: string; claims: { text: string }[]; availability: Availability; reason?: string }) {
+  return (
+    <section>
+      <h3 className="text-sm font-medium">{title}</h3>
+      {availability !== "available" ? <p className="text-sm text-amber-200">{reason ?? `${title} is ${availability}.`}</p> : null}
+      <ul className="mt-1 space-y-1 text-sm text-muted-foreground">
+        {claims.map((claim) => <li key={claim.text}>{claim.text}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+function missingSections(report: DyorReport): string[] {
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(report.dataAvailability)) {
+    if (typeof value === "string" && value !== "available") lines.push(`${key} is ${value}.`);
+    if (value && typeof value === "object") {
+      for (const [child, state] of Object.entries(value)) {
+        if (state !== "available") lines.push(`${key}.${child} is ${state}.`);
+      }
+    }
+  }
+  return lines;
+}

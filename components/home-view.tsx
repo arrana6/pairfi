@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowLeftRight, LineChart } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HomePairIdeas } from "@/components/agents/live/home-pair-ideas";
 import { HomeMarkets } from "@/components/home-markets";
 import { BRAND } from "@/lib/product/catalog";
 
@@ -29,6 +30,7 @@ export function HomeView() {
         </div>
       </section>
       <HomeMarkets />
+      <HomePairIdeas />
     </div>
   );
 }

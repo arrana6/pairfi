@@ -23,18 +23,26 @@ export function AddPairPanel({
   existingQuotes,
   primaryGraduated,
   onDone,
+  initialQuote = "",
+  proposalNote = null,
+  canSign = true,
+  signBlockedReason = null,
 }: {
   tokenAddress: string;
   tokenSymbol: string;
   existingQuotes: string[];
   primaryGraduated: boolean;
   onDone?: () => void;
+  initialQuote?: string;
+  proposalNote?: string | null;
+  canSign?: boolean;
+  signBlockedReason?: string | null;
 }) {
   const { address, isConnected, chainId } = useTransactionWallet();
   const { data: config } = useConfig();
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
-  const [quote, setQuote] = useState<string>("");
+  const [quote, setQuote] = useState<string>(initialQuote);
   const [seedOverride, setSeedOverride] = useState<string | null>(null);
   const wrongChain = Boolean(isConnected && chainId != null && chainId !== activeChain.id);
   const available = (assets?.assets ?? []).filter(
@@ -134,6 +142,8 @@ export function AddPairPanel({
   return (
     <section className="rounded-md border bg-card p-4">
       <h2 className="text-lg font-semibold">Add market</h2>
+      {proposalNote ? <p className="mt-1 text-sm">{proposalNote}</p> : null}
+      {!canSign && signBlockedReason ? <p className="mt-2 text-xs text-amber-200">{signBlockedReason}</p> : null}
       <p className="mt-1 text-sm text-muted-foreground">
         Same token contract. New quote asset. Seed with {tokenSymbol} you already hold — PairFi does not mint additional supply.
         {config?.protocol?.secondaryPairActivationFeeUsd && config.protocol.secondaryPairActivationFeeUsd !== "0"
@@ -188,7 +198,7 @@ export function AddPairPanel({
         ) : (
           <Button
             onClick={launch}
-            disabled={!selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
+            disabled={!canSign || !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
           >
             {wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
           </Button>

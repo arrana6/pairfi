@@ -91,10 +91,14 @@ assert.match(trader, /data-agent-cta="coming-later"[^>]*disabled|disabled[^>]*da
 assert.match(trader, />Coming Later</);
 assert.doesNotMatch(trader, /data-preview="example"/);
 
-for (const markup of [directory, copilot, trader, ...livePages]) {
+for (const markup of [directory, copilot, trader]) {
   assert.deepEqual(enabledTradingCtas(markup), []);
   assert.doesNotMatch(markup, /Give AI your wallet|AI controls your funds|seed phrase|private key/i);
   assert.doesNotMatch(markup, /<form\b|<input\b|<textarea\b/);
+}
+for (const markup of livePages) {
+  assert.deepEqual(enabledTradingCtas(markup), []);
+  assert.doesNotMatch(markup, /Give AI your wallet|AI controls your funds|seed phrase|private key/i);
 }
 
 for (const markup of [copilot, trader]) {
@@ -118,8 +122,8 @@ for (const [agent, page] of LIVE_AGENTS.map((agent, index) => [agent, livePages[
   assert.equal(getAgent(agent.slug)?.status, "live");
 }
 assert.match(livePages[0], /href="\/markets"/);
-assert.match(livePages[1], /href="\/launch"/);
-assert.match(livePages[2], /href="\/markets"/);
+assert.match(livePages[1], /href="\/markets"/);
+assert.match(livePages[2], /href="\/create-pair"/);
 
 const header = readFileSync(path.join(root, "components/site-header.tsx"), "utf8");
 const footer = readFileSync(path.join(root, "components/site-footer.tsx"), "utf8");
@@ -133,16 +137,20 @@ assert.doesNotMatch(home, /Trade Copilot|Autonomous Trader/);
 
 const sourceRoots = ["components/agents", "lib/agents", "app/(public)/agents"].map((dir) => path.join(root, dir));
 const sources = sourceRoots.flatMap((dir) => walk(dir)).filter((file) => /\.(ts|tsx)$/.test(file));
-const banned = [
+const executionBan = [
   /writeContract/,
   /sendTransaction/,
   /useWriteContract/,
   /useSendTransaction/,
   /useTransaction\b/,
-  /prepareTransaction/,
   /privateKey/,
   /mnemonic/,
   /seed phrase/i,
+  /sessionKey/,
+  /smart account/i,
+];
+const roadmapBan = [
+  /prepareTransaction/,
   /from ["']wagmi["']/,
   /from ["']viem["']/,
   /fetch\(/,
@@ -151,12 +159,17 @@ const banned = [
   /launchSecondaryPair/,
   /FeeManager/,
   /Factory/,
-  /sessionKey/,
-  /smart account/i,
 ];
 for (const file of sources) {
   const source = readFileSync(file, "utf8");
-  for (const pattern of banned) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+  const live = file.includes(`${path.sep}live${path.sep}`);
+  for (const pattern of executionBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+  if (!live) {
+    for (const pattern of roadmapBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+  }
+  if (!file.endsWith(`${path.sep}strategy.ts`) && !file.endsWith(`${path.sep}chain-reader.ts`)) {
+    assert.doesNotMatch(source, /launchSecondaryPair/, `${file} must not name launchSecondaryPair`);
+  }
 }
 
 const changed = execSync("git diff --name-only HEAD && git ls-files --others --exclude-standard", {

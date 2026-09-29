@@ -194,11 +194,46 @@ export type DiscoveredCandle = Prisma.DiscoveredCandleModel
 export type DiscoveryIndexerState = Prisma.DiscoveryIndexerStateModel
 /**
  * Model DiscoveryMetricBucket
- *
+ * 
  */
 export type DiscoveryMetricBucket = Prisma.DiscoveryMetricBucketModel
 /**
  * Model DiscoveryMetricCursor
- *
+ * 
  */
 export type DiscoveryMetricCursor = Prisma.DiscoveryMetricCursorModel
+/**
+ * Model TokenTransfer
+ * One ERC-20 Transfer log. Identity is chain + transaction hash + log index.
+ */
+export type TokenTransfer = Prisma.TokenTransferModel
+/**
+ * Model WalletTokenBalance
+ * Running per-wallet totals maintained by the transfer indexer. DYOR reads this table.
+ */
+export type WalletTokenBalance = Prisma.WalletTokenBalanceModel
+/**
+ * Model HolderSnapshot
+ * Point-in-time holder census. Incomplete snapshots store null counts.
+ */
+export type HolderSnapshot = Prisma.HolderSnapshotModel
+/**
+ * Model WalletObservation
+ * Material wallet classification persisted for query. Evidence lives in evidenceJson.
+ */
+export type WalletObservation = Prisma.WalletObservationModel
+/**
+ * Model TokenTransferCursor
+ * Per-token transfer index cursor. completeness is complete only after a full read from token start.
+ */
+export type TokenTransferCursor = Prisma.TokenTransferCursorModel
+/**
+ * Model AgentSuggestion
+ * Off-chain Pair Scout idea. The chain remains authoritative for pair creation.
+ */
+export type AgentSuggestion = Prisma.AgentSuggestionModel
+/**
+ * Model AgentPairProposal
+ * Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
+ */
+export type AgentPairProposal = Prisma.AgentPairProposalModel

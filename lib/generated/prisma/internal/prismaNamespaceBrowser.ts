@@ -82,7 +82,14 @@ export const ModelName = {
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
   DiscoveryMetricBucket: 'DiscoveryMetricBucket',
-  DiscoveryMetricCursor: 'DiscoveryMetricCursor'
+  DiscoveryMetricCursor: 'DiscoveryMetricCursor',
+  TokenTransfer: 'TokenTransfer',
+  WalletTokenBalance: 'WalletTokenBalance',
+  HolderSnapshot: 'HolderSnapshot',
+  WalletObservation: 'WalletObservation',
+  TokenTransferCursor: 'TokenTransferCursor',
+  AgentSuggestion: 'AgentSuggestion',
+  AgentPairProposal: 'AgentPairProposal'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -662,6 +669,142 @@ export const DiscoveryMetricCursorScalarFieldEnum = {
 export type DiscoveryMetricCursorScalarFieldEnum = (typeof DiscoveryMetricCursorScalarFieldEnum)[keyof typeof DiscoveryMetricCursorScalarFieldEnum]
 
 
+export const TokenTransferScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  fromAddress: 'fromAddress',
+  toAddress: 'toAddress',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type TokenTransferScalarFieldEnum = (typeof TokenTransferScalarFieldEnum)[keyof typeof TokenTransferScalarFieldEnum]
+
+
+export const WalletTokenBalanceScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  received: 'received',
+  sent: 'sent',
+  balance: 'balance',
+  inboundCount: 'inboundCount',
+  outboundCount: 'outboundCount',
+  firstObservedAt: 'firstObservedAt',
+  latestObservedAt: 'latestObservedAt',
+  latestTxHash: 'latestTxHash',
+  latestBlock: 'latestBlock',
+  latestLogIndex: 'latestLogIndex',
+  balanceDerivable: 'balanceDerivable',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WalletTokenBalanceScalarFieldEnum = (typeof WalletTokenBalanceScalarFieldEnum)[keyof typeof WalletTokenBalanceScalarFieldEnum]
+
+
+export const HolderSnapshotScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  capturedAt: 'capturedAt',
+  holderCount: 'holderCount',
+  top10Concentration: 'top10Concentration',
+  top20Concentration: 'top20Concentration',
+  completeness: 'completeness',
+  source: 'source'
+} as const
+
+export type HolderSnapshotScalarFieldEnum = (typeof HolderSnapshotScalarFieldEnum)[keyof typeof HolderSnapshotScalarFieldEnum]
+
+
+export const WalletObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  classification: 'classification',
+  window: 'window',
+  observedAt: 'observedAt',
+  netFlow: 'netFlow',
+  txHash: 'txHash',
+  blockNumber: 'blockNumber',
+  logIndex: 'logIndex',
+  evidenceJson: 'evidenceJson'
+} as const
+
+export type WalletObservationScalarFieldEnum = (typeof WalletObservationScalarFieldEnum)[keyof typeof WalletObservationScalarFieldEnum]
+
+
+export const TokenTransferCursorScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  startBlock: 'startBlock',
+  indexedToBlock: 'indexedToBlock',
+  coveredFrom: 'coveredFrom',
+  coveredTo: 'coveredTo',
+  completeness: 'completeness',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TokenTransferCursorScalarFieldEnum = (typeof TokenTransferCursorScalarFieldEnum)[keyof typeof TokenTransferCursorScalarFieldEnum]
+
+
+export const AgentSuggestionScalarFieldEnum = {
+  id: 'id',
+  agentType: 'agentType',
+  baseToken: 'baseToken',
+  baseSymbol: 'baseSymbol',
+  quoteAsset: 'quoteAsset',
+  quoteSymbol: 'quoteSymbol',
+  category: 'category',
+  score: 'score',
+  confidence: 'confidence',
+  confidenceLabel: 'confidenceLabel',
+  rationale: 'rationale',
+  signalData: 'signalData',
+  status: 'status',
+  eligibility: 'eligibility',
+  eligibilityReason: 'eligibilityReason',
+  creator: 'creator',
+  pairId: 'pairId',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentSuggestionScalarFieldEnum = (typeof AgentSuggestionScalarFieldEnum)[keyof typeof AgentSuggestionScalarFieldEnum]
+
+
+export const AgentPairProposalScalarFieldEnum = {
+  id: 'id',
+  suggestionId: 'suggestionId',
+  sourceAgent: 'sourceAgent',
+  sourceSignals: 'sourceSignals',
+  baseToken: 'baseToken',
+  baseSymbol: 'baseSymbol',
+  quoteAsset: 'quoteAsset',
+  quoteSymbol: 'quoteSymbol',
+  category: 'category',
+  status: 'status',
+  approvalPolicy: 'approvalPolicy',
+  approvedBy: 'approvedBy',
+  rejectedBy: 'rejectedBy',
+  rejectionReason: 'rejectionReason',
+  eligibility: 'eligibility',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  executedTxHash: 'executedTxHash',
+  executedPairId: 'executedPairId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -676,6 +819,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

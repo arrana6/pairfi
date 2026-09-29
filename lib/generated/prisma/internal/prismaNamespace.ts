@@ -428,7 +428,14 @@ export const ModelName = {
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
   DiscoveryMetricBucket: 'DiscoveryMetricBucket',
-  DiscoveryMetricCursor: 'DiscoveryMetricCursor'
+  DiscoveryMetricCursor: 'DiscoveryMetricCursor',
+  TokenTransfer: 'TokenTransfer',
+  WalletTokenBalance: 'WalletTokenBalance',
+  HolderSnapshot: 'HolderSnapshot',
+  WalletObservation: 'WalletObservation',
+  TokenTransferCursor: 'TokenTransferCursor',
+  AgentSuggestion: 'AgentSuggestion',
+  AgentPairProposal: 'AgentPairProposal'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -444,7 +451,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2816,6 +2823,524 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TokenTransfer: {
+      payload: Prisma.$TokenTransferPayload<ExtArgs>
+      fields: Prisma.TokenTransferFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TokenTransferFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TokenTransferFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        findFirst: {
+          args: Prisma.TokenTransferFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TokenTransferFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        findMany: {
+          args: Prisma.TokenTransferFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>[]
+        }
+        create: {
+          args: Prisma.TokenTransferCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        createMany: {
+          args: Prisma.TokenTransferCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TokenTransferCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>[]
+        }
+        delete: {
+          args: Prisma.TokenTransferDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        update: {
+          args: Prisma.TokenTransferUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        deleteMany: {
+          args: Prisma.TokenTransferDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TokenTransferUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TokenTransferUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>[]
+        }
+        upsert: {
+          args: Prisma.TokenTransferUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferPayload>
+        }
+        aggregate: {
+          args: Prisma.TokenTransferAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTokenTransfer>
+        }
+        groupBy: {
+          args: Prisma.TokenTransferGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TokenTransferGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TokenTransferCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TokenTransferCountAggregateOutputType> | number
+        }
+      }
+    }
+    WalletTokenBalance: {
+      payload: Prisma.$WalletTokenBalancePayload<ExtArgs>
+      fields: Prisma.WalletTokenBalanceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WalletTokenBalanceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WalletTokenBalanceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        findFirst: {
+          args: Prisma.WalletTokenBalanceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WalletTokenBalanceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        findMany: {
+          args: Prisma.WalletTokenBalanceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>[]
+        }
+        create: {
+          args: Prisma.WalletTokenBalanceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        createMany: {
+          args: Prisma.WalletTokenBalanceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WalletTokenBalanceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>[]
+        }
+        delete: {
+          args: Prisma.WalletTokenBalanceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        update: {
+          args: Prisma.WalletTokenBalanceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        deleteMany: {
+          args: Prisma.WalletTokenBalanceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WalletTokenBalanceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WalletTokenBalanceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>[]
+        }
+        upsert: {
+          args: Prisma.WalletTokenBalanceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletTokenBalancePayload>
+        }
+        aggregate: {
+          args: Prisma.WalletTokenBalanceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWalletTokenBalance>
+        }
+        groupBy: {
+          args: Prisma.WalletTokenBalanceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WalletTokenBalanceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WalletTokenBalanceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WalletTokenBalanceCountAggregateOutputType> | number
+        }
+      }
+    }
+    HolderSnapshot: {
+      payload: Prisma.$HolderSnapshotPayload<ExtArgs>
+      fields: Prisma.HolderSnapshotFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.HolderSnapshotFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.HolderSnapshotFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        findFirst: {
+          args: Prisma.HolderSnapshotFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.HolderSnapshotFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        findMany: {
+          args: Prisma.HolderSnapshotFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>[]
+        }
+        create: {
+          args: Prisma.HolderSnapshotCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        createMany: {
+          args: Prisma.HolderSnapshotCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.HolderSnapshotCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>[]
+        }
+        delete: {
+          args: Prisma.HolderSnapshotDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        update: {
+          args: Prisma.HolderSnapshotUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        deleteMany: {
+          args: Prisma.HolderSnapshotDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.HolderSnapshotUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.HolderSnapshotUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>[]
+        }
+        upsert: {
+          args: Prisma.HolderSnapshotUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HolderSnapshotPayload>
+        }
+        aggregate: {
+          args: Prisma.HolderSnapshotAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateHolderSnapshot>
+        }
+        groupBy: {
+          args: Prisma.HolderSnapshotGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HolderSnapshotGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.HolderSnapshotCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HolderSnapshotCountAggregateOutputType> | number
+        }
+      }
+    }
+    WalletObservation: {
+      payload: Prisma.$WalletObservationPayload<ExtArgs>
+      fields: Prisma.WalletObservationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.WalletObservationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.WalletObservationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        findFirst: {
+          args: Prisma.WalletObservationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.WalletObservationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        findMany: {
+          args: Prisma.WalletObservationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>[]
+        }
+        create: {
+          args: Prisma.WalletObservationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        createMany: {
+          args: Prisma.WalletObservationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.WalletObservationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>[]
+        }
+        delete: {
+          args: Prisma.WalletObservationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        update: {
+          args: Prisma.WalletObservationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        deleteMany: {
+          args: Prisma.WalletObservationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.WalletObservationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.WalletObservationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>[]
+        }
+        upsert: {
+          args: Prisma.WalletObservationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$WalletObservationPayload>
+        }
+        aggregate: {
+          args: Prisma.WalletObservationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateWalletObservation>
+        }
+        groupBy: {
+          args: Prisma.WalletObservationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WalletObservationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.WalletObservationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.WalletObservationCountAggregateOutputType> | number
+        }
+      }
+    }
+    TokenTransferCursor: {
+      payload: Prisma.$TokenTransferCursorPayload<ExtArgs>
+      fields: Prisma.TokenTransferCursorFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TokenTransferCursorFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TokenTransferCursorFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        findFirst: {
+          args: Prisma.TokenTransferCursorFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TokenTransferCursorFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        findMany: {
+          args: Prisma.TokenTransferCursorFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>[]
+        }
+        create: {
+          args: Prisma.TokenTransferCursorCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        createMany: {
+          args: Prisma.TokenTransferCursorCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TokenTransferCursorCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>[]
+        }
+        delete: {
+          args: Prisma.TokenTransferCursorDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        update: {
+          args: Prisma.TokenTransferCursorUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        deleteMany: {
+          args: Prisma.TokenTransferCursorDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TokenTransferCursorUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TokenTransferCursorUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>[]
+        }
+        upsert: {
+          args: Prisma.TokenTransferCursorUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TokenTransferCursorPayload>
+        }
+        aggregate: {
+          args: Prisma.TokenTransferCursorAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTokenTransferCursor>
+        }
+        groupBy: {
+          args: Prisma.TokenTransferCursorGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TokenTransferCursorGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TokenTransferCursorCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TokenTransferCursorCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentSuggestion: {
+      payload: Prisma.$AgentSuggestionPayload<ExtArgs>
+      fields: Prisma.AgentSuggestionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentSuggestionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentSuggestionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentSuggestionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentSuggestionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        findMany: {
+          args: Prisma.AgentSuggestionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>[]
+        }
+        create: {
+          args: Prisma.AgentSuggestionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        createMany: {
+          args: Prisma.AgentSuggestionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentSuggestionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentSuggestionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        update: {
+          args: Prisma.AgentSuggestionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentSuggestionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentSuggestionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentSuggestionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentSuggestionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSuggestionPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentSuggestionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentSuggestion>
+        }
+        groupBy: {
+          args: Prisma.AgentSuggestionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSuggestionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentSuggestionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSuggestionCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentPairProposal: {
+      payload: Prisma.$AgentPairProposalPayload<ExtArgs>
+      fields: Prisma.AgentPairProposalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentPairProposalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentPairProposalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentPairProposalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentPairProposalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        findMany: {
+          args: Prisma.AgentPairProposalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>[]
+        }
+        create: {
+          args: Prisma.AgentPairProposalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        createMany: {
+          args: Prisma.AgentPairProposalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentPairProposalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentPairProposalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        update: {
+          args: Prisma.AgentPairProposalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentPairProposalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentPairProposalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentPairProposalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentPairProposalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentPairProposalPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentPairProposalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentPairProposal>
+        }
+        groupBy: {
+          args: Prisma.AgentPairProposalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentPairProposalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentPairProposalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentPairProposalCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -3416,6 +3941,142 @@ export const DiscoveryMetricCursorScalarFieldEnum = {
 export type DiscoveryMetricCursorScalarFieldEnum = (typeof DiscoveryMetricCursorScalarFieldEnum)[keyof typeof DiscoveryMetricCursorScalarFieldEnum]
 
 
+export const TokenTransferScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  fromAddress: 'fromAddress',
+  toAddress: 'toAddress',
+  amount: 'amount',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  blockNumber: 'blockNumber',
+  timestamp: 'timestamp'
+} as const
+
+export type TokenTransferScalarFieldEnum = (typeof TokenTransferScalarFieldEnum)[keyof typeof TokenTransferScalarFieldEnum]
+
+
+export const WalletTokenBalanceScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  received: 'received',
+  sent: 'sent',
+  balance: 'balance',
+  inboundCount: 'inboundCount',
+  outboundCount: 'outboundCount',
+  firstObservedAt: 'firstObservedAt',
+  latestObservedAt: 'latestObservedAt',
+  latestTxHash: 'latestTxHash',
+  latestBlock: 'latestBlock',
+  latestLogIndex: 'latestLogIndex',
+  balanceDerivable: 'balanceDerivable',
+  updatedAt: 'updatedAt'
+} as const
+
+export type WalletTokenBalanceScalarFieldEnum = (typeof WalletTokenBalanceScalarFieldEnum)[keyof typeof WalletTokenBalanceScalarFieldEnum]
+
+
+export const HolderSnapshotScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  capturedAt: 'capturedAt',
+  holderCount: 'holderCount',
+  top10Concentration: 'top10Concentration',
+  top20Concentration: 'top20Concentration',
+  completeness: 'completeness',
+  source: 'source'
+} as const
+
+export type HolderSnapshotScalarFieldEnum = (typeof HolderSnapshotScalarFieldEnum)[keyof typeof HolderSnapshotScalarFieldEnum]
+
+
+export const WalletObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  wallet: 'wallet',
+  classification: 'classification',
+  window: 'window',
+  observedAt: 'observedAt',
+  netFlow: 'netFlow',
+  txHash: 'txHash',
+  blockNumber: 'blockNumber',
+  logIndex: 'logIndex',
+  evidenceJson: 'evidenceJson'
+} as const
+
+export type WalletObservationScalarFieldEnum = (typeof WalletObservationScalarFieldEnum)[keyof typeof WalletObservationScalarFieldEnum]
+
+
+export const TokenTransferCursorScalarFieldEnum = {
+  chainId: 'chainId',
+  tokenAddress: 'tokenAddress',
+  startBlock: 'startBlock',
+  indexedToBlock: 'indexedToBlock',
+  coveredFrom: 'coveredFrom',
+  coveredTo: 'coveredTo',
+  completeness: 'completeness',
+  updatedAt: 'updatedAt'
+} as const
+
+export type TokenTransferCursorScalarFieldEnum = (typeof TokenTransferCursorScalarFieldEnum)[keyof typeof TokenTransferCursorScalarFieldEnum]
+
+
+export const AgentSuggestionScalarFieldEnum = {
+  id: 'id',
+  agentType: 'agentType',
+  baseToken: 'baseToken',
+  baseSymbol: 'baseSymbol',
+  quoteAsset: 'quoteAsset',
+  quoteSymbol: 'quoteSymbol',
+  category: 'category',
+  score: 'score',
+  confidence: 'confidence',
+  confidenceLabel: 'confidenceLabel',
+  rationale: 'rationale',
+  signalData: 'signalData',
+  status: 'status',
+  eligibility: 'eligibility',
+  eligibilityReason: 'eligibilityReason',
+  creator: 'creator',
+  pairId: 'pairId',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentSuggestionScalarFieldEnum = (typeof AgentSuggestionScalarFieldEnum)[keyof typeof AgentSuggestionScalarFieldEnum]
+
+
+export const AgentPairProposalScalarFieldEnum = {
+  id: 'id',
+  suggestionId: 'suggestionId',
+  sourceAgent: 'sourceAgent',
+  sourceSignals: 'sourceSignals',
+  baseToken: 'baseToken',
+  baseSymbol: 'baseSymbol',
+  quoteAsset: 'quoteAsset',
+  quoteSymbol: 'quoteSymbol',
+  category: 'category',
+  status: 'status',
+  approvalPolicy: 'approvalPolicy',
+  approvedBy: 'approvedBy',
+  rejectedBy: 'rejectedBy',
+  rejectionReason: 'rejectionReason',
+  eligibility: 'eligibility',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  executedTxHash: 'executedTxHash',
+  executedPairId: 'executedPairId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3430,6 +4091,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -3709,6 +4377,62 @@ export type ListEnumProposalStatusFieldRefInput<$PrismaModel> = FieldRefInputTyp
 
 
 /**
+ * Reference to a field of type 'AgentKind'
+ */
+export type EnumAgentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentKind'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentKind[]'
+ */
+export type ListEnumAgentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentSuggestionStatus'
+ */
+export type EnumAgentSuggestionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentSuggestionStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentSuggestionStatus[]'
+ */
+export type ListEnumAgentSuggestionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentSuggestionStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentProposalStatus'
+ */
+export type EnumAgentProposalStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentProposalStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentProposalStatus[]'
+ */
+export type ListEnumAgentProposalStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentProposalStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentApprovalMode'
+ */
+export type EnumAgentApprovalModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentApprovalMode'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentApprovalMode[]'
+ */
+export type ListEnumAgentApprovalModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentApprovalMode[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -3904,6 +4628,13 @@ export type GlobalOmitConfig = {
   discoveryIndexerState?: Prisma.DiscoveryIndexerStateOmit
   discoveryMetricBucket?: Prisma.DiscoveryMetricBucketOmit
   discoveryMetricCursor?: Prisma.DiscoveryMetricCursorOmit
+  tokenTransfer?: Prisma.TokenTransferOmit
+  walletTokenBalance?: Prisma.WalletTokenBalanceOmit
+  holderSnapshot?: Prisma.HolderSnapshotOmit
+  walletObservation?: Prisma.WalletObservationOmit
+  tokenTransferCursor?: Prisma.TokenTransferCursorOmit
+  agentSuggestion?: Prisma.AgentSuggestionOmit
+  agentPairProposal?: Prisma.AgentPairProposalOmit
 }
 
 /* Types for Logging */
