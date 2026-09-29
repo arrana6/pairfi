@@ -14,13 +14,14 @@ import { useConfig } from "@/hooks/use-api";
 import { cn } from "@/lib/utils";
 import { activeChain, isTestnet } from "@/lib/chain/config";
 
-const PRIMARY = [
+export const PRIMARY_NAV = [
   { href: "/markets", label: "Markets" },
   { href: "/launch", label: "Launch" },
+  { href: "/agents", label: "Agents" },
   { href: "/portfolio", label: "Portfolio" },
   { href: "/docs", label: "Docs" },
 ];
-const ALL_NAV = PRIMARY;
+const ALL_NAV = PRIMARY_NAV;
 
 export { Logo } from "@/components/logo";
 
@@ -72,7 +73,7 @@ export function SiteHeader() {
 
         </div>
         <nav className="hidden items-center gap-1 lg:flex">
-          {PRIMARY.map((n) => {
+          {PRIMARY_NAV.map((n) => {
             const active = pathname === n.href || pathname.startsWith(`${n.href}/`);
             return (
               <Link
