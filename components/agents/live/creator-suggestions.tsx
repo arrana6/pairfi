@@ -42,11 +42,11 @@ export function CreatorSuggestions({ wallet }: { wallet: string }) {
             <article key={suggestion.id} className="rounded-md border bg-card p-4">
               <p className="font-semibold">{suggestion.baseSymbol} / {suggestion.quoteSymbol}</p>
               <p className="text-sm text-muted-foreground">Suggested by Pair Scout</p>
-              <p className="mt-2 text-sm">Primary: {suggestion.eligibility === "Eligible now" ? "Graduated" : "Not graduated"}</p>
-              <p className="text-sm">Eligibility: {ready ? "Ready" : suggestion.eligibilityReason ?? "Waiting for primary graduation"}</p>
+              <p className="mt-2 text-sm">Primary: {ready ? "Graduated" : "Not graduated"}</p>
+              <p className="text-sm">Eligibility: {ready ? "Ready" : "Waiting for primary graduation"}</p>
               <div className="mt-3 flex flex-wrap gap-3 text-sm">
                 <Link className="text-primary hover:underline" href={dyorHref({ baseToken: suggestion.baseToken, quoteAsset: suggestion.quoteAsset, pairId: suggestion.pairId })}>Run DYOR</Link>
-                <Link className="text-primary hover:underline" href={`/agents/pair-builder?suggestion=${encodeURIComponent(suggestion.id)}`}>Review Pair</Link>
+                <Link className="text-primary hover:underline" href={`/agents/pair-builder?suggestion=${encodeURIComponent(suggestion.id)}`}>Review Secondary Pair</Link>
                 {ready ? null : <span className="text-muted-foreground">Waiting for primary graduation</span>}
               </div>
             </article>

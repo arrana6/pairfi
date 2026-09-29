@@ -123,7 +123,8 @@ for (const [agent, page] of LIVE_AGENTS.map((agent, index) => [agent, livePages[
 }
 assert.match(livePages[0], /href="\/markets"/);
 assert.match(livePages[1], /href="\/markets"/);
-assert.match(livePages[2], /href="\/create-pair"/);
+assert.match(livePages[2], /href="\/creator"/);
+assert.doesNotMatch(livePages.join("\n"), /Instant Pair|Create Pair|\/create-pair/);
 
 const header = readFileSync(path.join(root, "components/site-header.tsx"), "utf8");
 const footer = readFileSync(path.join(root, "components/site-footer.tsx"), "utf8");

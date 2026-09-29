@@ -1,6 +1,6 @@
 "use client";
 
-import { use } from "react";
+import { Suspense, use } from "react";
 import Link from "next/link";
 import { useToken } from "@/hooks/use-api";
 import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
@@ -10,7 +10,7 @@ import { ExplorerLink } from "@/components/explorer-link";
 import { Pill } from "@/components/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AddPairPanel } from "@/components/add-pair-panel";
+import { SecondaryPairHandoff } from "@/components/secondary-pair-handoff";
 import { TokenSocialLinks } from "@/components/token-socials";
 import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
@@ -104,13 +104,15 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
 
       {data.pairFiNative !== false && isCreator && (
         <div id="secondary-pairs" className="scroll-mt-28">
-          <AddPairPanel
-            tokenAddress={t.address}
-            tokenSymbol={t.symbol}
-            existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
-            primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
-            onDone={() => refetch()}
-          />
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Loading secondary pair…</p>}>
+            <SecondaryPairHandoff
+              tokenAddress={t.address}
+              tokenSymbol={t.symbol}
+              existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
+              primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
+              onDone={() => refetch()}
+            />
+          </Suspense>
         </div>
       )}
     </div>

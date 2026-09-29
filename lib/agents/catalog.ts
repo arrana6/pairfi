@@ -111,13 +111,13 @@ export const LIVE_AGENTS = [
     section: "live",
     summary: "Check eligibility and prepare new PairFi markets.",
     explanation:
-      "Pair Builder checks whether a PairFi token and quote can use the existing Create Pair flow. It does not sign, hold seed tokens, or submit a transaction.",
+      "Pair Builder checks whether a PairFi token and quote can use the existing secondary-pair flow. It does not sign, hold seed tokens, or submit a transaction.",
     points: [
       "Read graduation, quote, seed, fee, and balance requirements from the chain",
       "Send eligible proposals through admin review before the creator signs",
-      "Open Create Pair only after those checks pass",
+      "Open the existing secondary-pair screen only after those checks pass",
     ],
-    continueTo: { href: "/create-pair", label: "Open Create Pair" },
+    continueTo: { href: "/creator", label: "Open Creator Dashboard" },
     canExecute: false,
     canPrepareTransaction: false,
   },

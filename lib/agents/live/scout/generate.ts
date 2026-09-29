@@ -91,7 +91,7 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
     },
     status: graduated ? "SUGGESTED" : "NOT_ELIGIBLE",
     eligibility: graduated ? "Eligible now" : "Not eligible yet",
-    eligibilityReason: graduated ? null : "Primary market must graduate before an additional pair can be created.",
+    eligibilityReason: graduated ? null : "Primary market must graduate before a secondary pair can be added.",
     creator: primary.creator.toLowerCase(),
     pairId: primary.pairId,
     createdAt,
@@ -100,7 +100,7 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
 }
 
 function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSummary: string | null, stale: boolean): string[] {
-  const lines: string[] = [];
+  const lines = [`Potential secondary pair for the existing ${primary.baseSymbol} token.`];
   if (primary.volume24hUsd != null && Number(primary.volume24hUsd) > 0) {
     lines.push(`PairFi 24h volume is ${primary.volume24hUsd} USD.`);
   }

@@ -42,12 +42,14 @@ export function AddPairPanel({
   const { data: config } = useConfig();
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
-  const [quote, setQuote] = useState<string>(initialQuote);
+  const [quoteChoice, setQuoteChoice] = useState<string | null>(null);
   const [seedOverride, setSeedOverride] = useState<string | null>(null);
   const wrongChain = Boolean(isConnected && chainId != null && chainId !== activeChain.id);
   const available = (assets?.assets ?? []).filter(
     (a) => a.status === "ACTIVE" && a.oracleStatus === "HEALTHY" && !existingQuotes.includes(a.address.toLowerCase()),
   );
+  const matchedInitial = available.find((asset) => asset.address.toLowerCase() === initialQuote.toLowerCase())?.address;
+  const quote = quoteChoice ?? matchedInitial ?? initialQuote;
   const selected = available.find((a) => a.address.toLowerCase() === quote.toLowerCase());
 
   const { data: tokenDecimals } = useReadContract({
@@ -159,7 +161,7 @@ export function AddPairPanel({
           <select
             className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
             value={quote}
-            onChange={(e) => setQuote(e.target.value)}
+            onChange={(e) => setQuoteChoice(e.target.value)}
           >
             <option value="">Select WETH or USDG…</option>
             {available.map((a) => (

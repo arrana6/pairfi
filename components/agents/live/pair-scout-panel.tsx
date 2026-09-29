@@ -60,12 +60,11 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
 }
 
 export function SuggestionCard({ suggestion, compact = false }: { suggestion: AgentSuggestion; compact?: boolean }) {
-  const eligible = suggestion.eligibility === "Eligible now" && suggestion.status !== "EXPIRED" && suggestion.status !== "NOT_ELIGIBLE";
   return (
     <article className="rounded-md border bg-card p-4" data-suggestion-id={suggestion.id} data-suggestion-status={suggestion.status}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Suggested pair</p>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Potential secondary pair</p>
           <h3 className="text-lg font-semibold">{suggestion.baseSymbol}/{suggestion.quoteSymbol}</h3>
         </div>
         <p className="text-sm">{suggestion.confidenceLabel} · {suggestion.confidence}</p>
@@ -88,11 +87,6 @@ export function SuggestionCard({ suggestion, compact = false }: { suggestion: Ag
       <div className="mt-3 flex flex-wrap gap-2">
         <Link className="text-sm text-primary hover:underline" href={dyorHref({ baseToken: suggestion.baseToken, quoteAsset: suggestion.quoteAsset, pairId: suggestion.pairId })}>Run DYOR</Link>
         <Link className="text-sm text-primary hover:underline" href={`/agents/pair-builder?suggestion=${encodeURIComponent(suggestion.id)}`}>Review in Pair Builder</Link>
-        {eligible ? (
-          <Link className="text-sm text-primary hover:underline" href={`/create-pair?base=${suggestion.baseToken}&quote=${suggestion.quoteAsset}`}>Create Pair</Link>
-        ) : (
-          <span className="text-sm text-muted-foreground" data-create-pair="disabled">Create Pair unavailable</span>
-        )}
       </div>
     </article>
   );

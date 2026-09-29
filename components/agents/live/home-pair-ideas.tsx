@@ -41,6 +41,7 @@ export function HomePairIdeas() {
         {feed?.available ? feed.suggestions.slice(0, 3).map((suggestion) => (
           <article key={suggestion.id} className="rounded-md border bg-card p-4">
             <p className="font-semibold">{suggestion.baseSymbol}/{suggestion.quoteSymbol}</p>
+            <p className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">Potential secondary pair</p>
             <p className="mt-1 text-xs text-muted-foreground">{suggestion.confidenceLabel} confidence</p>
             <p className="mt-2 text-sm text-muted-foreground">{suggestion.rationale[0] ?? suggestion.eligibility}</p>
             <div className="mt-3 flex gap-3 text-sm">

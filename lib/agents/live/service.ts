@@ -4,6 +4,7 @@ import { activeChain } from "@/lib/chain/config";
 import { decideAdminReview, decideApproval, displayProposalStatus, V1_APPROVAL_POLICY, type ApprovalMode } from "@/lib/agents/live/builder/approval";
 import { readChainSnapshot } from "@/lib/agents/live/builder/chain-reader";
 import { evaluatePreflight, type ChainSnapshot, type PreflightReport } from "@/lib/agents/live/builder/preflight";
+import { secondaryPairPath } from "@/lib/agents/live/builder/handoff";
 import { pairFiSecondaryPairStrategy, type PreparedCreation } from "@/lib/agents/live/builder/strategy";
 import { generatePairScoutSuggestions } from "@/lib/agents/live/scout/generate";
 import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/signals";
@@ -53,7 +54,7 @@ export type ProposalView = {
   creator: string | null;
   report: PreflightReport;
   prepared: PreparedCreation;
-  createPairHref: string | null;
+  secondaryPairHref: string | null;
   label: "Suggested by PairFi AI" | "Created from PairFi AI suggestion" | null;
 };
 
@@ -318,7 +319,6 @@ function presentProposal(
     seedAmount: read.snapshot.minSeed,
     eligible: status === "READY_TO_CREATE",
   });
-  const params = new URLSearchParams({ proposalId: row.id, base: row.baseToken, quote: row.quoteAsset });
   return {
     id: row.id,
     suggestionId: row.suggestionId,
@@ -342,7 +342,10 @@ function presentProposal(
     creator: read.creator ?? row.suggestion?.creator ?? null,
     report,
     prepared,
-    createPairHref: status === "READY_TO_CREATE" ? `/create-pair?${params.toString()}` : null,
+    secondaryPairHref:
+      status === "READY_TO_CREATE"
+        ? secondaryPairPath({ baseToken: row.baseToken, quoteAsset: row.quoteAsset, proposalId: row.id })
+        : null,
     label: status === "CREATED" ? "Created from PairFi AI suggestion" : row.sourceAgent === "PAIR_SCOUT" ? "Suggested by PairFi AI" : null,
   };
 }

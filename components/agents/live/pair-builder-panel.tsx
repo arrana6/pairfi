@@ -19,7 +19,7 @@ type ProposalView = {
   label: string | null;
   report: { checks: PreflightCheck[]; eligible: boolean };
   prepared: PreparedCreation;
-  createPairHref: string | null;
+  secondaryPairHref: string | null;
   eligibilityReason?: string | null;
 };
 
@@ -93,7 +93,7 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
   return (
     <section className="space-y-4" aria-label="Pair Builder" data-agent-live="pair-builder">
       <p className="text-sm text-muted-foreground">
-        Pair Builder checks eligibility and prepares the existing Create Pair flow. It does not sign, hold tokens, or submit a transaction.
+        Pair Builder checks eligibility and prepares the existing secondary-pair flow. It does not sign, hold tokens, or submit a transaction.
       </p>
       {suggestionId && !proposal ? (
         <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => void reviewSuggestion()}>
@@ -139,12 +139,12 @@ function ProposalResult({ proposal }: { proposal: ProposalView }) {
       </p>
       <div className="flex flex-wrap gap-2">
         <Link className="text-sm text-primary hover:underline" href={dyorHref({ baseToken: proposal.baseToken, quoteAsset: proposal.quoteAsset, proposalId: proposal.id })}>
-          Run DYOR before creating
+          Run DYOR
         </Link>
-        {proposal.createPairHref ? (
-          <Link className="text-sm text-primary hover:underline" href={proposal.createPairHref}>Create Pair</Link>
+        {proposal.secondaryPairHref ? (
+          <Link className="text-sm text-primary hover:underline" href={proposal.secondaryPairHref}>Create Secondary Pair</Link>
         ) : (
-          <span className="text-sm text-muted-foreground" data-create-pair="disabled">Create Pair stays disabled until eligibility, approval, and a fresh chain read all pass.</span>
+          <span className="text-sm text-muted-foreground" data-secondary-pair="disabled">Create Secondary Pair stays disabled until eligibility, approval, and a fresh chain read all pass.</span>
         )}
       </div>
     </div>
