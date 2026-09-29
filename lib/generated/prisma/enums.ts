@@ -123,3 +123,49 @@ export const AdminRole = {
 } as const
 
 export type AdminRole = (typeof AdminRole)[keyof typeof AdminRole]
+
+
+export const AgentKind = {
+  PAIR_SCOUT: 'PAIR_SCOUT',
+  DYOR: 'DYOR',
+  PAIR_BUILDER: 'PAIR_BUILDER'
+} as const
+
+export type AgentKind = (typeof AgentKind)[keyof typeof AgentKind]
+
+
+export const AgentSuggestionStatus = {
+  SUGGESTED: 'SUGGESTED',
+  REVIEWING: 'REVIEWING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED',
+  NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+  AWAITING_CREATOR: 'AWAITING_CREATOR',
+  CREATED: 'CREATED'
+} as const
+
+export type AgentSuggestionStatus = (typeof AgentSuggestionStatus)[keyof typeof AgentSuggestionStatus]
+
+
+export const AgentProposalStatus = {
+  PROPOSED: 'PROPOSED',
+  ELIGIBILITY_CHECKED: 'ELIGIBILITY_CHECKED',
+  AWAITING_APPROVAL: 'AWAITING_APPROVAL',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  AWAITING_CREATOR: 'AWAITING_CREATOR',
+  READY_TO_CREATE: 'READY_TO_CREATE',
+  CREATED: 'CREATED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type AgentProposalStatus = (typeof AgentProposalStatus)[keyof typeof AgentProposalStatus]
+
+
+export const AgentApprovalMode = {
+  HUMAN_REVIEW: 'HUMAN_REVIEW',
+  AUTO_APPROVE: 'AUTO_APPROVE'
+} as const
+
+export type AgentApprovalMode = (typeof AgentApprovalMode)[keyof typeof AgentApprovalMode]

@@ -773,3 +773,201 @@ model DiscoveryMetricCursor {
   since     DateTime?
   through   DateTime
 }
+
+// ---------------------------------------------------------------------------
+// AI DYOR phase 2 — indexed ERC-20 transfers (additive).
+// Read-only facts for Robinhood Chain 4663. Not a rescan path for DYOR reads.
+// ---------------------------------------------------------------------------
+
+/// One ERC-20 Transfer log. Identity is chain + transaction hash + log index.
+model TokenTransfer {
+  id           String   @id @default(cuid())
+  chainId      Int
+  tokenAddress String
+  fromAddress  String
+  toAddress    String
+  amount       Decimal  @db.Decimal(78, 0)
+  txHash       String
+  logIndex     Int
+  blockNumber  BigInt
+  timestamp    DateTime
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([chainId, tokenAddress, timestamp])
+  @@index([chainId, tokenAddress, fromAddress, timestamp])
+  @@index([chainId, tokenAddress, toAddress, timestamp])
+  @@index([chainId, tokenAddress, blockNumber])
+}
+
+/// Running per-wallet totals maintained by the transfer indexer. DYOR reads this table.
+model WalletTokenBalance {
+  chainId          Int
+  tokenAddress     String
+  wallet           String
+  received         Decimal  @db.Decimal(78, 0)
+  sent             Decimal  @db.Decimal(78, 0)
+  balance          Decimal  @db.Decimal(78, 0)
+  inboundCount     Int      @default(0)
+  outboundCount    Int      @default(0)
+  firstObservedAt  DateTime
+  latestObservedAt DateTime
+  latestTxHash     String?
+  latestBlock      BigInt?
+  latestLogIndex   Int?
+  balanceDerivable Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  @@id([chainId, tokenAddress, wallet])
+  @@index([chainId, tokenAddress, balance])
+}
+
+/// Point-in-time holder census. Incomplete snapshots store null counts.
+model HolderSnapshot {
+  id                 String    @id @default(cuid())
+  chainId            Int
+  tokenAddress       String
+  capturedAt         DateTime
+  holderCount        Int?
+  top10Concentration Decimal?  @db.Decimal(20, 8)
+  top20Concentration Decimal?  @db.Decimal(20, 8)
+  completeness       String
+  source             String
+
+  @@unique([chainId, tokenAddress, capturedAt])
+  @@index([chainId, tokenAddress, capturedAt])
+}
+
+/// Material wallet classification persisted for query. Evidence lives in evidenceJson.
+model WalletObservation {
+  id             String   @id @default(cuid())
+  chainId        Int
+  tokenAddress   String
+  wallet         String
+  classification String
+  window         String
+  observedAt     DateTime
+  netFlow        Decimal  @db.Decimal(78, 0)
+  txHash         String
+  blockNumber    BigInt
+  logIndex       Int?
+  evidenceJson   Json
+
+  @@index([chainId, tokenAddress, classification, observedAt])
+  @@index([chainId, tokenAddress, wallet, observedAt])
+}
+
+/// Per-token transfer index cursor. completeness is complete only after a full read from token start.
+model TokenTransferCursor {
+  chainId        Int
+  tokenAddress   String
+  startBlock     BigInt
+  indexedToBlock BigInt
+  coveredFrom    DateTime?
+  coveredTo      DateTime?
+  completeness   String
+  updatedAt      DateTime @updatedAt
+
+  @@id([chainId, tokenAddress])
+}
+
+
+// ---------------------------------------------------------------------------
+// PairFi Agents V1 application tables. Not protocol state.
+// Does not alter Token, Pair, Trade, or market rows.
+// Reverse: DROP TABLE "AgentPairProposal"; DROP TABLE "AgentSuggestion";
+// DROP TYPE "AgentApprovalMode"; DROP TYPE "AgentProposalStatus";
+// DROP TYPE "AgentSuggestionStatus"; DROP TYPE "AgentKind";
+// ---------------------------------------------------------------------------
+
+enum AgentKind {
+  PAIR_SCOUT
+  DYOR
+  PAIR_BUILDER
+}
+
+enum AgentSuggestionStatus {
+  SUGGESTED
+  REVIEWING
+  APPROVED
+  REJECTED
+  EXPIRED
+  NOT_ELIGIBLE
+  AWAITING_CREATOR
+  CREATED
+}
+
+enum AgentProposalStatus {
+  PROPOSED
+  ELIGIBILITY_CHECKED
+  AWAITING_APPROVAL
+  APPROVED
+  REJECTED
+  AWAITING_CREATOR
+  READY_TO_CREATE
+  CREATED
+  EXPIRED
+}
+
+enum AgentApprovalMode {
+  HUMAN_REVIEW
+  AUTO_APPROVE
+}
+
+/// Off-chain Pair Scout idea. The chain remains authoritative for pair creation.
+model AgentSuggestion {
+  id                String                 @id
+  agentType         AgentKind
+  baseToken         String
+  baseSymbol        String
+  quoteAsset        String
+  quoteSymbol       String
+  category          String
+  score             Int
+  confidence        Int
+  confidenceLabel   String
+  rationale         Json
+  signalData        Json
+  status            AgentSuggestionStatus
+  eligibility       String
+  eligibilityReason String?
+  /// Token creator wallet. This is not the agent that suggested the pair.
+  creator           String
+  pairId            String?
+  createdAt         DateTime               @default(now())
+  expiresAt         DateTime
+  updatedAt         DateTime               @updatedAt
+  proposals         AgentPairProposal[]
+
+  @@index([status, expiresAt])
+  @@index([creator])
+  @@index([baseToken, quoteAsset])
+}
+
+/// Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
+model AgentPairProposal {
+  id              String              @id
+  suggestionId    String?
+  sourceAgent     AgentKind
+  sourceSignals   Json
+  baseToken       String
+  baseSymbol      String
+  quoteAsset      String
+  quoteSymbol     String
+  category        String
+  status          AgentProposalStatus
+  approvalPolicy  AgentApprovalMode
+  approvedBy      String?
+  rejectedBy      String?
+  rejectionReason String?
+  eligibility     Json
+  createdAt       DateTime            @default(now())
+  expiresAt       DateTime
+  executedTxHash  String?
+  executedPairId  String?
+  updatedAt       DateTime            @updatedAt
+  suggestion      AgentSuggestion?    @relation(fields: [suggestionId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([baseToken, quoteAsset])
+  @@index([suggestionId])
+}

@@ -272,5 +272,68 @@
     "methods": [
       "GET"
     ]
+  },
+  {
+    "file": "app/api/agents/pair-builder/route.ts",
+    "path": "/api/agents/pair-builder",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/agents/pair-builder/[proposalId]/route.ts",
+    "path": "/api/agents/pair-builder/[proposalId]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/agents/suggestions/route.ts",
+    "path": "/api/agents/suggestions",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/agents/suggestions/[id]/route.ts",
+    "path": "/api/agents/suggestions/[id]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/agents/suggestions/[id]/approve/route.ts",
+    "path": "/api/agents/suggestions/[id]/approve",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/agents/suggestions/[id]/reject/route.ts",
+    "path": "/api/agents/suggestions/[id]/reject",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/agents/suggestions/[id]/review/route.ts",
+    "path": "/api/agents/suggestions/[id]/review",
+    "methods": [
+      "POST"
+    ]
+  },
+  {
+    "file": "app/api/intel/ask/[chainId]/[address]/route.ts",
+    "path": "/api/intel/ask/[chainId]/[address]",
+    "methods": [
+      "GET"
+    ]
+  },
+  {
+    "file": "app/api/intel/dyor/[chainId]/[address]/route.ts",
+    "path": "/api/intel/dyor/[chainId]/[address]",
+    "methods": [
+      "GET"
+    ]
   }
 ]
