@@ -13,7 +13,7 @@ const STAGES: { key: TxState["stage"]; label: string }[] = [
   { key: "confirmed", label: "Confirmed" },
 ];
 
-export function TransactionStatus({ state, onDismiss, className }: { state: TxState; onDismiss?: () => void; className?: string }) {
+export function TransactionStatus({ state, onDismiss, onRetry, className }: { state: TxState; onDismiss?: () => void; onRetry?: () => void; className?: string }) {
   if (state.stage === "idle") return null;
   const failed = state.stage === "failed";
   const confirmed = state.stage === "confirmed";
@@ -54,11 +54,18 @@ export function TransactionStatus({ state, onDismiss, className }: { state: TxSt
       {failed && <p className="mt-2 text-rose-300">{state.error}</p>}
       <div className="mt-2 flex items-center justify-between gap-2">
         {state.hash ? <ExplorerLink value={state.hash} kind="tx" label="View on Explorer" /> : <span />}
-        {(failed || confirmed) && onDismiss && (
-          <Button size="xs" variant="ghost" onClick={onDismiss}>
-            Dismiss
-          </Button>
-        )}
+        <div className="flex gap-2">
+          {failed && onRetry && (
+            <Button size="xs" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+          {(failed || confirmed) && onDismiss && (
+            <Button size="xs" variant="ghost" onClick={onDismiss}>
+              Dismiss
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

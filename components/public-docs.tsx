@@ -11,10 +11,19 @@ import { ExplorerLink } from "@/components/explorer-link";
 import { formatBps, formatUsd } from "@/lib/format";
 
 const SECTIONS = [
-  ["about", "What is PairFi?"], ["markets", "How markets work"], ["launch", "Launch a token"],
-  ["trading", "Buy and sell"], ["bonding-curves", "Bonding curve & graduation"], ["fees", "PairFi fees"],
-  ["quotes", "Supported quote assets"], ["discovery", "External discovery"], ["venues", "After graduation"],
-  ["wallet", "Wallet & account"], ["contracts", "Contracts & explorers"], ["faq", "FAQ"], ["risks", "Risks & important information"],
+  ["about", "What is PairFi?"],
+  ["markets", "How PairFi markets work"],
+  ["launch", "How to launch a token"],
+  ["trading", "How to buy and sell"],
+  ["bonding-curves", "Bonding curve & graduation"],
+  ["fees", "PairFi fees"],
+  ["quotes", "Supported quote assets"],
+  ["wallet", "Wallet & account"],
+  ["creator", "Creator dashboard"],
+  ["secondary", "Secondary pairs"],
+  ["contracts", "Contracts / explorer links"],
+  ["faq", "FAQ"],
+  ["risks", "Risks / important information"],
 ];
 
 export function PublicDocs() {
@@ -43,7 +52,7 @@ export function PublicDocs() {
         <Section id="markets" title="How PairFi markets work">
           <p><strong className="text-foreground">PairFi-native markets</strong> are launched through PairFi. They have Buy and Sell controls, a bonding curve and a graduation target. Creators receive the creator share of trading fees. Eligible tokens can add secondary pairs where supported.</p>
           <p>V1 lists only markets launched through PairFi. Each row shows the pair, price, 24h change, liquidity, 24h volume, trades, and status: Bonding Curve, Graduating, or Graduated.</p>
-          <p>A token is one contract address. The primary pair trades first. A later secondary pair uses that same contract and does not mint additional supply. The primary pair must graduate before a secondary pair can activate.</p>
+          <p id="discovery">External Robinhood-wide discovery: Coming later / post-launch. It is not part of public V1, and V1 does not depend on that catalog.</p>
         </Section>
         <Section id="launch" title="How to launch a token">
           <ol className="list-decimal space-y-2 pl-5"><li>Enter a name, symbol and optional logo. Supply is fixed by the current launch settings.</li><li>Choose an approved quote asset in Pair and check the fees and graduation target.</li><li>Review the token, supply, quote, fees and wallet.</li><li>Choose Launch Token and confirm the transaction in your wallet.</li><li>After confirmation and indexing, your token market becomes available.</li></ol>
@@ -68,19 +77,21 @@ export function PublicDocs() {
           <p>Only currently ACTIVE assets from the native registry appear below and in Launch. Approval on testnet does not imply mainnet support.</p>
           {quoteError ? <p>Quote assets are temporarily unavailable.</p> : quoteLoading ? <p>Loading approved quotes…</p> : <ul className="space-y-3">{quotes?.assets.map(a => <li key={a.address} className="flex flex-wrap items-center gap-2"><strong className="text-foreground">{a.symbol}</strong><span>{a.name}</span><ExplorerLink value={a.address} kind="token" chainId={a.chainId}/></li>)}{quotes?.assets.length === 0 && <li>No active quote assets are currently available.</li>}</ul>}
         </Section>
-        <Section id="discovery" title="External discovery">
-          <p>Coming later / post-launch. Public V1 does not list external Robinhood V2 or V4 markets, and it does not depend on that catalog. PairFi-native launch, trading, bonding curves, graduation, and creator tools are the V1 product.</p>
-          <p>TradingView Lightweight Charts displays PairFi charts. PairFi supplies its own prices and OHLCV from indexed buys and sells. TradingView does not supply PairFi’s market data. Partial history means the indexed window is incomplete. PairFi does not invent missing candles.</p>
-        </Section>
-        <Section id="venues" title="After graduation">
-          <p>A graduated PairFi market keeps the same token contract. Chart, trades, and the market page continue from the graduated pool. External Uniswap discovery across Robinhood is coming later and is not active V1 functionality.</p>
-        </Section>
         <Section id="wallet" title="Wallet & account">
           <p>Use Sign In to open the V1 wallet flow. Google login, email login, and an embedded wallet are supported. Connect Existing Wallet is also supported for an independent external wallet. Apple is not enabled for V1. Select the network shown by PairFi and keep some test ETH for gas. Portfolio shows holdings and PairFi activity for the active wallet.</p>
           <p>If this wallet has launched PairFi tokens, Portfolio and the account menu show My Launches and Creator Dashboard. The dashboard includes creator fee balances and claims, primary-pair and graduation status, contract links, and secondary-pair management after primary graduation. Creator identity is always the on-chain wallet address; Google or email identity does not replace it.</p>
           <p>MetaMask may warn that this temporary Vercel Preview domain is unfamiliar. That is a Preview-domain limitation. PairFi does not bypass or suppress wallet security warnings.</p>
+          <p>TradingView Lightweight Charts displays PairFi charts. PairFi supplies its own prices and OHLCV from indexed buys and sells. TradingView does not supply PairFi’s market data. Partial history means the indexed window is incomplete. PairFi does not invent missing candles.</p>
         </Section>
-        <Section id="contracts" title="Contracts & explorer links">
+        <Section id="creator" title="Creator dashboard">
+          <p>Creator tools follow the wallet that launched the token. Google or email login does not replace that wallet. If this wallet has launched tokens, Portfolio and the account menu show My Launches and Creator Dashboard. Creator is not a top-level navigation item.</p>
+          <p>The dashboard shows your launches, creator fee balance, claim state, primary market status, graduation progress, and contract links. Claiming fees is a wallet transaction. This guide does not send that transaction.</p>
+        </Section>
+        <Section id="secondary" title="Secondary pairs">
+          <p id="venues">A secondary pair uses the same token contract and does not mint more supply. It is available after primary pair graduation. Until then, the creator dashboard says the secondary pair is not available yet.</p>
+          <p>A graduated PairFi market keeps the same token contract. Chart, trades, and the market page continue from the graduated pool. External Uniswap discovery across Robinhood is coming later and is not active V1 functionality.</p>
+        </Section>
+        <Section id="contracts" title="Contracts / explorer links">
           <h3 className="font-medium text-foreground">Robinhood Chain Testnet · 46630 · Testnet deployed</h3>
           <dl className="space-y-3">{([['Factory', 'factory'], ['Asset Registry', 'assetRegistry'], ['Pair Registry', 'pairRegistry'], ['Fee Manager', 'feeManager']] as const).map(([label,key]) => <div key={key} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd>{config?.chain.id === 46630 && config.addresses[key] ? <ExplorerLink value={config.addresses[key]} kind="address" chainId={46630}/> : 'Unavailable'}</dd></div>)}</dl>
           <h3 className="font-medium text-foreground">Robinhood Chain Mainnet · 4663 · Mainnet planned</h3>

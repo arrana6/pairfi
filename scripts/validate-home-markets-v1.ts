@@ -80,8 +80,8 @@ function testVenueChips() {
 function testPublicV1Surfaces() {
   const home = read("components/home-view.tsx");
   const hero = home.slice(home.indexOf("<section className=\"relative overflow-hidden"), home.indexOf("<HomeMarkets"));
-  assert.match(hero, /Launch a token/);
-  assert.match(hero, /Explore markets/);
+  assert.match(hero, /Launch Token/);
+  assert.match(hero, /Explore Markets/);
   assert.match(home, /<HomeMarkets/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");

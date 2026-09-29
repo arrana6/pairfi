@@ -110,7 +110,7 @@ function CreatorDashboard({ data, onRefresh }: { data: Creator; onRefresh: () =>
                 {primary?.status === "GRADUATED" ? (
                   <Link href={`/tokens/${t.address}#secondary-pairs`} className="mt-3 inline-block text-sm text-primary hover:underline">Manage secondary pairs</Link>
                 ) : primary && (
-                  <p className="mt-3 text-xs text-muted-foreground">Secondary-pair creation becomes available after the primary pair graduates.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Available after primary pair graduation</p>
                 )}
               </div>
             );

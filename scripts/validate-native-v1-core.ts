@@ -38,7 +38,7 @@ function testDiscoveryParked() {
 
 function testHomepageColumns() {
   const home = read("components/home-markets.tsx");
-  for (const label of ["Pair", "Price", "24h", "Liquidity", "Vol 24h", "Trades", "Status"]) {
+  for (const label of ["Pair", "Price", "24H", "Liquidity", "Vol 24H", "Trades", "Status"]) {
     assert.match(home, new RegExp(`>${label}<`));
   }
   assert.match(read("lib/home/native-public.ts"), /listPublicNativeMarkets/);

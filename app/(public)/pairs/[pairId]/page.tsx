@@ -204,8 +204,33 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
   if (isError) return <Empty>Recent trades are temporarily unavailable.</Empty>;
   if (!data?.trades.length) return <Empty>No trades yet</Empty>;
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full min-w-[720px] text-xs">
+    <>
+    <div className="space-y-2 md:hidden">
+      {data.trades.map((t) => {
+        const baseAmt = t.side === "BUY" ? t.amountOut : t.amountIn;
+        const quoteAmt = t.side === "BUY" ? t.amountIn : t.amountOut;
+        return (
+          <div key={t.id} className="rounded-md border bg-card p-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <StatusBadge status={t.side} />
+              <span className="text-muted-foreground">{timeAgo(t.timestamp)}</span>
+            </div>
+            <dl className="mt-2 grid grid-cols-2 gap-2">
+              <div><dt className="text-muted-foreground">{baseSymbol}</dt><dd className="tabular">{formatTokenAmount(baseAmt, 18, 2)}</dd></div>
+              <div><dt className="text-muted-foreground">{quoteSymbol}</dt><dd className="tabular">{formatTokenAmount(quoteAmt, quoteDecimals, 4)}</dd></div>
+              <div><dt className="text-muted-foreground">Value</dt><dd className="tabular">{formatUsd(t.valueUsd)}</dd></div>
+              <div><dt className="text-muted-foreground">Price</dt><dd className="tabular">{formatUsd(t.priceUsd, false)}</dd></div>
+            </dl>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <ExplorerLink value={t.wallet} />
+              <ExplorerLink value={t.txHash} kind="tx" />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    <div className="hidden overflow-x-auto rounded-md border md:block">
+      <table className="w-full text-xs">
         <thead className="bg-white/[0.03] text-[10px] uppercase tracking-wider text-muted-foreground">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left">
             <th>Time</th>
@@ -248,6 +273,7 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

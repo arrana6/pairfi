@@ -7,34 +7,28 @@ import { HomeMarkets } from "@/components/home-markets";
 import { BRAND } from "@/lib/product/catalog";
 
 export function HomeView() {
-
   return (
-    <div className="space-y-14">
-      <section className="relative overflow-hidden rounded-lg border bg-grid px-6 py-14 md:px-12 md:py-20">
-        <p className="kicker text-primary">{BRAND.name}</p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight md:text-6xl">{titleCase(BRAND.line)}</h1>
-        <p className="mt-4 text-sm font-medium uppercase tracking-[0.18em] text-muted-foreground">{BRAND.thesis}</p>
-        <p className="mt-5 max-w-2xl text-base text-muted-foreground md:text-lg">
-          Launch a PairFi token. Buy and sell on the bonding curve. The same token continues after graduation.
+    <div className="space-y-8">
+      <section className="relative overflow-hidden rounded-lg border bg-grid px-5 py-8 md:px-8 md:py-10">
+        <p className="kicker text-primary">PairFi</p>
+        <h1 className="mt-2 max-w-3xl text-3xl font-semibold leading-tight tracking-tight md:text-5xl">{titleCase(BRAND.line)}</h1>
+        <p className="mt-3 max-w-2xl text-sm text-muted-foreground md:text-base">
+          Launch and trade PairFi-native markets on Robinhood Chain.
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Button asChild size="lg">
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button asChild>
             <Link href="/launch">
-              <ArrowLeftRight className="size-4" /> Launch a token
+              <ArrowLeftRight className="size-4" /> Launch Token
             </Link>
           </Button>
-          <Button asChild size="lg" variant="outline">
+          <Button asChild variant="outline">
             <Link href="/markets">
-              <LineChart className="size-4" /> Explore markets
+              <LineChart className="size-4" /> Explore Markets
             </Link>
           </Button>
         </div>
-
       </section>
-
       <HomeMarkets />
-
-
     </div>
   );
 }

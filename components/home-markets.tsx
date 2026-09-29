@@ -59,9 +59,9 @@ function HomeMarketList({ rows, loading }: { rows?: HomeMarketRow[]; loading?: b
             <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
               <th className="text-left">Pair</th>
               <th className="text-right">Price</th>
-              <th className="text-right">24h</th>
+              <th className="text-right">24H</th>
               <th className="text-right">Liquidity</th>
-              <th className="text-right">Vol 24h</th>
+              <th className="text-right">Vol 24H</th>
               <th className="text-right">Trades</th>
               <th className="text-left">Status</th>
             </tr>
@@ -102,7 +102,7 @@ function HomeMarketList({ rows, loading }: { rows?: HomeMarketRow[]; loading?: b
               <StatusLabel label={m.statusLabel} />
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-[11px] min-[390px]:grid-cols-4">
-              <Stat k="24h" v={dash(m.change24hPct, (value) => formatPercent(value))} className={changeClass(m.change24hPct)} />
+              <Stat k="24H" v={dash(m.change24hPct, (value) => formatPercent(value))} className={changeClass(m.change24hPct)} />
               <Stat k="Liquidity" v={dash(m.liquidityUsd, (value) => formatUsd(value))} />
               <Stat k="Volume" v={dash(m.volume24hUsd, (value) => formatUsd(value))} />
               <Stat k="Trades" v={m.trades == null ? "—" : formatCount(m.trades)} />

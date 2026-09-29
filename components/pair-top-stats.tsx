@@ -6,6 +6,7 @@ import { formatUnits } from "viem";
 import { mulPlain, parsePlain, formatPlain, isZero } from "@/lib/decimal-plain";
 import { Progress } from "@/components/ui/progress";
 import { isV4Graduated } from "@/lib/product/graduation";
+import { publicMarketStatusLabel } from "@/lib/home/public-copy";
 import { cn } from "@/lib/utils";
 
 /**
@@ -25,21 +26,19 @@ export function PairMarketOverview({ market: m }: { market: Market }) {
         <div className="min-w-0 lg:w-[280px] lg:shrink-0 lg:border-r lg:pr-6">
           <p className="kicker">Current price</p>
           <p className="tabular mt-1 break-all text-2xl font-semibold tracking-tight sm:text-3xl">{formatUsdPrice(m.priceUsd)}</p>
-          <p className="tabular mt-1 break-all text-sm text-muted-foreground">
-            {formatQuotePrice(m.priceQuote, m.quote.symbol)}
-            <span className="px-1.5">·</span>
-            <span className={trendClass(m.change24h)}>{m.change24h === null ? "—" : `${formatPercent(m.change24h, 2)} 24h`}</span>
-          </p>
+          <p className="tabular mt-1 break-all text-sm text-muted-foreground">{formatQuotePrice(m.priceQuote, m.quote.symbol)}</p>
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <OverviewStat label="24h volume" value={formatUsd(m.volume24hUsd)} hint="Summed indexed trade USD over the last 24 hours." />
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <OverviewStat label="24H" value={m.change24h === null ? "—" : formatPercent(m.change24h, 2)} className={trendClass(m.change24h)} />
           <OverviewStat
             label="Liquidity"
             value={formatUsd(m.liquidityUsd)}
             hint={isV4Graduated(m) ? "Uniswap V4 pool liquidity (locked principal)" : m.status === "GRADUATED" ? "AMM pool TVL (both sides)" : "Redeemable quote reserve on the curve"}
           />
+          <OverviewStat label="Volume" value={formatUsd(m.volume24hUsd)} hint="Summed indexed trade USD over the last 24 hours." />
           <OverviewStat label="Trades" value={formatCount(m.tradeCount)} hint="Indexed trade count." />
           <OverviewStat label="Age" value={timeAgo(m.createdAt)} />
+          <OverviewStat label="Status" value={publicMarketStatusLabel(m.status)} />
         </div>
       </div>
     </div>
@@ -115,13 +114,13 @@ function graduationUsd(m: Market): { raised: string; target: string } | null {
 
 export { formatGraduationPct } from "@/lib/format";
 
-function OverviewStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function OverviewStat({ label, value, hint, className }: { label: string; value: string; hint?: string; className?: string }) {
   return (
     <div className="min-w-0">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground" title={hint}>
         {label}
       </p>
-      <p className={cn("tabular mt-0.5 truncate text-sm font-semibold")}>{value}</p>
+      <p className={cn("tabular mt-0.5 truncate text-sm font-semibold", className)}>{value}</p>
     </div>
   );
 }

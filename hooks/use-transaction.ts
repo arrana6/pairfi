@@ -93,7 +93,18 @@ export function useTransaction() {
         setState({ stage: "confirmed", hash: lastHash ?? undefined, label: steps[steps.length - 1]?.label });
         return lastHash;
       } catch (err) {
-        setState({ stage: "failed", error: humanizeError(err), hash: lastHash ?? undefined });
+        const message = humanizeError(err);
+        const rejected = /rejected in wallet/i.test(message);
+        const simulated = !lastHash && !rejected;
+        setState({
+          stage: "failed",
+          error: simulated
+            ? message.startsWith("Transaction failed")
+              ? "Transaction simulation failed. Refresh the quote and try again."
+              : `Transaction simulation failed. ${message}`
+            : message,
+          hash: lastHash ?? undefined,
+        });
         return null;
       }
     },

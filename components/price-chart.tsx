@@ -5,7 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { CandleChart } from "@/components/candle-chart";
 import { useChart } from "@/hooks/use-api";
 import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
-import { PUBLIC_CHART_INTERVALS, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
+import { PUBLIC_CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE } from "@/lib/chart/config";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
 import { ohlcHeaderView, type OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatQuotePrice, formatUsd } from "@/lib/format";
@@ -51,7 +51,7 @@ export function PriceChart({
   currentPriceQuote?: string | null;
   className?: string;
 }) {
-  const [bucket, setBucket] = useState<(typeof PUBLIC_CHART_INTERVALS)[number]>("5m");
+  const [bucket, setBucket] = useState(DEFAULT_CHART_INTERVAL);
   const [type, setType] = useState<ChartType>("price");
   const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");

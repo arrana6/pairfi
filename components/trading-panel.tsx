@@ -5,7 +5,7 @@ import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { erc20Abi, formatUnits, type Address } from "viem";
-import { useReadContract } from "wagmi";
+import { useReadContract, useSwitchChain } from "wagmi";
 import { ArrowDownUp, Droplets, Info } from "lucide-react";
 import type { Market } from "@/lib/api/types";
 import { BondingCurveAbi, MockERC20Abi, MockUniswapV2RouterAbi, Permit2Abi, UniversalRouterAbi } from "@/lib/abis";
@@ -59,6 +59,7 @@ function unixNowSeconds(): bigint {
 
 export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
   const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
+  const { switchChainAsync } = useSwitchChain();
   const queryClient = useQueryClient();
   const { data: config } = useConfig();
   const [mode, setModeState] = useState<Mode>("buy");
@@ -220,6 +221,12 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       : (quoteResult.amountOut * BigInt(Math.round((100 - slippage) * 100))) / 10_000n
     : 0n;
   const insufficient = amountIn !== null && balanceIn !== undefined && (quoteResult?.amountInUsed ?? amountIn) > balanceIn;
+  const quoteFailed =
+    (onCurve && mode === "buy" && curveBuy.isError) ||
+    (onCurve && mode === "sell" && curveSell.isError) ||
+    (onAmm && ammOut.isError) ||
+    (showV4Trading && v4Quote.isError);
+  const wrongNetwork = Boolean(isConnected && walletChainId != null && walletChainId !== activeChain.id);
   const spendAmount = quoteResult?.amountInUsed ?? amountIn ?? 0n;
   const needsApproval = amountIn !== null && allowance !== undefined && allowance < spendAmount;
   const needsPermit2 =
@@ -257,8 +264,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
               ? "Enter an amount"
               : insufficient
                 ? `Insufficient ${inSymbol}`
-                : showV4Trading && v4Quote.isError
-                  ? "Unable to quote this V4 pool"
+                : quoteFailed
+                  ? "Quote unavailable"
                   : !quoteResult
                     ? "Fetching quote…"
                     : quoteResult.amountOut === 0n || (showV4Trading && minOut === 0n)
@@ -478,6 +485,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             <button
               key={mm}
               type="button"
+              aria-pressed={mode === mm}
               onClick={() => setMode(mm)}
               className={cn(
                 "rounded px-4 py-1.5 font-medium capitalize",
@@ -498,7 +506,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         decimals={inDecimals}
         onPct={applyPct}
       >
-        <Input inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
+        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
         <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "$0.00"}</p>
       </Field>
 
@@ -551,6 +559,21 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </dl>
       )}
 
+      <dl className="space-y-1 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-3">
+          <dt>Approval</dt>
+          <dd>{!isConnected || !amountIn ? "—" : needsApproval || needsPermit2 ? "Approval required" : "Approved"}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt>Deadline</dt>
+          <dd>{Math.round((showV4Trading ? Number(V4_DEADLINE_SECONDS) : DEADLINE_SECONDS) / 60)} min from confirmation</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <dt>Simulation</dt>
+          <dd>{tx.state.stage === "preparing" ? "Checking" : tx.state.stage === "failed" && tx.state.error?.startsWith("Transaction simulation failed") ? "Failed" : quoteResult ? "Ready" : "—"}</dd>
+        </div>
+      </dl>
+
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>Slippage tolerance</span>
         <div className="flex items-center gap-1">
@@ -574,11 +597,18 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
               const n = Number(e.target.value);
               if (Number.isFinite(n) && n > 0 && n < 50) setSlippage(n);
             }}
+            aria-label="Custom slippage"
             placeholder="Custom"
             className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-primary"
           />
         </div>
       </div>
+
+      {wrongNetwork && (
+        <Button className="w-full" variant="destructive" onClick={() => void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined)}>
+          Switch to {activeChain.name}
+        </Button>
+      )}
 
       {graduating ? (
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
@@ -606,7 +636,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </Button>
       )}
 
-      <TransactionStatus state={tx.state} onDismiss={tx.reset} />
+      <TransactionStatus state={tx.state} onDismiss={tx.reset} onRetry={tx.state.stage === "failed" ? () => void submit() : undefined} />
 
       {m.quote.status !== "ACTIVE" && (
         <p className="text-[11px] text-amber-300">

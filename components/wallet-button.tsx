@@ -58,7 +58,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
               <CreatorAccountLinks wallet={address} onNavigate={() => setOpen(false)} />
               {receive && <p className="rounded border p-3 text-xs">Receive at the address above on {activeChain.name}. PairFi actions currently use testnet assets on 46630. Do not send mainnet funds for testnet trading.</p>}
               <Button className="w-full" variant="outline" onClick={() => session && closeFor(session.connect)}>Connect another wallet</Button>
-              {session && session.wallets.length > 1 && <div className="space-y-2"><p className="text-xs">Select active wallet</p>{session.wallets.map((wallet) => <Button key={wallet.address} variant={wallet.address.toLowerCase() === address.toLowerCase() ? "secondary" : "outline"} className="w-full text-xs" onClick={() => void session.select(wallet.address)}>{wallet.embedded ? "Embedded" : "External"} · {shortAddress(wallet.address)}</Button>)}</div>}
+              {session && session.wallets.length > 1 && <div className="space-y-2"><p className="text-xs">Select active wallet</p>{session.wallets.map((wallet) => <Button key={wallet.address} variant={wallet.address.toLowerCase() === address.toLowerCase() ? "secondary" : "outline"} className="w-full text-xs" onClick={() => void session.select(wallet.address)}>{wallet.embedded ? "Embedded" : "External"} · Use {shortAddress(wallet.address)}</Button>)}</div>}
               {embedded && <Button className="w-full" variant="outline" onClick={() => setSecurity(!security)}><ShieldCheck className="size-3" />Wallet security / backup</Button>}
               {security && <div className="space-y-2 rounded border p-3 text-xs"><p>Privy manages your backup in its secure window. Set up multi-factor authentication first; verification is required before export. PairFi cannot read your wallet keys.</p><Button variant="outline" className="w-full" onClick={() => session && closeFor(() => void session.security())}>Continue to secure backup</Button></div>}
               <Button className="w-full" variant="outline" disabled={session?.busy} onClick={() => void session?.logout()}>Sign out</Button>
@@ -69,8 +69,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
               {!session && <p className="text-xs text-muted-foreground">Social sign-in is unavailable. You can still connect an existing wallet and browse markets.</p>}
               {!session && process.env.NEXT_PUBLIC_PRIVY_APP_ID && <Button variant="ghost" className="w-full" onClick={() => window.location.reload()}>Retry social sign-in</Button>}
               {session && !session.ready && <p className="text-xs text-muted-foreground">Sign-in is starting. If it doesn’t respond, use the independent wallet connection below.</p>}
-              {session?.authenticated && !connected && <p className="text-xs">Signed in. Your wallet may still be loading. Reopen sign-in to retry, or select a connected wallet below.</p>}
-              {session?.wallets.map((wallet) => <Button key={wallet.address} variant="outline" className="w-full" onClick={() => void session.select(wallet.address)}>Use {shortAddress(wallet.address)}</Button>)}
+              {session?.authenticated && !connected && <p className="text-xs">Signed in. Your wallet may still be loading. Reopen sign-in to retry, or connect an existing wallet below.</p>}
               <div className="border-t pt-3">
                 {session ? <Button variant="outline" className="w-full" disabled={!session.ready} onClick={() => closeFor(session.connect)}>Connect existing wallet</Button> : <ExternalWalletButton connectLabel="Connect existing wallet" />}
               </div>
@@ -78,8 +77,8 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
             </div>
           )}
           {(notice || session?.error) && <p role="alert" className="text-xs text-amber-300">{notice || session?.error}</p>}
-          <p className="text-[11px] text-muted-foreground">PairFi transactions: {activeChain.name} ({activeChain.id}). Robinhood Mainnet (4663) discovery is read-only.</p>
-          {session && <Button variant="ghost" size="sm" onClick={() => closeFor(session.fallback)}>Use independent external wallet connection</Button>}
+          <p className="text-[11px] text-muted-foreground">PairFi transactions: {activeChain.name} ({activeChain.id}). Robinhood Mainnet (4663) is planned and is not an active V1 market.</p>
+          {connected && session && <Button variant="ghost" size="sm" onClick={() => closeFor(session.fallback)}>Use independent external wallet connection</Button>}
         </DialogContent>
       </Dialog>
     </>

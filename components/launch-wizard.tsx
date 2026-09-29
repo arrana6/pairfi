@@ -4,7 +4,7 @@ import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useReadContract, useReadContracts } from "wagmi";
+import { useReadContract, useReadContracts, useSwitchChain } from "wagmi";
 import { decodeEventLog, formatUnits, type Address, type Hash } from "viem";
 import { usePublicClient } from "wagmi";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Rocket, Upload } from "lucide-react";
@@ -82,9 +82,11 @@ export function LaunchWizard() {
   const searchParams = useSearchParams();
   const existingToken = searchParams.get("token");
   const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
+  const { switchChainAsync } = useSwitchChain();
   const publicClient = usePublicClient({ chainId: activeChain.id });
   const { data: config } = useConfig();
   const [step, setStep] = useState(0);
+  const [showErrors, setShowErrors] = useState(false);
   const [form, setForm] = useState<TokenForm>(emptyForm);
   const [quote, setQuote] = useState<Asset | null>(null);
   const [similar, setSimilar] = useState<{ address: string; name: string }[]>([]);
@@ -96,6 +98,7 @@ export function LaunchWizard() {
   const tx = useTransaction();
 
   const errors = useMemo(() => validate(form), [form]);
+  const visibleErrors = showErrors ? errors : {};
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
   const previewLocked = config?.previewLockTrading ?? false;
   const protocolReady = (config?.protocolConfigured ?? isProtocolConfigured) && isProtocolConfigured;
@@ -243,7 +246,7 @@ export function LaunchWizard() {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="space-y-6">
-        <ol className="flex items-center gap-2 text-xs">
+        <ol className="flex flex-wrap items-center gap-2 text-xs">
           {STEPS.map((s, i) => (
             <li key={s} className="flex items-center gap-2">
               <span className={cn("grid size-6 place-items-center rounded-full border text-[11px] font-medium", i < step ? "border-emerald-400 bg-emerald-400/20 text-emerald-200" : i === step ? "border-primary bg-primary/20 text-foreground" : "text-muted-foreground")}>
@@ -261,8 +264,9 @@ export function LaunchWizard() {
           </div>
         )}
         {wrongChain && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. PairFi uses {activeChain.name} ({activeChain.id}).
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. PairFi uses {activeChain.name} ({activeChain.id}).</p>
+            <Button size="sm" variant="outline" onClick={() => void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined)}>Switch to {activeChain.name}</Button>
           </div>
         )}
         {launchesPaused && (
@@ -283,10 +287,10 @@ export function LaunchWizard() {
               <p className="text-sm text-muted-foreground">Choose a name and symbol for your token.</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-              <FieldBlock label="Token name" error={errors.name}>
+              <FieldBlock label="Token name" error={visibleErrors.name}>
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="AI Dog" maxLength={48} />
               </FieldBlock>
-              <FieldBlock label="Token symbol" error={errors.symbol} hint="2–12 uppercase letters or digits">
+              <FieldBlock label="Token symbol" error={visibleErrors.symbol} hint="2–12 uppercase letters or digits">
                 <Input value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} placeholder="AIDOG" maxLength={12} className="mono" />
               </FieldBlock>
             </div>
@@ -315,14 +319,14 @@ export function LaunchWizard() {
             </FieldBlock>
             <FieldBlock label="Supply"><Input aria-label="Supply" readOnly value={launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "Unavailable"} /><p className="mt-1 text-xs text-muted-foreground">Fixed by the current launch settings.</p></FieldBlock>
             <details className="space-y-4"><summary className="cursor-pointer text-sm text-muted-foreground">Optional description and links</summary>
-            <FieldBlock label="Description" hint="optional" error={errors.description}>
+            <FieldBlock label="Description" hint="optional" error={visibleErrors.description}>
               <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What is this token about?" rows={3} maxLength={600} />
             </FieldBlock>
             <div>
               <p className="mb-2 text-xs text-muted-foreground">Project links are optional. Leave blank if you do not have a site or socials.</p>
               <div className="grid gap-4 md:grid-cols-2">
                 {SOCIAL_FIELDS.map((field) => (
-                  <FieldBlock key={field.key} label={field.label} hint="optional" error={errors[field.key]}>
+                  <FieldBlock key={field.key} label={field.label} hint="optional" error={visibleErrors[field.key]}>
                     <Input
                       value={form[field.key]}
                       onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
@@ -358,6 +362,7 @@ export function LaunchWizard() {
             {preview.isError && (
               <p className="text-sm text-amber-300">The oracle for {quote?.symbol} is stale or unavailable, so the factory cannot size the curve. Launching will revert until the feed recovers.</p>
             )}
+            {showErrors && !quoteValid && <p className="text-sm text-rose-300">Choose an active quote asset with a healthy price feed.</p>}
           </section>
         )}
 
@@ -413,7 +418,7 @@ export function LaunchWizard() {
                 <Rocket className="size-4" /> {previewLocked ? "Launch locked in this preview" : readyError ? "Contracts not configured" : tx.busy ? "Confirm in wallet…" : "Launch Token"}
               </Button>
             )}
-            <TransactionStatus state={tx.state} onDismiss={tx.reset} />
+            <TransactionStatus state={tx.state} onDismiss={tx.reset} onRetry={tx.state.stage === "failed" ? () => void launch() : undefined} />
             {launchResult && (
               <LaunchReceipt
                 result={launchResult}
@@ -431,7 +436,18 @@ export function LaunchWizard() {
             <ArrowLeft className="size-4" /> Back
           </Button>
           {step < STEPS.length - 1 && (
-            <Button onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
+            <Button onClick={() => {
+              if (step === 0 && Object.keys(errors).length > 0) {
+                setShowErrors(true);
+                return;
+              }
+              if (step === 1 && !canNext) {
+                setShowErrors(true);
+                return;
+              }
+              setShowErrors(false);
+              setStep((s) => s + 1);
+            }}>
               Continue <ArrowRight className="size-4" />
             </Button>
           )}
