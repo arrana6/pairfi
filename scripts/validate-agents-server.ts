@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import { agentsDatabaseUrl, setAgentsDatabaseForTests, type AgentsDatabase } from "../lib/agents/db";
+import { proxyAgentsApi } from "../lib/agents/live/api-proxy";
+import { setNativeCatalogForTests, type NativeCatalog, type NativeMarketFact } from "../lib/agents/live/native-catalog";
+import { getPairBuilder, getSuggestion, listSuggestions, setAgentsChainReaderForTests, startPairBuilder } from "../lib/agents/live/service";
+import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
+import type { ChainSnapshot } from "../lib/agents/live/builder/preflight";
+import type { QuoteCandidate } from "../lib/agents/live/scout/signals";
+import { agentsHealthBody, handleAgentsRequest } from "./agents/server";
+
+const now = new Date("2026-09-29T12:00:00.000Z");
+const base = "0x1111111111111111111111111111111111111111";
+const weth = "0x2222222222222222222222222222222222222222";
+const usdg = "0x3333333333333333333333333333333333333333";
+const creator = "0x4444444444444444444444444444444444444444";
+const admin = "0x5555555555555555555555555555555555555555";
+const token = "a".repeat(64);
+const password = "agents-db-password";
+
+function pair(overrides: Partial<NativeMarketFact> = {}): NativeMarketFact {
+  return {
+    pairId: "pair-1",
+    baseToken: base,
+    baseSymbol: "PAIR",
+    quoteAsset: weth,
+    quoteSymbol: "WETH",
+    status: "GRADUATED",
+    isPrimary: true,
+    volume24hUsd: "1200",
+    tradeCount: 12,
+    buyCount: 8,
+    sellCount: 4,
+    priceUsd: "0.2",
+    launchPriceUsd: "0.1",
+    lastTradeAt: "2026-09-29T11:00:00.000Z",
+    creator,
+    createdAt: "2020-01-01T00:00:00.000Z",
+    txHash: null,
+    ...overrides,
+  };
+}
+
+function quote(overrides: Partial<QuoteCandidate> = {}): QuoteCandidate {
+  return { address: usdg, symbol: "USDG", status: "ACTIVE", oracleStatus: "HEALTHY", type: "STABLECOIN", ...overrides };
+}
+
+function snapshot(overrides: Partial<ChainSnapshot> = {}): ChainSnapshot {
+  return {
+    chainId: 46630,
+    expectedChainId: 46630,
+    baseToken: base,
+    quoteAsset: usdg,
+    caller: creator,
+    pairFiNative: true,
+    indexedToken: true,
+    creator,
+    primaryRead: "ok",
+    primaryPairId: "0xabc",
+    primaryStatus: "GRADUATED",
+    primaryGraduationRequired: true,
+    quoteStatus: "ACTIVE",
+    quoteOracleHealthy: true,
+    duplicatePair: false,
+    callerIsCreator: true,
+    callerIsAssetManager: false,
+    callerIsSuperAdmin: false,
+    totalSupply: "1000000000000000000000000000",
+    minSeed: "50000000000000000000000000",
+    seedBps: 500,
+    tokenBalance: "60000000000000000000000000",
+    activationFee: "1000000",
+    feeBalance: "2000000",
+    secondaryGraduationTarget: "424242",
+    simulationPrepared: true,
+    simulationError: null,
+    agentSignerRequested: false,
+    ...overrides,
+  };
+}
+
+function chain(overrides: Partial<ChainSnapshot> = {}): ChainRead {
+  return { snapshot: snapshot(overrides), baseSymbol: "PAIR", quoteSymbol: "USDG", assetType: "STABLECOIN", creator };
+}
+
+function catalog(overrides: Partial<NativeCatalog> = {}): NativeCatalog {
+  return { available: true, reason: null, pairs: [pair()], quotes: [quote()], ...overrides };
+}
+
+type SuggestionRow = {
+  id: string;
+  agentType: string;
+  baseToken: string;
+  baseSymbol: string;
+  quoteAsset: string;
+  quoteSymbol: string;
+  category: string;
+  score: number;
+  confidence: number;
+  confidenceLabel: string;
+  rationale: unknown;
+  signalData: unknown;
+  status: string;
+  eligibility: string;
+  eligibilityReason: string | null;
+  creator: string;
+  pairId: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+  updatedAt: Date;
+};
+
+type ProposalRow = {
+  id: string;
+  suggestionId: string | null;
+  sourceAgent: string;
+  sourceSignals: unknown;
+  baseToken: string;
+  baseSymbol: string;
+  quoteAsset: string;
+  quoteSymbol: string;
+  category: string;
+  status: string;
+  approvalPolicy: string;
+  approvedBy: string | null;
+  rejectedBy: string | null;
+  rejectionReason: string | null;
+  eligibility: unknown;
+  createdAt: Date;
+  expiresAt: Date;
+  executedTxHash: string | null;
+  executedPairId: string | null;
+  updatedAt: Date;
+  suggestion?: { creator: string } | null;
+};
+
+function memoryDatabase() {
+  const suggestions: SuggestionRow[] = [];
+  const proposals: ProposalRow[] = [];
+  const database = {
+    agentSuggestion: {
+      async findMany(args: { where?: { creator?: string; status?: { in: string[] } }; orderBy?: { score: "desc" }; take?: number }) {
+        let rows = suggestions.slice();
+        if (args.where?.creator) rows = rows.filter((row) => row.creator === args.where?.creator);
+        if (args.where?.status?.in) rows = rows.filter((row) => args.where?.status?.in.includes(row.status));
+        if (args.orderBy?.score === "desc") rows.sort((a, b) => b.score - a.score);
+        return rows.slice(0, args.take ?? rows.length);
+      },
+      async findUnique(args: { where: { id: string } }) {
+        return suggestions.find((row) => row.id === args.where.id) ?? null;
+      },
+      async create(args: { data: SuggestionRow }) {
+        const row = { ...args.data, updatedAt: args.data.updatedAt ?? now };
+        suggestions.push(row);
+        return row;
+      },
+      async update(args: { where: { id: string }; data: Partial<SuggestionRow> }) {
+        const row = suggestions.find((item) => item.id === args.where.id);
+        if (!row) throw new Error("missing suggestion");
+        Object.assign(row, args.data, { updatedAt: now });
+        return row;
+      },
+      async updateMany(args: { where: { id: { in: string[] } }; data: Partial<SuggestionRow> }) {
+        let count = 0;
+        for (const row of suggestions) {
+          if (!args.where.id.in.includes(row.id)) continue;
+          Object.assign(row, args.data);
+          count += 1;
+        }
+        return { count };
+      },
+    },
+    agentPairProposal: {
+      async findUnique(args: { where: { id: string } }) {
+        const row = proposals.find((item) => item.id === args.where.id);
+        return row ? { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null } : null;
+      },
+      async create(args: { data: ProposalRow }) {
+        const row = {
+          ...args.data,
+          createdAt: args.data.createdAt ?? now,
+          updatedAt: now,
+          suggestion: suggestions.find((item) => item.id === args.data.suggestionId) ?? null,
+        };
+        proposals.push(row);
+        return row;
+      },
+      async update(args: { where: { id: string }; data: Partial<ProposalRow> }) {
+        const row = proposals.find((item) => item.id === args.where.id);
+        if (!row) throw new Error("missing proposal");
+        Object.assign(row, args.data, { updatedAt: now });
+        return { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null };
+      },
+    },
+  };
+  return { database: database as unknown as AgentsDatabase, suggestions, proposals };
+}
+
+function request(method: string, path: string, headers: Record<string, string> = {}): IncomingMessage {
+  return { method, url: path, headers } as IncomingMessage;
+}
+
+async function main() {
+const previousUrl = process.env.AGENTS_DATABASE_URL;
+const previousDatabaseUrl = process.env.DATABASE_URL;
+const previousNative = process.env.PAIRFI_NATIVE_DATABASE_URL;
+const previousDiscovery = process.env.DISCOVERY_DATABASE_URL;
+const previousAgentsUrl = process.env.PAIRFI_AGENTS_API_URL;
+const previousAgentsToken = process.env.PAIRFI_AGENTS_API_TOKEN;
+const previousFetch = globalThis.fetch;
+
+try {
+  delete process.env.AGENTS_DATABASE_URL;
+  process.env.DATABASE_URL = "postgresql://pairfi:secret@127.0.0.1:5432/pairfi_native_46630";
+  process.env.PAIRFI_NATIVE_DATABASE_URL = process.env.DATABASE_URL;
+  process.env.DISCOVERY_DATABASE_URL = "postgresql://pairfi:secret@127.0.0.1:5432/pairfi_discovery";
+  assert.throws(() => agentsDatabaseUrl(), /AGENTS_DATABASE_URL is not configured/);
+  assert.throws(() => agentsDatabaseUrl({ AGENTS_DATABASE_URL: process.env.DATABASE_URL, DATABASE_URL: process.env.DATABASE_URL }), /separate from native/);
+  assert.throws(() => agentsDatabaseUrl({ AGENTS_DATABASE_URL: process.env.DISCOVERY_DATABASE_URL }), /separate from native/);
+  assert.throws(() => agentsDatabaseUrl({ AGENTS_DATABASE_URL: `postgresql://pairfi_agents:${password}@db.example:5432/pairfi_agents_preview` }), /localhost/);
+  const agentsUrl = `postgresql://pairfi_agents:${password}@127.0.0.1:5432/pairfi_agents_preview`;
+  assert.equal(agentsDatabaseUrl({ AGENTS_DATABASE_URL: agentsUrl, DATABASE_URL: process.env.DATABASE_URL }), agentsUrl);
+  process.env.AGENTS_DATABASE_URL = agentsUrl;
+  const health = agentsHealthBody();
+  assert.deepEqual(health, { ok: true, service: "pairfi-agents", database: "pairfi_agents_preview" });
+  assert.equal(JSON.stringify(health).includes(password), false);
+
+  const unauthenticated = await handleAgentsRequest(request("GET", "/api/agents/suggestions"), undefined);
+  assert.equal(unauthenticated.status, 401);
+  const healthResponse = await handleAgentsRequest(request("GET", "/health"), undefined);
+  assert.equal(healthResponse.status, 200);
+  assert.equal(JSON.stringify(healthResponse.body).includes(password), false);
+
+  const memory = memoryDatabase();
+  setAgentsDatabaseForTests(memory.database);
+  setNativeCatalogForTests(async () => catalog());
+  setAgentsChainReaderForTests(async () => chain());
+
+  const created = await listSuggestions({ now });
+  assert.equal(created.available, true);
+  assert.equal(created.suggestions.length, 1);
+  assert.equal(memory.suggestions.length, 1);
+  const suggestionId = created.suggestions[0].id;
+  const read = await getSuggestion(suggestionId, now);
+  assert.equal(read?.id, suggestionId);
+  assert.equal(read?.baseSymbol, "PAIR");
+
+  const authed = await handleAgentsRequest(request("GET", "/api/agents/suggestions", {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+  }), undefined, { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  assert.equal(authed.status, 200);
+  assert.equal((authed.body as { suggestions: unknown[] }).suggestions.length, 1);
+
+  const proposal = await startPairBuilder({ baseToken: base, quoteAsset: usdg, caller: creator, suggestionId, now });
+  assert.equal(proposal.storedStatus, "AWAITING_APPROVAL");
+  assert.equal(proposal.secondaryPairHref, null);
+  memory.proposals[0].eligibility = { eligible: true };
+  setAgentsChainReaderForTests(async () => chain({ primaryStatus: "ACTIVE_CURVE" }));
+  const blocked = await getPairBuilder(proposal.id, creator, now);
+  assert.equal(blocked?.report.eligible, false);
+  assert.equal(blocked?.secondaryPairHref, null);
+  assert.notEqual((blocked?.report.checks.find((check) => check.id === "primary-graduated")?.state), "pass");
+
+  setAgentsChainReaderForTests(async () => chain());
+  const denied = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${suggestionId}/approve`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  assert.equal(denied.status, 403);
+  const approved = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-admin-wallet": admin,
+  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  assert.equal(approved.status, 200);
+  assert.equal((approved.body as { storedStatus: string }).storedStatus, "AWAITING_CREATOR");
+
+  const second = await startPairBuilder({ baseToken: base, quoteAsset: usdg, caller: creator, now });
+  const rejected = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(second.id)}/reject`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-admin-wallet": admin,
+  }), Buffer.from(JSON.stringify({ reason: "Not this quote." })), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  assert.equal(rejected.status, 200);
+  assert.equal((rejected.body as { storedStatus: string }).storedStatus, "REJECTED");
+
+  setNativeCatalogForTests(async () => ({ available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] }));
+  const unavailable = await listSuggestions({ now });
+  assert.equal(unavailable.available, false);
+  assert.equal(unavailable.suggestions.length, 0);
+
+  const dyor = await handleAgentsRequest(request("GET", `/api/intel/dyor/46630/${base}`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+  }), undefined, { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  assert.equal(dyor.status, 503);
+  assert.equal((dyor.body as { invented: boolean }).invented, false);
+  assert.equal(JSON.stringify(dyor.body).includes("0.2"), false);
+
+  process.env.PAIRFI_AGENTS_API_URL = "http://127.0.0.1:4192";
+  process.env.PAIRFI_AGENTS_API_TOKEN = token;
+  let forwarded = "";
+  globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+    forwarded = String((init?.headers as Headers).get("authorization"));
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const proxied = await proxyAgentsApi(new Request("https://pairfi-git-integration-pairfi-v1-agents-me-deb8.vercel.app/api/agents/suggestions"));
+  assert.equal(proxied.status, 200);
+  assert.equal(forwarded, `Bearer ${token}`);
+  assert.equal((await proxied.text()).includes(token), false);
+
+  const serverSource = readFileSync(new URL("./agents/server.ts", import.meta.url), "utf8");
+  const serviceSource = readFileSync(new URL("../lib/agents/live/service.ts", import.meta.url), "utf8");
+  const dbSource = readFileSync(new URL("../lib/agents/db.ts", import.meta.url), "utf8");
+  const approveSource = readFileSync(new URL("../app/api/agents/suggestions/[id]/approve/route.ts", import.meta.url), "utf8");
+  const rejectSource = readFileSync(new URL("../app/api/agents/suggestions/[id]/reject/route.ts", import.meta.url), "utf8");
+  assert.match(serviceSource, /readChainSnapshot/);
+  assert.match(serviceSource, /loadNativeCatalog/);
+  assert.doesNotMatch(serviceSource, /from "@\/lib\/db"|prisma\.(pair|asset|token|trade|holder)|discovered(Market|Asset|Swap)/);
+  assert.doesNotMatch(dbSource, /client\.(pair|asset|token|trade|holder|discovered)/);
+  assert.doesNotMatch(serverSource + serviceSource, /sendTransaction|writeContract|privateKey/);
+  assert.match(approveSource, /adminRoute\(\["SUPER_ADMIN", "ASSET_MANAGER"\]/);
+  assert.match(rejectSource, /adminRoute\(\["SUPER_ADMIN", "ASSET_MANAGER"\]/);
+  assert.match(approveSource + rejectSource, /proxyAgentsApi/);
+  console.log("agents server validation passed");
+} finally {
+  setAgentsDatabaseForTests(null);
+  setNativeCatalogForTests(null);
+  setAgentsChainReaderForTests(null);
+  if (previousUrl == null) delete process.env.AGENTS_DATABASE_URL;
+  else process.env.AGENTS_DATABASE_URL = previousUrl;
+  if (previousDatabaseUrl == null) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = previousDatabaseUrl;
+  if (previousNative == null) delete process.env.PAIRFI_NATIVE_DATABASE_URL;
+  else process.env.PAIRFI_NATIVE_DATABASE_URL = previousNative;
+  if (previousDiscovery == null) delete process.env.DISCOVERY_DATABASE_URL;
+  else process.env.DISCOVERY_DATABASE_URL = previousDiscovery;
+  if (previousAgentsUrl == null) delete process.env.PAIRFI_AGENTS_API_URL;
+  else process.env.PAIRFI_AGENTS_API_URL = previousAgentsUrl;
+  if (previousAgentsToken == null) delete process.env.PAIRFI_AGENTS_API_TOKEN;
+  else process.env.PAIRFI_AGENTS_API_TOKEN = previousAgentsToken;
+  globalThis.fetch = previousFetch;
+}
+}
+
+void main();

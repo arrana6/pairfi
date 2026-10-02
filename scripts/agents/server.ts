@@ -1,0 +1,137 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { timingSafeEqual } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { agentsDatabaseName } from "@/lib/agents/db";
+import { agentsPreviewHost, AgentFlowError, getPairBuilder, getSuggestion, listSuggestions, reviewProposal, reviewSuggestion, startPairBuilder } from "@/lib/agents/live/service";
+import { normalizeAgentAddress } from "@/lib/agents/live/types";
+
+const HOST = "127.0.0.1";
+const PREVIEW_HOST = /^pairfi-[a-z0-9-]+-me-deb8\.vercel\.app$/;
+
+export function agentsHealthBody(env: Record<string, string | undefined> = process.env) {
+  return { ok: true, service: "pairfi-agents", database: agentsDatabaseName(env) };
+}
+
+export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | undefined, env: Record<string, string | undefined> = process.env): Promise<{ status: number; body: unknown }> {
+  const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  if (req.method === "GET" && url.pathname === "/health") {
+    try {
+      return { status: 200, body: agentsHealthBody(env) };
+    } catch {
+      return { status: 503, body: { ok: false, service: "pairfi-agents" } };
+    }
+  }
+  if (!authorized(req.headers.authorization, env.PAIRFI_AGENTS_API_TOKEN ?? "")) return { status: 401, body: { error: "unauthorized" } };
+  if (req.headers.origin) return { status: 403, body: { error: "browser_access_denied" } };
+  const host = header(req, "x-pairfi-preview-host");
+  const localTest = env.PAIRFI_AGENTS_LOCAL_TEST === "1" && /^127\.0\.0\.1:\d+$/.test(host);
+  if (!PREVIEW_HOST.test(host) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
+  try {
+    return await agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet")));
+  } catch (err) {
+    if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
+    return { status: 503, body: { error: "agents_unavailable", code: "AGENTS_UNAVAILABLE" } };
+  }
+}
+
+async function dispatch(method: string, url: URL, body: Buffer | undefined, adminWallet: string): Promise<{ status: number; body: unknown }> {
+  const suggestion = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)$/);
+  const suggestionAction = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)\/(approve|reject|review)$/);
+  const proposal = url.pathname.match(/^\/api\/agents\/pair-builder\/([^/]+)$/);
+  const dyor = url.pathname.match(/^\/api\/intel\/dyor\/([^/]+)\/([^/]+)$/);
+  if (method === "GET" && url.pathname === "/api/agents/suggestions") {
+    const creator = normalizeAgentAddress(url.searchParams.get("creator"));
+    if (url.searchParams.get("creator") && !creator) return { status: 400, body: { error: "Invalid creator address." } };
+    return { status: 200, body: await listSuggestions({ creator }) };
+  }
+  if (method === "GET" && suggestion) {
+    const row = await getSuggestion(decodeURIComponent(suggestion[1]));
+    return row ? { status: 200, body: row } : { status: 404, body: { error: "Suggestion not found." } };
+  }
+  if (method === "POST" && suggestionAction?.[2] === "review") {
+    return { status: 200, body: await reviewSuggestion(decodeURIComponent(suggestionAction[1]), caller(body)) };
+  }
+  if (method === "POST" && (suggestionAction?.[2] === "approve" || suggestionAction?.[2] === "reject")) {
+    const wallet = normalizeAgentAddress(adminWallet);
+    if (!wallet) return { status: 403, body: { error: "admin_required" } };
+    const action = suggestionAction[2];
+    return { status: 200, body: await reviewProposal(decodeURIComponent(suggestionAction[1]), action, wallet, action === "reject" ? reason(body) : undefined) };
+  }
+  if (method === "POST" && url.pathname === "/api/agents/pair-builder") {
+    const payload = jsonBody(body);
+    return { status: 200, body: await startPairBuilder({
+      baseToken: text(payload.baseToken),
+      quoteAsset: text(payload.quoteAsset),
+      caller: typeof payload.caller === "string" ? normalizeAgentAddress(payload.caller) : null,
+      suggestionId: typeof payload.suggestionId === "string" ? payload.suggestionId : null,
+    }) };
+  }
+  if (method === "GET" && proposal) {
+    const row = await getPairBuilder(decodeURIComponent(proposal[1]), normalizeAgentAddress(url.searchParams.get("caller")));
+    return row ? { status: 200, body: row } : { status: 404, body: { error: "Proposal not found." } };
+  }
+  if (method === "GET" && dyor) {
+    return { status: 503, body: { error: "DYOR market data is unavailable.", code: "DYOR_UNAVAILABLE", invented: false } };
+  }
+  return { status: 404, body: { error: "not_found" } };
+}
+
+function authorized(headerValue: string | undefined, token: string) {
+  if (token.length < 32) return false;
+  const got = Buffer.from(headerValue ?? "");
+  const expected = Buffer.from(`Bearer ${token}`);
+  return got.length === expected.length && timingSafeEqual(got, expected);
+}
+
+function header(req: IncomingMessage, name: string) {
+  const value = req.headers[name];
+  return typeof value === "string" ? value : "";
+}
+
+function jsonBody(body: Buffer | undefined): Record<string, unknown> {
+  if (!body?.length) return {};
+  const parsed = JSON.parse(body.toString("utf8")) as unknown;
+  return parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+}
+
+function caller(body: Buffer | undefined) {
+  const payload = jsonBody(body);
+  return typeof payload.caller === "string" ? normalizeAgentAddress(payload.caller) : null;
+}
+
+function reason(body: Buffer | undefined) {
+  const payload = jsonBody(body);
+  return typeof payload.reason === "string" ? payload.reason : undefined;
+}
+
+function text(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
+export function startAgentsServer(env: Record<string, string | undefined> = process.env) {
+  if ((env.HOST ?? HOST) !== HOST) throw new Error("Agents API must bind to 127.0.0.1");
+  const port = Number(env.PORT ?? 4192);
+  const server = createServer({ maxHeaderSize: 16384 }, async (req, res) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 512_000) return send(res, 413, { error: "request_too_large" });
+      chunks.push(Buffer.from(chunk));
+    }
+    const result = await handleAgentsRequest(req, Buffer.concat(chunks), env);
+    send(res, result.status, result.body);
+  });
+  server.listen(port, HOST);
+  return server;
+}
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  if (res.writableEnded) return;
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+  res.end(JSON.stringify(body));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startAgentsServer();
+}

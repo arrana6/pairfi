@@ -1,13 +1,16 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { Prisma, prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { agentsDatabase, type AgentsDatabase } from "@/lib/agents/db";
 import { activeChain } from "@/lib/chain/config";
 import { decideAdminReview, decideApproval, displayProposalStatus, V1_APPROVAL_POLICY, type ApprovalMode } from "@/lib/agents/live/builder/approval";
-import { readChainSnapshot } from "@/lib/agents/live/builder/chain-reader";
+import { readChainSnapshot, type ChainRead } from "@/lib/agents/live/builder/chain-reader";
 import { evaluatePreflight, type ChainSnapshot, type PreflightReport } from "@/lib/agents/live/builder/preflight";
 import { secondaryPairPath } from "@/lib/agents/live/builder/handoff";
 import { pairFiSecondaryPairStrategy, type PreparedCreation } from "@/lib/agents/live/builder/strategy";
+import { loadNativeCatalog, type NativeMarketFact } from "@/lib/agents/live/native-catalog";
 import { generatePairScoutSuggestions } from "@/lib/agents/live/scout/generate";
-import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/signals";
+import type { QuoteCandidate } from "@/lib/agents/live/scout/signals";
 import { createExternalStockTrendProvider } from "@/lib/agents/live/trends/external-stock";
 import type { TrendResult } from "@/lib/agents/live/trends/provider";
 import {
@@ -22,6 +25,28 @@ import {
 
 const STOCK_TYPES = new Set(["STOCK_TOKEN", "ETF", "RWA"]);
 const STICKY = new Set<SuggestionStatus>(["REVIEWING", "APPROVED", "REJECTED", "AWAITING_CREATOR", "CREATED"]);
+
+let chainOverride: ((input: { baseToken: string; quoteAsset: string; caller: string | null; expectedChainId: number }) => Promise<ChainRead>) | null = null;
+let previewHostOverride: string | null = null;
+export const agentsPreviewHost = new AsyncLocalStorage<string>();
+
+export function setAgentsChainReaderForTests(reader: typeof chainOverride) {
+  if (process.env.NODE_ENV === "production") throw new Error("Agents chain test override is refused in production.");
+  chainOverride = reader;
+}
+
+export function setAgentsPreviewHostForTests(host: string | null) {
+  if (process.env.NODE_ENV === "production") throw new Error("Agents preview-host test override is refused in production.");
+  previewHostOverride = host;
+}
+
+function database(): AgentsDatabase {
+  return agentsDatabase();
+}
+
+function previewHost(): string {
+  return agentsPreviewHost.getStore() ?? previewHostOverride ?? "pairfi-git-integration-pairfi-v1-agents-me-deb8.vercel.app";
+}
 
 export type ScoutFeed = {
   available: boolean;
@@ -73,37 +98,32 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
   const now = input.now ?? new Date();
   const externalProvider = createExternalStockTrendProvider();
   try {
-    const [pairRows, quoteRows] = await Promise.all([
-      prisma.pair.findMany({
-        where: { hidden: false },
-        include: { base: true, quote: true },
-        orderBy: { volume24hUsd: "desc" },
-        take: 200,
-      }),
-      prisma.asset.findMany({ where: { status: "ACTIVE" }, take: 50 }),
-    ]);
-    const pairs = pairRows.map(toSignal);
-    const quotes: QuoteCandidate[] = quoteRows.map((quote) => ({
-      address: quote.address,
-      symbol: quote.symbol,
-      status: quote.status,
-      oracleStatus: quote.oracleStatus,
-      type: quote.type,
-    }));
+    const catalog = await loadNativeCatalog(previewHost());
+    if (!catalog.available) {
+      return {
+        available: false,
+        reason: catalog.reason ?? "PairFi native API is unavailable.",
+        notes: [],
+        external: { available: false, provider: externalProvider.id, reason: "External trend lookup was not run because native market data is unavailable." },
+        suggestions: [],
+      };
+    }
+    const pairs = catalog.pairs;
+    const quotes: QuoteCandidate[] = catalog.quotes;
     const trends = await externalProvider.load({ symbols: [...new Set(pairs.map((pair) => pair.baseSymbol).filter(Boolean))] });
     const generated = generatePairScoutSuggestions({ now, pairs, quotes, trends, limit: 12 });
     await persistSuggestions(generated.suggestions);
     const freshIds = new Set(generated.suggestions.map((item) => item.id));
-    const open = await prisma.agentSuggestion.findMany({
+    const open = await database().agentSuggestion.findMany({
       where: { agentType: "PAIR_SCOUT", status: { in: ["SUGGESTED", "NOT_ELIGIBLE"] } },
       select: { id: true },
     });
     const staleIds = open.map((row) => row.id).filter((id) => !freshIds.has(id));
     if (staleIds.length) {
-      await prisma.agentSuggestion.updateMany({ where: { id: { in: staleIds } }, data: { status: "EXPIRED" } });
+      await database().agentSuggestion.updateMany({ where: { id: { in: staleIds } }, data: { status: "EXPIRED" } });
     }
     const creator = normalizeAgentAddress(input.creator);
-    const stored = await prisma.agentSuggestion.findMany({
+    const stored = await database().agentSuggestion.findMany({
       where: creator ? { creator } : undefined,
       orderBy: { score: "desc" },
       take: input.limit ?? 12,
@@ -128,11 +148,11 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
 }
 
 export async function getSuggestion(id: string, now = new Date()): Promise<AgentSuggestion | null> {
-  const row = await prisma.agentSuggestion.findUnique({ where: { id } });
+  const row = await database().agentSuggestion.findUnique({ where: { id } });
   if (!row) return null;
   const suggestion = withSuggestionExpiry(toSuggestion(row), now);
   if (suggestion.status === "EXPIRED" && row.status !== "EXPIRED") {
-    await prisma.agentSuggestion.update({ where: { id }, data: { status: "EXPIRED" } });
+    await database().agentSuggestion.update({ where: { id }, data: { status: "EXPIRED" } });
   }
   return suggestion;
 }
@@ -178,10 +198,10 @@ export async function startPairBuilder(input: { baseToken: string; quoteAsset: s
 }
 
 export async function getPairBuilder(id: string, caller: string | null, now = new Date()): Promise<ProposalView | null> {
-  const row = await prisma.agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
+  const row = await database().agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
   if (!row) return null;
   if (row.expiresAt.getTime() <= now.getTime() && row.status !== "CREATED" && row.status !== "REJECTED") {
-    await prisma.agentPairProposal.update({ where: { id }, data: { status: "EXPIRED" } });
+    await database().agentPairProposal.update({ where: { id }, data: { status: "EXPIRED" } });
     row.status = "EXPIRED";
   }
   const read = await hydrate(row.baseToken, row.quoteAsset, caller);
@@ -192,7 +212,7 @@ export async function getPairBuilder(id: string, caller: string | null, now = ne
 }
 
 export async function reviewProposal(id: string, action: "approve" | "reject", adminWallet: string, reason?: string): Promise<ProposalView> {
-  const row = await prisma.agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
+  const row = await database().agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
   if (!row) throw new AgentFlowError("Proposal not found.", 404);
   const read = await hydrate(row.baseToken, row.quoteAsset, adminWallet);
   const report = evaluatePreflight(read.snapshot);
@@ -202,7 +222,7 @@ export async function reviewProposal(id: string, action: "approve" | "reject", a
   } catch (err) {
     throw new AgentFlowError(err instanceof Error ? err.message : "Proposal cannot be reviewed.", 409);
   }
-  const updated = await prisma.agentPairProposal.update({
+  const updated = await database().agentPairProposal.update({
     where: { id },
     data: {
       status: next,
@@ -214,7 +234,7 @@ export async function reviewProposal(id: string, action: "approve" | "reject", a
     include: { suggestion: true },
   });
   if (updated.suggestionId) {
-    await prisma.agentSuggestion.update({
+    await database().agentSuggestion.update({
       where: { id: updated.suggestionId },
       data: { status: next === "REJECTED" ? "REJECTED" : "AWAITING_CREATOR" },
     });
@@ -240,7 +260,7 @@ async function createProposal(input: {
   const report = evaluatePreflight(read.snapshot);
   const expired = input.expiresAt.getTime() <= input.now.getTime();
   const decision = decideApproval({ eligible: report.eligible, category, policy: approvalPolicyFromEnv(), expired });
-  const row = await prisma.agentPairProposal.create({
+  const row = await database().agentPairProposal.create({
     data: {
       id: randomUUID(),
       suggestionId: input.suggestionId,
@@ -259,7 +279,7 @@ async function createProposal(input: {
     include: { suggestion: true },
   });
   if (input.suggestionId) {
-    await prisma.agentSuggestion.update({
+    await database().agentSuggestion.update({
       where: { id: input.suggestionId },
       data: { status: suggestionStatusFor(decision.status, report.eligible) },
     });
@@ -268,16 +288,19 @@ async function createProposal(input: {
 }
 
 async function hydrate(baseToken: string, quoteAsset: string, caller: string | null) {
-  const read = await readChainSnapshot({
-    baseToken,
-    quoteAsset,
-    caller: normalizeAgentAddress(caller),
-    expectedChainId: activeChain.id,
-  });
+  const read = chainOverride
+    ? await chainOverride({ baseToken, quoteAsset, caller: normalizeAgentAddress(caller), expectedChainId: activeChain.id })
+    : await readChainSnapshot({
+        baseToken,
+        quoteAsset,
+        caller: normalizeAgentAddress(caller),
+        expectedChainId: activeChain.id,
+      });
   try {
-    const token = await prisma.token.findFirst({ where: { address: { equals: baseToken, mode: "insensitive" } } });
-    read.snapshot.indexedToken = Boolean(token);
-    if (!read.baseSymbol && token) read.baseSymbol = token.symbol;
+    const catalog = await loadNativeCatalog(previewHost());
+    const token = catalog.pairs.find((pair) => pair.baseToken.toLowerCase() === baseToken.toLowerCase());
+    read.snapshot.indexedToken = catalog.available ? Boolean(token) : null;
+    if (!read.baseSymbol && token) read.baseSymbol = token.baseSymbol;
     if (!read.creator && token) read.creator = token.creator.toLowerCase();
   } catch {
     read.snapshot.indexedToken = null;
@@ -351,26 +374,27 @@ function presentProposal(
 }
 
 async function observeCreatedPair(proposalId: string, baseToken: string, quoteAsset: string, createdAt: Date, suggestionId: string | null) {
-  const pair = await prisma.pair.findFirst({
-    where: {
-      baseToken: { equals: baseToken, mode: "insensitive" },
-      quoteAsset: { equals: quoteAsset, mode: "insensitive" },
-      createdAt: { gte: createdAt },
-    },
-    select: { pairId: true, txHash: true },
-  });
+  const catalog = await loadNativeCatalog(previewHost());
+  if (!catalog.available) return null;
+  const pair = catalog.pairs.find((item) => createdAfter(item, baseToken, quoteAsset, createdAt));
   if (!pair) return null;
-  await prisma.agentPairProposal.update({
+  await database().agentPairProposal.update({
     where: { id: proposalId },
     data: { status: "CREATED", executedPairId: pair.pairId, executedTxHash: pair.txHash },
   });
-  if (suggestionId) await prisma.agentSuggestion.update({ where: { id: suggestionId }, data: { status: "CREATED", pairId: pair.pairId } });
-  return pair;
+  if (suggestionId) await database().agentSuggestion.update({ where: { id: suggestionId }, data: { status: "CREATED", pairId: pair.pairId } });
+  return { pairId: pair.pairId, txHash: pair.txHash ?? "" };
+}
+
+function createdAfter(pair: NativeMarketFact, baseToken: string, quoteAsset: string, createdAt: Date) {
+  if (pair.baseToken.toLowerCase() !== baseToken.toLowerCase() || pair.quoteAsset.toLowerCase() !== quoteAsset.toLowerCase()) return false;
+  if (!pair.createdAt) return false;
+  return new Date(pair.createdAt).getTime() >= createdAt.getTime();
 }
 
 async function persistSuggestions(suggestions: AgentSuggestion[]) {
   for (const draft of suggestions) {
-    const existing = await prisma.agentSuggestion.findUnique({ where: { id: draft.id } });
+    const existing = await database().agentSuggestion.findUnique({ where: { id: draft.id } });
     const data = {
       agentType: draft.agentType,
       baseToken: draft.baseToken,
@@ -390,10 +414,10 @@ async function persistSuggestions(suggestions: AgentSuggestion[]) {
       expiresAt: new Date(draft.expiresAt),
     };
     if (!existing) {
-      await prisma.agentSuggestion.create({ data: { ...data, id: draft.id, status: draft.status, createdAt: new Date(draft.createdAt) } });
+      await database().agentSuggestion.create({ data: { ...data, id: draft.id, status: draft.status, createdAt: new Date(draft.createdAt) } });
       continue;
     }
-    await prisma.agentSuggestion.update({
+    await database().agentSuggestion.update({
       where: { id: draft.id },
       data: STICKY.has(existing.status as SuggestionStatus) ? data : { ...data, status: draft.status },
     });
@@ -411,42 +435,6 @@ function suggestionStatusFor(status: ProposalStatus, eligible: boolean): Suggest
 function categoryFromType(type: string | null): PairCategory | null {
   if (!type) return null;
   return STOCK_TYPES.has(type) ? "stock_related" : "other";
-}
-
-function toSignal(pair: {
-  pairId: string;
-  baseToken: string;
-  quoteAsset: string;
-  status: string;
-  isPrimary: boolean;
-  volume24hUsd: { toFixed(): string };
-  tradeCount: number;
-  buyCount: number;
-  sellCount: number;
-  priceUsd: { toFixed(): string };
-  launchPriceUsd: { toFixed(): string } | null;
-  lastTradeAt: Date | null;
-  creator: string;
-  base: { symbol: string; creator: string };
-  quote: { symbol: string };
-}): NativePairSignal {
-  return {
-    pairId: pair.pairId,
-    baseToken: pair.baseToken,
-    baseSymbol: pair.base.symbol,
-    quoteAsset: pair.quoteAsset,
-    quoteSymbol: pair.quote.symbol,
-    status: pair.status,
-    isPrimary: pair.isPrimary,
-    volume24hUsd: pair.volume24hUsd.toFixed(),
-    tradeCount: pair.tradeCount,
-    buyCount: pair.buyCount,
-    sellCount: pair.sellCount,
-    priceUsd: pair.priceUsd.toFixed(),
-    launchPriceUsd: pair.launchPriceUsd?.toFixed() ?? null,
-    lastTradeAt: pair.lastTradeAt?.toISOString() ?? null,
-    creator: pair.base.creator,
-  };
 }
 
 function toSuggestion(row: {

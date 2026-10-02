@@ -1,6 +1,6 @@
 import { error, json } from "@/lib/api/serialize";
 import { getSuggestion } from "@/lib/agents/live/service";
-import { withNativeApi } from "@/lib/native-api";
+import { withAgentsApi } from "@/lib/agents/live/api-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -16,4 +16,4 @@ async function localGET(_req: Request, ctx: { params: Promise<{ id: string }> })
   }
 }
 
-export const GET = withNativeApi(localGET);
+export const GET = withAgentsApi(localGET);

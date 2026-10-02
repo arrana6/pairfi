@@ -1,7 +1,7 @@
 import { error, intParam, json } from "@/lib/api/serialize";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
 import { listSuggestions } from "@/lib/agents/live/service";
-import { withNativeApi } from "@/lib/native-api";
+import { withAgentsApi } from "@/lib/agents/live/api-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -17,4 +17,4 @@ async function localGET(req: Request) {
   }
 }
 
-export const GET = withNativeApi(localGET);
+export const GET = withAgentsApi(localGET);

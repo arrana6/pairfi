@@ -1,7 +1,7 @@
 import { error, json } from "@/lib/api/serialize";
 import { AgentFlowError, reviewSuggestion } from "@/lib/agents/live/service";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
-import { withNativeApi } from "@/lib/native-api";
+import { withAgentsApi } from "@/lib/agents/live/api-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -26,4 +26,4 @@ async function readCaller(req: Request): Promise<string | null> {
   }
 }
 
-export const POST = withNativeApi(localPOST);
+export const POST = withAgentsApi(localPOST);

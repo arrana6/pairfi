@@ -1,11 +1,12 @@
 import { adminRoute } from "@/lib/admin/route";
 import { error, json } from "@/lib/api/serialize";
+import { agentsApiConfigured, proxyAgentsApi } from "@/lib/agents/live/api-proxy";
 import { AgentFlowError, reviewProposal } from "@/lib/agents/live/service";
-import { withNativeApi } from "@/lib/native-api";
 
 export const dynamic = "force-dynamic";
 
 const localPOST = adminRoute(["SUPER_ADMIN", "ASSET_MANAGER"], async (admin, req, ctx: { params: Promise<{ id: string }> }) => {
+  if (agentsApiConfigured()) return proxyAgentsApi(req, { adminWallet: admin.wallet });
   const { id } = await ctx.params;
   let reason: string | undefined;
   try {
@@ -23,4 +24,4 @@ const localPOST = adminRoute(["SUPER_ADMIN", "ASSET_MANAGER"], async (admin, req
   }
 });
 
-export const POST = withNativeApi(localPOST);
+export const POST = localPOST;
