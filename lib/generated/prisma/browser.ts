@@ -213,3 +213,18 @@ export type AgentSuggestion = Prisma.AgentSuggestionModel
  * Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
  */
 export type AgentPairProposal = Prisma.AgentPairProposalModel
+/**
+ * Model AgentDefinition
+ * A user-defined agent. Instructions and filters are application state, not a chain transaction.
+ */
+export type AgentDefinition = Prisma.AgentDefinitionModel
+/**
+ * Model AgentRun
+ * A requested or recorded run. Agent C owns scanning and completion.
+ */
+export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentActivity
+ * Activity that this application actually recorded. Empty sections stay empty.
+ */
+export type AgentActivity = Prisma.AgentActivityModel

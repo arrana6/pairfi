@@ -1,0 +1,84 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { AgentDefinitionError, createAgent, pauseAgent, requestAgentRun, resumeAgent, updateAgent } from "@/lib/agents/definitions/service";
+import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
+import { ensureAgentOwnerId, readAgentOwnerId } from "@/lib/agents/definitions/owner";
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+function refresh(id?: string) {
+  revalidatePath("/agents");
+  revalidatePath("/agents/create");
+  if (id) {
+    revalidatePath(`/agents/my/${id}`);
+    revalidatePath(`/agents/my/${id}/edit`);
+  }
+}
+
+function failure(error: unknown): ActionResult {
+  if (error instanceof AgentDefinitionError) return { ok: false, error: error.message };
+  throw error;
+}
+
+export async function createAgentAction(input: unknown): Promise<{ ok: false; error: string }> {
+  const ownerId = await ensureAgentOwnerId();
+  const body = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  let created;
+  try {
+    created = await createAgent(await getAgentDefinitionStore(), { ...body, ownerId });
+  } catch (error) {
+    return failure(error) as { ok: false; error: string };
+  }
+  refresh(created.id);
+  redirect(`/agents/my/${created.id}`);
+}
+
+export async function updateAgentAction(id: string, input: unknown): Promise<{ ok: false; error: string }> {
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return { ok: false, error: "Agent not found." };
+  try {
+    await updateAgent(await getAgentDefinitionStore(), ownerId, id, input);
+  } catch (error) {
+    return failure(error) as { ok: false; error: string };
+  }
+  refresh(id);
+  redirect(`/agents/my/${id}`);
+}
+
+export async function pauseAgentAction(id: string): Promise<ActionResult> {
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return { ok: false, error: "Agent not found." };
+  try {
+    await pauseAgent(await getAgentDefinitionStore(), ownerId, id);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(id);
+  return { ok: true };
+}
+
+export async function resumeAgentAction(id: string): Promise<ActionResult> {
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return { ok: false, error: "Agent not found." };
+  try {
+    await resumeAgent(await getAgentDefinitionStore(), ownerId, id);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(id);
+  return { ok: true };
+}
+
+export async function requestAgentRunAction(id: string): Promise<ActionResult> {
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return { ok: false, error: "Agent not found." };
+  try {
+    await requestAgentRun(await getAgentDefinitionStore(), ownerId, id);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh(id);
+  return { ok: true };
+}

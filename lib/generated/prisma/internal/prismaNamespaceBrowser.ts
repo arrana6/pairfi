@@ -89,7 +89,10 @@ export const ModelName = {
   WalletObservation: 'WalletObservation',
   TokenTransferCursor: 'TokenTransferCursor',
   AgentSuggestion: 'AgentSuggestion',
-  AgentPairProposal: 'AgentPairProposal'
+  AgentPairProposal: 'AgentPairProposal',
+  AgentDefinition: 'AgentDefinition',
+  AgentRun: 'AgentRun',
+  AgentActivity: 'AgentActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -803,6 +806,54 @@ export const AgentPairProposalScalarFieldEnum = {
 } as const
 
 export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
+
+
+export const AgentDefinitionScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  ownerWallet: 'ownerWallet',
+  name: 'name',
+  template: 'template',
+  instructions: 'instructions',
+  strategyConfig: 'strategyConfig',
+  schedulePreset: 'schedulePreset',
+  enabled: 'enabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  lastRunAt: 'lastRunAt',
+  nextRunAt: 'nextRunAt'
+} as const
+
+export type AgentDefinitionScalarFieldEnum = (typeof AgentDefinitionScalarFieldEnum)[keyof typeof AgentDefinitionScalarFieldEnum]
+
+
+export const AgentRunScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  startedAt: 'startedAt',
+  completedAt: 'completedAt',
+  status: 'status',
+  scannedAssets: 'scannedAssets',
+  scannedPools: 'scannedPools',
+  scannedWallets: 'scannedWallets',
+  signalsGenerated: 'signalsGenerated',
+  suggestionsCreated: 'suggestionsCreated',
+  errorSummary: 'errorSummary',
+  metadata: 'metadata'
+} as const
+
+export type AgentRunScalarFieldEnum = (typeof AgentRunScalarFieldEnum)[keyof typeof AgentRunScalarFieldEnum]
+
+
+export const AgentActivityScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  kind: 'kind',
+  createdAt: 'createdAt',
+  metadata: 'metadata'
+} as const
+
+export type AgentActivityScalarFieldEnum = (typeof AgentActivityScalarFieldEnum)[keyof typeof AgentActivityScalarFieldEnum]
 
 
 export const SortOrder = {

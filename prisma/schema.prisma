@@ -971,3 +971,99 @@ model AgentPairProposal {
   @@index([baseToken, quoteAsset])
   @@index([suggestionId])
 }
+
+// ---------------------------------------------------------------------------
+// User-created PairFi agents. Application state only.
+// Does not alter AgentSuggestion, AgentPairProposal, or protocol tables.
+// Reverse: DROP TABLE "AgentActivity"; DROP TABLE "AgentRun";
+// DROP TABLE "AgentDefinition"; DROP TYPE "AgentActivityKind";
+// DROP TYPE "AgentRunStatus"; DROP TYPE "AgentSchedulePreset";
+// DROP TYPE "AgentDefinitionTemplate";
+// ---------------------------------------------------------------------------
+
+enum AgentDefinitionTemplate {
+  NEW_LAUNCH_HUNTER
+  WHALE_WATCHER
+  MOMENTUM_SCOUT
+  RWA_SCOUT
+  PAIR_HUNTER
+  CUSTOM
+}
+
+enum AgentSchedulePreset {
+  EVERY_5_MINUTES
+  EVERY_15_MINUTES
+  HOURLY
+  EVERY_6_HOURS
+  DAILY
+}
+
+enum AgentRunStatus {
+  REQUESTED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum AgentActivityKind {
+  AGENT_CREATED
+  AGENT_UPDATED
+  AGENT_PAUSED
+  AGENT_RESUMED
+  RUN_STARTED
+  RUN_COMPLETED
+  SUGGESTION_CREATED
+  PROPOSAL_CREATED
+}
+
+/// A user-defined agent. Instructions and filters are application state, not a chain transaction.
+model AgentDefinition {
+  id             String                   @id
+  ownerId        String
+  ownerWallet    String?
+  name           String
+  template       AgentDefinitionTemplate
+  instructions   String
+  strategyConfig Json
+  schedulePreset AgentSchedulePreset
+  enabled        Boolean                  @default(true)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+  lastRunAt      DateTime?
+  nextRunAt      DateTime?
+  runs           AgentRun[]
+  activity       AgentActivity[]
+
+  @@index([ownerId, updatedAt])
+}
+
+/// A requested or recorded run. Agent C owns scanning and completion.
+model AgentRun {
+  id                 String          @id
+  agentId            String
+  startedAt          DateTime
+  completedAt        DateTime?
+  status             AgentRunStatus
+  scannedAssets      Int             @default(0)
+  scannedPools       Int             @default(0)
+  scannedWallets     Int             @default(0)
+  signalsGenerated   Int             @default(0)
+  suggestionsCreated Int             @default(0)
+  errorSummary       String?
+  metadata           Json
+  agent              AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, startedAt])
+}
+
+/// Activity that this application actually recorded. Empty sections stay empty.
+model AgentActivity {
+  id        String             @id
+  agentId   String
+  kind      AgentActivityKind
+  createdAt DateTime           @default(now())
+  metadata  Json
+  agent     AgentDefinition    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt])
+}

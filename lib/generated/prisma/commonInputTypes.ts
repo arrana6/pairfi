@@ -650,6 +650,74 @@ export type EnumAgentApprovalModeWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumAgentApprovalModeFilter<$PrismaModel>
 }
 
+export type EnumAgentDefinitionTemplateFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentDefinitionTemplate | Prisma.EnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel> | $Enums.AgentDefinitionTemplate
+}
+
+export type EnumAgentSchedulePresetFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSchedulePreset | Prisma.EnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel> | $Enums.AgentSchedulePreset
+}
+
+export type EnumAgentDefinitionTemplateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentDefinitionTemplate | Prisma.EnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentDefinitionTemplateWithAggregatesFilter<$PrismaModel> | $Enums.AgentDefinitionTemplate
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel>
+}
+
+export type EnumAgentSchedulePresetWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSchedulePreset | Prisma.EnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSchedulePresetWithAggregatesFilter<$PrismaModel> | $Enums.AgentSchedulePreset
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel>
+}
+
+export type EnumAgentRunStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentRunStatus | Prisma.EnumAgentRunStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel> | $Enums.AgentRunStatus
+}
+
+export type EnumAgentRunStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentRunStatus | Prisma.EnumAgentRunStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentRunStatusWithAggregatesFilter<$PrismaModel> | $Enums.AgentRunStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+}
+
+export type EnumAgentActivityKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentActivityKind | Prisma.EnumAgentActivityKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel> | $Enums.AgentActivityKind
+}
+
+export type EnumAgentActivityKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentActivityKind | Prisma.EnumAgentActivityKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentActivityKindWithAggregatesFilter<$PrismaModel> | $Enums.AgentActivityKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -1243,6 +1311,74 @@ export type NestedEnumAgentApprovalModeWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentApprovalModeFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentApprovalModeFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentDefinitionTemplateFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentDefinitionTemplate | Prisma.EnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel> | $Enums.AgentDefinitionTemplate
+}
+
+export type NestedEnumAgentSchedulePresetFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSchedulePreset | Prisma.EnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel> | $Enums.AgentSchedulePreset
+}
+
+export type NestedEnumAgentDefinitionTemplateWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentDefinitionTemplate | Prisma.EnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentDefinitionTemplate[] | Prisma.ListEnumAgentDefinitionTemplateFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentDefinitionTemplateWithAggregatesFilter<$PrismaModel> | $Enums.AgentDefinitionTemplate
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentDefinitionTemplateFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentSchedulePresetWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSchedulePreset | Prisma.EnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSchedulePreset[] | Prisma.ListEnumAgentSchedulePresetFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSchedulePresetWithAggregatesFilter<$PrismaModel> | $Enums.AgentSchedulePreset
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSchedulePresetFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentRunStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentRunStatus | Prisma.EnumAgentRunStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel> | $Enums.AgentRunStatus
+}
+
+export type NestedEnumAgentRunStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentRunStatus | Prisma.EnumAgentRunStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentRunStatus[] | Prisma.ListEnumAgentRunStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentRunStatusWithAggregatesFilter<$PrismaModel> | $Enums.AgentRunStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentActivityKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentActivityKind | Prisma.EnumAgentActivityKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel> | $Enums.AgentActivityKind
+}
+
+export type NestedEnumAgentActivityKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentActivityKind | Prisma.EnumAgentActivityKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentActivityKind[] | Prisma.ListEnumAgentActivityKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentActivityKindWithAggregatesFilter<$PrismaModel> | $Enums.AgentActivityKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
 }
 
 

@@ -56,6 +56,7 @@
     "validate:native-v1-core": "tsx scripts/validate-native-v1-core.ts",
     "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:future-trading-agents": "tsx scripts/validate-future-trading-agents.tsx",
+    "validate:agent-definitions": "tsx scripts/validate-agent-definitions.tsx",
     "validate:live-agents": "tsx scripts/validate-live-agents-v1.ts",
     "validate:agents-server": "tsx scripts/validate-agents-server.ts",
     "agents:build": "node scripts/agents/build.mjs",

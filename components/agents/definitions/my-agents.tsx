@@ -1,0 +1,82 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { MyAgentCard } from "@/lib/agents/definitions/service";
+
+export function MyAgentsSection({
+  agents,
+  renderControls,
+}: {
+  agents: readonly MyAgentCard[];
+  renderControls?: (agent: MyAgentCard) => ReactNode;
+}) {
+  return (
+    <section className="space-y-3" aria-labelledby="my-agents" data-my-agents="true">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-3xl">
+          <h2 id="my-agents" className="kicker">
+            My Agents
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Agents you create are saved as application state. Creating one does not submit a transaction.
+          </p>
+        </div>
+        <Link
+          href="/agents/create"
+          className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground sm:w-auto"
+        >
+          Create agent
+        </Link>
+      </div>
+      {agents.length === 0 ? (
+        <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-my-agents-empty="true">
+          No agents yet. Create one to watch Robinhood Chain with your own instructions.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {agents.map((agent) => (
+            <article key={agent.id} data-my-agent={agent.id} data-agent-enabled={agent.enabled ? "true" : "false"} className="flex min-w-0 flex-col gap-3 rounded-md border bg-card p-4">
+              <div className="min-w-0">
+                <h3 className="truncate text-base font-semibold tracking-tight">{agent.name}</h3>
+                <p className="mt-1 text-sm text-muted-foreground" data-template>
+                  {agent.templateTitle}
+                </p>
+              </div>
+              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                <Fact label="State" value={agent.stateLabel} />
+                <Fact label="Schedule" value={agent.scheduleLabel} />
+                <Fact label="Last run" value={agent.lastRunLabel} />
+                <Fact label="Next run" value={agent.nextRunLabel} />
+                <Fact label="Discoveries" value={String(agent.discoveries)} />
+                <Fact label="Suggestions" value={String(agent.suggestions)} />
+                <div className="sm:col-span-2">
+                  <Fact label="Latest result" value={agent.latestResult} />
+                </div>
+              </dl>
+              {renderControls ? (
+                renderControls(agent)
+              ) : (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Link href={`/agents/my/${agent.id}`} className="text-sm text-primary">
+                    Open
+                  </Link>
+                  <Link href={`/agents/my/${agent.id}/edit`} className="text-sm text-primary">
+                    Edit
+                  </Link>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dd className="truncate">{value}</dd>
+    </div>
+  );
+}
