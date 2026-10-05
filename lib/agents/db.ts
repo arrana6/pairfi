@@ -27,7 +27,10 @@ export function agentsDatabaseName(env: Record<string, string | undefined> = pro
   return decodeURIComponent(new URL(agentsDatabaseUrl(env)).pathname).replace(/^\//, "");
 }
 
-export type AgentsDatabase = Pick<PrismaClient, "agentSuggestion" | "agentPairProposal">;
+export type AgentsDatabase = Pick<
+  PrismaClient,
+  "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentActivity"
+>;
 
 let testDatabase: AgentsDatabase | null = null;
 
@@ -56,5 +59,8 @@ export function agentsDatabase(): AgentsDatabase {
   return {
     agentSuggestion: client.agentSuggestion,
     agentPairProposal: client.agentPairProposal,
+    agentDefinition: client.agentDefinition,
+    agentRun: client.agentRun,
+    agentActivity: client.agentActivity,
   };
 }

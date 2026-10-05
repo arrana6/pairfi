@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowRight, Compass, Hammer, Search, Shield, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -10,6 +11,8 @@ import {
   type Agent,
 } from "@/lib/agents/catalog";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
+import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
+import type { MyAgentCard } from "@/lib/agents/definitions/service";
 
 const ICONS = {
   "pair-scout": Compass,
@@ -19,17 +22,30 @@ const ICONS = {
   "autonomous-trader": Shield,
 } as const;
 
-export function AgentsDirectory() {
+export function AgentsDirectory({
+  mine = [],
+  renderControls,
+}: {
+  mine?: readonly MyAgentCard[];
+  renderControls?: (agent: MyAgentCard) => ReactNode;
+}) {
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-24 lg:pb-0">
       <header className="max-w-3xl">
         <p className="kicker text-primary">PairFi Agents</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Discover. Research. Create. Trade.</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Build agents that watch Robinhood Chain for you.</h1>
+        <p className="mt-3 text-sm text-muted-foreground md:text-base">
+          Discover markets. Track wallets. Detect opportunities. Create strategies. Run them continuously.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground md:text-base">From chain intelligence to PairFi execution.</p>
         <p className="mt-3 text-sm text-muted-foreground md:text-base">
           Pair Scout, Pair Builder, and DYOR Agent are live. Trade Copilot and Autonomous Trader are roadmap previews.
           They cannot trade, sign, or move funds in V1.
         </p>
+        <p className="mt-3 text-sm font-medium">Discover. Research. Create. Trade.</p>
       </header>
+
+      <MyAgentsSection agents={mine} renderControls={renderControls} />
 
       <AgentProgression />
 

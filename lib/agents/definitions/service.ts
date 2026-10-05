@@ -1,0 +1,370 @@
+import { activityLabel, type ActivityKind } from "@/lib/agents/definitions/activity";
+import { parseDraft } from "@/lib/agents/definitions/draft";
+import { noopAgentRunWorker, type AgentRunHandoff, type AgentRunWorker } from "@/lib/agents/definitions/executor";
+import { isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
+import { nextRunAt, scheduleLabel } from "@/lib/agents/definitions/schedule";
+import type { AgentDefinitionStore } from "@/lib/agents/definitions/store";
+import { describeStrategy, placeholderStrategyCompiler } from "@/lib/agents/definitions/strategy";
+import { getTemplate } from "@/lib/agents/definitions/templates";
+import {
+  emptyAgentRelatedReader,
+  RUN_STATUS_LABELS,
+  SIGNAL_LABELS,
+  type AgentActivityRecord,
+  type AgentDefinitionRecord,
+  type AgentDraft,
+  type AgentRelatedReader,
+  type AgentRunRecord,
+  type RelatedItem,
+  type RunStatus,
+} from "@/lib/agents/definitions/types";
+
+export class AgentDefinitionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AgentDefinitionError";
+  }
+}
+
+export type MyAgentCard = {
+  id: string;
+  name: string;
+  templateTitle: string;
+  enabled: boolean;
+  stateLabel: "Enabled" | "Paused";
+  scheduleLabel: string;
+  lastRunLabel: string;
+  nextRunLabel: string;
+  discoveries: number;
+  suggestions: number;
+  latestResult: string;
+};
+
+export type RunView = {
+  id: string;
+  status: RunStatus;
+  statusLabel: string;
+  startedLabel: string;
+  completedLabel: string;
+  scannedAssets: number;
+  scannedPools: number;
+  scannedWallets: number;
+  signalsGenerated: number;
+  suggestionsCreated: number;
+  errorSummary: string | null;
+};
+
+export type ActivityView = {
+  id: string;
+  kind: ActivityKind;
+  label: string;
+  createdAt: string;
+  createdAtLabel: string;
+};
+
+export type RelatedView = RelatedItem & { createdAtLabel: string };
+
+export type MyAgentDetail = MyAgentCard & {
+  templateId: AgentDefinitionRecord["template"];
+  templateDescription: string;
+  signalLabels: readonly string[];
+  instructions: string;
+  strategy: readonly { label: string; value: string }[];
+  runs: readonly RunView[];
+  discoveriesList: readonly RelatedView[];
+  suggestionsList: readonly RelatedView[];
+  proposalsList: readonly RelatedView[];
+  activity: readonly ActivityView[];
+};
+
+type CreateInput = AgentDraft | (Partial<AgentDraft> & Record<string, unknown>);
+
+function fail(issues: string[]): never {
+  throw new AgentDefinitionError(issues[0] ?? "Agent configuration is invalid.");
+}
+
+function assertOwner(ownerId: string) {
+  if (!isAgentOwnerId(ownerId)) throw new AgentDefinitionError("Owner is required.");
+}
+
+function formatTimestamp(iso: string | null, empty: string): string {
+  if (!iso) return empty;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return empty;
+  return (
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "short",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date) + " UTC"
+  );
+}
+
+function sortNewest<T extends { startedAt?: string; createdAt?: string }>(rows: T[], key: "startedAt" | "createdAt"): T[] {
+  return [...rows].sort((a, b) => String(b[key]).localeCompare(String(a[key])));
+}
+
+async function requireDefinition(store: AgentDefinitionStore, ownerId: string, id: string): Promise<AgentDefinitionRecord> {
+  assertOwner(ownerId);
+  const row = await store.getDefinition(ownerId, id);
+  if (!row) throw new AgentDefinitionError("Agent not found.");
+  return row;
+}
+
+function cardFrom(definition: AgentDefinitionRecord, runs: AgentRunRecord[], discoveries: number, suggestions: number): MyAgentCard {
+  const latest = sortNewest(runs, "startedAt")[0];
+  return {
+    id: definition.id,
+    name: definition.name,
+    templateTitle: getTemplate(definition.template).title,
+    enabled: definition.enabled,
+    stateLabel: definition.enabled ? "Enabled" : "Paused",
+    scheduleLabel: scheduleLabel(definition.schedulePreset),
+    lastRunLabel: formatTimestamp(definition.lastRunAt, "Never"),
+    nextRunLabel: formatTimestamp(definition.nextRunAt, "Not scheduled"),
+    discoveries,
+    suggestions,
+    latestResult: latest ? RUN_STATUS_LABELS[latest.status] : "No runs yet",
+  };
+}
+
+function relatedView(items: readonly RelatedItem[]): RelatedView[] {
+  return items.map((item) => ({ ...item, createdAtLabel: formatTimestamp(item.createdAt, item.createdAt) }));
+}
+
+export async function createAgent(
+  store: AgentDefinitionStore,
+  input: CreateInput & { ownerId: string },
+  options: { now?: Date; id?: string } = {},
+): Promise<AgentDefinitionRecord> {
+  assertOwner(input.ownerId);
+  const { ownerId, ...draftInput } = input;
+  const draft = parseDraft(draftInput);
+  if (!draft.ok) fail(draft.issues);
+  const compilation = placeholderStrategyCompiler.compile({
+    instructions: draft.value.instructions,
+    strategyConfig: draft.value.strategyConfig,
+  });
+  if (!compilation.valid || compilation.query !== null) fail([...compilation.issues]);
+  const now = options.now ?? new Date();
+  const nowIso = now.toISOString();
+  const record: AgentDefinitionRecord = {
+    id: options.id ?? crypto.randomUUID(),
+    ownerId,
+    ownerWallet: draft.value.ownerWallet,
+    name: draft.value.name,
+    template: draft.value.templateId,
+    instructions: draft.value.instructions,
+    strategyConfig: draft.value.strategyConfig,
+    schedulePreset: draft.value.schedulePreset,
+    enabled: draft.value.enabled,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    lastRunAt: null,
+    nextRunAt: draft.value.enabled ? nextRunAt(now, draft.value.schedulePreset) : null,
+  };
+  await store.insertDefinition(record);
+  await store.insertActivity(activity(record.id, "AGENT_CREATED", nowIso, { template: record.template, schedulePreset: record.schedulePreset }));
+  return record;
+}
+
+export async function updateAgent(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+  input: unknown,
+  options: { now?: Date } = {},
+): Promise<AgentDefinitionRecord> {
+  const current = await requireDefinition(store, ownerId, id);
+  const draft = parseDraft(input);
+  if (!draft.ok) fail(draft.issues);
+  const compilation = placeholderStrategyCompiler.compile({
+    instructions: draft.value.instructions,
+    strategyConfig: draft.value.strategyConfig,
+  });
+  if (!compilation.valid || compilation.query !== null) fail([...compilation.issues]);
+  const now = options.now ?? new Date();
+  const nowIso = now.toISOString();
+  const next: AgentDefinitionRecord = {
+    ...current,
+    ownerWallet: draft.value.ownerWallet,
+    name: draft.value.name,
+    template: draft.value.templateId,
+    instructions: draft.value.instructions,
+    strategyConfig: draft.value.strategyConfig,
+    schedulePreset: draft.value.schedulePreset,
+    enabled: draft.value.enabled,
+    updatedAt: nowIso,
+    nextRunAt: draft.value.enabled ? nextRunAt(now, draft.value.schedulePreset) : null,
+  };
+  await store.updateDefinition(next);
+  await store.insertActivity(activity(id, "AGENT_UPDATED", nowIso, { template: next.template, schedulePreset: next.schedulePreset }));
+  if (current.enabled && !next.enabled) await store.insertActivity(activity(id, "AGENT_PAUSED", nowIso, {}));
+  if (!current.enabled && next.enabled) await store.insertActivity(activity(id, "AGENT_RESUMED", nowIso, {}));
+  return next;
+}
+
+export async function pauseAgent(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+  now = new Date(),
+): Promise<AgentDefinitionRecord> {
+  const current = await requireDefinition(store, ownerId, id);
+  if (!current.enabled) return current;
+  const nowIso = now.toISOString();
+  const next = { ...current, enabled: false, nextRunAt: null, updatedAt: nowIso };
+  await store.updateDefinition(next);
+  await store.insertActivity(activity(id, "AGENT_PAUSED", nowIso, {}));
+  return next;
+}
+
+export async function resumeAgent(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+  now = new Date(),
+): Promise<AgentDefinitionRecord> {
+  const current = await requireDefinition(store, ownerId, id);
+  if (current.enabled) return current;
+  const nowIso = now.toISOString();
+  const next = { ...current, enabled: true, nextRunAt: nextRunAt(now, current.schedulePreset), updatedAt: nowIso };
+  await store.updateDefinition(next);
+  await store.insertActivity(activity(id, "AGENT_RESUMED", nowIso, {}));
+  return next;
+}
+
+export async function requestAgentRun(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+  now = new Date(),
+  worker: AgentRunWorker = noopAgentRunWorker,
+): Promise<AgentRunRecord> {
+  const current = await requireDefinition(store, ownerId, id);
+  const compilation = placeholderStrategyCompiler.compile({
+    instructions: current.instructions,
+    strategyConfig: current.strategyConfig,
+  });
+  if (!compilation.valid || compilation.query !== null) fail([...compilation.issues]);
+  const nowIso = now.toISOString();
+  const run: AgentRunRecord = {
+    id: crypto.randomUUID(),
+    agentId: current.id,
+    startedAt: nowIso,
+    completedAt: null,
+    status: "requested",
+    scannedAssets: 0,
+    scannedPools: 0,
+    scannedWallets: 0,
+    signalsGenerated: 0,
+    suggestionsCreated: 0,
+    errorSummary: null,
+    metadata: { source: "run_now", execution: "requested", executed: false, chainWrite: false, query: null },
+  };
+  await store.insertRun(run);
+  await store.updateDefinition({
+    ...current,
+    lastRunAt: nowIso,
+    updatedAt: nowIso,
+    nextRunAt: current.enabled ? nextRunAt(now, current.schedulePreset) : null,
+  });
+  await store.insertActivity(activity(current.id, "RUN_STARTED", nowIso, { runId: run.id }));
+  const handoff: AgentRunHandoff = {
+    runId: run.id,
+    agentId: current.id,
+    ownerId,
+    template: current.template,
+    instructions: current.instructions,
+    strategyConfig: current.strategyConfig,
+    schedulePreset: current.schedulePreset,
+    compilation,
+  };
+  await worker.acceptRun(handoff);
+  return run;
+}
+
+export async function listMyAgentCards(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  reader: AgentRelatedReader = emptyAgentRelatedReader,
+): Promise<MyAgentCard[]> {
+  if (!isAgentOwnerId(ownerId)) return [];
+  const definitions = await store.listDefinitions(ownerId);
+  const cards: MyAgentCard[] = [];
+  for (const definition of definitions) {
+    const [runs, related] = await Promise.all([store.listRuns(definition.id), reader.read(definition.id)]);
+    cards.push(cardFrom(definition, runs, related.discoveries.length, related.suggestions.length));
+  }
+  return cards;
+}
+
+export async function getAgentEditorState(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+): Promise<Pick<AgentDraft, "templateId" | "name" | "instructions" | "strategyConfig" | "schedulePreset" | "enabled"> | null> {
+  if (!isAgentOwnerId(ownerId)) return null;
+  const definition = await store.getDefinition(ownerId, id);
+  if (!definition) return null;
+  return {
+    templateId: definition.template,
+    name: definition.name,
+    instructions: definition.instructions,
+    strategyConfig: definition.strategyConfig,
+    schedulePreset: definition.schedulePreset,
+    enabled: definition.enabled,
+  };
+}
+
+export async function getMyAgentDetail(
+  store: AgentDefinitionStore,
+  ownerId: string,
+  id: string,
+  reader: AgentRelatedReader = emptyAgentRelatedReader,
+): Promise<MyAgentDetail | null> {
+  if (!isAgentOwnerId(ownerId)) return null;
+  const definition = await store.getDefinition(ownerId, id);
+  if (!definition) return null;
+  const [runs, events, related] = await Promise.all([store.listRuns(definition.id), store.listActivity(definition.id), reader.read(definition.id)]);
+  const template = getTemplate(definition.template);
+  const visibleActivity = sortNewest(events, "createdAt").flatMap((event) => {
+    const label = activityLabel(event.kind);
+    if (!label) return [];
+    const view: ActivityView = { id: event.id, kind: event.kind, label, createdAt: event.createdAt, createdAtLabel: formatTimestamp(event.createdAt, event.createdAt) };
+    return [view];
+  });
+  return {
+    ...cardFrom(definition, runs, related.discoveries.length, related.suggestions.length),
+    templateId: definition.template,
+    templateDescription: template.description,
+    signalLabels: template.signalCategories.map((category) => SIGNAL_LABELS[category]),
+    instructions: definition.instructions,
+    strategy: describeStrategy(definition.strategyConfig),
+    runs: sortNewest(runs, "startedAt").map((run) => ({
+      id: run.id,
+      status: run.status,
+      statusLabel: RUN_STATUS_LABELS[run.status],
+      startedLabel: formatTimestamp(run.startedAt, run.startedAt),
+      completedLabel: formatTimestamp(run.completedAt, "—"),
+      scannedAssets: run.scannedAssets,
+      scannedPools: run.scannedPools,
+      scannedWallets: run.scannedWallets,
+      signalsGenerated: run.signalsGenerated,
+      suggestionsCreated: run.suggestionsCreated,
+      errorSummary: run.errorSummary,
+    })),
+    discoveriesList: relatedView(related.discoveries),
+    suggestionsList: relatedView(related.suggestions),
+    proposalsList: relatedView(related.proposals),
+    activity: visibleActivity,
+  };
+}
+
+function activity(agentId: string, kind: ActivityKind, createdAt: string, metadata: Record<string, unknown>): AgentActivityRecord {
+  return { id: crypto.randomUUID(), agentId, kind, createdAt, metadata };
+}
