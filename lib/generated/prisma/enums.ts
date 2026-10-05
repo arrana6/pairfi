@@ -169,3 +169,59 @@ export const AgentApprovalMode = {
 } as const
 
 export type AgentApprovalMode = (typeof AgentApprovalMode)[keyof typeof AgentApprovalMode]
+
+
+export const AgentLoopStatus = {
+  ACTIVE: 'ACTIVE',
+  PAUSED: 'PAUSED'
+} as const
+
+export type AgentLoopStatus = (typeof AgentLoopStatus)[keyof typeof AgentLoopStatus]
+
+
+export const AgentRunStatus = {
+  QUEUED: 'QUEUED',
+  RUNNING: 'RUNNING',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED'
+} as const
+
+export type AgentRunStatus = (typeof AgentRunStatus)[keyof typeof AgentRunStatus]
+
+
+export const AgentSubjectKind = {
+  TOKEN: 'TOKEN',
+  PAIR: 'PAIR',
+  POOL: 'POOL',
+  WALLET: 'WALLET',
+  RELATIONSHIP: 'RELATIONSHIP'
+} as const
+
+export type AgentSubjectKind = (typeof AgentSubjectKind)[keyof typeof AgentSubjectKind]
+
+
+export const AgentSuggestedAction = {
+  WATCH: 'WATCH',
+  INVESTIGATE: 'INVESTIGATE',
+  AVOID: 'AVOID',
+  OPPORTUNITY: 'OPPORTUNITY',
+  PROPOSE_PAIR: 'PROPOSE_PAIR'
+} as const
+
+export type AgentSuggestedAction = (typeof AgentSuggestedAction)[keyof typeof AgentSuggestedAction]
+
+
+export const AgentActivityType = {
+  AGENT_CREATED: 'AGENT_CREATED',
+  RUN_STARTED: 'RUN_STARTED',
+  RUN_COMPLETED: 'RUN_COMPLETED',
+  RUN_FAILED: 'RUN_FAILED',
+  SIGNAL_FOUND: 'SIGNAL_FOUND',
+  SUGGESTION_CREATED: 'SUGGESTION_CREATED',
+  PAIR_PROPOSAL_CREATED: 'PAIR_PROPOSAL_CREATED',
+  AGENT_PAUSED: 'AGENT_PAUSED',
+  AGENT_RESUMED: 'AGENT_RESUMED'
+} as const
+
+export type AgentActivityType = (typeof AgentActivityType)[keyof typeof AgentActivityType]

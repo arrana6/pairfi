@@ -14,6 +14,8 @@ import type { QuoteCandidate } from "@/lib/agents/live/scout/signals";
 import { createExternalStockTrendProvider } from "@/lib/agents/live/trends/external-stock";
 import type { TrendResult } from "@/lib/agents/live/trends/provider";
 import {
+  isSuggestedAction,
+  isSuggestionSubject,
   normalizeAgentAddress,
   withSuggestionExpiry,
   type AgentKind,
@@ -457,6 +459,11 @@ function toSuggestion(row: {
   pairId: string | null;
   createdAt: Date;
   expiresAt: Date;
+  subjectKind?: string;
+  subjectRef?: string;
+  suggestedAction?: string;
+  definitionId?: string | null;
+  runId?: string | null;
 }): AgentSuggestion {
   return {
     id: row.id,
@@ -478,6 +485,11 @@ function toSuggestion(row: {
     pairId: row.pairId,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
+    subjectKind: isSuggestionSubject(row.subjectKind) ? row.subjectKind : undefined,
+    subjectRef: row.subjectRef || undefined,
+    suggestedAction: isSuggestedAction(row.suggestedAction) ? row.suggestedAction : undefined,
+    definitionId: row.definitionId,
+    runId: row.runId,
   };
 }
 

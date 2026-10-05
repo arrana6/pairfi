@@ -58,6 +58,7 @@
     "validate:future-trading-agents": "tsx scripts/validate-future-trading-agents.tsx",
     "validate:live-agents": "tsx scripts/validate-live-agents-v1.ts",
     "validate:agents-server": "tsx scripts/validate-agents-server.ts",
+    "validate:agents-strategy": "tsx scripts/validate-agents-strategy-loops.ts",
     "agents:build": "node scripts/agents/build.mjs",
     "validate:ai-dyor": "tsx scripts/validate-ai-dyor.ts",
     "validate:ai-dyor-phase2": "tsx scripts/validate-ai-dyor-phase2.ts",

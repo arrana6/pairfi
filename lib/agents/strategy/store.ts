@@ -1,0 +1,116 @@
+import type { AgentSuggestion } from "@/lib/agents/live/types";
+import type { AgentActivityEvent, AgentDefinition, AgentRun, AgentSignal, StrategyPairProposal } from "@/lib/agents/strategy/types";
+
+export interface StrategyStore {
+  saveDefinition(definition: AgentDefinition): Promise<void>;
+  updateDefinition(id: string, patch: Partial<AgentDefinition>): Promise<AgentDefinition>;
+  getDefinition(id: string): Promise<AgentDefinition | null>;
+  listDefinitions(): Promise<AgentDefinition[]>;
+  /** Check-and-set must finish before the returned promise yields. */
+  tryStartRun(draft: AgentRun, now: Date): Promise<AgentRun | null>;
+  saveRun(run: AgentRun): Promise<void>;
+  listRuns(agentId?: string): Promise<AgentRun[]>;
+  saveSignals(signals: AgentSignal[]): Promise<void>;
+  listSignals(runId: string): Promise<AgentSignal[]>;
+  saveSuggestion(suggestion: AgentSuggestion): Promise<void>;
+  listSuggestions(agentId?: string): Promise<AgentSuggestion[]>;
+  saveProposal(proposal: StrategyPairProposal): Promise<void>;
+  listProposals(agentId?: string): Promise<StrategyPairProposal[]>;
+  appendActivity(event: AgentActivityEvent): Promise<void>;
+  listActivity(agentId?: string): Promise<AgentActivityEvent[]>;
+}
+
+export class MemoryStrategyStore implements StrategyStore {
+  private readonly definitions = new Map<string, AgentDefinition>();
+  private readonly runs: AgentRun[] = [];
+  private readonly signals: AgentSignal[] = [];
+  private readonly suggestions: AgentSuggestion[] = [];
+  private readonly proposals: StrategyPairProposal[] = [];
+  private readonly activity: AgentActivityEvent[] = [];
+
+  async saveDefinition(definition: AgentDefinition): Promise<void> {
+    this.definitions.set(definition.id, definition);
+  }
+
+  async updateDefinition(id: string, patch: Partial<AgentDefinition>): Promise<AgentDefinition> {
+    const current = this.definitions.get(id);
+    if (!current) throw new Error("Agent not found.");
+    const next = { ...current, ...patch, id: current.id };
+    this.definitions.set(id, next);
+    return next;
+  }
+
+  async getDefinition(id: string): Promise<AgentDefinition | null> {
+    return this.definitions.get(id) ?? null;
+  }
+
+  async listDefinitions(): Promise<AgentDefinition[]> {
+    return [...this.definitions.values()];
+  }
+
+  tryStartRun(draft: AgentRun, now: Date): Promise<AgentRun | null> {
+    return Promise.resolve(this.claim(draft, now));
+  }
+
+  async saveRun(run: AgentRun): Promise<void> {
+    const index = this.runs.findIndex((item) => item.id === run.id);
+    if (index === -1) this.runs.push(run);
+    else this.runs[index] = run;
+  }
+
+  async listRuns(agentId?: string): Promise<AgentRun[]> {
+    return this.runs.filter((run) => !agentId || run.agentId === agentId);
+  }
+
+  async saveSignals(signals: AgentSignal[]): Promise<void> {
+    this.signals.push(...signals);
+  }
+
+  async listSignals(runId: string): Promise<AgentSignal[]> {
+    return this.signals.filter((signal) => signal.runId === runId);
+  }
+
+  async saveSuggestion(suggestion: AgentSuggestion): Promise<void> {
+    this.suggestions.push(suggestion);
+  }
+
+  async listSuggestions(agentId?: string): Promise<AgentSuggestion[]> {
+    return this.suggestions.filter((suggestion) => !agentId || suggestion.definitionId === agentId);
+  }
+
+  async saveProposal(proposal: StrategyPairProposal): Promise<void> {
+    this.proposals.push(proposal);
+  }
+
+  async listProposals(agentId?: string): Promise<StrategyPairProposal[]> {
+    return this.proposals.filter((proposal) => !agentId || proposal.agentId === agentId);
+  }
+
+  async appendActivity(event: AgentActivityEvent): Promise<void> {
+    this.activity.push(event);
+  }
+
+  async listActivity(agentId?: string): Promise<AgentActivityEvent[]> {
+    return this.activity.filter((event) => !agentId || event.agentId === agentId);
+  }
+
+  private claim(draft: AgentRun, now: Date): AgentRun | null {
+    const running = this.runs.find((run) => run.agentId === draft.agentId && run.status === "RUNNING");
+    if (running) return null;
+    const queued = this.runs.find((run) => run.agentId === draft.agentId && run.status === "QUEUED");
+    if (queued) {
+      const due = !queued.nextAttemptAt || Date.parse(queued.nextAttemptAt) <= now.getTime();
+      if (!due && draft.trigger !== "MANUAL") return null;
+      queued.status = "RUNNING";
+      queued.attempt += 1;
+      queued.startedAt = queued.startedAt ?? now.toISOString();
+      queued.nextAttemptAt = null;
+      if (draft.trigger === "MANUAL") queued.trigger = "MANUAL";
+      return queued;
+    }
+    if (this.runs.some((run) => run.agentId === draft.agentId && run.idempotencyKey === draft.idempotencyKey)) return null;
+    const run: AgentRun = { ...draft, status: "RUNNING", attempt: 1, startedAt: now.toISOString() };
+    this.runs.push(run);
+    return run;
+  }
+}

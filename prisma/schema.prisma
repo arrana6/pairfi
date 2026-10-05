@@ -913,6 +913,47 @@ enum AgentApprovalMode {
   AUTO_APPROVE
 }
 
+enum AgentLoopStatus {
+  ACTIVE
+  PAUSED
+}
+
+enum AgentRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AgentSubjectKind {
+  TOKEN
+  PAIR
+  POOL
+  WALLET
+  RELATIONSHIP
+}
+
+enum AgentSuggestedAction {
+  WATCH
+  INVESTIGATE
+  AVOID
+  OPPORTUNITY
+  PROPOSE_PAIR
+}
+
+enum AgentActivityType {
+  AGENT_CREATED
+  RUN_STARTED
+  RUN_COMPLETED
+  RUN_FAILED
+  SIGNAL_FOUND
+  SUGGESTION_CREATED
+  PAIR_PROPOSAL_CREATED
+  AGENT_PAUSED
+  AGENT_RESUMED
+}
+
 /// Off-chain Pair Scout idea. The chain remains authoritative for pair creation.
 model AgentSuggestion {
   id                String                 @id
@@ -933,6 +974,12 @@ model AgentSuggestion {
   /// Token creator wallet. This is not the agent that suggested the pair.
   creator           String
   pairId            String?
+  /// Generalized subject. Existing pair ideas stay RELATIONSHIP.
+  subjectKind       AgentSubjectKind       @default(RELATIONSHIP)
+  subjectRef        String                 @default("")
+  suggestedAction   AgentSuggestedAction   @default(OPPORTUNITY)
+  definitionId      String?
+  runId             String?
   createdAt         DateTime               @default(now())
   expiresAt         DateTime
   updatedAt         DateTime               @updatedAt
@@ -941,6 +988,8 @@ model AgentSuggestion {
   @@index([status, expiresAt])
   @@index([creator])
   @@index([baseToken, quoteAsset])
+  @@index([definitionId, subjectKind])
+  @@index([runId])
 }
 
 /// Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
@@ -970,4 +1019,97 @@ model AgentPairProposal {
   @@index([status, createdAt])
   @@index([baseToken, quoteAsset])
   @@index([suggestionId])
+}
+
+// ---------------------------------------------------------------------------
+// Persistent strategy agents. Definitions are the execution input.
+// Runs, signals, and activity are application records. They do not write
+// protocol state and they do not sign.
+// Reverse: see prisma/migrations/20261005160000_agent_strategy_loops/migration.sql
+// ---------------------------------------------------------------------------
+
+/// Authored agent. The definitions UI may insert rows; this engine executes them.
+model AgentDefinition {
+  id           String          @id
+  name         String
+  strategyType String
+  instructions String
+  compiled     Json
+  schedule     String
+  status       AgentLoopStatus @default(ACTIVE)
+  lastRunAt    DateTime?
+  nextRunAt    DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  runs         AgentRun[]
+  signals      AgentSignal[]
+  activities   AgentActivity[]
+
+  @@index([status, nextRunAt])
+}
+
+model AgentRun {
+  id               String         @id
+  agentId          String
+  status           AgentRunStatus
+  trigger          String
+  idempotencyKey   String
+  attempt          Int            @default(0)
+  maxAttempts      Int
+  scheduledFor     DateTime?
+  nextAttemptAt    DateTime?
+  startedAt        DateTime?
+  endedAt          DateTime?
+  scannedCount     Int            @default(0)
+  signalCount      Int            @default(0)
+  suggestionCount  Int            @default(0)
+  proposalCount    Int            @default(0)
+  missedIntervals  Int            @default(0)
+  errorSummary     String?
+  suggestionIds    Json
+  proposalIds      Json
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  agent            AgentDefinition @relation(fields: [agentId], references: [id])
+  signals          AgentSignal[]
+  activities       AgentActivity[]
+
+  @@unique([agentId, idempotencyKey])
+  @@index([agentId, status])
+  @@index([status, nextAttemptAt])
+}
+
+model AgentSignal {
+  id              String          @id
+  runId           String
+  agentId         String
+  type            String
+  value           Float?
+  normalizedScore Int
+  weight          Int
+  available       Boolean
+  evidence        Json
+  observedAt      DateTime
+  source          String
+  subjectRef      String
+  agent           AgentDefinition @relation(fields: [agentId], references: [id])
+  run             AgentRun        @relation(fields: [runId], references: [id])
+
+  @@index([runId, type])
+  @@index([agentId, observedAt])
+}
+
+model AgentActivity {
+  id        String            @id
+  agentId   String
+  runId     String?
+  type      AgentActivityType
+  summary   String
+  payload   Json
+  createdAt DateTime          @default(now())
+  agent     AgentDefinition   @relation(fields: [agentId], references: [id])
+  run       AgentRun?         @relation(fields: [runId], references: [id])
+
+  @@index([agentId, createdAt])
+  @@index([runId])
 }

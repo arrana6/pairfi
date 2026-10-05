@@ -89,7 +89,11 @@ export const ModelName = {
   WalletObservation: 'WalletObservation',
   TokenTransferCursor: 'TokenTransferCursor',
   AgentSuggestion: 'AgentSuggestion',
-  AgentPairProposal: 'AgentPairProposal'
+  AgentPairProposal: 'AgentPairProposal',
+  AgentDefinition: 'AgentDefinition',
+  AgentRun: 'AgentRun',
+  AgentSignal: 'AgentSignal',
+  AgentActivity: 'AgentActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -771,6 +775,11 @@ export const AgentSuggestionScalarFieldEnum = {
   eligibilityReason: 'eligibilityReason',
   creator: 'creator',
   pairId: 'pairId',
+  subjectKind: 'subjectKind',
+  subjectRef: 'subjectRef',
+  suggestedAction: 'suggestedAction',
+  definitionId: 'definitionId',
+  runId: 'runId',
   createdAt: 'createdAt',
   expiresAt: 'expiresAt',
   updatedAt: 'updatedAt'
@@ -803,6 +812,81 @@ export const AgentPairProposalScalarFieldEnum = {
 } as const
 
 export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
+
+
+export const AgentDefinitionScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  strategyType: 'strategyType',
+  instructions: 'instructions',
+  compiled: 'compiled',
+  schedule: 'schedule',
+  status: 'status',
+  lastRunAt: 'lastRunAt',
+  nextRunAt: 'nextRunAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentDefinitionScalarFieldEnum = (typeof AgentDefinitionScalarFieldEnum)[keyof typeof AgentDefinitionScalarFieldEnum]
+
+
+export const AgentRunScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  status: 'status',
+  trigger: 'trigger',
+  idempotencyKey: 'idempotencyKey',
+  attempt: 'attempt',
+  maxAttempts: 'maxAttempts',
+  scheduledFor: 'scheduledFor',
+  nextAttemptAt: 'nextAttemptAt',
+  startedAt: 'startedAt',
+  endedAt: 'endedAt',
+  scannedCount: 'scannedCount',
+  signalCount: 'signalCount',
+  suggestionCount: 'suggestionCount',
+  proposalCount: 'proposalCount',
+  missedIntervals: 'missedIntervals',
+  errorSummary: 'errorSummary',
+  suggestionIds: 'suggestionIds',
+  proposalIds: 'proposalIds',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentRunScalarFieldEnum = (typeof AgentRunScalarFieldEnum)[keyof typeof AgentRunScalarFieldEnum]
+
+
+export const AgentSignalScalarFieldEnum = {
+  id: 'id',
+  runId: 'runId',
+  agentId: 'agentId',
+  type: 'type',
+  value: 'value',
+  normalizedScore: 'normalizedScore',
+  weight: 'weight',
+  available: 'available',
+  evidence: 'evidence',
+  observedAt: 'observedAt',
+  source: 'source',
+  subjectRef: 'subjectRef'
+} as const
+
+export type AgentSignalScalarFieldEnum = (typeof AgentSignalScalarFieldEnum)[keyof typeof AgentSignalScalarFieldEnum]
+
+
+export const AgentActivityScalarFieldEnum = {
+  id: 'id',
+  agentId: 'agentId',
+  runId: 'runId',
+  type: 'type',
+  summary: 'summary',
+  payload: 'payload',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentActivityScalarFieldEnum = (typeof AgentActivityScalarFieldEnum)[keyof typeof AgentActivityScalarFieldEnum]
 
 
 export const SortOrder = {

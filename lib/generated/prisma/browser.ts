@@ -213,3 +213,23 @@ export type AgentSuggestion = Prisma.AgentSuggestionModel
  * Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
  */
 export type AgentPairProposal = Prisma.AgentPairProposalModel
+/**
+ * Model AgentDefinition
+ * Authored agent. The definitions UI may insert rows; this engine executes them.
+ */
+export type AgentDefinition = Prisma.AgentDefinitionModel
+/**
+ * Model AgentRun
+ * 
+ */
+export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentSignal
+ * 
+ */
+export type AgentSignal = Prisma.AgentSignalModel
+/**
+ * Model AgentActivity
+ * 
+ */
+export type AgentActivity = Prisma.AgentActivityModel

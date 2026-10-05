@@ -52,6 +52,11 @@ export type AgentSuggestionMinAggregateOutputType = {
   eligibilityReason: string | null
   creator: string | null
   pairId: string | null
+  subjectKind: $Enums.AgentSubjectKind | null
+  subjectRef: string | null
+  suggestedAction: $Enums.AgentSuggestedAction | null
+  definitionId: string | null
+  runId: string | null
   createdAt: Date | null
   expiresAt: Date | null
   updatedAt: Date | null
@@ -73,6 +78,11 @@ export type AgentSuggestionMaxAggregateOutputType = {
   eligibilityReason: string | null
   creator: string | null
   pairId: string | null
+  subjectKind: $Enums.AgentSubjectKind | null
+  subjectRef: string | null
+  suggestedAction: $Enums.AgentSuggestedAction | null
+  definitionId: string | null
+  runId: string | null
   createdAt: Date | null
   expiresAt: Date | null
   updatedAt: Date | null
@@ -96,6 +106,11 @@ export type AgentSuggestionCountAggregateOutputType = {
   eligibilityReason: number
   creator: number
   pairId: number
+  subjectKind: number
+  subjectRef: number
+  suggestedAction: number
+  definitionId: number
+  runId: number
   createdAt: number
   expiresAt: number
   updatedAt: number
@@ -129,6 +144,11 @@ export type AgentSuggestionMinAggregateInputType = {
   eligibilityReason?: true
   creator?: true
   pairId?: true
+  subjectKind?: true
+  subjectRef?: true
+  suggestedAction?: true
+  definitionId?: true
+  runId?: true
   createdAt?: true
   expiresAt?: true
   updatedAt?: true
@@ -150,6 +170,11 @@ export type AgentSuggestionMaxAggregateInputType = {
   eligibilityReason?: true
   creator?: true
   pairId?: true
+  subjectKind?: true
+  subjectRef?: true
+  suggestedAction?: true
+  definitionId?: true
+  runId?: true
   createdAt?: true
   expiresAt?: true
   updatedAt?: true
@@ -173,6 +198,11 @@ export type AgentSuggestionCountAggregateInputType = {
   eligibilityReason?: true
   creator?: true
   pairId?: true
+  subjectKind?: true
+  subjectRef?: true
+  suggestedAction?: true
+  definitionId?: true
+  runId?: true
   createdAt?: true
   expiresAt?: true
   updatedAt?: true
@@ -283,6 +313,11 @@ export type AgentSuggestionGroupByOutputType = {
   eligibilityReason: string | null
   creator: string
   pairId: string | null
+  subjectKind: $Enums.AgentSubjectKind
+  subjectRef: string
+  suggestedAction: $Enums.AgentSuggestedAction
+  definitionId: string | null
+  runId: string | null
   createdAt: Date
   expiresAt: Date
   updatedAt: Date
@@ -329,6 +364,11 @@ export type AgentSuggestionWhereInput = {
   eligibilityReason?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
   creator?: Prisma.StringFilter<"AgentSuggestion"> | string
   pairId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFilter<"AgentSuggestion"> | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFilter<"AgentSuggestion"> | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFilter<"AgentSuggestion"> | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
+  runId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
   createdAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
   expiresAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
@@ -353,6 +393,11 @@ export type AgentSuggestionOrderByWithRelationInput = {
   eligibilityReason?: Prisma.SortOrderInput | Prisma.SortOrder
   creator?: Prisma.SortOrder
   pairId?: Prisma.SortOrderInput | Prisma.SortOrder
+  subjectKind?: Prisma.SortOrder
+  subjectRef?: Prisma.SortOrder
+  suggestedAction?: Prisma.SortOrder
+  definitionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -380,6 +425,11 @@ export type AgentSuggestionWhereUniqueInput = Prisma.AtLeast<{
   eligibilityReason?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
   creator?: Prisma.StringFilter<"AgentSuggestion"> | string
   pairId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFilter<"AgentSuggestion"> | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFilter<"AgentSuggestion"> | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFilter<"AgentSuggestion"> | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
+  runId?: Prisma.StringNullableFilter<"AgentSuggestion"> | string | null
   createdAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
   expiresAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentSuggestion"> | Date | string
@@ -404,6 +454,11 @@ export type AgentSuggestionOrderByWithAggregationInput = {
   eligibilityReason?: Prisma.SortOrderInput | Prisma.SortOrder
   creator?: Prisma.SortOrder
   pairId?: Prisma.SortOrderInput | Prisma.SortOrder
+  subjectKind?: Prisma.SortOrder
+  subjectRef?: Prisma.SortOrder
+  suggestedAction?: Prisma.SortOrder
+  definitionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  runId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -435,6 +490,11 @@ export type AgentSuggestionScalarWhereWithAggregatesInput = {
   eligibilityReason?: Prisma.StringNullableWithAggregatesFilter<"AgentSuggestion"> | string | null
   creator?: Prisma.StringWithAggregatesFilter<"AgentSuggestion"> | string
   pairId?: Prisma.StringNullableWithAggregatesFilter<"AgentSuggestion"> | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindWithAggregatesFilter<"AgentSuggestion"> | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringWithAggregatesFilter<"AgentSuggestion"> | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionWithAggregatesFilter<"AgentSuggestion"> | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.StringNullableWithAggregatesFilter<"AgentSuggestion"> | string | null
+  runId?: Prisma.StringNullableWithAggregatesFilter<"AgentSuggestion"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgentSuggestion"> | Date | string
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"AgentSuggestion"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentSuggestion"> | Date | string
@@ -458,6 +518,11 @@ export type AgentSuggestionCreateInput = {
   eligibilityReason?: string | null
   creator: string
   pairId?: string | null
+  subjectKind?: $Enums.AgentSubjectKind
+  subjectRef?: string
+  suggestedAction?: $Enums.AgentSuggestedAction
+  definitionId?: string | null
+  runId?: string | null
   createdAt?: Date | string
   expiresAt: Date | string
   updatedAt?: Date | string
@@ -482,6 +547,11 @@ export type AgentSuggestionUncheckedCreateInput = {
   eligibilityReason?: string | null
   creator: string
   pairId?: string | null
+  subjectKind?: $Enums.AgentSubjectKind
+  subjectRef?: string
+  suggestedAction?: $Enums.AgentSuggestedAction
+  definitionId?: string | null
+  runId?: string | null
   createdAt?: Date | string
   expiresAt: Date | string
   updatedAt?: Date | string
@@ -506,6 +576,11 @@ export type AgentSuggestionUpdateInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -530,6 +605,11 @@ export type AgentSuggestionUncheckedUpdateInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -554,6 +634,11 @@ export type AgentSuggestionCreateManyInput = {
   eligibilityReason?: string | null
   creator: string
   pairId?: string | null
+  subjectKind?: $Enums.AgentSubjectKind
+  subjectRef?: string
+  suggestedAction?: $Enums.AgentSuggestedAction
+  definitionId?: string | null
+  runId?: string | null
   createdAt?: Date | string
   expiresAt: Date | string
   updatedAt?: Date | string
@@ -577,6 +662,11 @@ export type AgentSuggestionUpdateManyMutationInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -600,6 +690,11 @@ export type AgentSuggestionUncheckedUpdateManyInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -623,6 +718,11 @@ export type AgentSuggestionCountOrderByAggregateInput = {
   eligibilityReason?: Prisma.SortOrder
   creator?: Prisma.SortOrder
   pairId?: Prisma.SortOrder
+  subjectKind?: Prisma.SortOrder
+  subjectRef?: Prisma.SortOrder
+  suggestedAction?: Prisma.SortOrder
+  definitionId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -649,6 +749,11 @@ export type AgentSuggestionMaxOrderByAggregateInput = {
   eligibilityReason?: Prisma.SortOrder
   creator?: Prisma.SortOrder
   pairId?: Prisma.SortOrder
+  subjectKind?: Prisma.SortOrder
+  subjectRef?: Prisma.SortOrder
+  suggestedAction?: Prisma.SortOrder
+  definitionId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -670,6 +775,11 @@ export type AgentSuggestionMinOrderByAggregateInput = {
   eligibilityReason?: Prisma.SortOrder
   creator?: Prisma.SortOrder
   pairId?: Prisma.SortOrder
+  subjectKind?: Prisma.SortOrder
+  subjectRef?: Prisma.SortOrder
+  suggestedAction?: Prisma.SortOrder
+  definitionId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -691,6 +801,14 @@ export type EnumAgentKindFieldUpdateOperationsInput = {
 
 export type EnumAgentSuggestionStatusFieldUpdateOperationsInput = {
   set?: $Enums.AgentSuggestionStatus
+}
+
+export type EnumAgentSubjectKindFieldUpdateOperationsInput = {
+  set?: $Enums.AgentSubjectKind
+}
+
+export type EnumAgentSuggestedActionFieldUpdateOperationsInput = {
+  set?: $Enums.AgentSuggestedAction
 }
 
 export type AgentSuggestionCreateNestedOneWithoutProposalsInput = {
@@ -727,6 +845,11 @@ export type AgentSuggestionCreateWithoutProposalsInput = {
   eligibilityReason?: string | null
   creator: string
   pairId?: string | null
+  subjectKind?: $Enums.AgentSubjectKind
+  subjectRef?: string
+  suggestedAction?: $Enums.AgentSuggestedAction
+  definitionId?: string | null
+  runId?: string | null
   createdAt?: Date | string
   expiresAt: Date | string
   updatedAt?: Date | string
@@ -750,6 +873,11 @@ export type AgentSuggestionUncheckedCreateWithoutProposalsInput = {
   eligibilityReason?: string | null
   creator: string
   pairId?: string | null
+  subjectKind?: $Enums.AgentSubjectKind
+  subjectRef?: string
+  suggestedAction?: $Enums.AgentSuggestedAction
+  definitionId?: string | null
+  runId?: string | null
   createdAt?: Date | string
   expiresAt: Date | string
   updatedAt?: Date | string
@@ -789,6 +917,11 @@ export type AgentSuggestionUpdateWithoutProposalsInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -812,6 +945,11 @@ export type AgentSuggestionUncheckedUpdateWithoutProposalsInput = {
   eligibilityReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   creator?: Prisma.StringFieldUpdateOperationsInput | string
   pairId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  subjectKind?: Prisma.EnumAgentSubjectKindFieldUpdateOperationsInput | $Enums.AgentSubjectKind
+  subjectRef?: Prisma.StringFieldUpdateOperationsInput | string
+  suggestedAction?: Prisma.EnumAgentSuggestedActionFieldUpdateOperationsInput | $Enums.AgentSuggestedAction
+  definitionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -866,6 +1004,11 @@ export type AgentSuggestionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   eligibilityReason?: boolean
   creator?: boolean
   pairId?: boolean
+  subjectKind?: boolean
+  subjectRef?: boolean
+  suggestedAction?: boolean
+  definitionId?: boolean
+  runId?: boolean
   createdAt?: boolean
   expiresAt?: boolean
   updatedAt?: boolean
@@ -891,6 +1034,11 @@ export type AgentSuggestionSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   eligibilityReason?: boolean
   creator?: boolean
   pairId?: boolean
+  subjectKind?: boolean
+  subjectRef?: boolean
+  suggestedAction?: boolean
+  definitionId?: boolean
+  runId?: boolean
   createdAt?: boolean
   expiresAt?: boolean
   updatedAt?: boolean
@@ -914,6 +1062,11 @@ export type AgentSuggestionSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   eligibilityReason?: boolean
   creator?: boolean
   pairId?: boolean
+  subjectKind?: boolean
+  subjectRef?: boolean
+  suggestedAction?: boolean
+  definitionId?: boolean
+  runId?: boolean
   createdAt?: boolean
   expiresAt?: boolean
   updatedAt?: boolean
@@ -937,12 +1090,17 @@ export type AgentSuggestionSelectScalar = {
   eligibilityReason?: boolean
   creator?: boolean
   pairId?: boolean
+  subjectKind?: boolean
+  subjectRef?: boolean
+  suggestedAction?: boolean
+  definitionId?: boolean
+  runId?: boolean
   createdAt?: boolean
   expiresAt?: boolean
   updatedAt?: boolean
 }
 
-export type AgentSuggestionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentType" | "baseToken" | "baseSymbol" | "quoteAsset" | "quoteSymbol" | "category" | "score" | "confidence" | "confidenceLabel" | "rationale" | "signalData" | "status" | "eligibility" | "eligibilityReason" | "creator" | "pairId" | "createdAt" | "expiresAt" | "updatedAt", ExtArgs["result"]["agentSuggestion"]>
+export type AgentSuggestionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentType" | "baseToken" | "baseSymbol" | "quoteAsset" | "quoteSymbol" | "category" | "score" | "confidence" | "confidenceLabel" | "rationale" | "signalData" | "status" | "eligibility" | "eligibilityReason" | "creator" | "pairId" | "subjectKind" | "subjectRef" | "suggestedAction" | "definitionId" | "runId" | "createdAt" | "expiresAt" | "updatedAt", ExtArgs["result"]["agentSuggestion"]>
 export type AgentSuggestionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   proposals?: boolean | Prisma.AgentSuggestion$proposalsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentSuggestionCountOutputTypeDefaultArgs<ExtArgs>
@@ -976,6 +1134,14 @@ export type $AgentSuggestionPayload<ExtArgs extends runtime.Types.Extensions.Int
      */
     creator: string
     pairId: string | null
+    /**
+     * Generalized subject. Existing pair ideas stay RELATIONSHIP.
+     */
+    subjectKind: $Enums.AgentSubjectKind
+    subjectRef: string
+    suggestedAction: $Enums.AgentSuggestedAction
+    definitionId: string | null
+    runId: string | null
     createdAt: Date
     expiresAt: Date
     updatedAt: Date
@@ -1420,6 +1586,11 @@ export interface AgentSuggestionFieldRefs {
   readonly eligibilityReason: Prisma.FieldRef<"AgentSuggestion", 'String'>
   readonly creator: Prisma.FieldRef<"AgentSuggestion", 'String'>
   readonly pairId: Prisma.FieldRef<"AgentSuggestion", 'String'>
+  readonly subjectKind: Prisma.FieldRef<"AgentSuggestion", 'AgentSubjectKind'>
+  readonly subjectRef: Prisma.FieldRef<"AgentSuggestion", 'String'>
+  readonly suggestedAction: Prisma.FieldRef<"AgentSuggestion", 'AgentSuggestedAction'>
+  readonly definitionId: Prisma.FieldRef<"AgentSuggestion", 'String'>
+  readonly runId: Prisma.FieldRef<"AgentSuggestion", 'String'>
   readonly createdAt: Prisma.FieldRef<"AgentSuggestion", 'DateTime'>
   readonly expiresAt: Prisma.FieldRef<"AgentSuggestion", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"AgentSuggestion", 'DateTime'>

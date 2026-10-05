@@ -1,0 +1,111 @@
+import type { ChainObservation } from "@/lib/agents/strategy/observations";
+import { clampScore, type AgentSignal, type CompiledStrategy, type SignalType } from "@/lib/agents/strategy/types";
+
+export function buildSignals(input: {
+  observation: ChainObservation;
+  strategy: CompiledStrategy;
+  runId: string;
+  agentId: string;
+  idFor: (type: SignalType) => string;
+}): AgentSignal[] {
+  return input.strategy.signals.map((type) => {
+    const measured = measure(type, input.observation, input.strategy);
+    const weight = input.strategy.weights[type] ?? 0;
+    return {
+      id: input.idFor(type),
+      runId: input.runId,
+      agentId: input.agentId,
+      type,
+      value: measured.value,
+      normalizedScore: measured.available ? measured.score : 0,
+      weight,
+      available: measured.available,
+      evidence: measured.evidence,
+      observedAt: input.observation.observedAt,
+      source: input.observation.source,
+      subjectRef: input.observation.subjectRef,
+    };
+  });
+}
+
+function measure(type: SignalType, observation: ChainObservation, strategy: CompiledStrategy): { value: number | null; score: number; available: boolean; evidence: Record<string, unknown> } {
+  switch (type) {
+    case "VOLUME_GROWTH":
+      return growth(observation.volumeGrowthPct, strategy.minVolumeGrowthPct ?? 30, { volumeUsd: observation.volumeUsd });
+    case "HOLDER_GROWTH":
+      return growth(observation.holderGrowthPct, strategy.minHolderGrowthPct ?? 10, { holderCount: observation.holderCount });
+    case "LIQUIDITY_HEALTH":
+      return liquidity(observation.liquidityUsd, strategy.minLiquidityUsd);
+    case "TRANSFER_VELOCITY":
+      return finite(observation.transferVelocity, { transferCount: observation.transferCount }, (value) => clampScore(value));
+    case "WHALE_ACCUMULATION":
+      return finite(observation.whaleAccumulationWallets, {}, (value) => clampScore((value / 3) * 100));
+    case "WHALE_DISTRIBUTION":
+      return finite(observation.whaleDistributionWallets, {}, (value) => clampScore((value / 3) * 100));
+    case "BUY_SELL_IMBALANCE":
+      return imbalance(observation.buyCount, observation.sellCount);
+    case "MARKET_AGE":
+      return age(observation.ageHours, strategy.maxAgeHours);
+    case "PAIR_MISSING_ON_PAIRFI":
+      return listed(observation.listedOnPairFi);
+    case "WALLET_ACTIVITY_SPIKE":
+      return spike(observation.walletActivitySpike);
+    default:
+      return missing({});
+  }
+}
+
+function growth(value: number | null, threshold: number, extra: Record<string, unknown>) {
+  if (value == null || !Number.isFinite(value)) return missing({ threshold, ...extra });
+  const score = threshold === 0 ? clampScore(value) : clampScore((value / threshold) * 50);
+  return { value, score, available: true, evidence: { value, threshold, ...extra } };
+}
+
+function liquidity(value: number | null, minimum: number | null) {
+  if (value == null || !Number.isFinite(value)) return missing({ minLiquidityUsd: minimum });
+  const score = minimum == null || minimum <= 0 ? 100 : value >= minimum ? 100 : clampScore((value / minimum) * 100);
+  return { value, score, available: true, evidence: { liquidityUsd: value, minLiquidityUsd: minimum } };
+}
+
+function finite(value: number | null, extra: Record<string, unknown>, scoreFor: (value: number) => number) {
+  if (value == null || !Number.isFinite(value)) return missing(extra);
+  return { value, score: scoreFor(value), available: true, evidence: { value, ...extra } };
+}
+
+function imbalance(buy: number | null, sell: number | null) {
+  if (buy == null || sell == null || !Number.isFinite(buy) || !Number.isFinite(sell)) return missing({ buyCount: buy, sellCount: sell });
+  const total = buy + sell;
+  const value = total <= 0 ? 0 : ((buy - sell) / total) * 100;
+  const score = clampScore(((value + 100) / 200) * 100);
+  return { value, score, available: true, evidence: { buyCount: buy, sellCount: sell } };
+}
+
+function age(value: number | null, maxAgeHours: number | null) {
+  if (value == null || !Number.isFinite(value)) return missing({ maxAgeHours });
+  const score = maxAgeHours == null || maxAgeHours <= 0 ? clampScore(100 - value) : clampScore((1 - value / maxAgeHours) * 100);
+  return { value, score, available: true, evidence: { ageHours: value, maxAgeHours } };
+}
+
+function listed(listedOnPairFi: boolean | null) {
+  if (listedOnPairFi == null) return missing({});
+  return {
+    value: listedOnPairFi ? 0 : 1,
+    score: listedOnPairFi ? 0 : 100,
+    available: true,
+    evidence: { listedOnPairFi },
+  };
+}
+
+function spike(walletActivitySpike: boolean | null) {
+  if (walletActivitySpike == null) return missing({});
+  return {
+    value: walletActivitySpike ? 1 : 0,
+    score: walletActivitySpike ? 100 : 0,
+    available: true,
+    evidence: { walletActivitySpike },
+  };
+}
+
+function missing(evidence: Record<string, unknown>) {
+  return { value: null, score: 0, available: false, evidence: { missing: true, ...evidence } };
+}

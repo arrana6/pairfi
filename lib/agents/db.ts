@@ -27,7 +27,10 @@ export function agentsDatabaseName(env: Record<string, string | undefined> = pro
   return decodeURIComponent(new URL(agentsDatabaseUrl(env)).pathname).replace(/^\//, "");
 }
 
-export type AgentsDatabase = Pick<PrismaClient, "agentSuggestion" | "agentPairProposal">;
+export type AgentsDatabase = Pick<
+  PrismaClient,
+  "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity"
+>;
 
 let testDatabase: AgentsDatabase | null = null;
 
@@ -49,12 +52,27 @@ function createAgentsClient() {
   return new PrismaClient({ adapter });
 }
 
+function expose(client: AgentsDatabase): AgentsDatabase {
+  return {
+    agentSuggestion: client.agentSuggestion,
+    agentPairProposal: client.agentPairProposal,
+    agentDefinition: client.agentDefinition,
+    agentRun: client.agentRun,
+    agentSignal: client.agentSignal,
+    agentActivity: client.agentActivity,
+  };
+}
+
 /** Only Agents application tables are exposed. Pair, Asset, Trade, and discovery models are not reachable here. */
 export function agentsDatabase(): AgentsDatabase {
   if (testDatabase) return testDatabase;
   const client = (globalForAgents.agentsPrisma ??= createAgentsClient());
-  return {
-    agentSuggestion: client.agentSuggestion,
-    agentPairProposal: client.agentPairProposal,
-  };
+  return expose(client);
+}
+
+/** Serializes strategy claims on one agent definition row. The callback still only sees agent tables. */
+export async function withAgentsTransaction<T>(fn: (db: AgentsDatabase) => Promise<T>): Promise<T> {
+  if (testDatabase) return fn(testDatabase);
+  const client = (globalForAgents.agentsPrisma ??= createAgentsClient());
+  return client.$transaction((tx) => fn(expose(tx as unknown as AgentsDatabase)));
 }

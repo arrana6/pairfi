@@ -1,0 +1,126 @@
+import { randomUUID } from "node:crypto";
+import type { ChainObservation } from "@/lib/agents/strategy/observations";
+import { explainOpportunity } from "@/lib/agents/strategy/reasoning";
+import { isAgentAddress, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
+import type { AgentSignal, CompiledStrategy, OpportunityReasoning } from "@/lib/agents/strategy/types";
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
+
+export type RankedObservation = {
+  observation: ChainObservation;
+  signals: AgentSignal[];
+  score: number | null;
+  reasoning: OpportunityReasoning;
+  action: SuggestedAction | null;
+};
+
+export function chooseAction(input: {
+  observation: ChainObservation;
+  strategy: CompiledStrategy;
+  score: number | null;
+  signals: AgentSignal[];
+}): SuggestedAction | null {
+  if (input.score == null) return null;
+  const liquidity = input.observation.liquidityUsd;
+  const minimumLiquidity = input.strategy.minLiquidityUsd;
+  if (liquidity != null && minimumLiquidity != null && liquidity < minimumLiquidity * 0.5) return "AVOID";
+  const distribution = input.observation.whaleDistributionWallets;
+  const accumulation = input.observation.whaleAccumulationWallets;
+  if (distribution != null && distribution >= 2 && (accumulation == null || distribution > accumulation)) return "AVOID";
+
+  const accumulationMissing = input.strategy.requireWalletAccumulation && (accumulation == null || accumulation < 1);
+  const volume = input.observation.volumeUsd;
+  const belowVolume = input.strategy.minVolumeUsd != null && volume != null && volume < input.strategy.minVolumeUsd;
+  if (accumulationMissing || belowVolume) return input.score >= 50 ? "INVESTIGATE" : "WATCH";
+
+  const canPropose =
+    input.score >= 70 &&
+    input.observation.listedOnPairFi === false &&
+    isAgentAddress(input.observation.subjectRef) &&
+    isAgentAddress(input.observation.quoteAsset) &&
+    (input.observation.subjectKind === "TOKEN" || input.observation.subjectKind === "PAIR" || input.observation.subjectKind === "RELATIONSHIP");
+  if (canPropose) return "PROPOSE_PAIR";
+  if (input.score >= 75) return "OPPORTUNITY";
+  if (input.score >= 50) return "INVESTIGATE";
+  return "WATCH";
+}
+
+export function toStrategySuggestion(input: {
+  ranked: RankedObservation;
+  agentId: string;
+  runId: string;
+  strategyType: string;
+  now: Date;
+}): AgentSuggestion | null {
+  if (!input.ranked.action || input.ranked.score == null) return null;
+  const observation = input.ranked.observation;
+  const available = input.ranked.signals.filter((signal) => signal.available).length;
+  const confidence = input.ranked.signals.length === 0 ? 0 : Math.round((available / input.ranked.signals.length) * 100);
+  const baseToken = isAgentAddress(observation.subjectRef) ? observation.subjectRef.toLowerCase() : ZERO_ADDRESS;
+  const quoteAsset = isAgentAddress(observation.quoteAsset) ? observation.quoteAsset.toLowerCase() : ZERO_ADDRESS;
+  const creator = isAgentAddress(observation.creator) ? observation.creator.toLowerCase() : ZERO_ADDRESS;
+  const stock = observation.assetType === "RWA" || observation.assetType === "STOCK_TOKEN";
+  return {
+    id: randomUUID(),
+    agentType: input.ranked.action === "PROPOSE_PAIR" ? "PAIR_SCOUT" : "DYOR",
+    baseToken,
+    baseSymbol: observation.symbol || "TOKEN",
+    quoteAsset,
+    quoteSymbol: observation.quoteSymbol || "QUOTE",
+    category: stock ? "stock_related" : "other",
+    score: input.ranked.score,
+    confidence,
+    confidenceLabel: confidence >= 75 ? "high" : confidence >= 40 ? "medium" : "low",
+    rationale: input.ranked.reasoning.reasons,
+    signalData: {
+      strategyType: input.strategyType,
+      subjectKind: observation.subjectKind,
+      subjectRef: observation.subjectRef,
+      suggestedAction: input.ranked.action,
+      reasoning: {
+        headline: input.ranked.reasoning.headline,
+        reasons: input.ranked.reasoning.reasons,
+        missing: input.ranked.reasoning.missing,
+      },
+      signals: input.ranked.signals.map((signal) => ({
+        type: signal.type,
+        value: signal.value,
+        normalizedScore: signal.normalizedScore,
+        weight: signal.weight,
+        available: signal.available,
+        evidence: signal.evidence,
+        observedAt: signal.observedAt,
+        source: signal.source,
+      })),
+    },
+    status: "SUGGESTED",
+    eligibility: "Not eligible yet",
+    eligibilityReason: "Pair creation still requires Pair Builder eligibility, review, and the creator's signature.",
+    creator,
+    pairId: null,
+    createdAt: input.now.toISOString(),
+    expiresAt: new Date(input.now.getTime() + SUGGESTION_TTL_MS).toISOString(),
+    subjectKind: observation.subjectKind,
+    subjectRef: observation.subjectRef,
+    suggestedAction: input.ranked.action,
+    definitionId: input.agentId,
+    runId: input.runId,
+  };
+}
+
+export function rankObservation(input: {
+  observation: ChainObservation;
+  signals: AgentSignal[];
+  score: number | null;
+  strategy: CompiledStrategy;
+}): RankedObservation {
+  const reasoning = explainOpportunity(input.score, input.signals);
+  return {
+    observation: input.observation,
+    signals: input.signals,
+    score: input.score,
+    reasoning,
+    action: chooseAction({ observation: input.observation, strategy: input.strategy, score: input.score, signals: input.signals }),
+  };
+}
