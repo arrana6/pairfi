@@ -435,7 +435,9 @@ export const ModelName = {
   WalletObservation: 'WalletObservation',
   TokenTransferCursor: 'TokenTransferCursor',
   AgentSuggestion: 'AgentSuggestion',
-  AgentPairProposal: 'AgentPairProposal'
+  AgentPairProposal: 'AgentPairProposal',
+  AssetObservation: 'AssetObservation',
+  PoolObservation: 'PoolObservation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -451,7 +453,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "assetObservation" | "poolObservation"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3341,6 +3343,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AssetObservation: {
+      payload: Prisma.$AssetObservationPayload<ExtArgs>
+      fields: Prisma.AssetObservationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AssetObservationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AssetObservationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        findFirst: {
+          args: Prisma.AssetObservationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AssetObservationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        findMany: {
+          args: Prisma.AssetObservationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>[]
+        }
+        create: {
+          args: Prisma.AssetObservationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        createMany: {
+          args: Prisma.AssetObservationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AssetObservationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>[]
+        }
+        delete: {
+          args: Prisma.AssetObservationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        update: {
+          args: Prisma.AssetObservationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        deleteMany: {
+          args: Prisma.AssetObservationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AssetObservationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AssetObservationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>[]
+        }
+        upsert: {
+          args: Prisma.AssetObservationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AssetObservationPayload>
+        }
+        aggregate: {
+          args: Prisma.AssetObservationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAssetObservation>
+        }
+        groupBy: {
+          args: Prisma.AssetObservationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetObservationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AssetObservationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AssetObservationCountAggregateOutputType> | number
+        }
+      }
+    }
+    PoolObservation: {
+      payload: Prisma.$PoolObservationPayload<ExtArgs>
+      fields: Prisma.PoolObservationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PoolObservationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PoolObservationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        findFirst: {
+          args: Prisma.PoolObservationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PoolObservationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        findMany: {
+          args: Prisma.PoolObservationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>[]
+        }
+        create: {
+          args: Prisma.PoolObservationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        createMany: {
+          args: Prisma.PoolObservationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PoolObservationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>[]
+        }
+        delete: {
+          args: Prisma.PoolObservationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        update: {
+          args: Prisma.PoolObservationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        deleteMany: {
+          args: Prisma.PoolObservationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PoolObservationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PoolObservationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>[]
+        }
+        upsert: {
+          args: Prisma.PoolObservationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PoolObservationPayload>
+        }
+        aggregate: {
+          args: Prisma.PoolObservationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePoolObservation>
+        }
+        groupBy: {
+          args: Prisma.PoolObservationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PoolObservationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PoolObservationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PoolObservationCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -4077,6 +4227,52 @@ export const AgentPairProposalScalarFieldEnum = {
 export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
 
 
+export const AssetObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  token: 'token',
+  sourceType: 'sourceType',
+  observedAt: 'observedAt',
+  symbol: 'symbol',
+  name: 'name',
+  priceUsd: 'priceUsd',
+  volumeUsd: 'volumeUsd',
+  liquidityUsd: 'liquidityUsd',
+  transferCount: 'transferCount',
+  holderCount: 'holderCount',
+  pairFiNative: 'pairFiNative',
+  category: 'category',
+  firstSeenAt: 'firstSeenAt',
+  lastActivityAt: 'lastActivityAt',
+  metadata: 'metadata'
+} as const
+
+export type AssetObservationScalarFieldEnum = (typeof AssetObservationScalarFieldEnum)[keyof typeof AssetObservationScalarFieldEnum]
+
+
+export const PoolObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  poolId: 'poolId',
+  poolAddress: 'poolAddress',
+  sourceType: 'sourceType',
+  venue: 'venue',
+  baseToken: 'baseToken',
+  quoteToken: 'quoteToken',
+  observedAt: 'observedAt',
+  price: 'price',
+  priceUsd: 'priceUsd',
+  volumeUsd: 'volumeUsd',
+  liquidityUsd: 'liquidityUsd',
+  trades: 'trades',
+  poolCreatedAt: 'poolCreatedAt',
+  lastActivityAt: 'lastActivityAt',
+  metadata: 'metadata'
+} as const
+
+export type PoolObservationScalarFieldEnum = (typeof PoolObservationScalarFieldEnum)[keyof typeof PoolObservationScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -4635,6 +4831,8 @@ export type GlobalOmitConfig = {
   tokenTransferCursor?: Prisma.TokenTransferCursorOmit
   agentSuggestion?: Prisma.AgentSuggestionOmit
   agentPairProposal?: Prisma.AgentPairProposalOmit
+  assetObservation?: Prisma.AssetObservationOmit
+  poolObservation?: Prisma.PoolObservationOmit
 }
 
 /* Types for Logging */

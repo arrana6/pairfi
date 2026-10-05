@@ -797,6 +797,7 @@ model TokenTransfer {
   @@index([chainId, tokenAddress, fromAddress, timestamp])
   @@index([chainId, tokenAddress, toAddress, timestamp])
   @@index([chainId, tokenAddress, blockNumber])
+  @@index([chainId, blockNumber])
 }
 
 /// Running per-wallet totals maintained by the transfer indexer. DYOR reads this table.
@@ -970,4 +971,59 @@ model AgentPairProposal {
   @@index([status, createdAt])
   @@index([baseToken, quoteAsset])
   @@index([suggestionId])
+}
+
+// ---------------------------------------------------------------------------
+// Agent chain observations. Read models for Agents. Not protocol state.
+// Does not alter Token, Pair, Trade, DiscoveredMarket, or public market rows.
+// Reverse: DROP TABLE "PoolObservation"; DROP TABLE "AssetObservation";
+// ---------------------------------------------------------------------------
+
+/// Point-in-time asset facts for Agents. PairFi-native and Robinhood sources stay separate.
+model AssetObservation {
+  id             String    @id @default(cuid())
+  chainId        Int
+  token          String
+  sourceType     String
+  observedAt     DateTime
+  symbol         String?
+  name           String?
+  priceUsd       Decimal?  @db.Decimal(60, 30)
+  volumeUsd      Decimal?  @db.Decimal(38, 6)
+  liquidityUsd   Decimal?  @db.Decimal(38, 6)
+  transferCount  Int?
+  holderCount    Int?
+  pairFiNative   Boolean   @default(false)
+  category       String?
+  firstSeenAt    DateTime?
+  lastActivityAt DateTime?
+  metadata       Json?
+
+  @@index([chainId, token, observedAt])
+  @@index([chainId, sourceType, observedAt])
+}
+
+/// Point-in-time pool facts for Agents. Venues stay explicit in sourceType and venue.
+model PoolObservation {
+  id             String    @id @default(cuid())
+  chainId        Int
+  poolId         String
+  poolAddress    String?
+  sourceType     String
+  venue          String
+  baseToken      String
+  quoteToken     String
+  observedAt     DateTime
+  price          Decimal?  @db.Decimal(60, 30)
+  priceUsd       Decimal?  @db.Decimal(60, 30)
+  volumeUsd      Decimal?  @db.Decimal(38, 6)
+  liquidityUsd   Decimal?  @db.Decimal(38, 6)
+  trades         Int?
+  poolCreatedAt  DateTime?
+  lastActivityAt DateTime?
+  metadata       Json?
+
+  @@index([chainId, poolId, observedAt])
+  @@index([chainId, baseToken, observedAt])
+  @@index([chainId, sourceType, observedAt])
 }

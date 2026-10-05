@@ -1,0 +1,167 @@
+import type { TokenTransferFact } from "@/lib/intel/types";
+import type { WalletBalanceDraft } from "@/lib/agents/observations/balances";
+
+/** Where an observation was read from. PairFi-native is one source, not the universe. */
+export const OBSERVATION_SOURCE = {
+  PAIRFI_NATIVE: "PAIRFI_NATIVE",
+  ROBINHOOD_V2: "ROBINHOOD_V2",
+  ROBINHOOD_V4: "ROBINHOOD_V4",
+  TRANSFER: "TRANSFER",
+  WALLET: "WALLET",
+  EXTERNAL_PROVIDER: "EXTERNAL_PROVIDER",
+} as const;
+
+export type ObservationSourceType = (typeof OBSERVATION_SOURCE)[keyof typeof OBSERVATION_SOURCE];
+
+export const WALLET_SIGNALS = [
+  "ACCUMULATING",
+  "DISTRIBUTING",
+  "NEW_POSITION",
+  "LARGE_INFLOW",
+  "LARGE_OUTFLOW",
+  "HIGH_ACTIVITY",
+] as const;
+
+export type WalletSignal = (typeof WALLET_SIGNALS)[number];
+
+export const AGENT_OBSERVATION_WINDOW = "agents:24h";
+
+export type AssetObservation = {
+  chainId: number;
+  token: string;
+  sourceType: ObservationSourceType;
+  sources: ObservationSourceType[];
+  symbol: string | null;
+  name: string | null;
+  firstSeenAt: string | null;
+  observedAt: string;
+  priceUsd: string | null;
+  volumeUsd: string | null;
+  liquidityUsd: string | null;
+  transferCount: number | null;
+  holderCount: number | null;
+  pairFiNative: boolean;
+  category: string | null;
+  lastActivityAt: string | null;
+  metadata: {
+    symbolReliable: boolean;
+    concentrationAvailable: boolean;
+  };
+};
+
+export type PoolObservation = {
+  chainId: number;
+  poolId: string;
+  poolAddress: string | null;
+  sourceType: ObservationSourceType;
+  venue: string;
+  baseToken: string;
+  quoteToken: string;
+  baseSymbol: string | null;
+  quoteSymbol: string | null;
+  observedAt: string;
+  price: string | null;
+  priceUsd: string | null;
+  volumeUsd: string | null;
+  liquidityUsd: string | null;
+  trades: number | null;
+  ageSeconds: number | null;
+  lastActivityAt: string | null;
+  poolCreatedAt: string | null;
+  metadata: Record<string, string | number | boolean | null>;
+};
+
+export type WalletSignalRecord = {
+  chainId: number;
+  tokenAddress: string;
+  wallet: string;
+  classification: WalletSignal;
+  window: typeof AGENT_OBSERVATION_WINDOW;
+  observedAt: string;
+  netFlow: string;
+  txHash: string;
+  blockNumber: string;
+  logIndex: number | null;
+};
+
+export type HolderTrend = {
+  chainId: number;
+  token: string;
+  holderCount: number | null;
+  growth: number | null;
+  snapshotTime: string | null;
+  concentration: {
+    available: boolean;
+    top10: string | null;
+    top20: string | null;
+    reason: string | null;
+  };
+};
+
+export type ObservationAssetInput = {
+  chainId: number;
+  token: string;
+  sourceType: ObservationSourceType;
+  symbol: string | null;
+  name: string | null;
+  symbolReliable: boolean;
+  firstSeenAt: string | null;
+  category: string | null;
+};
+
+export type ObservationPoolInput = {
+  chainId: number;
+  poolId: string;
+  poolAddress: string | null;
+  sourceType: ObservationSourceType;
+  venue: string;
+  baseToken: string;
+  quoteToken: string;
+  baseSymbol: string | null;
+  quoteSymbol: string | null;
+  price: string | null;
+  priceUsd: string | null;
+  volumeUsd: string | null;
+  liquidityUsd: string | null;
+  trades: number | null;
+  poolCreatedAt: string | null;
+  lastActivityAt: string | null;
+  metadata?: Record<string, string | number | boolean | null>;
+};
+
+export type ObservationHolderSnapshot = {
+  chainId: number;
+  tokenAddress: string;
+  capturedAt: string;
+  holderCount: number | null;
+  top10Concentration: string | null;
+  top20Concentration: string | null;
+  completeness: "complete" | "partial";
+};
+
+export type ObservationAvailability = "available" | "unavailable";
+
+export type ObservationCatalog = {
+  observedAt: string;
+  discoveryChainId: number;
+  nativeChainId: number | null;
+  assets: ObservationAssetInput[];
+  pools: ObservationPoolInput[];
+  transfers: TokenTransferFact[];
+  balances: WalletBalanceDraft[];
+  walletObservations: WalletSignalRecord[];
+  holderSnapshots: ObservationHolderSnapshot[];
+  availability: {
+    discovery: ObservationAvailability;
+    native: ObservationAvailability;
+    transfers: ObservationAvailability;
+    snapshots: ObservationAvailability;
+  };
+};
+
+export type ObservationLoadInput = {
+  chainId?: number;
+  token?: string;
+  previewHost?: string;
+  limit?: number;
+};

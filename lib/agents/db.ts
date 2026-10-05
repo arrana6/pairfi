@@ -27,7 +27,7 @@ export function agentsDatabaseName(env: Record<string, string | undefined> = pro
   return decodeURIComponent(new URL(agentsDatabaseUrl(env)).pathname).replace(/^\//, "");
 }
 
-export type AgentsDatabase = Pick<PrismaClient, "agentSuggestion" | "agentPairProposal">;
+export type AgentsDatabase = Pick<PrismaClient, "agentSuggestion" | "agentPairProposal" | "assetObservation" | "poolObservation">;
 
 let testDatabase: AgentsDatabase | null = null;
 
@@ -49,12 +49,14 @@ function createAgentsClient() {
   return new PrismaClient({ adapter });
 }
 
-/** Only Agents application tables are exposed. Pair, Asset, Trade, and discovery models are not reachable here. */
+/** Agents application tables only. Pair, Trade, and discovery market tables stay unreachable. */
 export function agentsDatabase(): AgentsDatabase {
   if (testDatabase) return testDatabase;
   const client = (globalForAgents.agentsPrisma ??= createAgentsClient());
   return {
     agentSuggestion: client.agentSuggestion,
     agentPairProposal: client.agentPairProposal,
+    assetObservation: client.assetObservation,
+    poolObservation: client.poolObservation,
   };
 }

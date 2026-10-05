@@ -213,3 +213,13 @@ export type AgentSuggestion = Prisma.AgentSuggestionModel
  * Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
  */
 export type AgentPairProposal = Prisma.AgentPairProposalModel
+/**
+ * Model AssetObservation
+ * Point-in-time asset facts for Agents. PairFi-native and Robinhood sources stay separate.
+ */
+export type AssetObservation = Prisma.AssetObservationModel
+/**
+ * Model PoolObservation
+ * Point-in-time pool facts for Agents. Venues stay explicit in sourceType and venue.
+ */
+export type PoolObservation = Prisma.PoolObservationModel

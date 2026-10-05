@@ -89,7 +89,9 @@ export const ModelName = {
   WalletObservation: 'WalletObservation',
   TokenTransferCursor: 'TokenTransferCursor',
   AgentSuggestion: 'AgentSuggestion',
-  AgentPairProposal: 'AgentPairProposal'
+  AgentPairProposal: 'AgentPairProposal',
+  AssetObservation: 'AssetObservation',
+  PoolObservation: 'PoolObservation'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -803,6 +805,52 @@ export const AgentPairProposalScalarFieldEnum = {
 } as const
 
 export type AgentPairProposalScalarFieldEnum = (typeof AgentPairProposalScalarFieldEnum)[keyof typeof AgentPairProposalScalarFieldEnum]
+
+
+export const AssetObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  token: 'token',
+  sourceType: 'sourceType',
+  observedAt: 'observedAt',
+  symbol: 'symbol',
+  name: 'name',
+  priceUsd: 'priceUsd',
+  volumeUsd: 'volumeUsd',
+  liquidityUsd: 'liquidityUsd',
+  transferCount: 'transferCount',
+  holderCount: 'holderCount',
+  pairFiNative: 'pairFiNative',
+  category: 'category',
+  firstSeenAt: 'firstSeenAt',
+  lastActivityAt: 'lastActivityAt',
+  metadata: 'metadata'
+} as const
+
+export type AssetObservationScalarFieldEnum = (typeof AssetObservationScalarFieldEnum)[keyof typeof AssetObservationScalarFieldEnum]
+
+
+export const PoolObservationScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  poolId: 'poolId',
+  poolAddress: 'poolAddress',
+  sourceType: 'sourceType',
+  venue: 'venue',
+  baseToken: 'baseToken',
+  quoteToken: 'quoteToken',
+  observedAt: 'observedAt',
+  price: 'price',
+  priceUsd: 'priceUsd',
+  volumeUsd: 'volumeUsd',
+  liquidityUsd: 'liquidityUsd',
+  trades: 'trades',
+  poolCreatedAt: 'poolCreatedAt',
+  lastActivityAt: 'lastActivityAt',
+  metadata: 'metadata'
+} as const
+
+export type PoolObservationScalarFieldEnum = (typeof PoolObservationScalarFieldEnum)[keyof typeof PoolObservationScalarFieldEnum]
 
 
 export const SortOrder = {
