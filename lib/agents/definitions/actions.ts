@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { AgentDefinitionError, createAgent, pauseAgent, requestAgentRun, resumeAgent, updateAgent } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { ensureAgentOwnerId, readAgentOwnerId } from "@/lib/agents/definitions/owner";
+import { executeDefinedAgentRun } from "@/lib/agents/strategy/defined-run";
+import { AgentBusyError, StrategyRejectedError } from "@/lib/agents/strategy/types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -18,7 +20,12 @@ function refresh(id?: string) {
 }
 
 function failure(error: unknown): ActionResult {
-  if (error instanceof AgentDefinitionError) return { ok: false, error: error.message };
+  if (error instanceof AgentDefinitionError || error instanceof StrategyRejectedError || error instanceof AgentBusyError) {
+    return { ok: false, error: error.message };
+  }
+  if (error instanceof Error && /observation|database|AGENTS_DATABASE_URL/i.test(error.message)) {
+    return { ok: false, error: "Agent run could not read chain observations." };
+  }
   throw error;
 }
 
@@ -75,7 +82,7 @@ export async function requestAgentRunAction(id: string): Promise<ActionResult> {
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
-    await requestAgentRun(await getAgentDefinitionStore(), ownerId, id);
+    await requestAgentRun(await getAgentDefinitionStore(), ownerId, id, new Date(), { acceptRun: executeDefinedAgentRun });
   } catch (error) {
     return failure(error);
   }

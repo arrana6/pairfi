@@ -244,11 +244,26 @@ export type AgentPairProposal = Prisma.AgentPairProposalModel
 export type AgentDefinition = Prisma.AgentDefinitionModel
 /**
  * Model AgentRun
- * A requested or recorded run. Agent C owns scanning and completion.
+ * A requested or recorded run. Scanning stays off-chain and does not sign.
  */
 export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentSignal
+ * 
+ */
+export type AgentSignal = Prisma.AgentSignalModel
 /**
  * Model AgentActivity
  * Activity that this application actually recorded. Empty sections stay empty.
  */
 export type AgentActivity = Prisma.AgentActivityModel
+/**
+ * Model AssetObservation
+ * Point-in-time asset facts for Agents. PairFi-native and Robinhood sources stay separate.
+ */
+export type AssetObservation = Prisma.AssetObservationModel
+/**
+ * Model PoolObservation
+ * Point-in-time pool facts for Agents. Venues stay explicit in sourceType and venue.
+ */
+export type PoolObservation = Prisma.PoolObservationModel

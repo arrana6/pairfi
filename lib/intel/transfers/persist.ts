@@ -1,4 +1,5 @@
 import { Prisma } from "@/lib/generated/prisma/client";
+import { nextWalletBalance, type WalletBalanceDraft } from "@/lib/agents/observations/balances";
 import { MAX_TRANSFER_REPLAY } from "@/lib/intel/constants";
 import { censusFromTransfers } from "@/lib/intel/phase2/holders";
 import { absentCoverage, humanAmount, selectNewTransfers, sortTransfers, transferKey, transferObservationDrafts } from "@/lib/intel/phase2/model";
@@ -147,53 +148,68 @@ export async function persistTransferBatch(input: {
 
 async function applyBalance(row: TokenTransferFact) {
   const { prisma } = await import("@/lib/db");
-  const amount = new Prisma.Decimal(row.amount);
-  const stamp = new Date(row.timestamp);
+  const tokenAddress = row.tokenAddress.toLowerCase();
   const touch = async (wallet: string, direction: "in" | "out") => {
     if (wallet === ZERO) return;
-    const where = { chainId_tokenAddress_wallet: { chainId: row.chainId, tokenAddress: row.tokenAddress, wallet } };
+    const where = { chainId_tokenAddress_wallet: { chainId: row.chainId, tokenAddress, wallet } };
     const current = await prisma.walletTokenBalance.findUnique({ where });
+    const next = nextWalletBalance(current ? balanceDraftFromRow(current) : null, { ...row, tokenAddress }, wallet, direction);
+    const data = {
+      received: new Prisma.Decimal(next.received),
+      sent: new Prisma.Decimal(next.sent),
+      balance: new Prisma.Decimal(next.balance),
+      inboundCount: next.inboundCount,
+      outboundCount: next.outboundCount,
+      latestObservedAt: new Date(next.latestObservedAt),
+      latestTxHash: next.latestTxHash,
+      latestBlock: BigInt(next.latestBlock),
+      latestLogIndex: next.latestLogIndex,
+      balanceDerivable: next.balanceDerivable,
+    };
     if (!current) {
       await prisma.walletTokenBalance.create({
-        data: {
-          chainId: row.chainId,
-          tokenAddress: row.tokenAddress,
-          wallet,
-          received: direction === "in" ? amount : new Prisma.Decimal(0),
-          sent: direction === "out" ? amount : new Prisma.Decimal(0),
-          balance: direction === "in" ? amount : amount.neg(),
-          inboundCount: direction === "in" ? 1 : 0,
-          outboundCount: direction === "out" ? 1 : 0,
-          firstObservedAt: stamp,
-          latestObservedAt: stamp,
-          latestTxHash: row.txHash,
-          latestBlock: BigInt(row.blockNumber),
-          latestLogIndex: row.logIndex,
-          balanceDerivable: direction === "in",
-        },
+        data: { chainId: row.chainId, tokenAddress, wallet, ...data, firstObservedAt: new Date(next.firstObservedAt) },
       });
       return;
     }
-    const nextBalance = direction === "in" ? current.balance.add(amount) : current.balance.sub(amount);
-    const derivable = current.balanceDerivable && (direction === "in" || current.balance.gte(amount));
-    await prisma.walletTokenBalance.update({
-      where,
-      data: {
-        received: direction === "in" ? { increment: amount } : undefined,
-        sent: direction === "out" ? { increment: amount } : undefined,
-        balance: nextBalance,
-        inboundCount: direction === "in" ? { increment: 1 } : undefined,
-        outboundCount: direction === "out" ? { increment: 1 } : undefined,
-        latestObservedAt: stamp,
-        latestTxHash: row.txHash,
-        latestBlock: BigInt(row.blockNumber),
-        latestLogIndex: row.logIndex,
-        balanceDerivable: derivable,
-      },
-    });
+    await prisma.walletTokenBalance.update({ where, data });
   };
   await touch(row.from, "out");
   await touch(row.to, "in");
+}
+
+function balanceDraftFromRow(row: {
+  chainId: number;
+  tokenAddress: string;
+  wallet: string;
+  received: Prisma.Decimal;
+  sent: Prisma.Decimal;
+  balance: Prisma.Decimal;
+  inboundCount: number;
+  outboundCount: number;
+  firstObservedAt: Date;
+  latestObservedAt: Date;
+  latestTxHash: string | null;
+  latestBlock: bigint | null;
+  latestLogIndex: number | null;
+  balanceDerivable: boolean;
+}): WalletBalanceDraft {
+  return {
+    chainId: row.chainId,
+    tokenAddress: row.tokenAddress,
+    wallet: row.wallet,
+    received: row.received.toFixed(0),
+    sent: row.sent.toFixed(0),
+    balance: row.balance.toFixed(0),
+    inboundCount: row.inboundCount,
+    outboundCount: row.outboundCount,
+    firstObservedAt: row.firstObservedAt.toISOString(),
+    latestObservedAt: row.latestObservedAt.toISOString(),
+    latestTxHash: row.latestTxHash ?? "",
+    latestBlock: row.latestBlock?.toString() ?? "0",
+    latestLogIndex: row.latestLogIndex ?? 0,
+    balanceDerivable: row.balanceDerivable,
+  };
 }
 
 async function writeCursor(

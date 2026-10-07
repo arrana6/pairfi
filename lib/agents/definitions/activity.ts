@@ -5,6 +5,8 @@ export const ACTIVITY_KINDS = [
   "AGENT_RESUMED",
   "RUN_STARTED",
   "RUN_COMPLETED",
+  "RUN_FAILED",
+  "SIGNAL_FOUND",
   "SUGGESTION_CREATED",
   "PROPOSAL_CREATED",
 ] as const;
@@ -18,6 +20,8 @@ const LABELS: Record<ActivityKind, string> = {
   AGENT_RESUMED: "Agent resumed",
   RUN_STARTED: "Run started",
   RUN_COMPLETED: "Run completed",
+  RUN_FAILED: "Run failed",
+  SIGNAL_FOUND: "Signal found",
   SUGGESTION_CREATED: "Suggestion created",
   PROPOSAL_CREATED: "Proposal created",
 };

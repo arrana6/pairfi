@@ -797,6 +797,7 @@ model TokenTransfer {
   @@index([chainId, tokenAddress, fromAddress, timestamp])
   @@index([chainId, tokenAddress, toAddress, timestamp])
   @@index([chainId, tokenAddress, blockNumber])
+  @@index([chainId, blockNumber])
 }
 
 /// Running per-wallet totals maintained by the transfer indexer. DYOR reads this table.
@@ -913,6 +914,22 @@ enum AgentApprovalMode {
   AUTO_APPROVE
 }
 
+enum AgentSubjectKind {
+  TOKEN
+  PAIR
+  POOL
+  WALLET
+  RELATIONSHIP
+}
+
+enum AgentSuggestedAction {
+  WATCH
+  INVESTIGATE
+  AVOID
+  OPPORTUNITY
+  PROPOSE_PAIR
+}
+
 /// Off-chain Pair Scout idea. The chain remains authoritative for pair creation.
 model AgentSuggestion {
   id                String                 @id
@@ -933,6 +950,12 @@ model AgentSuggestion {
   /// Token creator wallet. This is not the agent that suggested the pair.
   creator           String
   pairId            String?
+  /// Generalized subject. Existing pair ideas stay RELATIONSHIP.
+  subjectKind       AgentSubjectKind       @default(RELATIONSHIP)
+  subjectRef        String                 @default("")
+  suggestedAction   AgentSuggestedAction   @default(OPPORTUNITY)
+  definitionId      String?
+  runId             String?
   createdAt         DateTime               @default(now())
   expiresAt         DateTime
   updatedAt         DateTime               @updatedAt
@@ -941,6 +964,8 @@ model AgentSuggestion {
   @@index([status, expiresAt])
   @@index([creator])
   @@index([baseToken, quoteAsset])
+  @@index([definitionId, subjectKind])
+  @@index([runId])
 }
 
 /// Off-chain provenance for a prepared pair. Signing stays with the creator wallet.
@@ -1000,9 +1025,11 @@ enum AgentSchedulePreset {
 
 enum AgentRunStatus {
   REQUESTED
+  QUEUED
   RUNNING
   COMPLETED
   FAILED
+  CANCELLED
 }
 
 enum AgentActivityKind {
@@ -1012,6 +1039,8 @@ enum AgentActivityKind {
   AGENT_RESUMED
   RUN_STARTED
   RUN_COMPLETED
+  RUN_FAILED
+  SIGNAL_FOUND
   SUGGESTION_CREATED
   PROPOSAL_CREATED
 }
@@ -1032,38 +1061,140 @@ model AgentDefinition {
   lastRunAt      DateTime?
   nextRunAt      DateTime?
   runs           AgentRun[]
+  signals        AgentSignal[]
   activity       AgentActivity[]
 
   @@index([ownerId, updatedAt])
+  @@index([enabled, nextRunAt])
 }
 
-/// A requested or recorded run. Agent C owns scanning and completion.
+/// A requested or recorded run. Scanning stays off-chain and does not sign.
 model AgentRun {
   id                 String          @id
   agentId            String
   startedAt          DateTime
   completedAt        DateTime?
   status             AgentRunStatus
+  trigger            String          @default("MANUAL")
+  idempotencyKey     String          @default(cuid())
+  attempt            Int             @default(0)
+  maxAttempts        Int             @default(3)
+  scheduledFor       DateTime?
+  nextAttemptAt      DateTime?
+  endedAt            DateTime?
   scannedAssets      Int             @default(0)
   scannedPools       Int             @default(0)
   scannedWallets     Int             @default(0)
+  scannedCount       Int             @default(0)
   signalsGenerated   Int             @default(0)
+  signalCount        Int             @default(0)
   suggestionsCreated Int             @default(0)
+  suggestionCount    Int             @default(0)
+  proposalCount      Int             @default(0)
+  missedIntervals    Int             @default(0)
+  suggestionIds      Json            @default("[]")
+  proposalIds        Json            @default("[]")
   errorSummary       String?
-  metadata           Json
+  metadata           Json            @default("{}")
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
   agent              AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  signals            AgentSignal[]
+  activity           AgentActivity[]
 
+  @@unique([agentId, idempotencyKey])
   @@index([agentId, startedAt])
+  @@index([agentId, status])
+  @@index([status, nextAttemptAt])
+}
+
+model AgentSignal {
+  id              String          @id
+  runId           String
+  agentId         String
+  type            String
+  value           Float?
+  normalizedScore Int
+  weight          Int
+  available       Boolean
+  evidence        Json
+  observedAt      DateTime
+  source          String
+  subjectRef      String
+  agent           AgentDefinition @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  run             AgentRun        @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, type])
+  @@index([agentId, observedAt])
 }
 
 /// Activity that this application actually recorded. Empty sections stay empty.
 model AgentActivity {
   id        String             @id
   agentId   String
+  runId     String?
   kind      AgentActivityKind
+  summary   String             @default("")
+  payload   Json               @default("{}")
   createdAt DateTime           @default(now())
   metadata  Json
   agent     AgentDefinition    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  run       AgentRun?          @relation(fields: [runId], references: [id], onDelete: SetNull)
 
   @@index([agentId, createdAt])
+  @@index([runId])
+}
+
+// ---------------------------------------------------------------------------
+// Agent chain observations. Read models for Agents. Not protocol state.
+// Does not alter Token, Pair, Trade, DiscoveredMarket, or public market rows.
+// ---------------------------------------------------------------------------
+
+/// Point-in-time asset facts for Agents. PairFi-native and Robinhood sources stay separate.
+model AssetObservation {
+  id             String    @id @default(cuid())
+  chainId        Int
+  token          String
+  sourceType     String
+  observedAt     DateTime
+  symbol         String?
+  name           String?
+  priceUsd       Decimal?  @db.Decimal(60, 30)
+  volumeUsd      Decimal?  @db.Decimal(38, 6)
+  liquidityUsd   Decimal?  @db.Decimal(38, 6)
+  transferCount  Int?
+  holderCount    Int?
+  pairFiNative   Boolean   @default(false)
+  category       String?
+  firstSeenAt    DateTime?
+  lastActivityAt DateTime?
+  metadata       Json?
+
+  @@index([chainId, token, observedAt])
+  @@index([chainId, sourceType, observedAt])
+}
+
+/// Point-in-time pool facts for Agents. Venues stay explicit in sourceType and venue.
+model PoolObservation {
+  id             String    @id @default(cuid())
+  chainId        Int
+  poolId         String
+  poolAddress    String?
+  sourceType     String
+  venue          String
+  baseToken      String
+  quoteToken     String
+  observedAt     DateTime
+  price          Decimal?  @db.Decimal(60, 30)
+  priceUsd       Decimal?  @db.Decimal(60, 30)
+  volumeUsd      Decimal?  @db.Decimal(38, 6)
+  liquidityUsd   Decimal?  @db.Decimal(38, 6)
+  trades         Int?
+  poolCreatedAt  DateTime?
+  lastActivityAt DateTime?
+  metadata       Json?
+
+  @@index([chainId, poolId, observedAt])
+  @@index([chainId, baseToken, observedAt])
+  @@index([chainId, sourceType, observedAt])
 }

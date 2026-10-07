@@ -33,9 +33,11 @@ export type AgentDefinitionPrisma = {
 
 const RUN_FROM_DB: Record<string, RunStatus> = {
   REQUESTED: "requested",
+  QUEUED: "requested",
   RUNNING: "running",
   COMPLETED: "completed",
   FAILED: "failed",
+  CANCELLED: "failed",
 };
 
 function iso(value: unknown): string {

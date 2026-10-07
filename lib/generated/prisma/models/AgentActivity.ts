@@ -27,21 +27,28 @@ export type AggregateAgentActivity = {
 export type AgentActivityMinAggregateOutputType = {
   id: string | null
   agentId: string | null
+  runId: string | null
   kind: $Enums.AgentActivityKind | null
+  summary: string | null
   createdAt: Date | null
 }
 
 export type AgentActivityMaxAggregateOutputType = {
   id: string | null
   agentId: string | null
+  runId: string | null
   kind: $Enums.AgentActivityKind | null
+  summary: string | null
   createdAt: Date | null
 }
 
 export type AgentActivityCountAggregateOutputType = {
   id: number
   agentId: number
+  runId: number
   kind: number
+  summary: number
+  payload: number
   createdAt: number
   metadata: number
   _all: number
@@ -51,21 +58,28 @@ export type AgentActivityCountAggregateOutputType = {
 export type AgentActivityMinAggregateInputType = {
   id?: true
   agentId?: true
+  runId?: true
   kind?: true
+  summary?: true
   createdAt?: true
 }
 
 export type AgentActivityMaxAggregateInputType = {
   id?: true
   agentId?: true
+  runId?: true
   kind?: true
+  summary?: true
   createdAt?: true
 }
 
 export type AgentActivityCountAggregateInputType = {
   id?: true
   agentId?: true
+  runId?: true
   kind?: true
+  summary?: true
+  payload?: true
   createdAt?: true
   metadata?: true
   _all?: true
@@ -146,7 +160,10 @@ export type AgentActivityGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type AgentActivityGroupByOutputType = {
   id: string
   agentId: string
+  runId: string | null
   kind: $Enums.AgentActivityKind
+  summary: string
+  payload: runtime.JsonValue
   createdAt: Date
   metadata: runtime.JsonValue
   _count: AgentActivityCountAggregateOutputType | null
@@ -175,19 +192,27 @@ export type AgentActivityWhereInput = {
   NOT?: Prisma.AgentActivityWhereInput | Prisma.AgentActivityWhereInput[]
   id?: Prisma.StringFilter<"AgentActivity"> | string
   agentId?: Prisma.StringFilter<"AgentActivity"> | string
+  runId?: Prisma.StringNullableFilter<"AgentActivity"> | string | null
   kind?: Prisma.EnumAgentActivityKindFilter<"AgentActivity"> | $Enums.AgentActivityKind
+  summary?: Prisma.StringFilter<"AgentActivity"> | string
+  payload?: Prisma.JsonFilter<"AgentActivity">
   createdAt?: Prisma.DateTimeFilter<"AgentActivity"> | Date | string
   metadata?: Prisma.JsonFilter<"AgentActivity">
   agent?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
+  run?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
 }
 
 export type AgentActivityOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
+  runId?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
+  summary?: Prisma.SortOrder
+  payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   metadata?: Prisma.SortOrder
   agent?: Prisma.AgentDefinitionOrderByWithRelationInput
+  run?: Prisma.AgentRunOrderByWithRelationInput
 }
 
 export type AgentActivityWhereUniqueInput = Prisma.AtLeast<{
@@ -196,16 +221,23 @@ export type AgentActivityWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.AgentActivityWhereInput[]
   NOT?: Prisma.AgentActivityWhereInput | Prisma.AgentActivityWhereInput[]
   agentId?: Prisma.StringFilter<"AgentActivity"> | string
+  runId?: Prisma.StringNullableFilter<"AgentActivity"> | string | null
   kind?: Prisma.EnumAgentActivityKindFilter<"AgentActivity"> | $Enums.AgentActivityKind
+  summary?: Prisma.StringFilter<"AgentActivity"> | string
+  payload?: Prisma.JsonFilter<"AgentActivity">
   createdAt?: Prisma.DateTimeFilter<"AgentActivity"> | Date | string
   metadata?: Prisma.JsonFilter<"AgentActivity">
   agent?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
+  run?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
 }, "id">
 
 export type AgentActivityOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
+  runId?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
+  summary?: Prisma.SortOrder
+  payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   metadata?: Prisma.SortOrder
   _count?: Prisma.AgentActivityCountOrderByAggregateInput
@@ -219,7 +251,10 @@ export type AgentActivityScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AgentActivityScalarWhereWithAggregatesInput | Prisma.AgentActivityScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"AgentActivity"> | string
   agentId?: Prisma.StringWithAggregatesFilter<"AgentActivity"> | string
+  runId?: Prisma.StringNullableWithAggregatesFilter<"AgentActivity"> | string | null
   kind?: Prisma.EnumAgentActivityKindWithAggregatesFilter<"AgentActivity"> | $Enums.AgentActivityKind
+  summary?: Prisma.StringWithAggregatesFilter<"AgentActivity"> | string
+  payload?: Prisma.JsonWithAggregatesFilter<"AgentActivity">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgentActivity"> | Date | string
   metadata?: Prisma.JsonWithAggregatesFilter<"AgentActivity">
 }
@@ -227,15 +262,21 @@ export type AgentActivityScalarWhereWithAggregatesInput = {
 export type AgentActivityCreateInput = {
   id: string
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
   agent: Prisma.AgentDefinitionCreateNestedOneWithoutActivityInput
+  run?: Prisma.AgentRunCreateNestedOneWithoutActivityInput
 }
 
 export type AgentActivityUncheckedCreateInput = {
   id: string
   agentId: string
+  runId?: string | null
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -243,15 +284,21 @@ export type AgentActivityUncheckedCreateInput = {
 export type AgentActivityUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   agent?: Prisma.AgentDefinitionUpdateOneRequiredWithoutActivityNestedInput
+  run?: Prisma.AgentRunUpdateOneWithoutActivityNestedInput
 }
 
 export type AgentActivityUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -259,7 +306,10 @@ export type AgentActivityUncheckedUpdateInput = {
 export type AgentActivityCreateManyInput = {
   id: string
   agentId: string
+  runId?: string | null
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -267,6 +317,8 @@ export type AgentActivityCreateManyInput = {
 export type AgentActivityUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -274,7 +326,10 @@ export type AgentActivityUpdateManyMutationInput = {
 export type AgentActivityUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -292,7 +347,10 @@ export type AgentActivityOrderByRelationAggregateInput = {
 export type AgentActivityCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  summary?: Prisma.SortOrder
+  payload?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   metadata?: Prisma.SortOrder
 }
@@ -300,14 +358,18 @@ export type AgentActivityCountOrderByAggregateInput = {
 export type AgentActivityMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  summary?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type AgentActivityMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
+  runId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  summary?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -353,6 +415,48 @@ export type AgentActivityUncheckedUpdateManyWithoutAgentNestedInput = {
   deleteMany?: Prisma.AgentActivityScalarWhereInput | Prisma.AgentActivityScalarWhereInput[]
 }
 
+export type AgentActivityCreateNestedManyWithoutRunInput = {
+  create?: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput> | Prisma.AgentActivityCreateWithoutRunInput[] | Prisma.AgentActivityUncheckedCreateWithoutRunInput[]
+  connectOrCreate?: Prisma.AgentActivityCreateOrConnectWithoutRunInput | Prisma.AgentActivityCreateOrConnectWithoutRunInput[]
+  createMany?: Prisma.AgentActivityCreateManyRunInputEnvelope
+  connect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+}
+
+export type AgentActivityUncheckedCreateNestedManyWithoutRunInput = {
+  create?: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput> | Prisma.AgentActivityCreateWithoutRunInput[] | Prisma.AgentActivityUncheckedCreateWithoutRunInput[]
+  connectOrCreate?: Prisma.AgentActivityCreateOrConnectWithoutRunInput | Prisma.AgentActivityCreateOrConnectWithoutRunInput[]
+  createMany?: Prisma.AgentActivityCreateManyRunInputEnvelope
+  connect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+}
+
+export type AgentActivityUpdateManyWithoutRunNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput> | Prisma.AgentActivityCreateWithoutRunInput[] | Prisma.AgentActivityUncheckedCreateWithoutRunInput[]
+  connectOrCreate?: Prisma.AgentActivityCreateOrConnectWithoutRunInput | Prisma.AgentActivityCreateOrConnectWithoutRunInput[]
+  upsert?: Prisma.AgentActivityUpsertWithWhereUniqueWithoutRunInput | Prisma.AgentActivityUpsertWithWhereUniqueWithoutRunInput[]
+  createMany?: Prisma.AgentActivityCreateManyRunInputEnvelope
+  set?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  disconnect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  delete?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  connect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  update?: Prisma.AgentActivityUpdateWithWhereUniqueWithoutRunInput | Prisma.AgentActivityUpdateWithWhereUniqueWithoutRunInput[]
+  updateMany?: Prisma.AgentActivityUpdateManyWithWhereWithoutRunInput | Prisma.AgentActivityUpdateManyWithWhereWithoutRunInput[]
+  deleteMany?: Prisma.AgentActivityScalarWhereInput | Prisma.AgentActivityScalarWhereInput[]
+}
+
+export type AgentActivityUncheckedUpdateManyWithoutRunNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput> | Prisma.AgentActivityCreateWithoutRunInput[] | Prisma.AgentActivityUncheckedCreateWithoutRunInput[]
+  connectOrCreate?: Prisma.AgentActivityCreateOrConnectWithoutRunInput | Prisma.AgentActivityCreateOrConnectWithoutRunInput[]
+  upsert?: Prisma.AgentActivityUpsertWithWhereUniqueWithoutRunInput | Prisma.AgentActivityUpsertWithWhereUniqueWithoutRunInput[]
+  createMany?: Prisma.AgentActivityCreateManyRunInputEnvelope
+  set?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  disconnect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  delete?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  connect?: Prisma.AgentActivityWhereUniqueInput | Prisma.AgentActivityWhereUniqueInput[]
+  update?: Prisma.AgentActivityUpdateWithWhereUniqueWithoutRunInput | Prisma.AgentActivityUpdateWithWhereUniqueWithoutRunInput[]
+  updateMany?: Prisma.AgentActivityUpdateManyWithWhereWithoutRunInput | Prisma.AgentActivityUpdateManyWithWhereWithoutRunInput[]
+  deleteMany?: Prisma.AgentActivityScalarWhereInput | Prisma.AgentActivityScalarWhereInput[]
+}
+
 export type EnumAgentActivityKindFieldUpdateOperationsInput = {
   set?: $Enums.AgentActivityKind
 }
@@ -360,13 +464,19 @@ export type EnumAgentActivityKindFieldUpdateOperationsInput = {
 export type AgentActivityCreateWithoutAgentInput = {
   id: string
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  run?: Prisma.AgentRunCreateNestedOneWithoutActivityInput
 }
 
 export type AgentActivityUncheckedCreateWithoutAgentInput = {
   id: string
+  runId?: string | null
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -403,14 +513,66 @@ export type AgentActivityScalarWhereInput = {
   NOT?: Prisma.AgentActivityScalarWhereInput | Prisma.AgentActivityScalarWhereInput[]
   id?: Prisma.StringFilter<"AgentActivity"> | string
   agentId?: Prisma.StringFilter<"AgentActivity"> | string
+  runId?: Prisma.StringNullableFilter<"AgentActivity"> | string | null
   kind?: Prisma.EnumAgentActivityKindFilter<"AgentActivity"> | $Enums.AgentActivityKind
+  summary?: Prisma.StringFilter<"AgentActivity"> | string
+  payload?: Prisma.JsonFilter<"AgentActivity">
   createdAt?: Prisma.DateTimeFilter<"AgentActivity"> | Date | string
   metadata?: Prisma.JsonFilter<"AgentActivity">
 }
 
-export type AgentActivityCreateManyAgentInput = {
+export type AgentActivityCreateWithoutRunInput = {
   id: string
   kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  agent: Prisma.AgentDefinitionCreateNestedOneWithoutActivityInput
+}
+
+export type AgentActivityUncheckedCreateWithoutRunInput = {
+  id: string
+  agentId: string
+  kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
+export type AgentActivityCreateOrConnectWithoutRunInput = {
+  where: Prisma.AgentActivityWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput>
+}
+
+export type AgentActivityCreateManyRunInputEnvelope = {
+  data: Prisma.AgentActivityCreateManyRunInput | Prisma.AgentActivityCreateManyRunInput[]
+  skipDuplicates?: boolean
+}
+
+export type AgentActivityUpsertWithWhereUniqueWithoutRunInput = {
+  where: Prisma.AgentActivityWhereUniqueInput
+  update: Prisma.XOR<Prisma.AgentActivityUpdateWithoutRunInput, Prisma.AgentActivityUncheckedUpdateWithoutRunInput>
+  create: Prisma.XOR<Prisma.AgentActivityCreateWithoutRunInput, Prisma.AgentActivityUncheckedCreateWithoutRunInput>
+}
+
+export type AgentActivityUpdateWithWhereUniqueWithoutRunInput = {
+  where: Prisma.AgentActivityWhereUniqueInput
+  data: Prisma.XOR<Prisma.AgentActivityUpdateWithoutRunInput, Prisma.AgentActivityUncheckedUpdateWithoutRunInput>
+}
+
+export type AgentActivityUpdateManyWithWhereWithoutRunInput = {
+  where: Prisma.AgentActivityScalarWhereInput
+  data: Prisma.XOR<Prisma.AgentActivityUpdateManyMutationInput, Prisma.AgentActivityUncheckedUpdateManyWithoutRunInput>
+}
+
+export type AgentActivityCreateManyAgentInput = {
+  id: string
+  runId?: string | null
+  kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -418,20 +580,69 @@ export type AgentActivityCreateManyAgentInput = {
 export type AgentActivityUpdateWithoutAgentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  run?: Prisma.AgentRunUpdateOneWithoutActivityNestedInput
 }
 
 export type AgentActivityUncheckedUpdateWithoutAgentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
 
 export type AgentActivityUncheckedUpdateManyWithoutAgentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
+export type AgentActivityCreateManyRunInput = {
+  id: string
+  agentId: string
+  kind: $Enums.AgentActivityKind
+  summary?: string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
+export type AgentActivityUpdateWithoutRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  agent?: Prisma.AgentDefinitionUpdateOneRequiredWithoutActivityNestedInput
+}
+
+export type AgentActivityUncheckedUpdateWithoutRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+}
+
+export type AgentActivityUncheckedUpdateManyWithoutRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumAgentActivityKindFieldUpdateOperationsInput | $Enums.AgentActivityKind
+  summary?: Prisma.StringFieldUpdateOperationsInput | string
+  payload?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
 }
@@ -441,58 +652,80 @@ export type AgentActivityUncheckedUpdateManyWithoutAgentInput = {
 export type AgentActivitySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   agentId?: boolean
+  runId?: boolean
   kind?: boolean
+  summary?: boolean
+  payload?: boolean
   createdAt?: boolean
   metadata?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }, ExtArgs["result"]["agentActivity"]>
 
 export type AgentActivitySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   agentId?: boolean
+  runId?: boolean
   kind?: boolean
+  summary?: boolean
+  payload?: boolean
   createdAt?: boolean
   metadata?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }, ExtArgs["result"]["agentActivity"]>
 
 export type AgentActivitySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   agentId?: boolean
+  runId?: boolean
   kind?: boolean
+  summary?: boolean
+  payload?: boolean
   createdAt?: boolean
   metadata?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }, ExtArgs["result"]["agentActivity"]>
 
 export type AgentActivitySelectScalar = {
   id?: boolean
   agentId?: boolean
+  runId?: boolean
   kind?: boolean
+  summary?: boolean
+  payload?: boolean
   createdAt?: boolean
   metadata?: boolean
 }
 
-export type AgentActivityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentId" | "kind" | "createdAt" | "metadata", ExtArgs["result"]["agentActivity"]>
+export type AgentActivityOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentId" | "runId" | "kind" | "summary" | "payload" | "createdAt" | "metadata", ExtArgs["result"]["agentActivity"]>
 export type AgentActivityInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }
 export type AgentActivityIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }
 export type AgentActivityIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  run?: boolean | Prisma.AgentActivity$runArgs<ExtArgs>
 }
 
 export type $AgentActivityPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AgentActivity"
   objects: {
     agent: Prisma.$AgentDefinitionPayload<ExtArgs>
+    run: Prisma.$AgentRunPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     agentId: string
+    runId: string | null
     kind: $Enums.AgentActivityKind
+    summary: string
+    payload: runtime.JsonValue
     createdAt: Date
     metadata: runtime.JsonValue
   }, ExtArgs["result"]["agentActivity"]>
@@ -890,6 +1123,7 @@ readonly fields: AgentActivityFieldRefs;
 export interface Prisma__AgentActivityClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   agent<T extends Prisma.AgentDefinitionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinitionDefaultArgs<ExtArgs>>): Prisma.Prisma__AgentDefinitionClient<runtime.Types.Result.GetResult<Prisma.$AgentDefinitionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  run<T extends Prisma.AgentActivity$runArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentActivity$runArgs<ExtArgs>>): Prisma.Prisma__AgentRunClient<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -921,7 +1155,10 @@ export interface Prisma__AgentActivityClient<T, Null = never, ExtArgs extends ru
 export interface AgentActivityFieldRefs {
   readonly id: Prisma.FieldRef<"AgentActivity", 'String'>
   readonly agentId: Prisma.FieldRef<"AgentActivity", 'String'>
+  readonly runId: Prisma.FieldRef<"AgentActivity", 'String'>
   readonly kind: Prisma.FieldRef<"AgentActivity", 'AgentActivityKind'>
+  readonly summary: Prisma.FieldRef<"AgentActivity", 'String'>
+  readonly payload: Prisma.FieldRef<"AgentActivity", 'Json'>
   readonly createdAt: Prisma.FieldRef<"AgentActivity", 'DateTime'>
   readonly metadata: Prisma.FieldRef<"AgentActivity", 'Json'>
 }
@@ -1322,6 +1559,25 @@ export type AgentActivityDeleteManyArgs<ExtArgs extends runtime.Types.Extensions
    * Limit how many AgentActivities to delete.
    */
   limit?: number
+}
+
+/**
+ * AgentActivity.run
+ */
+export type AgentActivity$runArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentRun
+   */
+  select?: Prisma.AgentRunSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentRun
+   */
+  omit?: Prisma.AgentRunOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentRunInclude<ExtArgs> | null
+  where?: Prisma.AgentRunWhereInput
 }
 
 /**

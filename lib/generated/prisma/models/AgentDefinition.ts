@@ -243,6 +243,7 @@ export type AgentDefinitionWhereInput = {
   lastRunAt?: Prisma.DateTimeNullableFilter<"AgentDefinition"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableFilter<"AgentDefinition"> | Date | string | null
   runs?: Prisma.AgentRunListRelationFilter
+  signals?: Prisma.AgentSignalListRelationFilter
   activity?: Prisma.AgentActivityListRelationFilter
 }
 
@@ -261,6 +262,7 @@ export type AgentDefinitionOrderByWithRelationInput = {
   lastRunAt?: Prisma.SortOrderInput | Prisma.SortOrder
   nextRunAt?: Prisma.SortOrderInput | Prisma.SortOrder
   runs?: Prisma.AgentRunOrderByRelationAggregateInput
+  signals?: Prisma.AgentSignalOrderByRelationAggregateInput
   activity?: Prisma.AgentActivityOrderByRelationAggregateInput
 }
 
@@ -282,6 +284,7 @@ export type AgentDefinitionWhereUniqueInput = Prisma.AtLeast<{
   lastRunAt?: Prisma.DateTimeNullableFilter<"AgentDefinition"> | Date | string | null
   nextRunAt?: Prisma.DateTimeNullableFilter<"AgentDefinition"> | Date | string | null
   runs?: Prisma.AgentRunListRelationFilter
+  signals?: Prisma.AgentSignalListRelationFilter
   activity?: Prisma.AgentActivityListRelationFilter
 }, "id">
 
@@ -338,6 +341,7 @@ export type AgentDefinitionCreateInput = {
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentInput
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutAgentInput
   activity?: Prisma.AgentActivityCreateNestedManyWithoutAgentInput
 }
 
@@ -356,6 +360,7 @@ export type AgentDefinitionUncheckedCreateInput = {
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentInput
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutAgentInput
   activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutAgentInput
 }
 
@@ -374,6 +379,7 @@ export type AgentDefinitionUpdateInput = {
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   runs?: Prisma.AgentRunUpdateManyWithoutAgentNestedInput
+  signals?: Prisma.AgentSignalUpdateManyWithoutAgentNestedInput
   activity?: Prisma.AgentActivityUpdateManyWithoutAgentNestedInput
 }
 
@@ -392,6 +398,7 @@ export type AgentDefinitionUncheckedUpdateInput = {
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentNestedInput
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutAgentNestedInput
   activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutAgentNestedInput
 }
 
@@ -516,6 +523,20 @@ export type AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentDefinitionUpdateToOneWithWhereWithoutRunsInput, Prisma.AgentDefinitionUpdateWithoutRunsInput>, Prisma.AgentDefinitionUncheckedUpdateWithoutRunsInput>
 }
 
+export type AgentDefinitionCreateNestedOneWithoutSignalsInput = {
+  create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedCreateWithoutSignalsInput>
+  connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutSignalsInput
+  connect?: Prisma.AgentDefinitionWhereUniqueInput
+}
+
+export type AgentDefinitionUpdateOneRequiredWithoutSignalsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedCreateWithoutSignalsInput>
+  connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutSignalsInput
+  upsert?: Prisma.AgentDefinitionUpsertWithoutSignalsInput
+  connect?: Prisma.AgentDefinitionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentDefinitionUpdateToOneWithWhereWithoutSignalsInput, Prisma.AgentDefinitionUpdateWithoutSignalsInput>, Prisma.AgentDefinitionUncheckedUpdateWithoutSignalsInput>
+}
+
 export type AgentDefinitionCreateNestedOneWithoutActivityInput = {
   create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutActivityInput, Prisma.AgentDefinitionUncheckedCreateWithoutActivityInput>
   connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutActivityInput
@@ -544,6 +565,7 @@ export type AgentDefinitionCreateWithoutRunsInput = {
   updatedAt?: Date | string
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutAgentInput
   activity?: Prisma.AgentActivityCreateNestedManyWithoutAgentInput
 }
 
@@ -561,6 +583,7 @@ export type AgentDefinitionUncheckedCreateWithoutRunsInput = {
   updatedAt?: Date | string
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutAgentInput
   activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutAgentInput
 }
 
@@ -594,6 +617,7 @@ export type AgentDefinitionUpdateWithoutRunsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  signals?: Prisma.AgentSignalUpdateManyWithoutAgentNestedInput
   activity?: Prisma.AgentActivityUpdateManyWithoutAgentNestedInput
 }
 
@@ -611,6 +635,95 @@ export type AgentDefinitionUncheckedUpdateWithoutRunsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutAgentNestedInput
+  activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutAgentNestedInput
+}
+
+export type AgentDefinitionCreateWithoutSignalsInput = {
+  id: string
+  ownerId: string
+  ownerWallet?: string | null
+  name: string
+  template: $Enums.AgentDefinitionTemplate
+  instructions: string
+  strategyConfig: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  schedulePreset: $Enums.AgentSchedulePreset
+  enabled?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lastRunAt?: Date | string | null
+  nextRunAt?: Date | string | null
+  runs?: Prisma.AgentRunCreateNestedManyWithoutAgentInput
+  activity?: Prisma.AgentActivityCreateNestedManyWithoutAgentInput
+}
+
+export type AgentDefinitionUncheckedCreateWithoutSignalsInput = {
+  id: string
+  ownerId: string
+  ownerWallet?: string | null
+  name: string
+  template: $Enums.AgentDefinitionTemplate
+  instructions: string
+  strategyConfig: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  schedulePreset: $Enums.AgentSchedulePreset
+  enabled?: boolean
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lastRunAt?: Date | string | null
+  nextRunAt?: Date | string | null
+  runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentInput
+  activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutAgentInput
+}
+
+export type AgentDefinitionCreateOrConnectWithoutSignalsInput = {
+  where: Prisma.AgentDefinitionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedCreateWithoutSignalsInput>
+}
+
+export type AgentDefinitionUpsertWithoutSignalsInput = {
+  update: Prisma.XOR<Prisma.AgentDefinitionUpdateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedUpdateWithoutSignalsInput>
+  create: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedCreateWithoutSignalsInput>
+  where?: Prisma.AgentDefinitionWhereInput
+}
+
+export type AgentDefinitionUpdateToOneWithWhereWithoutSignalsInput = {
+  where?: Prisma.AgentDefinitionWhereInput
+  data: Prisma.XOR<Prisma.AgentDefinitionUpdateWithoutSignalsInput, Prisma.AgentDefinitionUncheckedUpdateWithoutSignalsInput>
+}
+
+export type AgentDefinitionUpdateWithoutSignalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerId?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerWallet?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  template?: Prisma.EnumAgentDefinitionTemplateFieldUpdateOperationsInput | $Enums.AgentDefinitionTemplate
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  strategyConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  schedulePreset?: Prisma.EnumAgentSchedulePresetFieldUpdateOperationsInput | $Enums.AgentSchedulePreset
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runs?: Prisma.AgentRunUpdateManyWithoutAgentNestedInput
+  activity?: Prisma.AgentActivityUpdateManyWithoutAgentNestedInput
+}
+
+export type AgentDefinitionUncheckedUpdateWithoutSignalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerId?: Prisma.StringFieldUpdateOperationsInput | string
+  ownerWallet?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  template?: Prisma.EnumAgentDefinitionTemplateFieldUpdateOperationsInput | $Enums.AgentDefinitionTemplate
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  strategyConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  schedulePreset?: Prisma.EnumAgentSchedulePresetFieldUpdateOperationsInput | $Enums.AgentSchedulePreset
+  enabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentNestedInput
   activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutAgentNestedInput
 }
 
@@ -629,6 +742,7 @@ export type AgentDefinitionCreateWithoutActivityInput = {
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentInput
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutAgentInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutActivityInput = {
@@ -646,6 +760,7 @@ export type AgentDefinitionUncheckedCreateWithoutActivityInput = {
   lastRunAt?: Date | string | null
   nextRunAt?: Date | string | null
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentInput
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutAgentInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutActivityInput = {
@@ -679,6 +794,7 @@ export type AgentDefinitionUpdateWithoutActivityInput = {
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   runs?: Prisma.AgentRunUpdateManyWithoutAgentNestedInput
+  signals?: Prisma.AgentSignalUpdateManyWithoutAgentNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutActivityInput = {
@@ -696,6 +812,7 @@ export type AgentDefinitionUncheckedUpdateWithoutActivityInput = {
   lastRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   nextRunAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentNestedInput
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutAgentNestedInput
 }
 
 
@@ -705,11 +822,13 @@ export type AgentDefinitionUncheckedUpdateWithoutActivityInput = {
 
 export type AgentDefinitionCountOutputType = {
   runs: number
+  signals: number
   activity: number
 }
 
 export type AgentDefinitionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   runs?: boolean | AgentDefinitionCountOutputTypeCountRunsArgs
+  signals?: boolean | AgentDefinitionCountOutputTypeCountSignalsArgs
   activity?: boolean | AgentDefinitionCountOutputTypeCountActivityArgs
 }
 
@@ -728,6 +847,13 @@ export type AgentDefinitionCountOutputTypeDefaultArgs<ExtArgs extends runtime.Ty
  */
 export type AgentDefinitionCountOutputTypeCountRunsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.AgentRunWhereInput
+}
+
+/**
+ * AgentDefinitionCountOutputType without action
+ */
+export type AgentDefinitionCountOutputTypeCountSignalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentSignalWhereInput
 }
 
 /**
@@ -753,6 +879,7 @@ export type AgentDefinitionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   lastRunAt?: boolean
   nextRunAt?: boolean
   runs?: boolean | Prisma.AgentDefinition$runsArgs<ExtArgs>
+  signals?: boolean | Prisma.AgentDefinition$signalsArgs<ExtArgs>
   activity?: boolean | Prisma.AgentDefinition$activityArgs<ExtArgs>
   _count?: boolean | Prisma.AgentDefinitionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentDefinition"]>
@@ -808,6 +935,7 @@ export type AgentDefinitionSelectScalar = {
 export type AgentDefinitionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ownerId" | "ownerWallet" | "name" | "template" | "instructions" | "strategyConfig" | "schedulePreset" | "enabled" | "createdAt" | "updatedAt" | "lastRunAt" | "nextRunAt", ExtArgs["result"]["agentDefinition"]>
 export type AgentDefinitionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   runs?: boolean | Prisma.AgentDefinition$runsArgs<ExtArgs>
+  signals?: boolean | Prisma.AgentDefinition$signalsArgs<ExtArgs>
   activity?: boolean | Prisma.AgentDefinition$activityArgs<ExtArgs>
   _count?: boolean | Prisma.AgentDefinitionCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -818,6 +946,7 @@ export type $AgentDefinitionPayload<ExtArgs extends runtime.Types.Extensions.Int
   name: "AgentDefinition"
   objects: {
     runs: Prisma.$AgentRunPayload<ExtArgs>[]
+    signals: Prisma.$AgentSignalPayload<ExtArgs>[]
     activity: Prisma.$AgentActivityPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1229,6 +1358,7 @@ readonly fields: AgentDefinitionFieldRefs;
 export interface Prisma__AgentDefinitionClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   runs<T extends Prisma.AgentDefinition$runsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$runsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  signals<T extends Prisma.AgentDefinition$signalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$signalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentSignalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   activity<T extends Prisma.AgentDefinition$activityArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$activityArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentActivityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1686,6 +1816,30 @@ export type AgentDefinition$runsArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.AgentRunScalarFieldEnum | Prisma.AgentRunScalarFieldEnum[]
+}
+
+/**
+ * AgentDefinition.signals
+ */
+export type AgentDefinition$signalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentSignal
+   */
+  select?: Prisma.AgentSignalSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentSignal
+   */
+  omit?: Prisma.AgentSignalOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentSignalInclude<ExtArgs> | null
+  where?: Prisma.AgentSignalWhereInput
+  orderBy?: Prisma.AgentSignalOrderByWithRelationInput | Prisma.AgentSignalOrderByWithRelationInput[]
+  cursor?: Prisma.AgentSignalWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentSignalScalarFieldEnum | Prisma.AgentSignalScalarFieldEnum[]
 }
 
 /**

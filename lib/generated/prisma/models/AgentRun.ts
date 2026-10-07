@@ -14,7 +14,7 @@ import type * as Prisma from "../internal/prismaNamespace"
 
 /**
  * Model AgentRun
- * A requested or recorded run. Agent C owns scanning and completion.
+ * A requested or recorded run. Scanning stays off-chain and does not sign.
  */
 export type AgentRunModel = runtime.Types.Result.DefaultSelection<Prisma.$AgentRunPayload>
 
@@ -27,19 +27,33 @@ export type AggregateAgentRun = {
 }
 
 export type AgentRunAvgAggregateOutputType = {
+  attempt: number | null
+  maxAttempts: number | null
   scannedAssets: number | null
   scannedPools: number | null
   scannedWallets: number | null
+  scannedCount: number | null
   signalsGenerated: number | null
+  signalCount: number | null
   suggestionsCreated: number | null
+  suggestionCount: number | null
+  proposalCount: number | null
+  missedIntervals: number | null
 }
 
 export type AgentRunSumAggregateOutputType = {
+  attempt: number | null
+  maxAttempts: number | null
   scannedAssets: number | null
   scannedPools: number | null
   scannedWallets: number | null
+  scannedCount: number | null
   signalsGenerated: number | null
+  signalCount: number | null
   suggestionsCreated: number | null
+  suggestionCount: number | null
+  proposalCount: number | null
+  missedIntervals: number | null
 }
 
 export type AgentRunMinAggregateOutputType = {
@@ -48,12 +62,26 @@ export type AgentRunMinAggregateOutputType = {
   startedAt: Date | null
   completedAt: Date | null
   status: $Enums.AgentRunStatus | null
+  trigger: string | null
+  idempotencyKey: string | null
+  attempt: number | null
+  maxAttempts: number | null
+  scheduledFor: Date | null
+  nextAttemptAt: Date | null
+  endedAt: Date | null
   scannedAssets: number | null
   scannedPools: number | null
   scannedWallets: number | null
+  scannedCount: number | null
   signalsGenerated: number | null
+  signalCount: number | null
   suggestionsCreated: number | null
+  suggestionCount: number | null
+  proposalCount: number | null
+  missedIntervals: number | null
   errorSummary: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type AgentRunMaxAggregateOutputType = {
@@ -62,12 +90,26 @@ export type AgentRunMaxAggregateOutputType = {
   startedAt: Date | null
   completedAt: Date | null
   status: $Enums.AgentRunStatus | null
+  trigger: string | null
+  idempotencyKey: string | null
+  attempt: number | null
+  maxAttempts: number | null
+  scheduledFor: Date | null
+  nextAttemptAt: Date | null
+  endedAt: Date | null
   scannedAssets: number | null
   scannedPools: number | null
   scannedWallets: number | null
+  scannedCount: number | null
   signalsGenerated: number | null
+  signalCount: number | null
   suggestionsCreated: number | null
+  suggestionCount: number | null
+  proposalCount: number | null
+  missedIntervals: number | null
   errorSummary: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type AgentRunCountAggregateOutputType = {
@@ -76,31 +118,61 @@ export type AgentRunCountAggregateOutputType = {
   startedAt: number
   completedAt: number
   status: number
+  trigger: number
+  idempotencyKey: number
+  attempt: number
+  maxAttempts: number
+  scheduledFor: number
+  nextAttemptAt: number
+  endedAt: number
   scannedAssets: number
   scannedPools: number
   scannedWallets: number
+  scannedCount: number
   signalsGenerated: number
+  signalCount: number
   suggestionsCreated: number
+  suggestionCount: number
+  proposalCount: number
+  missedIntervals: number
+  suggestionIds: number
+  proposalIds: number
   errorSummary: number
   metadata: number
+  createdAt: number
+  updatedAt: number
   _all: number
 }
 
 
 export type AgentRunAvgAggregateInputType = {
+  attempt?: true
+  maxAttempts?: true
   scannedAssets?: true
   scannedPools?: true
   scannedWallets?: true
+  scannedCount?: true
   signalsGenerated?: true
+  signalCount?: true
   suggestionsCreated?: true
+  suggestionCount?: true
+  proposalCount?: true
+  missedIntervals?: true
 }
 
 export type AgentRunSumAggregateInputType = {
+  attempt?: true
+  maxAttempts?: true
   scannedAssets?: true
   scannedPools?: true
   scannedWallets?: true
+  scannedCount?: true
   signalsGenerated?: true
+  signalCount?: true
   suggestionsCreated?: true
+  suggestionCount?: true
+  proposalCount?: true
+  missedIntervals?: true
 }
 
 export type AgentRunMinAggregateInputType = {
@@ -109,12 +181,26 @@ export type AgentRunMinAggregateInputType = {
   startedAt?: true
   completedAt?: true
   status?: true
+  trigger?: true
+  idempotencyKey?: true
+  attempt?: true
+  maxAttempts?: true
+  scheduledFor?: true
+  nextAttemptAt?: true
+  endedAt?: true
   scannedAssets?: true
   scannedPools?: true
   scannedWallets?: true
+  scannedCount?: true
   signalsGenerated?: true
+  signalCount?: true
   suggestionsCreated?: true
+  suggestionCount?: true
+  proposalCount?: true
+  missedIntervals?: true
   errorSummary?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type AgentRunMaxAggregateInputType = {
@@ -123,12 +209,26 @@ export type AgentRunMaxAggregateInputType = {
   startedAt?: true
   completedAt?: true
   status?: true
+  trigger?: true
+  idempotencyKey?: true
+  attempt?: true
+  maxAttempts?: true
+  scheduledFor?: true
+  nextAttemptAt?: true
+  endedAt?: true
   scannedAssets?: true
   scannedPools?: true
   scannedWallets?: true
+  scannedCount?: true
   signalsGenerated?: true
+  signalCount?: true
   suggestionsCreated?: true
+  suggestionCount?: true
+  proposalCount?: true
+  missedIntervals?: true
   errorSummary?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type AgentRunCountAggregateInputType = {
@@ -137,13 +237,29 @@ export type AgentRunCountAggregateInputType = {
   startedAt?: true
   completedAt?: true
   status?: true
+  trigger?: true
+  idempotencyKey?: true
+  attempt?: true
+  maxAttempts?: true
+  scheduledFor?: true
+  nextAttemptAt?: true
+  endedAt?: true
   scannedAssets?: true
   scannedPools?: true
   scannedWallets?: true
+  scannedCount?: true
   signalsGenerated?: true
+  signalCount?: true
   suggestionsCreated?: true
+  suggestionCount?: true
+  proposalCount?: true
+  missedIntervals?: true
+  suggestionIds?: true
+  proposalIds?: true
   errorSummary?: true
   metadata?: true
+  createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -239,13 +355,29 @@ export type AgentRunGroupByOutputType = {
   startedAt: Date
   completedAt: Date | null
   status: $Enums.AgentRunStatus
+  trigger: string
+  idempotencyKey: string
+  attempt: number
+  maxAttempts: number
+  scheduledFor: Date | null
+  nextAttemptAt: Date | null
+  endedAt: Date | null
   scannedAssets: number
   scannedPools: number
   scannedWallets: number
+  scannedCount: number
   signalsGenerated: number
+  signalCount: number
   suggestionsCreated: number
+  suggestionCount: number
+  proposalCount: number
+  missedIntervals: number
+  suggestionIds: runtime.JsonValue
+  proposalIds: runtime.JsonValue
   errorSummary: string | null
   metadata: runtime.JsonValue
+  createdAt: Date
+  updatedAt: Date
   _count: AgentRunCountAggregateOutputType | null
   _avg: AgentRunAvgAggregateOutputType | null
   _sum: AgentRunSumAggregateOutputType | null
@@ -277,14 +409,32 @@ export type AgentRunWhereInput = {
   startedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   completedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   status?: Prisma.EnumAgentRunStatusFilter<"AgentRun"> | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFilter<"AgentRun"> | string
+  idempotencyKey?: Prisma.StringFilter<"AgentRun"> | string
+  attempt?: Prisma.IntFilter<"AgentRun"> | number
+  maxAttempts?: Prisma.IntFilter<"AgentRun"> | number
+  scheduledFor?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  endedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   scannedAssets?: Prisma.IntFilter<"AgentRun"> | number
   scannedPools?: Prisma.IntFilter<"AgentRun"> | number
   scannedWallets?: Prisma.IntFilter<"AgentRun"> | number
+  scannedCount?: Prisma.IntFilter<"AgentRun"> | number
   signalsGenerated?: Prisma.IntFilter<"AgentRun"> | number
+  signalCount?: Prisma.IntFilter<"AgentRun"> | number
   suggestionsCreated?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionCount?: Prisma.IntFilter<"AgentRun"> | number
+  proposalCount?: Prisma.IntFilter<"AgentRun"> | number
+  missedIntervals?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionIds?: Prisma.JsonFilter<"AgentRun">
+  proposalIds?: Prisma.JsonFilter<"AgentRun">
   errorSummary?: Prisma.StringNullableFilter<"AgentRun"> | string | null
   metadata?: Prisma.JsonFilter<"AgentRun">
+  createdAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   agent?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
+  signals?: Prisma.AgentSignalListRelationFilter
+  activity?: Prisma.AgentActivityListRelationFilter
 }
 
 export type AgentRunOrderByWithRelationInput = {
@@ -293,18 +443,37 @@ export type AgentRunOrderByWithRelationInput = {
   startedAt?: Prisma.SortOrder
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
+  trigger?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrderInput | Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  endedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
+  suggestionIds?: Prisma.SortOrder
+  proposalIds?: Prisma.SortOrder
   errorSummary?: Prisma.SortOrderInput | Prisma.SortOrder
   metadata?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   agent?: Prisma.AgentDefinitionOrderByWithRelationInput
+  signals?: Prisma.AgentSignalOrderByRelationAggregateInput
+  activity?: Prisma.AgentActivityOrderByRelationAggregateInput
 }
 
 export type AgentRunWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  agentId_idempotencyKey?: Prisma.AgentRunAgentIdIdempotencyKeyCompoundUniqueInput
   AND?: Prisma.AgentRunWhereInput | Prisma.AgentRunWhereInput[]
   OR?: Prisma.AgentRunWhereInput[]
   NOT?: Prisma.AgentRunWhereInput | Prisma.AgentRunWhereInput[]
@@ -312,15 +481,33 @@ export type AgentRunWhereUniqueInput = Prisma.AtLeast<{
   startedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   completedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   status?: Prisma.EnumAgentRunStatusFilter<"AgentRun"> | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFilter<"AgentRun"> | string
+  idempotencyKey?: Prisma.StringFilter<"AgentRun"> | string
+  attempt?: Prisma.IntFilter<"AgentRun"> | number
+  maxAttempts?: Prisma.IntFilter<"AgentRun"> | number
+  scheduledFor?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  endedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   scannedAssets?: Prisma.IntFilter<"AgentRun"> | number
   scannedPools?: Prisma.IntFilter<"AgentRun"> | number
   scannedWallets?: Prisma.IntFilter<"AgentRun"> | number
+  scannedCount?: Prisma.IntFilter<"AgentRun"> | number
   signalsGenerated?: Prisma.IntFilter<"AgentRun"> | number
+  signalCount?: Prisma.IntFilter<"AgentRun"> | number
   suggestionsCreated?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionCount?: Prisma.IntFilter<"AgentRun"> | number
+  proposalCount?: Prisma.IntFilter<"AgentRun"> | number
+  missedIntervals?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionIds?: Prisma.JsonFilter<"AgentRun">
+  proposalIds?: Prisma.JsonFilter<"AgentRun">
   errorSummary?: Prisma.StringNullableFilter<"AgentRun"> | string | null
   metadata?: Prisma.JsonFilter<"AgentRun">
+  createdAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   agent?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
-}, "id">
+  signals?: Prisma.AgentSignalListRelationFilter
+  activity?: Prisma.AgentActivityListRelationFilter
+}, "id" | "agentId_idempotencyKey">
 
 export type AgentRunOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -328,13 +515,29 @@ export type AgentRunOrderByWithAggregationInput = {
   startedAt?: Prisma.SortOrder
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
+  trigger?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrderInput | Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  endedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
+  suggestionIds?: Prisma.SortOrder
+  proposalIds?: Prisma.SortOrder
   errorSummary?: Prisma.SortOrderInput | Prisma.SortOrder
   metadata?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.AgentRunCountOrderByAggregateInput
   _avg?: Prisma.AgentRunAvgOrderByAggregateInput
   _max?: Prisma.AgentRunMaxOrderByAggregateInput
@@ -351,13 +554,29 @@ export type AgentRunScalarWhereWithAggregatesInput = {
   startedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentRun"> | Date | string
   completedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AgentRun"> | Date | string | null
   status?: Prisma.EnumAgentRunStatusWithAggregatesFilter<"AgentRun"> | $Enums.AgentRunStatus
+  trigger?: Prisma.StringWithAggregatesFilter<"AgentRun"> | string
+  idempotencyKey?: Prisma.StringWithAggregatesFilter<"AgentRun"> | string
+  attempt?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  maxAttempts?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  scheduledFor?: Prisma.DateTimeNullableWithAggregatesFilter<"AgentRun"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AgentRun"> | Date | string | null
+  endedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AgentRun"> | Date | string | null
   scannedAssets?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
   scannedPools?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
   scannedWallets?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  scannedCount?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
   signalsGenerated?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  signalCount?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
   suggestionsCreated?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  suggestionCount?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  proposalCount?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  missedIntervals?: Prisma.IntWithAggregatesFilter<"AgentRun"> | number
+  suggestionIds?: Prisma.JsonWithAggregatesFilter<"AgentRun">
+  proposalIds?: Prisma.JsonWithAggregatesFilter<"AgentRun">
   errorSummary?: Prisma.StringNullableWithAggregatesFilter<"AgentRun"> | string | null
   metadata?: Prisma.JsonWithAggregatesFilter<"AgentRun">
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgentRun"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentRun"> | Date | string
 }
 
 export type AgentRunCreateInput = {
@@ -365,14 +584,32 @@ export type AgentRunCreateInput = {
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
   agent: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutRunInput
+  activity?: Prisma.AgentActivityCreateNestedManyWithoutRunInput
 }
 
 export type AgentRunUncheckedCreateInput = {
@@ -381,13 +618,31 @@ export type AgentRunUncheckedCreateInput = {
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutRunInput
+  activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutRunInput
 }
 
 export type AgentRunUpdateInput = {
@@ -395,14 +650,32 @@ export type AgentRunUpdateInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   agent?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
+  signals?: Prisma.AgentSignalUpdateManyWithoutRunNestedInput
+  activity?: Prisma.AgentActivityUpdateManyWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateInput = {
@@ -411,13 +684,31 @@ export type AgentRunUncheckedUpdateInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutRunNestedInput
+  activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutRunNestedInput
 }
 
 export type AgentRunCreateManyInput = {
@@ -426,13 +717,29 @@ export type AgentRunCreateManyInput = {
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type AgentRunUpdateManyMutationInput = {
@@ -440,13 +747,29 @@ export type AgentRunUpdateManyMutationInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type AgentRunUncheckedUpdateManyInput = {
@@ -455,13 +778,29 @@ export type AgentRunUncheckedUpdateManyInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type AgentRunListRelationFilter = {
@@ -474,27 +813,55 @@ export type AgentRunOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type AgentRunAgentIdIdempotencyKeyCompoundUniqueInput = {
+  agentId: string
+  idempotencyKey: string
+}
+
 export type AgentRunCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   agentId?: Prisma.SortOrder
   startedAt?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  trigger?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  endedAt?: Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
+  suggestionIds?: Prisma.SortOrder
+  proposalIds?: Prisma.SortOrder
   errorSummary?: Prisma.SortOrder
   metadata?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type AgentRunAvgOrderByAggregateInput = {
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
 }
 
 export type AgentRunMaxOrderByAggregateInput = {
@@ -503,12 +870,26 @@ export type AgentRunMaxOrderByAggregateInput = {
   startedAt?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  trigger?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  endedAt?: Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
   errorSummary?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type AgentRunMinOrderByAggregateInput = {
@@ -517,20 +898,51 @@ export type AgentRunMinOrderByAggregateInput = {
   startedAt?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  trigger?: Prisma.SortOrder
+  idempotencyKey?: Prisma.SortOrder
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
+  scheduledFor?: Prisma.SortOrder
+  nextAttemptAt?: Prisma.SortOrder
+  endedAt?: Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
   errorSummary?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type AgentRunSumOrderByAggregateInput = {
+  attempt?: Prisma.SortOrder
+  maxAttempts?: Prisma.SortOrder
   scannedAssets?: Prisma.SortOrder
   scannedPools?: Prisma.SortOrder
   scannedWallets?: Prisma.SortOrder
+  scannedCount?: Prisma.SortOrder
   signalsGenerated?: Prisma.SortOrder
+  signalCount?: Prisma.SortOrder
   suggestionsCreated?: Prisma.SortOrder
+  suggestionCount?: Prisma.SortOrder
+  proposalCount?: Prisma.SortOrder
+  missedIntervals?: Prisma.SortOrder
+}
+
+export type AgentRunScalarRelationFilter = {
+  is?: Prisma.AgentRunWhereInput
+  isNot?: Prisma.AgentRunWhereInput
+}
+
+export type AgentRunNullableScalarRelationFilter = {
+  is?: Prisma.AgentRunWhereInput | null
+  isNot?: Prisma.AgentRunWhereInput | null
 }
 
 export type AgentRunCreateNestedManyWithoutAgentInput = {
@@ -579,18 +991,66 @@ export type EnumAgentRunStatusFieldUpdateOperationsInput = {
   set?: $Enums.AgentRunStatus
 }
 
+export type AgentRunCreateNestedOneWithoutSignalsInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutSignalsInput, Prisma.AgentRunUncheckedCreateWithoutSignalsInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutSignalsInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+}
+
+export type AgentRunUpdateOneRequiredWithoutSignalsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutSignalsInput, Prisma.AgentRunUncheckedCreateWithoutSignalsInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutSignalsInput
+  upsert?: Prisma.AgentRunUpsertWithoutSignalsInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentRunUpdateToOneWithWhereWithoutSignalsInput, Prisma.AgentRunUpdateWithoutSignalsInput>, Prisma.AgentRunUncheckedUpdateWithoutSignalsInput>
+}
+
+export type AgentRunCreateNestedOneWithoutActivityInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutActivityInput, Prisma.AgentRunUncheckedCreateWithoutActivityInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutActivityInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+}
+
+export type AgentRunUpdateOneWithoutActivityNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutActivityInput, Prisma.AgentRunUncheckedCreateWithoutActivityInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutActivityInput
+  upsert?: Prisma.AgentRunUpsertWithoutActivityInput
+  disconnect?: Prisma.AgentRunWhereInput | boolean
+  delete?: Prisma.AgentRunWhereInput | boolean
+  connect?: Prisma.AgentRunWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentRunUpdateToOneWithWhereWithoutActivityInput, Prisma.AgentRunUpdateWithoutActivityInput>, Prisma.AgentRunUncheckedUpdateWithoutActivityInput>
+}
+
 export type AgentRunCreateWithoutAgentInput = {
   id: string
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutRunInput
+  activity?: Prisma.AgentActivityCreateNestedManyWithoutRunInput
 }
 
 export type AgentRunUncheckedCreateWithoutAgentInput = {
@@ -598,13 +1058,31 @@ export type AgentRunUncheckedCreateWithoutAgentInput = {
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutRunInput
+  activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutAgentInput = {
@@ -642,13 +1120,317 @@ export type AgentRunScalarWhereInput = {
   startedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
   completedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   status?: Prisma.EnumAgentRunStatusFilter<"AgentRun"> | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFilter<"AgentRun"> | string
+  idempotencyKey?: Prisma.StringFilter<"AgentRun"> | string
+  attempt?: Prisma.IntFilter<"AgentRun"> | number
+  maxAttempts?: Prisma.IntFilter<"AgentRun"> | number
+  scheduledFor?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  nextAttemptAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
+  endedAt?: Prisma.DateTimeNullableFilter<"AgentRun"> | Date | string | null
   scannedAssets?: Prisma.IntFilter<"AgentRun"> | number
   scannedPools?: Prisma.IntFilter<"AgentRun"> | number
   scannedWallets?: Prisma.IntFilter<"AgentRun"> | number
+  scannedCount?: Prisma.IntFilter<"AgentRun"> | number
   signalsGenerated?: Prisma.IntFilter<"AgentRun"> | number
+  signalCount?: Prisma.IntFilter<"AgentRun"> | number
   suggestionsCreated?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionCount?: Prisma.IntFilter<"AgentRun"> | number
+  proposalCount?: Prisma.IntFilter<"AgentRun"> | number
+  missedIntervals?: Prisma.IntFilter<"AgentRun"> | number
+  suggestionIds?: Prisma.JsonFilter<"AgentRun">
+  proposalIds?: Prisma.JsonFilter<"AgentRun">
   errorSummary?: Prisma.StringNullableFilter<"AgentRun"> | string | null
   metadata?: Prisma.JsonFilter<"AgentRun">
+  createdAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"AgentRun"> | Date | string
+}
+
+export type AgentRunCreateWithoutSignalsInput = {
+  id: string
+  startedAt: Date | string
+  completedAt?: Date | string | null
+  status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
+  scannedAssets?: number
+  scannedPools?: number
+  scannedWallets?: number
+  scannedCount?: number
+  signalsGenerated?: number
+  signalCount?: number
+  suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  agent: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
+  activity?: Prisma.AgentActivityCreateNestedManyWithoutRunInput
+}
+
+export type AgentRunUncheckedCreateWithoutSignalsInput = {
+  id: string
+  agentId: string
+  startedAt: Date | string
+  completedAt?: Date | string | null
+  status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
+  scannedAssets?: number
+  scannedPools?: number
+  scannedWallets?: number
+  scannedCount?: number
+  signalsGenerated?: number
+  signalCount?: number
+  suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  activity?: Prisma.AgentActivityUncheckedCreateNestedManyWithoutRunInput
+}
+
+export type AgentRunCreateOrConnectWithoutSignalsInput = {
+  where: Prisma.AgentRunWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutSignalsInput, Prisma.AgentRunUncheckedCreateWithoutSignalsInput>
+}
+
+export type AgentRunUpsertWithoutSignalsInput = {
+  update: Prisma.XOR<Prisma.AgentRunUpdateWithoutSignalsInput, Prisma.AgentRunUncheckedUpdateWithoutSignalsInput>
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutSignalsInput, Prisma.AgentRunUncheckedCreateWithoutSignalsInput>
+  where?: Prisma.AgentRunWhereInput
+}
+
+export type AgentRunUpdateToOneWithWhereWithoutSignalsInput = {
+  where?: Prisma.AgentRunWhereInput
+  data: Prisma.XOR<Prisma.AgentRunUpdateWithoutSignalsInput, Prisma.AgentRunUncheckedUpdateWithoutSignalsInput>
+}
+
+export type AgentRunUpdateWithoutSignalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  agent?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
+  activity?: Prisma.AgentActivityUpdateManyWithoutRunNestedInput
+}
+
+export type AgentRunUncheckedUpdateWithoutSignalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutRunNestedInput
+}
+
+export type AgentRunCreateWithoutActivityInput = {
+  id: string
+  startedAt: Date | string
+  completedAt?: Date | string | null
+  status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
+  scannedAssets?: number
+  scannedPools?: number
+  scannedWallets?: number
+  scannedCount?: number
+  signalsGenerated?: number
+  signalCount?: number
+  suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  agent: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
+  signals?: Prisma.AgentSignalCreateNestedManyWithoutRunInput
+}
+
+export type AgentRunUncheckedCreateWithoutActivityInput = {
+  id: string
+  agentId: string
+  startedAt: Date | string
+  completedAt?: Date | string | null
+  status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
+  scannedAssets?: number
+  scannedPools?: number
+  scannedWallets?: number
+  scannedCount?: number
+  signalsGenerated?: number
+  signalCount?: number
+  suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  signals?: Prisma.AgentSignalUncheckedCreateNestedManyWithoutRunInput
+}
+
+export type AgentRunCreateOrConnectWithoutActivityInput = {
+  where: Prisma.AgentRunWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutActivityInput, Prisma.AgentRunUncheckedCreateWithoutActivityInput>
+}
+
+export type AgentRunUpsertWithoutActivityInput = {
+  update: Prisma.XOR<Prisma.AgentRunUpdateWithoutActivityInput, Prisma.AgentRunUncheckedUpdateWithoutActivityInput>
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutActivityInput, Prisma.AgentRunUncheckedCreateWithoutActivityInput>
+  where?: Prisma.AgentRunWhereInput
+}
+
+export type AgentRunUpdateToOneWithWhereWithoutActivityInput = {
+  where?: Prisma.AgentRunWhereInput
+  data: Prisma.XOR<Prisma.AgentRunUpdateWithoutActivityInput, Prisma.AgentRunUncheckedUpdateWithoutActivityInput>
+}
+
+export type AgentRunUpdateWithoutActivityInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  agent?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
+  signals?: Prisma.AgentSignalUpdateManyWithoutRunNestedInput
+}
+
+export type AgentRunUncheckedUpdateWithoutActivityInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentId?: Prisma.StringFieldUpdateOperationsInput | string
+  startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
+  signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutRunNestedInput
 }
 
 export type AgentRunCreateManyAgentInput = {
@@ -656,13 +1438,29 @@ export type AgentRunCreateManyAgentInput = {
   startedAt: Date | string
   completedAt?: Date | string | null
   status: $Enums.AgentRunStatus
+  trigger?: string
+  idempotencyKey?: string
+  attempt?: number
+  maxAttempts?: number
+  scheduledFor?: Date | string | null
+  nextAttemptAt?: Date | string | null
+  endedAt?: Date | string | null
   scannedAssets?: number
   scannedPools?: number
   scannedWallets?: number
+  scannedCount?: number
   signalsGenerated?: number
+  signalCount?: number
   suggestionsCreated?: number
+  suggestionCount?: number
+  proposalCount?: number
+  missedIntervals?: number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: string | null
-  metadata: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type AgentRunUpdateWithoutAgentInput = {
@@ -670,13 +1468,31 @@ export type AgentRunUpdateWithoutAgentInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  signals?: Prisma.AgentSignalUpdateManyWithoutRunNestedInput
+  activity?: Prisma.AgentActivityUpdateManyWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateWithoutAgentInput = {
@@ -684,13 +1500,31 @@ export type AgentRunUncheckedUpdateWithoutAgentInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  signals?: Prisma.AgentSignalUncheckedUpdateManyWithoutRunNestedInput
+  activity?: Prisma.AgentActivityUncheckedUpdateManyWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateManyWithoutAgentInput = {
@@ -698,15 +1532,69 @@ export type AgentRunUncheckedUpdateManyWithoutAgentInput = {
   startedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  trigger?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  attempt?: Prisma.IntFieldUpdateOperationsInput | number
+  maxAttempts?: Prisma.IntFieldUpdateOperationsInput | number
+  scheduledFor?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  endedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   scannedAssets?: Prisma.IntFieldUpdateOperationsInput | number
   scannedPools?: Prisma.IntFieldUpdateOperationsInput | number
   scannedWallets?: Prisma.IntFieldUpdateOperationsInput | number
+  scannedCount?: Prisma.IntFieldUpdateOperationsInput | number
   signalsGenerated?: Prisma.IntFieldUpdateOperationsInput | number
+  signalCount?: Prisma.IntFieldUpdateOperationsInput | number
   suggestionsCreated?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionCount?: Prisma.IntFieldUpdateOperationsInput | number
+  proposalCount?: Prisma.IntFieldUpdateOperationsInput | number
+  missedIntervals?: Prisma.IntFieldUpdateOperationsInput | number
+  suggestionIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  proposalIds?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   errorSummary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   metadata?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+
+/**
+ * Count Type AgentRunCountOutputType
+ */
+
+export type AgentRunCountOutputType = {
+  signals: number
+  activity: number
+}
+
+export type AgentRunCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  signals?: boolean | AgentRunCountOutputTypeCountSignalsArgs
+  activity?: boolean | AgentRunCountOutputTypeCountActivityArgs
+}
+
+/**
+ * AgentRunCountOutputType without action
+ */
+export type AgentRunCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentRunCountOutputType
+   */
+  select?: Prisma.AgentRunCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * AgentRunCountOutputType without action
+ */
+export type AgentRunCountOutputTypeCountSignalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentSignalWhereInput
+}
+
+/**
+ * AgentRunCountOutputType without action
+ */
+export type AgentRunCountOutputTypeCountActivityArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentActivityWhereInput
+}
 
 
 export type AgentRunSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -715,14 +1603,33 @@ export type AgentRunSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   startedAt?: boolean
   completedAt?: boolean
   status?: boolean
+  trigger?: boolean
+  idempotencyKey?: boolean
+  attempt?: boolean
+  maxAttempts?: boolean
+  scheduledFor?: boolean
+  nextAttemptAt?: boolean
+  endedAt?: boolean
   scannedAssets?: boolean
   scannedPools?: boolean
   scannedWallets?: boolean
+  scannedCount?: boolean
   signalsGenerated?: boolean
+  signalCount?: boolean
   suggestionsCreated?: boolean
+  suggestionCount?: boolean
+  proposalCount?: boolean
+  missedIntervals?: boolean
+  suggestionIds?: boolean
+  proposalIds?: boolean
   errorSummary?: boolean
   metadata?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  signals?: boolean | Prisma.AgentRun$signalsArgs<ExtArgs>
+  activity?: boolean | Prisma.AgentRun$activityArgs<ExtArgs>
+  _count?: boolean | Prisma.AgentRunCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentRun"]>
 
 export type AgentRunSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -731,13 +1638,29 @@ export type AgentRunSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   startedAt?: boolean
   completedAt?: boolean
   status?: boolean
+  trigger?: boolean
+  idempotencyKey?: boolean
+  attempt?: boolean
+  maxAttempts?: boolean
+  scheduledFor?: boolean
+  nextAttemptAt?: boolean
+  endedAt?: boolean
   scannedAssets?: boolean
   scannedPools?: boolean
   scannedWallets?: boolean
+  scannedCount?: boolean
   signalsGenerated?: boolean
+  signalCount?: boolean
   suggestionsCreated?: boolean
+  suggestionCount?: boolean
+  proposalCount?: boolean
+  missedIntervals?: boolean
+  suggestionIds?: boolean
+  proposalIds?: boolean
   errorSummary?: boolean
   metadata?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentRun"]>
 
@@ -747,13 +1670,29 @@ export type AgentRunSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   startedAt?: boolean
   completedAt?: boolean
   status?: boolean
+  trigger?: boolean
+  idempotencyKey?: boolean
+  attempt?: boolean
+  maxAttempts?: boolean
+  scheduledFor?: boolean
+  nextAttemptAt?: boolean
+  endedAt?: boolean
   scannedAssets?: boolean
   scannedPools?: boolean
   scannedWallets?: boolean
+  scannedCount?: boolean
   signalsGenerated?: boolean
+  signalCount?: boolean
   suggestionsCreated?: boolean
+  suggestionCount?: boolean
+  proposalCount?: boolean
+  missedIntervals?: boolean
+  suggestionIds?: boolean
+  proposalIds?: boolean
   errorSummary?: boolean
   metadata?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentRun"]>
 
@@ -763,18 +1702,37 @@ export type AgentRunSelectScalar = {
   startedAt?: boolean
   completedAt?: boolean
   status?: boolean
+  trigger?: boolean
+  idempotencyKey?: boolean
+  attempt?: boolean
+  maxAttempts?: boolean
+  scheduledFor?: boolean
+  nextAttemptAt?: boolean
+  endedAt?: boolean
   scannedAssets?: boolean
   scannedPools?: boolean
   scannedWallets?: boolean
+  scannedCount?: boolean
   signalsGenerated?: boolean
+  signalCount?: boolean
   suggestionsCreated?: boolean
+  suggestionCount?: boolean
+  proposalCount?: boolean
+  missedIntervals?: boolean
+  suggestionIds?: boolean
+  proposalIds?: boolean
   errorSummary?: boolean
   metadata?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type AgentRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentId" | "startedAt" | "completedAt" | "status" | "scannedAssets" | "scannedPools" | "scannedWallets" | "signalsGenerated" | "suggestionsCreated" | "errorSummary" | "metadata", ExtArgs["result"]["agentRun"]>
+export type AgentRunOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "agentId" | "startedAt" | "completedAt" | "status" | "trigger" | "idempotencyKey" | "attempt" | "maxAttempts" | "scheduledFor" | "nextAttemptAt" | "endedAt" | "scannedAssets" | "scannedPools" | "scannedWallets" | "scannedCount" | "signalsGenerated" | "signalCount" | "suggestionsCreated" | "suggestionCount" | "proposalCount" | "missedIntervals" | "suggestionIds" | "proposalIds" | "errorSummary" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["agentRun"]>
 export type AgentRunInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
+  signals?: boolean | Prisma.AgentRun$signalsArgs<ExtArgs>
+  activity?: boolean | Prisma.AgentRun$activityArgs<ExtArgs>
+  _count?: boolean | Prisma.AgentRunCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentRunIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agent?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
@@ -787,6 +1745,8 @@ export type $AgentRunPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
   name: "AgentRun"
   objects: {
     agent: Prisma.$AgentDefinitionPayload<ExtArgs>
+    signals: Prisma.$AgentSignalPayload<ExtArgs>[]
+    activity: Prisma.$AgentActivityPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -794,13 +1754,29 @@ export type $AgentRunPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     startedAt: Date
     completedAt: Date | null
     status: $Enums.AgentRunStatus
+    trigger: string
+    idempotencyKey: string
+    attempt: number
+    maxAttempts: number
+    scheduledFor: Date | null
+    nextAttemptAt: Date | null
+    endedAt: Date | null
     scannedAssets: number
     scannedPools: number
     scannedWallets: number
+    scannedCount: number
     signalsGenerated: number
+    signalCount: number
     suggestionsCreated: number
+    suggestionCount: number
+    proposalCount: number
+    missedIntervals: number
+    suggestionIds: runtime.JsonValue
+    proposalIds: runtime.JsonValue
     errorSummary: string | null
     metadata: runtime.JsonValue
+    createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["agentRun"]>
   composites: {}
 }
@@ -1196,6 +2172,8 @@ readonly fields: AgentRunFieldRefs;
 export interface Prisma__AgentRunClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   agent<T extends Prisma.AgentDefinitionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinitionDefaultArgs<ExtArgs>>): Prisma.Prisma__AgentDefinitionClient<runtime.Types.Result.GetResult<Prisma.$AgentDefinitionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  signals<T extends Prisma.AgentRun$signalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$signalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentSignalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  activity<T extends Prisma.AgentRun$activityArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$activityArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentActivityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1230,13 +2208,29 @@ export interface AgentRunFieldRefs {
   readonly startedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
   readonly completedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
   readonly status: Prisma.FieldRef<"AgentRun", 'AgentRunStatus'>
+  readonly trigger: Prisma.FieldRef<"AgentRun", 'String'>
+  readonly idempotencyKey: Prisma.FieldRef<"AgentRun", 'String'>
+  readonly attempt: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly maxAttempts: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly scheduledFor: Prisma.FieldRef<"AgentRun", 'DateTime'>
+  readonly nextAttemptAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
+  readonly endedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
   readonly scannedAssets: Prisma.FieldRef<"AgentRun", 'Int'>
   readonly scannedPools: Prisma.FieldRef<"AgentRun", 'Int'>
   readonly scannedWallets: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly scannedCount: Prisma.FieldRef<"AgentRun", 'Int'>
   readonly signalsGenerated: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly signalCount: Prisma.FieldRef<"AgentRun", 'Int'>
   readonly suggestionsCreated: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly suggestionCount: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly proposalCount: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly missedIntervals: Prisma.FieldRef<"AgentRun", 'Int'>
+  readonly suggestionIds: Prisma.FieldRef<"AgentRun", 'Json'>
+  readonly proposalIds: Prisma.FieldRef<"AgentRun", 'Json'>
   readonly errorSummary: Prisma.FieldRef<"AgentRun", 'String'>
   readonly metadata: Prisma.FieldRef<"AgentRun", 'Json'>
+  readonly createdAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"AgentRun", 'DateTime'>
 }
     
 
@@ -1635,6 +2629,54 @@ export type AgentRunDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inte
    * Limit how many AgentRuns to delete.
    */
   limit?: number
+}
+
+/**
+ * AgentRun.signals
+ */
+export type AgentRun$signalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentSignal
+   */
+  select?: Prisma.AgentSignalSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentSignal
+   */
+  omit?: Prisma.AgentSignalOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentSignalInclude<ExtArgs> | null
+  where?: Prisma.AgentSignalWhereInput
+  orderBy?: Prisma.AgentSignalOrderByWithRelationInput | Prisma.AgentSignalOrderByWithRelationInput[]
+  cursor?: Prisma.AgentSignalWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentSignalScalarFieldEnum | Prisma.AgentSignalScalarFieldEnum[]
+}
+
+/**
+ * AgentRun.activity
+ */
+export type AgentRun$activityArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentActivity
+   */
+  select?: Prisma.AgentActivitySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentActivity
+   */
+  omit?: Prisma.AgentActivityOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentActivityInclude<ExtArgs> | null
+  where?: Prisma.AgentActivityWhereInput
+  orderBy?: Prisma.AgentActivityOrderByWithRelationInput | Prisma.AgentActivityOrderByWithRelationInput[]
+  cursor?: Prisma.AgentActivityWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentActivityScalarFieldEnum | Prisma.AgentActivityScalarFieldEnum[]
 }
 
 /**

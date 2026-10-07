@@ -306,7 +306,7 @@ for (const file of sources) {
   for (const pattern of chainBan) assert.doesNotMatch(source, pattern, file);
 }
 
-assert.deepEqual(ACTIVITY_KINDS.length, 8);
+assert.deepEqual(ACTIVITY_KINDS.length, 10);
 const changed = execSync("git diff --name-only HEAD && git ls-files --others --exclude-standard", { cwd: root, encoding: "utf8" })
   .split("\n")
   .map((line) => line.trim())

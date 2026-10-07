@@ -596,6 +596,20 @@ export type EnumAgentSuggestionStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel> | $Enums.AgentSuggestionStatus
 }
 
+export type EnumAgentSubjectKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSubjectKind | Prisma.EnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel> | $Enums.AgentSubjectKind
+}
+
+export type EnumAgentSuggestedActionFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSuggestedAction | Prisma.EnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel> | $Enums.AgentSuggestedAction
+}
+
 export type EnumAgentKindWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.AgentKind | Prisma.EnumAgentKindFieldRefInput<$PrismaModel>
   in?: $Enums.AgentKind[] | Prisma.ListEnumAgentKindFieldRefInput<$PrismaModel>
@@ -614,6 +628,26 @@ export type EnumAgentSuggestionStatusWithAggregatesFilter<$PrismaModel = never> 
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel>
+}
+
+export type EnumAgentSubjectKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSubjectKind | Prisma.EnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSubjectKindWithAggregatesFilter<$PrismaModel> | $Enums.AgentSubjectKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel>
+}
+
+export type EnumAgentSuggestedActionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSuggestedAction | Prisma.EnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSuggestedActionWithAggregatesFilter<$PrismaModel> | $Enums.AgentSuggestedAction
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel>
 }
 
 export type EnumAgentProposalStatusFilter<$PrismaModel = never> = {
@@ -699,6 +733,33 @@ export type EnumAgentRunStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+}
+
+export type FloatNullableFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel> | null
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatNullableFilter<$PrismaModel> | number | null
+}
+
+export type FloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel> | null
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _sum?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedFloatNullableFilter<$PrismaModel>
 }
 
 export type EnumAgentActivityKindFilter<$PrismaModel = never> = {
@@ -1259,6 +1320,20 @@ export type NestedEnumAgentSuggestionStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel> | $Enums.AgentSuggestionStatus
 }
 
+export type NestedEnumAgentSubjectKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSubjectKind | Prisma.EnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel> | $Enums.AgentSubjectKind
+}
+
+export type NestedEnumAgentSuggestedActionFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSuggestedAction | Prisma.EnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel> | $Enums.AgentSuggestedAction
+}
+
 export type NestedEnumAgentKindWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.AgentKind | Prisma.EnumAgentKindFieldRefInput<$PrismaModel>
   in?: $Enums.AgentKind[] | Prisma.ListEnumAgentKindFieldRefInput<$PrismaModel>
@@ -1277,6 +1352,26 @@ export type NestedEnumAgentSuggestionStatusWithAggregatesFilter<$PrismaModel = n
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentSuggestionStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentSubjectKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSubjectKind | Prisma.EnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSubjectKind[] | Prisma.ListEnumAgentSubjectKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSubjectKindWithAggregatesFilter<$PrismaModel> | $Enums.AgentSubjectKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSubjectKindFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentSuggestedActionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentSuggestedAction | Prisma.EnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AgentSuggestedAction[] | Prisma.ListEnumAgentSuggestedActionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAgentSuggestedActionWithAggregatesFilter<$PrismaModel> | $Enums.AgentSuggestedAction
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentSuggestedActionFilter<$PrismaModel>
 }
 
 export type NestedEnumAgentProposalStatusFilter<$PrismaModel = never> = {
@@ -1362,6 +1457,22 @@ export type NestedEnumAgentRunStatusWithAggregatesFilter<$PrismaModel = never> =
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentRunStatusFilter<$PrismaModel>
+}
+
+export type NestedFloatNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: number | Prisma.FloatFieldRefInput<$PrismaModel> | null
+  in?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  notIn?: number[] | Prisma.ListFloatFieldRefInput<$PrismaModel> | null
+  lt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  lte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedFloatNullableWithAggregatesFilter<$PrismaModel> | number | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _avg?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _sum?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedFloatNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedFloatNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumAgentActivityKindFilter<$PrismaModel = never> = {

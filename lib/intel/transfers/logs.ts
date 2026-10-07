@@ -25,10 +25,18 @@ export function planTransferRanges(fromBlock: bigint, toBlock: bigint, batchSize
   return ranges;
 }
 
+type TransferLog = {
+  data: `0x${string}`;
+  topics: readonly `0x${string}`[] | [];
+  transactionHash?: `0x${string}` | null;
+  logIndex?: number | null;
+  blockNumber?: bigint | null;
+};
+
 export function transferFactFromLog(input: {
   chainId: number;
   tokenAddress: string;
-  log: Log;
+  log: TransferLog;
   timestamp: string;
 }): TokenTransferFact | null {
   if (input.log.transactionHash == null || input.log.logIndex == null || input.log.blockNumber == null) return null;
@@ -36,7 +44,7 @@ export function transferFactFromLog(input: {
     const decoded = decodeEventLog({
       abi: [ERC20_TRANSFER_EVENT],
       data: input.log.data,
-      topics: input.log.topics,
+      topics: input.log.topics as Log["topics"],
     });
     const args = decoded.args as { from?: string; to?: string; value?: bigint };
     if (!args.from || !args.to || args.value == null || args.value <= 0n) return null;
