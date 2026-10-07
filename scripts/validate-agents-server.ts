@@ -10,6 +10,54 @@ import type { ChainSnapshot } from "../lib/agents/live/builder/preflight";
 import type { QuoteCandidate } from "../lib/agents/live/scout/signals";
 import { agentsHealthBody, handleAgentsRequest } from "./agents/server";
 
+/**
+ * Exact Prisma delegate names. A trailing word boundary keeps `asset` from
+ * matching `assetObservation`, and `holder` from matching `holderSnapshot`.
+ * Agents-owned models stay off this list.
+ */
+const FORBIDDEN_PRISMA_DELEGATES = [
+  "adminAction",
+  "adminNonce",
+  "adminSession",
+  "adminUser",
+  "asset",
+  "discoveredAsset",
+  "discoveredCandle",
+  "discoveredMarket",
+  "discoveredSwap",
+  "discoveryIndexerState",
+  "discoveryMetricBucket",
+  "discoveryMetricCursor",
+  "feeChange",
+  "holder",
+  "indexerState",
+  "liquiditySnapshot",
+  "marketVenue",
+  "multisigProposal",
+  "narrative",
+  "oracleSnapshot",
+  "pair",
+  "pairNarrative",
+  "pairV4Graduation",
+  "position",
+  "priceSnapshot",
+  "protocolFeeEvent",
+  "protocolState",
+  "riskAlert",
+  "token",
+  "tokenMetadata",
+  "tokenTransfer",
+  "tokenTransferCursor",
+  "trade",
+  "treasuryTransaction",
+  "walletTokenBalance",
+].join("|");
+
+const forbiddenAgentsClientAccess = new RegExp(`client\\.(?:${FORBIDDEN_PRISMA_DELEGATES})\\b`);
+const forbiddenAgentsPrismaAccess = new RegExp(
+  `from "@/lib/db"|prisma\\.(?:${FORBIDDEN_PRISMA_DELEGATES})\\b|discovered(?:Market|Asset|Swap)\\b`,
+);
+
 const now = new Date("2026-09-29T12:00:00.000Z");
 const base = "0x1111111111111111111111111111111111111111";
 const weth = "0x2222222222222222222222222222222222222222";
@@ -318,8 +366,27 @@ try {
   const rejectSource = readFileSync(new URL("../app/api/agents/suggestions/[id]/reject/route.ts", import.meta.url), "utf8");
   assert.match(serviceSource, /readChainSnapshot/);
   assert.match(serviceSource, /loadNativeCatalog/);
-  assert.doesNotMatch(serviceSource, /from "@\/lib\/db"|prisma\.(pair|asset|token|trade|holder)|discovered(Market|Asset|Swap)/);
-  assert.doesNotMatch(dbSource, /client\.(pair|asset|token|trade|holder|discovered)/);
+  assert.doesNotMatch(serviceSource, forbiddenAgentsPrismaAccess);
+  assert.doesNotMatch(dbSource, forbiddenAgentsClientAccess);
+  assert.match("client.asset", forbiddenAgentsClientAccess);
+  assert.match("client.pair", forbiddenAgentsClientAccess);
+  assert.match("client.token", forbiddenAgentsClientAccess);
+  assert.match("client.trade", forbiddenAgentsClientAccess);
+  assert.match("client.holder", forbiddenAgentsClientAccess);
+  assert.match("client.discoveredAsset", forbiddenAgentsClientAccess);
+  assert.match("client.discoveredMarket", forbiddenAgentsClientAccess);
+  assert.match("prisma.asset", forbiddenAgentsPrismaAccess);
+  assert.doesNotMatch("client.assetObservation", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.poolObservation", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.walletObservation", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.holderSnapshot", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentDefinition", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentRun", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentSignal", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentActivity", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentSuggestion", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("client.agentPairProposal", forbiddenAgentsClientAccess);
+  assert.doesNotMatch("prisma.assetObservation", forbiddenAgentsPrismaAccess);
   assert.doesNotMatch(serverSource + serviceSource, /sendTransaction|writeContract|privateKey/);
   assert.match(approveSource, /adminRoute\(\["SUPER_ADMIN", "ASSET_MANAGER"\]/);
   assert.match(rejectSource, /adminRoute\(\["SUPER_ADMIN", "ASSET_MANAGER"\]/);
