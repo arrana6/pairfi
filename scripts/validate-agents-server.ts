@@ -5,6 +5,16 @@ import { agentsDatabaseUrl, setAgentsDatabaseForTests, type AgentsDatabase } fro
 import { createMemoryAgentDefinitionStore, setAgentDefinitionStoreForTests } from "../lib/agents/definitions/store";
 import { getTemplate } from "../lib/agents/definitions/templates";
 import { proxyAgentsApi } from "../lib/agents/live/api-proxy";
+import {
+  createRemoteAgent,
+  loadAgentRun,
+  loadAgentRuns,
+  loadMyAgentCards,
+  loadMyAgentDetail,
+  pauseRemoteAgent,
+  resumeRemoteAgent,
+  runRemoteAgent,
+} from "../lib/agents/live/application-proxy";
 import { setNativeCatalogForTests, type NativeCatalog, type NativeMarketFact } from "../lib/agents/live/native-catalog";
 import { getPairBuilder, getSuggestion, listSuggestions, setAgentsChainReaderForTests, startPairBuilder } from "../lib/agents/live/service";
 import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
@@ -420,6 +430,54 @@ try {
   assert.equal(proxied.status, 200);
   assert.equal(forwarded, `Bearer ${token}`);
   assert.equal((await proxied.text()).includes(token), false);
+
+  process.env.PAIRFI_AGENTS_API_URL = "https://aggregate-gourmet-mercy-including.trycloudflare.com";
+  const jsonResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const previewHost = "pairfi-git-integration-pairfi-agents-chainwide-v1-me-deb8.vercel.app";
+  const proxyOwner = "own_11111111-1111-4111-8111-111111111111";
+  const calls: { url: string; method: string; owner: string; authorization: string; body: string }[] = [];
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    const target = String(url);
+    calls.push({
+      url: target,
+      method: init?.method ?? "GET",
+      owner: headers.get("x-pairfi-agent-owner") ?? "",
+      authorization: headers.get("authorization") ?? "",
+      body: typeof init?.body === "string" ? init.body : "",
+    });
+    if (target.endsWith("/api/agents/my")) return jsonResponse({ ownerId: proxyOwner, agents: [{ id: "agent-1", name: "Early RWA Hunter", enabled: true }] });
+    if (target.endsWith("/definitions/agent-1") && (init?.method ?? "GET") === "GET") {
+      return jsonResponse({ ownerId: proxyOwner, agent: { id: "agent-1", templateId: "rwa-scout", name: "Early RWA Hunter", instructions: "Scan", scheduleLabel: "every 15 minutes", enabled: true } });
+    }
+    if (target.endsWith("/api/agents/definitions") && init?.method === "POST") return jsonResponse({ ownerId: proxyOwner, agent: { id: "agent-1" } });
+    if (target.endsWith("/pause")) return jsonResponse({ ownerId: proxyOwner, agent: { id: "agent-1", enabled: false } });
+    if (target.endsWith("/resume")) return jsonResponse({ ownerId: proxyOwner, agent: { id: "agent-1", enabled: true } });
+    if (target.endsWith("/run")) return jsonResponse({ ownerId: proxyOwner, run: { id: "run-1", status: "COMPLETED", scannedCount: 0 }, chainWrite: false });
+    if (target.includes("/api/agents/runs?")) return jsonResponse({ ownerId: proxyOwner, runs: [{ id: "run-1", status: "completed" }] });
+    if (target.endsWith("/api/agents/runs/run-1")) return jsonResponse({ ownerId: proxyOwner, run: { id: "run-1" }, signals: [] });
+    return jsonResponse({ error: "unexpected" }, 500);
+  }) as typeof fetch;
+  const cards = await loadMyAgentCards(proxyOwner, previewHost);
+  const detail = await loadMyAgentDetail(proxyOwner, "agent-1", previewHost);
+  const createdRemote = await createRemoteAgent(proxyOwner, { name: "Early RWA Hunter", ownerId: "drop-me" }, previewHost);
+  const pausedRemote = await pauseRemoteAgent(proxyOwner, "agent-1", previewHost);
+  const resumedRemote = await resumeRemoteAgent(proxyOwner, "agent-1", previewHost);
+  const ranRemote = await runRemoteAgent(proxyOwner, "agent-1", previewHost);
+  const history = await loadAgentRuns(proxyOwner, "agent-1", previewHost);
+  const runDetail = await loadAgentRun(proxyOwner, "run-1", previewHost);
+  assert.equal(cards[0]?.name, "Early RWA Hunter");
+  assert.equal(detail?.templateId, "rwa-scout");
+  assert.equal(createdRemote.id, "agent-1");
+  assert.equal(calls[2]?.body.includes("drop-me"), false);
+  assert.equal(pausedRemote.id, "agent-1");
+  assert.equal(resumedRemote.id, "agent-1");
+  assert.equal(ranRemote.chainWrite, false);
+  assert.equal(ranRemote.run.id, "run-1");
+  assert.equal(history.length, 1);
+  assert.equal(runDetail?.run && typeof runDetail.run === "object", true);
+  assert.equal(calls.every((call) => call.authorization === `Bearer ${token}` && call.owner === proxyOwner && call.url.startsWith("https://aggregate-gourmet-mercy-including.trycloudflare.com/")), true);
+  assert.equal(JSON.stringify({ cards, detail, createdRemote, ranRemote, history, runDetail }).includes(token), false);
 
   const serverSource = readFileSync(new URL("./agents/server.ts", import.meta.url), "utf8");
   const serviceSource = readFileSync(new URL("../lib/agents/live/service.ts", import.meta.url), "utf8");

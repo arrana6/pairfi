@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { CreateAgentFlow } from "@/components/agents/definitions/create-agent-flow";
 import { updateAgentAction } from "@/lib/agents/definitions/actions";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
-import { getAgentEditorState } from "@/lib/agents/definitions/service";
-import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
+import { agentRequestHost } from "@/lib/agents/definitions/request-host";
+import { loadAgentEditor } from "@/lib/agents/live/application-proxy";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const ownerId = await readAgentOwnerId();
   if (!ownerId) notFound();
-  const editor = await getAgentEditorState(await getAgentDefinitionStore(), ownerId, id);
+  const editor = await loadAgentEditor(ownerId, id, await agentRequestHost());
   if (!editor) notFound();
   return (
     <CreateAgentFlow

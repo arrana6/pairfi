@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { AgentsDirectory } from "@/components/agents/agents-directory";
 import { ConnectedAgentControls } from "@/components/agents/definitions/connected-agent-controls";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
-import { listMyAgentCards } from "@/lib/agents/definitions/service";
-import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
+import { agentRequestHost } from "@/lib/agents/definitions/request-host";
+import { loadMyAgentCards } from "@/lib/agents/live/application-proxy";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Agents",
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 export default async function AgentsPage() {
   const ownerId = await readAgentOwnerId();
-  const mine = ownerId ? await listMyAgentCards(await getAgentDefinitionStore(), ownerId) : [];
+  const mine = ownerId ? await loadMyAgentCards(ownerId, await agentRequestHost()) : [];
   return (
     <AgentsDirectory
       mine={mine}

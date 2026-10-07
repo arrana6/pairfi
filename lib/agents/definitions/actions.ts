@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { AgentDefinitionError, createAgent, pauseAgent, requestAgentRun, resumeAgent, updateAgent } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { ensureAgentOwnerId, readAgentOwnerId } from "@/lib/agents/definitions/owner";
+import { agentRequestHost } from "@/lib/agents/definitions/request-host";
+import { agentsApiConfigured } from "@/lib/agents/live/api-proxy";
+import { createRemoteAgent, pauseRemoteAgent, resumeRemoteAgent, runRemoteAgent, updateRemoteAgent } from "@/lib/agents/live/application-proxy";
 import { executeDefinedAgentRun } from "@/lib/agents/strategy/defined-run";
 import { AgentBusyError, StrategyRejectedError } from "@/lib/agents/strategy/types";
 
@@ -34,7 +37,9 @@ export async function createAgentAction(input: unknown): Promise<{ ok: false; er
   const body = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   let created;
   try {
-    created = await createAgent(await getAgentDefinitionStore(), { ...body, ownerId });
+    created = agentsApiConfigured()
+      ? await createRemoteAgent(ownerId, body, await agentRequestHost())
+      : await createAgent(await getAgentDefinitionStore(), { ...body, ownerId });
   } catch (error) {
     return failure(error) as { ok: false; error: string };
   }
@@ -46,7 +51,8 @@ export async function updateAgentAction(id: string, input: unknown): Promise<{ o
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
-    await updateAgent(await getAgentDefinitionStore(), ownerId, id, input);
+    if (agentsApiConfigured()) await updateRemoteAgent(ownerId, id, input, await agentRequestHost());
+    else await updateAgent(await getAgentDefinitionStore(), ownerId, id, input);
   } catch (error) {
     return failure(error) as { ok: false; error: string };
   }
@@ -58,7 +64,8 @@ export async function pauseAgentAction(id: string): Promise<ActionResult> {
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
-    await pauseAgent(await getAgentDefinitionStore(), ownerId, id);
+    if (agentsApiConfigured()) await pauseRemoteAgent(ownerId, id, await agentRequestHost());
+    else await pauseAgent(await getAgentDefinitionStore(), ownerId, id);
   } catch (error) {
     return failure(error);
   }
@@ -70,7 +77,8 @@ export async function resumeAgentAction(id: string): Promise<ActionResult> {
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
-    await resumeAgent(await getAgentDefinitionStore(), ownerId, id);
+    if (agentsApiConfigured()) await resumeRemoteAgent(ownerId, id, await agentRequestHost());
+    else await resumeAgent(await getAgentDefinitionStore(), ownerId, id);
   } catch (error) {
     return failure(error);
   }
@@ -82,6 +90,11 @@ export async function requestAgentRunAction(id: string): Promise<ActionResult> {
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
+    if (agentsApiConfigured()) {
+      await runRemoteAgent(ownerId, id, await agentRequestHost());
+      refresh(id);
+      return { ok: true };
+    }
     const store = await getAgentDefinitionStore();
     if (process.env.AGENTS_DATABASE_URL?.trim()) {
       const definition = await store.getDefinition(ownerId, id);
