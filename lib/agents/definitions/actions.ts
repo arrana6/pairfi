@@ -82,7 +82,23 @@ export async function requestAgentRunAction(id: string): Promise<ActionResult> {
   const ownerId = await readAgentOwnerId();
   if (!ownerId) return { ok: false, error: "Agent not found." };
   try {
-    await requestAgentRun(await getAgentDefinitionStore(), ownerId, id, new Date(), { acceptRun: executeDefinedAgentRun });
+    const store = await getAgentDefinitionStore();
+    if (process.env.AGENTS_DATABASE_URL?.trim()) {
+      const definition = await store.getDefinition(ownerId, id);
+      if (!definition) return { ok: false, error: "Agent not found." };
+      await executeDefinedAgentRun({
+        runId: id,
+        agentId: id,
+        ownerId,
+        template: definition.template,
+        instructions: definition.instructions,
+        strategyConfig: definition.strategyConfig,
+        schedulePreset: definition.schedulePreset,
+        compilation: { valid: true, issues: [], query: null },
+      });
+    } else {
+      await requestAgentRun(store, ownerId, id);
+    }
   } catch (error) {
     return failure(error);
   }
