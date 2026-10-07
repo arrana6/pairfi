@@ -1,0 +1,125 @@
+import { createAgentOwnerId, isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
+import {
+  AgentDefinitionError,
+  createAgent,
+  getMyAgentDetail,
+  listMyAgentCards,
+  pauseAgent,
+  resumeAgent,
+  updateAgent,
+} from "@/lib/agents/definitions/service";
+import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
+import { executeDefinedAgentRun } from "@/lib/agents/strategy/defined-run";
+import { PrismaStrategyStore } from "@/lib/agents/strategy/prisma-store";
+import { AgentBusyError, StrategyRejectedError } from "@/lib/agents/strategy/types";
+
+type Result = { status: number; body: unknown };
+
+/** HTTP surface for the existing agent definition and strategy-run services. */
+export async function handleAgentApplication(method: string, url: URL, body: Buffer | undefined, ownerHeader: string): Promise<Result | null> {
+  const definitionAction = url.pathname.match(/^\/api\/agents\/definitions\/([^/]+)\/(pause|resume|run|update)$/);
+  const definition = url.pathname.match(/^\/api\/agents\/definitions\/([^/]+)$/);
+  const run = url.pathname.match(/^\/api\/agents\/runs\/([^/]+)$/);
+  try {
+    if (method === "GET" && (url.pathname === "/api/agents/definitions" || url.pathname === "/api/agents/my")) {
+      const ownerId = requireOwner(ownerHeader);
+      return { status: 200, body: { ownerId, agents: await listMyAgentCards(await getAgentDefinitionStore(), ownerId) } };
+    }
+    if (method === "POST" && url.pathname === "/api/agents/definitions") {
+      const ownerId = ownerHeader && isAgentOwnerId(ownerHeader) ? ownerHeader : createAgentOwnerId();
+      const agent = await createAgent(await getAgentDefinitionStore(), { ...jsonBody(body), ownerId });
+      return { status: 200, body: { ownerId, agent } };
+    }
+    if (method === "GET" && definition) {
+      const ownerId = requireOwner(ownerHeader);
+      const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]));
+      return agent ? { status: 200, body: { ownerId, agent } } : { status: 404, body: { error: "Agent not found." } };
+    }
+    if (method === "POST" && definitionAction?.[2] === "update") {
+      const ownerId = requireOwner(ownerHeader);
+      const agent = await updateAgent(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definitionAction[1]), jsonBody(body));
+      return { status: 200, body: { ownerId, agent } };
+    }
+    if (method === "POST" && definitionAction?.[2] === "pause") {
+      const ownerId = requireOwner(ownerHeader);
+      const agent = await pauseAgent(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definitionAction[1]));
+      return { status: 200, body: { ownerId, agent } };
+    }
+    if (method === "POST" && definitionAction?.[2] === "resume") {
+      const ownerId = requireOwner(ownerHeader);
+      const agent = await resumeAgent(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definitionAction[1]));
+      return { status: 200, body: { ownerId, agent } };
+    }
+    if (method === "POST" && definitionAction?.[2] === "run") {
+      const ownerId = requireOwner(ownerHeader);
+      const agentId = decodeURIComponent(definitionAction[1]);
+      const store = await getAgentDefinitionStore();
+      const definition = await store.getDefinition(ownerId, agentId);
+      if (!definition) return { status: 404, body: { error: "Agent not found." } };
+      const executed = await executeDefinedAgentRun({
+        runId: agentId,
+        agentId,
+        ownerId,
+        template: definition.template,
+        instructions: definition.instructions,
+        strategyConfig: definition.strategyConfig,
+        schedulePreset: definition.schedulePreset,
+        compilation: { valid: true, issues: [], query: null },
+      });
+      return { status: 200, body: { ownerId, run: executed, chainWrite: false } };
+    }
+    if (method === "GET" && url.pathname === "/api/agents/runs") {
+      const ownerId = requireOwner(ownerHeader);
+      const agentId = url.searchParams.get("agentId");
+      return { status: 200, body: { ownerId, runs: await listOwnerRuns(ownerId, agentId) } };
+    }
+    if (method === "GET" && run) {
+      const ownerId = requireOwner(ownerHeader);
+      const found = await findOwnerRun(ownerId, decodeURIComponent(run[1]));
+      return found ? { status: 200, body: { ownerId, ...found } } : { status: 404, body: { error: "Run not found." } };
+    }
+    return null;
+  } catch (error) {
+    if (error instanceof OwnerRequiredError) return { status: 400, body: { error: error.message } };
+    if (error instanceof AgentDefinitionError || error instanceof StrategyRejectedError) return { status: 400, body: { error: error.message } };
+    if (error instanceof AgentBusyError) return { status: 409, body: { error: error.message } };
+    if (error instanceof SyntaxError) return { status: 400, body: { error: "Invalid JSON." } };
+    throw error;
+  }
+}
+
+class OwnerRequiredError extends Error {
+  constructor() {
+    super("Owner is required.");
+    this.name = "OwnerRequiredError";
+  }
+}
+
+function requireOwner(ownerHeader: string) {
+  if (!isAgentOwnerId(ownerHeader)) throw new OwnerRequiredError();
+  return ownerHeader;
+}
+
+function jsonBody(body: Buffer | undefined): Record<string, unknown> {
+  if (!body?.length) return {};
+  const parsed = JSON.parse(body.toString("utf8")) as unknown;
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
+}
+
+async function listOwnerRuns(ownerId: string, agentId: string | null) {
+  const store = await getAgentDefinitionStore();
+  const definitions = await store.listDefinitions(ownerId);
+  const selected = agentId ? definitions.filter((definition) => definition.id === agentId) : definitions;
+  const runs = [];
+  for (const definition of selected) runs.push(...await store.listRuns(definition.id));
+  return runs;
+}
+
+async function findOwnerRun(ownerId: string, runId: string) {
+  const runs = await listOwnerRuns(ownerId, null);
+  const run = runs.find((item) => item.id === runId);
+  if (!run) return null;
+  if (!process.env.AGENTS_DATABASE_URL?.trim()) return { run, signals: [] };
+  const signals = await new PrismaStrategyStore().listSignals(runId);
+  return { run, signals };
+}

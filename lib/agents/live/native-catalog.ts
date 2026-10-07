@@ -1,3 +1,4 @@
+import { loopbackHttpGet } from "@/lib/agents/live/loopback-http";
 import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/signals";
 
 export type NativeMarketFact = NativePairSignal & {
@@ -54,11 +55,18 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
 }
 
 async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
-  const response = await fetch(new URL(pathname, base), {
-    headers: {
-      authorization: `Bearer ${env.PAIRFI_NATIVE_API_TOKEN}`,
-      "x-pairfi-preview-host": previewHost,
-    },
+  const url = new URL(pathname, base);
+  const headers = {
+    authorization: `Bearer ${env.PAIRFI_NATIVE_API_TOKEN}`,
+    "x-pairfi-preview-host": previewHost,
+  };
+  if (url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost")) {
+    const response = await loopbackHttpGet(url, headers, 3500);
+    if (response.status < 200 || response.status >= 300) throw new Error("native api unavailable");
+    return response.body;
+  }
+  const response = await fetch(url, {
+    headers,
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(3500),

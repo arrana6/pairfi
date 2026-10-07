@@ -2,6 +2,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { agentsDatabaseName } from "@/lib/agents/db";
+import { handleAgentApplication } from "./application";
+import { buildAgentsDyorReport } from "@/lib/agents/live/dyor/native-report";
 import { agentsPreviewHost, AgentFlowError, getPairBuilder, getSuggestion, listSuggestions, reviewProposal, reviewSuggestion, startPairBuilder } from "@/lib/agents/live/service";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
 
@@ -27,14 +29,14 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   const localTest = env.PAIRFI_AGENTS_LOCAL_TEST === "1" && /^127\.0\.0\.1:\d+$/.test(host);
   if (!PREVIEW_HOST.test(host) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
   try {
-    return await agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet")));
+    return await agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet"), header(req, "x-pairfi-agent-owner")));
   } catch (err) {
     if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
     return { status: 503, body: { error: "agents_unavailable", code: "AGENTS_UNAVAILABLE" } };
   }
 }
 
-async function dispatch(method: string, url: URL, body: Buffer | undefined, adminWallet: string): Promise<{ status: number; body: unknown }> {
+async function dispatch(method: string, url: URL, body: Buffer | undefined, adminWallet: string, ownerId: string): Promise<{ status: number; body: unknown }> {
   const suggestion = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)$/);
   const suggestionAction = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)\/(approve|reject|review)$/);
   const proposal = url.pathname.match(/^\/api\/agents\/pair-builder\/([^/]+)$/);
@@ -71,8 +73,13 @@ async function dispatch(method: string, url: URL, body: Buffer | undefined, admi
     return row ? { status: 200, body: row } : { status: 404, body: { error: "Proposal not found." } };
   }
   if (method === "GET" && dyor) {
-    return { status: 503, body: { error: "DYOR market data is unavailable.", code: "DYOR_UNAVAILABLE", invented: false } };
+    const chainId = Number(dyor[1]);
+    const token = normalizeAgentAddress(decodeURIComponent(dyor[2]));
+    if (!Number.isInteger(chainId) || chainId <= 0 || !token) return { status: 400, body: { error: "Invalid DYOR subject.", invented: false } };
+    return { status: 200, body: await buildAgentsDyorReport({ chainId, token }) };
   }
+  const application = await handleAgentApplication(method, url, body, ownerId);
+  if (application) return application;
   return { status: 404, body: { error: "not_found" } };
 }
 

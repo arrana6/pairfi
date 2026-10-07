@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { agentsDatabaseUrl, setAgentsDatabaseForTests, type AgentsDatabase } from "../lib/agents/db";
+import { createMemoryAgentDefinitionStore, setAgentDefinitionStoreForTests } from "../lib/agents/definitions/store";
+import { getTemplate } from "../lib/agents/definitions/templates";
 import { proxyAgentsApi } from "../lib/agents/live/api-proxy";
 import { setNativeCatalogForTests, type NativeCatalog, type NativeMarketFact } from "../lib/agents/live/native-catalog";
 import { getPairBuilder, getSuggestion, listSuggestions, setAgentsChainReaderForTests, startPairBuilder } from "../lib/agents/live/service";
@@ -343,9 +345,69 @@ try {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
   }), undefined, { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(dyor.status, 503);
+  assert.equal(dyor.status, 200);
   assert.equal((dyor.body as { invented: boolean }).invented, false);
+  assert.equal((dyor.body as { dataAvailability: { holderConcentration: string } }).dataAvailability.holderConcentration, "unavailable");
   assert.equal(JSON.stringify(dyor.body).includes("0.2"), false);
+
+  const template = getTemplate("rwa-scout");
+  const owner = "own_11111111-1111-4111-8111-111111111111";
+  const draft = {
+    templateId: template.id,
+    name: "Early RWA Hunter",
+    instructions: template.instructions,
+    strategyConfig: template.strategyConfig,
+    schedulePreset: "every-15-minutes",
+    enabled: true,
+  };
+  const savedAgentsUrl = process.env.AGENTS_DATABASE_URL;
+  const savedDiscoveryUrl = process.env.DISCOVERY_DATABASE_URL;
+  delete process.env.AGENTS_DATABASE_URL;
+  delete process.env.DISCOVERY_DATABASE_URL;
+  setAgentDefinitionStoreForTests(createMemoryAgentDefinitionStore());
+  const localEnv = { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" };
+  const createdAgent = await handleAgentsRequest(request("POST", "/api/agents/definitions", {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-agent-owner": owner,
+  }), Buffer.from(JSON.stringify(draft)), localEnv);
+  assert.equal(createdAgent.status, 200);
+  const createdId = (createdAgent.body as { agent: { id: string; enabled: boolean; schedulePreset: string } }).agent.id;
+  const listed = await handleAgentsRequest(request("GET", "/api/agents/my", {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-agent-owner": owner,
+  }), undefined, localEnv);
+  assert.equal(listed.status, 200);
+  assert.equal((listed.body as { agents: { id: string }[] }).agents.some((agent) => agent.id === createdId), true);
+  const paused = await handleAgentsRequest(request("POST", `/api/agents/definitions/${createdId}/pause`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-agent-owner": owner,
+  }), Buffer.from("{}"), localEnv);
+  assert.equal(paused.status, 200);
+  assert.equal((paused.body as { agent: { enabled: boolean } }).agent.enabled, false);
+  const resumed = await handleAgentsRequest(request("POST", `/api/agents/definitions/${createdId}/resume`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-agent-owner": owner,
+  }), Buffer.from("{}"), localEnv);
+  assert.equal(resumed.status, 200);
+  assert.equal((resumed.body as { agent: { enabled: boolean; nextRunAt: string | null } }).agent.enabled, true);
+  assert.equal(Boolean((resumed.body as { agent: { nextRunAt: string | null } }).agent.nextRunAt), true);
+  const ran = await handleAgentsRequest(request("POST", `/api/agents/definitions/${createdId}/run`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-agent-owner": owner,
+  }), Buffer.from("{}"), localEnv);
+  assert.equal(ran.status, 200);
+  assert.equal((ran.body as { chainWrite: boolean }).chainWrite, false);
+  assert.equal(typeof (ran.body as { run: { id: string } }).run.id, "string");
+  setAgentDefinitionStoreForTests(null);
+  if (savedAgentsUrl == null) delete process.env.AGENTS_DATABASE_URL;
+  else process.env.AGENTS_DATABASE_URL = savedAgentsUrl;
+  if (savedDiscoveryUrl == null) delete process.env.DISCOVERY_DATABASE_URL;
+  else process.env.DISCOVERY_DATABASE_URL = savedDiscoveryUrl;
 
   process.env.PAIRFI_AGENTS_API_URL = "http://127.0.0.1:4192";
   process.env.PAIRFI_AGENTS_API_TOKEN = token;
@@ -364,8 +426,12 @@ try {
   const dbSource = readFileSync(new URL("../lib/agents/db.ts", import.meta.url), "utf8");
   const approveSource = readFileSync(new URL("../app/api/agents/suggestions/[id]/approve/route.ts", import.meta.url), "utf8");
   const rejectSource = readFileSync(new URL("../app/api/agents/suggestions/[id]/reject/route.ts", import.meta.url), "utf8");
+  const nativeSource = readFileSync(new URL("../lib/agents/live/native-catalog.ts", import.meta.url), "utf8");
   assert.match(serviceSource, /readChainSnapshot/);
   assert.match(serviceSource, /loadNativeCatalog/);
+  assert.match(nativeSource, /loopbackHttpGet/);
+  assert.match(serverSource, /handleAgentApplication/);
+  assert.match(serverSource, /buildAgentsDyorReport/);
   assert.doesNotMatch(serviceSource, forbiddenAgentsPrismaAccess);
   assert.doesNotMatch(dbSource, forbiddenAgentsClientAccess);
   assert.match("client.asset", forbiddenAgentsClientAccess);
@@ -394,6 +460,7 @@ try {
   console.log("agents server validation passed");
 } finally {
   setAgentsDatabaseForTests(null);
+  setAgentDefinitionStoreForTests(null);
   setNativeCatalogForTests(null);
   setAgentsChainReaderForTests(null);
   if (previousUrl == null) delete process.env.AGENTS_DATABASE_URL;

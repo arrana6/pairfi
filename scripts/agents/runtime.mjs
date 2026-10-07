@@ -15,4 +15,5 @@ if (!process.env.NEXT_PUBLIC_RPC_URL && process.env.ROBINHOOD_RPC_URL) {
 }
 process.env.HOST = "127.0.0.1";
 process.env.PORT ||= "4192";
-await import("./server.mjs");
+const agentsServer = await import("./server.mjs");
+agentsServer.startAgentsServer();
