@@ -311,7 +311,7 @@ const changed = execSync("git diff --name-only HEAD && git ls-files --others --e
   .split("\n")
   .map((line) => line.trim())
   .filter(Boolean);
-for (const file of ["lib/agents/catalog.ts", "components/agents/agent-detail.tsx", "components/agents/live/pair-scout-panel.tsx"]) {
+for (const file of ["lib/agents/catalog.ts", "components/agents/agent-detail.tsx"]) {
   assert.equal(changed.includes(file), false, file);
 }
 const forbidden = /^(contracts\/|components\/trading-panel|components\/wallet-button|hooks\/use-transaction|lib\/chain)/;

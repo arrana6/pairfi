@@ -63,7 +63,7 @@ export function AgentsDirectory({
       <section className="space-y-3" aria-labelledby="roadmap-agents">
         <div className="max-w-3xl">
           <h2 id="roadmap-agents" className="kicker">
-            Coming soon
+            Roadmap
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             These agents are not available in PairFi V1. Open a card to read the planned model. No trade can be submitted from here.

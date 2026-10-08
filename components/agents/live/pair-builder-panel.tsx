@@ -43,6 +43,7 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
   const { address } = useTransactionWallet();
   const [proposal, setProposal] = useState<ProposalView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState<"review" | "check" | null>(null);
   const [baseToken, setBaseToken] = useState("");
   const [quoteAsset, setQuoteAsset] = useState("");
 
@@ -52,7 +53,7 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
     fetch(`/api/agents/pair-builder/${proposalId}${caller}`)
       .then(async (response) => {
         const body = await response.json();
-        if (!response.ok) throw new Error(body.error ?? "Pair Builder is unavailable.");
+        if (!response.ok) throw new Error(visibleError(body.error, "Pair Builder is unavailable."));
         return body as ProposalView;
       })
       .then(setProposal)
@@ -60,34 +61,49 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
   }, [proposalId, address]);
 
   const reviewSuggestion = async () => {
-    if (!suggestionId) return;
+    if (!suggestionId || pending) return;
+    setPending("review");
     setMessage(null);
-    const response = await fetch(`/api/agents/suggestions/${encodeURIComponent(suggestionId)}/review`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ caller: address ?? null }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setMessage(body.error ?? "Pair Builder is unavailable.");
-      return;
+    try {
+      const response = await fetch(`/api/agents/suggestions/${encodeURIComponent(suggestionId)}/review`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ caller: address ?? null }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setMessage(visibleError(body.error, "Pair Builder is unavailable."));
+        return;
+      }
+      setProposal(body as ProposalView);
+    } catch {
+      setMessage("Pair Builder is unavailable.");
+    } finally {
+      setPending(null);
     }
-    setProposal(body as ProposalView);
   };
 
   const checkManual = async () => {
+    if (pending) return;
+    setPending("check");
     setMessage(null);
-    const response = await fetch("/api/agents/pair-builder", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ baseToken, quoteAsset, caller: address ?? null, suggestionId }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setMessage(body.error ?? "Pair Builder is unavailable.");
-      return;
+    try {
+      const response = await fetch("/api/agents/pair-builder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ baseToken, quoteAsset, caller: address ?? null, suggestionId }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setMessage(visibleError(body.error, "Pair Builder is unavailable."));
+        return;
+      }
+      setProposal(body as ProposalView);
+    } catch {
+      setMessage("Pair Builder is unavailable.");
+    } finally {
+      setPending(null);
     }
-    setProposal(body as ProposalView);
   };
 
   return (
@@ -96,8 +112,8 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
         Pair Builder checks eligibility and prepares the existing secondary-pair flow. It does not sign, hold tokens, or submit a transaction.
       </p>
       {suggestionId && !proposal ? (
-        <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => void reviewSuggestion()}>
-          Check this suggestion
+        <button type="button" className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50" disabled={pending !== null} onClick={() => void reviewSuggestion()}>
+          {pending === "review" ? "Checking…" : "Check this suggestion"}
         </button>
       ) : null}
       <div className="grid gap-3 md:grid-cols-2">
@@ -110,8 +126,8 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
           <input className="mt-1 h-9 w-full rounded-md border bg-transparent px-2" value={quoteAsset} onChange={(event) => setQuoteAsset(event.target.value)} placeholder="0x…" />
         </label>
       </div>
-      <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => void checkManual()}>
-        Run eligibility checks
+      <button type="button" className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50" disabled={pending !== null} onClick={() => void checkManual()}>
+        {pending === "check" ? "Checking…" : "Run eligibility checks"}
       </button>
       {message ? <p className="text-sm text-amber-200">{message}</p> : null}
       {proposal ? <ProposalResult proposal={proposal} /> : null}
@@ -124,19 +140,17 @@ function ProposalResult({ proposal }: { proposal: ProposalView }) {
     <div className="space-y-3 rounded-md border bg-card p-4" data-proposal-status={proposal.status}>
       {proposal.label ? <p className="text-sm">{proposal.label}</p> : null}
       <p className="text-lg font-semibold">{proposal.baseSymbol}/{proposal.quoteSymbol}</p>
-      <p className="text-sm text-muted-foreground">Status {proposal.status} · Policy {proposal.approvalPolicy}</p>
+      <p className="text-sm text-muted-foreground">Status {proposalStatusLabel(proposal.status)} · Policy {approvalPolicyLabel(proposal.approvalPolicy)}</p>
       {proposal.approvedBy ? <p className="text-xs text-muted-foreground">Approved by {proposal.approvedBy}</p> : null}
       <ul className="space-y-2 text-sm">
         {proposal.report.checks.map((check) => (
           <li key={check.id} data-check={check.id} data-check-state={check.state}>
             <span className="font-medium">{check.label}: </span>
-            <span className="text-muted-foreground">{check.state}. {check.detail}</span>
+            <span className="text-muted-foreground">{checkStateLabel(check.state)}. {check.detail}</span>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        Signer {proposal.prepared.signer}. Agent wallet {proposal.prepared.agentWallet ?? "none"}. Auto submit {String(proposal.prepared.autoSubmit)}.
-      </p>
+      <p className="text-xs text-muted-foreground">Pair Builder does not sign or submit this market.</p>
       <div className="flex flex-wrap gap-2">
         <Link className="text-sm text-primary hover:underline" href={dyorHref({ baseToken: proposal.baseToken, quoteAsset: proposal.quoteAsset, proposalId: proposal.id })}>
           Run DYOR
@@ -149,4 +163,49 @@ function ProposalResult({ proposal }: { proposal: ProposalView }) {
       </div>
     </div>
   );
+}
+
+const PROPOSAL_STATUS_LABELS: Record<string, string> = {
+  PROPOSED: "Proposed",
+  ELIGIBILITY_CHECKED: "Eligibility checked",
+  AWAITING_APPROVAL: "Awaiting approval",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  AWAITING_CREATOR: "Awaiting creator",
+  READY_TO_CREATE: "Ready to create",
+  CREATED: "Created",
+  EXPIRED: "Expired",
+};
+
+const APPROVAL_POLICY_LABELS: Record<string, string> = {
+  HUMAN_REVIEW: "Human review",
+  AUTO_APPROVE: "Creator must sign",
+};
+
+const CHECK_STATE_LABELS: Record<string, string> = {
+  pass: "Passed",
+  fail: "Failed",
+  unavailable: "Unavailable",
+};
+
+function proposalStatusLabel(status: string): string {
+  return PROPOSAL_STATUS_LABELS[status] ?? humanToken(status);
+}
+
+function approvalPolicyLabel(policy: string): string {
+  return APPROVAL_POLICY_LABELS[policy] ?? humanToken(policy);
+}
+
+function checkStateLabel(state: string): string {
+  return CHECK_STATE_LABELS[state] ?? humanToken(state);
+}
+
+function humanToken(value: string): string {
+  const words = value.replaceAll("_", " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function visibleError(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+  return value.split("\n")[0]?.trim() || fallback;
 }

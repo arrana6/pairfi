@@ -67,15 +67,15 @@ export function SuggestionCard({ suggestion, compact = false }: { suggestion: Ag
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Potential secondary pair</p>
           <h3 className="text-lg font-semibold">{suggestion.baseSymbol}/{suggestion.quoteSymbol}</h3>
         </div>
-        <p className="text-sm">{suggestion.confidenceLabel} · {suggestion.confidence}</p>
+        <p className="text-sm">{confidenceLabel(suggestion.confidenceLabel)} · {suggestion.confidence}</p>
       </div>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <Field label="Base token" value={suggestion.baseSymbol} />
         <Field label="Quote" value={suggestion.quoteSymbol} />
         <Field label="Eligibility" value={suggestion.eligibility} />
-        <Field label="Status" value={suggestion.status} />
-        {!compact ? <Field label="Updated" value={suggestion.createdAt} /> : null}
-        {!compact ? <Field label="Expiry" value={suggestion.expiresAt} /> : null}
+        <Field label="Status" value={suggestionStatusLabel(suggestion.status)} />
+        {!compact ? <Field label="Updated" value={formatObservedAt(suggestion.createdAt)} /> : null}
+        {!compact ? <Field label="Expiry" value={formatObservedAt(suggestion.expiresAt)} /> : null}
       </dl>
       <div className="mt-3">
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Why this pair</p>
@@ -103,4 +103,38 @@ function Field({ label, value }: { label: string; value: string }) {
 
 function Notice({ children }: { children: string }) {
   return <p className="rounded-md border bg-card px-3 py-2 text-sm text-muted-foreground">{children}</p>;
+}
+
+const SUGGESTION_STATUS_LABELS: Record<string, string> = {
+  SUGGESTED: "Suggested",
+  REVIEWING: "Reviewing",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  EXPIRED: "Expired",
+  NOT_ELIGIBLE: "Not eligible",
+  AWAITING_CREATOR: "Awaiting creator",
+  CREATED: "Created",
+};
+
+function suggestionStatusLabel(status: string): string {
+  return SUGGESTION_STATUS_LABELS[status] ?? status.replaceAll("_", " ").toLowerCase().replace(/^\w/, (char) => char.toUpperCase());
+}
+
+function confidenceLabel(value: string): string {
+  if (!value) return value;
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function formatObservedAt(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date) + " UTC";
 }

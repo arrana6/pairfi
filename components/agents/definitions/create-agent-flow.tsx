@@ -382,7 +382,7 @@ export function CreateAgentFlow({
           </button>
         ) : (
           <button type="submit" className={primary} disabled={pending} data-create-agent="true">
-            {mode === "edit" ? "Save changes" : "Create Agent"}
+            {pending ? (mode === "edit" ? "Saving…" : "Creating…") : mode === "edit" ? "Save changes" : "Create Agent"}
           </button>
         )}
         </div>

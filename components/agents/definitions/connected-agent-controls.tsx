@@ -6,18 +6,18 @@ import { pauseAgentAction, requestAgentRunAction, resumeAgentAction } from "@/li
 
 export function ConnectedAgentControls({ id, enabled }: { id: string; enabled: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<AgentAction | null>(null);
 
-  function run(action: (agentId: string) => Promise<{ ok: true } | { ok: false; error: string }>) {
+  function run(actionName: AgentAction, action: (agentId: string) => Promise<{ ok: true } | { ok: false; error: string }>) {
     if (pending) return;
     setMessage(null);
-    setPending(true);
+    setPending(actionName);
     startTransition(async () => {
       try {
         const result = await action(id);
-        if (!result.ok) setMessage(result.error);
+        if (!result.ok) setMessage(firstLine(result.error));
       } finally {
-        setPending(false);
+        setPending(null);
       }
     });
   }
@@ -27,10 +27,10 @@ export function ConnectedAgentControls({ id, enabled }: { id: string; enabled: b
       <MyAgentControlRow
         id={id}
         enabled={enabled}
-        pending={pending}
-        onPause={() => run(pauseAgentAction)}
-        onResume={() => run(resumeAgentAction)}
-        onRunNow={() => run(requestAgentRunAction)}
+        pendingAction={pending}
+        onPause={() => run("pause", pauseAgentAction)}
+        onResume={() => run("resume", resumeAgentAction)}
+        onRunNow={() => run("run", requestAgentRunAction)}
       />
       {message ? (
         <p role="alert" className="text-sm text-destructive">
@@ -39,4 +39,10 @@ export function ConnectedAgentControls({ id, enabled }: { id: string; enabled: b
       ) : null}
     </div>
   );
+}
+
+type AgentAction = "pause" | "resume" | "run";
+
+function firstLine(value: string): string {
+  return value.split("\n")[0]?.trim() || "The agent action failed.";
 }

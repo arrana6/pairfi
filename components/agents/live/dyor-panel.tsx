@@ -12,7 +12,7 @@ type DyorReport = {
   generatedAt: string;
   tokenIdentity: { name: string | null; symbol: string | null; claims: { text: string }[]; availability: Availability; unavailableReason?: string };
   marketSummary: { availability: Availability; unavailableReason?: string; claims: { text: string }[]; marketCount: number };
-  marketActivity: { availability: Availability; unavailableReason?: string; tradeCount?: number; swapCount: number; buyCount: number; sellCount: number };
+  marketActivity: { availability: Availability; unavailableReason?: string; tradeCount?: number | null; swapCount: number | null; buyCount: number | null; sellCount: number | null };
   liquidityActivity: { availability: Availability; unavailableReason?: string; claims: { text: string }[] };
   developerActivity: { availability: Availability; unavailableReason?: string; claims: { text: string }[] };
   dataAvailability: Record<string, Availability | Record<string, Availability>>;
@@ -36,7 +36,7 @@ export function DyorAgentPanel({ context }: { context: DyorContext }) {
     try {
       const response = await fetch(`/api/intel/dyor/${activeChain.id}/${normalized}`);
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "DYOR is unavailable.");
+      if (!response.ok) throw new Error(visibleError(body.error, "DYOR is unavailable."));
       setReport(body as DyorReport);
     } catch (err) {
       setReport(null);
@@ -85,7 +85,7 @@ function ReportView({ report }: { report: DyorReport }) {
       <section>
         <h3 className="text-sm font-medium">Trade activity</h3>
         {report.marketActivity.availability === "available" ? (
-          <p className="text-sm text-muted-foreground">{report.marketActivity.swapCount} swaps · {report.marketActivity.buyCount} buys · {report.marketActivity.sellCount} sells</p>
+          <p className="text-sm text-muted-foreground">{observedCounts(report.marketActivity)}</p>
         ) : (
           <p className="text-sm text-amber-200">{report.marketActivity.unavailableReason ?? "Trade activity is unavailable."}</p>
         )}
@@ -116,15 +116,48 @@ function ClaimList({ title, claims, availability, reason }: { title: string; cla
   );
 }
 
+const AVAILABILITY_LABELS: Record<string, string> = {
+  holderConcentration: "Holder concentration",
+  externalSentiment: "External sentiment",
+  suspiciousActivity: "Suspicious activity",
+  walletMetrics: "Wallet metrics",
+  markets: "Markets",
+};
+
 function missingSections(report: DyorReport): string[] {
   const lines: string[] = [];
   for (const [key, value] of Object.entries(report.dataAvailability)) {
-    if (typeof value === "string" && value !== "available") lines.push(`${key} is ${value}.`);
+    if (typeof value === "string" && value !== "available") lines.push(unavailableLine(key, value));
     if (value && typeof value === "object") {
       for (const [child, state] of Object.entries(value)) {
-        if (state !== "available") lines.push(`${key}.${child} is ${state}.`);
+        if (state !== "available") lines.push(unavailableLine(`${key}.${child}`, state));
       }
     }
   }
   return lines;
+}
+
+function unavailableLine(key: string, state: string): string {
+  const label = AVAILABILITY_LABELS[key] ?? key;
+  if (state === "unavailable" || state === "not_available") return `${label} is unavailable.`;
+  return `${label} is ${state}.`;
+}
+
+function observedCounts(activity: DyorReport["marketActivity"]): string {
+  return [
+    countText(activity.swapCount, "swap", "Swaps"),
+    countText(activity.buyCount, "buy", "Buys"),
+    countText(activity.sellCount, "sell", "Sells"),
+  ].join(" · ");
+}
+
+function countText(value: number | null | undefined, singular: string, missingLabel: string): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return `${missingLabel} unavailable`;
+  const noun = value === 1 ? singular : `${singular}s`;
+  return `${value} ${noun}`;
+}
+
+function visibleError(value: unknown, fallback: string): string {
+  if (typeof value !== "string" || !value.trim()) return fallback;
+  return value.split("\n")[0]?.trim() || fallback;
 }
