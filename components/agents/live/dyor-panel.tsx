@@ -139,8 +139,9 @@ function missingSections(report: DyorReport): string[] {
 
 function unavailableLine(key: string, state: string): string {
   const label = AVAILABILITY_LABELS[key] ?? key;
-  if (state === "unavailable" || state === "not_available") return `${label} is unavailable.`;
-  return `${label} is ${state}.`;
+  const verb = key === "walletMetrics" ? "are" : "is";
+  if (state === "unavailable" || state === "not_available") return `${label} ${verb} unavailable.`;
+  return `${label} ${verb} ${state}.`;
 }
 
 function observedCounts(activity: DyorReport["marketActivity"]): string {
