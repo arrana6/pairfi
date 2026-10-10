@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CreateAgentFlow } from "@/components/agents/definitions/create-agent-flow";
+import { PersonalAccess } from "@/components/terminal/personal-access";
 import { updateAgentAction } from "@/lib/agents/definitions/actions";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
@@ -16,10 +17,17 @@ export const metadata: Metadata = {
 export default async function EditAgentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) notFound();
+  if (!ownerId) {
+    return (
+      <PersonalAccess title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
+        <p className="text-sm text-muted-foreground">No saved agent is available for this browser.</p>
+      </PersonalAccess>
+    );
+  }
   const editor = await loadAgentEditor(ownerId, id, await agentRequestHost());
   if (!editor) notFound();
   return (
+    <PersonalAccess title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
     <CreateAgentFlow
       mode="edit"
       initial={{
@@ -32,5 +40,6 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
       }}
       submit={updateAgentAction.bind(null, id)}
     />
+    </PersonalAccess>
   );
 }

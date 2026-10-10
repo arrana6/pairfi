@@ -90,7 +90,7 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           aria-label="Search markets"
-          placeholder="Search name, symbol, or contract"
+          placeholder="Search PairFi or Robinhood markets"
           className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
         />
         <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
@@ -98,7 +98,7 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
       {open && !debounced && (
         <div className="absolute left-0 right-0 top-9 z-50 rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl">
           <p className="kicker">Search</p>
-          <p className="mt-1">Search a PairFi token name, symbol, contract, or pair.</p>
+          <p className="mt-1">Search a PairFi token or a Robinhood Chain market by name, symbol, contract, or pool.</p>
         </div>
       )}
       {open && debounced && (
@@ -108,7 +108,6 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
           {!hasResults && !isFetching && !isError && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
               No results for “{debounced}”.
-              {looksLikeAddress ? " No PairFi market matches that contract." : ""}
             </p>
           )}
           {group(rows, "token").length ? (
@@ -173,8 +172,8 @@ type SearchRow = { key: string; kind: RowKind; go: () => void; children: React.R
 function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (href: string) => void): SearchRow[] {
   if (!data) return [];
   const rows: SearchRow[] = [];
-  const tokens = (data.tokens ?? []).filter((t) => t.source !== "discovery" && !String(t.href ?? "").startsWith("/discovery"));
-  const markets = data.markets.filter((m) => m.source !== "discovery" && !String(m.href ?? "").startsWith("/discovery"));
+  const tokens = data.tokens ?? [];
+  const markets = data.markets;
   for (const t of tokens) {
     rows.push({
       key: `token-${t.source}-${t.address}`,

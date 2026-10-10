@@ -16,6 +16,7 @@ import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
 import { VenueBadge } from "@/components/discovery/venue-badge";
+import { MarketCommandCenter } from "@/components/terminal/market-command";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
@@ -101,6 +102,8 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
           <p className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">No markets indexed for this token.</p>
         )}
       </section>
+
+      <MarketCommandCenter baseToken={t.address} quoteAsset={null} pairId={null} social={t} />
 
       {data.pairFiNative !== false && isCreator && (
         <div id="secondary-pairs" className="scroll-mt-28">

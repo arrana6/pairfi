@@ -8,10 +8,10 @@ export function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-            Launch a PairFi token, trade the bonding curve, and follow the same market through graduation.
+            Browse markets in Terminal. Launch, pair building, and PairFi trading stay in Markets.
           </p>
         </div>
-        <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Agents", "/agents"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
+        <FooterCol title="Protocol" links={[["Terminal", "/"], ["Agents", "/agents"], ["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
         <FooterCol title="Learn" links={[["What is PairFi?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
       </div>
       <div className="mx-auto max-w-[1400px] px-4 text-[11px] leading-relaxed text-muted-foreground">

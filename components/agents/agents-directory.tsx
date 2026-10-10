@@ -25,9 +25,11 @@ const ICONS = {
 export function AgentsDirectory({
   mine = [],
   renderControls,
+  personal,
 }: {
   mine?: readonly MyAgentCard[];
   renderControls?: (agent: MyAgentCard) => ReactNode;
+  personal?: ReactNode;
 }) {
   return (
     <div className="space-y-8 pb-24 lg:pb-0">
@@ -45,7 +47,7 @@ export function AgentsDirectory({
         <p className="mt-3 text-sm font-medium">Discover. Research. Create. Trade.</p>
       </header>
 
-      <MyAgentsSection agents={mine} renderControls={renderControls} />
+      {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
 
       <AgentProgression />
 

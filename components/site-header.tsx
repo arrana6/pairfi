@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, LineChart, ArrowLeftRight, Briefcase, BookOpen, UserRound } from "lucide-react";
+import { Menu, LineChart, Bot, ArrowLeftRight, Briefcase, BookOpen } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
 import { GlobalSearch } from "@/components/global-search";
 import { Logo } from "@/components/logo";
@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils";
 import { activeChain, isTestnet } from "@/lib/chain/config";
 
 export const PRIMARY_NAV = [
-  { href: "/markets", label: "Markets" },
-  { href: "/launch", label: "Launch" },
+  { href: "/", label: "Terminal" },
   { href: "/agents", label: "Agents" },
+  { href: "/markets", label: "Markets" },
   { href: "/portfolio", label: "Portfolio" },
   { href: "/docs", label: "Docs" },
 ];
@@ -74,7 +74,7 @@ export function SiteHeader() {
         </div>
         <nav className="hidden items-center gap-1 lg:flex">
           {PRIMARY_NAV.map((n) => {
-            const active = pathname === n.href || pathname.startsWith(`${n.href}/`);
+            const active = navActive(n.href, pathname);
             return (
               <Link
                 key={n.href}
@@ -118,19 +118,25 @@ export function SiteHeader() {
 }
 
 const MOBILE = [
-  { href: "/markets", label: "Markets", icon: LineChart },
-  { href: "/launch", label: "Launch", icon: ArrowLeftRight },
+  { href: "/", label: "Terminal", icon: LineChart },
+  { href: "/agents", label: "Agents", icon: Bot },
+  { href: "/markets", label: "Markets", icon: ArrowLeftRight },
   { href: "/portfolio", label: "Portfolio", icon: Briefcase },
   { href: "/docs", label: "Docs", icon: BookOpen },
-  { href: "/portfolio#account", label: "Account", icon: UserRound },
 ];
+
+function navActive(href: string, pathname: string) {
+  if (href === "/") return pathname === "/" || pathname.startsWith("/discovery") || pathname.startsWith("/pairs") || pathname.startsWith("/tokens");
+  if (href === "/markets") return pathname === "/markets" || pathname.startsWith("/markets/") || pathname.startsWith("/launch") || pathname.startsWith("/creator");
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function MobileNav() {
   const pathname = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 backdrop-blur lg:hidden">
       {MOBILE.map((m) => {
-        const active = m.href === "/" ? pathname === "/" : pathname.startsWith(m.href);
+        const active = navActive(m.href, pathname);
         return (
           <Link key={m.href} href={m.href} className={cn("flex flex-col items-center gap-0.5 py-2 text-[10px]", active ? "text-primary" : "text-muted-foreground")}>
             <m.icon className="size-4" />

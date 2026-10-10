@@ -39,7 +39,7 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
     return <Notice>Pair Scout is unavailable. PairFi markets stay usable.</Notice>;
   }
   if (!feed) return <Notice>Loading Pair Scout suggestions…</Notice>;
-  if (!feed.available) return <Notice>{feed.reason ?? "Pair Scout is unavailable."}</Notice>;
+  if (!feed.available) return <Notice>{`No data available. ${feed.reason ?? "Pair Scout is unavailable."}`}</Notice>;
 
   return (
     <section className="space-y-3" aria-label="Pair Scout suggestions" data-agent-live="pair-scout">
@@ -49,7 +49,7 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
       {feed.notes.map((note) => (
         <p key={note} className="text-xs text-amber-200">{note}</p>
       ))}
-      {feed.suggestions.length === 0 ? <Notice>No suggestion. Pair Scout will not invent a pair without indexed activity and a healthy quote.</Notice> : null}
+      {feed.suggestions.length === 0 ? <Notice>Data scanned, no opportunity matched. Pair Scout will not invent a pair without indexed activity and a healthy quote.</Notice> : null}
       <div className="space-y-3">
         {feed.suggestions.map((suggestion) => (
           <SuggestionCard key={suggestion.id} suggestion={suggestion} />

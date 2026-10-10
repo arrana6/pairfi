@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CreateAgentFlow } from "@/components/agents/definitions/create-agent-flow";
+import { PersonalAccess } from "@/components/terminal/personal-access";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
+import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 
 export const maxDuration = 60;
 
@@ -9,9 +11,23 @@ export const metadata: Metadata = {
   description: "Create a PairFi agent from a template, instructions, filters, and a schedule preset. This does not submit a transaction.",
 };
 
-import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
-
 export default async function CreateAgentPage() {
-  if (!await readAgentOwnerId()) return <p className="p-6">Sign in to create an agent.</p>;
-  return <CreateAgentFlow submit={createAgentAction} />;
+  if (!await readAgentOwnerId()) {
+    return (
+      <PersonalAccess
+        title="Create Agent"
+        body="Sign in to create an agent. Saving an agent does not submit a transaction."
+      >
+        <p className="text-sm text-muted-foreground">Sign in to create an agent.</p>
+      </PersonalAccess>
+    );
+  }
+  return (
+    <PersonalAccess
+      title="Create Agent"
+      body="Sign in to create an agent. Saving an agent does not submit a transaction."
+    >
+      <CreateAgentFlow submit={createAgentAction} />
+    </PersonalAccess>
+  );
 }

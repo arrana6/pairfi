@@ -220,6 +220,25 @@ export const useHomeMarkets = (params: Record<string, string | number | undefine
   }>(["home-markets", qs], `/api/home/markets?${qs}`, { refetchInterval: 15_000 });
 };
 
+export const useTerminalMarkets = (params: Record<string, string | number | undefined> = {}) => {
+  const qs = new URLSearchParams(
+    Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+  return useApi<{
+    markets: HomeMarketRow[];
+    count: number | null;
+    nextOffset: number | null;
+    pairFiCount: number;
+    discoveryCount: number | null;
+    discoveryError: string | null;
+    nativeError: string | null;
+    board: string;
+    venue: string;
+  }>(["terminal-markets", qs], `/api/terminal/markets?${qs}`, { refetchInterval: 15_000 });
+};
+
 export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });
 
 export const useToken = (address: string | undefined) =>

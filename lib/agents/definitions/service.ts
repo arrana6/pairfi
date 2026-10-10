@@ -1,3 +1,5 @@
+import { parseMarketScope } from "@/lib/terminal/market-scope";
+import { describeAgentRun, scanSummaryText, walletMetricLabel } from "@/lib/terminal/scan-status";
 import { activityLabel, type ActivityKind } from "@/lib/agents/definitions/activity";
 import { parseDraft } from "@/lib/agents/definitions/draft";
 import { noopAgentRunWorker, type AgentRunHandoff, type AgentRunWorker } from "@/lib/agents/definitions/executor";
@@ -40,6 +42,12 @@ export type MyAgentCard = {
   suggestions: number;
   latestResult: string;
   scanSummary: string;
+  scopeLabel?: string;
+  marketHref?: string | null;
+  activityLabel?: "Idle" | "Running" | "Run requested";
+  signalLabel?: string;
+  matchLabel?: string;
+  latestSuggestionLabel?: string;
 };
 
 export type RunView = {
@@ -124,9 +132,25 @@ async function requireDefinition(store: AgentDefinitionStore, ownerId: string, i
   return row;
 }
 
-function cardFrom(definition: AgentDefinitionRecord, runs: AgentRunRecord[], discoveries: number, suggestions: number): MyAgentCard {
+function cardFrom(
+  definition: AgentDefinitionRecord,
+  runs: AgentRunRecord[],
+  discoveries: number,
+  suggestions: number,
+  suggestionTitle: string | null,
+): MyAgentCard {
   const latest = sortNewest(runs, "startedAt")[0];
   const running = latest?.status === "running";
+  const coverage = latest ? observationCoverage(latest.metadata) : null;
+  const scope = parseMarketScope(definition.instructions);
+  const read = describeAgentRun({
+    status: latest?.status ?? null,
+    signals: latest?.signalsGenerated ?? null,
+    suggestions: latest ? latest.suggestionsCreated : null,
+    dataAvailable: coverage ? coverage.dataAvailable : null,
+    coverageRecorded: coverage != null,
+    suggestionTitle,
+  });
   return {
     id: definition.id,
     name: definition.name,
@@ -140,7 +164,22 @@ function cardFrom(definition: AgentDefinitionRecord, runs: AgentRunRecord[], dis
     discoveries,
     suggestions,
     latestResult: latest ? RUN_STATUS_LABELS[latest.status] : "No runs yet",
-    scanSummary: latest ? scanSummary(observationCoverage(latest.metadata), latest.suggestionsCreated) : "No runs yet",
+    scanSummary: latest
+      ? scanSummaryText({
+          recorded: coverage != null,
+          dataAvailable: coverage?.dataAvailable ?? null,
+          assets: coverage?.assets ?? null,
+          pools: coverage?.pools ?? null,
+          signals: latest.signalsGenerated,
+          suggestions: latest.suggestionsCreated,
+        })
+      : "No runs yet",
+    scopeLabel: scope ? scope.pairLabel : "Not attached to one market",
+    marketHref: scope?.href ?? null,
+    activityLabel: read.activityLabel,
+    signalLabel: read.signalLabel,
+    matchLabel: read.matchLabel,
+    latestSuggestionLabel: read.suggestionLabel,
   };
 }
 
@@ -174,23 +213,10 @@ function countOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function recordedMetric(coverage: ObservationCoverage | null, key: "assets" | "pools" | "wallets" | "transfers"): string {
+function recordedMetric(coverage: ObservationCoverage | null, key: "assets" | "pools" | "transfers"): string {
   if (!coverage) return "Not recorded";
   const value = coverage[key];
   return value == null ? "Unavailable" : String(value);
-}
-
-function scanSummary(coverage: ObservationCoverage | null, suggestions: number | null): string {
-  if (!coverage) return "Scan coverage was not recorded";
-  if (!coverage.dataAvailable) return "No observation data was available";
-  const parts = [
-    coverage.assets == null ? null : `${coverage.assets} assets`,
-    coverage.pools == null ? null : `${coverage.pools} pools`,
-    coverage.wallets == null ? null : `${coverage.wallets} wallets`,
-    coverage.transfers == null ? null : `${coverage.transfers} transfers`,
-  ].filter((part): part is string => part != null);
-  const scanned = parts.length ? `Scanned ${parts.join(", ")}` : "Scanned observations";
-  return suggestions === 0 ? `${scanned} — no opportunities matched` : scanned;
 }
 
 export async function createAgent(
@@ -355,7 +381,8 @@ export async function listMyAgentCards(
   const cards: MyAgentCard[] = [];
   for (const definition of definitions) {
     const [runs, related] = await Promise.all([store.listRuns(definition.id), reader.read(definition.id)]);
-    cards.push(cardFrom(definition, runs, related.discoveries.length, related.suggestions.length));
+    const suggestionTitle = newestTitle(related.suggestions);
+    cards.push(cardFrom(definition, runs, related.discoveries.length, related.suggestions.length, suggestionTitle));
   }
   return cards;
 }
@@ -396,7 +423,7 @@ export async function getMyAgentDetail(
     return [view];
   });
   return {
-    ...cardFrom(definition, runs, related.discoveries.length, related.suggestions.length),
+    ...cardFrom(definition, runs, related.discoveries.length, related.suggestions.length, newestTitle(related.suggestions)),
     templateId: definition.template,
     templateDescription: template.description,
     signalLabels: template.signalCategories.map((category) => SIGNAL_LABELS[category]),
@@ -417,9 +444,16 @@ export async function getMyAgentDetail(
         scannedWallets: run.scannedWallets,
         scannedAssetsLabel: recordedMetric(coverage, "assets"),
         scannedPoolsLabel: recordedMetric(coverage, "pools"),
-        scannedWalletsLabel: recordedMetric(coverage, "wallets"),
+        scannedWalletsLabel: walletMetricLabel(coverage != null, coverage?.wallets ?? null),
         transfersLabel: recordedMetric(coverage, "transfers"),
-        scanSummary: scanSummary(coverage, run.suggestionsCreated),
+        scanSummary: scanSummaryText({
+          recorded: coverage != null,
+          dataAvailable: coverage?.dataAvailable ?? null,
+          assets: coverage?.assets ?? null,
+          pools: coverage?.pools ?? null,
+          signals: run.signalsGenerated,
+          suggestions: run.suggestionsCreated,
+        }),
         signalsGenerated: run.signalsGenerated,
         suggestionsCreated: run.suggestionsCreated,
         errorSummary: run.errorSummary,
@@ -430,6 +464,10 @@ export async function getMyAgentDetail(
     proposalsList: relatedView(related.proposals),
     activity: visibleActivity,
   };
+}
+
+function newestTitle(items: readonly RelatedItem[]): string | null {
+  return [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.title ?? null;
 }
 
 function activity(agentId: string, kind: ActivityKind, createdAt: string, metadata: Record<string, unknown>): AgentActivityRecord {
