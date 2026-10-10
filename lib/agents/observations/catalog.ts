@@ -18,8 +18,8 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
   const discoveryChainId = input.chainId ?? ROBINHOOD_CHAIN_ID;
   const catalog = emptyObservationCatalog(now, discoveryChainId, ROBINHOOD_TESTNET_CHAIN_ID);
   const [discovery, native] = await Promise.all([
-    loadDiscovery(discoveryChainId, input.token, input.limit),
-    loadNative(input.previewHost?.trim() || agentsPreviewHost.getStore()?.trim() || ""),
+    input.venue === "pairfi-native" ? Promise.resolve({ available: false, markets: [] }) : loadDiscovery(discoveryChainId, input.token, input.limit, input.poolId, input.venue),
+    input.venue && input.venue !== "pairfi-native" ? Promise.resolve({ available: false, chainId: null, markets: [] }) : loadNative(input.previewHost?.trim() || agentsPreviewHost.getStore()?.trim() || "", input.poolId),
   ]);
   catalog.availability.discovery = discovery.available ? "available" : "unavailable";
   catalog.availability.native = native.available ? "available" : "unavailable";
@@ -42,9 +42,20 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
   return catalog;
 }
 
-async function loadDiscovery(chainId: number, token: string | undefined, limit: number | undefined): Promise<{ available: boolean; markets: DiscoveryMarketView[] }> {
+/** Enrich a candidate catalog once per token without repeating discovery/native catalog requests. */
+export async function loadObservationDetails(catalog: ObservationCatalog, chainId: number, token: string): Promise<ObservationCatalog> {
+  const facts = await loadTransfers(chainId, token);
+  return { ...catalog, transfers: facts.transfers, balances: facts.balances, walletObservations: facts.walletObservations, holderSnapshots: facts.holderSnapshots,
+    availability: { ...catalog.availability, transfers: facts.available ? "available" : "unavailable" } };
+}
+
+async function loadDiscovery(chainId: number, token: string | undefined, limit: number | undefined, poolId?: string, venue?: string): Promise<{ available: boolean; markets: DiscoveryMarketView[] }> {
   try {
-    const { listDiscoveryMarkets } = await import("@/lib/discovery/queries");
+    const { listDiscoveryMarkets, getDiscoveryMarket } = await import("@/lib/discovery/queries");
+    if (poolId && venue) {
+      const detail = await getDiscoveryMarket(chainId, venue, poolId);
+      return { available: true, markets: detail ? [detail.market] : [] };
+    }
     const take = limit ?? 50;
     if (!token) {
       const page = await listDiscoveryMarkets({ chainId, limit: take });
@@ -66,9 +77,13 @@ async function loadDiscovery(chainId: number, token: string | undefined, limit: 
   }
 }
 
-async function loadNative(previewHost: string): Promise<{ available: boolean; chainId: number | null; markets: NativeMarketFact[] }> {
+async function loadNative(previewHost: string, pairId?: string): Promise<{ available: boolean; chainId: number | null; markets: NativeMarketFact[] }> {
   try {
-    const { loadNativeCatalog } = await import("@/lib/agents/live/native-catalog");
+    const { loadNativeCatalog, loadNativeMarket } = await import("@/lib/agents/live/native-catalog");
+    if (pairId) {
+      const market = await loadNativeMarket(pairId, previewHost);
+      return { available: market != null, chainId: market ? ROBINHOOD_TESTNET_CHAIN_ID : null, markets: market ? [market] : [] };
+    }
     const native = await loadNativeCatalog(previewHost);
     return { available: native.available, chainId: native.available ? ROBINHOOD_TESTNET_CHAIN_ID : null, markets: native.pairs };
   } catch {
@@ -147,6 +162,7 @@ async function loadTransfers(chainId: number, token: string): Promise<{
         }];
       }),
       holderSnapshots: snapshots.map((row) => ({
+        source: row.source,
         chainId: row.chainId,
         tokenAddress: row.tokenAddress,
         capturedAt: row.capturedAt.toISOString(),
@@ -174,7 +190,8 @@ async function loadStoredSnapshots(chainId: number, token: string | undefined): 
     });
     return {
       available: true,
-      pools: rows.map((row) => ({
+      pools: rows.filter((row, index) => rows.findIndex(other => other.chainId === row.chainId && other.venue === row.venue && other.poolId === row.poolId) === index).map((row) => ({
+        observedAt: row.observedAt.toISOString(),
         chainId: row.chainId,
         poolId: row.poolId,
         poolAddress: row.poolAddress,
@@ -191,6 +208,7 @@ async function loadStoredSnapshots(chainId: number, token: string | undefined): 
         trades: row.trades,
         poolCreatedAt: row.poolCreatedAt?.toISOString() ?? null,
         lastActivityAt: row.lastActivityAt?.toISOString() ?? null,
+        metadata: { metricsCoverage: "incomplete" },
       })),
     };
   } catch {

@@ -113,6 +113,8 @@ export type ObservationAssetInput = {
 };
 
 export type ObservationPoolInput = {
+  /** Preserve the source sample time when loading persisted observations. */
+  observedAt?: string;
   chainId: number;
   poolId: string;
   poolAddress: string | null;
@@ -133,6 +135,7 @@ export type ObservationPoolInput = {
 };
 
 export type ObservationHolderSnapshot = {
+  source?: string;
   chainId: number;
   tokenAddress: string;
   capturedAt: string;
@@ -165,6 +168,8 @@ export type ObservationCatalog = {
 export type ObservationLoadInput = {
   chainId?: number;
   token?: string;
+  poolId?: string;
+  venue?: string;
   previewHost?: string;
   limit?: number;
 };

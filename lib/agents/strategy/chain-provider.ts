@@ -1,4 +1,6 @@
-import { loadObservationCatalog } from "@/lib/agents/observations/catalog";
+import { loadObservationCatalog, loadObservationDetails } from "@/lib/agents/observations/catalog";
+import { loadIntelligenceHistory } from "@/lib/intel/terminal/history";
+import type { IntelligenceHistory } from "@/lib/intel/terminal/types";
 import { createObservationApi, type PairFiMarketState, type TransferActivity } from "@/lib/agents/observations/service";
 import type { AssetObservation, ObservationCatalog, PoolObservation, WalletSignalRecord } from "@/lib/agents/observations/types";
 import { agentsPreviewHost } from "@/lib/agents/live/service";
@@ -17,6 +19,8 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
     async load(query) {
       const previewHost = agentsPreviewHost.getStore()?.trim() ?? "";
       let catalog: ObservationCatalog | null = null;
+      const details = new Map<string, Promise<ObservationCatalog>>();
+      const histories = new Map<string, Promise<IntelligenceHistory>>();
       const resolved = api ?? createObservationApi(async (input) => {
         if (!catalog) {
           catalog = await loadObservationCatalog({
@@ -25,17 +29,27 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
             chainId: input.chainId,
           });
         }
-        return catalog;
+        if (!input.token) return catalog;
+        const chainId = input.chainId ?? catalog.discoveryChainId;
+        const key = `${chainId}:${input.token.toLowerCase()}`;
+        if (!details.has(key)) details.set(key, loadObservationDetails(catalog, chainId, input.token));
+        return details.get(key)!;
+      }, () => new Date(query.now), (pool, now, host) => {
+        const key = `${pool.chainId}:${pool.venue}:${pool.poolId}`;
+        if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost));
+        return histories.get(key)!;
       });
       const assets = await resolved.listCandidateAssets({ limit: query.limit, previewHost });
       const observations: ChainObservation[] = [];
-      for (const asset of assets) {
-        const observation = await toChainObservation(resolved, asset, query);
-        if (!observation) continue;
-        if (observation.universe !== query.universe) continue;
-        if (!query.assetTypes.includes(observation.assetType)) continue;
-        if (query.maxAgeHours != null && observation.ageHours != null && observation.ageHours > query.maxAgeHours) continue;
-        observations.push(observation);
+      for (let offset = 0; offset < assets.length; offset += 4) {
+        const batch = await Promise.all(assets.slice(offset, offset + 4).map(asset => toChainObservation(resolved, asset, query)));
+        for (const observation of batch) {
+          if (!observation) continue;
+          if (observation.universe !== query.universe) continue;
+          if (!query.assetTypes.includes(observation.assetType)) continue;
+          if (query.maxAgeHours != null && observation.ageHours != null && observation.ageHours > query.maxAgeHours) continue;
+          observations.push(observation);
+        }
       }
       const selected = observations.slice(0, query.limit);
       const coverage = catalog ? coverageFrom(catalog) : undefined;
@@ -67,18 +81,21 @@ function coverageFrom(catalog: ObservationCatalog): ObservationCoverage {
 
 async function toChainObservation(api: ObservationApi, asset: AssetObservation, query: ObservationQuery): Promise<ChainObservation | null> {
   const now = new Date(query.now);
-  const [detail, pools, wallets, holders, transfers, market] = await Promise.all([
+  const [detail, pools, wallets, holders, transfers, market, intelligence] = await Promise.all([
     api.getAssetObservation(asset.token, { chainId: asset.chainId }),
     api.getPoolObservations({ chainId: asset.chainId, token: asset.token }),
     api.getWalletObservations(asset.token, { chainId: asset.chainId }),
     api.getHolderTrend(asset.token, { chainId: asset.chainId }),
     api.getTransferActivity(asset.token, { chainId: asset.chainId }),
     api.getPairFiMarketState(asset.token),
+    api.getMarketIntelligence(asset.token, { chainId: asset.chainId, asOf: query.now, marketLimit: 1 }),
   ]);
   const current = detail ?? asset;
   const related = pools.filter((pool) => pool.baseToken === current.token || pool.quoteToken === current.token);
   const quote = related.find((pool) => pool.baseToken === current.token) ?? related[0] ?? null;
   const walletKnown = transfers.completeness !== "unavailable" || wallets.length > 0;
+  const primary = intelligence.markets.find(row => row.market.assetSide === "base");
+  const volumeGrowth = primary?.windows["24h"].vsPrevious.volumeUsd.percent;
   return {
     id: `${current.chainId}:${current.token}`,
     chainId: current.chainId,
@@ -92,14 +109,14 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     source: current.sourceType,
     ageHours: ageHours(current.firstSeenAt, now),
     liquidityUsd: finiteNumber(current.liquidityUsd),
-    volumeUsd: finiteNumber(current.volumeUsd),
-    volumeGrowthPct: null,
+    volumeUsd: volumeGrowth?.availability === "available" ? finiteNumber(primary!.windows["24h"].current.metrics.volumeUsd.value) : finiteNumber(current.volumeUsd),
+    volumeGrowthPct: volumeGrowth?.availability === "available" ? finiteNumber(volumeGrowth.value) : null,
     holderCount: holders.holderCount,
     holderGrowthPct: holders.growthPercent,
     transferCount: transfers.transferCount,
     transferVelocity: null,
-    buyCount: counts(related, "buyCount"),
-    sellCount: counts(related, "sellCount"),
+    buyCount: counts(related, "buyCount", current.token),
+    sellCount: counts(related, "sellCount", current.token),
     whaleAccumulationWallets: walletKnown ? uniqueWallets(wallets, "ACCUMULATING") : null,
     whaleDistributionWallets: walletKnown ? uniqueWallets(wallets, "DISTRIBUTING") : null,
     walletActivitySpike: walletKnown ? wallets.some((row) => row.classification === "HIGH_ACTIVITY") : null,
@@ -108,7 +125,7 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     quoteSymbol: quote?.quoteSymbol ?? null,
     creator: addressMetadata(related, "creator"),
     poolAddress: quote?.poolAddress ?? null,
-    evidence: evidenceFor(current, transfers, market),
+    evidence: { ...evidenceFor(current, transfers, market), intelligence },
   };
 }
 
@@ -135,9 +152,9 @@ function uniqueWallets(rows: WalletSignalRecord[], classification: WalletSignalR
   return new Set(rows.filter((row) => row.classification === classification).map((row) => row.wallet)).size;
 }
 
-function counts(pools: PoolObservation[], key: "buyCount" | "sellCount"): number | null {
+function counts(pools: PoolObservation[], key: "buyCount" | "sellCount", token: string): number | null {
   if (pools.length === 0) return null;
-  const values = pools.map((pool) => pool.metadata[key]);
+  const values = pools.map((pool) => pool.metadata[pool.baseToken === token ? key : key === "buyCount" ? "sellCount" : "buyCount"]);
   if (values.some((value) => typeof value !== "number" || !Number.isFinite(value))) return null;
   return values.reduce<number>((sum, value) => sum + (value as number), 0);
 }

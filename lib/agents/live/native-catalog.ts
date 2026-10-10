@@ -2,6 +2,7 @@ import { loopbackHttpGet } from "@/lib/agents/live/loopback-http";
 import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/signals";
 
 export type NativeMarketFact = NativePairSignal & {
+  priceQuote?: string | null;
   createdAt: string | null;
   txHash: string | null;
   liquidityUsd: string | null;
@@ -55,7 +56,7 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
   }
 }
 
-async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
+export async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
   const url = new URL(pathname, base);
   const headers = {
     authorization: `Bearer ${env.PAIRFI_NATIVE_API_TOKEN}`,
@@ -74,6 +75,14 @@ async function nativeGet(base: URL, pathname: string, previewHost: string, env: 
   });
   if (!response.ok) throw new Error("native api unavailable");
   return response.json();
+}
+
+/** Exact read through the same authenticated transport; avoids catalog pagination limits. */
+export async function loadNativeMarket(pairId: string, previewHost: string): Promise<NativeMarketFact | null> {
+  const base = nativeApiBase();
+  if (!base) return null;
+  const payload = record(await nativeGet(base, `/api/markets/${encodeURIComponent(pairId)}`, previewHost, process.env));
+  return readPair(payload?.market);
 }
 
 function readPairs(payload: unknown): NativeMarketFact[] | null {
@@ -108,6 +117,7 @@ function readPair(market: unknown): NativeMarketFact | null {
     buyCount: numberOrNull(row.buyCount),
     sellCount: numberOrNull(row.sellCount),
     priceUsd: text(row.priceUsd),
+    priceQuote: text(row.priceQuote),
     launchPriceUsd: text(row.launchPriceUsd),
     lastTradeAt: text(row.lastTradeAt),
     creator: text(row.creator) ?? text(base?.creator) ?? "",

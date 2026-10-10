@@ -20,8 +20,10 @@ export { writeObservationSnapshots } from "@/lib/agents/observations/snapshots";
 
 import { loadObservationCatalog } from "@/lib/agents/observations/catalog";
 import { createObservationApi } from "@/lib/agents/observations/service";
+import { loadIntelligenceHistory } from "@/lib/intel/terminal/history";
 
-export const agentObservations = createObservationApi(loadObservationCatalog);
+export const agentObservations = createObservationApi(loadObservationCatalog, () => new Date(), loadIntelligenceHistory);
+export const getMarketIntelligence = agentObservations.getMarketIntelligence;
 
 export const listCandidateAssets = agentObservations.listCandidateAssets;
 export const getAssetObservation = agentObservations.getAssetObservation;

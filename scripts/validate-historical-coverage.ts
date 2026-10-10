@@ -491,7 +491,10 @@ function testRpcRetryAndPairFiFirstStillPresent() {
 
 function testNoGiantClientPayload() {
   assert.match(read("lib/home/markets.ts"), /HOME_MAX_LIMIT|clampHomeLimit/);
-  assert.match(read("app/api/home/markets/route.ts"), /listHomeMarkets/);
+  // V1 public home uses the native-only reader; discovery keeps its separate bounded reader.
+  assert.match(read("app/api/home/markets/route.ts"), /listPublicNativeMarkets/);
+  assert.match(read("lib/home/native-public.ts"), /const limit = clamp\(params.limit\)/);
+  assert.match(read("lib/home/native-public.ts"), /Math\.min\(50, Math\.max\(1, Math\.floor\(n\)\)\)/);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/adaptive-logs.ts")), true);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/enrich.ts")), true);
 }
