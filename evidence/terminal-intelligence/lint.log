@@ -1,0 +1,7 @@
+$ eslint
+
+/Users/arcrypto/Documents/PairFi/terminal-intelligence-core/scripts/testnet-trading-proof.ts
+  23:3  warning  'formatUnits' is defined but never used            @typescript-eslint/no-unused-vars
+  54:7  warning  'OFFICIAL_RPC' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 2 problems (0 errors, 2 warnings)

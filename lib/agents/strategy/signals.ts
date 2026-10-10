@@ -1,4 +1,5 @@
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
+import type { AssetIntelligence } from "@/lib/intel/terminal/types";
 import { clampScore, type AgentSignal, type CompiledStrategy, type SignalType } from "@/lib/agents/strategy/types";
 
 export function buildSignals(input: {
@@ -29,6 +30,15 @@ export function buildSignals(input: {
 }
 
 function withCoverage(type: SignalType, observation: ChainObservation, evidence: Record<string, unknown>): Record<string, unknown> {
+  if (type === "VOLUME_GROWTH") {
+    const intelligence = observation.evidence.intelligence as AssetIntelligence | undefined;
+    const market = Array.isArray(intelligence?.markets) ? intelligence.markets.find(row => row.market.assetSide === "base") : undefined;
+    const measurement = market?.windows["24h"].vsPrevious.volumeUsd.percent;
+    if (market && measurement) {
+      const ids = new Set(measurement.evidenceIds);
+      evidence = { ...evidence, marketKey: market.market.key, window: "24h", measurement, provenance: market.provenance.filter(row => ids.has(row.id)) };
+    }
+  }
   const key =
     type === "HOLDER_GROWTH"
       ? "holderCoverage"
