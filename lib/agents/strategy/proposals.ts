@@ -1,3 +1,4 @@
+import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { agentsDatabase } from "@/lib/agents/db";
 import { startPairBuilder } from "@/lib/agents/live/service";
@@ -23,13 +24,14 @@ export function createPairBuilderGateway(): PairProposalGateway {
         throw new Error("Pair proposals require two different assets.");
       }
       await persistSuggestion(input.suggestion);
-      const view = await startPairBuilder({
+      const owner = await agentsDatabase().agentDefinition.findUnique({ where: { id: input.agentId } });
+      const view = await agentRequestIdentity.run(owner?.ownerId ?? null, () => startPairBuilder({
         baseToken: input.suggestion.baseToken,
         quoteAsset: input.suggestion.quoteAsset,
         caller: input.suggestion.creator,
         suggestionId: input.suggestion.id,
         now: input.now,
-      });
+      }));
       if (view.executedTxHash || view.storedStatus === "CREATED" || view.prepared.autoSubmit || view.prepared.agentWallet !== null) {
         throw new Error("Strategy engine cannot submit or mark a pair created.");
       }
@@ -56,6 +58,7 @@ export function createPairBuilderGateway(): PairProposalGateway {
 async function persistSuggestion(suggestion: AgentSuggestion) {
   const db = agentsDatabase();
   const existing = await db.agentSuggestion.findUnique({ where: { id: suggestion.id } });
+  if (existing) return;
   const data = {
     agentType: suggestion.agentType,
     baseToken: suggestion.baseToken,
@@ -85,5 +88,5 @@ async function persistSuggestion(suggestion: AgentSuggestion) {
     });
     return;
   }
-  await db.agentSuggestion.update({ where: { id: suggestion.id }, data });
+
 }

@@ -37,6 +37,10 @@ export type AgentsDatabase = Pick<
   | "agentActivity"
   | "assetObservation"
   | "poolObservation"
+  | "agentOwnerRuntime"
+  | "agentNotification"
+  | "agentNotificationPreference"
+  | "agentEmailDelivery"
 >;
 
 let testDatabase: AgentsDatabase | null = null;
@@ -69,6 +73,10 @@ function expose(client: AgentsDatabase): AgentsDatabase {
     agentActivity: client.agentActivity,
     assetObservation: client.assetObservation,
     poolObservation: client.poolObservation,
+    agentOwnerRuntime: client.agentOwnerRuntime,
+    agentNotification: client.agentNotification,
+    agentNotificationPreference: client.agentNotificationPreference,
+    agentEmailDelivery: client.agentEmailDelivery,
   };
 }
 

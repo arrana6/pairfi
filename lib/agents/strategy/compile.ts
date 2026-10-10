@@ -33,6 +33,7 @@ const PHRASES: Array<{ test: RegExp; signals: SignalType[] }> = [
   { test: /\b(growing holders|holder growth)\b/i, signals: ["HOLDER_GROWTH"] },
   { test: /\b(healthy liquidity|liquidity)\b/i, signals: ["LIQUIDITY_HEALTH"] },
   { test: /\b(transfer velocity|transfer activity)\b/i, signals: ["TRANSFER_VELOCITY"] },
+  { test: /\b(convergence|multiple wallets|wallets entering)\b/i, signals: ["WALLET_CONVERGENCE"] },
   { test: /\b(wallet accumulation|accumulating|whale accumulation)\b/i, signals: ["WHALE_ACCUMULATION"] },
   { test: /\b(distribution|distributing)\b/i, signals: ["WHALE_DISTRIBUTION"] },
   { test: /\b(buy\/sell|buy sell|imbalance|momentum)\b/i, signals: ["BUY_SELL_IMBALANCE"] },

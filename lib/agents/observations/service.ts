@@ -55,12 +55,14 @@ export function createObservationApi(loader: ObservationLoader, now = () => new 
       const catalog = await loader({ ...input, token });
       const chainId = input.chainId ?? catalog.discoveryChainId;
       const stored = catalog.walletObservations.filter((row) => row.chainId === chainId && row.tokenAddress.toLowerCase() === token.toLowerCase());
-      if (stored.length) return stored;
+      if (stored.length) return stored.filter((r) => Date.parse(r.observedAt) >= now().getTime() - 24 * 60 * 60_000 && Date.parse(r.observedAt) <= now().getTime());
       if (catalog.availability.transfers !== "available") return [];
       return deriveWalletSignals({
         transfers: catalog.transfers.filter((row) => row.chainId === chainId && row.tokenAddress.toLowerCase() === token.toLowerCase()),
         now: now(),
         decimals: null,
+        historyComplete: catalog.transferCoverage?.historyComplete ?? false,
+        truncated: catalog.transferCoverage?.truncated,
       });
     },
     async getHolderTrend(token: string, input: ObservationLoadInput = {}): Promise<HolderTrend> {
@@ -77,7 +79,8 @@ export function createObservationApi(loader: ObservationLoader, now = () => new 
         chainId,
         token: token.toLowerCase(),
         transferCount: available ? asset?.transferCount ?? null : null,
-        completeness: available ? "partial" : "unavailable",
+        completeness: !available ? "unavailable" : catalog.transferCoverage?.windowComplete ? "complete" : "partial",
+        coverage: catalog.transferCoverage,
       };
     },
     async getPairFiMarketState(token: string, input: ObservationLoadInput = {}): Promise<PairFiMarketState> {
@@ -102,7 +105,8 @@ export type TransferActivity = {
   chainId: number;
   token: string;
   transferCount: number | null;
-  completeness: "partial" | "unavailable";
+  completeness: "complete" | "partial" | "unavailable";
+  coverage?: ObservationCatalog["transferCoverage"];
 };
 
 export type PairFiMarketState = {

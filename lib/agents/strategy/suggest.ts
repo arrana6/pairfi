@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
 import { explainOpportunity } from "@/lib/agents/strategy/reasoning";
 import { isAgentAddress, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
@@ -62,7 +62,7 @@ export function toStrategySuggestion(input: {
   const creator = isAgentAddress(observation.creator) ? observation.creator.toLowerCase() : ZERO_ADDRESS;
   const stock = observation.assetType === "RWA" || observation.assetType === "STOCK_TOKEN";
   return {
-    id: randomUUID(),
+    id: createHash("sha256").update(JSON.stringify([input.agentId, input.runId, observation.id])).digest("hex"),
     agentType: input.ranked.action === "PROPOSE_PAIR" ? "PAIR_SCOUT" : "DYOR",
     baseToken,
     baseSymbol: observation.symbol || "TOKEN",

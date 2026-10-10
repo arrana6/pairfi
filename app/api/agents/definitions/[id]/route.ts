@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) return agentJson({ error: "Owner is required." }, 400);
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   const { id } = await ctx.params;
   try {
     const agent = await loadMyAgentDetail(ownerId, decodeURIComponent(id), await agentRequestHost());

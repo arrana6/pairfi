@@ -98,8 +98,6 @@ function stamp(ledger: WalletLedger, row: TokenTransferFact) {
 
 export function sortTransfers(rows: TokenTransferFact[]): TokenTransferFact[] {
   return rows.slice().sort((a, b) => {
-    const time = Date.parse(a.timestamp) - Date.parse(b.timestamp);
-    if (time !== 0) return time;
     const block = cmpSigned(a.blockNumber, b.blockNumber);
     if (block !== 0) return block;
     return a.logIndex - b.logIndex;

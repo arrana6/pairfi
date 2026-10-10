@@ -1,8 +1,10 @@
+import { transferDatabase } from "@/lib/intel/transfers/db";
+import { deriveWalletSignals } from "@/lib/agents/observations/wallet-signals";
 import { agentsPreviewHost } from "@/lib/agents/live/service";
 import type { NativeMarketFact } from "@/lib/agents/live/native-catalog";
 import { assetsFromPools, poolFromDiscoveryMarket, poolsFromNativeMarkets } from "@/lib/agents/observations/normalize";
 import { emptyObservationCatalog } from "@/lib/agents/observations/service";
-import { OBSERVATION_SOURCE, WALLET_SIGNALS, type ObservationCatalog, type ObservationLoadInput, type WalletSignal } from "@/lib/agents/observations/types";
+import { OBSERVATION_SOURCE, type ObservationCatalog, type ObservationLoadInput } from "@/lib/agents/observations/types";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import type { DiscoveryMarketView } from "@/lib/discovery/view";
 import type { TokenTransferFact } from "@/lib/intel/types";
@@ -35,6 +37,7 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
     catalog.balances = transfers.balances;
     catalog.walletObservations = transfers.walletObservations;
     catalog.holderSnapshots = transfers.holderSnapshots;
+    catalog.transferCoverage = transfers.coverage;
   }
   const snapshots = await loadStoredSnapshots(discoveryChainId, input.token);
   catalog.availability.snapshots = snapshots.available ? "available" : "unavailable";
@@ -45,7 +48,7 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
 /** Enrich a candidate catalog once per token without repeating discovery/native catalog requests. */
 export async function loadObservationDetails(catalog: ObservationCatalog, chainId: number, token: string): Promise<ObservationCatalog> {
   const facts = await loadTransfers(chainId, token);
-  return { ...catalog, transfers: facts.transfers, balances: facts.balances, walletObservations: facts.walletObservations, holderSnapshots: facts.holderSnapshots,
+  return { ...catalog, transfers: facts.transfers, balances: facts.balances, walletObservations: facts.walletObservations, holderSnapshots: facts.holderSnapshots, transferCoverage: facts.coverage,
     availability: { ...catalog.availability, transfers: facts.available ? "available" : "unavailable" } };
 }
 
@@ -93,33 +96,36 @@ async function loadNative(previewHost: string, pairId?: string): Promise<{ avail
 
 async function loadTransfers(chainId: number, token: string): Promise<{
   available: boolean;
+  coverage?: ObservationCatalog["transferCoverage"];
   transfers: TokenTransferFact[];
   balances: ObservationCatalog["balances"];
   walletObservations: ObservationCatalog["walletObservations"];
   holderSnapshots: ObservationCatalog["holderSnapshots"];
 }> {
   const empty = { available: false, transfers: [], balances: [], walletObservations: [], holderSnapshots: [] };
-  if (process.env.PAIRFI_NATIVE_API_URL) return empty;
+  if (process.env.PAIRFI_NATIVE_API_URL && !process.env.TRANSFER_DATABASE_URL) return empty;
   try {
-    const { prisma } = await import("@/lib/db");
+    const { prisma, withTransferTransaction } = await transferDatabase();
+    return await withTransferTransaction(async () => {
     const tokenAddress = token.toLowerCase();
-    const [rows, balances, observations, snapshots] = await Promise.all([
+    await prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${chainId}:${tokenAddress}`}, 0))::text`;
+    const cursor = await prisma.tokenTransferCursor.findUnique({ where: { chainId_tokenAddress: { chainId, tokenAddress } } });
+    if (!cursor || !cursor.indexedBlockHash) return empty;
+    const total = await prisma.tokenTransfer.count({ where: { chainId, tokenAddress } });
+    const metadata = await prisma.walletObservation.findFirst({ where: { chainId, tokenAddress, window: "agents:24h" }, orderBy: { observedAt: "desc" }, select: { evidenceJson: true } });
+    const evidence = metadata?.evidenceJson && typeof metadata.evidenceJson === "object" && !Array.isArray(metadata.evidenceJson) ? metadata.evidenceJson : {};
+    const decimals = typeof evidence.tokenDecimals === "number" && Number.isInteger(evidence.tokenDecimals) && evidence.tokenDecimals >= 0 && evidence.tokenDecimals <= 255 ? evidence.tokenDecimals : null;
+    const totalSupplyRaw = typeof evidence.totalSupplyRaw === "string" ? evidence.totalSupplyRaw : null;
+    const [rows, balances, snapshots] = await Promise.all([
       prisma.tokenTransfer.findMany({
         where: { chainId, tokenAddress },
         orderBy: [{ timestamp: "desc" }],
         take: TRANSFER_LIMIT,
       }),
       prisma.walletTokenBalance.findMany({ where: { chainId, tokenAddress }, take: 200 }),
-      prisma.walletObservation.findMany({
-        where: { chainId, tokenAddress, window: "agents:24h", classification: { in: [...WALLET_SIGNALS] } },
-        orderBy: { observedAt: "desc" },
-        take: 200,
-      }),
       prisma.holderSnapshot.findMany({ where: { chainId, tokenAddress }, orderBy: { capturedAt: "desc" }, take: 48 }),
     ]);
-    return {
-      available: true,
-      transfers: rows.map((row) => ({
+    const facts = rows.map((row) => ({
         chainId: row.chainId,
         tokenAddress: row.tokenAddress,
         from: row.fromAddress,
@@ -129,7 +135,14 @@ async function loadTransfers(chainId: number, token: string): Promise<{
         logIndex: row.logIndex,
         blockNumber: row.blockNumber.toString(),
         timestamp: row.timestamp.toISOString(),
-      })),
+      }));
+    const now = new Date();
+    const truncated = total > TRANSFER_LIMIT;
+    const windowComplete = !truncated && cursor.completeness === "complete" && !!cursor.coveredFrom && !!cursor.coveredTo &&
+      cursor.coveredFrom.getTime() <= now.getTime() - 24 * 60 * 60_000 && cursor.coveredTo.getTime() >= now.getTime() - 10 * 60_000;
+    return {
+      available: true, transfers: facts,
+      coverage: { historyComplete: cursor.historyComplete && !truncated, windowComplete, coveredFrom: cursor.coveredFrom?.toISOString() ?? null, coveredTo: cursor.coveredTo?.toISOString() ?? null, truncated },
       balances: balances.map((row) => ({
         chainId: row.chainId,
         tokenAddress: row.tokenAddress,
@@ -146,21 +159,7 @@ async function loadTransfers(chainId: number, token: string): Promise<{
         latestLogIndex: row.latestLogIndex ?? 0,
         balanceDerivable: row.balanceDerivable,
       })),
-      walletObservations: observations.flatMap((row) => {
-        if (!isWalletSignal(row.classification)) return [];
-        return [{
-          chainId: row.chainId,
-          tokenAddress: row.tokenAddress,
-          wallet: row.wallet,
-          classification: row.classification,
-          window: "agents:24h" as const,
-          observedAt: row.observedAt.toISOString(),
-          netFlow: row.netFlow.toFixed(0),
-          txHash: row.txHash,
-          blockNumber: row.blockNumber.toString(),
-          logIndex: row.logIndex,
-        }];
-      }),
+      walletObservations: deriveWalletSignals({ transfers: facts, now, historyComplete: cursor.historyComplete && !truncated, truncated, decimals, totalSupplyRaw }),
       holderSnapshots: snapshots.map((row) => ({
         source: row.source,
         chainId: row.chainId,
@@ -172,6 +171,7 @@ async function loadTransfers(chainId: number, token: string): Promise<{
         completeness: row.completeness === "complete" ? "complete" as const : "partial" as const,
       })),
     };
+    });
   } catch {
     return empty;
   }
@@ -214,10 +214,6 @@ async function loadStoredSnapshots(chainId: number, token: string | undefined): 
   } catch {
     return { available: false, pools: [] };
   }
-}
-
-function isWalletSignal(value: string): value is WalletSignal {
-  return (WALLET_SIGNALS as readonly string[]).includes(value);
 }
 
 function isSource(value: string): value is ObservationCatalog["pools"][number]["sourceType"] {

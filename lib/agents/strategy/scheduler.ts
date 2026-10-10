@@ -7,7 +7,6 @@ import type { StrategyStore } from "@/lib/agents/strategy/store";
 import {
   AgentBusyError,
   MAX_RUN_ATTEMPTS,
-  MIN_SCHEDULE_MS,
   SCHEDULE_INTERVAL_MS,
   STALE_RUN_MS,
   StrategyRejectedError,
@@ -79,7 +78,7 @@ export class StrategyScheduler {
         nextAttemptAt: null,
       });
     }
-    const updated = await this.store.updateDefinition(agentId, { status: "PAUSED", updatedAt: now.toISOString() });
+    const updated = await this.store.updateDefinition(agentId, { status: "PAUSED", nextRunAt: null, updatedAt: now.toISOString() });
     await this.store.appendActivity({
       id: randomUUID(),
       agentId,
@@ -95,7 +94,7 @@ export class StrategyScheduler {
   async resume(agentId: string): Promise<AgentDefinition> {
     const now = this.now();
     const definition = await this.require(agentId);
-    const next = definition.nextRunAt && Date.parse(definition.nextRunAt) > now.getTime() ? definition.nextRunAt : now.toISOString();
+    const next = definition.nextRunAt && Date.parse(definition.nextRunAt) > now.getTime() ? definition.nextRunAt : new Date(now.getTime() + SCHEDULE_INTERVAL_MS[definition.schedule]).toISOString();
     const updated = await this.store.updateDefinition(agentId, { status: "ACTIVE", nextRunAt: next, updatedAt: now.toISOString() });
     await this.store.appendActivity({
       id: randomUUID(),
@@ -123,6 +122,7 @@ export class StrategyScheduler {
       gateway: this.gateway,
       now,
       backoffMs: this.backoffMs,
+      clock: this.now,
     });
   }
 
@@ -160,16 +160,16 @@ export class StrategyScheduler {
     return finished;
   }
 
-  start(intervalMs: number): { stop: () => void } {
-    if (intervalMs < MIN_SCHEDULE_MS) throw new StrategyRejectedError("Scheduler poll interval cannot be shorter than 5 minutes.");
-    const timer = setInterval(() => {
-      void this.tick();
-    }, intervalMs);
-    return {
-      stop() {
-        clearInterval(timer);
-      },
+  start(intervalMs = 30_000, onError: (error: unknown) => void = console.error): { stop: () => void } {
+    if (!Number.isFinite(intervalMs) || intervalMs < 1_000) throw new StrategyRejectedError("Poll interval must be at least one second.");
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try { await this.tick(); } catch (error) { onError(error); }
+      if (!stopped) timer = setTimeout(() => void poll(), intervalMs);
     };
+    void poll();
+    return { stop() { stopped = true; if (timer) clearTimeout(timer); } };
   }
 
   private async finish(definition: AgentDefinition, run: AgentRun, now: Date): Promise<AgentRun> {
@@ -181,6 +181,7 @@ export class StrategyScheduler {
       gateway: this.gateway,
       now,
       backoffMs: this.backoffMs,
+      clock: this.now,
     });
   }
 
@@ -189,21 +190,12 @@ export class StrategyScheduler {
     for (const run of runs) {
       if (run.status !== "RUNNING" || !run.startedAt) continue;
       if (now.getTime() - Date.parse(run.startedAt) < STALE_RUN_MS) continue;
-      await this.store.saveRun({
-        ...run,
-        status: "FAILED",
-        endedAt: now.toISOString(),
+      const definition = await this.store.getDefinition(run.agentId);
+      if (!definition) continue;
+      await this.store.finishRun({
+        ...run, status: "FAILED", endedAt: now.toISOString(), nextAttemptAt: null,
         errorSummary: "Run interrupted before completion.",
-      });
-      await this.store.appendActivity({
-        id: randomUUID(),
-        agentId: run.agentId,
-        runId: run.id,
-        type: "RUN_FAILED",
-        summary: "Run interrupted before completion.",
-        payload: { recovered: true },
-        createdAt: now.toISOString(),
-      });
+      }, now, new Date(now.getTime() + SCHEDULE_INTERVAL_MS[definition.schedule]).toISOString());
     }
   }
 

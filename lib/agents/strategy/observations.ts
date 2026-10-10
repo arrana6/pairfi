@@ -27,6 +27,7 @@ export type ChainObservation = {
   whaleAccumulationWallets: number | null;
   whaleDistributionWallets: number | null;
   walletActivitySpike: boolean | null;
+  walletConvergence?: number | null;
   listedOnPairFi: boolean | null;
   quoteAsset: string | null;
   quoteSymbol: string | null;

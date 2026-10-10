@@ -11,6 +11,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "validate:terminal-intelligence": "node --import tsx scripts/validate-terminal-intelligence.ts",
+    "validate:terminal-backend-integration": "node --import tsx scripts/validate-terminal-backend-integration.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
@@ -72,7 +73,10 @@
     "validate:live-memory": "node --import tsx scripts/validate-live-memory.ts",
     "discovery:preflight": "node --expose-gc --max-old-space-size=256 --import tsx scripts/discovery-memory-preflight.ts",
     "validate:native-oracle": "node --import tsx scripts/validate-native-oracle.ts",
-    "native:build": "node scripts/native/build.mjs server"
+    "native:build": "node scripts/native/build.mjs server",
+    "agents:worker": "tsx scripts/agents/worker.ts",
+    "validate:agents-runtime": "tsx scripts/validate-agents-runtime.ts",
+    "validate:agents-runtime-db": "tsx scripts/validate-agents-runtime-db.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

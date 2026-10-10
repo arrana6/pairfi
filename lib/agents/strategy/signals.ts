@@ -42,7 +42,7 @@ function withCoverage(type: SignalType, observation: ChainObservation, evidence:
   const key =
     type === "HOLDER_GROWTH"
       ? "holderCoverage"
-      : type === "WHALE_ACCUMULATION" || type === "WHALE_DISTRIBUTION" || type === "WALLET_ACTIVITY_SPIKE"
+      : type === "WALLET_CONVERGENCE" || type === "WHALE_ACCUMULATION" || type === "WHALE_DISTRIBUTION" || type === "WALLET_ACTIVITY_SPIKE"
         ? "walletCoverage"
         : type === "TRANSFER_VELOCITY"
           ? "transferCoverage"
@@ -72,6 +72,8 @@ function measure(type: SignalType, observation: ChainObservation, strategy: Comp
       return age(observation.ageHours, strategy.maxAgeHours);
     case "PAIR_MISSING_ON_PAIRFI":
       return listed(observation.listedOnPairFi);
+    case "WALLET_CONVERGENCE":
+      return finite(observation.walletConvergence ?? null, { wallets: observation.evidence.walletConvergence ?? [] }, (value) => clampScore(value / 3 * 100));
     case "WALLET_ACTIVITY_SPIKE":
       return spike(observation.walletActivitySpike);
     default:

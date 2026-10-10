@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AgentDefinitionError, createAgent, pauseAgent, requestAgentRun, resumeAgent, updateAgent } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
-import { ensureAgentOwnerId, readAgentOwnerId } from "@/lib/agents/definitions/owner";
+import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { agentsApiConfigured } from "@/lib/agents/live/api-proxy";
 import { createRemoteAgent, pauseRemoteAgent, resumeRemoteAgent, runRemoteAgent, updateRemoteAgent } from "@/lib/agents/live/application-proxy";
 import { executeDefinedAgentRun } from "@/lib/agents/strategy/defined-run";
+import { AgentLimitError } from "@/lib/agents/runtime/limits";
 import { AgentBusyError, StrategyRejectedError } from "@/lib/agents/strategy/types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -23,7 +24,7 @@ function refresh(id?: string) {
 }
 
 function failure(error: unknown): ActionResult {
-  if (error instanceof AgentDefinitionError || error instanceof StrategyRejectedError || error instanceof AgentBusyError) {
+  if (error instanceof AgentLimitError || error instanceof AgentDefinitionError || error instanceof StrategyRejectedError || error instanceof AgentBusyError) {
     return { ok: false, error: error.message };
   }
   if (error instanceof Error && /observation|database|AGENTS_DATABASE_URL/i.test(error.message)) {
@@ -33,7 +34,8 @@ function failure(error: unknown): ActionResult {
 }
 
 export async function createAgentAction(input: unknown): Promise<{ ok: false; error: string }> {
-  const ownerId = await ensureAgentOwnerId();
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return { ok: false, error: "Sign in to manage your agents." };
   const body = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   let created;
   try {

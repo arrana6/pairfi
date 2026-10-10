@@ -95,7 +95,11 @@ export const ModelName = {
   AgentSignal: 'AgentSignal',
   AgentActivity: 'AgentActivity',
   AssetObservation: 'AssetObservation',
-  PoolObservation: 'PoolObservation'
+  PoolObservation: 'PoolObservation',
+  AgentOwnerRuntime: 'AgentOwnerRuntime',
+  AgentNotification: 'AgentNotification',
+  AgentNotificationPreference: 'AgentNotificationPreference',
+  AgentEmailDelivery: 'AgentEmailDelivery'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -753,6 +757,8 @@ export const TokenTransferCursorScalarFieldEnum = {
   coveredFrom: 'coveredFrom',
   coveredTo: 'coveredTo',
   completeness: 'completeness',
+  indexedBlockHash: 'indexedBlockHash',
+  historyComplete: 'historyComplete',
   updatedAt: 'updatedAt'
 } as const
 
@@ -945,6 +951,61 @@ export const PoolObservationScalarFieldEnum = {
 } as const
 
 export type PoolObservationScalarFieldEnum = (typeof PoolObservationScalarFieldEnum)[keyof typeof PoolObservationScalarFieldEnum]
+
+
+export const AgentOwnerRuntimeScalarFieldEnum = {
+  ownerId: 'ownerId',
+  lastManualRunAt: 'lastManualRunAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentOwnerRuntimeScalarFieldEnum = (typeof AgentOwnerRuntimeScalarFieldEnum)[keyof typeof AgentOwnerRuntimeScalarFieldEnum]
+
+
+export const AgentNotificationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  agentId: 'agentId',
+  suggestionId: 'suggestionId',
+  subjectRef: 'subjectRef',
+  market: 'market',
+  score: 'score',
+  summary: 'summary',
+  deepLink: 'deepLink',
+  readAt: 'readAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentNotificationScalarFieldEnum = (typeof AgentNotificationScalarFieldEnum)[keyof typeof AgentNotificationScalarFieldEnum]
+
+
+export const AgentNotificationPreferenceScalarFieldEnum = {
+  ownerId: 'ownerId',
+  verifiedEmail: 'verifiedEmail',
+  emailEnabled: 'emailEnabled',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentNotificationPreferenceScalarFieldEnum = (typeof AgentNotificationPreferenceScalarFieldEnum)[keyof typeof AgentNotificationPreferenceScalarFieldEnum]
+
+
+export const AgentEmailDeliveryScalarFieldEnum = {
+  id: 'id',
+  notificationId: 'notificationId',
+  ownerId: 'ownerId',
+  recipient: 'recipient',
+  payload: 'payload',
+  status: 'status',
+  attempts: 'attempts',
+  nextAttemptAt: 'nextAttemptAt',
+  leaseUntil: 'leaseUntil',
+  claimToken: 'claimToken',
+  deliveredAt: 'deliveredAt',
+  lastError: 'lastError',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentEmailDeliveryScalarFieldEnum = (typeof AgentEmailDeliveryScalarFieldEnum)[keyof typeof AgentEmailDeliveryScalarFieldEnum]
 
 
 export const SortOrder = {

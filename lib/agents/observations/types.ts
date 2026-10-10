@@ -17,6 +17,12 @@ export const WALLET_SIGNALS = [
   "ACCUMULATING",
   "DISTRIBUTING",
   "NEW_POSITION",
+  "INCREASING_POSITION",
+  "DECREASING_POSITION",
+  "BALANCE_INCREASE",
+  "BALANCE_DECREASE",
+  "WALLET_CONVERGENCE",
+  "MULTIPLE_NEW_POSITIONS",
   "LARGE_INFLOW",
   "LARGE_OUTFLOW",
   "HIGH_ACTIVITY",
@@ -76,7 +82,8 @@ export type WalletSignalRecord = {
   tokenAddress: string;
   wallet: string;
   classification: WalletSignal;
-  window: typeof AGENT_OBSERVATION_WINDOW;
+  window: "agents:1h" | "agents:6h" | "agents:24h";
+  evidence?: Record<string, string | number | boolean | null | string[]>;
   observedAt: string;
   netFlow: string;
   txHash: string;
@@ -157,6 +164,7 @@ export type ObservationCatalog = {
   balances: WalletBalanceDraft[];
   walletObservations: WalletSignalRecord[];
   holderSnapshots: ObservationHolderSnapshot[];
+  transferCoverage?: { historyComplete: boolean; windowComplete: boolean; coveredFrom: string | null; coveredTo: string | null; truncated: boolean };
   availability: {
     discovery: ObservationAvailability;
     native: ObservationAvailability;

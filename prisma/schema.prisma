@@ -866,6 +866,8 @@ model TokenTransferCursor {
   coveredFrom    DateTime?
   coveredTo      DateTime?
   completeness   String
+  indexedBlockHash String?
+  historyComplete Boolean @default(false)
   updatedAt      DateTime @updatedAt
 
   @@id([chainId, tokenAddress])
@@ -1197,4 +1199,52 @@ model PoolObservation {
   @@index([chainId, poolId, observedAt])
   @@index([chainId, baseToken, observedAt])
   @@index([chainId, sourceType, observedAt])
+}
+
+/// Serializes per-user limits across web and scheduler processes.
+model AgentOwnerRuntime {
+  ownerId String @id
+  lastManualRunAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+
+model AgentNotification {
+  id String @id
+  ownerId String
+  agentId String
+  suggestionId String @unique
+  subjectRef String
+  market String
+  score Int
+  summary String
+  deepLink String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([ownerId, createdAt])
+  @@index([ownerId, readAt])
+}
+
+/// Populated only from a verified identity-provider email, never a wallet or request body.
+model AgentNotificationPreference {
+  ownerId String @id
+  verifiedEmail String?
+  emailEnabled Boolean @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+model AgentEmailDelivery {
+  id String @id
+  notificationId String @unique
+  ownerId String
+  recipient String
+  payload Json
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  leaseUntil DateTime?
+  claimToken String?
+  deliveredAt DateTime?
+  lastError String?
+  createdAt DateTime @default(now())
+  @@index([status, nextAttemptAt])
 }

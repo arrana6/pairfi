@@ -52,7 +52,7 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
         }
       }
       const selected = observations.slice(0, query.limit);
-      const coverage = catalog ? coverageFrom(catalog) : undefined;
+      const coverage = catalog ? coverageFrom(catalog, await Promise.all(details.values())) : undefined;
       return { observations: selected, reason: emptyReason(selected.length, coverage), coverage };
     },
   };
@@ -65,15 +65,17 @@ function emptyReason(count: number, coverage: ObservationCoverage | undefined): 
   return "No Robinhood Chain candidates were observed for this strategy.";
 }
 
-function coverageFrom(catalog: ObservationCatalog): ObservationCoverage {
+function coverageFrom(catalog: ObservationCatalog, tokenCatalogs: ObservationCatalog[] = []): ObservationCoverage {
   const dataAvailable = catalog.availability.native === "available" || catalog.availability.discovery === "available";
   const assets = new Set(catalog.assets.map((asset) => `${asset.chainId}:${asset.token.toLowerCase()}`));
-  const sources = (["discovery", "native", "transfers", "snapshots"] as const).filter((source) => catalog.availability[source] === "available");
+  const catalogs = [catalog, ...tokenCatalogs];
+  const transfersAvailable = catalogs.some((item) => item.availability.transfers === "available");
+  const sources = (["discovery", "native", "transfers", "snapshots"] as const).filter((source) => catalogs.some((item) => item.availability[source] === "available"));
   return {
     assets: dataAvailable ? assets.size : null,
     pools: dataAvailable ? catalog.pools.length : null,
-    wallets: catalog.availability.transfers === "available" ? new Set(catalog.walletObservations.map((row) => row.wallet)).size : null,
-    transfers: catalog.availability.transfers === "available" ? catalog.transfers.length : null,
+    wallets: transfersAvailable ? new Set(catalogs.flatMap((item) => item.walletObservations.map((row) => `${row.chainId}:${row.wallet}`))).size : null,
+    transfers: transfersAvailable ? new Set(catalogs.flatMap((item) => item.transfers.map((row) => `${row.chainId}:${row.txHash}:${row.logIndex}`))).size : null,
     sources: [...sources],
     dataAvailable,
   };
@@ -93,7 +95,7 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
   const current = detail ?? asset;
   const related = pools.filter((pool) => pool.baseToken === current.token || pool.quoteToken === current.token);
   const quote = related.find((pool) => pool.baseToken === current.token) ?? related[0] ?? null;
-  const walletKnown = transfers.completeness !== "unavailable" || wallets.length > 0;
+  const walletKnown = transfers.completeness === "complete";
   const primary = intelligence.markets.find(row => row.market.assetSide === "base");
   const volumeGrowth = primary?.windows["24h"].vsPrevious.volumeUsd.percent;
   return {
@@ -117,22 +119,29 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     transferVelocity: null,
     buyCount: counts(related, "buyCount", current.token),
     sellCount: counts(related, "sellCount", current.token),
-    whaleAccumulationWallets: walletKnown ? uniqueWallets(wallets, "ACCUMULATING") : null,
-    whaleDistributionWallets: walletKnown ? uniqueWallets(wallets, "DISTRIBUTING") : null,
+    whaleAccumulationWallets: walletKnown || uniqueWallets(wallets, "ACCUMULATING") > 0 ? uniqueWallets(wallets, "ACCUMULATING") : null,
+    whaleDistributionWallets: walletKnown || uniqueWallets(wallets, "DISTRIBUTING") > 0 ? uniqueWallets(wallets, "DISTRIBUTING") : null,
+    walletConvergence: wallets.find((r) => r.classification === "WALLET_CONVERGENCE")?.evidence?.walletCount as number | undefined ?? (walletKnown ? 0 : null),
     walletActivitySpike: walletKnown ? wallets.some((row) => row.classification === "HIGH_ACTIVITY") : null,
     listedOnPairFi: market.listed,
     quoteAsset: quote?.quoteToken ?? null,
     quoteSymbol: quote?.quoteSymbol ?? null,
     creator: addressMetadata(related, "creator"),
     poolAddress: quote?.poolAddress ?? null,
-    evidence: { ...evidenceFor(current, transfers, market), intelligence },
+    evidence: {
+      ...evidenceFor(current, transfers, market),
+      intelligence,
+      walletConvergence: wallets.filter((r) => r.classification === "WALLET_CONVERGENCE" || r.classification === "MULTIPLE_NEW_POSITIONS").map((r) => r.evidence ?? {}),
+      walletFlows: wallets.map((r) => ({ wallet: r.wallet, classification: r.classification, window: r.window, ...r.evidence })),
+    },
   };
 }
 
 function evidenceFor(asset: AssetObservation, transfers: TransferActivity, market: PairFiMarketState): Record<string, unknown> {
   return {
     holderCoverage: "partial",
-    walletCoverage: "partial",
+    walletCoverage: transfers.completeness,
+    transferWindow: transfers.coverage ?? null,
     transferCoverage: transfers.completeness,
     pairFiListed: market.listed,
     pairFiStatus: market.status,

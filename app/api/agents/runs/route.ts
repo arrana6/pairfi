@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) return agentJson({ error: "Owner is required." }, 400);
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   const agentId = new URL(req.url).searchParams.get("agentId") ?? "";
   if (!agentId) return agentJson({ error: "Agent is required." }, 400);
   try {

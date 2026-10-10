@@ -441,7 +441,11 @@ export const ModelName = {
   AgentSignal: 'AgentSignal',
   AgentActivity: 'AgentActivity',
   AssetObservation: 'AssetObservation',
-  PoolObservation: 'PoolObservation'
+  PoolObservation: 'PoolObservation',
+  AgentOwnerRuntime: 'AgentOwnerRuntime',
+  AgentNotification: 'AgentNotification',
+  AgentNotificationPreference: 'AgentNotificationPreference',
+  AgentEmailDelivery: 'AgentEmailDelivery'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -457,7 +461,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation" | "agentOwnerRuntime" | "agentNotification" | "agentNotificationPreference" | "agentEmailDelivery"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3791,6 +3795,302 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AgentOwnerRuntime: {
+      payload: Prisma.$AgentOwnerRuntimePayload<ExtArgs>
+      fields: Prisma.AgentOwnerRuntimeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentOwnerRuntimeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentOwnerRuntimeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        findFirst: {
+          args: Prisma.AgentOwnerRuntimeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentOwnerRuntimeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        findMany: {
+          args: Prisma.AgentOwnerRuntimeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>[]
+        }
+        create: {
+          args: Prisma.AgentOwnerRuntimeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        createMany: {
+          args: Prisma.AgentOwnerRuntimeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentOwnerRuntimeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>[]
+        }
+        delete: {
+          args: Prisma.AgentOwnerRuntimeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        update: {
+          args: Prisma.AgentOwnerRuntimeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentOwnerRuntimeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentOwnerRuntimeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentOwnerRuntimeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentOwnerRuntimeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentOwnerRuntimePayload>
+        }
+        aggregate: {
+          args: Prisma.AgentOwnerRuntimeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentOwnerRuntime>
+        }
+        groupBy: {
+          args: Prisma.AgentOwnerRuntimeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentOwnerRuntimeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentOwnerRuntimeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentOwnerRuntimeCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentNotification: {
+      payload: Prisma.$AgentNotificationPayload<ExtArgs>
+      fields: Prisma.AgentNotificationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentNotificationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentNotificationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentNotificationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentNotificationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        findMany: {
+          args: Prisma.AgentNotificationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>[]
+        }
+        create: {
+          args: Prisma.AgentNotificationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        createMany: {
+          args: Prisma.AgentNotificationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentNotificationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentNotificationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        update: {
+          args: Prisma.AgentNotificationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentNotificationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentNotificationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentNotificationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentNotificationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentNotificationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentNotification>
+        }
+        groupBy: {
+          args: Prisma.AgentNotificationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentNotificationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentNotificationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentNotificationCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentNotificationPreference: {
+      payload: Prisma.$AgentNotificationPreferencePayload<ExtArgs>
+      fields: Prisma.AgentNotificationPreferenceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentNotificationPreferenceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentNotificationPreferenceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        findFirst: {
+          args: Prisma.AgentNotificationPreferenceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentNotificationPreferenceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        findMany: {
+          args: Prisma.AgentNotificationPreferenceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>[]
+        }
+        create: {
+          args: Prisma.AgentNotificationPreferenceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        createMany: {
+          args: Prisma.AgentNotificationPreferenceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentNotificationPreferenceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>[]
+        }
+        delete: {
+          args: Prisma.AgentNotificationPreferenceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        update: {
+          args: Prisma.AgentNotificationPreferenceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentNotificationPreferenceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentNotificationPreferenceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentNotificationPreferenceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentNotificationPreferenceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentNotificationPreferencePayload>
+        }
+        aggregate: {
+          args: Prisma.AgentNotificationPreferenceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentNotificationPreference>
+        }
+        groupBy: {
+          args: Prisma.AgentNotificationPreferenceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentNotificationPreferenceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentNotificationPreferenceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentNotificationPreferenceCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentEmailDelivery: {
+      payload: Prisma.$AgentEmailDeliveryPayload<ExtArgs>
+      fields: Prisma.AgentEmailDeliveryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentEmailDeliveryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentEmailDeliveryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentEmailDeliveryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentEmailDeliveryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        findMany: {
+          args: Prisma.AgentEmailDeliveryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>[]
+        }
+        create: {
+          args: Prisma.AgentEmailDeliveryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        createMany: {
+          args: Prisma.AgentEmailDeliveryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentEmailDeliveryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentEmailDeliveryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        update: {
+          args: Prisma.AgentEmailDeliveryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentEmailDeliveryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentEmailDeliveryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentEmailDeliveryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentEmailDeliveryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentEmailDeliveryPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentEmailDeliveryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentEmailDelivery>
+        }
+        groupBy: {
+          args: Prisma.AgentEmailDeliveryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentEmailDeliveryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentEmailDeliveryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentEmailDeliveryCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -4469,6 +4769,8 @@ export const TokenTransferCursorScalarFieldEnum = {
   coveredFrom: 'coveredFrom',
   coveredTo: 'coveredTo',
   completeness: 'completeness',
+  indexedBlockHash: 'indexedBlockHash',
+  historyComplete: 'historyComplete',
   updatedAt: 'updatedAt'
 } as const
 
@@ -4661,6 +4963,61 @@ export const PoolObservationScalarFieldEnum = {
 } as const
 
 export type PoolObservationScalarFieldEnum = (typeof PoolObservationScalarFieldEnum)[keyof typeof PoolObservationScalarFieldEnum]
+
+
+export const AgentOwnerRuntimeScalarFieldEnum = {
+  ownerId: 'ownerId',
+  lastManualRunAt: 'lastManualRunAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentOwnerRuntimeScalarFieldEnum = (typeof AgentOwnerRuntimeScalarFieldEnum)[keyof typeof AgentOwnerRuntimeScalarFieldEnum]
+
+
+export const AgentNotificationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  agentId: 'agentId',
+  suggestionId: 'suggestionId',
+  subjectRef: 'subjectRef',
+  market: 'market',
+  score: 'score',
+  summary: 'summary',
+  deepLink: 'deepLink',
+  readAt: 'readAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentNotificationScalarFieldEnum = (typeof AgentNotificationScalarFieldEnum)[keyof typeof AgentNotificationScalarFieldEnum]
+
+
+export const AgentNotificationPreferenceScalarFieldEnum = {
+  ownerId: 'ownerId',
+  verifiedEmail: 'verifiedEmail',
+  emailEnabled: 'emailEnabled',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentNotificationPreferenceScalarFieldEnum = (typeof AgentNotificationPreferenceScalarFieldEnum)[keyof typeof AgentNotificationPreferenceScalarFieldEnum]
+
+
+export const AgentEmailDeliveryScalarFieldEnum = {
+  id: 'id',
+  notificationId: 'notificationId',
+  ownerId: 'ownerId',
+  recipient: 'recipient',
+  payload: 'payload',
+  status: 'status',
+  attempts: 'attempts',
+  nextAttemptAt: 'nextAttemptAt',
+  leaseUntil: 'leaseUntil',
+  claimToken: 'claimToken',
+  deliveredAt: 'deliveredAt',
+  lastError: 'lastError',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentEmailDeliveryScalarFieldEnum = (typeof AgentEmailDeliveryScalarFieldEnum)[keyof typeof AgentEmailDeliveryScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -5311,6 +5668,10 @@ export type GlobalOmitConfig = {
   agentActivity?: Prisma.AgentActivityOmit
   assetObservation?: Prisma.AssetObservationOmit
   poolObservation?: Prisma.PoolObservationOmit
+  agentOwnerRuntime?: Prisma.AgentOwnerRuntimeOmit
+  agentNotification?: Prisma.AgentNotificationOmit
+  agentNotificationPreference?: Prisma.AgentNotificationPreferenceOmit
+  agentEmailDelivery?: Prisma.AgentEmailDeliveryOmit
 }
 
 /* Types for Logging */

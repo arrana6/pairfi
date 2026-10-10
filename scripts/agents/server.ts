@@ -1,3 +1,5 @@
+import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
+import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -29,7 +31,7 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   const localTest = env.PAIRFI_AGENTS_LOCAL_TEST === "1" && /^127\.0\.0\.1:\d+$/.test(host);
   if (!PREVIEW_HOST.test(host) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
   try {
-    return await agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet"), header(req, "x-pairfi-agent-owner")));
+    return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet"), header(req, "x-pairfi-agent-owner"))));
   } catch (err) {
     if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
     return { status: 503, body: { error: "agents_unavailable", code: "AGENTS_UNAVAILABLE" } };

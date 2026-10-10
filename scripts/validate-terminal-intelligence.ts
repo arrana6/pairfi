@@ -181,6 +181,24 @@ async function main() {
   assert.equal(signalEvidence.marketKey, result.market.key);
   assert.equal((signalEvidence.measurement as IntelligenceMetric).value, result.windows["24h"].vsPrevious.volumeUsd.percent.value);
   assert.ok(Array.isArray(signalEvidence.provenance) && signalEvidence.provenance.length > 0);
+  // Integration: runtime wallet evidence must survive alongside certified intelligence.
+  const combined = fixture();
+  combined.catalog.walletObservations = [{ chainId: 4663, tokenAddress: TOKEN, wallet: WALLET, classification: "WALLET_CONVERGENCE",
+    window: "agents:24h", observedAt: iso(-1), netFlow: "10", txHash: "convergence", blockNumber: "11", logIndex: 0,
+    evidence: { walletCount: 2, wallets: [WALLET, QUOTE] } }];
+  combined.catalog.transferCoverage = { historyComplete: false, windowComplete: false, coveredFrom: iso(-1440), coveredTo: iso(0), truncated: false };
+  const combinedProvider = createRobinhoodObservationProvider(createObservationApi(async () => combined.catalog, () => NOW, async () => combined.history));
+  const combinedObservation = (await combinedProvider.load(query)).observations.find(row => row.subjectRef === TOKEN)!;
+  assert.equal(combinedObservation.volumeGrowthPct, observed.volumeGrowthPct);
+  assert.equal(combinedObservation.walletConvergence, 2);
+  assert.equal(combinedObservation.whaleAccumulationWallets, null, "Partial coverage must not invent a zero-wallet result");
+  assert.ok(combinedObservation.evidence.intelligence);
+  assert.deepEqual(combinedObservation.evidence.walletConvergence, [combined.catalog.walletObservations[0].evidence]);
+  const convergenceSignal = buildSignals({ observation: combinedObservation, strategy: { signals: ["WALLET_CONVERGENCE"], weights: { WALLET_CONVERGENCE: 1 } } as CompiledStrategy, runId: "run", agentId: "agent", idFor: () => "wallet-signal" })[0];
+  assert.equal(convergenceSignal.value, 2);
+  assert.equal(convergenceSignal.evidence.coverage, "partial");
+  combined.catalog.transferCoverage.windowComplete = true;
+  assert.equal((await combinedProvider.load(query)).observations.find(row => row.subjectRef === TOKEN)!.whaleAccumulationWallets, 0);
   const direction = fixture(); direction.catalog.pools[0].metadata = { buyCount: 7, sellCount: 2 };
   const directionalBatch = await createRobinhoodObservationProvider(createObservationApi(async () => direction.catalog, () => NOW)).load(query);
   assert.equal(directionalBatch.observations.find(row => row.subjectRef === QUOTE)?.buyCount, 2);
