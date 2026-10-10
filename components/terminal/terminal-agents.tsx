@@ -74,10 +74,10 @@ export function TerminalAgents() {
         </div>
         <div className="space-y-3">
           <h3 className="text-sm font-medium">My Agents</h3>
-          <PersonalAccess title="My Agents" body="Sign in to see watches saved in this browser.">
+          <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}
           {!mine && !mineFailed ? <p className="text-sm text-muted-foreground">Loading your agents…</p> : null}
-          {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">No agents are saved in this browser yet.</p> : null}
+          {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">Sign in to load agents for your account.</p> : null}
           {mine?.ownerId && mine.agents.length === 0 ? <p className="text-sm text-muted-foreground">No agents yet. <Link href="/agents/create" className="text-primary">Create agent</Link></p> : null}
           {mine?.agents.slice(0, 3).map((agent) => (
             <article key={agent.id} className="rounded-md border bg-card p-4">

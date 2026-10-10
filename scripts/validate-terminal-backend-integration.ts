@@ -6,6 +6,7 @@ import { emptyObservationCatalog } from "../lib/agents/observations/service";
 import { setAgentsDatabaseForTests, type AgentsDatabase } from "../lib/agents/db";
 import { authenticatedOwnerId } from "../lib/auth/privy-session";
 import { persistSuggestionNotification, listNotifications, readNotification, deliverAgentEmails } from "../lib/agents/runtime/notifications";
+import { readBackendNotifications } from "../lib/terminal/notifications";
 import type { AgentSuggestion } from "../lib/agents/live/types";
 import { PrismaStrategyStore } from "../lib/agents/strategy/prisma-store";
 import type { AgentRun } from "../lib/agents/strategy/types";
@@ -174,5 +175,53 @@ async function notificationIntegration() {
   } finally { setAgentsDatabaseForTests(null); }
 }
 
-async function main() { await providerIntegration(); await notificationIntegration(); }
+function notificationView() {
+  const rows = readBackendNotifications([
+    {
+      id: "suggestion:1",
+      agentId: "agent-1",
+      market: "ABC/WETH",
+      score: 80,
+      summary: "Volume window differed.",
+      deepLink: "/agents/my/agent-1?suggestion=1",
+      readAt: null,
+      createdAt: "2026-10-10T12:00:00.000Z",
+    },
+    { id: "suggestion:zero", agentId: "agent-1", market: "ABC/WETH", score: 0, summary: "Stored zero.", deepLink: "/agents/my/agent-1", readAt: null, createdAt: "2026-10-10T12:00:00.000Z" },
+    { id: "", agentId: "dropped" },
+  ], [{ id: "agent-1", name: "Volume watch", marketHref: "/pairs/0xabc" }]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]?.read, false);
+  assert.equal(rows[0]?.agentName, "Volume watch");
+  assert.equal(rows[0]?.scoreLabel, "80");
+  assert.equal(rows[0]?.marketHref, "/pairs/0xabc");
+  assert.equal(rows[0]?.deepLink, "/agents/my/agent-1?suggestion=1");
+  assert.equal(rows[0]?.createdLabel.includes("2026"), true);
+  assert.equal(rows[1]?.scoreLabel, "0");
+  const missing = readBackendNotifications([{
+    id: "n2",
+    agentId: "missing",
+    market: "",
+    score: null,
+    summary: "",
+    deepLink: "https://evil.example",
+    readAt: "2026-10-10T12:00:00.000Z",
+    createdAt: "not-a-date",
+  }]);
+  assert.equal(missing[0]?.agentName, "Agent unavailable");
+  assert.equal(missing[0]?.scoreLabel, "Score unavailable");
+  assert.equal(missing[0]?.summary, "Why Now unavailable");
+  assert.equal(missing[0]?.marketLabel, "Market unavailable");
+  assert.equal(missing[0]?.createdLabel, "Time unavailable");
+  assert.equal(missing[0]?.read, true);
+  assert.equal(missing[0]?.deepLink, "/agents/my/missing");
+  assert.equal(missing[0]?.marketHref, null);
+  console.log("PASS notification view uses stored rows and does not invent missing facts");
+}
+
+async function main() {
+  notificationView();
+  await providerIntegration();
+  await notificationIntegration();
+}
 main().catch(error => { console.error(error); process.exitCode = 1; });

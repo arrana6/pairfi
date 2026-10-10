@@ -1,123 +1,104 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import type { MyAgentCard } from "@/lib/agents/definitions/service";
-import { EMAIL_ALERTS_AVAILABLE, terminalNotifications } from "@/lib/terminal/notifications";
+import { EMAIL_PROVIDER_CONFIGURED, type TerminalNotification } from "@/lib/terminal/notifications";
 
-const STORAGE_KEY = "pairfi-notification-read";
-const EMPTY_READ: Record<string, boolean> = {};
-const listeners = new Set<() => void>();
-const readCache: { raw: string | null; value: Record<string, boolean> } = { raw: null, value: EMPTY_READ };
+export function NotificationsInbox({
+  items,
+  unavailable = false,
+}: {
+  items: readonly TerminalNotification[];
+  unavailable?: boolean;
+}) {
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rows = items.map((item) => (readIds.has(item.id) ? { ...item, read: true } : item));
 
-function readStored(): Record<string, boolean> {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return EMPTY_READ;
-  }
-  if (raw === readCache.raw) return readCache.value;
-  readCache.raw = raw;
-  readCache.value = parseRead(raw);
-  return readCache.value;
-}
-
-function parseRead(raw: string | null): Record<string, boolean> {
-  if (!raw) return EMPTY_READ;
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return EMPTY_READ;
-    const next: Record<string, boolean> = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (value === true) next[key] = true;
+  async function markRead(id: string) {
+    if (pendingId) return;
+    setPendingId(id);
+    setError(null);
+    try {
+      const response = await fetch(`/api/agents/notifications/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ read: true }),
+      });
+      if (!response.ok) {
+        setError("This notification could not be marked read.");
+        return;
+      }
+      setReadIds((current) => new Set(current).add(id));
+    } catch {
+      setError("This notification could not be marked read.");
+    } finally {
+      setPendingId(null);
     }
-    return next;
-  } catch {
-    return EMPTY_READ;
   }
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-function storeRead(next: Record<string, boolean>) {
-  const raw = JSON.stringify(next);
-  localStorage.setItem(STORAGE_KEY, raw);
-  readCache.raw = raw;
-  readCache.value = next;
-  for (const listener of listeners) listener();
-}
-
-export function NotificationsInbox({ agents }: { agents: readonly MyAgentCard[] }) {
-  const items = terminalNotifications(agents);
-  const read = useSyncExternalStore(subscribe, readStored, () => EMPTY_READ);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-8 pb-24 lg:pb-0" data-notifications="true">
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-8 pb-24 lg:pb-0" data-notifications={unavailable ? "unavailable" : "true"}>
       <header className="space-y-2">
         <p className="kicker text-primary">Notifications</p>
         <h1 className="text-3xl font-semibold tracking-tight">In-app notifications</h1>
         <p className="text-sm text-muted-foreground">
-          A row appears when an agent records a signal or a suggestion. Read state stays on this device. Score is shown only when the agent service records one.
+          Rows come from the agent notification service for this account. A missing score, market, or explanation stays unavailable.
         </p>
       </header>
-      {items.length === 0 ? (
+      {unavailable ? (
+        <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-notifications-empty="unavailable">
+          Notifications are unavailable. PairFi will not invent an alert.
+        </p>
+      ) : rows.length === 0 ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-notifications-empty="true">
-          No notifications. PairFi will not invent an alert when no signal or suggestion was recorded.
+          No notifications. PairFi will not invent an alert when the notification service has none for this account.
         </p>
       ) : (
         <ul className="space-y-3">
-          {items.map((item) => {
-            const seen = read[item.id] === true;
-            return (
-              <li key={item.id} className="space-y-2 rounded-md border bg-card p-4" data-notification={item.id} data-read={seen ? "true" : "false"}>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">{seen ? "Read" : "Unread"}</p>
-                    <h2 className="truncate text-base font-semibold">{item.agentName}</h2>
-                  </div>
-                  <button type="button" className="inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm sm:w-auto" onClick={() => storeRead({ ...read, [item.id]: true })} disabled={seen}>
-                    {seen ? "Read" : "Mark read"}
-                  </button>
+          {rows.map((item) => (
+            <li key={item.id} className="space-y-2 rounded-md border bg-card p-4" data-notification={item.id} data-read={item.read ? "true" : "false"}>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground">{item.read ? "Read" : "Unread"}</p>
+                  <h2 className="truncate text-base font-semibold">{item.agentName}</h2>
                 </div>
-                <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                  <Field label="Agent" value={item.agentName} />
-                  <Field label="Market" value={item.marketLabel} />
-                  <Field label="Score" value={item.scoreLabel} />
-                  <Field label="Signal" value={item.signalLabel} />
-                  <div className="sm:col-span-2">
-                    <Field label="Why now" value={item.summary} />
-                  </div>
-                </dl>
-                <div className="flex flex-col gap-2 text-sm sm:flex-row">
-                  <Link className="text-primary" href={item.agentHref}>Open agent</Link>
-                  {item.marketHref ? <Link className="text-primary" href={item.marketHref}>Open market</Link> : <span className="text-muted-foreground">Not attached to one market</span>}
+                <button
+                  type="button"
+                  className="inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm disabled:opacity-50 sm:w-auto"
+                  onClick={() => void markRead(item.id)}
+                  disabled={item.read || pendingId != null}
+                >
+                  {item.read ? "Read" : pendingId === item.id ? "Saving…" : "Mark read"}
+                </button>
+              </div>
+              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                <Field label="Agent" value={item.agentName} />
+                <Field label="Market" value={item.marketLabel} />
+                <Field label="Score" value={item.scoreLabel} />
+                <Field label="Created" value={item.createdLabel} />
+                <div className="sm:col-span-2">
+                  <Field label="Why now" value={item.summary} />
                 </div>
-              </li>
-            );
-          })}
+              </dl>
+              <div className="flex flex-col gap-2 text-sm sm:flex-row">
+                <Link className="text-primary" href={item.deepLink}>Open</Link>
+                <Link className="text-primary" href={item.agentHref}>Open agent</Link>
+                {item.marketHref ? <Link className="text-primary" href={item.marketHref}>Open market</Link> : <span className="text-muted-foreground">Market link unavailable</span>}
+              </div>
+            </li>
+          ))}
         </ul>
       )}
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <section className="space-y-3" aria-labelledby="email-preferences">
         <h2 id="email-preferences" className="text-sm font-semibold">Email</h2>
         <p className="text-sm text-muted-foreground">
-          {EMAIL_ALERTS_AVAILABLE ? "Email alerts can be chosen per agent." : "Email alerts are not available. PairFi does not send agent email from this app."}
+          {EMAIL_PROVIDER_CONFIGURED
+            ? "Email delivery is configured for qualifying notifications."
+            : "Email delivery is prepared in the agent service. No email provider is configured, so PairFi does not send agent email."}
         </p>
-        {agents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No agents are saved in this browser, so there is no email preference to set.</p>
-        ) : (
-          <ul className="space-y-2">
-            {agents.map((agent) => (
-              <li key={agent.id} className="rounded-md border px-3 py-2 text-sm" data-email-preference={agent.id}>
-                <p className="font-medium">{agent.name}</p>
-                <p className="text-muted-foreground">Email alerts are not available for this agent.</p>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
     </div>
   );

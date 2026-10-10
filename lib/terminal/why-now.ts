@@ -110,12 +110,16 @@ export function readWhyNow(payload: unknown): WhyNowModel {
   };
 }
 
-/** Shell attachments say "pairfi"; observation identity uses pairfi-native. */
+const VENUE_ID = /^[a-zA-Z0-9-]{1,64}$/;
+const POOL_ID = /^0x(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
+
+/** Shell attachments say "pairfi"; observation identity uses pairfi-native. Invalid market ids are omitted so the asset read can still load. */
 export function intelligenceQuery(input: { venueId?: string | null; poolId?: string | null }): string {
   const venueId = input.venueId?.trim();
   const poolId = input.poolId?.trim();
   if (!venueId || !poolId) return "";
   const venue = venueId === "pairfi" ? "pairfi-native" : venueId;
+  if (!VENUE_ID.test(venue) || !POOL_ID.test(poolId)) return "";
   const params = new URLSearchParams({ venue, poolId });
   return `?${params.toString()}`;
 }

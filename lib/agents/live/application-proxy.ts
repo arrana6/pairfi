@@ -5,11 +5,20 @@ import { parseStrategyConfig } from "@/lib/agents/definitions/strategy";
 import { getTemplate } from "@/lib/agents/definitions/templates";
 import type { AgentDefinitionRecord } from "@/lib/agents/definitions/types";
 import { agentsApiConfigured, callAgentsApi } from "@/lib/agents/live/api-proxy";
+import { listNotifications } from "@/lib/agents/runtime/notifications";
 import { AgentBusyError } from "@/lib/agents/strategy/types";
 
 const RUN_TIMEOUT_MS = 20_000;
 
 /** Reads and writes for the existing agent screens. Oracle is used only when the server proxy is configured. */
+/** Owner-scoped rows from the notification service. The browser does not keep a second copy. */
+export async function loadOwnerNotifications(ownerId: string, previewHost: string): Promise<unknown[]> {
+  if (!agentsApiConfigured()) return listNotifications(ownerId);
+  const body = await readOk(await callAgentsApi({ method: "GET", path: "/api/agents/notifications", previewHost, ownerId }));
+  const notifications = record(body).notifications;
+  return Array.isArray(notifications) ? notifications : [];
+}
+
 export async function loadMyAgentCards(ownerId: string, previewHost: string): Promise<MyAgentCard[]> {
   if (!agentsApiConfigured()) return listMyAgentCards(await getAgentDefinitionStore(), ownerId);
   const body = await readOk(await callAgentsApi({ method: "GET", path: "/api/agents/my", previewHost, ownerId }));

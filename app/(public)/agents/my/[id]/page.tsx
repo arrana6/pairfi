@@ -24,7 +24,7 @@ export default async function MyAgentPage({ params }: { params: Promise<{ id: st
         title="Agent history"
         body="Sign in to open this agent, edit it, run it, pause it, or read its history."
       >
-        <p className="text-sm text-muted-foreground">No saved agent is available for this browser.</p>
+        <p className="text-sm text-muted-foreground">Sign in to open an agent on your account.</p>
       </PersonalAccess>
     );
   }

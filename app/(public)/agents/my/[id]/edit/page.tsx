@@ -20,7 +20,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
   if (!ownerId) {
     return (
       <PersonalAccess title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
-        <p className="text-sm text-muted-foreground">No saved agent is available for this browser.</p>
+        <p className="text-sm text-muted-foreground">Sign in to edit an agent on your account.</p>
       </PersonalAccess>
     );
   }

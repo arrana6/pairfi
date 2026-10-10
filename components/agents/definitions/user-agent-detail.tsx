@@ -42,7 +42,7 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
             Open market
           </Link>
         ) : null}
-        <p className="text-sm text-muted-foreground">Email alerts are not available for this agent.</p>
+        <p className="text-sm text-muted-foreground">Email delivery is prepared. No email provider is configured, so this agent does not send email.</p>
       </Section>
 
       <Section id="instructions" title="Instructions">
