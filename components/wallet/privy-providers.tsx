@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { PrivyProvider, usePrivy, useWallets, useLogin, useConnectWallet, useExportWallet, useModalStatus, useMfa, useMfaEnrollment, type ConnectedWallet, type User } from "@privy-io/react-auth";
 import { WagmiProvider, createConfig } from "@privy-io/wagmi";
 import { disconnect } from "wagmi/actions";
@@ -18,7 +19,7 @@ function ownedEmbeddedAddress(user: User | null) {
 }
 
 function Session({ children, onFallback }: { children: ReactNode; onFallback: () => void }) {
-  const { ready, authenticated, user, logout } = usePrivy();
+  const { ready, authenticated, user, logout, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
   const { isOpen } = useModalStatus();
   const { exportWallet } = useExportWallet();
@@ -29,6 +30,29 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
   const [selection, setSelection] = useState<string | null | undefined>(undefined);
   const sessionMode = useSyncExternalStore(subscribePairFiWalletSession, () => pairFiWalletSessionMode(window.localStorage), () => "pending" as const);
   const signedOut = sessionMode !== "active";
+  const router = useRouter();
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    let first = true;
+    const sync = async () => {
+      try {
+        const token = authenticated && !signedOut ? await getAccessToken() : null;
+        if (cancelled) return;
+        const response = await fetch("/api/auth/session", {
+          method: token ? "POST" : "DELETE",
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+          signal: controller.signal,
+        });
+        if (!cancelled && response.ok && first) { first = false; router.refresh(); }
+      } catch { /* A missing or expired server session continues to fail closed. */ }
+    };
+    void sync();
+    const timer = setInterval(() => void sync(), 4 * 60_000);
+    return () => { cancelled = true; controller.abort(); clearInterval(timer); };
+  }, [ready, authenticated, signedOut, user?.id, getAccessToken, router]);
+
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: 1 } } }));
@@ -68,6 +92,9 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
           connect: () => { setError(null); connectWallet({ walletChainType: "ethereum-only" }); },
           select: async (address) => { if (signedOut) return; if (selectedWallet(wallets, address)) { setSelection(address); setError(null); } },
           logout: () => safely(async () => {
+            const cleared = await fetch("/api/auth/session", { method: "DELETE" });
+            if (!cleared.ok) throw new Error("Sign-out could not finish. Please try again.");
+            router.refresh();
             await signOutPairFi({
               wallets: wallets.map((wallet) => ({ address: wallet.address, embedded: wallet.walletClientType === "privy", disconnect: () => wallet.disconnect() })),
               disconnectWagmi: () => disconnect(config),
@@ -87,7 +114,11 @@ function Session({ children, onFallback }: { children: ReactNode; onFallback: ()
             await exportWallet({ address: wallet.address });
           }),
           // Clearing selected authority is immediate, even if the provider cannot log out.
-          fallback: () => { setSelection(null); queryClient.clear(); onFallback(); },
+          fallback: () => { void safely(async () => {
+            const cleared = await fetch("/api/auth/session", { method: "DELETE" });
+            if (!cleared.ok) throw new Error("Sign-out could not finish. Please try again.");
+            setSelection(null); queryClient.clear(); router.refresh(); onFallback();
+          }); },
         }}>
           <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
         </WalletSessionContext.Provider>

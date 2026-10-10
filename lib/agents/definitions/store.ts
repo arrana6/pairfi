@@ -75,6 +75,7 @@ export async function getAgentDefinitionStore(): Promise<AgentDefinitionStore> {
     const loaded = await import("./prisma-store");
     return loaded.createPrismaAgentDefinitionStore();
   }
+  if (process.env.NODE_ENV === "production") throw new Error("AGENTS_DATABASE_URL is required for persistent agents.");
   const globalStore = globalThis as typeof globalThis & { [GLOBAL_KEY]?: AgentDefinitionStore };
   globalStore[GLOBAL_KEY] ??= createMemoryAgentDefinitionStore();
   return globalStore[GLOBAL_KEY];

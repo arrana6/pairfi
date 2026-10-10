@@ -237,7 +237,8 @@ function memoryDatabase() {
         const row = proposals.find((item) => item.id === args.where.id);
         return row ? { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null } : null;
       },
-      async create(args: { data: ProposalRow }) {
+      async findUniqueOrThrow(args: { where: { id: string } }) { const row = proposals.find((item) => item.id === args.where.id)!; return { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null }; },
+      async createMany(args: { data: ProposalRow }) {
         const row = {
           ...args.data,
           createdAt: args.data.createdAt ?? now,
@@ -245,7 +246,7 @@ function memoryDatabase() {
           suggestion: suggestions.find((item) => item.id === args.data.suggestionId) ?? null,
         };
         proposals.push(row);
-        return row;
+        return { count: 1 };
       },
       async update(args: { where: { id: string }; data: Partial<ProposalRow> }) {
         const row = proposals.find((item) => item.id === args.where.id);
@@ -362,7 +363,7 @@ try {
   assert.equal(JSON.stringify(dyor.body).includes("0.2"), false);
 
   const template = getTemplate("rwa-scout");
-  const owner = "own_11111111-1111-4111-8111-111111111111";
+  const owner = "usr_" + "1".repeat(64);
   const draft = {
     templateId: template.id,
     name: "Early RWA Hunter",

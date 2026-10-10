@@ -1,3 +1,4 @@
+import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 /** Server-only proxy. The browser never receives PAIRFI_AGENTS_API_TOKEN. */
 
 export function agentsApiConfigured(env: Record<string, string | undefined> = process.env): boolean {
@@ -20,8 +21,10 @@ export function agentsApiBase(env: Record<string, string | undefined> = process.
 
 export function withAgentsApi<R extends Request, A extends unknown[]>(handler: (req: R, ...args: A) => Promise<Response>) {
   return async (req: R, ...args: A): Promise<Response> => {
-    if (!agentsApiConfigured()) return handler(req, ...args);
-    return proxyAgentsApi(req);
+    const { readAgentOwnerId } = await import("@/lib/agents/definitions/owner");
+    const ownerId = await readAgentOwnerId();
+    if (!agentsApiConfigured()) return agentRequestIdentity.run(ownerId, () => handler(req, ...args));
+    return proxyAgentsApi(req, { ownerId });
   };
 }
 

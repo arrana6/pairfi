@@ -267,3 +267,23 @@ export type AssetObservation = Prisma.AssetObservationModel
  * Point-in-time pool facts for Agents. Venues stay explicit in sourceType and venue.
  */
 export type PoolObservation = Prisma.PoolObservationModel
+/**
+ * Model AgentOwnerRuntime
+ * Serializes per-user limits across web and scheduler processes.
+ */
+export type AgentOwnerRuntime = Prisma.AgentOwnerRuntimeModel
+/**
+ * Model AgentNotification
+ * 
+ */
+export type AgentNotification = Prisma.AgentNotificationModel
+/**
+ * Model AgentNotificationPreference
+ * Populated only from a verified identity-provider email, never a wallet or request body.
+ */
+export type AgentNotificationPreference = Prisma.AgentNotificationPreferenceModel
+/**
+ * Model AgentEmailDelivery
+ * 
+ */
+export type AgentEmailDelivery = Prisma.AgentEmailDeliveryModel

@@ -26,6 +26,9 @@ export function commitScanBatch(
     transfers: TokenTransferFact[];
     startBlock: bigint;
     indexedToBlock: bigint;
+    fromBlock?: bigint;
+    indexedBlockHash?: string | null;
+    historyComplete?: boolean;
     completeness: "complete" | "partial";
     coveredFrom: Date | null;
     coveredTo: Date | null;
@@ -37,6 +40,8 @@ export function commitScanBatch(
   },
 ): { state: ObservationScanState; inserted: number } {
   const tokenAddress = input.tokenAddress.toLowerCase();
+  if (state.cursor && input.indexedToBlock <= state.cursor.indexedToBlock) return { state, inserted: 0 };
+  if (input.fromBlock !== undefined && input.fromBlock !== (state.cursor ? state.cursor.indexedToBlock + 1n : input.startBlock)) throw new Error("Transfer cursor changed.");
   const known = new Set(state.transfers.map((row) => transferKey(row)));
   const fresh = sortTransfers(selectNewTransfers(input.transfers, known));
   const transfers = state.transfers.concat(fresh);
@@ -54,6 +59,8 @@ export function commitScanBatch(
     tokenAddress,
     startBlock: state.cursor?.startBlock ?? input.startBlock,
     indexedToBlock: input.indexedToBlock,
+    indexedBlockHash: input.indexedBlockHash,
+    historyComplete: input.historyComplete,
     coveredFrom,
     coveredTo,
     completeness: input.completeness,
@@ -61,7 +68,7 @@ export function commitScanBatch(
   const tokenTransfers = transfers.filter((row) => row.chainId === input.chainId && row.tokenAddress.toLowerCase() === tokenAddress);
   const signals = deriveWalletSignals({
     transfers: tokenTransfers,
-    priorBalances: input.priorBalances,
+    historyComplete: input.historyComplete,
     now: input.now,
     decimals: input.decimals,
     totalSupplyRaw: input.totalSupplyRaw,
@@ -76,7 +83,7 @@ export function commitScanBatch(
         tokenAddress,
         transfers: transfers.filter((row) => row.chainId === input.chainId && row.tokenAddress.toLowerCase() === tokenAddress),
         capturedAt: input.now.toISOString(),
-        decimals: input.decimals,
+        decimals: input.historyComplete ? input.decimals : null,
         totalSupplyRaw: input.totalSupplyRaw,
       }),
     );
@@ -98,7 +105,7 @@ export function rewindScanState(state: ObservationScanState, chainId: number, to
   const rebuilt = balancesFromTransfers(transfers.filter((row) => row.chainId === chainId && row.tokenAddress.toLowerCase() === token));
   const balances = new Map([...state.balances].filter(([key]) => !key.startsWith(`${chainId}:${token}:`)));
   for (const [key, value] of rebuilt) balances.set(key, value);
-  return { ...state, cursor, transfers, balances };
+  return { ...state, cursor, transfers, balances, walletObservations: state.walletObservations.filter((r) => r.chainId !== chainId || r.tokenAddress !== token), holderSnapshots: state.holderSnapshots.filter((r) => r.chainId !== chainId || r.tokenAddress !== token) };
 }
 
 export function priorFromState(state: ObservationScanState, chainId: number, tokenAddress: string, wallets: string[]): Map<string, PriorBalance> {

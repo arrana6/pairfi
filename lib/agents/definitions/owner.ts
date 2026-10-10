@@ -1,23 +1,19 @@
-import { cookies } from "next/headers";
-import { AGENT_OWNER_COOKIE, createAgentOwnerId, isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
+import { cookies, headers } from "next/headers";
+import { USER_SESSION_COOKIE, verifyPrivySession } from "@/lib/auth/privy-session";
 
+/** The legacy owner UUID and client-supplied wallet never establish identity. */
 export async function readAgentOwnerId(): Promise<string | null> {
-  const jar = await cookies();
-  const value = jar.get(AGENT_OWNER_COOKIE)?.value;
-  return value && isAgentOwnerId(value) ? value : null;
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) {
+    try { if (new URL(origin).host !== h.get("host")) return null; } catch { return null; }
+  }
+  const token = (await cookies()).get(USER_SESSION_COOKIE)?.value;
+  return token ? (await verifyPrivySession(token))?.ownerId ?? null : null;
 }
 
 export async function ensureAgentOwnerId(): Promise<string> {
-  const existing = await readAgentOwnerId();
-  if (existing) return existing;
-  const id = createAgentOwnerId();
-  const jar = await cookies();
-  jar.set(AGENT_OWNER_COOKIE, id, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 400,
-  });
-  return id;
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) throw new Error("Sign in to manage your agents.");
+  return ownerId;
 }

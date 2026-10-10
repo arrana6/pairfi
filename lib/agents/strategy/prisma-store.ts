@@ -1,3 +1,5 @@
+import { checkActiveLimit, lockAgentOwner, RUN_NOW_INTERVAL_MS, AgentLimitError } from "@/lib/agents/runtime/limits";
+import { persistSuggestionNotification } from "@/lib/agents/runtime/notifications";
 import { Prisma, type AgentActivityKind } from "@/lib/generated/prisma/client";
 import { agentsDatabase, withAgentsTransaction, type AgentsDatabase } from "@/lib/agents/db";
 import { scheduleIdFromDb } from "@/lib/agents/definitions/schedule";
@@ -12,6 +14,7 @@ import {
 import type { StrategyStore } from "@/lib/agents/strategy/store";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 import {
+  SCHEDULE_INTERVAL_MS,
   type ActivityType,
   type AgentActivityEvent,
   type AgentDefinition,
@@ -84,27 +87,31 @@ export class PrismaStrategyStore implements StrategyStore {
   }
 
   async updateDefinition(id: string, patch: Partial<AgentDefinition>): Promise<AgentDefinition> {
-    const current = await this.getDefinition(id);
-    if (!current) throw new Error("Agent not found.");
-    const next: AgentDefinition = { ...current, ...patch, id: current.id };
-    const data = definitionWrite(next, STRATEGY_ENGINE_OWNER_ID);
-    await this.db().agentDefinition.update({
-      where: { id },
-      data: {
-        name: data.name,
-        template: data.template,
-        instructions: data.instructions,
-        strategyConfig: data.strategyConfig as Prisma.InputJsonValue,
-        schedulePreset: data.schedulePreset,
-        enabled: data.enabled,
-        lastRunAt: data.lastRunAt,
-        nextRunAt: data.nextRunAt,
-        updatedAt: data.updatedAt,
-      },
+    return withAgentsTransaction(async (db) => {
+      let current = await db.agentDefinition.findUnique({ where: { id } });
+      if (!current) throw new Error("Agent not found.");
+      await lockAgentOwner(db, current.ownerId);
+      current = await db.agentDefinition.findUnique({ where: { id } });
+      if (!current) throw new Error("Agent not found.");
+      if (patch.status === "ACTIVE") await checkActiveLimit(db, current.ownerId, id);
+      const strategy = toStrategy(current);
+      if (!strategy) throw new Error("Invalid agent configuration.");
+      const data = definitionWrite({ ...strategy, ...patch }, current.ownerId);
+      // Patch only requested fields: a completion must never overwrite a concurrent pause/edit.
+      const row = await db.agentDefinition.update({ where: { id }, data: {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.instructions !== undefined ? { instructions: data.instructions } : {}),
+        ...(patch.compiled !== undefined ? { strategyConfig: data.strategyConfig as Prisma.InputJsonValue } : {}),
+        ...(patch.strategyType !== undefined ? { template: data.template } : {}),
+        ...(patch.schedule !== undefined ? { schedulePreset: data.schedulePreset } : {}),
+        ...(patch.status !== undefined ? { enabled: patch.status === "ACTIVE" } : {}),
+        ...(patch.lastRunAt !== undefined ? { lastRunAt: date(patch.lastRunAt) } : {}),
+        ...(patch.nextRunAt !== undefined ? { nextRunAt: patch.status === "PAUSED" || (patch.status !== "ACTIVE" && !current.enabled) ? null : date(patch.nextRunAt) } : {}),
+      } });
+      const stored = toStrategy(row);
+      if (!stored) throw new Error("Invalid agent configuration.");
+      return stored;
     });
-    const stored = await this.getDefinition(id);
-    if (!stored) throw new Error("Agent not found.");
-    return stored;
   }
 
   async getDefinition(id: string): Promise<AgentDefinition | null> {
@@ -113,7 +120,7 @@ export class PrismaStrategyStore implements StrategyStore {
   }
 
   async listDefinitions(): Promise<AgentDefinition[]> {
-    const rows = await this.db().agentDefinition.findMany({ orderBy: { createdAt: "asc" } });
+    const rows = await this.db().agentDefinition.findMany({ where: { ownerId: { startsWith: "usr_" } }, orderBy: { createdAt: "asc" } });
     return rows.flatMap((row) => {
       const definition = toStrategy(row);
       return definition ? [definition] : [];
@@ -122,23 +129,35 @@ export class PrismaStrategyStore implements StrategyStore {
 
   async tryStartRun(draft: AgentRun, now: Date): Promise<AgentRun | null> {
     return withAgentsTransaction(async (db) => {
-      await db.agentDefinition.update({ where: { id: draft.agentId }, data: { updatedAt: now } });
+      const owner = await db.agentDefinition.findUnique({ where: { id: draft.agentId } });
+      if (!owner) return null;
+      await lockAgentOwner(db, owner.ownerId, now);
+      const definition = await db.agentDefinition.update({ where: { id: draft.agentId }, data: { updatedAt: now } });
+      if (!definition.enabled) return null;
+      if (draft.trigger === "SCHEDULE" && draft.scheduledFor && definition.nextRunAt?.toISOString() !== draft.scheduledFor) return null;
+      if (draft.trigger === "MANUAL") {
+        const limit = await db.agentOwnerRuntime.findUnique({ where: { ownerId: owner.ownerId } });
+        if (limit?.lastManualRunAt && now.getTime() - limit.lastManualRunAt.getTime() < RUN_NOW_INTERVAL_MS) {
+          throw new AgentLimitError("Run Now is limited to once per minute per user.");
+        }
+      }
       const running = await db.agentRun.findFirst({ where: { agentId: draft.agentId, status: "RUNNING" } });
       if (running) return null;
       const queued = await db.agentRun.findFirst({ where: { agentId: draft.agentId, status: "QUEUED" } });
       if (queued) {
         const due = !queued.nextAttemptAt || queued.nextAttemptAt.getTime() <= now.getTime();
-        if (!due && draft.trigger !== "MANUAL") return null;
+        if (!due) return null;
         const row = await db.agentRun.update({
           where: { id: queued.id },
           data: {
             status: "RUNNING",
             attempt: queued.attempt + 1,
-            startedAt: queued.startedAt ?? now,
+            startedAt: now,
             nextAttemptAt: null,
             trigger: draft.trigger === "MANUAL" ? "MANUAL" : queued.trigger,
           },
         });
+        if (draft.trigger === "MANUAL") await db.agentOwnerRuntime.update({ where: { ownerId: owner.ownerId }, data: { lastManualRunAt: now } });
         return toRun(row);
       }
       const duplicate = await db.agentRun.findFirst({ where: { agentId: draft.agentId, idempotencyKey: draft.idempotencyKey } });
@@ -146,7 +165,35 @@ export class PrismaStrategyStore implements StrategyStore {
       const row = await db.agentRun.create({
         data: runData({ ...draft, status: "RUNNING", attempt: 1, startedAt: now.toISOString() }),
       });
+      if (draft.trigger === "MANUAL") await db.agentOwnerRuntime.update({ where: { ownerId: owner.ownerId }, data: { lastManualRunAt: now } });
       return toRun(row);
+    });
+  }
+
+  private async fenced<T>(run: AgentRun | undefined, fn: (db: AgentsDatabase) => Promise<T>): Promise<T> {
+    return withAgentsTransaction(async (db) => {
+      if (run) {
+        await db.agentDefinition.update({ where: { id: run.agentId }, data: { updatedAt: new Date() } });
+        const current = await db.agentRun.findUnique({ where: { id: run.id } });
+        if (!current || current.status !== "RUNNING" || current.attempt !== run.attempt) throw new Error("Run lease lost.");
+      }
+      return fn(db);
+    });
+  }
+
+  async finishRun(run: AgentRun, now: Date, nextRunAt: string): Promise<void> {
+    await this.fenced(run, async (db) => {
+      await db.agentRun.update({ where: { id: run.id }, data: runPatch(run) });
+      await db.agentDefinition.update({ where: { id: run.agentId }, data: { lastRunAt: now } });
+      const definition = toStrategy(await db.agentDefinition.findUniqueOrThrow({ where: { id: run.agentId } }));
+      await db.agentDefinition.updateMany({ where: { id: run.agentId, enabled: true }, data: { nextRunAt: definition ? new Date(now.getTime() + SCHEDULE_INTERVAL_MS[definition.schedule]) : new Date(nextRunAt) } });
+      await db.agentActivity.upsert({ where: { id: `${run.id}:finished` }, update: {}, create: activityData({
+        id: `${run.id}:finished`, agentId: run.agentId, runId: run.id,
+        type: run.status === "COMPLETED" ? "RUN_COMPLETED" : "RUN_FAILED",
+        summary: run.errorSummary ?? `Run completed with ${run.suggestionCount} suggestions.`,
+        payload: { scannedCount: run.scannedCount, suggestionCount: run.suggestionCount, observation: run.coverage ?? null },
+        createdAt: now.toISOString(),
+      }) });
     });
   }
 
@@ -162,9 +209,9 @@ export class PrismaStrategyStore implements StrategyStore {
     });
   }
 
-  async saveSignals(signals: AgentSignal[]): Promise<void> {
+  async saveSignals(signals: AgentSignal[], run?: AgentRun): Promise<void> {
     if (signals.length === 0) return;
-    await this.db().agentSignal.createMany({ data: signals.map(signalData), skipDuplicates: true });
+    await this.fenced(run, (db) => db.agentSignal.createMany({ data: signals.map(signalData), skipDuplicates: true }));
   }
 
   async listSignals(runId: string): Promise<AgentSignal[]> {
@@ -172,16 +219,13 @@ export class PrismaStrategyStore implements StrategyStore {
     return rows.map(toSignal);
   }
 
-  async saveSuggestion(suggestion: AgentSuggestion): Promise<void> {
-    const data = suggestionData(suggestion);
-    const existing = await this.db().agentSuggestion.findUnique({ where: { id: suggestion.id } });
-    if (!existing) {
-      await this.db().agentSuggestion.create({
-        data: { ...data, id: suggestion.id, status: suggestion.status, createdAt: new Date(suggestion.createdAt) },
-      });
-      return;
-    }
-    await this.db().agentSuggestion.update({ where: { id: suggestion.id }, data });
+  async saveSuggestion(suggestion: AgentSuggestion, run?: AgentRun): Promise<void> {
+    await this.fenced(run, async (db) => {
+      await db.agentSuggestion.createMany({ skipDuplicates: true, data: {
+        ...suggestionData(suggestion), id: suggestion.id, status: suggestion.status, createdAt: new Date(suggestion.createdAt),
+      } });
+      await persistSuggestionNotification(db, suggestion);
+    });
   }
 
   async listSuggestions(agentId?: string): Promise<AgentSuggestion[]> {
@@ -214,11 +258,13 @@ export class PrismaStrategyStore implements StrategyStore {
     }));
   }
 
-  async saveProposal(proposal: StrategyPairProposal): Promise<void> {
-    const run = await this.db().agentRun.findUnique({ where: { id: proposal.runId } });
-    const ids = stringList(run?.proposalIds);
-    if (ids.includes(proposal.id)) return;
-    await this.db().agentRun.update({ where: { id: proposal.runId }, data: { proposalIds: [...ids, proposal.id] } });
+  async saveProposal(proposal: StrategyPairProposal, attempt?: AgentRun): Promise<void> {
+    await this.fenced(attempt, async (db) => {
+      const run = await db.agentRun.findUnique({ where: { id: proposal.runId } });
+      const ids = stringList(run?.proposalIds);
+      if (ids.includes(proposal.id)) return;
+      await db.agentRun.update({ where: { id: proposal.runId }, data: { proposalIds: [...ids, proposal.id] } });
+    });
   }
 
   async listProposals(agentId?: string): Promise<StrategyPairProposal[]> {
@@ -240,8 +286,8 @@ export class PrismaStrategyStore implements StrategyStore {
     );
   }
 
-  async appendActivity(event: AgentActivityEvent): Promise<void> {
-    await this.db().agentActivity.create({ data: activityData(event) });
+  async appendActivity(event: AgentActivityEvent, run?: AgentRun): Promise<void> {
+    await this.fenced(run, (db) => db.agentActivity.upsert({ where: { id: event.id }, update: {}, create: activityData(event) }));
   }
 
   async listActivity(agentId?: string): Promise<AgentActivityEvent[]> {

@@ -1,3 +1,6 @@
+import { withAgentsTransaction } from "@/lib/agents/db";
+import { strategyRunAttempt } from "@/lib/agents/runtime/attempt-context";
+import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -117,7 +120,7 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
     await persistSuggestions(generated.suggestions);
     const freshIds = new Set(generated.suggestions.map((item) => item.id));
     const open = await database().agentSuggestion.findMany({
-      where: { agentType: "PAIR_SCOUT", status: { in: ["SUGGESTED", "NOT_ELIGIBLE"] } },
+      where: { definitionId: null, agentType: "PAIR_SCOUT", status: { in: ["SUGGESTED", "NOT_ELIGIBLE"] } },
       select: { id: true },
     });
     const staleIds = open.map((row) => row.id).filter((id) => !freshIds.has(id));
@@ -126,7 +129,7 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
     }
     const creator = normalizeAgentAddress(input.creator);
     const stored = await database().agentSuggestion.findMany({
-      where: creator ? { creator } : undefined,
+      where: { definitionId: null, ...(creator ? { creator } : {}) },
       orderBy: { score: "desc" },
       take: input.limit ?? 12,
     });
@@ -152,6 +155,10 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
 export async function getSuggestion(id: string, now = new Date()): Promise<AgentSuggestion | null> {
   const row = await database().agentSuggestion.findUnique({ where: { id } });
   if (!row) return null;
+  if (row.definitionId) {
+    const ownerId = agentRequestIdentity.getStore();
+    if (!ownerId || !await database().agentDefinition.findFirst({ where: { id: row.definitionId, ownerId } })) return null;
+  }
   const suggestion = withSuggestionExpiry(toSuggestion(row), now);
   if (suggestion.status === "EXPIRED" && row.status !== "EXPIRED") {
     await database().agentSuggestion.update({ where: { id }, data: { status: "EXPIRED" } });
@@ -184,6 +191,7 @@ export async function startPairBuilder(input: { baseToken: string; quoteAsset: s
   if (!baseToken || !quoteAsset) throw new AgentFlowError("Base token and quote asset must be addresses.", 400);
   const now = input.now ?? new Date();
   const suggestion = input.suggestionId ? await getSuggestion(input.suggestionId, now) : null;
+  if (input.suggestionId && !suggestion) throw new AgentFlowError("Suggestion not found.", 404);
   return createProposal({
     suggestionId: suggestion?.id ?? null,
     sourceAgent: suggestion ? "PAIR_SCOUT" : "PAIR_BUILDER",
@@ -202,6 +210,7 @@ export async function startPairBuilder(input: { baseToken: string; quoteAsset: s
 export async function getPairBuilder(id: string, caller: string | null, now = new Date()): Promise<ProposalView | null> {
   const row = await database().agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
   if (!row) return null;
+  if (row.suggestion?.definitionId && !await getSuggestion(row.suggestion.id, now)) return null;
   if (row.expiresAt.getTime() <= now.getTime() && row.status !== "CREATED" && row.status !== "REJECTED") {
     await database().agentPairProposal.update({ where: { id }, data: { status: "EXPIRED" } });
     row.status = "EXPIRED";
@@ -257,14 +266,26 @@ async function createProposal(input: {
   now: Date;
   expiresAt: Date;
 }): Promise<ProposalView> {
+  const proposalId = input.suggestionId ? `suggestion:${input.suggestionId}` : randomUUID();
+  if (input.suggestionId) {
+    const existing = await database().agentPairProposal.findUnique({ where: { id: proposalId } });
+    if (existing) return (await getPairBuilder(existing.id, input.caller, input.now))!;
+  }
   const read = await hydrate(input.baseToken, input.quoteAsset, input.caller);
   const category = categoryFromType(read.assetType) ?? input.category;
   const report = evaluatePreflight(read.snapshot);
   const expired = input.expiresAt.getTime() <= input.now.getTime();
   const decision = decideApproval({ eligible: report.eligible, category, policy: approvalPolicyFromEnv(), expired });
-  const row = await database().agentPairProposal.create({
+  const row = await withAgentsTransaction(async (db) => {
+    const attempt = strategyRunAttempt.getStore();
+    if (attempt) {
+      await db.agentDefinition.update({ where: { id: attempt.agentId }, data: { updatedAt: input.now } });
+      const current = await db.agentRun.findUnique({ where: { id: attempt.id } });
+      if (!current || current.status !== "RUNNING" || current.attempt !== attempt.attempt) throw new AgentFlowError("Run lease lost.", 409);
+    }
+    const inserted = await db.agentPairProposal.createMany({ skipDuplicates: true,
     data: {
-      id: randomUUID(),
+      id: proposalId,
       suggestionId: input.suggestionId,
       sourceAgent: input.sourceAgent,
       sourceSignals: input.sourceSignals as Prisma.InputJsonValue,
@@ -278,15 +299,16 @@ async function createProposal(input: {
       eligibility: report as unknown as Prisma.InputJsonValue,
       expiresAt: input.expiresAt,
     },
-    include: { suggestion: true },
   });
-  if (input.suggestionId) {
-    await database().agentSuggestion.update({
+  if (inserted.count && input.suggestionId) {
+    await db.agentSuggestion.update({
       where: { id: input.suggestionId },
       data: { status: suggestionStatusFor(decision.status, report.eligible) },
     });
   }
-  return presentProposal(row, decision.status, report, read, null);
+    return db.agentPairProposal.findUniqueOrThrow({ where: { id: proposalId }, include: { suggestion: true } });
+  });
+  return presentProposal(row, row.status as ProposalStatus, report, read, null);
 }
 
 async function hydrate(baseToken: string, quoteAsset: string, caller: string | null) {

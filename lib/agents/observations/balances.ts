@@ -67,7 +67,7 @@ export function nextWalletBalance(
 }
 
 export function applyTransferToBalances(balances: Map<string, WalletBalanceDraft>, row: TokenTransferFact): void {
-  if (cmpSigned(row.amount, "0") <= 0) return;
+  if (cmpSigned(row.amount, "0") <= 0 || row.from.toLowerCase() === row.to.toLowerCase()) return;
   const tokenRow = { ...row, tokenAddress: row.tokenAddress.toLowerCase(), from: row.from.toLowerCase(), to: row.to.toLowerCase() };
   if (tokenRow.from !== ZERO_ADDRESS) {
     const key = balanceKey(tokenRow.chainId, tokenRow.tokenAddress, tokenRow.from);

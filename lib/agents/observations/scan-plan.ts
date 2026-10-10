@@ -11,6 +11,8 @@ export type ScanCursor = {
   coveredFrom: Date | null;
   coveredTo: Date | null;
   completeness: "complete" | "partial";
+  indexedBlockHash?: string | null;
+  historyComplete?: boolean;
 };
 
 export type TransferScanPlan =
@@ -24,9 +26,9 @@ export function confirmedHead(head: bigint, confirmations: bigint): bigint {
 
 /** Moves the cursor back to the confirmed head without restarting at genesis. */
 export function rewoundCursor(cursor: ScanCursor, safeHead: bigint): ScanCursor {
-  const floor = cursor.startBlock > 0n ? cursor.startBlock - 1n : 0n;
+  const floor = cursor.startBlock > 0n ? cursor.startBlock - 1n : -1n;
   const indexedToBlock = safeHead < floor ? floor : safeHead;
-  return { ...cursor, indexedToBlock, completeness: "partial" };
+  return { ...cursor, indexedToBlock, indexedBlockHash: null, historyComplete: cursor.startBlock === 0n && cursor.historyComplete === true, coveredTo: null, completeness: "partial" };
 }
 
 export function planTransferScan(input: {

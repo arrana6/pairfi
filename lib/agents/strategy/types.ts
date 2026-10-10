@@ -36,6 +36,7 @@ export const SIGNAL_TYPES = [
   "MARKET_AGE",
   "PAIR_MISSING_ON_PAIRFI",
   "WALLET_ACTIVITY_SPIKE",
+  "WALLET_CONVERGENCE",
 ] as const;
 
 export type SignalType = (typeof SIGNAL_TYPES)[number];
@@ -60,7 +61,7 @@ export const ACTIVITY_TYPES = [
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-export const MAX_RUN_ATTEMPTS = 3;
+export const MAX_RUN_ATTEMPTS = 1;
 export const STALE_RUN_MS = 30 * 60 * 1000;
 
 export type CompiledStrategy = {

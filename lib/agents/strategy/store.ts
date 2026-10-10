@@ -9,14 +9,15 @@ export interface StrategyStore {
   /** Check-and-set must finish before the returned promise yields. */
   tryStartRun(draft: AgentRun, now: Date): Promise<AgentRun | null>;
   saveRun(run: AgentRun): Promise<void>;
+  finishRun(run: AgentRun, now: Date, nextRunAt: string): Promise<void>;
   listRuns(agentId?: string): Promise<AgentRun[]>;
-  saveSignals(signals: AgentSignal[]): Promise<void>;
+  saveSignals(signals: AgentSignal[], run?: AgentRun): Promise<void>;
   listSignals(runId: string): Promise<AgentSignal[]>;
-  saveSuggestion(suggestion: AgentSuggestion): Promise<void>;
+  saveSuggestion(suggestion: AgentSuggestion, run?: AgentRun): Promise<void>;
   listSuggestions(agentId?: string): Promise<AgentSuggestion[]>;
-  saveProposal(proposal: StrategyPairProposal): Promise<void>;
+  saveProposal(proposal: StrategyPairProposal, run?: AgentRun): Promise<void>;
   listProposals(agentId?: string): Promise<StrategyPairProposal[]>;
-  appendActivity(event: AgentActivityEvent): Promise<void>;
+  appendActivity(event: AgentActivityEvent, run?: AgentRun): Promise<void>;
   listActivity(agentId?: string): Promise<AgentActivityEvent[]>;
 }
 
@@ -36,6 +37,7 @@ export class MemoryStrategyStore implements StrategyStore {
     const current = this.definitions.get(id);
     if (!current) throw new Error("Agent not found.");
     const next = { ...current, ...patch, id: current.id };
+    if (next.status === "PAUSED") next.nextRunAt = null;
     this.definitions.set(id, next);
     return next;
   }
@@ -58,12 +60,24 @@ export class MemoryStrategyStore implements StrategyStore {
     else this.runs[index] = run;
   }
 
+  async finishRun(run: AgentRun, now: Date, nextRunAt: string): Promise<void> {
+    const current = this.runs.find((item) => item.id === run.id);
+    if (!current || current.status !== "RUNNING" || current.attempt !== run.attempt) throw new Error("Run lease lost.");
+    await this.saveRun(run);
+    await this.appendActivity({ id: `${run.id}:finished`, agentId: run.agentId, runId: run.id,
+      type: run.status === "COMPLETED" ? "RUN_COMPLETED" : "RUN_FAILED", summary: run.errorSummary ?? "Run completed.", payload: {}, createdAt: now.toISOString() });
+    const definition = this.definitions.get(run.agentId)!;
+    await this.updateDefinition(run.agentId, {
+      lastRunAt: now.toISOString(), nextRunAt: definition.status === "ACTIVE" ? nextRunAt : null, updatedAt: now.toISOString(),
+    });
+  }
+
   async listRuns(agentId?: string): Promise<AgentRun[]> {
     return this.runs.filter((run) => !agentId || run.agentId === agentId);
   }
 
   async saveSignals(signals: AgentSignal[]): Promise<void> {
-    this.signals.push(...signals);
+    for (const signal of signals) if (!this.signals.some((item) => item.id === signal.id)) this.signals.push(signal);
   }
 
   async listSignals(runId: string): Promise<AgentSignal[]> {
@@ -71,7 +85,7 @@ export class MemoryStrategyStore implements StrategyStore {
   }
 
   async saveSuggestion(suggestion: AgentSuggestion): Promise<void> {
-    this.suggestions.push(suggestion);
+    if (!this.suggestions.some((item) => item.id === suggestion.id)) this.suggestions.push(suggestion);
   }
 
   async listSuggestions(agentId?: string): Promise<AgentSuggestion[]> {
@@ -79,7 +93,7 @@ export class MemoryStrategyStore implements StrategyStore {
   }
 
   async saveProposal(proposal: StrategyPairProposal): Promise<void> {
-    this.proposals.push(proposal);
+    if (!this.proposals.some((item) => item.id === proposal.id)) this.proposals.push(proposal);
   }
 
   async listProposals(agentId?: string): Promise<StrategyPairProposal[]> {
@@ -87,7 +101,7 @@ export class MemoryStrategyStore implements StrategyStore {
   }
 
   async appendActivity(event: AgentActivityEvent): Promise<void> {
-    this.activity.push(event);
+    if (!this.activity.some((item) => item.id === event.id)) this.activity.push(event);
   }
 
   async listActivity(agentId?: string): Promise<AgentActivityEvent[]> {
@@ -95,6 +109,7 @@ export class MemoryStrategyStore implements StrategyStore {
   }
 
   private claim(draft: AgentRun, now: Date): AgentRun | null {
+    if (this.definitions.get(draft.agentId)?.status !== "ACTIVE") return null;
     const running = this.runs.find((run) => run.agentId === draft.agentId && run.status === "RUNNING");
     if (running) return null;
     const queued = this.runs.find((run) => run.agentId === draft.agentId && run.status === "QUEUED");
@@ -103,7 +118,7 @@ export class MemoryStrategyStore implements StrategyStore {
       if (!due && draft.trigger !== "MANUAL") return null;
       queued.status = "RUNNING";
       queued.attempt += 1;
-      queued.startedAt = queued.startedAt ?? now.toISOString();
+      queued.startedAt = now.toISOString();
       queued.nextAttemptAt = null;
       if (draft.trigger === "MANUAL") queued.trigger = "MANUAL";
       return queued;

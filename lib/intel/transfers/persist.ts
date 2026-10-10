@@ -1,3 +1,5 @@
+import { transferDatabase } from "@/lib/intel/transfers/db";
+import { deriveWalletSignals } from "@/lib/agents/observations/wallet-signals";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { nextWalletBalance, type WalletBalanceDraft } from "@/lib/agents/observations/balances";
 import { MAX_TRANSFER_REPLAY } from "@/lib/intel/constants";
@@ -20,15 +22,17 @@ export async function loadStoredTransferContext(input: {
   tokenAddress: string;
   now: Date;
 }): Promise<Phase2Slice> {
-  const { prisma } = await import("@/lib/db");
+  const { prisma, withTransferTransaction } = await transferDatabase();
+  return withTransferTransaction(async () => {
   const tokenAddress = input.tokenAddress.toLowerCase();
+  await prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.chainId}:${tokenAddress}`}, 0))::text`;
   const cursor = await prisma.tokenTransferCursor.findUnique({
     where: { chainId_tokenAddress: { chainId: input.chainId, tokenAddress } },
   });
   if (!cursor) return emptySlice();
 
   const total = await prisma.tokenTransfer.count({ where: { chainId: input.chainId, tokenAddress } });
-  if (cursor.completeness === "complete" && total > 0 && total <= MAX_TRANSFER_REPLAY) {
+  if (cursor.completeness === "complete" && cursor.historyComplete && total > 0 && total <= MAX_TRANSFER_REPLAY) {
     const rows = await prisma.tokenTransfer.findMany({
       where: { chainId: input.chainId, tokenAddress },
       orderBy: [{ timestamp: "asc" }, { blockNumber: "asc" }, { logIndex: "asc" }],
@@ -61,7 +65,7 @@ export async function loadStoredTransferContext(input: {
         take: MAX_TRANSFER_REPLAY,
       });
   const balances =
-    cursor.completeness === "complete"
+    cursor.completeness === "complete" && cursor.historyComplete
       ? await prisma.walletTokenBalance.findMany({
           where: { chainId: input.chainId, tokenAddress },
           orderBy: { balance: "desc" },
@@ -74,8 +78,8 @@ export async function loadStoredTransferContext(input: {
     take: 48,
   });
   const coverage: TransferCoverage = {
-    completeness: cursor.completeness === "complete" ? "complete" : cursor.completeness === "partial" ? "partial" : "absent",
-    mode: truncated ? "absent" : cursor.completeness === "complete" ? "indexed_balances" : "window_only",
+    completeness: cursor.completeness === "complete" && cursor.historyComplete ? "complete" : cursor.completeness === "partial" || cursor.completeness === "complete" ? "partial" : "absent",
+    mode: truncated ? "absent" : cursor.completeness === "complete" && cursor.historyComplete ? "indexed_balances" : "window_only",
     coveredFrom: cursor.coveredFrom?.toISOString() ?? null,
     coveredTo: cursor.coveredTo?.toISOString() ?? null,
     truncated,
@@ -86,6 +90,7 @@ export async function loadStoredTransferContext(input: {
     storedBalances: balances.map(balanceToStored),
     holderSnapshots: snapshots.map(snapshotToStored),
   };
+  });
 }
 
 export async function persistTransferBatch(input: {
@@ -94,6 +99,9 @@ export async function persistTransferBatch(input: {
   transfers: TokenTransferFact[];
   startBlock: bigint;
   indexedToBlock: bigint;
+  fromBlock?: bigint;
+  indexedBlockHash?: string | null;
+  historyComplete?: boolean;
   completeness: "complete" | "partial";
   coveredFrom: Date | null;
   coveredTo: Date | null;
@@ -102,23 +110,24 @@ export async function persistTransferBatch(input: {
   poolAddresses?: string[];
   now?: Date;
 }): Promise<{ inserted: number }> {
-  const { prisma } = await import("@/lib/db");
+  const { prisma, withTransferTransaction } = await transferDatabase();
+  return withTransferTransaction(async () => {
   const tokenAddress = input.tokenAddress.toLowerCase();
+  await prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${input.chainId}:${tokenAddress}`}, 0))::text`;
+  const cursor = await prisma.tokenTransferCursor.findUnique({ where: { chainId_tokenAddress: { chainId: input.chainId, tokenAddress } } });
+  if (cursor && input.indexedToBlock <= cursor.indexedToBlock) return { inserted: 0 };
+  if (input.fromBlock !== undefined && input.fromBlock !== (cursor ? cursor.indexedToBlock + 1n : input.startBlock)) throw new Error("Transfer cursor changed; retry from its durable checkpoint.");
   const normalized = selectNewTransfers(
     input.transfers.filter((row) => row.chainId === input.chainId && row.tokenAddress.toLowerCase() === tokenAddress),
     [],
   );
-  if (normalized.length === 0) {
-    await writeCursor(input, tokenAddress);
-    return { inserted: 0 };
-  }
-  const existing = await prisma.tokenTransfer.findMany({
+  const existing = normalized.length ? await prisma.tokenTransfer.findMany({
     where: {
       chainId: input.chainId,
       OR: normalized.map((row) => ({ txHash: row.txHash, logIndex: row.logIndex })),
     },
     select: { txHash: true, logIndex: true, chainId: true },
-  });
+  }) : [];
   const fresh = sortTransfers(selectNewTransfers(normalized, existing.map((row) => transferKey(row))));
   if (fresh.length) {
     await prisma.tokenTransfer.createMany({
@@ -136,18 +145,18 @@ export async function persistTransferBatch(input: {
       skipDuplicates: true,
     });
     for (const row of fresh) {
-      await applyBalance(row);
+      await applyBalance(row, input.historyComplete === true);
     }
   }
   await writeCursor(input, tokenAddress);
-  if (input.completeness === "complete" && input.decimals != null) {
-    await refreshDerived(input, tokenAddress);
-  }
+  await refreshDerived(input, tokenAddress);
   return { inserted: fresh.length };
+  });
 }
 
-async function applyBalance(row: TokenTransferFact) {
-  const { prisma } = await import("@/lib/db");
+async function applyBalance(row: TokenTransferFact, historyComplete: boolean) {
+  const { prisma } = await transferDatabase();
+  if (row.from.toLowerCase() === row.to.toLowerCase()) return;
   const tokenAddress = row.tokenAddress.toLowerCase();
   const touch = async (wallet: string, direction: "in" | "out") => {
     if (wallet === ZERO) return;
@@ -164,7 +173,7 @@ async function applyBalance(row: TokenTransferFact) {
       latestTxHash: next.latestTxHash,
       latestBlock: BigInt(next.latestBlock),
       latestLogIndex: next.latestLogIndex,
-      balanceDerivable: next.balanceDerivable,
+      balanceDerivable: historyComplete && next.balanceDerivable,
     };
     if (!current) {
       await prisma.walletTokenBalance.create({
@@ -217,13 +226,15 @@ async function writeCursor(
     chainId: number;
     startBlock: bigint;
     indexedToBlock: bigint;
+    indexedBlockHash?: string | null;
+    historyComplete?: boolean;
     completeness: "complete" | "partial";
     coveredFrom: Date | null;
     coveredTo: Date | null;
   },
   tokenAddress: string,
 ) {
-  const { prisma } = await import("@/lib/db");
+  const { prisma } = await transferDatabase();
   await prisma.tokenTransferCursor.upsert({
     where: { chainId_tokenAddress: { chainId: input.chainId, tokenAddress } },
     create: {
@@ -231,12 +242,16 @@ async function writeCursor(
       tokenAddress,
       startBlock: input.startBlock,
       indexedToBlock: input.indexedToBlock,
+      indexedBlockHash: input.indexedBlockHash ?? null,
+      historyComplete: input.historyComplete ?? false,
       coveredFrom: input.coveredFrom,
       coveredTo: input.coveredTo,
       completeness: input.completeness,
     },
     update: {
       indexedToBlock: input.indexedToBlock,
+      indexedBlockHash: input.indexedBlockHash ?? null,
+      historyComplete: input.historyComplete ?? false,
       coveredFrom: input.coveredFrom,
       coveredTo: input.coveredTo,
       completeness: input.completeness,
@@ -251,15 +266,20 @@ async function refreshDerived(
     totalSupplyRaw?: string | null;
     poolAddresses?: string[];
     now?: Date;
+    historyComplete?: boolean;
+    completeness?: string;
   },
   tokenAddress: string,
 ) {
-  const { prisma } = await import("@/lib/db");
+  const { prisma } = await transferDatabase();
   const count = await prisma.tokenTransfer.count({ where: { chainId: input.chainId, tokenAddress } });
-  if (count === 0 || count > MAX_TRANSFER_REPLAY || input.decimals == null) return;
+  if (count > MAX_TRANSFER_REPLAY) {
+    await prisma.walletObservation.deleteMany({ where: { chainId: input.chainId, tokenAddress } });
+    return;
+  }
   const rows = await prisma.tokenTransfer.findMany({
     where: { chainId: input.chainId, tokenAddress },
-    orderBy: { timestamp: "asc" },
+    orderBy: [{ blockNumber: "asc" }, { logIndex: "asc" }],
   });
   const facts = rows.map(rowToFact);
   const now = input.now ?? new Date();
@@ -269,7 +289,7 @@ async function refreshDerived(
     windowId: "24h",
     poolAddresses: input.poolAddresses,
     totalSupplyRaw: input.totalSupplyRaw,
-    decimals: input.decimals,
+    decimals: input.decimals ?? null,
   });
   await prisma.walletObservation.deleteMany({ where: { chainId: input.chainId, tokenAddress, window: "24h" } });
   if (drafts.length) {
@@ -297,28 +317,36 @@ async function refreshDerived(
       })),
     });
   }
+  const signals = ([1, 6, 24] as const).flatMap((windowHours) => deriveWalletSignals({ transfers: facts, now, windowHours, decimals: input.decimals ?? null, totalSupplyRaw: input.totalSupplyRaw, poolAddresses: input.poolAddresses, historyComplete: input.historyComplete }));
+  await prisma.walletObservation.deleteMany({ where: { chainId: input.chainId, tokenAddress, window: { startsWith: "agents:" } } });
+  if (signals.length) await prisma.walletObservation.createMany({ data: signals.map((row) => ({
+    chainId: input.chainId, tokenAddress, wallet: row.wallet, classification: row.classification, window: row.window,
+    observedAt: new Date(row.observedAt), netFlow: new Prisma.Decimal(row.netFlow), txHash: row.txHash,
+    blockNumber: BigInt(row.blockNumber), logIndex: row.logIndex,
+    evidenceJson: { source: "TRANSFER", classification: row.classification, ...row.evidence },
+  })) });
   const anyIncomplete = await prisma.walletTokenBalance.count({
     where: { chainId: input.chainId, tokenAddress, balanceDerivable: false },
   });
   const census =
-    anyIncomplete || input.decimals == null
+    !input.historyComplete || input.completeness !== "complete" || anyIncomplete || input.decimals == null
       ? null
       : censusFromTransfers({
           transfers: facts,
-          decimals: input.decimals,
+          decimals: input.decimals ?? null,
           totalSupplyHuman: input.totalSupplyRaw ? humanAmount(input.totalSupplyRaw, input.decimals) : null,
         });
-  await prisma.holderSnapshot.create({
-    data: {
-      chainId: input.chainId,
-      tokenAddress,
-      capturedAt: now,
-      holderCount: census?.complete ? census.holderCount : null,
-      top10Concentration: census?.top10ShareOfSupply ? new Prisma.Decimal(census.top10ShareOfSupply) : null,
-      top20Concentration: census?.top20ShareOfSupply ? new Prisma.Decimal(census.top20ShareOfSupply) : null,
-      completeness: census?.complete ? "complete" : "partial",
-      source: "PAIRFI_INDEX",
-    },
+  const snapshot = {
+    holderCount: census?.complete ? census.holderCount : null,
+    top10Concentration: census?.top10ShareOfSupply ? new Prisma.Decimal(census.top10ShareOfSupply) : null,
+    top20Concentration: census?.top20ShareOfSupply ? new Prisma.Decimal(census.top20ShareOfSupply) : null,
+    completeness: census?.complete ? "complete" : "partial",
+    source: "PAIRFI_INDEX",
+  };
+  await prisma.holderSnapshot.upsert({
+    where: { chainId_tokenAddress_capturedAt: { chainId: input.chainId, tokenAddress, capturedAt: now } },
+    update: snapshot,
+    create: { chainId: input.chainId, tokenAddress, capturedAt: now, ...snapshot },
   });
 }
 

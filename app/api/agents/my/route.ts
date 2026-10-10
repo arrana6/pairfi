@@ -8,7 +8,7 @@ export const maxDuration = 60;
 
 export async function GET() {
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) return agentJson({ ownerId: null, agents: [] });
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   try {
     return agentJson({ ownerId, agents: await loadMyAgentCards(ownerId, await agentRequestHost()) });
   } catch (error) {

@@ -46,6 +46,8 @@ export type TokenTransferCursorMinAggregateOutputType = {
   coveredFrom: Date | null
   coveredTo: Date | null
   completeness: string | null
+  indexedBlockHash: string | null
+  historyComplete: boolean | null
   updatedAt: Date | null
 }
 
@@ -57,6 +59,8 @@ export type TokenTransferCursorMaxAggregateOutputType = {
   coveredFrom: Date | null
   coveredTo: Date | null
   completeness: string | null
+  indexedBlockHash: string | null
+  historyComplete: boolean | null
   updatedAt: Date | null
 }
 
@@ -68,6 +72,8 @@ export type TokenTransferCursorCountAggregateOutputType = {
   coveredFrom: number
   coveredTo: number
   completeness: number
+  indexedBlockHash: number
+  historyComplete: number
   updatedAt: number
   _all: number
 }
@@ -93,6 +99,8 @@ export type TokenTransferCursorMinAggregateInputType = {
   coveredFrom?: true
   coveredTo?: true
   completeness?: true
+  indexedBlockHash?: true
+  historyComplete?: true
   updatedAt?: true
 }
 
@@ -104,6 +112,8 @@ export type TokenTransferCursorMaxAggregateInputType = {
   coveredFrom?: true
   coveredTo?: true
   completeness?: true
+  indexedBlockHash?: true
+  historyComplete?: true
   updatedAt?: true
 }
 
@@ -115,6 +125,8 @@ export type TokenTransferCursorCountAggregateInputType = {
   coveredFrom?: true
   coveredTo?: true
   completeness?: true
+  indexedBlockHash?: true
+  historyComplete?: true
   updatedAt?: true
   _all?: true
 }
@@ -213,6 +225,8 @@ export type TokenTransferCursorGroupByOutputType = {
   coveredFrom: Date | null
   coveredTo: Date | null
   completeness: string
+  indexedBlockHash: string | null
+  historyComplete: boolean
   updatedAt: Date
   _count: TokenTransferCursorCountAggregateOutputType | null
   _avg: TokenTransferCursorAvgAggregateOutputType | null
@@ -247,6 +261,8 @@ export type TokenTransferCursorWhereInput = {
   coveredFrom?: Prisma.DateTimeNullableFilter<"TokenTransferCursor"> | Date | string | null
   coveredTo?: Prisma.DateTimeNullableFilter<"TokenTransferCursor"> | Date | string | null
   completeness?: Prisma.StringFilter<"TokenTransferCursor"> | string
+  indexedBlockHash?: Prisma.StringNullableFilter<"TokenTransferCursor"> | string | null
+  historyComplete?: Prisma.BoolFilter<"TokenTransferCursor"> | boolean
   updatedAt?: Prisma.DateTimeFilter<"TokenTransferCursor"> | Date | string
 }
 
@@ -258,6 +274,8 @@ export type TokenTransferCursorOrderByWithRelationInput = {
   coveredFrom?: Prisma.SortOrderInput | Prisma.SortOrder
   coveredTo?: Prisma.SortOrderInput | Prisma.SortOrder
   completeness?: Prisma.SortOrder
+  indexedBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  historyComplete?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -273,6 +291,8 @@ export type TokenTransferCursorWhereUniqueInput = Prisma.AtLeast<{
   coveredFrom?: Prisma.DateTimeNullableFilter<"TokenTransferCursor"> | Date | string | null
   coveredTo?: Prisma.DateTimeNullableFilter<"TokenTransferCursor"> | Date | string | null
   completeness?: Prisma.StringFilter<"TokenTransferCursor"> | string
+  indexedBlockHash?: Prisma.StringNullableFilter<"TokenTransferCursor"> | string | null
+  historyComplete?: Prisma.BoolFilter<"TokenTransferCursor"> | boolean
   updatedAt?: Prisma.DateTimeFilter<"TokenTransferCursor"> | Date | string
 }, "chainId_tokenAddress">
 
@@ -284,6 +304,8 @@ export type TokenTransferCursorOrderByWithAggregationInput = {
   coveredFrom?: Prisma.SortOrderInput | Prisma.SortOrder
   coveredTo?: Prisma.SortOrderInput | Prisma.SortOrder
   completeness?: Prisma.SortOrder
+  indexedBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  historyComplete?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.TokenTransferCursorCountOrderByAggregateInput
   _avg?: Prisma.TokenTransferCursorAvgOrderByAggregateInput
@@ -303,6 +325,8 @@ export type TokenTransferCursorScalarWhereWithAggregatesInput = {
   coveredFrom?: Prisma.DateTimeNullableWithAggregatesFilter<"TokenTransferCursor"> | Date | string | null
   coveredTo?: Prisma.DateTimeNullableWithAggregatesFilter<"TokenTransferCursor"> | Date | string | null
   completeness?: Prisma.StringWithAggregatesFilter<"TokenTransferCursor"> | string
+  indexedBlockHash?: Prisma.StringNullableWithAggregatesFilter<"TokenTransferCursor"> | string | null
+  historyComplete?: Prisma.BoolWithAggregatesFilter<"TokenTransferCursor"> | boolean
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"TokenTransferCursor"> | Date | string
 }
 
@@ -314,6 +338,8 @@ export type TokenTransferCursorCreateInput = {
   coveredFrom?: Date | string | null
   coveredTo?: Date | string | null
   completeness: string
+  indexedBlockHash?: string | null
+  historyComplete?: boolean
   updatedAt?: Date | string
 }
 
@@ -325,6 +351,8 @@ export type TokenTransferCursorUncheckedCreateInput = {
   coveredFrom?: Date | string | null
   coveredTo?: Date | string | null
   completeness: string
+  indexedBlockHash?: string | null
+  historyComplete?: boolean
   updatedAt?: Date | string
 }
 
@@ -336,6 +364,8 @@ export type TokenTransferCursorUpdateInput = {
   coveredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   coveredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completeness?: Prisma.StringFieldUpdateOperationsInput | string
+  indexedBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -347,6 +377,8 @@ export type TokenTransferCursorUncheckedUpdateInput = {
   coveredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   coveredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completeness?: Prisma.StringFieldUpdateOperationsInput | string
+  indexedBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -358,6 +390,8 @@ export type TokenTransferCursorCreateManyInput = {
   coveredFrom?: Date | string | null
   coveredTo?: Date | string | null
   completeness: string
+  indexedBlockHash?: string | null
+  historyComplete?: boolean
   updatedAt?: Date | string
 }
 
@@ -369,6 +403,8 @@ export type TokenTransferCursorUpdateManyMutationInput = {
   coveredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   coveredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completeness?: Prisma.StringFieldUpdateOperationsInput | string
+  indexedBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -380,6 +416,8 @@ export type TokenTransferCursorUncheckedUpdateManyInput = {
   coveredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   coveredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completeness?: Prisma.StringFieldUpdateOperationsInput | string
+  indexedBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  historyComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -396,6 +434,8 @@ export type TokenTransferCursorCountOrderByAggregateInput = {
   coveredFrom?: Prisma.SortOrder
   coveredTo?: Prisma.SortOrder
   completeness?: Prisma.SortOrder
+  indexedBlockHash?: Prisma.SortOrder
+  historyComplete?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -413,6 +453,8 @@ export type TokenTransferCursorMaxOrderByAggregateInput = {
   coveredFrom?: Prisma.SortOrder
   coveredTo?: Prisma.SortOrder
   completeness?: Prisma.SortOrder
+  indexedBlockHash?: Prisma.SortOrder
+  historyComplete?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -424,6 +466,8 @@ export type TokenTransferCursorMinOrderByAggregateInput = {
   coveredFrom?: Prisma.SortOrder
   coveredTo?: Prisma.SortOrder
   completeness?: Prisma.SortOrder
+  indexedBlockHash?: Prisma.SortOrder
+  historyComplete?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -443,6 +487,8 @@ export type TokenTransferCursorSelect<ExtArgs extends runtime.Types.Extensions.I
   coveredFrom?: boolean
   coveredTo?: boolean
   completeness?: boolean
+  indexedBlockHash?: boolean
+  historyComplete?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["tokenTransferCursor"]>
 
@@ -454,6 +500,8 @@ export type TokenTransferCursorSelectCreateManyAndReturn<ExtArgs extends runtime
   coveredFrom?: boolean
   coveredTo?: boolean
   completeness?: boolean
+  indexedBlockHash?: boolean
+  historyComplete?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["tokenTransferCursor"]>
 
@@ -465,6 +513,8 @@ export type TokenTransferCursorSelectUpdateManyAndReturn<ExtArgs extends runtime
   coveredFrom?: boolean
   coveredTo?: boolean
   completeness?: boolean
+  indexedBlockHash?: boolean
+  historyComplete?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["tokenTransferCursor"]>
 
@@ -476,10 +526,12 @@ export type TokenTransferCursorSelectScalar = {
   coveredFrom?: boolean
   coveredTo?: boolean
   completeness?: boolean
+  indexedBlockHash?: boolean
+  historyComplete?: boolean
   updatedAt?: boolean
 }
 
-export type TokenTransferCursorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"chainId" | "tokenAddress" | "startBlock" | "indexedToBlock" | "coveredFrom" | "coveredTo" | "completeness" | "updatedAt", ExtArgs["result"]["tokenTransferCursor"]>
+export type TokenTransferCursorOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"chainId" | "tokenAddress" | "startBlock" | "indexedToBlock" | "coveredFrom" | "coveredTo" | "completeness" | "indexedBlockHash" | "historyComplete" | "updatedAt", ExtArgs["result"]["tokenTransferCursor"]>
 
 export type $TokenTransferCursorPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "TokenTransferCursor"
@@ -492,6 +544,8 @@ export type $TokenTransferCursorPayload<ExtArgs extends runtime.Types.Extensions
     coveredFrom: Date | null
     coveredTo: Date | null
     completeness: string
+    indexedBlockHash: string | null
+    historyComplete: boolean
     updatedAt: Date
   }, ExtArgs["result"]["tokenTransferCursor"]>
   composites: {}
@@ -923,6 +977,8 @@ export interface TokenTransferCursorFieldRefs {
   readonly coveredFrom: Prisma.FieldRef<"TokenTransferCursor", 'DateTime'>
   readonly coveredTo: Prisma.FieldRef<"TokenTransferCursor", 'DateTime'>
   readonly completeness: Prisma.FieldRef<"TokenTransferCursor", 'String'>
+  readonly indexedBlockHash: Prisma.FieldRef<"TokenTransferCursor", 'String'>
+  readonly historyComplete: Prisma.FieldRef<"TokenTransferCursor", 'Boolean'>
   readonly updatedAt: Prisma.FieldRef<"TokenTransferCursor", 'DateTime'>
 }
     

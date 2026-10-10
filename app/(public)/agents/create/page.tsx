@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: "Create a PairFi agent from a template, instructions, filters, and a schedule preset. This does not submit a transaction.",
 };
 
-export default function CreateAgentPage() {
+import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
+
+export default async function CreateAgentPage() {
+  if (!await readAgentOwnerId()) return <p className="p-6">Sign in to create an agent.</p>;
   return <CreateAgentFlow submit={createAgentAction} />;
 }

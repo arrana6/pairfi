@@ -1,4 +1,6 @@
-import { agentsDatabase } from "@/lib/agents/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { checkActiveLimit, lockAgentOwner } from "@/lib/agents/runtime/limits";
+import { agentsDatabase, withAgentsTransaction } from "@/lib/agents/db";
 import { isActivityKind } from "@/lib/agents/definitions/activity";
 import { scheduleDbValue, scheduleIdFromDb } from "@/lib/agents/definitions/schedule";
 import type { AgentDefinitionStore } from "@/lib/agents/definitions/store";
@@ -78,7 +80,7 @@ function definitionFromRow(row: Row): AgentDefinitionRecord {
   };
 }
 
-function definitionData(row: AgentDefinitionRecord): Row {
+function definitionData(row: AgentDefinitionRecord) {
   return {
     id: row.id,
     ownerId: row.ownerId,
@@ -86,7 +88,7 @@ function definitionData(row: AgentDefinitionRecord): Row {
     name: row.name,
     template: templateDbValue(row.template),
     instructions: row.instructions,
-    strategyConfig: row.strategyConfig,
+    strategyConfig: row.strategyConfig as unknown as Prisma.InputJsonValue,
     schedulePreset: scheduleDbValue(row.schedulePreset),
     enabled: row.enabled,
     createdAt: new Date(row.createdAt),
@@ -127,12 +129,27 @@ function activityFromRow(row: Row): AgentActivityRecord {
   };
 }
 
-export function createPrismaAgentDefinitionStore(db: AgentDefinitionPrisma = agentsDatabase() as unknown as AgentDefinitionPrisma): AgentDefinitionStore {
+export function createPrismaAgentDefinitionStore(injected?: AgentDefinitionPrisma): AgentDefinitionStore {
+  const db = injected ?? agentsDatabase() as unknown as AgentDefinitionPrisma;
   return {
     async insertDefinition(row) {
+      if (!injected) return withAgentsTransaction(async (tx) => {
+        await lockAgentOwner(tx, row.ownerId);
+        if (row.enabled) await checkActiveLimit(tx, row.ownerId);
+        await tx.agentDefinition.create({ data: definitionData(row) });
+      });
       await db.agentDefinition.create({ data: definitionData(row) });
     },
     async updateDefinition(row) {
+      if (!injected) return withAgentsTransaction(async (tx) => {
+        await lockAgentOwner(tx, row.ownerId);
+        if (row.enabled) await checkActiveLimit(tx, row.ownerId, row.id);
+        const { id, ownerId, createdAt, lastRunAt, ...data } = definitionData(row);
+        void id; void ownerId; void createdAt; void lastRunAt;
+        const result = await tx.agentDefinition.updateMany({ where: { id: row.id, ownerId: row.ownerId }, data });
+        if (result.count !== 1) throw new Error("Agent not found.");
+        if (!row.enabled) await tx.agentRun.updateMany({ where: { agentId: row.id, status: "QUEUED" }, data: { status: "CANCELLED", nextAttemptAt: null, endedAt: new Date() } });
+      });
       const updated = await db.agentDefinition.updateMany({
         where: { id: row.id, ownerId: row.ownerId },
         data: {
