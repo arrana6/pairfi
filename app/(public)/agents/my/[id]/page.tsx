@@ -20,5 +20,5 @@ export default async function MyAgentPage({ params }: { params: Promise<{ id: st
   if (!ownerId) notFound();
   const detail = await loadMyAgentDetail(ownerId, id, await agentRequestHost());
   if (!detail) notFound();
-  return <UserAgentDetail detail={detail} controls={<ConnectedAgentControls id={detail.id} enabled={detail.enabled} />} />;
+  return <UserAgentDetail detail={detail} controls={<ConnectedAgentControls id={detail.id} enabled={detail.enabled} running={detail.running} />} />;
 }

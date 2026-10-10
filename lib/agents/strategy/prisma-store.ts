@@ -164,7 +164,7 @@ export class PrismaStrategyStore implements StrategyStore {
 
   async saveSignals(signals: AgentSignal[]): Promise<void> {
     if (signals.length === 0) return;
-    await this.db().agentSignal.createMany({ data: signals.map(signalData) });
+    await this.db().agentSignal.createMany({ data: signals.map(signalData), skipDuplicates: true });
   }
 
   async listSignals(runId: string): Promise<AgentSignal[]> {
@@ -295,7 +295,9 @@ function runData(run: AgentRun) {
     startedAt: new Date(startedAt),
     endedAt: date(run.endedAt),
     completedAt: date(run.endedAt),
-    scannedAssets: run.scannedCount,
+    scannedAssets: run.coverage?.assets ?? run.scannedCount,
+    scannedPools: run.coverage?.pools ?? 0,
+    scannedWallets: run.coverage?.wallets ?? 0,
     scannedCount: run.scannedCount,
     signalsGenerated: run.signalCount,
     signalCount: run.signalCount,
@@ -312,6 +314,7 @@ function runData(run: AgentRun) {
       trigger: run.trigger,
       execution: "strategy",
       chainWrite: false,
+      observation: run.coverage ?? null,
     },
     createdAt: new Date(run.createdAt),
   };

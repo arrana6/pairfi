@@ -4,7 +4,7 @@ import { startTransition, useState } from "react";
 import { MyAgentControlRow } from "@/components/agents/definitions/my-agent-controls";
 import { pauseAgentAction, requestAgentRunAction, resumeAgentAction } from "@/lib/agents/definitions/actions";
 
-export function ConnectedAgentControls({ id, enabled }: { id: string; enabled: boolean }) {
+export function ConnectedAgentControls({ id, enabled, running = false }: { id: string; enabled: boolean; running?: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<AgentAction | null>(null);
 
@@ -27,6 +27,7 @@ export function ConnectedAgentControls({ id, enabled }: { id: string; enabled: b
       <MyAgentControlRow
         id={id}
         enabled={enabled}
+        running={running}
         pendingAction={pending}
         onPause={() => run("pause", pauseAgentAction)}
         onResume={() => run("resume", resumeAgentAction)}

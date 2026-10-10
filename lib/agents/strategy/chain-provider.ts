@@ -1,7 +1,8 @@
 import { loadObservationCatalog } from "@/lib/agents/observations/catalog";
 import { createObservationApi, type PairFiMarketState, type TransferActivity } from "@/lib/agents/observations/service";
-import type { AssetObservation, PoolObservation, WalletSignalRecord } from "@/lib/agents/observations/types";
-import type { ChainObservation, ObservationProvider, ObservationQuery } from "@/lib/agents/strategy/observations";
+import type { AssetObservation, ObservationCatalog, PoolObservation, WalletSignalRecord } from "@/lib/agents/observations/types";
+import { agentsPreviewHost } from "@/lib/agents/live/service";
+import type { ChainObservation, ObservationCoverage, ObservationProvider, ObservationQuery } from "@/lib/agents/strategy/observations";
 import type { StrategyAssetType } from "@/lib/agents/strategy/types";
 
 type ObservationApi = ReturnType<typeof createObservationApi>;
@@ -10,22 +11,57 @@ type ObservationApi = ReturnType<typeof createObservationApi>;
  * Strategy-facing adapter over the normalized observation API.
  * It does not read discovery tables or submit transactions.
  */
-export function createRobinhoodObservationProvider(api: ObservationApi = createObservationApi(loadObservationCatalog)): ObservationProvider {
+export function createRobinhoodObservationProvider(api?: ObservationApi): ObservationProvider {
   return {
     id: "robinhood-observation-provider",
     async load(query) {
-      const assets = await api.listCandidateAssets({ limit: query.limit });
+      const previewHost = agentsPreviewHost.getStore()?.trim() ?? "";
+      let catalog: ObservationCatalog | null = null;
+      const resolved = api ?? createObservationApi(async (input) => {
+        if (!catalog) {
+          catalog = await loadObservationCatalog({
+            limit: input.limit ?? query.limit,
+            previewHost: input.previewHost?.trim() || previewHost,
+            chainId: input.chainId,
+          });
+        }
+        return catalog;
+      });
+      const assets = await resolved.listCandidateAssets({ limit: query.limit, previewHost });
       const observations: ChainObservation[] = [];
       for (const asset of assets) {
-        const observation = await toChainObservation(api, asset, query);
+        const observation = await toChainObservation(resolved, asset, query);
         if (!observation) continue;
         if (observation.universe !== query.universe) continue;
         if (!query.assetTypes.includes(observation.assetType)) continue;
         if (query.maxAgeHours != null && observation.ageHours != null && observation.ageHours > query.maxAgeHours) continue;
         observations.push(observation);
       }
-      return { observations: observations.slice(0, query.limit), reason: observations.length ? null : "No Robinhood Chain candidates were observed for this strategy." };
+      const selected = observations.slice(0, query.limit);
+      const coverage = catalog ? coverageFrom(catalog) : undefined;
+      return { observations: selected, reason: emptyReason(selected.length, coverage), coverage };
     },
+  };
+}
+
+function emptyReason(count: number, coverage: ObservationCoverage | undefined): string | null {
+  if (count > 0) return null;
+  if (coverage && !coverage.dataAvailable) return "No observation data was available.";
+  if (coverage?.dataAvailable) return "Scanned observations did not match this strategy.";
+  return "No Robinhood Chain candidates were observed for this strategy.";
+}
+
+function coverageFrom(catalog: ObservationCatalog): ObservationCoverage {
+  const dataAvailable = catalog.availability.native === "available" || catalog.availability.discovery === "available";
+  const assets = new Set(catalog.assets.map((asset) => `${asset.chainId}:${asset.token.toLowerCase()}`));
+  const sources = (["discovery", "native", "transfers", "snapshots"] as const).filter((source) => catalog.availability[source] === "available");
+  return {
+    assets: dataAvailable ? assets.size : null,
+    pools: dataAvailable ? catalog.pools.length : null,
+    wallets: catalog.availability.transfers === "available" ? new Set(catalog.walletObservations.map((row) => row.wallet)).size : null,
+    transfers: catalog.availability.transfers === "available" ? catalog.transfers.length : null,
+    sources: [...sources],
+    dataAvailable,
   };
 }
 

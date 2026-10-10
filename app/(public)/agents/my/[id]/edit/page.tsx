@@ -30,7 +30,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
         schedulePreset: editor.schedulePreset,
         enabled: editor.enabled,
       }}
-      submit={(draft) => updateAgentAction(id, draft)}
+      submit={updateAgentAction.bind(null, id)}
     />
   );
 }

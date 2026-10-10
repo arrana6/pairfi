@@ -226,8 +226,11 @@ const nativePools = poolsFromNativeMarkets([{
   creator: ALICE,
   createdAt: hoursAgo(5),
   txHash: "0x" + "11".repeat(32),
+  liquidityUsd: "80",
 }], NATIVE_CHAIN);
 assert.equal(nativePools[0]?.sourceType, OBSERVATION_SOURCE.PAIRFI_NATIVE);
+assert.equal(nativePools[0]?.liquidityUsd, "80");
+assert.equal(nativePools[0]?.metadata?.buyCount, 2);
 
 const observed = catalog({
   availability: { discovery: "available", native: "available", transfers: "available", snapshots: "available" },

@@ -118,6 +118,8 @@ assert.equal(cards[0]?.latestResult, "No runs yet");
 let detail = await getMyAgentDetail(store, ownerId, created.id);
 assert.ok(detail);
 assert.equal(detail?.instructions, multiline);
+assert.equal(detail?.strategyConfig.minimumLiquidityUsd, ready.strategyConfig.minimumLiquidityUsd);
+assert.equal(detail?.schedulePreset, ready.schedulePreset);
 assert.deepEqual(
   detail?.activity.map((event) => event.label),
   ["Agent created"],
@@ -150,6 +152,8 @@ detail = await getMyAgentDetail(store, ownerId, created.id);
 assert.deepEqual(detail?.activity.map((event) => event.label).sort(), ["Agent created", "Run started"]);
 assert.equal(detail?.latestResult, "Requested");
 assert.equal(detail?.runs[0]?.status, "requested");
+assert.equal(detail?.runs[0]?.scannedAssetsLabel, "Not recorded");
+assert.equal(detail?.runs[0]?.transfersLabel, "Not recorded");
 assert.equal(detail?.runs[0]?.completedLabel, "—");
 assert.equal(detail?.discoveriesList.length, 0);
 assert.equal(detail?.suggestionsList.length, 0);
@@ -237,8 +241,19 @@ assert.match(mineMarkup, /Enabled/);
 assert.match(mineMarkup, /hourly/);
 assert.match(mineMarkup, />Open</);
 assert.match(mineMarkup, />Run Now</);
-assert.match(mineMarkup, />Pause</);
+assert.match(mineMarkup, />Pause schedule</);
 assert.match(mineMarkup, />Edit</);
+const runningControls = html(
+  <MyAgentControlRow id="agent-1" enabled running onPause={() => undefined} onResume={() => undefined} onRunNow={() => undefined} />,
+);
+assert.match(runningControls, /Running…/);
+assert.match(runningControls, /does not cancel a run that is already in progress/);
+assert.match(runningControls, /disabled/);
+const pausedControls = html(
+  <MyAgentControlRow id="agent-1" enabled={false} onPause={() => undefined} onResume={() => undefined} onRunNow={() => undefined} />,
+);
+assert.match(pausedControls, />Resume schedule</);
+assert.match(pausedControls, /disabled/);
 assert.match(mineMarkup, /Discoveries/);
 assert.match(mineMarkup, /Suggestions/);
 assert.match(mineMarkup, /Latest result/);

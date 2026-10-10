@@ -116,6 +116,7 @@ export async function executeClaimedRun(input: {
       suggestionIds,
       proposalIds,
       nextAttemptAt: null,
+      coverage: batch.coverage,
     };
     await input.store.saveRun(completed);
     await input.store.appendActivity({
@@ -130,6 +131,7 @@ export async function executeClaimedRun(input: {
         suggestionCount: suggestionIds.length,
         proposalCount: proposalIds.length,
         observationNote: batch.reason,
+        observation: batch.coverage ?? null,
       },
       createdAt: input.now.toISOString(),
     });

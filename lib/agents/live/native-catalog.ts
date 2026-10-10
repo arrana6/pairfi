@@ -4,6 +4,7 @@ import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/s
 export type NativeMarketFact = NativePairSignal & {
   createdAt: string | null;
   txHash: string | null;
+  liquidityUsd: string | null;
 };
 
 export type NativeCatalog = {
@@ -112,6 +113,7 @@ function readPair(market: unknown): NativeMarketFact | null {
     creator: text(row.creator) ?? text(base?.creator) ?? "",
     createdAt: text(row.createdAt),
     txHash: text(row.txHash),
+    liquidityUsd: text(row.liquidityUsd),
   };
 }
 

@@ -20,7 +20,7 @@ export default async function AgentsPage() {
   return (
     <AgentsDirectory
       mine={mine}
-      renderControls={(agent) => <ConnectedAgentControls id={agent.id} enabled={agent.enabled} />}
+      renderControls={(agent) => <ConnectedAgentControls id={agent.id} enabled={agent.enabled} running={agent.running} />}
     />
   );
 }

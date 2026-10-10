@@ -111,6 +111,14 @@ export type AgentRun = {
   suggestionIds: string[];
   proposalIds: string[];
   createdAt: string;
+  coverage?: {
+    assets: number | null;
+    pools: number | null;
+    wallets: number | null;
+    transfers: number | null;
+    sources: string[];
+    dataAvailable: boolean;
+  };
 };
 
 export type AgentSignal = {

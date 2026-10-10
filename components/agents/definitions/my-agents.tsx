@@ -49,6 +49,9 @@ export function MyAgentsSection({
                 <Fact label="Discoveries" value={String(agent.discoveries)} />
                 <Fact label="Suggestions" value={String(agent.suggestions)} />
                 <div className="sm:col-span-2">
+                  <Fact label="Latest scan" value={agent.scanSummary} wrap />
+                </div>
+                <div className="sm:col-span-2">
                   <Fact label="Latest result" value={agent.latestResult} />
                 </div>
               </dl>
@@ -72,11 +75,11 @@ export function MyAgentsSection({
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="truncate">{value}</dd>
+      <dd className={wrap ? "break-words" : "truncate"}>{value}</dd>
     </div>
   );
 }

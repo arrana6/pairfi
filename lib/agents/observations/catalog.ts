@@ -1,3 +1,4 @@
+import { agentsPreviewHost } from "@/lib/agents/live/service";
 import type { NativeMarketFact } from "@/lib/agents/live/native-catalog";
 import { assetsFromPools, poolFromDiscoveryMarket, poolsFromNativeMarkets } from "@/lib/agents/observations/normalize";
 import { emptyObservationCatalog } from "@/lib/agents/observations/service";
@@ -18,7 +19,7 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
   const catalog = emptyObservationCatalog(now, discoveryChainId, ROBINHOOD_TESTNET_CHAIN_ID);
   const [discovery, native] = await Promise.all([
     loadDiscovery(discoveryChainId, input.token, input.limit),
-    loadNative(input.previewHost ?? ""),
+    loadNative(input.previewHost?.trim() || agentsPreviewHost.getStore()?.trim() || ""),
   ]);
   catalog.availability.discovery = discovery.available ? "available" : "unavailable";
   catalog.availability.native = native.available ? "available" : "unavailable";

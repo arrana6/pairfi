@@ -98,6 +98,7 @@ function pair(overrides: Partial<NativeMarketFact> = {}): NativeMarketFact {
     creator,
     createdAt: "2020-01-01T00:00:00.000Z",
     txHash: null,
+    liquidityUsd: "80000",
     ...overrides,
   };
 }

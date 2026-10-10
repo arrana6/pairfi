@@ -62,11 +62,16 @@ export function poolsFromNativeMarkets(markets: NativeMarketFact[], chainId: num
       price: market.priceUsd,
       priceUsd: market.priceUsd,
       volumeUsd: market.volume24hUsd,
-      liquidityUsd: null,
+      liquidityUsd: market.liquidityUsd,
       trades: market.tradeCount,
       poolCreatedAt: market.createdAt,
       lastActivityAt: market.lastTradeAt,
-      metadata: { status: market.status, isPrimary: market.isPrimary },
+      metadata: {
+        status: market.status,
+        isPrimary: market.isPrimary,
+        buyCount: market.buyCount,
+        sellCount: market.sellCount,
+      },
     } satisfies ObservationPoolInput];
   });
 }
@@ -103,9 +108,14 @@ export function observeAssets(catalog: ObservationCatalog, now: Date, query?: { 
     if (query?.token && asset.token.toLowerCase() !== query.token.toLowerCase()) continue;
     mergeAsset(byToken, asset, catalog, pools);
   }
+  const requested = query?.token?.toLowerCase();
   for (const pool of pools) {
-    mergeAsset(byToken, assetInput(pool.chainId, pool.baseToken, pool.sourceType, pool.baseSymbol, pool.poolCreatedAt), catalog, pools);
-    mergeAsset(byToken, assetInput(pool.chainId, pool.quoteToken, pool.sourceType, pool.quoteSymbol, pool.poolCreatedAt), catalog, pools);
+    if (!requested || pool.baseToken === requested) {
+      mergeAsset(byToken, assetInput(pool.chainId, pool.baseToken, pool.sourceType, pool.baseSymbol, pool.poolCreatedAt), catalog, pools);
+    }
+    if (!requested || pool.quoteToken === requested) {
+      mergeAsset(byToken, assetInput(pool.chainId, pool.quoteToken, pool.sourceType, pool.quoteSymbol, pool.poolCreatedAt), catalog, pools);
+    }
   }
   for (const transfer of catalog.transfers) {
     if (query?.chainId != null && transfer.chainId !== query.chainId) continue;

@@ -27,6 +27,9 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
           <Fact label="Latest result" value={detail.latestResult} />
           <Fact label="Discoveries" value={String(detail.discoveries)} />
           <Fact label="Suggestions" value={String(detail.suggestions)} />
+          <div className="sm:col-span-2">
+            <Fact label="Latest scan" value={detail.scanSummary} />
+          </div>
         </dl>
         <p className="text-sm text-muted-foreground">Supported signals: {detail.signalLabels.join(", ")}</p>
       </Section>
@@ -64,9 +67,13 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
                 <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Fact label="Started" value={run.startedLabel} />
                   <Fact label="Completed" value={run.completedLabel} />
-                  <Fact label="Assets" value={String(run.scannedAssets)} />
-                  <Fact label="Pools" value={String(run.scannedPools)} />
-                  <Fact label="Wallets" value={String(run.scannedWallets)} />
+                  <div className="sm:col-span-2">
+                    <Fact label="Scan" value={run.scanSummary} />
+                  </div>
+                  <Fact label="Assets" value={run.scannedAssetsLabel} />
+                  <Fact label="Pools" value={run.scannedPoolsLabel} />
+                  <Fact label="Wallets" value={run.scannedWalletsLabel} />
+                  <Fact label="Transfers" value={run.transfersLabel} />
                   <Fact label="Signals" value={String(run.signalsGenerated)} />
                   <Fact label="Suggestions" value={String(run.suggestionsCreated)} />
                   <Fact label="Error" value={run.errorSummary ?? "—"} />

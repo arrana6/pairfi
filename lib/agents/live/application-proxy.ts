@@ -1,8 +1,9 @@
 import { AgentDefinitionError, getAgentEditorState, getMyAgentDetail, listMyAgentCards, type MyAgentCard, type MyAgentDetail } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { parseSchedulePreset } from "@/lib/agents/definitions/schedule";
+import { parseStrategyConfig } from "@/lib/agents/definitions/strategy";
 import { getTemplate } from "@/lib/agents/definitions/templates";
-import type { AgentDefinitionRecord, AgentDraft } from "@/lib/agents/definitions/types";
+import type { AgentDefinitionRecord } from "@/lib/agents/definitions/types";
 import { agentsApiConfigured, callAgentsApi } from "@/lib/agents/live/api-proxy";
 import { AgentBusyError } from "@/lib/agents/strategy/types";
 
@@ -29,15 +30,18 @@ export async function loadAgentEditor(ownerId: string, id: string, previewHost: 
   if (!agentsApiConfigured()) return getAgentEditorState(await getAgentDefinitionStore(), ownerId, id);
   const detail = await loadMyAgentDetail(ownerId, id, previewHost);
   if (!detail) return null;
-  const template = getTemplate(detail.templateId);
-  const schedule = parseSchedulePreset(detail.scheduleLabel);
-  const saved = record(detail).strategyConfig;
+  const templateId = detail.templateId;
+  getTemplate(templateId);
+  const saved = parseStrategyConfig(record(detail).strategyConfig);
+  if (!saved.ok) throw new AgentDefinitionError("Saved strategy configuration is missing.");
+  const schedule = parseSchedulePreset(record(detail).schedulePreset ?? detail.scheduleLabel);
+  if (!schedule.ok) throw new AgentDefinitionError(schedule.issues[0] ?? "Saved schedule is missing.");
   return {
-    templateId: detail.templateId,
+    templateId,
     name: detail.name,
     instructions: detail.instructions,
-    strategyConfig: saved && typeof saved === "object" ? saved as AgentDraft["strategyConfig"] : template.strategyConfig,
-    schedulePreset: schedule.ok ? schedule.value : template.schedulePreset,
+    strategyConfig: saved.value,
+    schedulePreset: schedule.value,
     enabled: detail.enabled,
   };
 }

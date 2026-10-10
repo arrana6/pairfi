@@ -43,9 +43,19 @@ export type ObservationQuery = {
   now: string;
 };
 
+export type ObservationCoverage = {
+  assets: number | null;
+  pools: number | null;
+  wallets: number | null;
+  transfers: number | null;
+  sources: string[];
+  dataAvailable: boolean;
+};
+
 export type ObservationBatch = {
   observations: ChainObservation[];
   reason: string | null;
+  coverage?: ObservationCoverage;
 };
 
 export interface ObservationProvider {
