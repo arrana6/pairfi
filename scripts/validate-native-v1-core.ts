@@ -28,7 +28,7 @@ function testDiscoveryParked() {
   assert.match(home, /PUBLIC_COPY.noMarkets/);
   const search = read("app/api/search/route.ts");
   assert.match(search, /nativeOnly: true/);
-  assert.doesNotMatch(search, /mergeDiscoverySearch/);
+  assert.match(search, /mergeDiscoverySearch/);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/engine.ts")), true);
   assert.equal(existsSync(resolve(ROOT, "lib/home/markets.ts")), true);
   assert.equal(existsSync(resolve(ROOT, "app/(public)/discovery/page.tsx")), true);

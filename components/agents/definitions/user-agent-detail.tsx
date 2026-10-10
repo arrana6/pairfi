@@ -20,10 +20,15 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
       <Section id="overview" title="Overview">
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <Fact label="Template" value={detail.templateTitle} />
-          <Fact label="State" value={detail.stateLabel} />
+          <Fact label="Market" value={detail.scopeLabel ?? "Market scope not recorded"} />
+          <Fact label="State" value={detail.enabled ? "Enabled" : "Paused"} />
+          <Fact label="Activity" value={detail.activityLabel ?? (detail.running ? "Running" : "Idle")} />
           <Fact label="Schedule" value={detail.scheduleLabel} />
           <Fact label="Last run" value={detail.lastRunLabel} />
           <Fact label="Next run" value={detail.nextRunLabel} />
+          <Fact label="Signal" value={detail.signalLabel ?? "Not recorded"} />
+          <Fact label="Match" value={detail.matchLabel ?? "Not recorded"} />
+          <Fact label="Latest suggestion" value={detail.latestSuggestionLabel ?? "Not recorded"} />
           <Fact label="Latest result" value={detail.latestResult} />
           <Fact label="Discoveries" value={String(detail.discoveries)} />
           <Fact label="Suggestions" value={String(detail.suggestions)} />
@@ -32,6 +37,12 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
           </div>
         </dl>
         <p className="text-sm text-muted-foreground">Supported signals: {detail.signalLabels.join(", ")}</p>
+        {detail.marketHref ? (
+          <Link href={detail.marketHref} className="text-sm text-primary">
+            Open market
+          </Link>
+        ) : null}
+        <p className="text-sm text-muted-foreground">Email alerts are not available for this agent.</p>
       </Section>
 
       <Section id="instructions" title="Instructions">
@@ -57,6 +68,7 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
       </Section>
 
       <Section id="recent-runs" title="Recent Runs">
+        <p className="text-sm text-muted-foreground">History is the runs and activity recorded for this agent.</p>
         {detail.runs.length === 0 ? (
           <Empty>No runs yet.</Empty>
         ) : (

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CreateAgentFlow } from "@/components/agents/definitions/create-agent-flow";
+import { PersonalAccess } from "@/components/terminal/personal-access";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
 
 export const maxDuration = 60;
@@ -10,5 +11,12 @@ export const metadata: Metadata = {
 };
 
 export default function CreateAgentPage() {
-  return <CreateAgentFlow submit={createAgentAction} />;
+  return (
+    <PersonalAccess
+      title="Create Agent"
+      body="Sign in to create an agent. Saving an agent does not submit a transaction."
+    >
+      <CreateAgentFlow submit={createAgentAction} />
+    </PersonalAccess>
+  );
 }

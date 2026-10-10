@@ -59,7 +59,7 @@ function DiscoveryInner() {
           <p className="kicker">Internal preview</p>
           <h1 className="text-2xl font-semibold tracking-tight">Robinhood pool catalog</h1>
           <p className="text-sm text-muted-foreground">
-            Pool-level view of on-chain markets on Robinhood Chain Mainnet · 4663. External venues are labeled and are not PairFi launches. Trading is not enabled.
+            Pool-level view of on-chain markets on Robinhood Chain Mainnet · 4663. External venues are labeled and are not PairFi launches. Trading is not enabled. The combined board is on <Link href="/" className="text-primary">Terminal</Link>.
           </p>
         </div>
         <p className="text-xs text-muted-foreground">

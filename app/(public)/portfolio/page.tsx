@@ -35,9 +35,10 @@ export default function PortfolioPage() {
     <div className="space-y-6">
       <div id="account" className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="kicker text-primary">Portfolio</p>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">
-            <ExplorerLink value={address} /> · Your PairFi holdings and activity. Values reflect the latest available prices.
+            <ExplorerLink value={address} /> · PairFi holdings and activity for this wallet. Values reflect the latest available prices.
           </p>
         </div>
       </div>

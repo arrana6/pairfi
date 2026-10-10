@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { AgentsDirectory } from "@/components/agents/agents-directory";
 import { ConnectedAgentControls } from "@/components/agents/definitions/connected-agent-controls";
+import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
+import { PersonalAccess } from "@/components/terminal/personal-access";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { loadMyAgentCards } from "@/lib/agents/live/application-proxy";
@@ -19,8 +21,17 @@ export default async function AgentsPage() {
   const mine = ownerId ? await loadMyAgentCards(ownerId, await agentRequestHost()) : [];
   return (
     <AgentsDirectory
-      mine={mine}
-      renderControls={(agent) => <ConnectedAgentControls id={agent.id} enabled={agent.enabled} running={agent.running} />}
+      personal={
+        <PersonalAccess
+          title="My Agents"
+          body="Sign in to view your watches, edit them, run them, pause them, or open their history. Pair Scout, DYOR, and Pair Builder stay available without an account."
+        >
+          <MyAgentsSection
+            agents={mine}
+            renderControls={(agent) => <ConnectedAgentControls id={agent.id} enabled={agent.enabled} running={agent.running} />}
+          />
+        </PersonalAccess>
+      }
     />
   );
 }

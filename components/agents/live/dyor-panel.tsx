@@ -140,6 +140,7 @@ function missingSections(report: DyorReport): string[] {
 function unavailableLine(key: string, state: string): string {
   const label = AVAILABILITY_LABELS[key] ?? key;
   const verb = key === "walletMetrics" ? "are" : "is";
+  if ((state === "unavailable" || state === "not_available") && key === "walletMetrics") return "Wallet data unavailable.";
   if (state === "unavailable" || state === "not_available") return `${label} ${verb} unavailable.`;
   return `${label} ${verb} ${state}.`;
 }

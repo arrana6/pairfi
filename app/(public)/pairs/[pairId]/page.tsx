@@ -28,6 +28,7 @@ import { formatCount, formatPercent, formatTokenAmount, formatUsd, timeAgo, toBi
 import { relativeFromMarket } from "@/lib/product/relative";
 import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
+import { MarketCommandCenter } from "@/components/terminal/market-command";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
@@ -125,6 +126,22 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         </TabsContent>
       </Tabs>
 
+      <MarketCommandCenter
+        baseToken={m.base.address}
+        quoteAsset={m.quote.address}
+        pairId={m.pairId}
+        social={m.base}
+        wallets={<HoldersTable pairId={m.pairId} symbol={m.base.symbol} />}
+        attachment={{
+          chainId: activeChain.id,
+          venueId: "pairfi",
+          poolId: m.pairId,
+          pairLabel: `${m.base.symbol}/${m.quote.symbol}`,
+          marketHref: `/pairs/${m.pairId}`,
+          researchHref: `/tokens/${m.base.address}`,
+          walletsHref: "#wallets",
+        }}
+      />
     </div>
   );
 }

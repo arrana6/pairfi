@@ -2,11 +2,15 @@ import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { serviceSearch } from "@/lib/data/service";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
+import { mergeDiscoverySearch } from "@/lib/home/search";
+import { dataMode } from "@/lib/data/mode";
+import type { SearchPayload } from "@/lib/data/types";
+import { activeChain } from "@/lib/chain/config";
 import { json, error } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-/** Public V1 search: PairFi token name, symbol, contract, pair, and market id. */
+/** Native PairFi search. Discovery hits are added afterwards and do not replace these rows. */
 async function localGET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);
   if (q.length < 1) return json({ markets: [], assets: [], tokens: [], narratives: [], creators: [] });
@@ -23,4 +27,61 @@ async function localGET(req: NextRequest) {
   }
 }
 
-export const GET = withNativeApi(localGET);
+const readNativeSearch = withNativeApi(localGET);
+
+function searchMeta(warning?: string): SearchPayload["meta"] {
+  return {
+    mode: dataMode(),
+    sources: [],
+    generatedAt: new Date().toISOString(),
+    warnings: warning ? [warning] : [],
+    chainId: activeChain.id,
+  };
+}
+
+function nativePayload(value: unknown): { payload: SearchPayload; warning?: string } | null {
+  if (!value || typeof value !== "object") return null;
+  const body = value as Partial<SearchPayload> & { warning?: string };
+  if (!Array.isArray(body.markets)) return null;
+  return {
+    warning: typeof body.warning === "string" ? body.warning : undefined,
+    payload: {
+      markets: body.markets,
+      assets: Array.isArray(body.assets) ? body.assets : [],
+      tokens: Array.isArray(body.tokens) ? body.tokens : [],
+      narratives: Array.isArray(body.narratives) ? body.narratives : [],
+      creators: Array.isArray(body.creators) ? body.creators : [],
+      meta: body.meta ?? searchMeta(),
+    },
+  };
+}
+
+/** Public search keeps PairFi results and adds chainwide Robinhood discovery results. */
+export async function GET(req: NextRequest) {
+  const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);
+  const native = await readNativeSearch(req);
+  if (q.length < 1) return native;
+
+  const parsed = native.ok ? nativePayload(await native.json().catch(() => null)) : null;
+  const nativeWarning = parsed?.warning;
+  const unavailable = native.ok ? undefined : PUBLIC_COPY.nativeUnavailable;
+  const base: SearchPayload = parsed?.payload ?? {
+    markets: [],
+    assets: [],
+    tokens: [],
+    narratives: [],
+    creators: [],
+    meta: searchMeta(unavailable),
+  };
+
+  try {
+    const merged = await mergeDiscoverySearch(base, q);
+    const warning = [nativeWarning, unavailable].filter(Boolean).join(" ");
+    const hasDiscovery = merged.markets.some((market) => market.source === "discovery") || (merged.tokens ?? []).some((token) => token.source === "discovery");
+    if (!native.ok && !hasDiscovery) return error(PUBLIC_COPY.nativeUnavailable, native.status || 503);
+    return json({ ...merged, ...(warning ? { warning } : {}) });
+  } catch {
+    if (parsed) return json({ ...base, warning: [nativeWarning, "Robinhood search is unavailable."].filter(Boolean).join(" ") });
+    return error(PUBLIC_COPY.nativeUnavailable, native.status || 503);
+  }
+}

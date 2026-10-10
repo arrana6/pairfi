@@ -79,10 +79,8 @@ function testVenueChips() {
 
 function testPublicV1Surfaces() {
   const home = read("components/home-view.tsx");
-  const hero = home.slice(home.indexOf("<section className=\"relative overflow-hidden"), home.indexOf("<HomeMarkets"));
-  assert.match(hero, /Launch Token/);
-  assert.match(hero, /Explore Markets/);
-  assert.match(home, /<HomeMarkets/);
+  assert.match(home, /TerminalBoard/);
+  assert.match(read("app/(public)/markets/page.tsx"), /href: "\/launch"/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");
   assert.match(markets, /PAIRFI MARKETS/);
@@ -95,10 +93,9 @@ function testPublicV1Surfaces() {
   const token = read("app/(public)/tokens/[address]/page.tsx");
   const asset = read("app/(public)/assets/[address]/page.tsx");
   const market = read("app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx");
-  assert.doesNotMatch(token, /Pair Graph/);
   assert.doesNotMatch(asset, /Pair Graph/);
-  assert.doesNotMatch(market, /Pair Graph/);
-  assert.doesNotMatch(market, /PairPassport|PAIR PASSPORT/);
+  assert.match(market, /MarketCommandCenter/);
+  assert.match(token, /MarketCommandCenter/);
   assert.match(market, /External market · Discovery only/);
   assert.doesNotMatch(market, /<TradingPanel/);
   assert.match(read("components/pair-hero.tsx"), /PairFi Native/);

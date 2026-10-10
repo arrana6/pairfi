@@ -20,12 +20,20 @@ export function MyAgentsSection({
             Agents you create are saved as application state. Creating one does not submit a transaction.
           </p>
         </div>
-        <Link
-          href="/agents/create"
-          className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground sm:w-auto"
-        >
-          Create agent
-        </Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link
+            href="/agents/notifications"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm sm:w-auto"
+          >
+            Notifications
+          </Link>
+          <Link
+            href="/agents/create"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground sm:w-auto"
+          >
+            Create agent
+          </Link>
+        </div>
       </div>
       {agents.length === 0 ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-my-agents-empty="true">
@@ -42,12 +50,19 @@ export function MyAgentsSection({
                 </p>
               </div>
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                <Fact label="State" value={agent.stateLabel} />
+                <Fact label="Market" value={agent.scopeLabel ?? "Market scope not recorded"} wrap />
+                <Fact label="State" value={agent.enabled ? "Enabled" : "Paused"} />
+                <Fact label="Activity" value={activityText(agent)} />
                 <Fact label="Schedule" value={agent.scheduleLabel} />
                 <Fact label="Last run" value={agent.lastRunLabel} />
                 <Fact label="Next run" value={agent.nextRunLabel} />
+                <Fact label="Signal" value={agent.signalLabel ?? "Not recorded"} wrap />
+                <Fact label="Match" value={agent.matchLabel ?? "Not recorded"} wrap />
                 <Fact label="Discoveries" value={String(agent.discoveries)} />
                 <Fact label="Suggestions" value={String(agent.suggestions)} />
+                <div className="sm:col-span-2">
+                  <Fact label="Latest suggestion" value={agent.latestSuggestionLabel ?? "Not recorded"} wrap />
+                </div>
                 <div className="sm:col-span-2">
                   <Fact label="Latest scan" value={agent.scanSummary} wrap />
                 </div>
@@ -55,6 +70,11 @@ export function MyAgentsSection({
                   <Fact label="Latest result" value={agent.latestResult} />
                 </div>
               </dl>
+              {agent.marketHref ? (
+                <Link href={agent.marketHref} className="text-sm text-primary">
+                  Open market
+                </Link>
+              ) : null}
               {renderControls ? (
                 renderControls(agent)
               ) : (
@@ -73,6 +93,12 @@ export function MyAgentsSection({
       )}
     </section>
   );
+}
+
+function activityText(agent: MyAgentCard): string {
+  if (agent.activityLabel) return agent.activityLabel;
+  if (typeof agent.running === "boolean") return agent.running ? "Running" : "Idle";
+  return "Not recorded";
 }
 
 function Fact({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
