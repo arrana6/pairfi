@@ -48,6 +48,7 @@ export async function readNativeJson(pathname: string, previewHost: string): Pro
 
 export function withNativeApi<R extends Request, A extends unknown[]>(handler: (req: R, ...args: A) => Promise<Response>) {
   return async (req: R, ...args: A): Promise<Response> => {
+    if (process.env.VERCEL === "1" && !nativeApiProxyConfigured()) return hostedNativeUnavailableResponse();
     if (!process.env.PAIRFI_NATIVE_API_URL) return handler(req, ...args);
     const base = new URL(process.env.PAIRFI_NATIVE_API_URL);
     const token = process.env.PAIRFI_NATIVE_API_TOKEN;

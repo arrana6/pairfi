@@ -71,6 +71,9 @@ export function setAgentDefinitionStoreForTests(store: AgentDefinitionStore | nu
 
 export async function getAgentDefinitionStore(): Promise<AgentDefinitionStore> {
   if (testOverride) return testOverride;
+  if (process.env.VERCEL === "1") {
+    throw new Error("Hosted Preview agents storage is remote-only.");
+  }
   if (process.env.AGENTS_DATABASE_URL?.trim()) {
     const loaded = await import("./prisma-store");
     return loaded.createPrismaAgentDefinitionStore();

@@ -15,6 +15,10 @@ function createClient() {
 let client: PrismaClient | undefined;
 const transaction = new AsyncLocalStorage<PrismaTypes.TransactionClient>();
 function database() {
+  // The inherited Preview DATABASE_URL must never be opened on Vercel.
+  if (process.env.VERCEL === "1") {
+    throw new Error("Hosted Preview cannot open DATABASE_URL. Native and discovery data stay on the remote APIs.");
+  }
   // Remote Preview requests must never open the old native DATABASE_URL.
   if (process.env.PAIRFI_NATIVE_API_URL) throw new Error("Native Preview storage is accessed through the native API only.");
   client ??= globalForPrisma.prisma ?? createClient();

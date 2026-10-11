@@ -11,7 +11,17 @@ const HISTORICAL_46630_FACTORY = "0x9e0b74ac246b2c085420e68e46093de605d30788";
  */
 function addressesFromDeployment(): Record<string, string> {
   const onVercel = process.env.VERCEL === "1";
-  const chainId = process.env.NEXT_PUBLIC_CHAIN_ID ?? (onVercel ? "46630" : "31337");
+  // A sensitive Preview value can arrive as "". Number("") is chain 0, which
+  // prerenders /_not-found without a wagmi public client.
+  const configuredChain = process.env.NEXT_PUBLIC_CHAIN_ID?.trim();
+  const chainId = configuredChain || (onVercel ? "46630" : "31337");
+  if (!configuredChain) process.env.NEXT_PUBLIC_CHAIN_ID = chainId;
+  if (chainId === "46630") {
+    if (!process.env.NEXT_PUBLIC_RPC_URL?.trim()) process.env.NEXT_PUBLIC_RPC_URL = "https://rpc.testnet.chain.robinhood.com";
+    if (!process.env.NEXT_PUBLIC_EXPLORER_URL?.trim()) process.env.NEXT_PUBLIC_EXPLORER_URL = "https://explorer.testnet.chain.robinhood.com";
+    if (!process.env.NEXT_PUBLIC_CHAIN_NAME?.trim()) process.env.NEXT_PUBLIC_CHAIN_NAME = "Robinhood Chain Testnet";
+    if (!process.env.NEXT_PUBLIC_NATIVE_SYMBOL?.trim()) process.env.NEXT_PUBLIC_NATIVE_SYMBOL = "ETH";
+  }
   if (onVercel && chainId === "31337") {
     throw new Error(
       "Hosted Vercel builds must not fall back to Anvil 31337. Set NEXT_PUBLIC_CHAIN_ID=46630 on Preview.",

@@ -7,6 +7,9 @@ const REFUSED_DATABASES = new Set(["/pairfi_native_46630", "/pairfi_discovery"])
 
 /** Agents application storage. Never falls back to native, discovery, or DATABASE_URL. */
 export function agentsDatabaseUrl(env: Record<string, string | undefined> = process.env): string {
+  if (env.VERCEL === "1") {
+    throw new Error("Hosted Preview cannot open AGENTS_DATABASE_URL. Agents data stays on the agents API.");
+  }
   const url = env.AGENTS_DATABASE_URL?.trim();
   if (!url) throw new Error("AGENTS_DATABASE_URL is not configured.");
   const parsed = new URL(url);
