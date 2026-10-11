@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { generateKeyPair, exportSPKI, SignJWT } from "jose";
-import { verifyPrivySession, authenticatedOwnerId } from "../lib/auth/privy-session";
+import { validatePrivySessions } from "./validate-privy-session";
 import { deriveWalletSignals } from "../lib/agents/observations/wallet-signals";
 import { createMemoryScanStore } from "../lib/agents/observations/memory-scan-store";
 import { runTransferScan } from "../lib/agents/observations/transfer-scan";
@@ -13,18 +12,7 @@ import type { TokenTransferFact } from "../lib/intel/types";
 import type { ChainObservation } from "../lib/agents/strategy/observations";
 
 async function main() {
-  const key = await generateKeyPair("ES256");
-  const env = { NEXT_PUBLIC_PRIVY_APP_ID: "runtime-test", PRIVY_VERIFICATION_KEY: await exportSPKI(key.publicKey) };
-  const jwt = (subject = "did:privy:alice", audience = "runtime-test", expires = "1h") => new SignJWT({ sid: "test-session" }).setProtectedHeader({ alg: "ES256" }).setSubject(subject).setIssuer("privy.io").setAudience(audience).setIssuedAt().setExpirationTime(expires).sign(key.privateKey);
-  assert.equal((await verifyPrivySession(await jwt(), env))?.ownerId, authenticatedOwnerId("did:privy:alice"));
-  assert.notEqual((await verifyPrivySession(await jwt("did:privy:bob"), env))?.ownerId, authenticatedOwnerId("did:privy:alice"));
-  assert.equal(await verifyPrivySession(await jwt(undefined, "another-app"), env), null);
-  assert.equal(await verifyPrivySession(await jwt(undefined, undefined, "-1s"), env), null);
-  assert.equal(await verifyPrivySession("own_12345678-1234-1234-1234-123456789abc", env), null);
-  assert.equal(await verifyPrivySession(await jwt("0x" + "a".repeat(40)), env), null);
-  const wrongKey = await generateKeyPair("ES256");
-  assert.equal(await verifyPrivySession(await jwt(), { ...env, PRIVY_VERIFICATION_KEY: await exportSPKI(wrongKey.publicKey) }), null);
-  console.log("PASS Privy signature, issuer-scoped subject, audience, expiry, and forged identity rejection");
+  await validatePrivySessions();
 
   const now = new Date("2026-10-10T12:00:00Z");
   const token = "0x" + "1".repeat(40), alice = "0x" + "2".repeat(40), bob = "0x" + "3".repeat(40), zero = "0x" + "0".repeat(40);

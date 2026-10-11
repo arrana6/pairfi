@@ -57,12 +57,36 @@ on sign-out. The server verifies ES256 signature, issuer, app audience, subject,
 issued-at, session ID and expiration for every request. The exchange requires a
 same-origin request. UUID and wallet fields never establish ownership.
 
-Configure the web server with `NEXT_PUBLIC_PRIVY_APP_ID` and
-`PRIVY_VERIFICATION_KEY` (the app's public verification PEM from the Privy dashboard;
-escaped newlines are accepted). This follows [Privy's access-token verification
-contract](https://docs.privy.io/authentication/user-authentication/access-tokens).
-No live Privy credentials were supplied or changed in this task; cryptographic
-tests use locally generated ES256 keys.
+Configure the Terminal Next web server with `NEXT_PUBLIC_PRIVY_APP_ID` and
+server-only `PRIVY_JWKS_URL`, copied from the same trusted Privy development app.
+The app ID must match the frontend's build-time value and the token audience.
+The URL must use HTTPS, with no embedded credentials or fragment. Keep it out of
+`NEXT_PUBLIC_*`, browser responses and client configuration. No app secret is
+required. Terminal Next no longer reads `PRIVY_VERIFICATION_KEY` or accepts a PEM
+fallback; V1's existing Privy flow is unchanged.
+
+`jose.createRemoteJWKSet` fetches only the configured URL; JWT `jku`, `x5u`, embedded
+keys, issuer and audience never choose a key source. `kid` only selects among the
+trusted JWKS keys, and the signature must still verify. Verification pins ES256,
+issuer `privy.io`, the configured audience and required expiration, retaining the
+existing subject/session checks. See [Privy's token contract](https://docs.privy.io/authentication/user-authentication/access-tokens)
+and [jose's remote JWKS resolver](https://github.com/panva/jose/blob/main/docs/jwks/remote/functions/createRemoteJWKSet.md).
+
+The resolver is reused across requests with a 5-second fetch timeout, a 10-minute
+cache lifetime and a 30-second cooldown after a successful fetch. An unknown key
+fails closed during that cooldown; a later request refreshes the JWKS and can
+accept a rotated signing key without a restart. Redirects are not followed.
+Network, HTTP, JSON, key-selection and signature failures return no session.
+Previously fetched keys can verify signatures while the cache is fresh; a failed
+refresh never permits stale-cache fallback after expiry.
+
+Verification runs in the web tier. The Oracle Agents API still checks its separate
+service bearer and trusts the forwarded verified owner. Adding these settings only
+to Oracle's `/etc/pairfi-terminal-next/runtime.json` does not configure the web
+deployment. Existing Oracle installation bundles and fixed-PEM staging instructions
+describe the older deployed version; this source change does not update them.
+No Oracle/Vercel configuration, services or V1 files were changed. The standalone
+auth tests use generated keys and mocked HTTP responses, with no live credentials.
 
 The verified subject maps to `usr_<sha256(Privy DID)>`. The existing authenticated
 server-to-server proxy forwards that identity using its private service bearer.
@@ -179,7 +203,7 @@ Prisma's full-schema migration history, use `prisma migrate deploy` against that
 reviewed full-schema target instead of manually applying SQL. Do not mark an
 unrelated service migration applied merely to bypass a missing table.
 
-After migration, configure the public verification key, explicit transfer source
+After migration, configure the trusted Privy JWKS URL/app ID, explicit transfer source
 and existing observation sources. Start one supervised Agents worker, verify its
 health by inspecting AgentRun/nextRunAt on a test account, and then enable it for
 users. Existing hashless transfer cursors will require a replay on their next scan.
@@ -205,6 +229,7 @@ pnpm typecheck --incremental false
 pnpm lint
 pnpm build:safe
 pnpm exec next build --webpack
+pnpm validate:privy-session
 pnpm validate:agents-runtime
 pnpm validate:agents-runtime-db
 ```
