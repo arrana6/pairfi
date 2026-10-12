@@ -58,6 +58,7 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
 
 export async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
   const url = new URL(pathname, base);
+  if (url.origin !== base.origin || url.username || url.password) throw new Error("Invalid native API origin");
   const headers = {
     authorization: `Bearer ${env.PAIRFI_NATIVE_API_TOKEN}`,
     "x-pairfi-preview-host": previewHost,
