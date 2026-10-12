@@ -1,3 +1,4 @@
+import { assertDistinctPairAssets } from "@/lib/agents/asset-identity";
 import { checkActiveLimit, lockAgentOwner, RUN_NOW_INTERVAL_MS, AgentLimitError } from "@/lib/agents/runtime/limits";
 import { persistSuggestionNotification } from "@/lib/agents/runtime/notifications";
 import { Prisma, type AgentActivityKind } from "@/lib/generated/prisma/client";
@@ -220,11 +221,12 @@ export class PrismaStrategyStore implements StrategyStore {
   }
 
   async saveSuggestion(suggestion: AgentSuggestion, run?: AgentRun): Promise<void> {
+    assertDistinctPairAssets(suggestion);
     await this.fenced(run, async (db) => {
-      await db.agentSuggestion.createMany({ skipDuplicates: true, data: {
+      const inserted = await db.agentSuggestion.createMany({ skipDuplicates: true, data: {
         ...suggestionData(suggestion), id: suggestion.id, status: suggestion.status, createdAt: new Date(suggestion.createdAt),
       } });
-      await persistSuggestionNotification(db, suggestion);
+      if (inserted.count) await persistSuggestionNotification(db, suggestion);
     });
   }
 

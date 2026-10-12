@@ -1,4 +1,5 @@
 import { loadObservationCatalog, loadObservationDetails } from "@/lib/agents/observations/catalog";
+import { isSameAsset, isSelfPair } from "@/lib/agents/asset-identity";
 import { loadIntelligenceHistory } from "@/lib/intel/terminal/history";
 import type { IntelligenceHistory } from "@/lib/intel/terminal/types";
 import { createObservationApi, type PairFiMarketState, type TransferActivity } from "@/lib/agents/observations/service";
@@ -93,8 +94,16 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     api.getMarketIntelligence(asset.token, { chainId: asset.chainId, asOf: query.now, marketLimit: 1 }),
   ]);
   const current = detail ?? asset;
-  const related = pools.filter((pool) => pool.baseToken === current.token || pool.quoteToken === current.token);
-  const quote = related.find((pool) => pool.baseToken === current.token) ?? related[0] ?? null;
+  const isCurrent = (address: string, chainId: number) => isSameAsset(
+    { chainId: current.chainId, address: current.token }, { chainId, address },
+  );
+  const related = pools.filter((pool) => isCurrent(pool.baseToken, pool.chainId) || isCurrent(pool.quoteToken, pool.chainId));
+  const validPools = related.filter((pool) => !isSelfPair({ baseToken: pool.baseToken, quoteAsset: pool.quoteToken }, pool.chainId));
+  // Both pool sides enter the asset catalog. A quote-side asset must use the
+  // opposite token, never the pool's quote (which would be the asset itself).
+  const quote = validPools.find((pool) => isCurrent(pool.baseToken, pool.chainId)) ?? validPools[0] ?? null;
+  if (related.length > 0 && !quote) return null;
+  const baseSide = quote && isCurrent(quote.baseToken, quote.chainId);
   const walletKnown = transfers.completeness === "complete";
   const primary = intelligence.markets.find(row => row.market.assetSide === "base");
   const volumeGrowth = primary?.windows["24h"].vsPrevious.volumeUsd.percent;
@@ -124,8 +133,8 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     walletConvergence: wallets.find((r) => r.classification === "WALLET_CONVERGENCE")?.evidence?.walletCount as number | undefined ?? (walletKnown ? 0 : null),
     walletActivitySpike: walletKnown ? wallets.some((row) => row.classification === "HIGH_ACTIVITY") : null,
     listedOnPairFi: market.listed,
-    quoteAsset: quote?.quoteToken ?? null,
-    quoteSymbol: quote?.quoteSymbol ?? null,
+    quoteAsset: quote ? (baseSide ? quote.quoteToken : quote.baseToken) : null,
+    quoteSymbol: quote ? (baseSide ? quote.quoteSymbol : quote.baseSymbol) : null,
     creator: addressMetadata(related, "creator"),
     poolAddress: quote?.poolAddress ?? null,
     evidence: {

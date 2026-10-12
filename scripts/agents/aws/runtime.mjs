@@ -1,4 +1,4 @@
-import { pathToFileURL } from 'node:url';
+import { isMainModule } from './entrypoint.mjs';
 import { applyConfig, credentialConfig } from './config.mjs';
 
 export async function main() {
@@ -11,6 +11,6 @@ export async function main() {
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMainModule(import.meta.url)) {
   main().catch(() => { console.error('AWS API bootstrap failed; credentials suppressed.'); process.exitCode = 1; });
 }

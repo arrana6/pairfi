@@ -2,7 +2,7 @@
 import pg from 'pg';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { isMainModule } from './entrypoint.mjs';
 import { credentialConfig, DATABASE } from './config.mjs';
 
 export function validateDatabaseFacts({ identity, tables, ledger, index }, expected) {
@@ -59,6 +59,6 @@ export async function main() {
     console.log('PASS read-only DB identity, 49 tables, exact 17 migration checksums, overlap index' + (process.argv.includes('--expect-empty') ? ', 13 empty application tables' : ''));
   } finally { await client.end(); }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMainModule(import.meta.url)) {
   main().catch(() => { console.error('FAIL database verification; connection details suppressed.'); process.exitCode = 1; });
 }

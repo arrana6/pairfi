@@ -1,3 +1,4 @@
+import { isSelfPair } from "@/lib/agents/asset-identity";
 import type { AgentSuggestion, ConfidenceLabel, PairCategory } from "@/lib/agents/live/types";
 import type { TrendResult } from "@/lib/agents/live/trends/provider";
 import { hasMeasurableActivity, type NativePairSignal, type QuoteCandidate } from "@/lib/agents/live/scout/signals";
@@ -40,7 +41,7 @@ export function generatePairScoutSuggestions(input: ScoutGenerationInput): Scout
     const taken = new Set(rows.map((pair) => pair.quoteAsset.toLowerCase()));
     for (const quote of usableQuotes) {
       const quoteAddress = quote.address.toLowerCase();
-      if (taken.has(quoteAddress) || quoteAddress === primary.baseToken.toLowerCase()) continue;
+      if (taken.has(quoteAddress) || isSelfPair({ baseToken: primary.baseToken, quoteAsset: quoteAddress })) continue;
       suggestions.push(buildSuggestion(primary, quote, input.trends, input.now));
     }
   }

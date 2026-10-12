@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isSelfPair } from "@/lib/agents/asset-identity";
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
 import { explainOpportunity } from "@/lib/agents/strategy/reasoning";
 import { isAgentAddress, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
@@ -21,6 +22,7 @@ export function chooseAction(input: {
   score: number | null;
   signals: AgentSignal[];
 }): SuggestedAction | null {
+  if (isSelfPair({ baseToken: input.observation.subjectRef, quoteAsset: input.observation.quoteAsset }, input.observation.chainId)) return null;
   if (input.score == null) return null;
   const liquidity = input.observation.liquidityUsd;
   const minimumLiquidity = input.strategy.minLiquidityUsd;
@@ -59,6 +61,7 @@ export function toStrategySuggestion(input: {
   const confidence = input.ranked.signals.length === 0 ? 0 : Math.round((available / input.ranked.signals.length) * 100);
   const baseToken = isAgentAddress(observation.subjectRef) ? observation.subjectRef.toLowerCase() : ZERO_ADDRESS;
   const quoteAsset = isAgentAddress(observation.quoteAsset) ? observation.quoteAsset.toLowerCase() : ZERO_ADDRESS;
+  if (isSelfPair({ baseToken, quoteAsset }, observation.chainId)) return null;
   const creator = isAgentAddress(observation.creator) ? observation.creator.toLowerCase() : ZERO_ADDRESS;
   const stock = observation.assetType === "RWA" || observation.assetType === "STOCK_TOKEN";
   return {
@@ -74,6 +77,7 @@ export function toStrategySuggestion(input: {
     confidenceLabel: confidence >= 75 ? "high" : confidence >= 40 ? "medium" : "low",
     rationale: input.ranked.reasoning.reasons,
     signalData: {
+      chainId: observation.chainId,
       strategyType: input.strategyType,
       subjectKind: observation.subjectKind,
       subjectRef: observation.subjectRef,

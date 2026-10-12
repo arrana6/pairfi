@@ -20,11 +20,11 @@ const result = await esbuild.build({
   platform: 'node', target: 'node22', format: 'esm', external: ['pg-native'], metafile: true,
   banner: { js: 'import {createRequire} from "node:module"; import {fileURLToPath} from "node:url"; import {dirname} from "node:path"; const require=createRequire(import.meta.url); const __filename=fileURLToPath(import.meta.url); const __dirname=dirname(__filename);' },
 });
-const files = ['config.mjs', 'runtime.mjs', 'worker-runtime.mjs', 'isolation-check.mjs', 'health-check.mjs',
+const files = ['config.mjs', 'entrypoint.mjs', 'runtime.mjs', 'worker-runtime.mjs', 'isolation-check.mjs', 'health-check.mjs',
   'source-check.mjs', 'check-headroom.py', 'preinstall.sh', 'postinstall.sh', 'configure.py',
   'verify-checksums.py', 'pairfi-terminal-agents-api.service', 'pairfi-terminal-agents-worker.service'];
 for (const name of files) fs.copyFileSync(path.join('scripts/agents/aws', name), path.join(output, name));
-for (const name of ['INSTALL.md', 'ROLLBACK.md', 'ARCHITECTURE.md']) fs.copyFileSync(path.join('docs/agents/aws', name), path.join(output, name));
+for (const name of ['INSTALL.md', 'ROLLBACK.md', 'ARCHITECTURE.md', 'SELF-PAIR-FIX.md']) fs.copyFileSync(path.join('docs/agents/aws', name), path.join(output, name));
 fs.mkdirSync(path.join(output, 'contracts/deployments'), { recursive: true });
 fs.copyFileSync('contracts/deployments/46630.json', path.join(output, 'contracts/deployments/46630.json'));
 const tables = [...fs.readFileSync('prisma/schema.prisma', 'utf8').matchAll(/^model (\w+) \{/gm)].map(match => match[1]);
@@ -39,7 +39,7 @@ fs.writeFileSync(path.join(output, 'source-inputs.sha256'), sourceInputs.map(fil
 fs.writeFileSync(path.join(output, 'provenance.json'), JSON.stringify({ sourceCommit: commit, sourceArchiveSha256: archiveSha,
   branch: 'integration/pairfi-terminal-next', node: process.version, esbuild: esbuild.version,
   lockSha256: sha('pnpm-lock.yaml'), schemaSha256: sha('prisma/schema.prisma'), externalImports: imports,
-  entryPoints: ['scripts/agents/server.ts', 'scripts/agents/aws/worker-entry.ts'],
+  entryPoints: Object.values(result.metafile.outputs).flatMap(file => file.entryPoint ? [file.entryPoint] : []).sort(),
   servicesStarted: false, pushed: false }, null, 2) + '\n');
 fs.writeFileSync(path.join(output, 'package.json'), JSON.stringify({ name: 'pairfi-terminal-next-aws', private: true, type: 'module', engines: { node: '22.23.2' }, dependencies: {} }, null, 2) + '\n');
 // Metadata is build evidence, outside the transferable release directory.

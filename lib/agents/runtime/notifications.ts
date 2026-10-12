@@ -1,11 +1,12 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { isSelfPair } from "@/lib/agents/asset-identity";
 import { agentsDatabase, withAgentsTransaction, type AgentsDatabase } from "@/lib/agents/db";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { randomUUID } from "node:crypto";
 
 export function qualifyingSuggestion(s: AgentSuggestion) {
-  return s.status === "SUGGESTED" && s.score >= 70 && s.confidence >= 40 &&
+  return !isSelfPair(s) && s.status === "SUGGESTED" && s.score >= 70 && s.confidence >= 40 &&
     ["OPPORTUNITY", "PROPOSE_PAIR", "AVOID"].includes(s.suggestedAction ?? "");
 }
 

@@ -1,3 +1,4 @@
+import { assertDistinctPairAssets } from "@/lib/agents/asset-identity";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 import type { AgentActivityEvent, AgentDefinition, AgentRun, AgentSignal, StrategyPairProposal } from "@/lib/agents/strategy/types";
 
@@ -85,6 +86,7 @@ export class MemoryStrategyStore implements StrategyStore {
   }
 
   async saveSuggestion(suggestion: AgentSuggestion): Promise<void> {
+    assertDistinctPairAssets(suggestion);
     if (!this.suggestions.some((item) => item.id === suggestion.id)) this.suggestions.push(suggestion);
   }
 

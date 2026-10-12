@@ -1,3 +1,4 @@
+import { isSelfPair } from "@/lib/agents/asset-identity";
 import { withAgentsTransaction } from "@/lib/agents/db";
 import { strategyRunAttempt } from "@/lib/agents/runtime/attempt-context";
 import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
@@ -189,6 +190,7 @@ export async function startPairBuilder(input: { baseToken: string; quoteAsset: s
   const baseToken = normalizeAgentAddress(input.baseToken);
   const quoteAsset = normalizeAgentAddress(input.quoteAsset);
   if (!baseToken || !quoteAsset) throw new AgentFlowError("Base token and quote asset must be addresses.", 400);
+  if (isSelfPair({ baseToken, quoteAsset })) throw new AgentFlowError("Pair proposals require two different assets.", 400);
   const now = input.now ?? new Date();
   const suggestion = input.suggestionId ? await getSuggestion(input.suggestionId, now) : null;
   if (input.suggestionId && !suggestion) throw new AgentFlowError("Suggestion not found.", 404);
@@ -266,6 +268,7 @@ async function createProposal(input: {
   now: Date;
   expiresAt: Date;
 }): Promise<ProposalView> {
+  if (isSelfPair(input)) throw new AgentFlowError("Pair proposals require two different assets.", 400);
   const proposalId = input.suggestionId ? `suggestion:${input.suggestionId}` : randomUUID();
   if (input.suggestionId) {
     const existing = await database().agentPairProposal.findUnique({ where: { id: proposalId } });
@@ -418,6 +421,7 @@ function createdAfter(pair: NativeMarketFact, baseToken: string, quoteAsset: str
 
 async function persistSuggestions(suggestions: AgentSuggestion[]) {
   for (const draft of suggestions) {
+    if (isSelfPair(draft)) throw new AgentFlowError("Pair proposals require two different assets.", 400);
     const existing = await database().agentSuggestion.findUnique({ where: { id: draft.id } });
     const data = {
       agentType: draft.agentType,

@@ -1,3 +1,4 @@
+import { assertDistinctPairAssets } from "@/lib/agents/asset-identity";
 import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { agentsDatabase } from "@/lib/agents/db";
@@ -20,9 +21,7 @@ export function createPairBuilderGateway(): PairProposalGateway {
       if (!isAgentAddress(input.suggestion.baseToken) || !isAgentAddress(input.suggestion.quoteAsset)) {
         throw new Error("Pair proposals require token and quote addresses.");
       }
-      if (input.suggestion.baseToken === input.suggestion.quoteAsset) {
-        throw new Error("Pair proposals require two different assets.");
-      }
+      assertDistinctPairAssets(input.suggestion);
       await persistSuggestion(input.suggestion);
       const owner = await agentsDatabase().agentDefinition.findUnique({ where: { id: input.agentId } });
       const view = await agentRequestIdentity.run(owner?.ownerId ?? null, () => startPairBuilder({

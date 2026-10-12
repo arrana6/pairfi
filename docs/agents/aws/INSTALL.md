@@ -12,9 +12,9 @@ read -r -p 'Existing SSH private-key path: ' SSH_KEY
 test "$AWS_HOST" != 129.151.213.201
 test -f "$SSH_KEY"
 cd /Users/arcrypto/Documents/PairFi
-shasum -a 256 terminal-next-aws-verifier-fix-release.tar.gz
-ssh -i "$SSH_KEY" -o StrictHostKeyChecking=yes "ubuntu@$AWS_HOST" 'test ! -e ~/terminal-next-aws-verifier-fix-stage && mkdir -m 700 ~/terminal-next-aws-verifier-fix-stage'
-scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes terminal-next-aws-verifier-fix-release.tar.gz "ubuntu@$AWS_HOST:terminal-next-aws-verifier-fix-stage/"
+shasum -a 256 terminal-next-aws-self-pair-fix-release.tar.gz
+ssh -i "$SSH_KEY" -o StrictHostKeyChecking=yes "ubuntu@$AWS_HOST" 'test ! -e ~/terminal-next-aws-self-pair-fix-stage && mkdir -m 700 ~/terminal-next-aws-self-pair-fix-stage'
+scp -i "$SSH_KEY" -o StrictHostKeyChecking=yes terminal-next-aws-self-pair-fix-release.tar.gz "ubuntu@$AWS_HOST:terminal-next-aws-self-pair-fix-stage/"
 ```
 
 Compare the archive digest with the independently retained local final report, not merely a checksum sent alongside the archive.
@@ -24,19 +24,19 @@ Compare the archive digest with the independently retained local final report, n
 On AWS as `ubuntu`, inspect archive paths before extraction, verify its trusted digest, and extract only after the match. Set the digest from the Mac report.
 
 ```bash
-cd ~/terminal-next-aws-verifier-fix-stage
+cd ~/terminal-next-aws-self-pair-fix-stage
 read -r -p 'Trusted archive SHA256 from Mac: ' EXPECTED_SHA
-printf '%s  terminal-next-aws-verifier-fix-release.tar.gz\n' "$EXPECTED_SHA" | sha256sum -c -
-tar -tzf terminal-next-aws-verifier-fix-release.tar.gz
-tar --no-same-owner --no-same-permissions -xzf terminal-next-aws-verifier-fix-release.tar.gz
-cd terminal-next-aws-verifier-fix-release
+printf '%s  terminal-next-aws-self-pair-fix-release.tar.gz\n' "$EXPECTED_SHA" | sha256sum -c -
+tar -tzf terminal-next-aws-self-pair-fix-release.tar.gz
+tar --no-same-owner --no-same-permissions -xzf terminal-next-aws-self-pair-fix-release.tar.gz
+cd terminal-next-aws-self-pair-fix-release
 sha256sum -c SHA256SUMS
 python3 verify-checksums.py
 ```
 
 ## 3–5. Root-only runtime, AWS bearer, authenticated source configuration
 
-For a retry after the address-verifier failure, retain the existing root-only credentials and skip `configure.py`. Run the isolation check and `preinstall.sh` below against this newly staged release before installing or starting anything. The verifier uses `host(inet_server_addr())` to remove PostgreSQL's `/32` display suffix; it still requires exactly `127.0.0.1`, the dedicated database and role, and port 5432. IPv6 loopback (`::1`) remains rejected under the existing IPv4-only configuration.
+For a retry after the invalid self-pair acceptance failure, retain the existing root-only credentials and skip `configure.py`. Run the isolation check and `preinstall.sh` below against this newly staged release before installing or starting anything. The verifier uses `host(inet_server_addr())` to remove PostgreSQL's `/32` display suffix; it still requires exactly `127.0.0.1`, the dedicated database and role, and port 5432. IPv6 loopback (`::1`) remains rejected under the existing IPv4-only configuration.
 
 Verify the hostname/instance and Ubuntu release again, then run the helper below. It prompts invisibly for the **existing dedicated AWS DB password**, Native token and Discovery token. Obtain them from authorized root-only credential storage without printing them. Never reset the DB password. Enter current approved HTTPS source URLs and a chain-46630 HTTPS RPC origin. Do not copy old Oracle runtime.json. The helper generates a fresh AWS API bearer internally with `secrets.token_hex(32)` and exclusive mode-0600 file creation; it never displays it. Do not put secrets in shell arguments, shell history, logs or this release.
 
@@ -56,7 +56,7 @@ The package is self-contained JS targeting Node 22; no npm/pnpm install is requi
 ```bash
 sudo -s
 set -euo pipefail
-cd /home/ubuntu/terminal-next-aws-verifier-fix-stage/terminal-next-aws-verifier-fix-release
+cd /home/ubuntu/terminal-next-aws-self-pair-fix-stage/terminal-next-aws-self-pair-fix-release
 RC=$(python3 -c 'import json; print(json.load(open("provenance.json"))["sourceCommit"])')
 ROOT=/opt/pairfi-terminal-next-agents
 RELEASE="$ROOT/releases/$RC"
@@ -81,6 +81,10 @@ install -m 0644 "$RELEASE/pairfi-terminal-agents-worker.service" /etc/systemd/sy
 rm -f /etc/pairfi-terminal-next/worker-start-approved
 systemd-analyze verify /etc/systemd/system/pairfi-terminal-agents-api.service /etc/systemd/system/pairfi-terminal-agents-worker.service
 ```
+
+The acceptance of RC `5a3cc2fbe0e13d342c29ef33e9ae8a67d4664714` installed temporary systemd drop-ins that pinned startup/precheck paths to that immutable RC. Before a future authorized switch, inspect `systemctl cat` for both units, back up any existing `.service.d` directories alongside the units, and update only those pinned entry paths to their equivalent `/opt/pairfi-terminal-next-agents/current/` paths. Preserve every isolation check, resource limit and worker approval gate. Do not leave either effective unit pointing at the old RC. Do not delete unrelated overrides.
+
+The new `entrypoint.mjs` compares real filesystem paths so the API/worker bootstrap and bundled DB verifier execute through `current`. Run both runtime files with `--check-config` through `current` and require their explicit PASS output; a zero exit code with no output is a failure. The read-only DB verifier must also print its explicit PASS. These checks do not approve starting a worker.
 
 ## 9–11. Reload, start API only, accept
 

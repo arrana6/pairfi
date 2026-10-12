@@ -1,4 +1,5 @@
 import { strategyRunAttempt } from "@/lib/agents/runtime/attempt-context";
+import { isSelfPair } from "@/lib/agents/asset-identity";
 
 import { observationQuery, type ObservationProvider } from "@/lib/agents/strategy/observations";
 import type { PairProposalGateway } from "@/lib/agents/strategy/proposals";
@@ -40,6 +41,7 @@ export async function executeClaimedRun(input: {
     const proposalIds: string[] = [];
     let signalCount = 0;
     for (const observation of batch.observations) {
+      if (isSelfPair({ baseToken: observation.subjectRef, quoteAsset: observation.quoteAsset }, observation.chainId)) continue;
       if (!candidate(observation.assetType, observation.universe, observation.ageHours, observation.volumeUsd, input.definition)) continue;
       const signals = buildSignals({
         observation,
