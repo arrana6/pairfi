@@ -35,7 +35,7 @@ export async function main() {
   try {
     await client.connect();
     const identity = (await client.query(`SELECT current_database() AS database, current_user AS role,
-      inet_server_addr()::text AS address, inet_server_port() AS port, current_setting('transaction_read_only') AS readonly`)).rows[0];
+      host(inet_server_addr()) AS address, inet_server_port() AS port, current_setting('transaction_read_only') AS readonly`)).rows[0];
     const tables = (await client.query(`SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations'`)).rows.map(row => row.tablename);
     const ledger = (await client.query('SELECT migration_name, checksum, finished_at, rolled_back_at FROM public._prisma_migrations')).rows;
     const index = (await client.query(`SELECT i.indisunique, i.indisvalid, i.indisready, pg_get_indexdef(i.indexrelid) AS definition,
