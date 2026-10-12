@@ -66,7 +66,10 @@ async function providerIntegration() {
     assert.equal(base.whaleAccumulationWallets, 0);
     assert.equal(base.evidence.walletCoverage, "complete");
     assert.ok(base.evidence.intelligence);
-    assert.equal(batch.observations.find(row => row.subjectRef === QUOTE)?.buyCount, 2);
+    const quote = batch.observations.find(row => row.subjectRef === QUOTE)!;
+    assert.equal(quote.buyCount, 2);
+    assert.equal(quote.quoteAsset, TOKEN, "Quote-side observations must use the opposite asset");
+    assert.equal(quote.quoteSymbol, "BASE");
     const catalog = emptyObservationCatalog(now, 4663, 46630);
     catalog.transferCoverage = { historyComplete: true, windowComplete: true, truncated: false, coveredFrom: null, coveredTo: null };
     hasCursor = false;
@@ -97,7 +100,7 @@ async function notificationIntegration() {
       update: async () => ({ id: "agent", ownerId: owner }),
     },
     agentRun: { findUnique: async () => activeRun },
-    agentSuggestion: { createMany: async () => { suggestionWrites++; } },
+    agentSuggestion: { createMany: async () => { suggestionWrites++; return { count: 1 }; } },
     agentNotificationPreference: { findUnique: async () => preference() },
     agentNotification: {
       createMany: async ({ data }: { data: AgentNotification }) => { if (!notifications.has(data.id)) notifications.set(data.id, { ...data, readAt: null }); },
@@ -124,7 +127,7 @@ async function notificationIntegration() {
     },
   } as unknown as AgentsDatabase;
   const suggestion = { id: "suggestion", definitionId: "agent", status: "SUGGESTED", score: 85, confidence: 80, suggestedAction: "OPPORTUNITY",
-    baseToken: TOKEN, baseSymbol: "BASE", quoteSymbol: "QUOTE", rationale: ["Observed wallet convergence."], createdAt: now.toISOString() } as AgentSuggestion;
+    baseToken: TOKEN, baseSymbol: "BASE", quoteAsset: QUOTE, quoteSymbol: "QUOTE", rationale: ["Observed wallet convergence."], createdAt: now.toISOString() } as AgentSuggestion;
   setAgentsDatabaseForTests(db);
   try {
     await persistSuggestionNotification(db, { ...suggestion, score: 69 });
