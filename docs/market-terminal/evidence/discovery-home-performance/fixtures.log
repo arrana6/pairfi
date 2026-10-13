@@ -1,0 +1,14 @@
+PASS exact count, canonical pool, protocol and chain partition: all
+PASS exact count, canonical pool, protocol and chain partition: uniswap-v2
+PASS exact count, canonical pool, protocol and chain partition: uniswap-v4
+PASS empty page has no invented pool counts
+PASS ranking and complete pagination without duplicates: all
+PASS ranking and complete pagination without duplicates: uniswap-v2
+PASS ranking and complete pagination without duplicates: uniswap-v4
+PASS new first page with exact peer counts
+PASS liquidity first page with exact peer counts
+PASS volume first page with exact peer counts
+PASS trending first page with exact peer counts
+PASS new board preserves all-age peer-count semantics
+PASS missing count fails explicitly instead of becoming one or zero
+{"classification":"FIXTURE","passed":13,"failed":0,"statementTimeoutMs":3500}

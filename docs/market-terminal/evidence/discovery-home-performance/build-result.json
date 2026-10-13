@@ -1,0 +1,15 @@
+{
+  "classification": "STATIC / CODE REVIEW",
+  "result": "PASS",
+  "command": "VERCEL=1 PAIRFI_BUILD_MEMORY_CACHE=1 pnpm exec next build --webpack",
+  "compilerSeconds": 71,
+  "exitCode": 0,
+  "migrations": "NOT RUN",
+  "deployed": false,
+  "notes": [
+    "Initial sandbox build could not fetch Google Fonts.",
+    "An early retry encountered the build lock; final retry succeeded after completion.",
+    "Only regenerable webpack caches were cleared; memory caching used.",
+    "Existing dependency warnings remain."
+  ]
+}

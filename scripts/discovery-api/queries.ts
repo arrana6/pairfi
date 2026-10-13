@@ -1,10 +1,11 @@
 import { tokenAmount } from "@/lib/discovery/terminal";
 import { aggregateDiscoveryCandles } from "@/lib/discovery/candles";
 import { humanAmount, mulPrice } from "@/lib/discovery/pricing";
-import { pairRankRepresentativeSql, canonicalPoolOrderSql } from "@/lib/discovery/pair-sql";
+import { pairRankRepresentativeSql } from "@/lib/discovery/pair-sql";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { PoolClient } from "pg";
 import { rows, sqlRows } from "./db";
+import { homePoolsQuery } from "./home-pools";
 import { homeCatalogQuery, type CatalogPage, type NativeRankRow } from "@/lib/home/catalog-query";
 import { clampHomeLimit, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
 import { discoveryRow } from "@/lib/home/discovery-row";
@@ -91,16 +92,11 @@ export async function home(db: PoolClient, input: HomeInput) {
   const hasMore=page.entries.length>limit;
   page.entries=page.entries.slice(0,limit);
   const ids=page.entries.filter(e=>e.source==='discovery').map(e=>e.id);
-  const markets=ids.length ? await sqlRows<DiscoveryMarketRecord & {representativeId?:string}>(db,
-    Prisma.sql`SELECT p.*,m.id AS "representativeId" FROM "DiscoveredMarket" m CROSS JOIN LATERAL (
-      SELECT p.* FROM (SELECT * FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p
-      WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND (${venue}::text='all' OR p."venueId"=${venue})
-      ORDER BY ${canonicalPoolOrderSql(now)} LIMIT 1
-    ) p WHERE m.id=ANY(${ids}::text[])`) : [];
+  const markets=ids.length ? await sqlRows<DiscoveryMarketRecord & {representativeId:string;poolCount:number}>(db,
+    homePoolsQuery(ids,venue,now)) : [];
+  if(markets.length!==ids.length||markets.some(m=>!Number.isInteger(m.poolCount)||m.poolCount<1))throw new Error('discovery_home_pools_unavailable');
   const views=await hydrate(db,markets,now);
-  const counts=ids.length?await rows<{id:string;count:number}>(db,`SELECT m.id,(SELECT count(*)::int FROM (SELECT "chainId","quoteAssetId","venueId" FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND ($2::text='all' OR p."venueId"=$2)) count FROM "DiscoveredMarket" m WHERE m.id=ANY($1::text[])`,[ids,venue]):[];
-  const countMap=new Map(counts.map(c=>[c.id,c.count]));
-  const byId=new Map(views.map((v,i)=>[markets[i].representativeId??v.marketKey,{...discoveryRow(v,{change24hPct:v.change24hPct}),poolCount:countMap.get(markets[i].representativeId??v.marketKey)??1}]));
+  const byId=new Map(views.map((v,i)=>[markets[i].representativeId,{...discoveryRow(v,{change24hPct:v.change24hPct}),poolCount:markets[i].poolCount}]));
   const count=null;
   return {markets:page.entries.map(e=>e.source==='pairfi'?{id:`pairfi:${e.id}`,source:'pairfi'}:byId.get(e.id)),
     count,nextOffset:hasMore?offset+page.entries.length:null,

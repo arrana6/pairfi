@@ -1,0 +1,20 @@
+
+> pairfi@0.1.0 validate:terminal-native-transport /Users/arcrypto/Documents/PairFi/terminal-native-transport-fix
+> node --import tsx scripts/validate-terminal-native-transport.ts
+
+PASS hosted DB denied, no DATABASE_URL, native venue returns exact data
+PASS combined feed reuses Discovery ranking and hydrates exact native IDs
+PASS Discovery-only filters skip Native; pagination and every board are forwarded
+PASS Native HTTP, JSON, soft and network failures remain explicit; Discovery survives
+PASS missing/malformed Native config and untrusted host never fall back to DB
+PASS remote development uses Native transport with local DB refusal intact
+PASS chain, source, pair links, duplicate and broken pagination are rejected
+PASS native enumeration spans pages and refuses federation overflow
+PASS native sorting preserves exact decimals, ties, new-window and null ordering
+PASS unknown metrics stay null; failed summary does not fabricate status/freshness
+PASS Discovery outage preserves native rows with explicit partial result
+PASS working home route still proxies and shares summary enrichment
+PASS valid empty, invalid parameters, and out-of-range pages stay distinct from outage
+PASS intentional local development keeps factory validation and DB reader
+PASS static boundary selects remote before DB; route derives real request host
+{"result":"PASS","fixtureGroups":14,"staticChecks":1,"databaseUrls":"ABSENT","networkCalls":0}

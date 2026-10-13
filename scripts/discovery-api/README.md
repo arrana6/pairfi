@@ -21,6 +21,29 @@ Existing indexes select bounded candidate IDs before the shared SQL ranking. The
 
 One look-ahead row determines `nextOffset`; per-request exact totals are intentionally unavailable. Do not substitute estimates or zero. The UI displays “Live market catalog.” The status endpoint reports checkpoints and shard coverage without expensive table-wide counts. Metrics remain unavailable unless the existing continuous 24-hour coverage predicate is satisfied. Complete-metric rankings use the shared full SQL path; their performance must be rechecked as coverage changes.
 
+`/home`'s separate row-level `poolCount` is exact: all indexed pools with the
+same chain, oriented base/quote pair, and requested protocol (both protocols for
+All). It includes older peers even on New. It is not a catalog total or ranking
+denominator. Count and canonical-pool selection now share one peer scan, using
+`DiscoveredMarket_pair_lookup_idx` on `(chainId, baseAssetId, quoteAssetId, venueId)`.
+The 3.5-second statement timeout is unchanged. Missing peer/count results fail
+the read explicitly; they never become one or zero.
+
+The focused `20261013140000_discovery_home_pair_lookup` migration is a prerequisite
+for a later authorized Discovery release. It has been tested only on disposable
+local PostgreSQL; integration does not apply it to Oracle. Its concurrent index
+creation must run outside a transaction, and a later operator must verify
+`pg_index.indisvalid` before accepting it. No existing indexes are removed.
+
+Local verification scripts: `scripts/validate-discovery-home-performance.ts`
+uses rollback-only temporary fixtures in `pairfi_discovery_fixture`;
+`scripts/measure-discovery-home-performance.ts` records 20 requests to a loopback
+candidate against a restored snapshot. Set `PAIRFI_API_DB_CONFIG` to a local JSON
+configuration (user and database), and use a local test token for HTTP probes.
+Snapshot runs are HISTORICAL REPLAY, not deployed performance acceptance. See
+`docs/market-terminal/DISCOVERY_HOME_PERFORMANCE_FIX_REPORT.md` for evidence and
+the remaining deployment/validation gates.
+
 Preview guards currently allow up to 200 native ranking records, 50 returned rows and offsets through 5,000. Oversized federation/pagination requests fail explicitly; they are not silently truncated. Offset ordering is deterministic for a fixed snapshot, but active catalog/metric changes between requests can move rows, as on the source branch.
 
 ## Vercel isolation and native source

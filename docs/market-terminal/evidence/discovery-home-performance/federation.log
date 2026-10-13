@@ -1,0 +1,18 @@
+
+> pairfi@0.1.0 validate:terminal-federation /Users/arcrypto/Documents/PairFi/terminal-native-transport-fix
+> node --import tsx scripts/validate-terminal-federation.ts
+
+PASS first All page reads sources in parallel and preserves native-prefix rank
+PASS all pagination crosses Native boundary without skipped or duplicate markets
+PASS source-only, V2/V4, empty and end pages
+PASS independent failures preserve healthy rows, both unavailable stays explicit
+PASS slow Native is aborted at the shared 4.5s deadline; Discovery survives
+PASS slow Discovery is aborted at 4.8s; Native survives without retries or summaries
+PASS Native pagination cannot reset its source deadline
+PASS response headers do not end the body timeout or discard the other source
+PASS concurrent reloads share in-flight reads, settled errors are not cached
+PASS 20 repeated snapshots remain deterministic, with no Native summary calls
+PASS ranked boards preserve authoritative order, offsets, exact metrics and native hydration
+PASS unknown Native ranks never suppress healthy Discovery or become zero
+PASS invalid Discovery identities, duplicate rows and continuation fail closed per source
+{"result":"PASS","fixtureGroups":13,"staticChecks":2,"networkCalls":0,"databaseUrls":"ABSENT"}

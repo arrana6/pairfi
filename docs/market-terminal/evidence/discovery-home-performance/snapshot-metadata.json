@@ -1,0 +1,142 @@
+{
+  "classification": "HISTORICAL REPLAY",
+  "source": "Oracle Discovery, consistent pg_dump of eight read tables",
+  "exportStartedAt": "2026-10-13T13:23:48Z",
+  "databaseVersion": "PostgreSQL 16.15 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.1.1.101), 64-bit",
+  "inventory": [
+    {
+      "chainId": 4663,
+      "venueId": "uniswap-v2",
+      "pools": 111169
+    },
+    {
+      "chainId": 4663,
+      "venueId": "uniswap-v4",
+      "pools": 577619
+    }
+  ],
+  "assets": 499280,
+  "index": {
+    "relname": "DiscoveredMarket_pair_lookup_idx",
+    "bytes": 79020032,
+    "indisvalid": true,
+    "definition": "CREATE INDEX \"DiscoveredMarket_pair_lookup_idx\" ON public.\"DiscoveredMarket\" USING btree (\"chainId\", \"baseAssetId\", \"quoteAssetId\", \"venueId\")"
+  },
+  "checkpoints": [
+    {
+      "id": "4663:catalog-target",
+      "chainId": 4663,
+      "venueId": "catalog-target",
+      "lastBlock": "70482860",
+      "safeBlock": "70482860",
+      "startBlock": "8928",
+      "updatedAt": "2026-09-23T06:37:35.710Z"
+    },
+    {
+      "id": "4663:uniswap-v2",
+      "chainId": 4663,
+      "venueId": "uniswap-v2",
+      "lastBlock": "87544563",
+      "safeBlock": "87544555",
+      "startBlock": "70482860",
+      "updatedAt": "2026-10-13T08:23:42.116Z"
+    },
+    {
+      "id": "4663:uniswap-v2-history-s0",
+      "chainId": 4663,
+      "venueId": "uniswap-v2-history-s0",
+      "lastBlock": "17627411",
+      "safeBlock": "17627403",
+      "startBlock": "8928",
+      "updatedAt": "2026-09-24T03:53:54.789Z"
+    },
+    {
+      "id": "4663:uniswap-v2-history-s1",
+      "chainId": 4663,
+      "venueId": "uniswap-v2-history-s1",
+      "lastBlock": "35245894",
+      "safeBlock": "35245886",
+      "startBlock": "17627412",
+      "updatedAt": "2026-09-24T04:50:18.082Z"
+    },
+    {
+      "id": "4663:uniswap-v2-history-s2",
+      "chainId": 4663,
+      "venueId": "uniswap-v2-history-s2",
+      "lastBlock": "52864377",
+      "safeBlock": "52864369",
+      "startBlock": "35245895",
+      "updatedAt": "2026-09-24T05:05:33.751Z"
+    },
+    {
+      "id": "4663:uniswap-v2-history-s3",
+      "chainId": 4663,
+      "venueId": "uniswap-v2-history-s3",
+      "lastBlock": "70482860",
+      "safeBlock": "70482852",
+      "startBlock": "52864378",
+      "updatedAt": "2026-09-24T08:56:01.833Z"
+    },
+    {
+      "id": "4663:uniswap-v4",
+      "chainId": 4663,
+      "venueId": "uniswap-v4",
+      "lastBlock": "87544447",
+      "safeBlock": "87544439",
+      "startBlock": "70482860",
+      "updatedAt": "2026-10-13T08:23:38.562Z"
+    },
+    {
+      "id": "4663:uniswap-v4-history-s0",
+      "chainId": 4663,
+      "venueId": "uniswap-v4-history-s0",
+      "lastBlock": "17627517",
+      "safeBlock": "17627509",
+      "startBlock": "9070",
+      "updatedAt": "2026-09-25T03:07:40.959Z"
+    },
+    {
+      "id": "4663:uniswap-v4-history-s1",
+      "chainId": 4663,
+      "venueId": "uniswap-v4-history-s1",
+      "lastBlock": "29695933",
+      "safeBlock": "29695925",
+      "startBlock": "17627518",
+      "updatedAt": "2026-09-25T05:04:19.201Z"
+    },
+    {
+      "id": "4663:uniswap-v4-history-s2",
+      "chainId": 4663,
+      "venueId": "uniswap-v4-history-s2",
+      "lastBlock": "48091589",
+      "safeBlock": "48091581",
+      "startBlock": "35245966",
+      "updatedAt": "2026-09-25T04:24:30.270Z"
+    },
+    {
+      "id": "4663:uniswap-v4-history-s3",
+      "chainId": 4663,
+      "venueId": "uniswap-v4-history-s3",
+      "lastBlock": "53564413",
+      "safeBlock": "53564405",
+      "startBlock": "52864414",
+      "updatedAt": "2026-09-24T17:16:25.913Z"
+    }
+  ],
+  "metrics": [
+    {
+      "id": "4663:uniswap-v2",
+      "lastBlock": "87544563",
+      "since": null,
+      "through": "2026-10-13T08:23:39.000Z"
+    },
+    {
+      "id": "4663:uniswap-v4",
+      "lastBlock": "87544447",
+      "since": null,
+      "through": "2026-10-13T08:23:27.000Z"
+    }
+  ],
+  "snapshotSha256": "19c38105cdbf37ed48d032cf80e1ba3ed197ea1060af91bcd2d89543164ef7af",
+  "archiveLastWriteAt": "2026-10-13T13:43:22.231364+00:00"
+}

@@ -664,6 +664,7 @@ model DiscoveredMarket {
   @@index([chainId, createdBlock(sort: Desc)])
   @@index([baseAssetId])
   @@index([quoteAssetId])
+  @@index([chainId, baseAssetId, quoteAssetId, venueId], map: "DiscoveredMarket_pair_lookup_idx")
   @@index([poolId])
   @@index([poolAddress])
   @@index([classification])
