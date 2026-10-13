@@ -1,0 +1,9 @@
+{
+  "result": "PASS",
+  "exitCode": 0,
+  "durationSeconds": 176.31,
+  "cleanBuild": true,
+  "hostedGuardsEnabled": true,
+  "databaseUrls": "ABSENT",
+  "migrations": "NOT RUN"
+}

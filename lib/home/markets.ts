@@ -58,6 +58,7 @@ export type HomeMarketsResult = {
   discoveryCount: number | null;
   discoveryError: string | null;
   nativeError: string | null;
+  rankingError?: string | null;
   board: HomeBoard;
   venue: HomeVenue;
 };

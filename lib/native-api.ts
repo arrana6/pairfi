@@ -28,7 +28,7 @@ export function hostedNativeUnavailableResponse(): Response {
 }
 
 /** Server-side read of one native route. Never sends a browser Origin header. */
-export async function readNativeJson(pathname: string, previewHost: string): Promise<unknown | null> {
+export async function readNativeJson(pathname: string, previewHost: string, signal?: AbortSignal): Promise<unknown | null> {
   if (!nativeApiProxyConfigured() || !/^pairfi-[a-z0-9-]+-me-deb8\.vercel\.app$/.test(previewHost)) return null;
   const base = new URL(process.env.PAIRFI_NATIVE_API_URL!.trim());
   const token = process.env.PAIRFI_NATIVE_API_TOKEN!;
@@ -37,7 +37,7 @@ export async function readNativeJson(pathname: string, previewHost: string): Pro
       headers: { authorization: `Bearer ${token}`, "x-pairfi-preview-host": previewHost },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(4500),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4500)]) : AbortSignal.timeout(4500),
     });
     if (!response.ok) return null;
     return await response.json();

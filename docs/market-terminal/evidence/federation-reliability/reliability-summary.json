@@ -1,0 +1,15 @@
+{
+  "requests": 20,
+  "full": 0,
+  "partialNativeOnly": 20,
+  "partialDiscoveryOnly": 0,
+  "totalFailures": 0,
+  "p50Ms": 4200.5,
+  "p95Ms": 4806,
+  "maxMs": 4909,
+  "allHTTP200": true,
+  "allNativeCount5": true,
+  "allExactly2UpstreamCalls": true,
+  "fullAvailabilityFailures": 20,
+  "nativeSummaryCalls": 0
+}

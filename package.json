@@ -13,6 +13,7 @@
     "validate:terminal-intelligence": "node --import tsx scripts/validate-terminal-intelligence.ts",
     "validate:terminal-backend-integration": "node --import tsx scripts/validate-terminal-backend-integration.ts",
     "validate:terminal-native-transport": "node --import tsx scripts/validate-terminal-native-transport.ts",
+    "validate:terminal-federation": "node --import tsx scripts/validate-terminal-federation.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",

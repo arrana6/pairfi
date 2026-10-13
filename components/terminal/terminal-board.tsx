@@ -42,7 +42,7 @@ function TerminalBoardInner() {
   const limit = 25;
   const { data, isLoading, isError } = useTerminalMarkets({ board, venue, offset, limit });
   const rows = data?.markets ?? [];
-  const unavailable = isError && !data;
+  const unavailable = (isError && !data) || (rows.length === 0 && Boolean(data?.nativeError || data?.discoveryError));
 
   const href = (next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(sp.toString());
@@ -81,17 +81,19 @@ function TerminalBoardInner() {
 
       {data?.nativeError ? <p role="status" className="text-xs text-muted-foreground">{data.nativeError}</p> : null}
       {data?.discoveryError ? <p role="status" className="text-xs text-muted-foreground">{data.discoveryError}</p> : null}
+      {data?.rankingError ? <p role="status" className="text-xs text-muted-foreground">{data.rankingError}</p> : null}
+      {isError && data ? <p role="status" className="text-xs text-muted-foreground">Refresh unavailable. Showing the previous response.</p> : null}
       {rows.some((row) => row.metricsCoverage === "incomplete") ? <p role="status" className="text-xs text-muted-foreground">{PUBLIC_COPY.partialHistory}</p> : null}
 
       {unavailable ? (
         <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">Unavailable</div>
       ) : !isLoading && rows.length === 0 ? (
-        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{PUBLIC_COPY.noMarkets}</div>
+        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{offset > 0 ? "No markets on this page" : PUBLIC_COPY.noMarkets}</div>
       ) : (
         <BoardTable rows={isLoading && !data ? undefined : rows} loading={isLoading && !data} />
       )}
 
-      {data && !unavailable && (offset > 0 || data.nextOffset != null) ? (
+      {data && (offset > 0 || (!unavailable && data.nextOffset != null)) ? (
         <div className="flex items-center justify-between text-sm">
           <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className={offset === 0 ? "pointer-events-none text-muted-foreground" : "text-primary"} aria-disabled={offset === 0}>
             Previous

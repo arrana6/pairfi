@@ -2,7 +2,6 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { oracleRead } from "@/lib/discovery/remote";
 import { readNativeJson } from "@/lib/native-api";
-import { fillFromMarketSummaries } from "./native-display";
 import type { NativeRankRow } from "./catalog-query";
 import type { HomeMarketRow, HomeMarketsResult } from "./markets";
 import type { HomeBoard, HomeVenue } from "./ranking";
@@ -10,6 +9,22 @@ import type { HomeBoard, HomeVenue } from "./ranking";
 // The existing Discovery federation endpoint accepts at most 200 ranking rows.
 // Reject overflow or incomplete enumeration rather than presenting a partial catalog.
 const FEDERATION_LIMIT = 200;
+export const NATIVE_CATALOG_TIMEOUT_MS = 4500;
+
+// Share only pending public reads in this server instance. Settled successes and
+// failures are removed immediately: a reload always gets a new source snapshot.
+const pending = new Map<string, Promise<unknown>>();
+function inFlight<T>(key: string, read: () => Promise<T>): Promise<T> {
+  const existing = pending.get(key);
+  if (existing) return existing as Promise<T>;
+  const promise = read();
+  if (pending.size < 64) {
+    pending.set(key, promise);
+    const clear = () => { if (pending.get(key) === promise) pending.delete(key); };
+    void promise.then(clear, clear);
+  }
+  return promise;
+}
 const decimal = z.string().regex(/^\d+(\.\d+)?$/).max(100);
 const timestamp = z.iso.datetime();
 const asset = z.object({ address: z.string().regex(/^0x[\da-fA-F]{40}$/), symbol: z.string(), name: z.string().nullable() }).passthrough();
@@ -33,12 +48,15 @@ const nativePage = z.object({
 });
 
 async function nativeCatalog(previewHost: string): Promise<HomeMarketRow[]> {
+  // All pages share one budget, including response bodies. No per-page reset.
+  const signal = AbortSignal.timeout(NATIVE_CATALOG_TIMEOUT_MS);
   const rows: HomeMarketRow[] = [];
   const ids = new Set<string>();
   let offset = 0;
   let count: number | undefined;
   do {
-    const page = nativePage.parse(await readNativeJson(`/api/home/markets?venue=pairfi&offset=${offset}&limit=50`, previewHost));
+    signal.throwIfAborted();
+    const page = nativePage.parse(await readNativeJson(`/api/home/markets?venue=pairfi&offset=${offset}&limit=50`, previewHost, signal));
     count ??= page.pairFiCount;
     if (count !== page.pairFiCount || count > FEDERATION_LIMIT) throw new Error("Native catalog changed or exceeds federation limit");
     for (const row of page.markets) {
@@ -87,42 +105,93 @@ export async function listRemoteHomeMarkets(input: {
   native: boolean; discovery: boolean;
 }): Promise<HomeMarketsResult> {
   const { board, venue, offset, limit, previewHost } = input;
+  const now = Date.now();
   let nativeError: string | null = null;
   let discoveryError: string | null = null;
-  let rows: HomeMarketRow[] = [];
-  if (input.native) {
-    try { rows = await nativeCatalog(previewHost); }
-    catch { nativeError = "PairFi markets unavailable"; }
-  }
-  const byId = new Map(rows.map(row => [row.id, row]));
-  if (input.discovery) {
+  const loadNative = async () => {
+    if (!input.native) return [];
+    try { return await inFlight(`native:${previewHost}`, () => nativeCatalog(previewHost)); }
+    catch { nativeError = "PairFi markets unavailable"; return []; }
+  };
+  const loadDiscovery = async (pageOffset: number, nativeRows: NativeRankRow[] = []) => {
+    const body = { board, venue, offset: pageOffset, limit, nativeRows };
     try {
-      const nativeRows: NativeRankRow[] = rows.map(row => {
-        // The deployed federation schema requires these fields. Unknowns cannot
-        // be sent as zero. Preserve native rows in the explicit partial fallback.
-        if (row.volume24hUsd === null || row.trades === null) throw new Error("Native ranking unavailable");
-        return { id: row.id.slice("pairfi:".length), volume: row.volume24hUsd, liquidity: row.liquidityUsd,
-          created: row.createdAt, last: row.lastTradeAt, trades: row.trades };
-      });
-      const result = await oracleRead<HomeMarketsResult>("home", { board, venue, offset, limit, nativeRows });
-      if (!Array.isArray(result.markets) || result.nativeError || result.discoveryError) throw new Error("Catalog unavailable");
+      const result = await inFlight(`discovery:${JSON.stringify(body)}`, () => oracleRead<HomeMarketsResult>("home", body));
+      if (!Array.isArray(result.markets) || result.nativeError || result.discoveryError ||
+        result.markets.length > limit || result.markets.some(row => !row || !["pairfi", "discovery"].includes(row.source)) ||
+        result.markets.some(row => row.source === "pairfi" && !nativeRows.some(native => row.id === `pairfi:${native.id}`)) ||
+        new Set(result.markets.map(row => row.id?.toLowerCase())).size !== result.markets.length ||
+        result.markets.some(row => row.source === "discovery" && !validDiscoveryRow(row)) ||
+        (result.nextOffset !== null && result.nextOffset !== pageOffset + result.markets.length)) {
+        throw new Error("Invalid discovery page");
+      }
+      return result;
+    } catch {
+      discoveryError = "External discovery temporarily unavailable";
+      return null;
+    }
+  };
+
+  // The All board is a native prefix followed by Discovery's ranked stream.
+  // Its first page can read both sources independently; no native rank fields
+  // (or summary enrichment) are needed. Keep Discovery's own representative
+  // ordering: sorting its display rows locally would change the ranking.
+  const independent = board === "all" && venue === "all";
+  const nativePromise = loadNative();
+  const discoveryPromise = input.discovery && (!input.native || (independent && offset === 0))
+    ? loadDiscovery(offset) : null;
+  const rows = await nativePromise;
+  const page = nativePageRows(rows, board, venue, offset, limit, now);
+  if (input.discovery && independent) {
+    const nativeCount = page.count;
+    const discoveryOffset = Math.max(0, offset - nativeCount);
+    const result = await (discoveryPromise ?? loadDiscovery(discoveryOffset));
+    if (result) {
+      const available = limit - page.rows.length;
+      const external = result.markets.slice(0, available);
+      const markets = [...page.rows, ...external];
+      const hasMore = offset + page.rows.length < nativeCount || result.markets.length > available || result.nextOffset !== null;
+      return { ...result, markets, pairFiCount: nativeCount, count: nativeError ? null : result.count === null ? null : nativeCount + result.count,
+        nextOffset: hasMore ? offset + markets.length : null, nativeError, discoveryError, board, venue };
+    }
+  } else if (input.discovery) {
+    const byId = new Map(rows.map(row => [row.id, row]));
+    const rankable = rows.every(row => row.volume24hUsd !== null && row.trades !== null);
+    const nativeRows: NativeRankRow[] = rankable ? rows.map(row => ({ id: row.id.slice("pairfi:".length),
+      volume: row.volume24hUsd!, liquidity: row.liquidityUsd, created: row.createdAt, last: row.lastTradeAt, trades: row.trades! })) : [];
+    const result = await (discoveryPromise ?? loadDiscovery(offset, nativeRows));
+    if (result) {
+      // Unknown native ranking inputs must never prevent the Discovery read.
+      // Without a comparable rank the page is explicitly unranked. Retain both
+      // source pages and disable global continuation until ranking recovers.
+      if (!rankable) return { ...result, markets: [...page.rows, ...result.markets], count: null, nextOffset: null,
+        pairFiCount: page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
+      let hydrationMissing = false;
       const markets = result.markets.map(row => {
         if (row.source === "discovery") return row;
         const native = byId.get(row.id);
-        if (!native) throw new Error("Native hydration unavailable");
+        if (!native) hydrationMissing = true;
         return native;
-      });
-      return { ...result, board, venue, nativeError, markets: await fillFromMarketSummaries(markets, previewHost) };
-    } catch {
-      discoveryError = "Combined discovery ranking temporarily unavailable";
+      }).filter((row): row is HomeMarketRow => Boolean(row));
+      if (hydrationMissing) return { ...result, markets: [...page.rows, ...markets.filter(row => row.source === "discovery")], count: null, nextOffset: null,
+        pairFiCount: page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
+      return { ...result, count: nativeError ? null : result.count, board, venue, nativeError, markets };
     }
   }
-  const page = nativePageRows(rows, board, venue, offset, limit, Date.now());
   return {
-    markets: await fillFromMarketSummaries(page.rows, previewHost),
+    // One authoritative list snapshot. A null change remains null; missing
+    // status/freshness is not patched from later per-market requests.
+    markets: page.rows,
     count: nativeError || discoveryError ? null : page.count,
     nextOffset: offset + page.rows.length < page.count ? offset + page.rows.length : null,
     pairFiCount: page.count, discoveryCount: discoveryError ? null : 0,
     nativeError, discoveryError, board, venue,
   };
+}
+
+function validDiscoveryRow(row: HomeMarketRow): boolean {
+  const match = /^discovery:4663:(uniswap-v[24]):(0x[\da-fA-F]+)$/.exec(row.id);
+  return !!match && match[2].length === (match[1] === "uniswap-v2" ? 42 : 66) && row.chainId === 4663 &&
+    row.venueId === match[1] && row.native === false && row.tradingEnabled === false &&
+    row.href === `/discovery/markets/4663/${match[1]}/${match[2]}`;
 }

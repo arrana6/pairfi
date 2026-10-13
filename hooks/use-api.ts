@@ -234,9 +234,13 @@ export const useTerminalMarkets = (params: Record<string, string | number | unde
     discoveryCount: number | null;
     discoveryError: string | null;
     nativeError: string | null;
+    rankingError?: string | null;
     board: string;
     venue: string;
-  }>(["terminal-markets", qs], `/api/terminal/markets?${qs}`, { refetchInterval: 15_000 });
+  }>(["terminal-markets", qs], `/api/terminal/markets?${qs}`, {
+    refetchInterval: 15_000, retry: false,
+    queryFn: ({ signal }) => api(`/api/terminal/markets?${qs}`, { cache: "no-store", signal }),
+  });
 };
 
 export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });

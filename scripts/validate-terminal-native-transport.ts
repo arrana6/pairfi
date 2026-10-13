@@ -80,9 +80,11 @@ async function main() {
     assert.equal(init?.method, "POST");
     if (mode === "discovery-failure") return Response.json({ error: "offline" }, { status: 503 });
     const ranks = body.nativeRows as { id: string }[];
+    const venueExternal = body.venue === "uniswap-v4" ? { ...external,
+      id: `discovery:4663:uniswap-v4:${id(99)}`, href: `/discovery/markets/4663/uniswap-v4/${id(99)}`, venueId: "uniswap-v4" } : external;
     return Response.json(discoveryResult ?? {
-      markets: [...ranks.map(row => ({ id: `pairfi:${row.id}`, source: "pairfi" })), external],
-      count: null, pairFiCount: ranks.length, discoveryCount: null, nextOffset: 25,
+      markets: [...ranks.map(row => ({ id: `pairfi:${row.id}`, source: "pairfi" })), venueExternal],
+      count: null, pairFiCount: ranks.length, discoveryCount: null, nextOffset: Number(body.offset) + ranks.length + 1,
       board: body.board, venue: body.venue, nativeError: null, discoveryError: null,
     });
   };
@@ -91,14 +93,15 @@ async function main() {
       assert.throws(() => prisma.pair.count(), /Hosted Preview cannot open/);
       const result = await request("?venue=pairfi&limit=1");
       assert.equal(result.nativeError, null); assert.equal(result.pairFiCount, 2); assert.equal(result.nextOffset, 1);
-      assert.deepEqual(result.markets[0], { ...rows[0], status: "ACTIVE_CURVE", statusLabel: "Bonding Curve" });
+      assert.deepEqual(result.markets[0], rows[0]);
+      assert.equal(calls.length, 1, "Terminal does not mix in per-market summary snapshots");
       assert.ok(calls.every(call => call.url.host === "native.fixture.invalid"));
     });
     await test("combined feed reuses Discovery ranking and hydrates exact native IDs", async () => {
-      const result = await request();
+      const result = await request("?board=volume");
       assert.equal(result.markets.length, 3); assert.equal(result.markets[0].chainId, 46630);
       assert.deepEqual(result.markets[1], rows[1]); assert.deepEqual(result.markets[2], external);
-      assert.equal(result.nextOffset, 25); assert.equal(result.count, null);
+      assert.equal(result.nextOffset, 3); assert.equal(result.count, null);
       assert.deepEqual(calls.find(c => c.body)?.body?.nativeRows, rows.map(row => ({ id: row.id.slice(7), volume: row.volume24hUsd,
         liquidity: row.liquidityUsd, created: row.createdAt, last: row.lastTradeAt, trades: row.trades })));
     });
@@ -106,7 +109,7 @@ async function main() {
       for (const venue of ["uniswap-v2", "uniswap-v4"]) for (const board of ["all", "new", "volume", "liquidity", "trending"]) {
         calls = [];
         const result = await request(`?venue=${venue}&board=${board}&offset=37&limit=4`);
-        assert.deepEqual(result.markets, [external]); assert.equal(calls.length, 1);
+        assert.equal(result.markets.length, 1); assert.equal(result.markets[0].venueId, venue); assert.equal(calls.length, 1);
         assert.deepEqual(calls[0].body, { board, venue, offset: 37, limit: 4, nativeRows: [] });
       }
       calls = []; assert.deepEqual((await request("?board=pairfi&venue=uniswap-v2")).markets, []); assert.equal(calls.length, 0);
@@ -166,9 +169,11 @@ async function main() {
       rows = [native(1, { priceUsd: null, priceQuote: null, liquidityUsd: null, volume24hUsd: null, trades: null })];
       summaryStatus = 503;
       const result = await request("?venue=pairfi"); assert.deepEqual(result.markets, rows);
-      const combined = await request(); assert.ok(combined.discoveryError); assert.deepEqual(combined.markets, rows);
+      const combined = await request(); assert.equal(combined.discoveryError, null); assert.deepEqual(combined.markets, [...rows, external]);
       summaryStatus = 200; summaryChange = 0;
-      const zero = await request("?venue=pairfi"); assert.equal(zero.markets[0].change24hPct, "0"); assert.equal(zero.markets[0].metricsAsOf, null);
+      const unchanged = await request("?venue=pairfi"); assert.equal(unchanged.markets[0].change24hPct, null); assert.equal(unchanged.markets[0].metricsAsOf, null);
+      rows[0].change24hPct = "0";
+      assert.equal((await request("?venue=pairfi")).markets[0].change24hPct, "0");
     });
     await test("Discovery outage preserves native rows with explicit partial result", async () => {
       mode = "discovery-failure";

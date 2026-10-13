@@ -3,6 +3,11 @@ import { error, json } from "@/lib/api/serialize";
 import { listHomeMarkets } from "@/lib/home/markets";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+// Sequential ranked boards need at most 4.5s Native + 4.8s Discovery, plus
+// framework/serialization overhead. The first All page uses parallel budgets.
+export const maxDuration = 15;
+const headers = { "Cache-Control": "no-store" };
 
 /** Chainwide Terminal board. Reuses the existing native + discovery ranking. */
 export async function GET(req: NextRequest) {
@@ -16,8 +21,11 @@ export async function GET(req: NextRequest) {
         limit: Number(sp.get("limit") ?? 25),
         previewHost: new URL(req.url).host,
       }),
+      { headers },
     );
   } catch {
-    return error("Terminal markets are unavailable.", 503);
+    const response = error("Terminal markets are unavailable.", 503);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   }
 }
