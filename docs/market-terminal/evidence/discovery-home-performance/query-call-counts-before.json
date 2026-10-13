@@ -2,26 +2,14 @@
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 108,
+    "ms": 72,
     "rssMiB": 74
   },
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 13,
-    "rssMiB": 77
-  },
-  {
-    "sqlCalls": 9,
-    "status": 200,
-    "ms": 12,
-    "rssMiB": 77
-  },
-  {
-    "sqlCalls": 9,
-    "status": 200,
-    "ms": 12,
-    "rssMiB": 77
+    "ms": 14,
+    "rssMiB": 76
   },
   {
     "sqlCalls": 9,
@@ -45,6 +33,18 @@
     "sqlCalls": 9,
     "status": 200,
     "ms": 11,
+    "rssMiB": 77
+  },
+  {
+    "sqlCalls": 9,
+    "status": 200,
+    "ms": 11,
+    "rssMiB": 77
+  },
+  {
+    "sqlCalls": 9,
+    "status": 200,
+    "ms": 12,
     "rssMiB": 78
   },
   {
@@ -62,18 +62,6 @@
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 10,
-    "rssMiB": 79
-  },
-  {
-    "sqlCalls": 9,
-    "status": 200,
-    "ms": 11,
-    "rssMiB": 79
-  },
-  {
-    "sqlCalls": 9,
-    "status": 200,
     "ms": 11,
     "rssMiB": 79
   },
@@ -92,13 +80,19 @@
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 11,
-    "rssMiB": 80
+    "ms": 10,
+    "rssMiB": 79
   },
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 11,
+    "ms": 10,
+    "rssMiB": 79
+  },
+  {
+    "sqlCalls": 9,
+    "status": 200,
+    "ms": 12,
     "rssMiB": 80
   },
   {
@@ -116,7 +110,13 @@
   {
     "sqlCalls": 9,
     "status": 200,
-    "ms": 11,
+    "ms": 10,
+    "rssMiB": 80
+  },
+  {
+    "sqlCalls": 9,
+    "status": 200,
+    "ms": 10,
     "rssMiB": 81
   }
 ]

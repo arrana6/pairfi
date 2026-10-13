@@ -1,14 +1,14 @@
 {
-  "capturedAt": "2026-10-13T13:46:30.152Z",
+  "capturedAt": "2026-10-13T13:50:44.582Z",
   "summary": {
     "classification": "HISTORICAL REPLAY",
     "requests": 20,
     "successes": 20,
     "failures": 0,
     "httpOrClientTimeouts": 0,
-    "p50Ms": 10.369312499999992,
-    "p95Ms": 15.877375,
-    "maxMs": 60.620125,
+    "p50Ms": 10.868124999999992,
+    "p95Ms": 19.26000000000002,
+    "maxMs": 105.20975000000001,
     "retries": 0,
     "upstreamHttpCallsPerRequest": 0,
     "statementTimeoutMs": 3500
@@ -17,7 +17,7 @@
     {
       "request": 1,
       "status": 200,
-      "latencyMs": 60.620125,
+      "latencyMs": 105.20975000000001,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -30,134 +30,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 2,
       "status": 200,
-      "latencyMs": 14.929916999999989,
+      "latencyMs": 13.912125000000003,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -170,134 +170,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 3,
       "status": 200,
-      "latencyMs": 15.877375,
+      "latencyMs": 19.26000000000002,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -310,134 +310,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 4,
       "status": 200,
-      "latencyMs": 12.31895800000001,
+      "latencyMs": 13.625333000000012,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -450,134 +450,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 5,
       "status": 200,
-      "latencyMs": 12.060249999999996,
+      "latencyMs": 12.567958000000004,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -590,134 +590,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 6,
       "status": 200,
-      "latencyMs": 12.325333,
+      "latencyMs": 12.287834000000004,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -730,134 +730,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 7,
       "status": 200,
-      "latencyMs": 11.135667000000012,
+      "latencyMs": 11.722332999999992,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -870,134 +870,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 8,
       "status": 200,
-      "latencyMs": 10.85499999999999,
+      "latencyMs": 11.452042000000006,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1010,134 +1010,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 9,
       "status": 200,
-      "latencyMs": 14.38220800000002,
+      "latencyMs": 14.879542000000015,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1150,134 +1150,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 10,
       "status": 200,
-      "latencyMs": 11.518792000000019,
+      "latencyMs": 12.643709000000001,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1290,134 +1290,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 11,
       "status": 200,
-      "latencyMs": 9.75649999999996,
+      "latencyMs": 10.284207999999978,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1430,134 +1430,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 12,
       "status": 200,
-      "latencyMs": 9.75200000000001,
+      "latencyMs": 9.789667000000009,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1570,134 +1570,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 13,
       "status": 200,
-      "latencyMs": 9.838583000000028,
+      "latencyMs": 10.251457999999957,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1710,134 +1710,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 14,
       "status": 200,
-      "latencyMs": 9.758958000000007,
+      "latencyMs": 9.672458000000006,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1850,134 +1850,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 15,
       "status": 200,
-      "latencyMs": 9.533916000000033,
+      "latencyMs": 9.227709000000004,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -1990,134 +1990,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 16,
       "status": 200,
-      "latencyMs": 9.746792000000028,
+      "latencyMs": 9.323500000000024,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -2130,134 +2130,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 17,
       "status": 200,
-      "latencyMs": 9.545041999999967,
+      "latencyMs": 9.360916000000032,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -2270,134 +2270,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 18,
       "status": 200,
-      "latencyMs": 9.45741700000002,
+      "latencyMs": 8.813167000000021,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -2410,134 +2410,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 19,
       "status": 200,
-      "latencyMs": 9.866667000000007,
+      "latencyMs": 8.903957999999989,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -2550,134 +2550,134 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     },
     {
       "request": 20,
       "status": 200,
-      "latencyMs": 9.883624999999995,
+      "latencyMs": 8.766334000000029,
       "rowCount": 25,
       "count": null,
       "discoveryCount": null,
@@ -2690,129 +2690,130 @@
         {
           "id": "discovery:4663:uniswap-v4:0xf05301a0f49598ba66be16af7207fb365c78a4d7a3cec8ce7ae981ec0e6b5248",
           "poolCount": 13,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbd168eeb83cfc89d1b66bdcbb5d7d9b391ed3b6034dfc8e3bd6556ff4ee14a00",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x598db42715a39c95f10469574115c420de5ec56704b51da854ba0acc3ab53f15",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb8c160545a707c1403d709802f86e760104e529762ac43a0f4bbbec53e2a5deb",
           "poolCount": 62,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2a1f2e019867df599a4b35881916711fd84f009caa6749ac914ab54f7ef87432",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x5e50fb214911986863f63cc74cca27a37bbc739efd65faa4339a713fa13062b1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x2dfb5bac585a915fe473da221c78953c455fc63d5149ccfd471c3c8029a016c6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x6444a8e0b267406a15db74ca00c4a24bdfa81ed3180f5b6d0851f8ed6f4f29c5",
           "poolCount": 213,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xe96c99be1ffcc204714ebce32870ab12b8b362308fa50b9352c03b2486a5d448",
           "poolCount": 4,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x9be7ab27227e115085b0949a819a73f6963ddc6da0c6204d37757c24297706e8",
           "poolCount": 32,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x75358787f5d710fd8d6c190d041d649bbb39b2ad3ec8f3b55b992b2b86955049",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x686fb46f35400baefb4b56d3e41aa46c608c2daa8b68e44c9b37eac22aba88ba",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x69285248c1c13df4055ca859ba74fdbbad99d5f8a6f06e16214468fa3600334d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x2b2bb27aac452f3b281cd014564d31ec3910b2ed",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x50f87a8a92214c765965db8e494e4d19da46c51afe90f935181209561cfde7d6",
           "poolCount": 2,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v2:0x311499b9f95732fcaba85ba8a5f40a8c8f6221d0",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x1200b222f5518d3ce934f2ec2820aa246834a090a3407c8c21c57118b0bced8d",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x8f6f9a474cbaa1b6b7cab7efa61073f08cc0dc9768214f65fa66a158208fd115",
           "poolCount": 6,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xb818d70462bf3db4039bfbf8de448a0c0515d793ffbcb19964336733be8f1d4a",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x84dbfbdcff2e5ad227822de46175ced0bb103ca3e4fe5573e422f2107065aa08",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x4b3e742359a872dac8ce013f698ee0f555113b652cd508cbad72f97cc0c03ef1",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0x45e4ac78d4b893f27064739cff23c889ca58a1b1588d820228db83e01e476fe5",
           "poolCount": 7,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xd77ee4857a6a2ee12065150aa6a33d67723203ec37c6c64f8d058b0ac8e1b8cb",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xae56bf1d927f5a9960eb8fe5c9548554166e40f0baf1d66b8f2f351da2c983a2",
           "poolCount": 1,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         },
         {
           "id": "discovery:4663:uniswap-v4:0xbbc15d66fef8391f53569e19016e86545be9de3f302b82db93ed6165236d22f3",
           "poolCount": 23,
-          "metricsAsOf": "2026-10-13T13:45:00.000Z"
+          "metricsAsOf": "2026-10-13T13:50:00.000Z"
         }
       ]
     }
-  ]
+  ],
+  "runtimeTimezone": "UTC"
 }

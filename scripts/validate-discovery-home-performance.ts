@@ -11,6 +11,8 @@ import { metricWindow } from '@/lib/discovery/rolling-metrics';
 import { USDG_ADDRESS } from '@/lib/discovery/constants';
 
 async function main() {
+// Match the deployed Node runtime when pg reads timestamp-without-time-zone.
+process.env.TZ = 'UTC';
 const config = JSON.parse(readFileSync(process.env.PAIRFI_API_DB_CONFIG!, 'utf8'));
 assert.equal(config.database, 'pairfi_discovery_fixture', 'Use the disposable fixture DB');
 const pool = new Pool({ ...config, host: '127.0.0.1', port: 5432, max: 1,

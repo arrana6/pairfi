@@ -40,8 +40,12 @@ uses rollback-only temporary fixtures in `pairfi_discovery_fixture`;
 `scripts/measure-discovery-home-performance.ts` records 20 requests to a loopback
 candidate against a restored snapshot. Set `PAIRFI_API_DB_CONFIG` to a local JSON
 configuration (user and database), and use a local test token for HTTP probes.
-Snapshot runs are HISTORICAL REPLAY, not deployed performance acceptance. See
-`docs/market-terminal/DISCOVERY_HOME_PERFORMANCE_FIX_REPORT.md` for evidence and
+Snapshot runs are HISTORICAL REPLAY, not deployed performance acceptance.
+Run the local server and database probes with `TZ=UTC`, matching Oracle's Node
+runtime; the database's timezone option alone does not control node-postgres's
+parsing of timestamp-without-time-zone values.
+
+See `docs/market-terminal/DISCOVERY_HOME_PERFORMANCE_FIX_REPORT.md` for evidence and
 the remaining deployment/validation gates.
 
 Preview guards currently allow up to 200 native ranking records, 50 returned rows and offsets through 5,000. Oversized federation/pagination requests fail explicitly; they are not silently truncated. Offset ordering is deterministic for a fixed snapshot, but active catalog/metric changes between requests can move rows, as on the source branch.
