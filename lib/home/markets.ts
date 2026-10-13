@@ -202,12 +202,21 @@ export async function listHomeMarkets(params: {
   venue?: string | null;
   offset?: number;
   limit?: number;
+  previewHost?: string;
 }): Promise<HomeMarketsResult> {
   const board = parseHomeBoard(params.board);
   const venue = parseHomeVenue(params.venue);
   const limit = clampHomeLimit(params.limit);
   const rawOffset = Number(params.offset ?? 0);
   const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+
+  // Select the transport before the local indexer guard or any Prisma read.
+  // Missing/invalid hosted configuration must never fall through to local DB.
+  if (process.env.VERCEL === "1" || process.env.PAIRFI_NATIVE_API_URL) {
+    const { listRemoteHomeMarkets } = await import("./remote-markets");
+    return listRemoteHomeMarkets({ board, venue, offset, limit, previewHost: params.previewHost ?? "",
+      native: wantPairFi(board, venue), discovery: wantDiscovery(board, venue) });
+  }
 
   const now = new Date();
   let native = wantPairFi(board, venue);

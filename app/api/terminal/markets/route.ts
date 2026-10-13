@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
         venue: sp.get("venue"),
         offset: Number(sp.get("offset") ?? 0),
         limit: Number(sp.get("limit") ?? 25),
+        previewHost: new URL(req.url).host,
       }),
     );
   } catch {
