@@ -1,3 +1,5 @@
+import { source } from "@/lib/agents/live/dyor/report-sources";
+import { loadApiHistory } from "@/lib/agents/live/dyor/report-history";
 import { nativeApiBase, nativeGet } from "@/lib/agents/live/native-catalog";
 import type { PoolObservation } from "@/lib/agents/observations/types";
 import { marketKey } from "@/lib/discovery/identity";
@@ -9,7 +11,15 @@ export function emptyIntelligenceHistory(reason?: string): IntelligenceHistory {
 }
 
 /** Bounded reads of existing storage/transports. No ingestion, RPC scan, persistence or provider hierarchy. */
-export async function loadIntelligenceHistory(pool: PoolObservation, now: Date, previewHost = ""): Promise<IntelligenceHistory> {
+export async function loadIntelligenceHistory(pool: PoolObservation, now: Date, previewHost = "", options: { apiOnly?: boolean; signal?: AbortSignal } = {}): Promise<IntelligenceHistory> {
+  if (options.apiOnly) {
+    const market = await loadApiHistory(pool, now, previewHost, options.signal);
+    const stored = await observationHistory(pool, now).catch(() => emptyIntelligenceHistory("Stored observation history unavailable."));
+    const storedTimes = [...stored.snapshots.map(row => row.timestamp), ...(stored.holderSnapshots ?? []).map(row => row.capturedAt)].sort();
+    const storedSource = source(`${pool.chainId}:${pool.venue}:${pool.poolId}:agents-snapshots`, storedTimes.length ? "partial" : "unavailable", now, {
+      sourceTimestamp: storedTimes.at(-1) ?? null, completeness: storedTimes.length ? "partial" : "unavailable", reason: "Optional public observation snapshots; underlying index freshness is not certified." });
+    return { ...market, publicSources: [...(market.publicSources ?? []), storedSource], snapshots: [...market.snapshots, ...stored.snapshots], holderSnapshots: stored.holderSnapshots, limitations: [...market.limitations, ...stored.limitations] };
+  }
   const [market, stored] = await Promise.all([
     (pool.sourceType === "PAIRFI_NATIVE" ? nativeHistory(pool, previewHost) : discoveryHistory(pool)).catch(() => emptyIntelligenceHistory("Market history source unavailable.")),
     observationHistory(pool, now).catch(() => emptyIntelligenceHistory("Stored observation history unavailable.")),

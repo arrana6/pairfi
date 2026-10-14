@@ -1,0 +1,155 @@
+{
+  "validatedAt": "2026-10-14T12:01:11.993015+00:00",
+  "branch": "codex/ask-ai-hosted-transport-repair",
+  "auditedBase": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+  "fetchedIntegrationHead": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+  "environment": "Isolated local clone; no deployed environment exercised. Synthetic Native/Discovery/Agents fetch fixtures.",
+  "databaseUrls": "DATABASE_URL, AGENTS_DATABASE_URL, TRANSFER_DATABASE_URL absent for fixture, regression, typecheck and build runs",
+  "fixtureDatabaseAttempts": 0,
+  "classification": {
+    "LIVE": {
+      "passed": 0,
+      "failed": 0
+    },
+    "HISTORICAL REPLAY": {
+      "passed": 0,
+      "failed": 0
+    },
+    "FIXTURE": {
+      "newGroupsPassed": 28,
+      "newGroupsFailed": 0,
+      "regressionSuitesPassed": 6,
+      "regressionSuitesFailed": 0
+    },
+    "STATIC / CODE REVIEW": {
+      "topLevelGroupsPassed": 8,
+      "topLevelGroupsFailed": 0,
+      "counting": "Source import graph; built route traces; guard equality; browser/log secret scan; typecheck; scoped lint; build:safe; diff check. Existing suites also contain embedded static assertions."
+    }
+  },
+  "commands": [
+    {
+      "command": "pnpm validate:ask-hosted-transport",
+      "exitCode": 0,
+      "evidence": "fixtures.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL pnpm typecheck",
+      "exitCode": 0,
+      "evidence": "typecheck.txt"
+    },
+    {
+      "command": "pnpm exec eslint <all changed and added TypeScript files>",
+      "exitCode": 0,
+      "evidence": "lint.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL VERCEL=1 PAIRFI_BUILD_MEMORY_CACHE=1 pnpm build:safe (synthetic service token markers supplied for browser scan)",
+      "exitCode": 0,
+      "evidence": "build-safe.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-ai-dyor.ts",
+      "exitCode": 0,
+      "evidence": "regression-ai-dyor.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-ai-dyor-phase2.ts",
+      "exitCode": 0,
+      "evidence": "regression-ai-dyor-phase2.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-agents-server.ts",
+      "exitCode": 0,
+      "evidence": "regression-agents-server.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-terminal-intelligence.ts",
+      "exitCode": 0,
+      "evidence": "regression-terminal-intelligence.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-terminal-native-transport.ts",
+      "exitCode": 0,
+      "evidence": "regression-terminal-native-transport.txt"
+    },
+    {
+      "command": "env -u DATABASE_URL -u AGENTS_DATABASE_URL -u TRANSFER_DATABASE_URL node --import tsx scripts/validate-terminal-federation.ts",
+      "exitCode": 0,
+      "evidence": "regression-terminal-federation.txt"
+    }
+  ],
+  "staticSafety": {
+    "builtRoutes": {
+      "ask": {
+        "tracedFiles": 10,
+        "forbiddenDependencies": 0
+      },
+      "dyor": {
+        "tracedFiles": 9,
+        "forbiddenDependencies": 0
+      }
+    },
+    "guardFiles": {
+      "lib/db.ts": {
+        "unchangedFromAuditedBase": true,
+        "sha256": "baed06c2d0529e74928d4922dc761a885f3ec6d31b07da7743dcfeffe925dde1"
+      },
+      "lib/agents/db.ts": {
+        "unchangedFromAuditedBase": true,
+        "sha256": "4b69ed80ffb442c80cf7891e1eb306b4296bc116ee0a9d3c6fec41472d096d0d"
+      },
+      "lib/intel/transfers/db.ts": {
+        "unchangedFromAuditedBase": true,
+        "sha256": "79080791e46299a27f4dcb3350accca91777b7e009a6014a0a7ef79e17158830"
+      }
+    },
+    "secretScan": {
+      "browserFilesAndLogs": 540,
+      "syntheticBearerMatches": 0
+    },
+    "diffCheck": 0
+  },
+  "fixtureIdentities": {
+    "asset": "0x0000000000000000000000000000000000000001",
+    "quote": "0x0000000000000000000000000000000000000002",
+    "nativeChainId": 46630,
+    "nativePairId": "0x0000000000000000000000000000000000000000000000000000000000000064",
+    "discoveryChainId": 4663,
+    "v2Pool": "0x0000000000000000000000000000000000000064",
+    "v4PoolId": "0x0000000000000000000000000000000000000000000000000000000000000065",
+    "data": "Synthetic only; no live block, transaction, or coverage proof."
+  },
+  "limitations": [
+    "No deployment, hosted Preview acceptance, LIVE test, or historical replay performed.",
+    "Ask UI is absent; existing DYOR panel still omits exact selected market context.",
+    "Native asset catalog is bounded; Discovery history remains partial; seven-day comparisons unavailable.",
+    "No complete holder census, wallet attribution, accumulation, profitability, social sentiment, or whole-chain coverage claim.",
+    "Real chain heads, lag, inventory denominator, historical coverage and sweep counts UNKNOWN.",
+    "Optional public transfer/snapshot database paths are backend-owned and were not exercised with a configured database.",
+    "DYOR regression local discovery sub-check explicitly skipped without DATABASE_URL.",
+    "Build passed with existing third-party thread-stream resolution and ox/tempo dynamic-dependency warnings; no migrations run."
+  ],
+  "safety": {
+    "pushed": false,
+    "merged": false,
+    "deployed": false,
+    "databaseSchemaChanged": false,
+    "blockchainTransactions": 0
+  },
+  "status": "VALIDATED WITH FIXTURES/REPLAY",
+  "readyForAskAiPreviewDeployment": true,
+  "evidenceSha256": {
+    "regression-ai-dyor-phase2.txt": "cd1edfb38b5c1dabb1cb8719f4d98185df45808fa6a289441c14c97052de4126",
+    "fixtures.txt": "820babbb60a4be5f330d486c0efd1089058572fb73b8e13ff4421fa5fc29fbf3",
+    "regression-terminal-native-transport.txt": "48155e353581770257a768a44a68e89db7bf527f091f2d5a0fc70e3e6cea46b9",
+    "regression-ai-dyor.txt": "92497c7962c460de5ebf1b437cdfb6e67fd1a4e1720d7ab4b77c33494e343c8a",
+    "regression-terminal-intelligence.txt": "a18e1839eef9e5aa8b8af3021ee50e5a581f765b8f71d614f2625f3230cd4b4d",
+    "regression-agents-server.txt": "2dfe3c5079b40bafbb2780aa295ca37e16071da0209c8540ae2cd35022d6d45f",
+    "lint.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "regression-terminal-federation.txt": "faf83f7c4670cc2a7899b4591fe9d370a452464911071c8ab37d2b68d8691851",
+    "build-safe.txt": "13164c1a716de5786168369c648884328e29fd7199a276b9e903e3b911bd1e3d",
+    "typecheck.txt": "c4f7fbb0491576eeb580cb8572471f0dc731de70b467cf394fa103dee409a3c1"
+  },
+  "evidenceLogNormalization": "Terminal carriage returns and trailing whitespace removed; lint output is empty on success."
+}

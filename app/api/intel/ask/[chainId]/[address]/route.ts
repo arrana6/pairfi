@@ -1,31 +1,21 @@
-import { error, isAddress, json } from "@/lib/api/serialize";
-import { gatherDyorReport } from "@/lib/intel/aggregator";
 import { buildAskContext, composeAskDraft, detectAskWindow } from "@/lib/intel/ask";
-import { loadDyorBundle } from "@/lib/intel/loader";
-import { parseWindowId } from "@/lib/intel/math";
 import { assertNoInvestmentAdvice } from "@/lib/intel/policy";
+import { parseReportRequest, ReportError, reportErrorResponse, validateQuestion } from "@/lib/intel/report-contract";
+import { readRemoteDyorReport } from "@/lib/intel/remote-report";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ chainId: string; address: string }> }) {
-  const { chainId: chainParam, address } = await params;
-  const chainId = Number(chainParam);
-  if (!Number.isInteger(chainId) || chainId <= 0) return error("Invalid chainId");
-  if (!isAddress(address)) return error("Invalid address");
-  const url = new URL(req.url);
-  const question = url.searchParams.get("q")?.trim() ?? "";
-  if (!question) return error("Query parameter q is required");
-  const window = parseWindowId(url.searchParams.get("window") ?? detectAskWindow(question));
-  const enableNetwork = url.searchParams.get("external") !== "0";
   try {
-    const bundle = await loadDyorBundle({ chainId, tokenAddress: address });
-    const report = await gatherDyorReport({ bundle, window, enableNetwork });
-    const context = buildAskContext({ report, question, window });
+    const { chainId, address } = await params;
+    const url = new URL(req.url);
+    const question = validateQuestion(url.searchParams.get("q"));
+    const input = parseReportRequest(chainId, address, url.searchParams, detectAskWindow(question));
+    const report = await readRemoteDyorReport(input, url.host);
+    const context = buildAskContext({ report, question, window: input.window });
+    if (!context.facts.length) throw new ReportError(503, "EVIDENCE_UNAVAILABLE");
     const draft = composeAskDraft(context);
-    const payload = { context, draft };
-    assertNoInvestmentAdvice(payload);
-    return json(payload);
-  } catch (e) {
-    return error(e instanceof Error ? e.message : "Failed to build Ask-AI context", 503);
-  }
+    assertNoInvestmentAdvice({ context, draft });
+    return Response.json({ schemaVersion: report.schemaVersion, status: report.status, generatedAt: report.generatedAt, context, draft }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return reportErrorResponse(error); }
 }

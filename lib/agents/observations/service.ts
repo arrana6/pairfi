@@ -31,7 +31,7 @@ export function createObservationApi(loader: ObservationLoader, now = () => new 
       const cap = Math.min(3, Math.max(1, input.marketLimit ?? 3));
       const selected = [...new Map(pools.map(pool => [`${pool.chainId}:${pool.venue}:${pool.poolId}`, pool])).values()];
       const markets = asset ? await Promise.all(selected.slice(0, cap).map(async pool => {
-        const history = await historyLoader?.(pool, at, input.previewHost).catch(() => undefined);
+        const history = await historyLoader?.(pool, at, input.previewHost).catch(error => { if (input.marketSourcePolicy === "api-only") throw error; return undefined; });
         return buildMarketIntelligence({ asset, pool, catalog, now: at, history: history ?? { candles: [], snapshots: [], trades: [], tradeCoverage: null, limitations: ["History unavailable."] } });
       })) : [];
       const marketsTruncated = selected.length > cap || pools.length === 100;

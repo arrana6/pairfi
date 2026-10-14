@@ -56,7 +56,11 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
   }
 }
 
-export async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
+export class NativeReadError extends Error {
+  constructor(public readonly status: number) { super("Native API read failed"); }
+}
+
+export async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>, signal?: AbortSignal): Promise<unknown> {
   const url = new URL(pathname, base);
   if (url.origin !== base.origin || url.username || url.password) throw new Error("Invalid native API origin");
   const headers = {
@@ -65,16 +69,16 @@ export async function nativeGet(base: URL, pathname: string, previewHost: string
   };
   if (url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost")) {
     const response = await loopbackHttpGet(url, headers, 3500);
-    if (response.status < 200 || response.status >= 300) throw new Error("native api unavailable");
+    if (response.status < 200 || response.status >= 300) throw new NativeReadError(response.status);
     return response.body;
   }
   const response = await fetch(url, {
     headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(3500),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(3500)]) : AbortSignal.timeout(3500),
   });
-  if (!response.ok) throw new Error("native api unavailable");
+  if (!response.ok) throw new NativeReadError(response.status);
   return response.json();
 }
 

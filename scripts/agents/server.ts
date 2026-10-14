@@ -1,3 +1,4 @@
+import { parseReportRequest, ReportError } from "@/lib/intel/report-contract";
 import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -33,6 +34,7 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   try {
     return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet"), header(req, "x-pairfi-agent-owner"))));
   } catch (err) {
+    if (err instanceof ReportError) return { status: err.status, body: { error: err.message, code: err.code } };
     if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
     return { status: 503, body: { error: "agents_unavailable", code: "AGENTS_UNAVAILABLE" } };
   }
@@ -78,7 +80,8 @@ async function dispatch(method: string, url: URL, body: Buffer | undefined, admi
     const chainId = Number(dyor[1]);
     const token = normalizeAgentAddress(decodeURIComponent(dyor[2]));
     if (!Number.isInteger(chainId) || chainId <= 0 || !token) return { status: 400, body: { error: "Invalid DYOR subject.", invented: false } };
-    return { status: 200, body: await buildAgentsDyorReport({ chainId, token }) };
+    const request = parseReportRequest(dyor[1], token, url.searchParams);
+    return { status: 200, body: await buildAgentsDyorReport({ chainId, token, request }) };
   }
   const application = await handleAgentApplication(method, url, body, ownerId);
   if (application) return application;

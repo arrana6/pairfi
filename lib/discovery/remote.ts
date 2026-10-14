@@ -1,6 +1,9 @@
 // Server-only settings. The browser talks to same-origin Next routes.
 export function oracleConfigured() { return Boolean(process.env.PAIRFI_DISCOVERY_API_URL); }
-export async function oracleRead<T>(path: string, body?: unknown): Promise<T> {
+export class DiscoveryReadError extends Error {
+  constructor(public readonly status: number) { super("Discovery API read failed"); }
+}
+export async function oracleRead<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   // The native service may call the unchanged, authenticated discovery API on
   // the same VM. This fixed loopback origin is never enabled in Vercel.
   const localNative = process.env.PAIRFI_NATIVE_ORACLE === "1" &&
@@ -14,7 +17,7 @@ export async function oracleRead<T>(path: string, body?: unknown): Promise<T> {
   // native-only fallback if discovery stalls; direct Vercel discovery reads
   // keep their existing deadline and never access the native database.
   const timeout = process.env.PAIRFI_NATIVE_ORACLE === "1" && !process.env.PAIRFI_NATIVE_API_URL ? 2200 : 4800;
-  const response=await fetch(url,{method:body===undefined?"GET":"POST",headers:{Authorization:`Bearer ${token}`,...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(timeout),redirect:"error"});
-  if(!response.ok)throw new Error("Oracle discovery temporarily unavailable");
+  const response=await fetch(url,{method:body===undefined?"GET":"POST",headers:{Authorization:`Bearer ${token}`,...(body===undefined?{}:{"Content-Type":"application/json"})},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),redirect:"error"});
+  if(!response.ok)throw new DiscoveryReadError(response.status);
   return await response.json() as T;
 }

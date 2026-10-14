@@ -155,6 +155,7 @@ export type ObservationHolderSnapshot = {
 export type ObservationAvailability = "available" | "unavailable";
 
 export type ObservationCatalog = {
+  publicEvidence?: { sources: import("@/lib/intel/report-contract").ReportSource[]; truncated: boolean };
   observedAt: string;
   discoveryChainId: number;
   nativeChainId: number | null;
@@ -174,6 +175,8 @@ export type ObservationCatalog = {
 };
 
 export type ObservationLoadInput = {
+  marketSourcePolicy?: "api-only";
+  signal?: AbortSignal;
   chainId?: number;
   token?: string;
   poolId?: string;

@@ -74,8 +74,9 @@ export type IntelligenceCandle = HistoryFact & {
   transactions: number | null;
 };
 export type IntelligenceSnapshot = HistoryFact & { priceUsd: string | null; liquidityUsd: string | null };
-export type IntelligenceTrade = HistoryFact & { txHash: string; logIndex: number; trader: string | null; side: string };
+export type IntelligenceTrade = HistoryFact & { blockNumber?: string; blockHash?: string; txHash: string; logIndex: number; trader: string | null; side: string };
 export type IntelligenceHistory = {
+  publicSources?: import("@/lib/intel/report-contract").ReportSource[];
   candles: IntelligenceCandle[];
   snapshots: IntelligenceSnapshot[];
   trades: IntelligenceTrade[];

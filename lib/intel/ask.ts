@@ -1,3 +1,4 @@
+import { reportClaims, ReportError, type HostedDyorReport } from "./report-contract";
 import { EVIDENCE_QUALITY, type IntelWindowId } from "./constants";
 import { parseWindowId } from "./math";
 import type { AskAiDraft, AskContext, AskFact, AskIntent, DyorReport } from "./types";
@@ -34,10 +35,11 @@ export function detectAskWindow(question: string, fallback: IntelWindowId = "24h
 }
 
 export function buildAskContext(input: {
-  report: DyorReport;
+  report: DyorReport | HostedDyorReport;
   question: string;
   window?: IntelWindowId | string;
 }): AskContext {
+  if ("schemaVersion" in input.report) return buildHostedAskContext(input.report, input.question);
   const intent = detectAskIntent(input.question);
   const windowId = parseWindowId(input.window ?? detectAskWindow(input.question, input.report.window));
   const facts = selectFacts(input.report, intent);
@@ -65,7 +67,8 @@ export function buildAskContext(input: {
 export function composeAskDraft(context: AskContext): AskAiDraft {
   const observations = context.facts.map((fact) => ({
     text: observedLanguage(fact.claim),
-    evidenceQuality: fact.evidenceIds.length >= 3 ? EVIDENCE_QUALITY.HIGH : fact.evidenceIds.length === 2 ? EVIDENCE_QUALITY.MEDIUM : EVIDENCE_QUALITY.LOW,
+    evidenceQuality: fact.evidenceQuality ?? EVIDENCE_QUALITY.LOW,
+    qualityReasons: fact.qualityReasons ?? ["Legacy evidence has no completeness or freshness certificate."],
     evidenceIds: fact.evidenceIds,
   }));
   const summary = context.facts[0]
@@ -180,7 +183,7 @@ function collectUnknowns(report: DyorReport, intent: AskIntent): string[] {
     maybe(report.holderIntelligence.top10Concentration == null && report.supplyActivity.concentrationObservableTop10 == null, "Top-holder share of supply is not available.");
   }
   if (intent === "accumulation") {
-    maybe(!report.flowClassifications.items.some((item) => item.classification === "large_accumulation"), "Large accumulation was not observed in the selected window.");
+    maybe(!report.flowClassifications.items.some((item) => item.classification === "large_accumulation"), "Evidence does not establish large accumulation in the selected window.");
   }
   if (intent === "deployer" || intent === "overview") {
     maybe(report.developerActivity.availability !== "available", "Deployer-associated activity is not available.");
@@ -192,4 +195,34 @@ function collectUnknowns(report: DyorReport, intent: AskIntent): string[] {
     maybe(report.externalPresence.x.status === "AUTH_REQUIRED", "X posts require X_BEARER_TOKEN. PairFi does not scrape X.");
   }
   return out;
+}
+
+/** Compose only facts certified for the requested intent; never substitute an overview. */
+function buildHostedAskContext(report: HostedDyorReport, question: string): AskContext {
+  const intent = detectAskIntent(question);
+  const marketSpecific = ["buyers", "sellers", "liquidity", "changes"].includes(intent) || /\b(this|selected|exact) (market|pool)\b|\b(price|volume|moving|pumping|dumping)\b/i.test(question);
+  if (marketSpecific && report.scope.kind === "asset" && (report.scope.truncated || report.scope.contributingMarkets.length !== 1)) throw new ReportError(409, "AMBIGUOUS_MARKET");
+  const now = Date.now();
+  const evidenceById = new Map(report.evidence.map(e => [e.id, e]));
+  const selected = reportClaims(report).filter(claim => {
+    const relevant = claim.topic === intent || intent === "evidence" || (intent === "overview" && ["overview", "markets"].includes(claim.topic));
+    if (!relevant) return false;
+    const records = claim.evidenceIds.map(id => evidenceById.get(id));
+    const latest = Math.max(...records.map(e => e?.timestamp ? Date.parse(e.timestamp) : -Infinity));
+    return records.every(Boolean) && (!(claim.freshnessDependent || /\b(now|currently|right now)\b/i.test(question)) || (latest <= now && now - latest <= 900_000));
+  });
+  // An unrecognized market/causal question must not turn into a successful identity summary.
+  const causal = /\bwhy\b|\bcause[ds]?\b|\bbecause\b/i.test(question);
+  const unsupportedMarketQuestion = intent === "overview" && marketSpecific;
+  const facts = (unsupportedMarketQuestion ? [] : selected).map(claim => ({ topic: claim.topic, claim: claim.text, evidenceIds: claim.evidenceIds,
+    evidenceQuality: claim.evidenceQuality, qualityReasons: claim.qualityReasons }));
+  const ids = new Set(facts.flatMap(f => f.evidenceIds));
+  const evidence = report.evidence.filter(e => ids.has(e.id)).map(e => ({ ...e, marketKey: e.marketKey ?? undefined, timestamp: e.timestamp ?? undefined, txHash: e.txHash ?? undefined, blockNumber: e.blockNumber ?? undefined }));
+  const { schemaVersion, status, generatedAt, scope, requestedWindow, effectiveWindow, sources, completeness, gaps, truncated, contradictions, limitations, dataAvailability } = report;
+  return { question, intent, window: report.requestedWindow, chainId: report.chainId, tokenAddress: report.tokenAddress, facts, evidence,
+    reportMetadata: { schemaVersion, status, generatedAt, scope, requestedWindow, effectiveWindow, sources, completeness, gaps, truncated, contradictions, limitations, dataAvailability },
+    unknowns: [...new Set([...limitations, ...gaps, ...contradictions, ...(causal ? ["The cause is unknown; observed changes do not establish causation."] : []),
+      ...sources.filter(s => s.status === "unavailable" || s.status === "partial").map(s => s.reason ?? `${s.id} evidence is incomplete.`),
+      ...(selected.length < reportClaims(report).filter(c => c.topic === intent).length ? ["Stale or undated evidence cannot support current claims."] : [])])],
+    sources: evidence.map(e => ({ id: e.id, sourceType: e.sourceType, sourceName: e.sourceName, url: e.url })) };
 }

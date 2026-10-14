@@ -16,6 +16,13 @@ const TRANSFER_LIMIT = 1_000;
  * A missing source stays unavailable. This function does not send transactions.
  */
 export async function loadObservationCatalog(input: ObservationLoadInput = {}): Promise<ObservationCatalog> {
+  if (input.marketSourcePolicy === "api-only") {
+    const { loadApiMarketCatalog } = await import("@/lib/agents/live/dyor/report-sources");
+    const catalog = await loadApiMarketCatalog(input);
+    // Optional public transfer interpretation belongs here on Agents. Never fall back to the native DB.
+    return process.env.TRANSFER_DATABASE_URL && input.token && input.chainId
+      ? loadObservationDetails(catalog, input.chainId, input.token) : catalog;
+  }
   const now = new Date();
   const discoveryChainId = input.chainId ?? ROBINHOOD_CHAIN_ID;
   const catalog = emptyObservationCatalog(now, discoveryChainId, ROBINHOOD_TESTNET_CHAIN_ID);
