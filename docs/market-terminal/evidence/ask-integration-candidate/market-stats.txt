@@ -1,0 +1,1 @@
+validate-market-stats: PASS

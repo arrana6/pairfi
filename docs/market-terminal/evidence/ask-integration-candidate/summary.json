@@ -1,0 +1,473 @@
+{
+  "title": "PAIRFI ASK-AI INTEGRATION MERGE CANDIDATE REPORT",
+  "date": "2026-10-14T18:28:34.879742+05:00",
+  "repository": "arrana6/pairfi",
+  "checkout": "/Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate",
+  "branch": "integration/ask-ai-preview-candidate",
+  "currentIntegrationBase": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+  "integrationBaseReverifiedAfterValidation": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+  "integrationDriftSinceC000cf54": false,
+  "conflicts": [],
+  "sourceCommits": [
+    "0d67084ab5816ff751cd4387dde4686c9f39ce82",
+    "1f1b47f21da7c4ebbe80d139d42dffcdc6f9b85a"
+  ],
+  "cherryPickedCommits": [
+    "e5ffb9788eb28c4fade071d26545a6c3fb20534a",
+    "d086e92a8cfe01b43cb11bdfa3525a197400b669"
+  ],
+  "integrationMethod": "Ordered cherry-pick -x preserving authorship; isolated local clone; existing dirty integration checkout retained.",
+  "sourceReportsRead": [
+    {
+      "title": "PAIRFI TERMINAL — ASK-AI HOSTED TRANSPORT AUDIT",
+      "threadId": "01a13a1a-45f8-7d32-9931-7a17d0450dd7"
+    },
+    {
+      "title": "PAIRFI ASK-AI HOSTED TRANSPORT REPAIR REPORT",
+      "threadId": "01a13a31-2edc-7002-8db9-864caab45665"
+    },
+    {
+      "title": "PAIRFI ASK-AI TRADER UI INTEGRATION REPORT",
+      "threadId": "01a13a57-3a96-7a42-b3da-7b2dc6fa8d63"
+    }
+  ],
+  "architecture": "Browser → Vercel → Agents → Native / Discovery",
+  "directVercelDatabaseAccess": false,
+  "identity": {
+    "native": 46630,
+    "discovery": 4663,
+    "v4ExactBytes32PoolId": true,
+    "sameAddressIsolation": true,
+    "preserved": [
+      "chainId",
+      "asset address",
+      "venue",
+      "poolId",
+      "marketKey",
+      "base/quote",
+      "selected asset side",
+      "window"
+    ]
+  },
+  "windows": {
+    "ui": [
+      "1h",
+      "6h",
+      "24h",
+      "7d"
+    ],
+    "backend": [
+      "1h",
+      "6h",
+      "24h",
+      "7d"
+    ],
+    "match": true,
+    "unsupportedExplicitWindowRejected": true,
+    "limitation": "7d accepted as research scope; seven-day historical comparisons explicitly unavailable from existing bounded Intelligence history. No substitution to another window."
+  },
+  "traderRoute": "Exact Native/V2/V4 market → Ask PairFi → evidence / limitations / contradictions / unknowns → Open DYOR / View Market / Create Watch review",
+  "publicAskRequiresLogin": false,
+  "watchAutoSave": false,
+  "watchAuthAndPersistence": "Fixture stubs only; real acceptance pending",
+  "testCounts": {
+    "transportFixtureGroupsPassed": 28,
+    "uiFixtureGroupsPassed": 28,
+    "otherFixtureSuitesPassed": 18,
+    "staticChecksPassed": 9,
+    "preExistingStaticAssertionFailures": 3,
+    "livePassed": 0,
+    "liveFailed": 0,
+    "historicalReplayPassed": 0,
+    "historicalReplayFailed": 0
+  },
+  "suiteSummary": {
+    "total": 23,
+    "passed": 20,
+    "failed": 3,
+    "failuresAllPreExisting": true
+  },
+  "suites": [
+    {
+      "suite": "ask-hosted-transport",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-ask-hosted-transport.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 2.37,
+      "log": "ask-hosted-transport.txt"
+    },
+    {
+      "suite": "terminal-native-transport",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-terminal-native-transport.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 1.13,
+      "log": "terminal-native-transport.txt"
+    },
+    {
+      "suite": "terminal-federation",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-terminal-federation.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 23.89,
+      "log": "terminal-federation.txt"
+    },
+    {
+      "suite": "native-transport",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-native-transport.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.29,
+      "log": "native-transport.txt"
+    },
+    {
+      "suite": "terminal-intelligence",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-terminal-intelligence.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 1.37,
+      "log": "terminal-intelligence.txt"
+    },
+    {
+      "suite": "terminal-backend-integration",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-terminal-backend-integration.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.77,
+      "log": "terminal-backend-integration.txt"
+    },
+    {
+      "suite": "market-terminal",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-market-terminal.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.56,
+      "log": "market-terminal.txt"
+    },
+    {
+      "suite": "ai-dyor",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-ai-dyor.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.79,
+      "log": "ai-dyor.txt"
+    },
+    {
+      "suite": "ai-dyor-phase2",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-ai-dyor-phase2.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.66,
+      "log": "ai-dyor-phase2.txt"
+    },
+    {
+      "suite": "agents-server",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-agents-server.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 1.64,
+      "log": "agents-server.txt"
+    },
+    {
+      "suite": "agent-definitions",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-agent-definitions.tsx"
+      ],
+      "exitCode": 0,
+      "seconds": 0.98,
+      "log": "agent-definitions.txt"
+    },
+    {
+      "suite": "agents-strategy-loops",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-agents-strategy-loops.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.6,
+      "log": "agents-strategy-loops.txt"
+    },
+    {
+      "suite": "agents-runtime",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-agents-runtime.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 6.82,
+      "log": "agents-runtime.txt"
+    },
+    {
+      "suite": "privy-session",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-privy-session.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 5.26,
+      "log": "privy-session.txt"
+    },
+    {
+      "suite": "position-accounting",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-position-accounting.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 0.7,
+      "log": "position-accounting.txt"
+    },
+    {
+      "suite": "pair-layout",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-pair-layout.ts"
+      ],
+      "exitCode": 1,
+      "seconds": 0.2,
+      "log": "pair-layout.txt"
+    },
+    {
+      "suite": "pair-graph",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-pair-graph.ts"
+      ],
+      "exitCode": 1,
+      "seconds": 0.62,
+      "log": "pair-graph.txt"
+    },
+    {
+      "suite": "pair-passport",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-pair-passport.ts"
+      ],
+      "exitCode": 1,
+      "seconds": 0.65,
+      "log": "pair-passport.txt"
+    },
+    {
+      "suite": "agent-self-pairs",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "scripts/validate-agent-self-pairs.ts"
+      ],
+      "exitCode": 0,
+      "seconds": 1.21,
+      "log": "agent-self-pairs.txt"
+    },
+    {
+      "suite": "live-agents-v1",
+      "exitCode": 0,
+      "adaptation": "Replace obsolete local DYOR loader assertions with validated remote route and no-DB assertions."
+    },
+    {
+      "suite": "native-v1-core",
+      "exitCode": 0
+    },
+    {
+      "suite": "market-stats",
+      "exitCode": 0
+    },
+    {
+      "suite": "multi-pair",
+      "exitCode": 0
+    }
+  ],
+  "staticChecks": [
+    "Hosted route source graphs and DB guards",
+    "Browser import graph",
+    "Typecheck",
+    "Scoped lint",
+    "Migration-free build:safe",
+    "Production route traces and 517-file browser secret scan",
+    "Diff scope and protected-path review",
+    "Shared supported-window contract",
+    "Multi-pair architecture"
+  ],
+  "preExistingFailures": [
+    {
+      "suite": "pair-layout",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /Token CA/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "components/pair-hero.tsx",
+      "sourceIdentical": true,
+      "candidateLog": "pair-layout.txt",
+      "baseLog": "baseline-pair-layout.txt"
+    },
+    {
+      "suite": "pair-graph",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /getPairGraph/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "app/api/discovery/graph/[address]/route.ts",
+      "sourceIdentical": true,
+      "candidateLog": "pair-graph.txt",
+      "baseLog": "baseline-pair-graph.txt"
+    },
+    {
+      "suite": "pair-passport",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /No trade history yet/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx",
+      "sourceIdentical": false,
+      "candidateLog": "pair-passport.txt",
+      "baseLog": "baseline-pair-passport.txt"
+    }
+  ],
+  "validationAdaptations": [
+    "Browser fixture transport uses Playwright route fulfillment, no listening service; adds in-flight asset-side switch coverage and separate output directory.",
+    "live-agents-v1 obsolete direct DYOR loader assertions replaced with validated remote boundary and explicit no-DB assertions; baseline passed old assertion, candidate passes new architecture assertion.",
+    "Normalized trailing whitespace only in three inherited UI build/lint/typecheck logs so the complete base-to-candidate diff passes git diff --check."
+  ],
+  "protectedPathsUnchanged": [
+    "lib/db.ts",
+    "lib/agents/db.ts",
+    "lib/intel/transfers/db.ts",
+    "lib/auth",
+    "lib/agents/strategy",
+    "prisma",
+    "lib/trading",
+    "contracts",
+    "next.config.ts",
+    "pnpm-lock.yaml",
+    "app/(public)/portfolio",
+    "app/(public)/launch",
+    "components/agents/live/pair-builder-panel.tsx"
+  ],
+  "exclusions": [
+    "No Next start or built-page HTTP smoke rerun because services are prohibited. Prior feature-commit built-page screenshots/results are inherited evidence, not a fresh candidate run.",
+    "DB-backed Discovery storage/performance and Agents runtime DB suites excluded; no migrations or database access authorized.",
+    "DYOR local-discovery DB sub-check explicitly skipped without DATABASE_URL."
+  ],
+  "build": {
+    "command": "PAIRFI_BUILD_MEMORY_CACHE=1 pnpm build:safe",
+    "result": "PASS",
+    "databaseUrls": "ABSENT",
+    "environmentFilesLoaded": false,
+    "notes": [
+      "Sandbox Google Fonts resolution failed; final build passed with font network access.",
+      "Sandbox Chrome launch failed; final intercepted browser suite passed outside sandbox, Node sockets/listen blocked.",
+      "Cleared only ignored webpack cache in completed transport checkout to recover local disk space.",
+      "Existing third-party dependency warnings retained."
+    ]
+  },
+  "northStar": {
+    "status": "VALIDATED WITH FIXTURES/REPLAY",
+    "traderUsability": "PARTIALLY USABLE pending hosted acceptance",
+    "materialImprovement": "YES in locally validated candidate",
+    "flows": [
+      "FLOW C — Why Now / DYOR",
+      "FLOW H — public/private access boundary",
+      "FLOW J — exact identity safety",
+      "FLOW L — outage/stale presentation"
+    ],
+    "realDataEvidence": "NONE",
+    "coverageAndFreshness": {
+      "chainHeads": "UNKNOWN",
+      "indexedHeads": "UNKNOWN",
+      "lag": "UNKNOWN",
+      "historicalGaps": "UNKNOWN",
+      "inventoryDenominator": "UNKNOWN",
+      "sweepCounts": "UNKNOWN"
+    },
+    "notComplete": [
+      "Live source acceptance",
+      "Real Watch auth and durable persistence",
+      "Complete wallet/social/history evidence",
+      "Whole-chain coverage",
+      "Notification/restart/reorg acceptance"
+    ]
+  },
+  "remainingLiveRequirements": [
+    "AWS Discovery cutover",
+    "Stable Discovery endpoint",
+    "Coordinated Agents ask-v1 release and Preview deployment",
+    "Real Native Ask",
+    "Real Discovery Ask",
+    "Watch authentication/persistence",
+    "Outage/recovery",
+    "Complete hosted acceptance"
+  ],
+  "safety": {
+    "pushed": false,
+    "pullRequestCreated": false,
+    "integrationMerged": false,
+    "vercelChanged": false,
+    "oracleChanged": false,
+    "awsChanged": false,
+    "databasesChanged": false,
+    "productionOrMainChanged": false,
+    "migrations": 0,
+    "blockchainTransactions": 0,
+    "servicesStarted": false,
+    "environmentFilesChanged": false
+  },
+  "verdict": {
+    "askAiIntegrationCandidate": "PASS",
+    "readyToIncludeInTerminalNextPreview": true,
+    "meaning": "Code readiness only. No deployment authorization; no live acceptance."
+  }
+}

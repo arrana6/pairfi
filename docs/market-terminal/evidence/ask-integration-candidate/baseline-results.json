@@ -1,0 +1,17 @@
+[
+  {
+    "suite": "pair-layout",
+    "base": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+    "exitCode": 1
+  },
+  {
+    "suite": "pair-graph",
+    "base": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+    "exitCode": 1
+  },
+  {
+    "suite": "pair-passport",
+    "base": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+    "exitCode": 1
+  }
+]

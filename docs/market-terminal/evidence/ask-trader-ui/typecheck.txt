@@ -1,4 +1,3 @@
 
 > pairfi@0.1.0 typecheck /Users/arcrypto/Documents/PairFi/ask-ai-trader-ui
 > tsc --noEmit
-

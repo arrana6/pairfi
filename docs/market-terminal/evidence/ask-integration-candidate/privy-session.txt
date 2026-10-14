@@ -1,0 +1,23 @@
+PASS Privy JWKS: valid ES256 token, owner identity, expiry and cache reuse
+PASS Privy JWKS: wrong issuer rejected
+PASS Privy JWKS: wrong audience rejected
+PASS Privy JWKS: expired token rejected
+PASS Privy JWKS: unknown kid rejected before and after JWKS refresh
+PASS Privy JWKS: wrong algorithms rejected even with matching trusted keys
+PASS Privy JWKS: multiple JWKS keys selected by kid and signature
+PASS Privy JWKS: rotation from A to B refreshes the same cached resolver
+PASS Privy JWKS: malformed, empty and oversized tokens rejected
+PASS Privy JWKS: network failure fails closed and a later request can recover
+PASS Privy JWKS: HTTP failure fails closed
+PASS Privy JWKS: redirect fails closed
+PASS Privy JWKS: malformed JSON and invalid JWKS fail closed
+PASS Privy JWKS: fetch timeout fails closed
+PASS Privy JWKS: failed rotation refresh cannot accept an unknown signing key
+PASS Privy JWKS: expired cache never falls back to stale keys after a fetch failure
+PASS Privy JWKS: known kid alone cannot authenticate a forged signature or token-supplied key
+PASS Privy JWKS: ambiguous duplicate kid rejected
+PASS Privy JWKS: required claims and Privy subject/session validation retained
+PASS Privy JWKS: missing configuration fails closed without PEM fallback
+PASS Privy JWKS: invalid or non-HTTPS JWKS configuration rejected before fetch
+PASS Privy JWKS: concurrent verifications coalesce the initial fetch
+PASS 22 Privy JWKS checks; generated keys, mocked transport, no live credentials or services

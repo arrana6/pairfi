@@ -226,8 +226,11 @@ assert.equal(displayProposalStatus("AWAITING_CREATOR", true, false), "READY_TO_C
 assert.equal(displayProposalStatus("AWAITING_CREATOR", true, true), "CREATED");
 
 assert.equal(DYOR_MODE, "read-only");
-assert.match(dyorRoute, /gatherDyorReport/);
-assert.match(dyorRoute, /loadDyorBundle/);
+// Hosted public DYOR must use the validated remote boundary; the old local
+// loader assertion would require restoring the forbidden web-tier DB path.
+assert.match(dyorRoute, /readRemoteDyorReport/);
+assert.match(dyorRoute, /parseReportRequest/);
+assert.doesNotMatch(dyorRoute, /gatherDyorReport|loadDyorBundle|lib\/db|prisma/i);
 assert.doesNotMatch(dyorRoute, /writeContract|sendTransaction|privateKey/);
 const context = dyorContextFromQuery({ baseToken: base, quoteAsset: usdg, pairId: "pair-1", proposalId: "proposal-1" });
 assert.equal(context.baseToken, base);

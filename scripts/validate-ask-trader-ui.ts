@@ -1,8 +1,7 @@
-/** Synthetic browser/contract fixtures. Loopback only; no backend, DB, auth, or transactions. */
+/** Synthetic browser/contract fixtures. Fully intercepted; no listening service, DB, auth, or transactions. */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve as pathResolve } from "node:path";
 import { researchFixture } from "./ask-trader-fixture";
@@ -15,7 +14,8 @@ const require = createRequire(import.meta.url);
 const { build } = createRequire(require.resolve("tsx"))("esbuild");
 // Accept an installed Playwright package path; no package installation or browser download.
 const { chromium } = require(process.argv[2] ?? "playwright");
-const output = pathResolve("docs/market-terminal/evidence/ask-trader-ui");
+const output = pathResolve(process.argv[4] ?? "docs/market-terminal/evidence/ask-trader-ui");
+await mkdir(output, { recursive: true });
 const temp = await mkdtemp(join(tmpdir(), "pairfi-ask-ui-"));
 const results: { test: string; classification: string; result: string }[] = [];
 const passed = (test: string, classification = "FIXTURE") => { results.push({ test, classification, result: "PASS" }); console.log(`PASS [${classification}] ${test}`); };
@@ -63,29 +63,31 @@ const css = await postcss([tailwind({ base: process.cwd() })]).process(await rea
 await writeFile(join(temp, "app.css"), css.css);
 let failure = 0, mode = "partial", delay = 0, malformed = false;
 const calls: { path: string; headers: Record<string, string | string[] | undefined> }[] = [];
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url!, "http://127.0.0.1");
-  if (url.pathname === "/app.js" || url.pathname === "/app.css") { res.setHeader("content-type", url.pathname.endsWith(".js") ? "text/javascript" : "text/css"); res.end(await readFile(join(temp, url.pathname.slice(1)))); return; }
-  if (url.pathname.startsWith("/api/intelligence/")) { res.setHeader("content-type", "application/json"); res.end("{}"); return; }
-  if (url.pathname.startsWith("/api/intel/")) {
-    calls.push({ path: url.pathname + url.search, headers: req.headers });
-    const status = failure, payload = malformed ? "invalid-json" : JSON.stringify(researchFixture(url, mode));
-    const send = () => { if (!res.destroyed) { res.statusCode = status || 200; res.setHeader("content-type", "application/json"); res.end(status ? JSON.stringify({ error: "upstream detail must not appear" }) : payload); } };
-    if (delay) setTimeout(send, delay).unref(); else send();
-    return;
-  }
-  res.setHeader("content-type", "text/html"); res.end('<!doctype html><html lang="en" class="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>PairFi Ask fixture</title><link rel="stylesheet" href="/app.css"></head><body style="font-family:Arial,sans-serif"><div id="root"></div><script src="/app.js"></script></body></html>');
-});
-await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-const port = (server.address() as { port: number }).port;
-const browser = await chromium.launch({ headless: true, channel: process.argv[3] }).catch((error: unknown) => { server.close(); throw error; });
+const origin = "http://ask.fixture.invalid";
+const browser = await chromium.launch({ headless: true, channel: process.argv[3] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const consoleErrors: string[] = [];
 page.on("pageerror", (error: Error) => consoleErrors.push(error.message));
-await page.route("**/*", (route: { request: () => { url: () => string }; continue: () => unknown; abort: () => unknown }) => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
+await page.route("**/*", async (route: { request: () => { url: () => string; headers: () => Record<string, string> }; abort: () => Promise<void>; fulfill: (data: { status?: number; contentType: string; body: string | Buffer }) => Promise<void> }) => {
+  const url = new URL(route.request().url());
+  if (url.origin !== origin) { await route.abort(); return; }
+  if (url.pathname === "/app.js" || url.pathname === "/app.css") {
+    await route.fulfill({ contentType: url.pathname.endsWith(".js") ? "text/javascript" : "text/css", body: await readFile(join(temp, url.pathname.slice(1))) }); return;
+  }
+  if (url.pathname.startsWith("/api/intelligence/")) { await route.fulfill({ contentType: "application/json", body: "{}" }); return; }
+  if (url.pathname.startsWith("/api/intel/")) {
+    calls.push({ path: url.pathname + url.search, headers: route.request().headers() });
+    const status = failure, payload = malformed ? "invalid-json" : JSON.stringify(researchFixture(url, mode));
+    if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay).unref());
+    // Aborted requests may finish after a market switch or browser shutdown.
+    await route.fulfill({ status: status || 200, contentType: "application/json", body: status ? JSON.stringify({ error: "upstream detail must not appear" }) : payload }).catch(() => undefined);
+    return;
+  }
+  await route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en" class="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>PairFi Ask fixture</title><link rel="stylesheet" href="/app.css"></head><body style="font-family:Arial,sans-serif"><div id="root"></div><script src="/app.js"></script></body></html>' });
+});
 async function ask(text = "overview") { await page.getByLabel("Question about this market").fill(text); await page.getByRole("button", { name: "Ask PairFi", exact: true }).click(); }
 async function ready() { await page.locator('[data-ask-result="partial"]').waitFor(); }
-async function reset() { failure = 0; mode = "partial"; delay = 0; malformed = false; await page.goto(`http://127.0.0.1:${port}`); }
+async function reset() { failure = 0; mode = "partial"; delay = 0; malformed = false; await page.goto(origin); }
 try {
   await reset();
   assert.equal(await page.locator('[data-personal-access="required"]').count(), 1);
@@ -120,6 +122,11 @@ try {
   assert.equal(await page.locator("[data-ask-result]").count(), 0); delay = 0;
   await ask("What changed in 15m?"); await page.getByRole("heading", { name: "Invalid request (400)" }).waitFor();
   passed("Window switch invalidates request; unsupported 15m visibly rejected");
+  await reset(); delay = 600; await ask(); await page.waitForTimeout(60);
+  await page.getByLabel("Analyze asset side").selectOption("quote"); await page.waitForTimeout(800);
+  assert.equal(await page.locator("[data-ask-result]").count(), 0); delay = 0; await ask(); await ready();
+  assert.match(calls.at(-1)!.path, new RegExp(`/${address(2)}\\?`));
+  passed("Asset-side switch discards in-flight base response and requests exact quote asset");
   await reset(); await ask(); await ready();
   await page.getByText("Partial evidence · status=partial.", { exact: false }).waitFor();
   await page.getByText("Wallet evidence unavailable", { exact: true }).first().waitFor();
@@ -181,8 +188,8 @@ try {
   for (const call of calls) { assert.equal(call.headers.authorization, undefined); assert.equal(call.headers.cookie, undefined); }
   passed("Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials");
   assert.deepEqual(consoleErrors, []); passed("Browser runtime has no uncaught errors");
-  await writeFile(join(output, "validation.json"), JSON.stringify({ environment: "local Chromium; synthetic fixtures; stubbed sign-in/save only", live: 0, historicalReplay: 0, results, requests: calls.map(call => call.path) }, null, 2) + "\n");
-} finally { await browser.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); await rm(temp, { recursive: true, force: true }); }
+  await writeFile(join(output, "validation.json"), JSON.stringify({ environment: "local Chromium; all requests intercepted; no listening service; synthetic fixtures; stubbed sign-in/save only", live: 0, historicalReplay: 0, results, requests: calls.map(call => call.path) }, null, 2) + "\n");
+} finally { await browser.close(); await rm(temp, { recursive: true, force: true }); }
 console.log(`${results.length} validation groups passed; no hosted acceptance claimed.`);
 
 }

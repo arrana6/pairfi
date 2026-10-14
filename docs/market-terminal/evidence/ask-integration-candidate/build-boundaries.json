@@ -1,0 +1,47 @@
+{
+  "classification": "STATIC / CODE REVIEW",
+  "result": "PASS",
+  "productionTraces": [
+    {
+      "route": "ask",
+      "trace": ".next/server/app/api/intel/ask/[chainId]/[address]/route.js.nft.json",
+      "fileCount": 10,
+      "databaseDependencies": [],
+      "files": [
+        "../../../../../../../../node_modules",
+        "../../../../../../../../package.json",
+        "../../../../../../../package.json",
+        "../../../../../../chunks/24431.js",
+        "../../../../../../chunks/67259.js",
+        "../../../../../../chunks/86034.js",
+        "../../../../../../webpack-runtime.js",
+        "route_client-reference-manifest.js",
+        "../../../../../../../../contracts/deployments/46630.json",
+        "../../../../../../../../contracts/deployments/46630.test-assets.json"
+      ]
+    },
+    {
+      "route": "dyor",
+      "trace": ".next/server/app/api/intel/dyor/[chainId]/[address]/route.js.nft.json",
+      "fileCount": 10,
+      "databaseDependencies": [],
+      "files": [
+        "../../../../../../../../node_modules",
+        "../../../../../../../../package.json",
+        "../../../../../../../package.json",
+        "../../../../../../chunks/24431.js",
+        "../../../../../../chunks/67259.js",
+        "../../../../../../chunks/86034.js",
+        "../../../../../../webpack-runtime.js",
+        "route_client-reference-manifest.js",
+        "../../../../../../../../contracts/deployments/46630.json",
+        "../../../../../../../../contracts/deployments/46630.test-assets.json"
+      ]
+    }
+  ],
+  "browserFilesScanned": 517,
+  "secretConfigurationMatches": [],
+  "threeDatabaseUrlsAbsentDuringBuild": true,
+  "safeBuildScript": "next build --webpack",
+  "migrations": 0
+}

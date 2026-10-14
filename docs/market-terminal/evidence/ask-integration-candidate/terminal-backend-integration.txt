@@ -1,0 +1,4 @@
+PASS notification view uses stored rows and does not invent missing facts
+PASS combined default provider: detail/history caching, transfer coverage, quote direction, intelligence and unavailable isolation
+PASS notifications: qualification, retry deduplication, ownership, no-provider durability, competing claims, retry identity, preference revocation and attempt limit
+PASS durable strategy adapter: terminated/superseded run fencing and accepted current attempt
