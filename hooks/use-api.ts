@@ -1,11 +1,12 @@
 "use client";
 
+import type { MarketDetailResult } from "@/lib/data/types";
+
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import type {
   AppConfig,
   Asset,
   Candle,
-  HealthScore,
   Market,
   Narrative,
   PairWalletPosition,
@@ -63,7 +64,7 @@ export function useMarkets(params: Record<string, string | undefined> = {}) {
 }
 
 export const useMarket = (pairId: string | undefined) =>
-  useApi<{ market: Market; sinceLaunch: RelativePerformance; correlation: { value: number; samples: number; label: string } | null; health: HealthScore }>(
+  useApi<MarketDetailResult>(
     ["market", pairId],
     pairId ? `/api/markets/${pairId}` : null,
     { refetchInterval: 10_000 },

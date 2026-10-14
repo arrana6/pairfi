@@ -57,7 +57,7 @@ export function WhyNowPanel({
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Actions">
         <a className={actionClass} href="#market-watch">Watch</a>
         <Link className={actionClass} href={researchHref}>Research</Link>
-        <Link className={actionClass} href={dyorHref({ baseToken: asset, quoteAsset, pairId })}>Open DYOR</Link>
+        <Link className={actionClass} href={venueId && poolId ? "#ask-pairfi" : dyorHref({ baseToken: asset, quoteAsset, pairId })}>{venueId && poolId ? "Ask / DYOR" : "Open DYOR"}</Link>
         <Link className={actionClass} href={walletsHref}>View Wallets</Link>
         <a className={actionClass} href="#why-now-social">View Social</a>
         <Link className={actionClass} href="/agents/pair-builder">Propose Pair</Link>

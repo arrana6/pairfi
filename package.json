@@ -10,6 +10,7 @@
     "start": "next start -H 0.0.0.0 -p 4173",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "validate:ask-trader-ui": "node --import tsx scripts/validate-ask-trader-ui.ts",
     "validate:ask-hosted-transport": "node --import tsx scripts/validate-ask-hosted-transport.ts",
     "validate:terminal-intelligence": "node --import tsx scripts/validate-terminal-intelligence.ts",
     "validate:terminal-backend-integration": "node --import tsx scripts/validate-terminal-backend-integration.ts",

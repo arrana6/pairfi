@@ -51,9 +51,10 @@ export function MarketCommandCenter({
 
   return (
     <section className="space-y-4" aria-label="Market command center">
-      <h2 className="text-lg font-semibold">Command center</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Command center</h2>{attachment ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi</a> : null}</div>
       {attachment && asset ? (
         <MarketExperience
+          key={`${attachment.chainId}:${attachment.venueId}:${attachment.poolId}:${baseToken}:${quoteAsset}`}
           chainId={attachment.chainId}
           asset={asset}
           quoteAsset={quoteAsset}
@@ -76,9 +77,9 @@ export function MarketCommandCenter({
           <p className="mt-2 text-sm text-muted-foreground">No data available. This page has no asset address to research.</p>
         </section>
       )}
-      <Section id="intelligence" title="Intelligence">
-        <DyorAgentPanel context={{ baseToken, quoteAsset, pairId, proposalId: null }} />
-      </Section>
+      {!attachment ? <Section id="intelligence" title="Intelligence">
+        <DyorAgentPanel key={`${baseToken}:${quoteAsset}:${pairId}`} context={{ baseToken, quoteAsset, pairId, proposalId: null }} />
+      </Section> : null}
       <Section id="wallets" title="Wallets">
         {wallets ?? <p className="text-sm text-muted-foreground">Wallet data unavailable.</p>}
       </Section>

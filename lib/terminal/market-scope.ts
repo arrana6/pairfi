@@ -1,3 +1,5 @@
+import { INTEL_WINDOWS, type IntelWindowId } from "@/lib/intel/constants";
+
 /**
  * Market attachment stored in the existing instructions field.
  * The line avoids words the strategy compiler treats as signals.
@@ -14,6 +16,7 @@ export type MarketScope = {
   poolId: string;
   pairLabel: string;
   href: string;
+  research?: { marketKey: string; baseToken: string; quoteToken: string; assetSide: "base" | "quote"; window: IntelWindowId };
 };
 
 export function isAssetAddress(value: string | null | undefined): value is string {
@@ -56,7 +59,16 @@ export function parseMarketScope(instructions: string): MarketScope | null {
   if (!match) return null;
   const chainId = Number(match[1]);
   if (!Number.isInteger(chainId) || chainId <= 0) return null;
+  const researchLine = instructions.split("\n").find(item => item.startsWith("Research context: "));
+  let research: MarketScope["research"];
+  if (researchLine) {
+    try {
+      const value = JSON.parse(researchLine.slice("Research context: ".length));
+      if (value.marketKey === `${chainId}:${match[3].trim()}:${match[4].trim()}` && isAssetAddress(value.baseToken) && isAssetAddress(value.quoteToken) && ["base", "quote"].includes(value.assetSide) && INTEL_WINDOWS.includes(value.window) && match[2].toLowerCase() === (value.assetSide === "base" ? value.baseToken : value.quoteToken).toLowerCase()) research = { marketKey: value.marketKey, baseToken: value.baseToken, quoteToken: value.quoteToken, assetSide: value.assetSide, window: value.window };
+    } catch { /* Legacy scope still remains usable. */ }
+  }
   return {
+    ...(research ? { research } : {}),
     chainId,
     asset: match[2].toLowerCase(),
     venueId: match[3].trim(),
@@ -69,11 +81,11 @@ export function parseMarketScope(instructions: string): MarketScope | null {
 export function withMarketScope(instructions: string, scope: MarketScope | null): string {
   const body = instructions
     .split("\n")
-    .filter((line) => !line.trim().startsWith("Attached market:"))
+    .filter((line) => !line.trim().startsWith("Attached market:") && !line.trim().startsWith("Research context:"))
     .join("\n")
     .trim();
   if (!scope) return body;
-  return `${scopeLine(scope)}\n${body}`;
+  return `${scopeLine(scope)}\n${scope.research ? `Research context: ${JSON.stringify(scope.research)}\n` : ""}${body}`;
 }
 
 function cleanToken(value: string): string {

@@ -51,6 +51,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   return (
     <div className="space-y-4">
       <PairHero market={m} />
+      <a href="#ask-pairfi" className="inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi about this market</a>
       <PairMarketOverview market={m} />
 
       {m.status === "GRADUATED" && m.dataSource !== "live" && (
@@ -133,8 +134,8 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         social={m.base}
         wallets={<HoldersTable pairId={m.pairId} symbol={m.base.symbol} />}
         attachment={{
-          chainId: activeChain.id,
-          venueId: "pairfi",
+          chainId: data.meta?.chainId ?? 0,
+          venueId: "pairfi-native",
           poolId: m.pairId,
           pairLabel: `${m.base.symbol}/${m.quote.symbol}`,
           marketHref: `/pairs/${m.pairId}`,

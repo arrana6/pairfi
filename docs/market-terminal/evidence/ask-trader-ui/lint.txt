@@ -1,0 +1,4 @@
+
+> pairfi@0.1.0 lint /Users/arcrypto/Documents/PairFi/ask-ai-trader-ui
+> eslint components/terminal/ask-panel.tsx lib/terminal/ask.ts components/terminal/market-experience.tsx components/terminal/market-command.tsx components/terminal/market-watch-panel.tsx components/terminal/why-now-panel.tsx lib/terminal/market-scope.ts scripts/fixtures-ask-trader-ui.tsx scripts/ask-trader-fixture.ts scripts/validate-ask-trader-ui.ts scripts/validate-ask-trader-pages.ts hooks/use-api.ts 'app/(public)/pairs/[pairId]/page.tsx' 'app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx'
+

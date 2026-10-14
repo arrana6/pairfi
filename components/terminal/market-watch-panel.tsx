@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
 import { PersonalAccess } from "@/components/terminal/personal-access";
 import { previewInstruction, supportedPhraseHint, type InstructionPreview } from "@/lib/terminal/instruction-preview";
 import type { MarketScope } from "@/lib/terminal/market-scope";
-import { customDraft, presetDraft, WATCH_PRESETS, type WatchId } from "@/lib/terminal/watches";
+import { customDraft, presetDraft, WATCH_PRESETS, type WatchId, type AgentDraftBody } from "@/lib/terminal/watches";
 
 const EXAMPLES = [
   "Alert me if 15m volume doubles while liquidity stays stable.",
@@ -15,7 +15,7 @@ const EXAMPLES = [
 
 export function MarketWatchPanel({ scope }: { scope: MarketScope | null }) {
   return (
-    <section id="market-watch" className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="market-watch-title" data-market-watch="true">
+    <section id="market-watch" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="market-watch-title" data-market-watch="true">
       <div>
         <h2 id="market-watch-title" className="text-sm font-semibold tracking-tight">Watch this market</h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -24,6 +24,12 @@ export function MarketWatchPanel({ scope }: { scope: MarketScope | null }) {
             : "No specific market is selected on this page, so a watch cannot be attached."}
         </p>
       </div>
+      {scope?.research ? <div className="min-w-0 space-y-1 rounded-md border p-3 text-xs [overflow-wrap:anywhere]" data-watch-handoff="true">
+        <p>Review Watch for chain {scope.chainId} · {scope.venueId} · {scope.research.assetSide} asset</p>
+        <p>Market: {scope.research.marketKey}</p><p>Asset: {scope.asset}</p>
+        <p>Base: {scope.research.baseToken} · Quote: {scope.research.quoteToken}</p>
+        <p>Research window: {scope.research.window}. This is research context; the existing Watch rule and cadence are reviewed separately below.</p>
+      </div> : null}
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {WATCH_PRESETS.filter((preset) => preset.id !== "custom").map((preset) => (
           <li key={preset.id} className="min-w-0 rounded-md border p-3" data-watch={preset.id} data-watch-supported={preset.supported ? "true" : "false"}>
@@ -43,6 +49,9 @@ export function MarketWatchPanel({ scope }: { scope: MarketScope | null }) {
 }
 
 function SignedInWatch({ scope }: { scope: MarketScope | null }) {
+  const [review, setReview] = useState<{ id: WatchId; draft: AgentDraftBody } | null>(null);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (review) reviewRef.current?.focus(); }, [review]);
   const [message, setMessage] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<WatchId | null>(null);
   const [pending, startTransition] = useTransition();
@@ -61,7 +70,7 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
       setMessage(built.reason);
       return;
     }
-    submit(id, built.draft);
+    setReview({ id, draft: built.draft });
   }
 
   function saveCustom() {
@@ -74,7 +83,7 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
       setMessage(built.reason);
       return;
     }
-    submit("custom", built.draft);
+    setReview({ id: "custom", draft: built.draft });
   }
 
   function submit(id: WatchId, draft: unknown) {
@@ -99,7 +108,7 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
               disabled={pending}
               onClick={() => savePreset(preset.id)}
             >
-              {pendingId === preset.id ? "Saving…" : preset.label}
+              {`Review ${preset.label}`}
             </button>
           ))}
         </div>
@@ -117,11 +126,11 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Custom watch</legend>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="watch-range" checked={scope != null && !anywhere} disabled={scope == null} onChange={() => setAnywhere(false)} />
+            <input type="radio" name="watch-range" checked={scope != null && !anywhere} disabled={scope == null} onChange={() => { setAnywhere(false); setReview(null); }} />
             Watch this market
           </label>
           <label className="flex items-start gap-2 text-sm">
-            <input type="radio" name="watch-range" checked={anywhere} onChange={() => setAnywhere(true)} />
+            <input type="radio" name="watch-range" checked={anywhere} onChange={() => { setAnywhere(true); setReview(null); }} />
             Find this setup anywhere
           </label>
         </fieldset>
@@ -131,13 +140,13 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
             className="mt-1 min-h-24 w-full rounded-lg border bg-transparent px-2.5 py-2 text-base md:text-sm"
             value={text}
             maxLength={2000}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => { setText(event.target.value); setReview(null); }}
             placeholder="Watch volume growth while liquidity stays healthy."
           />
         </label>
         <div className="flex flex-col gap-2">
           {EXAMPLES.map((example) => (
-            <button key={example} type="button" className="text-left text-xs text-primary" onClick={() => setText(example)}>
+            <button key={example} type="button" className="text-left text-xs text-primary" onClick={() => { setText(example); setReview(null); }}>
               Try: {example}
             </button>
           ))}
@@ -148,9 +157,17 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
           className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground disabled:opacity-50 sm:w-auto"
           disabled={pending || !preview?.ok}
         >
-          {pendingId === "custom" ? "Saving…" : "Save supported signals"}
+          {pendingId === "custom" ? "Saving…" : "Review supported signals"}
         </button>
       </form>
+      {review ? <div ref={reviewRef} tabIndex={-1} className="min-w-0 space-y-3 rounded-md border p-3 [overflow-wrap:anywhere]" data-watch-review="true">
+        <h3 className="text-sm font-medium">Review before Save</h3>
+        <p className="text-sm">{review.draft.name} · Cadence: {review.draft.schedulePreset}</p>
+        <p className="whitespace-pre-wrap text-xs">{review.draft.instructions}</p>
+        <details open><summary className="text-sm">Rule filters</summary><dl className="mt-2 space-y-1 text-xs">{Object.entries(review.draft.strategyConfig).map(([name, value]) => <div className="flex flex-wrap justify-between gap-2" key={name}><dt>{name}</dt><dd>{value == null ? "not set" : typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl></details>
+        <p className="text-xs text-muted-foreground">These are the existing supported Watch signals and filters. Saving does not establish source readiness or live monitoring acceptance.</p>
+        <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={pending} onClick={() => submit(review.id, review.draft)}>{pending ? "Saving…" : "Save Watch"}</button><button type="button" className="rounded-lg border px-3 py-2 text-sm" disabled={pending} onClick={() => setReview(null)}>Cancel review</button></div>
+      </div> : null}
       {message ? (
         <p role="alert" className="text-sm text-destructive">
           {message}

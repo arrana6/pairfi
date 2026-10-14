@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { AskPanel } from "@/components/terminal/ask-panel";
+import type { MarketScope } from "@/lib/terminal/market-scope";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { isAssetAddress, marketScope } from "@/lib/terminal/market-scope";
@@ -27,6 +30,7 @@ export function MarketExperience({
   walletsHref: string;
   pairId: string | null;
 }) {
+  const [watchScope, setWatchScope] = useState<MarketScope | null>(null);
   const scope = marketScope({ chainId, asset, venueId, poolId, pairLabel, href: marketHref });
   return (
     <div className="min-w-0 space-y-4" data-market-experience="true">
@@ -38,7 +42,11 @@ export function MarketExperience({
           <p className="mt-2 text-sm text-muted-foreground">No data available. This market has no asset address to research.</p>
         </section>
       )}
-      <MarketWatchPanel scope={scope} />
+      {isAssetAddress(asset) && isAssetAddress(quoteAsset) ? <div id="intelligence" className="min-w-0"><AskPanel market={{ chainId, venueId, poolId, marketKey: `${chainId}:${venueId}:${poolId.toLowerCase()}`, baseToken: asset, quoteToken: quoteAsset, asset, assetSide: "base", pairLabel, marketHref }} onCreateWatch={next => {
+        setWatchScope(next);
+        requestAnimationFrame(() => { const target = document.getElementById("market-watch"); target?.scrollIntoView({ block: "start" }); target?.focus(); });
+      }} /></div> : <p role="status">Exact base and quote identity is required for Ask PairFi. Select a market in Terminal.</p>}
+      <MarketWatchPanel key={JSON.stringify(watchScope ?? scope)} scope={watchScope ?? scope} />
     </div>
   );
 }

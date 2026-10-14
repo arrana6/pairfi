@@ -1,0 +1,166 @@
+{
+  "title": "PAIRFI ASK-AI TRADER UI INTEGRATION",
+  "date": "2026-10-14",
+  "timezone": "Asia/Karachi",
+  "branch": "codex/ask-ai-trader-ui",
+  "base": "0d67084ab5816ff751cd4387dde4686c9f39ce82",
+  "classification": "VALIDATED WITH FIXTURES",
+  "pushed": false,
+  "deployed": false,
+  "traderFlow": "Exact Native/V2/V4 market -> Ask PairFi -> evidence and availability -> exact DYOR / View market / Watch review -> explicit Save only",
+  "supportedWindows": [
+    "1h",
+    "6h",
+    "24h",
+    "7d"
+  ],
+  "uiFixtureGroupsPassed": 27,
+  "uiStaticGroupsPassed": 1,
+  "builtPageFixtureFlowsPassed": 2,
+  "hostedTransportFixtureGroupsPassed": 28,
+  "hostedTransportStaticGroupsPassed": 1,
+  "liveTestsPassed": 0,
+  "liveTestsFailed": 0,
+  "historicalReplayTestsPassed": 0,
+  "historicalReplayTestsFailed": 0,
+  "checks": {
+    "typecheck": "PASS",
+    "scopedLint": "PASS",
+    "build:safe": "PASS",
+    "browserScan": "PASS"
+  },
+  "regressions": [
+    {
+      "name": "agent-definitions",
+      "result": "PASS",
+      "evidence": "regression-agent-definitions.txt"
+    },
+    {
+      "name": "agents-server",
+      "result": "PASS",
+      "evidence": "regression-agents-server.txt"
+    },
+    {
+      "name": "ai-dyor-phase2",
+      "result": "PASS",
+      "evidence": "regression-ai-dyor-phase2.txt"
+    },
+    {
+      "name": "ai-dyor",
+      "result": "PASS",
+      "evidence": "regression-ai-dyor.txt"
+    },
+    {
+      "name": "ask-transport",
+      "result": "PASS",
+      "evidence": "regression-ask-transport.txt"
+    },
+    {
+      "name": "market-terminal",
+      "result": "PASS",
+      "evidence": "regression-market-terminal.txt"
+    },
+    {
+      "name": "pair-layout",
+      "result": "PRE-EXISTING FAILURE",
+      "evidence": "regression-pair-layout.txt"
+    },
+    {
+      "name": "position-accounting",
+      "result": "PASS",
+      "evidence": "regression-position-accounting.txt"
+    },
+    {
+      "name": "privy-session",
+      "result": "PASS",
+      "evidence": "regression-privy-session.txt"
+    },
+    {
+      "name": "terminal-backend-integration",
+      "result": "PASS",
+      "evidence": "regression-terminal-backend-integration.txt"
+    },
+    {
+      "name": "terminal-federation",
+      "result": "PASS",
+      "evidence": "regression-terminal-federation.txt"
+    },
+    {
+      "name": "terminal-intelligence",
+      "result": "PASS",
+      "evidence": "regression-terminal-intelligence.txt"
+    },
+    {
+      "name": "terminal-native-transport",
+      "result": "PASS",
+      "evidence": "regression-terminal-native-transport.txt"
+    }
+  ],
+  "baselineFailure": {
+    "test": "validate-pair-layout.ts",
+    "assertion": "/Token CA/ in unchanged components/pair-hero.tsx",
+    "verifiedAtBase": true,
+    "baseLog": "baseline-pair-layout.txt",
+    "currentLog": "regression-pair-layout.txt"
+  },
+  "buildNotes": [
+    "First sandbox build could not resolve Google Fonts; final migration-free build passed with font network access.",
+    "Existing build-only PAIRFI_BUILD_MEMORY_CACHE=1 used to avoid persistent cache disk exhaustion; no environment files or hosted settings changed.",
+    "Third-party MetaMask async-storage, Privy Farcaster, and ox/tempo warnings retained."
+  ],
+  "commands": [
+    "pnpm typecheck",
+    "pnpm lint <changed TypeScript/TSX files>",
+    "PAIRFI_BUILD_MEMORY_CACHE=1 pnpm build:safe",
+    "pnpm validate:ask-trader-ui <installed-playwright-package-path> chrome",
+    "node --import tsx scripts/validate-ask-trader-pages.ts <installed-playwright-package-path> chrome",
+    "pnpm validate:ask-hosted-transport",
+    "node --import tsx scripts/validate-<regression-suite>.ts"
+  ],
+  "testBoundaries": [
+    "Browser suite uses synthetic research; sign-in and Save are stubbed.",
+    "Built page smoke uses actual Next pages with every API intercepted, external requests blocked, and local server stopped afterward.",
+    "No actual Agent was saved.",
+    "DYOR local Discovery database sub-check skipped because DATABASE_URL is absent."
+  ],
+  "remaining": [
+    "Hosted Preview deployment",
+    "Real Native evidence acceptance",
+    "Real Discovery evidence acceptance",
+    "Real source outage/recovery",
+    "Full hosted acceptance",
+    "Questions unsupported by available evidence remain 503; no new inference provider or calculations added",
+    "Watch research window is metadata, not a change to existing Watch execution semantics"
+  ],
+  "northStar": {
+    "improved": [
+      "FLOW C",
+      "FLOW H public/private boundary",
+      "FLOW J",
+      "FLOW L presentation"
+    ],
+    "notClaimed": [
+      "Live trader acceptance",
+      "Whole-chain coverage",
+      "Durable Watch runtime acceptance",
+      "Complete wallet/social evidence"
+    ]
+  },
+  "coverage": {
+    "chainHeads": "UNKNOWN",
+    "indexLag": "UNKNOWN",
+    "inventoryDenominator": "UNKNOWN",
+    "realDataEvidence": "NONE"
+  },
+  "safety": {
+    "oracleChanged": false,
+    "awsChanged": false,
+    "vercelChanged": false,
+    "databaseChanged": false,
+    "mainChanged": false,
+    "productionChanged": false,
+    "migrations": 0,
+    "blockchainTransactions": 0
+  },
+  "readyForHostedAskAiAcceptance": true
+}

@@ -1,0 +1,174 @@
+{
+  "environment": "local Chromium; synthetic fixtures; stubbed sign-in/save only",
+  "live": 0,
+  "historicalReplay": 0,
+  "results": [
+    {
+      "test": "Invalid windows, mismatched question duration, V4 manager identity, unsafe source URLs rejected",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Watch serialization preserves exact market, both asset sides and research window",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Wrong response chain, base/quote identity, side and window cannot render",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Ask browser import graph excludes DB access and service credential transport",
+      "classification": "STATIC / CODE REVIEW",
+      "result": "PASS"
+    },
+    {
+      "test": "Exact Native market + anonymous public Ask + examples do not auto-submit",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Exact V2 and same asset address on 4663 vs 46630 remain distinct",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Exact V4 uses bytes32 pool ID",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Quote-side asset and exact DYOR handoff; unknown metric stays unavailable",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Market switch cancels/discards in-flight response before new header",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Window switch invalidates request; unsupported 15m visibly rejected",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Partial evidence and unavailable sources stay visible",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Stale source timestamps visibly warn",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Contradictions and unknown cause are not hidden",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 400: Invalid request",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 404: Market absent",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 409: Market selection required",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 422: Unsupported chain or venue",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 502: Evidence contract failure",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "HTTP 503: Evidence unavailable",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Retry recovers with unchanged market/question/window",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Unsupported chain fails before network, without remapping",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Bounded timeout and retry recovery",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Malformed response cannot render as answer",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Keyboard submit, input label, loading status, and outcome focus",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Create Watch retains context through sign-in and requires review then explicit Save (stubbed)",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Mobile 375px: long pool IDs, evidence URLs, prose, and errors do not overflow",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    },
+    {
+      "test": "Browser runtime has no uncaught errors",
+      "classification": "FIXTURE",
+      "result": "PASS"
+    }
+  ],
+  "requests": [
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v2&poolId=0x0000000000000000000000000000000000000064&marketKey=4663%3Auniswap-v2%3A0x0000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000002?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&q=overview",
+    "/api/intel/dyor/4663/0x0000000000000000000000000000000000000002?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&format=ask-v1",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v2&poolId=0x0000000000000000000000000000000000000064&marketKey=4663%3Auniswap-v2%3A0x0000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v2&poolId=0x0000000000000000000000000000000000000064&marketKey=4663%3Auniswap-v2%3A0x0000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=What+evidence+contradicts+the+trend%3F",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/46630/0x0000000000000000000000000000000000000001?venue=pairfi-native&poolId=0x0000000000000000000000000000000000000000000000000000000000000064&marketKey=46630%3Apairfi-native%3A0x0000000000000000000000000000000000000000000000000000000000000064&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&q=overview",
+    "/api/intel/ask/4663/0x0000000000000000000000000000000000000001?venue=uniswap-v4&poolId=0x0000000000000000000000000000000000000000000000000000000000000065&marketKey=4663%3Auniswap-v4%3A0x0000000000000000000000000000000000000000000000000000000000000065&window=24h&q=overview"
+  ]
+}
