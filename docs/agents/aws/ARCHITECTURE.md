@@ -1,5 +1,7 @@
 # Terminal Next AWS runtime preparation
 
+The ask-v1 candidate adds the target-specific contract and dual DYOR formats described in [ASK-V1-RELEASE.md](ASK-V1-RELEASE.md). Its source branch and exact commit are recorded in `provenance.json`; the historical deployment details below are not a fresh attestation. Discovery must use the separately accepted AWS endpoint for the later coordinated release. No endpoint/configuration is changed by building this package.
+
 This package prepares a later manual installation. Phase one does not contact AWS, Oracle, Vercel, or any live data source and does not start services. The release report distinguishes in-process validation from unperformed Linux/database acceptance.
 
 ## Provenance and source boundaries

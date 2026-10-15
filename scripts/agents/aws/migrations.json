@@ -1,0 +1,168 @@
+{
+  "manifestVersion": 1,
+  "target": "agents",
+  "schemaTarget": {
+    "database": "pairfi_terminal_agents_preview",
+    "role": "pairfi_terminal_agents",
+    "schema": "public",
+    "host": "127.0.0.1",
+    "port": 5432
+  },
+  "mode": "verify-existing-only",
+  "newMigrationsRequired": 0,
+  "count": 17,
+  "latest": "20261010123000_agent_run_overlap_guard",
+  "acceptedSourceCommit": "e602f70e0808e099157920a19f6f52925d087f3f",
+  "acceptedArtifactSha256": "738a57b88a0d3dea22f7821768362a327a6870469f6807102cc56dc51dd2ca90",
+  "acceptedExpectationsSha256": "59dc51562e1a4ae536e9414fc1fec622b1d99a9d879dfb0bb6940bb8e05c7638",
+  "acceptedSchemaSha256": "13347b0c96cacaa73da71ae6986dfd52aa12d88468d90f502989fdddca2b6c3b",
+  "repositorySchemaSha256": "76fb3d9e3156f31b641d2ce149743ae542ad3b0f108d2d4a3464ea8cd776b0b8",
+  "repositoryMigrationCount": 18,
+  "schemaDeclarationsExcludedFromAgents": [
+    "  @@index([chainId, baseAssetId, quoteAssetId, venueId], map: \"DiscoveredMarket_pair_lookup_idx\")\n"
+  ],
+  "excludedRepositoryMigrations": [
+    {
+      "name": "20261013140000_discovery_home_pair_lookup",
+      "sha256": "149570a38dda840f9a21afd16d85b96c30d457cfa1adb214e09b43c2f35772b2",
+      "target": "discovery",
+      "reason": "Discovery-only concurrent lookup index; no Agents table, column or enum change."
+    }
+  ],
+  "tables": [
+    "Asset",
+    "Token",
+    "TokenMetadata",
+    "Pair",
+    "PairV4Graduation",
+    "Trade",
+    "Holder",
+    "Position",
+    "PriceSnapshot",
+    "OracleSnapshot",
+    "ProtocolState",
+    "FeeChange",
+    "TreasuryTransaction",
+    "ProtocolFeeEvent",
+    "IndexerState",
+    "Narrative",
+    "PairNarrative",
+    "AdminUser",
+    "AdminSession",
+    "AdminNonce",
+    "AdminAction",
+    "RiskAlert",
+    "MultisigProposal",
+    "DiscoveredAsset",
+    "MarketVenue",
+    "DiscoveredMarket",
+    "DiscoveredSwap",
+    "LiquiditySnapshot",
+    "DiscoveredCandle",
+    "DiscoveryIndexerState",
+    "DiscoveryMetricBucket",
+    "DiscoveryMetricCursor",
+    "TokenTransfer",
+    "WalletTokenBalance",
+    "HolderSnapshot",
+    "WalletObservation",
+    "TokenTransferCursor",
+    "AgentSuggestion",
+    "AgentPairProposal",
+    "AgentDefinition",
+    "AgentRun",
+    "AgentSignal",
+    "AgentActivity",
+    "AssetObservation",
+    "PoolObservation",
+    "AgentOwnerRuntime",
+    "AgentNotification",
+    "AgentNotificationPreference",
+    "AgentEmailDelivery"
+  ],
+  "applicationTables": [
+    "WalletObservation",
+    "AgentSuggestion",
+    "AgentPairProposal",
+    "AgentDefinition",
+    "AgentRun",
+    "AgentSignal",
+    "AgentActivity",
+    "AssetObservation",
+    "PoolObservation",
+    "AgentOwnerRuntime",
+    "AgentNotification",
+    "AgentNotificationPreference",
+    "AgentEmailDelivery"
+  ],
+  "migrations": [
+    {
+      "name": "20260913124400_baseline",
+      "sha256": "5fc44416d0c4a647771576e0ad472946d14d7264292b3a9b19b69e32570c6e30"
+    },
+    {
+      "name": "20260913124500_pair_v4_graduation",
+      "sha256": "bc7a7b2c1605dd3350b47e4d3c1d388f879e5b271be3809b243f49329dc798eb"
+    },
+    {
+      "name": "20260913183000_v4_swap_trades",
+      "sha256": "9e36591ce840c9c8584d3a950a110e7a67aa6d3a1bcbbd097dcdba4d54a17339"
+    },
+    {
+      "name": "20260914220000_multi_pair_public_ready",
+      "sha256": "30a6933c46ad3a034d8532b3944e374b641c8058960f3127f907633f674df24d"
+    },
+    {
+      "name": "20260915120000_indexer_factory_isolation",
+      "sha256": "5ccb4d4562b910d09341fc899ff713c0ffbdc411baa54e1653a1a3563ae0e666"
+    },
+    {
+      "name": "20260916010000_token_metadata_github",
+      "sha256": "d46c695955eb01545dc1d33b7b28823b193a9b23ff1bbfedf89270d475bb55c5"
+    },
+    {
+      "name": "20260918140000_robinhood_market_discovery",
+      "sha256": "31f7a20c78313c46f1366b1df8e02d770f10a5aa53a8a5c261161b4dec45d859"
+    },
+    {
+      "name": "20260918153000_discovery_created_block_index",
+      "sha256": "c748465e05f498b655b2406b12819a5c317a07590cf26ccaa8a569a8ede30fba"
+    },
+    {
+      "name": "20260920180000_home_market_indexes",
+      "sha256": "fcdb46d1123e8e9ef0324797f0e5617f996714edca2ddcf50f65b4b54055ae24"
+    },
+    {
+      "name": "20260922170000_discovery_storage",
+      "sha256": "35f51f245cec6b71643c7b9cb6d6efbe7043d9792edaba165bed14230a0dfa1b"
+    },
+    {
+      "name": "20260929163000_live_agents_v1",
+      "sha256": "e5ed7a58aacc3748b7e5cdb9beccd52c7af95124f1b1ecb2f84d1d5f9bf5fb89"
+    },
+    {
+      "name": "20261005103000_agent_definitions",
+      "sha256": "81f0614e3bd5187499851b9888840346fb0a70b1f9310033c1fc101f226f599d"
+    },
+    {
+      "name": "20261005153000_agent_chain_observations",
+      "sha256": "e4a1f9fcfc9026d823a62aa4d707b91aec9b1e60010e458c00c3ebe027ffb4c4"
+    },
+    {
+      "name": "20261005160000_agent_strategy_loops",
+      "sha256": "66c862958f6512a6f749bfb762c2faa5f049c66319934020799fe8feb72d79f1"
+    },
+    {
+      "name": "20261010120000_agents_runtime_wallet_safety",
+      "sha256": "c6d4973d7ce147cee04066802ddab33050907d7eead61f0e173a43c7362f38e3"
+    },
+    {
+      "name": "20261010121000_transfer_cursor_safety",
+      "sha256": "da179b8dbd52d836c8c00c54cad23252d4d0f88935c8d457494786859f4d4699"
+    },
+    {
+      "name": "20261010123000_agent_run_overlap_guard",
+      "sha256": "0ce9362642196be03dda019721ec44cd7bf34e21c56f4617125929230aa5114b"
+    }
+  ]
+}

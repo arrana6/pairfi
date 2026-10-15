@@ -1,0 +1,76 @@
+{
+  "sourceCommit": "e602f70e0808e099157920a19f6f52925d087f3f",
+  "sourcePath": "lib/agents/live/dyor/native-report.ts",
+  "sourceFileSha256": "e39d86bd47a9c15cbaddf2e02ea525c898e831073456335f31ac800e65d47a15",
+  "input": {
+    "pairId": "0x0000000000000000000000000000000000000000000000000000000000000064",
+    "baseToken": "0x0000000000000000000000000000000000000001",
+    "quoteAsset": "0x0000000000000000000000000000000000000002",
+    "baseSymbol": "NATIVE",
+    "quoteSymbol": "QUOTE",
+    "status": "ACTIVE_CURVE",
+    "isPrimary": true,
+    "priceUsd": "4",
+    "launchPriceUsd": null,
+    "volume24hUsd": "200",
+    "tradeCount": 300,
+    "buyCount": 200,
+    "sellCount": 100,
+    "createdAt": "2026-10-14T00:00:00.000Z",
+    "lastTradeAt": "2026-10-15T00:00:00.000Z",
+    "creator": "0x0000000000000000000000000000000000000001",
+    "txHash": null,
+    "liquidityUsd": "1000"
+  },
+  "report": {
+    "invented": false,
+    "chainId": 46630,
+    "tokenAddress": "0x0000000000000000000000000000000000000001",
+    "generatedAt": "2026-10-15T00:00:00.000Z",
+    "source": "pairfi-native",
+    "tokenIdentity": {
+      "name": null,
+      "symbol": "NATIVE",
+      "availability": "available",
+      "claims": [
+        {
+          "text": "PairFi native markets list NATIVE."
+        }
+      ]
+    },
+    "marketSummary": {
+      "availability": "available",
+      "claims": [
+        {
+          "text": "1 PairFi native market observed."
+        }
+      ],
+      "marketCount": 1
+    },
+    "marketActivity": {
+      "availability": "available",
+      "tradeCount": 300,
+      "swapCount": null,
+      "buyCount": 200,
+      "sellCount": 100,
+      "volume24hUsd": "200"
+    },
+    "liquidityActivity": {
+      "availability": "unavailable",
+      "unavailableReason": "Liquidity depth is not available from the native market summary.",
+      "claims": []
+    },
+    "developerActivity": {
+      "availability": "unavailable",
+      "unavailableReason": "Developer activity is not available from PairFi native observations.",
+      "claims": []
+    },
+    "dataAvailability": {
+      "holderConcentration": "unavailable",
+      "externalSentiment": "unavailable",
+      "suspiciousActivity": "unavailable",
+      "walletMetrics": "unavailable",
+      "markets": "available"
+    }
+  }
+}

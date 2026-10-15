@@ -1,5 +1,7 @@
 # Future manual AWS installation — not executed in phase one
 
+For the ask-v1 upgrade, read [ASK-V1-RELEASE.md](ASK-V1-RELEASE.md) first. The stage/archive names below describe the historical self-pair release, not this new artifact. Use the new immutable artifact/digest recorded in its release report. Preserve existing credentials and application rows; do not rerun first-install configuration or the empty-table precheck on a populated upgrade. The accepted ledger remains exactly 17 migrations. No migration command is authorized or required.
+
 STOP until the release report's blockers are resolved and target acceptance is authorized. Do not treat successful compilation as approval to start services. No migration, schema reset, baseline, seed, public port rule, Oracle change or Vercel change is needed. Use this on the separate **Pairfiterminalnext / ap-southeast-1** Ubuntu 24.04 x86_64 instance only. Independently verify its current address/SSH fingerprint; `47.131.250.234` is historical and must not be assumed current. Never substitute Oracle `129.151.213.201`.
 
 ## 1. Mac to AWS transfer

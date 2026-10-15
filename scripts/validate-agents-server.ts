@@ -357,8 +357,8 @@ try {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
   }), undefined, { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(dyor.status, 503);
-  assert.equal((dyor.body as { code: string }).code, "SOURCE_UNAVAILABLE");
+  assert.equal(dyor.status, 200);
+  assert.equal((dyor.body as { source: string }).source, "unavailable");
   assert.equal(JSON.stringify(dyor.body).includes("0.2"), false);
 
   const template = getTemplate("rwa-scout");

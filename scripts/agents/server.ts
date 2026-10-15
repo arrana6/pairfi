@@ -1,4 +1,6 @@
 import { parseReportRequest, ReportError } from "@/lib/intel/report-contract";
+import { dyorFormat, parseLegacyDyorRequest } from "@/lib/intel/legacy-dyor-contract";
+import { buildHostedDyorReport } from "@/lib/agents/live/dyor/report";
 import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -80,7 +82,11 @@ async function dispatch(method: string, url: URL, body: Buffer | undefined, admi
     const chainId = Number(dyor[1]);
     const token = normalizeAgentAddress(decodeURIComponent(dyor[2]));
     if (!Number.isInteger(chainId) || chainId <= 0 || !token) return { status: 400, body: { error: "Invalid DYOR subject.", invented: false } };
-    const request = parseReportRequest(dyor[1], token, url.searchParams);
+    if (dyorFormat(url.searchParams) === "ask-v1") {
+      const request = parseReportRequest(dyor[1], token, url.searchParams);
+      return { status: 200, body: await buildHostedDyorReport(request, agentsPreviewHost.getStore() ?? "") };
+    }
+    const request = parseLegacyDyorRequest(dyor[1], token, url.searchParams);
     return { status: 200, body: await buildAgentsDyorReport({ chainId, token, request }) };
   }
   const application = await handleAgentApplication(method, url, body, ownerId);

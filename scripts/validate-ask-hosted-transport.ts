@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 const resolve = createRequire(import.meta.url);
 const { build } = createRequire(resolve.resolve("tsx"))("esbuild") as { build: (options: Record<string, unknown>) => Promise<{ metafile: { inputs: Record<string, unknown> } }> };
 import type { IncomingMessage } from "node:http";
 import { GET as askGET } from "@/app/api/intel/ask/[chainId]/[address]/route";
 import { GET as dyorGET } from "@/app/api/intel/dyor/[chainId]/[address]/route";
-import { handleAgentsRequest } from "./agents/server";
+import { handleAgentsRequest as sourceHandler } from "./agents/server";
 import { parseReportRequest, reportClaims, type HostedDyorReport } from "@/lib/intel/report-contract";
 import { buildHostedDyorReport } from "@/lib/agents/live/dyor/report";
 import { buildAskContext, composeAskDraft } from "@/lib/intel/ask";
@@ -26,6 +27,7 @@ const iso = (offset = 0) => new RealDate(nowMs + offset).toISOString();
 const originalFetch = globalThis.fetch, savedEnv = { ...process.env };
 const logs: string[] = [], calls: Array<{ url: URL; headers: Headers; init?: RequestInit }> = [];
 let sourceMode = "ok", agentsMode = "ok", passed = 0, dbAttempts = 0;
+let handleAgentsRequest = sourceHandler;
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 function nativeRow(pool = pair) {
   return { pairId: sourceMode === "wrong-pool" ? id(999) : pool, base: { address: asset, symbol: "NATIVE", name: "Native" }, quote: { address: quote, symbol: "QUOTE" }, priceQuote: "2", priceUsd: "4", liquidityUsd: sourceMode === "null-metrics" ? null : "1000", volume24hUsd: sourceMode === "null-metrics" ? null : "200", tradeCount: 300, buyCount: 200, sellCount: 100, createdAt: iso(-86400_000), lastTradeAt: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), status: "ACTIVE_CURVE", isPrimary: true, creator: address(3), txHash: id(3) };
@@ -100,7 +102,7 @@ async function fixtureFetch(input: string | URL | Request, init?: RequestInit): 
   throw new Error(`Unexpected fixture request: ${url.host}${url.pathname}`);
 }
 async function request(chain = 46630, query = "q=overview", tokenAddress = asset, dyor = false) {
-  const url = `https://${host}/api/intel/${dyor ? "dyor" : "ask"}/${chain}/${tokenAddress}?${query}`;
+  const url = `https://${host}/api/intel/${dyor ? "dyor" : "ask"}/${chain}/${tokenAddress}?${dyor ? "format=ask-v1&" : ""}${query}`;
   const response = await (dyor ? dyorGET : askGET)(new Request(url, { headers: { authorization: "Bearer browser-forged", "x-pairfi-agent-owner": "usr_forged", "x-owner-id": "forged-owner", wallet: address(55) } }), { params: Promise.resolve({ chainId: String(chain), address: tokenAddress }) });
   assert.equal(response.headers.get("cache-control"), "no-store");
   const serialized = await response.text();
@@ -114,6 +116,7 @@ async function test(name: string, fn: () => Promise<void>) {
   await fn(); passed++; logs.push(`PASS ${name}`); console.log(`PASS ${name}`);
 }
 async function main() {
+  if (process.env.AGENTS_TEST_ARTIFACT) handleAgentsRequest = (await import(pathToFileURL(process.env.AGENTS_TEST_ARTIFACT + "/server.mjs").href)).handleAgentsRequest;
   // The fixed clock keeps closed-window fixtures reproducible, while real AbortSignal deadlines still run.
   globalThis.Date = class extends RealDate { constructor(value?: string | number) { super(value ?? nowMs); } static now() { return nowMs; } } as DateConstructor;
   for (const name of Object.keys(process.env)) if (name.includes("DATABASE_URL")) delete process.env[name];
