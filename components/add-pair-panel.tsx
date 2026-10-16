@@ -40,6 +40,7 @@ export function AddPairPanel({
 }) {
   const { address, isConnected, chainId } = useTransactionWallet();
   const { data: config } = useConfig();
+  const previewLocked = config?.previewLockTrading === true;
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
   const [quoteChoice, setQuoteChoice] = useState<string | null>(null);
@@ -111,7 +112,7 @@ export function AddPairPanel({
   });
 
   const launch = async () => {
-    if (!selected || !address || !seedMeetsMinimum) return;
+    if (previewLocked || !canSign || !selected || !address || !seedMeetsMinimum) return;
     const fee = (activationFee as bigint | undefined) ?? 0n;
     const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
       {
@@ -145,7 +146,8 @@ export function AddPairPanel({
     <section className="rounded-md border bg-card p-4">
       <h2 className="text-lg font-semibold">Add market</h2>
       {proposalNote ? <p className="mt-1 text-sm">{proposalNote}</p> : null}
-      {!canSign && signBlockedReason ? <p className="mt-2 text-xs text-amber-200">{signBlockedReason}</p> : null}
+      {previewLocked ? <p className="mt-2 text-xs text-amber-200">Secondary pair signing is locked in this preview.</p> : null}
+      {!previewLocked && !canSign && signBlockedReason ? <p className="mt-2 text-xs text-amber-200">{signBlockedReason}</p> : null}
       <p className="mt-1 text-sm text-muted-foreground">
         Same token contract. New quote asset. Seed with {tokenSymbol} you already hold — PairFi does not mint additional supply.
         {config?.protocol?.secondaryPairActivationFeeUsd && config.protocol.secondaryPairActivationFeeUsd !== "0"
@@ -200,9 +202,9 @@ export function AddPairPanel({
         ) : (
           <Button
             onClick={launch}
-            disabled={!canSign || !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
+            disabled={previewLocked || !canSign || !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
           >
-            {wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
+            {previewLocked ? "Secondary pair locked in this preview" : wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
           </Button>
         )}
       </div>

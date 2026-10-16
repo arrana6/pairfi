@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "validate:agents-migrations": "node scripts/agents/aws/validate-migration-contract.mjs",
     "validate:dyor-compatibility": "node --import tsx scripts/validate-dyor-compatibility.ts",
+    "validate:terminal-next-preview-rc": "node --import tsx scripts/validate-terminal-next-preview-rc.ts",
     "validate:ask-trader-ui": "node --import tsx scripts/validate-ask-trader-ui.ts",
     "validate:ask-hosted-transport": "node --import tsx scripts/validate-ask-hosted-transport.ts",
     "validate:terminal-intelligence": "node --import tsx scripts/validate-terminal-intelligence.ts",

@@ -1,0 +1,176 @@
+{
+  "scope": "Terminal Next Preview release candidate. Names and status only. No secret values.",
+  "branch": "integration/pairfi-terminal-next-preview-rc",
+  "databaseUrlRequiredByHostedRuntime": false,
+  "agentsDatabaseUrlRequired": false,
+  "notes": [
+    "Branch-scoped Preview values on integration/pairfi-terminal-next do not automatically apply to this RC branch.",
+    "Do not copy an existing V1 Agents URL or bearer onto this Preview.",
+    "Do not freeze a Discovery tunnel or Oracle URL into source.",
+    "DATABASE_URL may still be inherited by the Vercel project. Hosted Terminal and Ask paths must not open it."
+  ],
+  "variables": [
+    {
+      "name": "NEXT_PUBLIC_CHAIN_ID",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Hosted blank value resolves to 46630 in next.config.ts. Do not set 31337 on Vercel."
+    },
+    {
+      "name": "NEXT_PUBLIC_CHAIN_NAME",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to Robinhood Chain Testnet for chain 46630."
+    },
+    {
+      "name": "NEXT_PUBLIC_RPC_URL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to the public Robinhood testnet RPC. This is read-only chain configuration, not a transaction broadcaster."
+    },
+    {
+      "name": "NEXT_PUBLIC_EXPLORER_URL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to the public Robinhood testnet explorer."
+    },
+    {
+      "name": "NEXT_PUBLIC_NATIVE_SYMBOL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to ETH."
+    },
+    {
+      "name": "NEXT_PUBLIC_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json when empty or when the archived factory is still pinned."
+    },
+    {
+      "name": "NEXT_PUBLIC_ASSET_REGISTRY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_PAIR_REGISTRY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_LIQUIDITY_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_FEE_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_EMERGENCY_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_ACCESS_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_ORACLE_ADAPTER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_TREASURY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_TOKEN_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_UNISWAP_ROUTER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_UNISWAP_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_PRIVY_APP_ID",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Public Privy app id cmugugq5d023j0clexku21keu. Confirm the Preview branch override matches that app. Do not set it in this task."
+    },
+    {
+      "name": "PRIVY_JWKS_URL",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Server-only https URL for the same Privy app. No username, password, or fragment. No PEM. Do not prefix with NEXT_PUBLIC_."
+    },
+    {
+      "name": "PAIRFI_NATIVE_API_URL",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Accepted Native API https origin. The 2026-10-13 prep recorded a terminal-next Preview row, and the assembly task still treats the URL as an operator confirmation. Do not hardcode it."
+    },
+    {
+      "name": "PAIRFI_NATIVE_API_TOKEN",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Server-only bearer for PAIRFI_NATIVE_API_URL. Sensitive. Never NEXT_PUBLIC_."
+    },
+    {
+      "name": "PAIRFI_DISCOVERY_API_URL",
+      "required": true,
+      "status": "WAIT_FOR_AWS_DISCOVERY",
+      "futureSource": "Accepted stable AWS Discovery endpoint after cutover. Do not reuse an obsolete Oracle or quick-tunnel URL."
+    },
+    {
+      "name": "PAIRFI_DISCOVERY_API_TOKEN",
+      "required": true,
+      "status": "WAIT_FOR_AWS_DISCOVERY",
+      "futureSource": "Server-only bearer issued with the accepted AWS Discovery endpoint."
+    },
+    {
+      "name": "PAIRFI_AGENTS_API_URL",
+      "required": true,
+      "status": "WAIT_FOR_AWS_AGENTS",
+      "futureSource": "New AWS Agents endpoint after the ask-v1 artifact is accepted. Do not copy the existing V1 Agents URL."
+    },
+    {
+      "name": "PAIRFI_AGENTS_API_TOKEN",
+      "required": true,
+      "status": "WAIT_FOR_AWS_AGENTS",
+      "futureSource": "New AWS Agents bearer. Do not copy the existing V1 Agents token."
+    },
+    {
+      "name": "DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "Inherited project value may remain. Hosted Terminal Next must not open it."
+    },
+    {
+      "name": "AGENTS_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "Not a Terminal Next hosted requirement. Agents storage stays on the Agents API."
+    }
+  ]
+}

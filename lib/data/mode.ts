@@ -36,8 +36,11 @@ export function isPairFiNativeDiscovery(): boolean {
   return isDemoData();
 }
 
-export function previewLockTrading(): boolean {
-  const v = (process.env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
+export function previewLockTrading(env: Record<string, string | undefined> = process.env): boolean {
+  // Hosted Preview must not offer Launch, Buy, Sell, graduation, or secondary-pair signing.
+  // An inherited PAIRFI_PREVIEW_LOCK_TRADING=false does not reopen those controls on Vercel.
+  if (env.VERCEL === "1") return true;
+  const v = (env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
   return v === "true" || v === "1" || v === "yes";
 }
 
