@@ -1,4 +1,4 @@
-# Terminal Next Preview — release and rollback manifest
+# Terminal Next Preview RC2 — release and rollback manifest
 
 Template only. Do not push. Do not deploy from this document.
 
@@ -6,9 +6,12 @@ Template only. Do not push. Do not deploy from this document.
 
 | Field | Value |
 |---|---|
-| Branch | `integration/pairfi-terminal-next-preview-rc` |
-| Runtime base | `b06be30f296a92f6531a8d2cc97c5b453eb68c20` |
-| Assembly commit | fill after the local RC commit |
+| Branch | `integration/pairfi-terminal-next-preview-rc2-assembly` |
+| Previous RC | `f55c4526065ae36ce7bd33dcb6193bffbf5014b7` — SUPERSEDED — DO NOT DEPLOY |
+| Base | `f55c4526065ae36ce7bd33dcb6193bffbf5014b7` |
+| Security fix | `0f350d376a3c42af12b0b2fa964719acd680f71d` |
+| Final RC2 commit | the local commit on this branch whose parent is the base |
+| Earlier runtime ancestor | `b06be30f296a92f6531a8d2cc97c5b453eb68c20` |
 | Preview deployment id | unset |
 | Preview URL | unset |
 | Immutable deployment | required before hosted acceptance |
@@ -38,4 +41,5 @@ Template only. Do not push. Do not deploy from this document.
 
 - Vercel build command is `pnpm exec next build --webpack`.
 - `pnpm build` on Vercel can still reach `scripts/hosted-migrate.mjs`. Do not use that command for this RC.
-- Hosted `VERCEL=1` forces trading lock even if `PAIRFI_PREVIEW_LOCK_TRADING=false`.
+- Hosted `VERCEL=1` forces the trading lock even if `PAIRFI_PREVIEW_LOCK_TRADING=false` and even if Native `/api/config` returns `previewLockTrading: false` or omits it.
+- Rollback of this RC2 returns the alias to the last known-good Preview deployment. It does not redeploy `f55c452`.

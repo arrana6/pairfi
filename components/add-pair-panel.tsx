@@ -9,6 +9,7 @@ import { PairFiFactoryAbi } from "@/lib/abis";
 import { addresses } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
 import { useAssets, useConfig } from "@/hooks/use-api";
+import { tradingPathLocked } from "@/lib/preview/hosted-trading-lock";
 import { useTransaction } from "@/hooks/use-transaction";
 import { TransactionStatus } from "@/components/transaction-status";
 import { WalletButton } from "@/components/wallet-button";
@@ -40,7 +41,7 @@ export function AddPairPanel({
 }) {
   const { address, isConnected, chainId } = useTransactionWallet();
   const { data: config } = useConfig();
-  const previewLocked = config?.previewLockTrading === true;
+  const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const { data: assets } = useAssets("ACTIVE");
   const tx = useTransaction();
   const [quoteChoice, setQuoteChoice] = useState<string | null>(null);

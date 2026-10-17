@@ -81,8 +81,15 @@ function addressesFromDeployment(): Record<string, string> {
 
 const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
 
+// Client signing cannot read VERCEL. Publish the hosted lock into the browser bundle.
+const hostedTradingLockEnv =
+  process.env.VERCEL === "1" ? { NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK: "true" } : {};
+if (hostedTradingLockEnv.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK) {
+  process.env.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK = "true";
+}
+
 const nextConfig: NextConfig = {
-  env: addressesFromDeployment(),
+  env: { ...addressesFromDeployment(), ...hostedTradingLockEnv },
   // Optional for migration-free verification on machines with limited disk space.
   webpack: process.env.PAIRFI_BUILD_MEMORY_CACHE === "1" ? (config) => {
     config.cache = Object.freeze({ type: "memory" });

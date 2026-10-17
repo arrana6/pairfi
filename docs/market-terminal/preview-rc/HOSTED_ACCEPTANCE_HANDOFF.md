@@ -1,9 +1,13 @@
-# Terminal Next — hosted acceptance handoff
+# Terminal Next RC2 — hosted acceptance handoff
 
-Do not execute this plan in the local RC assembly.
+Do not execute this plan in the local RC2 assembly.
 
-The existing hosted acceptance plan runs only after a manual Preview deployment of this RC.
-This document records the compatibility constraints the RC already satisfies.
+The hosted acceptance plan runs only after a manual Preview deployment of the final RC2 commit on `integration/pairfi-terminal-next-preview-rc2-assembly`.
+That commit's parent is `f55c4526065ae36ce7bd33dcb6193bffbf5014b7`.
+Do not run hosted acceptance against `f55c452`. That previous RC is SUPERSEDED — DO NOT DEPLOY.
+The included security fix is `0f350d376a3c42af12b0b2fa964719acd680f71d`.
+
+This document records the compatibility constraints the RC2 candidate already satisfies. It does not invent Discovery, Agents, or Native URLs, bearers, a Privy JWKS URL, a domain, or an immutable Preview URL.
 
 ## Architecture
 
@@ -45,9 +49,14 @@ Forbidden during hosted acceptance:
 - secondary pair creation
 - any wallet transaction
 
-Mechanism: `previewLockTrading()` returns true whenever `VERCEL=1`, including when the inherited Preview value is false.
-Launch, Buy, Sell, graduation, and secondary-pair controls read that flag and stay disabled.
-Local processes still honor `PAIRFI_PREVIEW_LOCK_TRADING` so local trading proofs are unchanged.
+Mechanism when `VERCEL=1`, including when `PAIRFI_PREVIEW_LOCK_TRADING=false`:
+
+- `GET /api/config` keeps the Native body and forces `previewLockTrading: true` when Native reports `false` or omits the field.
+- Launch, Buy, Sell, graduation, and secondary-pair controls stay disabled for that forced flag and for a missing flag.
+- The shared transaction writer refuses those function names before simulation, allowance, Permit2, `writeContract`, router execution, launch, or graduation.
+- `NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK` is published into the client bundle only when the build sees `VERCEL=1`.
+
+Local processes with `VERCEL` absent still honor `PAIRFI_PREVIEW_LOCK_TRADING`. A local `false` flag still reaches the signer.
 
 ## Environment
 

@@ -17,6 +17,7 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const passed = (name: string) => console.log(`PASS [STATIC] ${name}`);
 
 const manifest = JSON.parse(read("docs/market-terminal/preview-rc/ENVIRONMENT_MANIFEST.json")) as {
+  branch: string;
   databaseUrlRequiredByHostedRuntime: boolean;
   agentsDatabaseUrlRequired: boolean;
   variables: { name: string; required: boolean; status: string; futureSource: string }[];
@@ -70,6 +71,10 @@ assert.equal(vercel.buildCommand, "pnpm exec next build --webpack");
 assert.doesNotMatch(vercel.buildCommand, /hosted-migrate|prisma/);
 assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next"], false);
 assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next-preview-rc"], false);
+assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next-preview-rc2-assembly"], false);
+assert.equal(vercel.git.deploymentEnabled["integration/pairfi-v1-final"], true);
+assert.equal(vercel.git.deploymentEnabled.main, undefined);
+assert.equal(vercel.git.deploymentEnabled.production, undefined);
 assert.match(read("scripts/hosted-migrate.mjs"), /if \(process\.env\.VERCEL !== "1"\)/);
 assert.match(read("package.json"), /"build:safe": "next build --webpack"/);
 passed("auto-deploy disabled and safe build skips hosted migrations");
@@ -207,6 +212,12 @@ passed(`browser import graph (${clientFiles.length} client entries)`);
 
 assert.equal(read("docs/market-terminal/preview-rc/HOSTED_ACCEPTANCE_HANDOFF.md").includes("blockchain transactions: ZERO"), true);
 assert.match(read("docs/market-terminal/preview-rc/RELEASE_ROLLBACK_MANIFEST.md"), /do not push/i);
+const provenance = read("docs/market-terminal/preview-rc/RUNTIME_PROVENANCE.md");
+assert.match(provenance, /f55c4526065ae36ce7bd33dcb6193bffbf5014b7/);
+assert.match(provenance, /SUPERSEDED — DO NOT DEPLOY/);
+assert.match(provenance, /0f350d376a3c42af12b0b2fa964719acd680f71d/);
+assert.match(provenance, /integration\/pairfi-terminal-next-preview-rc2-assembly/);
+assert.equal(manifest.branch, "integration/pairfi-terminal-next-preview-rc2-assembly");
 passed("hosted acceptance handoff remains zero-transaction");
 
 console.log("terminal-next preview RC static contract passed");

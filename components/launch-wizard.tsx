@@ -13,6 +13,7 @@ import { PairFiFactoryAbi, FeeManagerAbi } from "@/lib/abis";
 import { addresses, isProtocolConfigured, protocolNotReadyReason } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
 import { api, ApiError, useConfig } from "@/hooks/use-api";
+import { tradingPathLocked } from "@/lib/preview/hosted-trading-lock";
 import { useTransaction } from "@/hooks/use-transaction";
 import { AssetSelector } from "@/components/asset-selector";
 import { TokenAvatar, PairAvatar } from "@/components/token-avatar";
@@ -100,7 +101,7 @@ export function LaunchWizard() {
   const errors = useMemo(() => validate(form), [form]);
   const visibleErrors = showErrors ? errors : {};
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
-  const previewLocked = config?.previewLockTrading ?? false;
+  const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const protocolReady = (config?.protocolConfigured ?? isProtocolConfigured) && isProtocolConfigured;
   const readyError =
     config?.deploymentError ??
@@ -173,6 +174,7 @@ export function LaunchWizard() {
   };
 
   const launch = async () => {
+    if (previewLocked) return;
     if (!quote || !address || !publicClient || launchFee == null || !launchConfig || !tradingFee || !preview.data) return;
     if (!protocolReady) {
       tx.reset();

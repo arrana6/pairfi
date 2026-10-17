@@ -16,6 +16,7 @@ import { formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
 import { useTokenBalance, useAllowance, usePermit2Allowance } from "@/hooks/use-token";
 import { useTransaction } from "@/hooks/use-transaction";
 import { useConfig } from "@/hooks/use-api";
+import { tradingPathLocked } from "@/lib/preview/hosted-trading-lock";
 import { useV4ExactInputQuote } from "@/hooks/use-v4-quote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,7 +85,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const graduating = m.status === "GRADUATING";
   const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
   const tradingPaused = config?.protocol?.tradingPaused ?? false;
-  const previewLocked = config?.previewLockTrading ?? false;
+  const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const liveDiscovery = m.dataSource === "live";
   const quoteInactive = m.quote.status !== "ACTIVE";
 

@@ -1,10 +1,20 @@
 {
-  "scope": "Terminal Next Preview release candidate. Names and status only. No secret values.",
-  "branch": "integration/pairfi-terminal-next-preview-rc",
+  "scope": "Terminal Next Preview RC2. Names and status only. No secret values.",
+  "branch": "integration/pairfi-terminal-next-preview-rc2-assembly",
+  "previousRc": {
+    "sha": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+    "status": "SUPERSEDED — DO NOT DEPLOY"
+  },
+  "base": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+  "securityFix": "0f350d376a3c42af12b0b2fa964719acd680f71d",
+  "finalRc2Commit": "the local commit on this branch whose parent is f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+  "hostedAcceptanceTarget": "the final RC2 commit, not f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
   "databaseUrlRequiredByHostedRuntime": false,
   "agentsDatabaseUrlRequired": false,
   "notes": [
-    "Branch-scoped Preview values on integration/pairfi-terminal-next do not automatically apply to this RC branch.",
+    "Branch-scoped Preview values on integration/pairfi-terminal-next do not automatically apply to integration/pairfi-terminal-next-preview-rc2-assembly.",
+    "Hosted acceptance must target the final RC2 commit, not f55c4526065ae36ce7bd33dcb6193bffbf5014b7.",
+    "NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK is injected by next.config.ts when VERCEL=1. Do not set it false.",
     "Do not copy an existing V1 Agents URL or bearer onto this Preview.",
     "Do not freeze a Discovery tunnel or Oracle URL into source.",
     "DATABASE_URL may still be inherited by the Vercel project. Hosted Terminal and Ask paths must not open it."
@@ -159,6 +169,12 @@
       "required": true,
       "status": "WAIT_FOR_AWS_AGENTS",
       "futureSource": "New AWS Agents bearer. Do not copy the existing V1 Agents token."
+    },
+    {
+      "name": "NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Injected as true by next.config.ts when VERCEL=1. Public lock flag, not a secret. Do not set false on the RC2 branch."
     },
     {
       "name": "DATABASE_URL",

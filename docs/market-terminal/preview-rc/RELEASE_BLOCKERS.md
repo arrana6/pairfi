@@ -1,6 +1,10 @@
-# Terminal Next Preview — release blockers
+# Terminal Next Preview RC2 — release blockers
 
-Local RC only. Nothing in this list was changed on Vercel, Privy, AWS, or Oracle.
+Local RC2 only. Nothing in this list was changed on Vercel, Privy, AWS, or Oracle.
+
+Previous RC `f55c4526065ae36ce7bd33dcb6193bffbf5014b7`: SUPERSEDED — DO NOT DEPLOY.
+Candidate: the local commit on `integration/pairfi-terminal-next-preview-rc2-assembly` whose parent is that SHA.
+Security fix included: `0f350d376a3c42af12b0b2fa964719acd680f71d`.
 
 ## Blocked before Preview configuration
 
@@ -16,7 +20,8 @@ Local RC only. Nothing in this list was changed on Vercel, Privy, AWS, or Oracle
 - `DATABASE_URL` is not required by the hosted Terminal Next runtime.
 - `AGENTS_DATABASE_URL` is not required.
 - Public chain id and contract addresses resolve from source on a blank hosted env: chain `46630` and `contracts/deployments/46630.json`.
-- Auto-deploy is disabled for `integration/pairfi-terminal-next` and for `integration/pairfi-terminal-next-preview-rc`.
+- Auto-deploy is disabled for `integration/pairfi-terminal-next`, `integration/pairfi-terminal-next-preview-rc`, and `integration/pairfi-terminal-next-preview-rc2-assembly`.
+- `integration/pairfi-v1-final` stays deployment-enabled. `main` and Production are not enabled by this RC2.
 
 ## Deploy gate
 

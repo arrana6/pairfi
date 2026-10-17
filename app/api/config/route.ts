@@ -4,6 +4,7 @@ import { activeChain, isLocalChain, isTestnet } from "@/lib/chain/config";
 import { loadDeployment, loadTestAssets, missingDeploymentMessage, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import { dataFlags } from "@/lib/data/service";
 import { json } from "@/lib/api/serialize";
+import { stampHostedConfigResponse } from "@/lib/preview/hosted-trading-lock";
 
 export const dynamic = "force-dynamic";
 
@@ -49,4 +50,9 @@ async function localGET() {
   });
 }
 
-export const GET = withNativeApi(localGET);
+const proxiedGET = withNativeApi(localGET);
+
+/** Native bodies are forwarded, then the hosted trading lock overwrites previewLockTrading. */
+export async function GET(req: Request) {
+  return stampHostedConfigResponse(await proxiedGET(req));
+}
