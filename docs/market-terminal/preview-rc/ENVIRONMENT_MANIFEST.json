@@ -1,19 +1,24 @@
 {
   "scope": "Terminal Next Preview RC2. Names and status only. No secret values.",
   "branch": "integration/pairfi-terminal-next-preview-rc2-assembly",
+  "currentRc": {
+    "sha": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+    "status": "CURRENT TERMINAL RC2 CANDIDATE"
+  },
   "previousRc": {
     "sha": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
     "status": "SUPERSEDED — DO NOT DEPLOY"
   },
   "base": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
   "securityFix": "0f350d376a3c42af12b0b2fa964719acd680f71d",
-  "finalRc2Commit": "the local commit on this branch whose parent is f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
-  "hostedAcceptanceTarget": "the final RC2 commit, not f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+  "finalRc2Commit": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+  "hostedAcceptanceTarget": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+  "rollbackTarget": "another RC2-or-later safe deployment that preserves the hosted trading lock. f55c4526065ae36ce7bd33dcb6193bffbf5014b7 is not a valid rollback target. No deployment id is recorded.",
   "databaseUrlRequiredByHostedRuntime": false,
   "agentsDatabaseUrlRequired": false,
   "notes": [
     "Branch-scoped Preview values on integration/pairfi-terminal-next do not automatically apply to integration/pairfi-terminal-next-preview-rc2-assembly.",
-    "Hosted acceptance must target the final RC2 commit, not f55c4526065ae36ce7bd33dcb6193bffbf5014b7.",
+    "Hosted acceptance must target 0031d81e4a71da5c04decda1885176a8ec63c48b. f55c4526065ae36ce7bd33dcb6193bffbf5014b7 is SUPERSEDED — DO NOT DEPLOY and is not a rollback target.",
     "NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK is injected by next.config.ts when VERCEL=1. Do not set it false.",
     "Do not copy an existing V1 Agents URL or bearer onto this Preview.",
     "Do not freeze a Discovery tunnel or Oracle URL into source.",
@@ -186,7 +191,25 @@
       "name": "AGENTS_DATABASE_URL",
       "required": false,
       "status": "NOT_REQUIRED",
-      "futureSource": "Not a Terminal Next hosted requirement. Agents storage stays on the Agents API."
+      "futureSource": "Not a Terminal Next hosted requirement. Agents storage stays on the Agents API. Must not be opened."
+    },
+    {
+      "name": "TRANSFER_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. lib/intel/transfers/db.ts opens this URL when set and has no VERCEL refusal. Ask and DYOR do not import it."
+    },
+    {
+      "name": "PAIRFI_NATIVE_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. nativeDatabaseUrl prefers it, and lib/db.ts throws before that read when VERCEL=1."
+    },
+    {
+      "name": "DISCOVERY_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. Hosted Discovery reads use PAIRFI_DISCOVERY_API_URL."
     }
   ]
 }

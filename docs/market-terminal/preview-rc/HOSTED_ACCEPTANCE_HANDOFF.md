@@ -2,10 +2,11 @@
 
 Do not execute this plan in the local RC2 assembly.
 
-The hosted acceptance plan runs only after a manual Preview deployment of the final RC2 commit on `integration/pairfi-terminal-next-preview-rc2-assembly`.
+The hosted acceptance plan runs only after a manual Preview deployment of exactly `0031d81e4a71da5c04decda1885176a8ec63c48b` on `integration/pairfi-terminal-next-preview-rc2-assembly`.
 That commit's parent is `f55c4526065ae36ce7bd33dcb6193bffbf5014b7`.
-Do not run hosted acceptance against `f55c452`. That previous RC is SUPERSEDED — DO NOT DEPLOY.
+Do not run hosted acceptance against `f55c452`. That previous RC is SUPERSEDED — DO NOT DEPLOY and is not a valid rollback target.
 The included security fix is `0f350d376a3c42af12b0b2fa964719acd680f71d`.
+The check matrix is `HOSTED_IMMUTABLE_PREVIEW_ACCEPTANCE_PLAN.md`.
 
 This document records the compatibility constraints the RC2 candidate already satisfies. It does not invent Discovery, Agents, or Native URLs, bearers, a Privy JWKS URL, a domain, or an immutable Preview URL.
 
@@ -62,8 +63,9 @@ Local processes with `VERCEL` absent still honor `PAIRFI_PREVIEW_LOCK_TRADING`. 
 
 See `ENVIRONMENT_MANIFEST.json`.
 
-DATABASE_URL required by Terminal Next hosted runtime: NO.
-AGENTS_DATABASE_URL required: NO.
+DATABASE_URL required by Terminal Next hosted runtime: NO. Must not be opened.
+AGENTS_DATABASE_URL required: NO. Must not be opened.
+TRANSFER_DATABASE_URL, PAIRFI_NATIVE_DATABASE_URL, and DISCOVERY_DATABASE_URL: explicitly absent on the RC2 Preview scope.
 
 ## Privy origin
 

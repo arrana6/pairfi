@@ -13,13 +13,14 @@ The suggested branch `integration/pairfi-terminal-next-preview-rc2` and worktree
 | Previous RC status | SUPERSEDED — DO NOT DEPLOY |
 | Base | `f55c4526065ae36ce7bd33dcb6193bffbf5014b7` |
 | Security fix | `0f350d376a3c42af12b0b2fa964719acd680f71d` |
-| Final RC2 commit | the local commit on this branch whose parent is `f55c4526065ae36ce7bd33dcb6193bffbf5014b7` |
+| Final RC2 commit | `0031d81e4a71da5c04decda1885176a8ec63c48b` |
+| Final RC2 status | CURRENT TERMINAL RC2 CANDIDATE |
 
-Hosted acceptance must target that final RC2 commit. Do not deploy `f55c452`.
+Hosted acceptance must target `0031d81e4a71da5c04decda1885176a8ec63c48b`. Do not deploy `f55c452`. That previous RC is SUPERSEDED — DO NOT DEPLOY and is not a valid hosted rollback target.
 
 `f55c452` kept the Native `/api/config` body, including `previewLockTrading: false`. With `VERCEL=1` and `PAIRFI_PREVIEW_LOCK_TRADING=false`, Launch, Buy, Sell, graduation, and secondary-pair signing could still submit. The security fix is parented on that commit. It preserves the Native body, forces `previewLockTrading: true` under the hosted lock, and refuses those five writes before simulation, allowance, Permit2, or `writeContract`.
 
-This RC2 checkout starts at the previous RC and adds only that security fix, the RC2 auto-deploy disable entry, the lock validator already contained in the fix, and these updated manifests.
+`0031d81e4a71da5c04decda1885176a8ec63c48b` starts at the previous RC and adds only that security fix, the RC2 auto-deploy disable entry, the lock validator already contained in the fix, and the manifests as of that commit. A later documentation commit on this branch does not change that runtime candidate and is not the hosted acceptance SHA.
 
 The previous RC itself was assembled on `b06be30f296a92f6531a8d2cc97c5b453eb68c20`.
 That commit's parent is the accepted Ask integration candidate `16c8b6590dc72016dd31c1e39f2345c1c93367c5`.
