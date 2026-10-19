@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryStatus } from "@/components/public-query-state";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useCallback } from "react";
 import { useAssets, useNarratives } from "@/hooks/use-api";
@@ -63,6 +64,8 @@ export function useMarketFilters() {
   const set = useCallback(
     (key: string, value?: string) => {
       replace((next) => {
+        next.delete("offset");
+        next.delete("page");
         if (!value || value === "all") next.delete(key);
         else next.set(key, value);
       });
@@ -73,6 +76,8 @@ export function useMarketFilters() {
     (id: MarketBoardId) => {
       const board = boardById(id);
       replace((next) => {
+        next.delete("offset");
+        next.delete("page");
         if (board.id === "all") next.delete("board");
         else next.set("board", board.id);
         if (board.sort) next.set("sort", board.sort);
@@ -90,7 +95,8 @@ export function useMarketFilters() {
 export function MarketFilters() {
   const { params, set, clear, active } = useMarketFilters();
   const { data: assets } = useAssets();
-  const { data: narratives } = useNarratives();
+  const narrativeQuery = useNarratives();
+  const narratives = narrativeQuery.data;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -113,6 +119,7 @@ export function MarketFilters() {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All quote assets</SelectItem>
+          {params.quote && !assets?.assets.some(a => a.address === params.quote) ? <SelectItem value={params.quote}>{params.quote}</SelectItem> : null}
           {assets?.assets.map((a) => (
             <SelectItem key={a.address} value={a.address}>
               {a.symbol}
@@ -152,6 +159,7 @@ export function MarketFilters() {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All narratives</SelectItem>
+          {params.narrative && !narratives?.narratives.some(n => n.slug === params.narrative) ? <SelectItem value={params.narrative}>{params.narrative}</SelectItem> : null}
           {narratives?.narratives.map((n) => (
             <SelectItem key={n.slug} value={n.slug}>
               {n.name}
@@ -159,6 +167,8 @@ export function MarketFilters() {
           ))}
         </SelectContent>
       </Select>
+      {narrativeQuery.view.state === "UPSTREAM_UNAVAILABLE" ? <QueryStatus view={narrativeQuery.view} label="Narrative options" retry={narrativeQuery.retry} /> : null}
+      {params.creator ? <span className="break-all text-xs">Creator: {params.creator}</span> : null}
       {active > 0 && (
         <Button size="sm" variant="ghost" onClick={clear}>
           <X className="size-3" /> Clear

@@ -1,21 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { QueryStatus } from "@/components/public-query-state";
+import { parseNativeFilters, changeNativeFilter, type NativeFilters, type FilterError } from "@/lib/home/filters";
+import { REGISTRY_CATEGORIES } from "@/lib/product/catalog";
 import { useHomeMarkets, type HomeMarketRow } from "@/hooks/use-api";
-import { PUBLIC_COPY } from "@/lib/home/public-copy";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount, formatPercent, formatQuotePrice, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function HomeMarkets() {
-  const [offset, setOffset] = useState(0);
-  const limit = 25;
-  const { data, isLoading, isError } = useHomeMarkets({ offset, limit });
-  const rows = (data?.markets ?? []).filter((m) => m.native && m.source === "pairfi");
-  const unavailable = Boolean(data?.nativeError) || (isError && !data);
-  const empty = !isLoading && rows.length === 0;
-  const message = unavailable ? PUBLIC_COPY.nativeUnavailable : empty ? PUBLIC_COPY.noMarkets : null;
+  const sp = useSearchParams();
+  const router = useRouter();
+  let filters: NativeFilters = { offset: 0, limit: 25 };
+  let problem: FilterError | undefined;
+  try { filters = parseNativeFilters(new URLSearchParams(sp)); } catch (e) { problem = e as FilterError; }
+  const { offset, limit } = filters;
+  const query = useHomeMarkets(filters, !problem);
+  const { data, view } = query;
+  const rows = data?.markets ?? [];
+  const change = (key: string, value?: string) => router.push(changeNativeFilter(new URLSearchParams(sp), key, value), { scroll: false });
+  const clear = () => { const next = new URLSearchParams(sp); next.delete("type"); next.delete("creator"); next.delete("offset"); router.push(`/markets?${next}`); };
 
   return (
     <section id="pairfi-markets" className="space-y-4">
@@ -25,27 +31,27 @@ export function HomeMarkets() {
         <p className="mt-1 text-sm text-muted-foreground">PairFi-native markets launched on PairFi. Bonding curve, graduation, and the same token after the pool opens.</p>
       </div>
 
-      {rows.some((m) => m.metricsCoverage === "incomplete") && (
-        <p role="status" className="text-xs text-muted-foreground">{PUBLIC_COPY.partialHistory}</p>
-      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-sm">Category<select aria-label="Category" className="ml-2 rounded border bg-background p-2" value={filters.type ?? ""} onChange={e => change("type", e.target.value)}><option value="">All categories</option>{REGISTRY_CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
+        <form className="flex min-w-0 flex-wrap gap-2" onSubmit={e => { e.preventDefault(); const value = String(new FormData(e.currentTarget).get("creator") ?? ""); change("creator", value); }}>
+          <label className="min-w-0 text-sm">Creator<input key={sp.get("creator") ?? ""} name="creator" aria-label="Creator address" defaultValue={sp.get("creator") ?? ""} className="ml-2 max-w-full rounded border bg-background p-2" placeholder="0x…" /></label><button type="submit" className="rounded border px-3">Apply</button>
+        </form>
+        <label className="text-sm">Page size<select aria-label="Page size" className="ml-2 rounded border bg-background p-2" value={limit} onChange={e => change("limit", e.target.value)}>{[10,25,50,...(![10,25,50].includes(limit) ? [limit] : [])].map(n => <option key={n}>{n}</option>)}</select></label>
+      </div>
+      {filters.type ? <button type="button" className="rounded border p-2 text-sm" onClick={() => change("type")}>Category: {filters.type} · Remove</button> : null}
+      {filters.creator ? <div className="break-all text-sm" title={filters.creator}>Creator: {filters.creator} <button type="button" className="min-h-10 text-primary" onClick={() => change("creator")}>Remove creator</button></div> : null}
+      {problem ? <div role="alert" className="rounded border p-3">{problem.message}: {problem.field}. <button type="button" className="min-h-10 text-primary" onClick={() => change(problem.field)}>Remove filter</button></div> : <>
+        <QueryStatus view={view} label="PairFi markets" retry={query.retry} empty={data?.count ? "No markets on this page." : "No PairFi markets match these filters."} />
+        {view.state === "LOADING" ? <HomeMarketList loading /> : data && rows.length ? <HomeMarketList rows={rows} /> : null}
+        {data && view.empty && data.count > 0 ? <button type="button" onClick={() => change("offset", "0")}>First page</button> : null}
+        {(filters.type || filters.creator) ? <button type="button" className="min-h-10 text-primary" onClick={clear}>Clear filters</button> : null}
+        {data && (offset > 0 || data.nextOffset != null) ? <div className="flex items-center justify-between text-sm">
+          <button type="button" disabled={offset === 0} onClick={() => change("offset", String(Math.max(0, offset - limit)))} className="min-h-10 text-primary disabled:text-muted-foreground">Previous</button>
+          <p className="text-xs text-muted-foreground">{data.count == null ? "Matching total unavailable" : `${data.count} matching markets`}</p>
+          <button type="button" disabled={data.nextOffset == null} onClick={() => change("offset", String(data.nextOffset))} className="min-h-10 text-primary disabled:text-muted-foreground">Next</button>
+        </div> : null}
+      </>}
 
-      {message ? (
-        <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{message}</div>
-      ) : (
-        <HomeMarketList rows={isLoading && !data ? undefined : rows} loading={isLoading && !data} />
-      )}
-
-      {data && !unavailable && (offset > 0 || data.nextOffset != null) && (
-        <div className="flex items-center justify-between text-sm">
-          <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))} className="text-primary disabled:text-muted-foreground">
-            Previous
-          </button>
-          <p className="text-xs text-muted-foreground">{data.count == null ? "PairFi markets" : `${data.count} markets`}</p>
-          <button type="button" disabled={data.nextOffset == null} onClick={() => data.nextOffset != null && setOffset(data.nextOffset)} className="text-primary disabled:text-muted-foreground">
-            Next
-          </button>
-        </div>
-      )}
     </section>
   );
 }

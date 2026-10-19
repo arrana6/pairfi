@@ -190,7 +190,7 @@ export async function listMarkets(opts: {
   sort?: MarketSort;
   limit?: number;
 }) {
-  if (!(await indexerFollowsLiveFactory())) return [];
+  if (!(await indexerFollowsLiveFactory({ throwOnError: true }))) throw new Error("Native indexer is unavailable");
   const where: Prisma.PairWhereInput = {};
   if (!opts.includeHidden) where.hidden = false;
   if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();

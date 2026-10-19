@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryStatus } from "@/components/public-query-state";
 import Link from "next/link";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
 import { useAssets, useMarkets, useStats } from "@/hooks/use-api";
@@ -10,9 +11,13 @@ import { formatCount, formatPercent, formatUsd, trendClass } from "@/lib/format"
 import { cn } from "@/lib/utils";
 
 export default function AnalyticsPage() {
-  const { data: stats, isLoading } = useStats();
-  const { data: markets } = useMarkets({ sort: "volume" });
-  const { data: assets } = useAssets();
+  const statsQuery = useStats();
+  const marketsQuery = useMarkets({ sort: "volume" });
+  const assetsQuery = useAssets();
+  const stats = statsQuery.data;
+  const markets = marketsQuery.data;
+  const assets = assetsQuery.data;
+  const quoteTotalsAvailable = !assetsQuery.view.issues.includes("Some source data is unavailable.");
 
   const byStatus = (markets?.markets ?? []).reduce<Record<string, number>>((acc, m) => ({ ...acc, [m.status]: (acc[m.status] ?? 0) + 1 }), {});
   const byQuote = (assets?.assets ?? []).filter((a) => a.marketCount > 0).map((a) => ({ symbol: a.symbol, markets: a.marketCount, volume: Number(a.volumeTotalUsd), liquidity: Number(a.liquidityTotalUsd) }));
@@ -23,16 +28,18 @@ export default function AnalyticsPage() {
       <div>
         <p className="kicker">Protocol</p>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
-        <p className="text-sm text-muted-foreground">Protocol-wide view built from live Robinhood markets or indexed PairFi events — never mixed silently. Relative performance is token return minus quote return.</p>
+        <p className="text-sm text-muted-foreground">Protocol totals, a bounded market sample, and quote asset coverage are reported separately. Relative performance is token return minus quote return.</p>
       </div>
 
-      {isLoading || !stats ? (
+      <p role="status">{[statsQuery, marketsQuery, assetsQuery].every(q => q.view.state === "UPSTREAM_UNAVAILABLE") ? "Analytics data is temporarily unavailable." : "Partial analytics: lifecycle and relative panels cover only the returned market sample."}</p>
+      <QueryStatus view={statsQuery.view} label="Analytics totals" retry={statsQuery.retry} />
+      {statsQuery.view.state === "LOADING" ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-20" />
           ))}
         </div>
-      ) : (
+      ) : stats ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
           <Card label="24h volume" value={formatUsd(stats.totals.volume24hUsd)} />
           <Card label="All-time volume" value={formatUsd(stats.totals.volumeTotalUsd)} />
@@ -42,13 +49,13 @@ export default function AnalyticsPage() {
           <Card label="Traders" value={formatCount(stats.totals.traders)} />
           <Card label="Quote assets" value={formatCount(stats.totals.quoteAssets)} />
         </div>
-      )}
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-md border bg-card">
           <div className="border-b px-3 py-2 text-sm font-semibold">Markets by quote asset</div>
           <div className="h-64 p-2">
-            {byQuote.length === 0 ? (
+            {!assets || !quoteTotalsAvailable ? <QueryStatus view={assetsQuery.view} label="Analytics quote data" retry={assetsQuery.retry} /> : byQuote.length === 0 ? (
               <Empty>No markets yet.</Empty>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -68,22 +75,23 @@ export default function AnalyticsPage() {
         </div>
         <div className="rounded-md border bg-card">
           <div className="border-b px-3 py-2 text-sm font-semibold">Market lifecycle</div>
-          <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3">
+          <QueryStatus view={marketsQuery.view} label="Analytics market data" retry={marketsQuery.retry} empty="No markets in the returned sample." />
+          {markets ? <><p className="px-4 text-xs">Sample of {markets.markets.length} markets; global total and coverage beyond this sample are unknown.</p><div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3">
             {["ACTIVE_CURVE", "GRADUATING", "GRADUATED", "PAUSED", "DEPRECATED"].map((s) => (
               <div key={s} className="rounded-md border p-3">
                 <StatusBadge status={s} />
                 <p className="tabular mt-2 text-2xl font-semibold">{byStatus[s] ?? 0}</p>
               </div>
             ))}
-          </div>
+          </div></> : null}
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-md border bg-card">
-          <div className="border-b px-3 py-2 text-sm font-semibold">Relative performance leaders · 24h</div>
-          {relative.length === 0 ? (
-            <Empty>Relative performance needs 24h of price history.</Empty>
+          <div className="border-b px-3 py-2 text-sm font-semibold">Relative leaders in returned sample · 24h</div>
+          {!markets ? <QueryStatus view={marketsQuery.view} label="Relative market data" retry={marketsQuery.retry} /> : relative.length === 0 ? (
+            <Empty>No computable relative returns in the returned sample; history coverage is unknown.</Empty>
           ) : (
             <ul className="divide-y text-sm">
               {relative.slice(0, 8).map((m) => (
@@ -103,6 +111,7 @@ export default function AnalyticsPage() {
         </div>
         <div className="rounded-md border bg-card">
           <div className="border-b px-3 py-2 text-sm font-semibold">Quote asset health</div>
+          <QueryStatus view={assetsQuery.view} label="Analytics quote data" retry={assetsQuery.retry} empty="No quote assets in this successful response." />
           <ul className="divide-y text-sm">
             {assets?.assets.map((a) => (
               <li key={a.address} className="flex items-center gap-3 px-3 py-2">

@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { ClientTime } from "@/components/client-time";
-import { pairGraphHref, type GraphEdge } from "@/lib/discovery/graph-model";
+import { type GraphEdge } from "@/lib/discovery/graph-model";
 import { formatUsd } from "@/lib/format";
 
 export function PairGraphList({
   edges,
-  routeBase,
   hasMore,
   onLoadMore,
   emptyMessage,
@@ -53,9 +52,7 @@ export function PairGraphList({
                   </Link>
                 </td>
                 <td className="px-3 py-2">
-                  <Link href={pairGraphHref(edge.counterparty.address, routeBase)} className="hover:underline">
-                    {edge.counterparty.symbol}
-                  </Link>
+                  <span>{edge.counterparty.symbol}</span>
                 </td>
                 <td className="px-3">
                   <VenueBadge classification={edge.classification} venueName={edge.venueName} venueId={edge.venueId} />

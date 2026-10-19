@@ -1,3 +1,4 @@
+import { narrativeIndex } from "@/lib/public-data/narrative-index";
 import { prisma } from "@/lib/db";
 import { serializeTrade } from "@/lib/api/serialize";
 import { classifyGraduationKind, holderProtocolLabel, matchesGraduationSearch, protocolExcludedWallets } from "@/lib/graduation";
@@ -239,7 +240,7 @@ async function findLivePool(pairId: string): Promise<LivePool | null> {
   const hit = catalog.pools.find((p) => p.pairId === id || p.address === id);
   if (hit) return hit;
   const fresh = await geckoPool(id);
-  if (!fresh) return null;
+  if (!fresh) throw new Error("Market lookup is unavailable");
   const sources = [...catalog.sources];
   await enrichQuoteMetrics([fresh], sources);
   return fresh;
@@ -320,6 +321,7 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
       }),
       prisma.pair.findUnique({ where: { pairId: id }, select: { tradeCount: true } }),
     ]);
+    if (!pair) return { error: "Market lookup is unavailable" };
     rows.reverse();
     const chronological = trades.slice().reverse();
     // Curve fills and later V4/V2 swaps share this pair id. Later venues extend the same series.
@@ -842,19 +844,14 @@ export async function serviceNarratives(): Promise<NarrativeListResult> {
     const result: Narrative[] = [];
     for (const n of narratives) {
       const markets = await listIndexerMarkets({ narrative: n.slug, sort: "volume" });
-      const totalLiq = markets.reduce((s, m) => s + Number(m.liquidityUsd), 0);
-      let index: number | null = null;
-      if (markets.length && totalLiq > 0) {
-        index = markets.reduce((s, m) => s + (Number(m.change24h ?? 0) * Number(m.liquidityUsd)) / totalLiq, 0);
-      } else if (markets.length) {
-        index = markets.reduce((s, m) => s + Number(m.change24h ?? 0), 0) / markets.length;
-      }
+      const totalLiq = markets.every(m => m.liquidityUsd != null) ? markets.reduce((s, m) => s + Number(m.liquidityUsd), 0) : null;
+      const index = narrativeIndex(markets);
       result.push({
         slug: n.slug,
         name: n.name,
         description: n.description,
         marketCount: markets.length,
-        volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd), 0),
+        volume24hUsd: markets.every(m => m.volume24hUsd != null) ? markets.reduce((s, m) => s + Number(m.volume24hUsd), 0) : null,
         liquidityUsd: totalLiq,
         index24h: index,
         topMarkets: withSource(markets.slice(0, 4)),
@@ -864,22 +861,17 @@ export async function serviceNarratives(): Promise<NarrativeListResult> {
   }
 
   const { markets, sources, warnings } = await liveMarkets();
+  if (sources.includes("none") || warnings.length) throw new Error("Narrative source data is unavailable");
   const result: Narrative[] = NARRATIVE_DEFS.map((n) => {
     const members = markets.filter((m) => m.narratives.includes(n.slug));
-    const totalLiq = members.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
-    let index: number | null = null;
-    const withChg = members.filter((m) => m.change24h !== null);
-    if (withChg.length && totalLiq > 0) {
-      index = withChg.reduce((s, m) => s + ((m.change24h ?? 0) * Number(m.liquidityUsd ?? 0)) / totalLiq, 0);
-    } else if (withChg.length) {
-      index = withChg.reduce((s, m) => s + (m.change24h ?? 0), 0) / withChg.length;
-    }
+    const totalLiq = members.every(m => m.liquidityUsd != null) ? members.reduce((s, m) => s + Number(m.liquidityUsd), 0) : null;
+    const index = narrativeIndex(members);
     return {
       slug: n.slug,
       name: n.name,
       description: n.description,
       marketCount: members.length,
-      volume24hUsd: members.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
+      volume24hUsd: members.every(m => m.volume24hUsd != null) ? members.reduce((s, m) => s + Number(m.volume24hUsd), 0) : null,
       liquidityUsd: totalLiq,
       index24h: index,
       topMarkets: members.slice(0, 4),

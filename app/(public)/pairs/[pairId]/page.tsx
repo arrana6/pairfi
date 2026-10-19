@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import type { Address } from "viem";
 import { Lock } from "lucide-react";
-import { useMarket, useTrades, useHolders, useConfig } from "@/hooks/use-api";
+import { HoldersTable } from "@/components/holders-table";
+import { QueryStatus } from "@/components/public-query-state";
+import { useMarket, useTrades, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
-import { StatusBadge, Pill } from "@/components/status-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
 import { IDENTITY_LABELS, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
 import { PairHero } from "@/components/pair-hero";
@@ -32,14 +34,14 @@ import { MarketCommandCenter } from "@/components/terminal/market-command";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
-  const { data, isLoading, isError } = useMarket(pairId);
+  const query = useMarket(pairId);
+  const { data, view } = query;
 
-  if (isLoading) return <PairSkeleton />;
-  if (isError || !data) {
+  if (view.state === "LOADING") return <div aria-busy="true"><QueryStatus view={view} label="Market data" /><PairSkeleton /></div>;
+  if (!data) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center">
-        <p className="font-medium">Native API unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">This PairFi market could not be loaded. Please try again shortly.</p>
+        <QueryStatus view={view} label="Market data" retry={query.retry} />
         <Button asChild variant="outline" className="mt-4">
           <Link href="/markets">Back to markets</Link>
         </Button>
@@ -50,6 +52,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
 
   return (
     <div className="space-y-4">
+      <QueryStatus view={view} label="Market data" retry={query.retry} />
       <PairHero market={m} />
       <a href="#ask-pairfi" className="inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi about this market</a>
       <PairMarketOverview market={m} />
@@ -295,40 +298,6 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
   );
 }
 
-function HoldersTable({ pairId, symbol }: { pairId: string; symbol: string }) {
-  const { data, isLoading } = useHolders(pairId);
-  if (isLoading) return <Skeleton className="h-48" />;
-  if (!data?.holders.length) return <Empty>No holders indexed yet.</Empty>;
-  return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-xs">
-        <thead className="bg-white/[0.03] text-[10px] uppercase tracking-wider text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left">
-            <th>#</th>
-            <th>Wallet</th>
-            <th className="!text-right">{symbol}</th>
-            <th className="!text-right">Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.holders.map((h, i) => (
-            <tr key={h.wallet} className="border-t">
-              <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
-              <td className="px-3">
-                <span className="flex items-center gap-2">
-                  <ExplorerLink value={h.wallet} />
-                  {h.label && <Pill tone="violet">{h.label}</Pill>}
-                </span>
-              </td>
-              <td className="tabular px-3 text-right">{formatTokenAmount(h.balance, 18, 2)}</td>
-              <td className="tabular px-3 text-right">{Number(h.share).toFixed(2)}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
   const { data: config } = useConfig();

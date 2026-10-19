@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
 import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
 import { MarketExperience } from "@/components/terminal/market-experience";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
-import { PairPassport } from "@/components/discovery/pair-passport";
 import { TokenSocialLinks } from "@/components/token-socials";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useDiscoveryMarketPassport, usePairGraph } from "@/hooks/use-api";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
-import { buildPairGraphView } from "@/lib/discovery/graph-model";
 import { activeChain } from "@/lib/chain/config";
 import { isAssetAddress } from "@/lib/terminal/market-scope";
 import { visibleTokenLinks, type TokenSocialFields } from "@/lib/token-links";
@@ -35,7 +30,6 @@ export function MarketCommandCenter({
   pairId,
   social,
   wallets,
-  discovery,
   attachment = null,
 }: {
   baseToken: string | null;
@@ -89,8 +83,7 @@ export function MarketCommandCenter({
       <Section id="agents" title="Agents">
         <RelevantSuggestions baseToken={baseToken} pairId={pairId} />
       </Section>
-      {discovery ? <DiscoveryPassport chainId={discovery.chainId} venueId={discovery.venueId} poolId={discovery.poolId} /> : null}
-      <PairGraphSection address={baseToken} />
+      <p className="text-sm text-muted-foreground">Pair Graph and Pair Passport are unavailable until their data services are connected.</p>
     </section>
   );
 }
@@ -102,10 +95,6 @@ function Section({ id, title, children }: { id: string; title: string; children:
       <div className="mt-3">{children}</div>
     </section>
   );
-}
-
-function Unavailable() {
-  return <p className="text-sm text-muted-foreground">No data available.</p>;
 }
 
 function RelevantSuggestions({ baseToken, pairId }: { baseToken: string | null; pairId: string | null }) {
@@ -144,47 +133,5 @@ function RelevantSuggestions({ baseToken, pairId }: { baseToken: string | null; 
     <div className="space-y-3">
       {matched.map((suggestion) => <SuggestionCard key={suggestion.id} suggestion={suggestion} compact />)}
     </div>
-  );
-}
-
-function DiscoveryPassport({ chainId, venueId, poolId }: { chainId: string; venueId: string; poolId: string }) {
-  const { data, isLoading, isError } = useDiscoveryMarketPassport(chainId, venueId, poolId);
-  return (
-    <Section id="pair-passport" title="Pair Passport">
-      {isLoading ? <Skeleton className="h-40" /> : null}
-      {isError || (!isLoading && !data) ? <Unavailable /> : null}
-      {data ? <PairPassport passport={data} compact /> : null}
-    </Section>
-  );
-}
-
-function PairGraphSection({ address }: { address: string | null }) {
-  const { data, isLoading, isError } = usePairGraph(address ?? undefined);
-  const view = useMemo(
-    () => buildPairGraphView({
-      response: data ?? null,
-      filters: { venue: "all", activeOnly: false, minLiquidityUsd: null },
-      routeBase: "discovery",
-    }),
-    [data],
-  );
-
-  return (
-    <Section id="pair-graph" title="Pair Graph">
-      {!address || isError ? <Unavailable /> : null}
-      {address && isLoading ? <Skeleton className="h-24" /> : null}
-      {address && !isLoading && !isError && (view.notFound || view.empty) ? <p className="text-sm text-muted-foreground">{view.emptyMessage}</p> : null}
-      {address && !isLoading && !isError && !view.empty ? (
-        <ul className="space-y-2 text-sm">
-          {view.listEdges.slice(0, 8).map((edge) => (
-            <li key={edge.marketKey} className="flex flex-wrap items-center justify-between gap-2">
-              <Link href={edge.href} className="text-primary">{edge.pair}</Link>
-              <span className="text-xs text-muted-foreground">{edge.venueName}</span>
-            </li>
-          ))}
-          {address ? <li><Link href={`/discovery/assets/${address}/graph`} className="text-xs text-primary">Open Pair Graph</Link></li> : null}
-        </ul>
-      ) : null}
-    </Section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryStatus } from "@/components/public-query-state";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useAssets, useMarkets } from "@/hooks/use-api";
@@ -22,7 +23,7 @@ export default function PairsPage() {
 
 function PairsInner() {
   const { params, set } = useMarketFilters();
-  const { data, isLoading } = useMarkets({
+  const query = useMarkets({
     sort: params.sort,
     quote: params.quote,
     type: params.type,
@@ -31,7 +32,9 @@ function PairsInner() {
     creator: params.creator,
     q: params.q,
   });
-  const { data: assets } = useAssets("ACTIVE");
+  const { data, view } = query;
+  const assetQuery = useAssets("ACTIVE");
+  const assets = assetQuery.data;
 
   return (
     <div className="space-y-6">
@@ -42,6 +45,7 @@ function PairsInner() {
       </div>
 
       <DiscoveryNav />
+      {query.data && assetQuery.view.state !== "SUCCESS_DATA" ? <p role="status">Partial page: quote options have separate coverage and availability.</p> : null}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
@@ -71,7 +75,9 @@ function PairsInner() {
 
       <MarketFilters />
 
-      {isLoading ? (
+      <QueryStatus view={query.view} label="Pairs" retry={query.retry} empty="No markets match these filters." />
+      <QueryStatus view={assetQuery.view} label="Quote options" retry={assetQuery.retry} />
+      {view.state === "LOADING" ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-40" />
@@ -83,14 +89,7 @@ function PairsInner() {
             <PairCard key={m.pairId} market={m} />
           ))}
         </div>
-      ) : (
-        <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-          No markets match these filters.{" "}
-          <Link href="/launch" className="text-primary hover:underline">
-            Launch the first one.
-          </Link>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

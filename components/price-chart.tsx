@@ -1,5 +1,7 @@
 "use client";
 
+import { emptyChartMessage } from "@/lib/chart/public-state";
+import { QueryStatus } from "@/components/public-query-state";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CandleChart } from "@/components/candle-chart";
@@ -56,7 +58,8 @@ export function PriceChart({
   const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");
   const [hoverOhlc, setHoverOhlc] = useState<OhlcValues | null>(null);
-  const { data, isLoading } = useChart(pairId, bucket);
+  const query = useChart(pairId, bucket);
+  const { data, view } = query;
 
   const showCandles = type === "price" && style === "candles";
   const tradeCandles = useMemo(() => data?.tradeCandles ?? [], [data]);
@@ -65,15 +68,15 @@ export function PriceChart({
     () =>
       (data?.candles ?? []).map((c) => ({
         t: new Date(c.t).getTime(),
-        price: denom === "usd" ? Number(c.cUsd) : Number(c.c),
+        price: denom === "usd" ? Number(c.cUsd ?? NaN) : Number(c.c ?? NaN),
         priceUsd: c.cUsd,
         priceQuote: c.c,
-        mcap: Number(c.mcap),
+        mcap: Number(c.mcap ?? NaN),
         mcapRaw: c.mcap,
-        volume: Number(c.v),
+        volume: Number(c.v ?? NaN),
         volumeRaw: c.v,
-      })),
-    [data, denom],
+      })).filter(p => Number.isFinite(type === "price" ? p.price : type === "mcap" ? p.mcap : p.volume)),
+    [data, denom, type],
   );
 
   const last = points.at(-1);
@@ -117,7 +120,7 @@ export function PriceChart({
     return formatUsd(row.priceUsd, false);
   };
 
-  const lineEmpty = points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0));
+  const lineEmpty = points.length < 2;
   const candleEmpty = tradeCandles.length === 0;
   const empty = showCandles ? candleEmpty : lineEmpty;
 
@@ -211,12 +214,13 @@ export function PriceChart({
       {data?.history === "partial" && (
         <p role="status" className="border-b px-3 py-1 text-[11px] text-muted-foreground">{PUBLIC_COPY.partialHistory}</p>
       )}
+      <QueryStatus view={view} label="Chart data" retry={query.retry} />
       <div className="h-[360px] p-2 sm:h-[400px] lg:h-[520px]">
-        {isLoading ? (
+        {view.state === "LOADING" ? (
           <Skeleton className="h-full w-full" />
-        ) : empty ? (
+        ) : !data ? null : empty ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-            <p>{type === "mcap" ? "FDV history is not available." : PUBLIC_COPY.noChart}</p>
+            <p>{emptyChartMessage({ metric: type, observations: Math.max(data.candles.length, data.tradeCandles.length), points: points.length, tradeCandles: tradeCandles.length, candles: showCandles, stale: view.state === "STALE" })}</p>
             <p className="text-xs">PairFi does not invent candles.</p>
           </div>
         ) : showCandles ? (

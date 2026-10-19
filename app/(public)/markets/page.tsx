@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { HomeMarkets } from "@/components/home-markets";
 
@@ -25,7 +26,7 @@ export default function MarketsPage() {
           </Link>
         ))}
       </div>
-      <HomeMarkets />
+      <Suspense fallback={<p role="status">Loading markets…</p>}><HomeMarkets /></Suspense>
     </div>
   );
 }

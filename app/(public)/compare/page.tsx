@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryStatus } from "@/components/public-query-state";
 import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -7,7 +8,6 @@ import { useMarket, useMarkets } from "@/hooks/use-api";
 import { PairAvatar } from "@/components/token-avatar";
 import { MarketStatusBadge } from "@/components/status-badge";
 import { isV4Graduated } from "@/lib/product/graduation";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatPercent, formatUsd, trendClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Market } from "@/lib/api/types";
@@ -24,9 +24,12 @@ function CompareInner() {
   const sp = useSearchParams();
   const a = sp.get("a") ?? "";
   const b = sp.get("b") ?? "";
-  const { data: left, isLoading: l1 } = useMarket(a || undefined);
-  const { data: right, isLoading: l2 } = useMarket(b || undefined);
-  const { data: catalog } = useMarkets({ sort: "volume" });
+  const leftQuery = useMarket(a || undefined);
+  const rightQuery = useMarket(b || undefined);
+  const catalogQuery = useMarkets({ sort: "volume" });
+  const left = leftQuery.data;
+  const right = rightQuery.data;
+  const catalog = catalogQuery.data;
   const picks = catalog?.markets.slice(0, 12) ?? [];
 
   return (
@@ -35,22 +38,22 @@ function CompareInner() {
         <h1 className="text-2xl font-semibold tracking-tight">Compare pairs</h1>
         <p className="text-sm text-muted-foreground">Side-by-side metrics from the same data layer as Markets. Missing values show as —.</p>
       </div>
+      <QueryStatus view={catalogQuery.view} label="Pair choices" retry={catalogQuery.retry} empty="No pair choices in this catalog." />
       <div className="grid gap-3 md:grid-cols-2">
         <Picker label="Pair A" current={a} options={picks} param="a" selected={b} />
         <Picker label="Pair B" current={b} options={picks} param="b" selected={a} />
       </div>
-      {l1 || l2 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Skeleton className="h-64" />
-          <Skeleton className="h-64" />
-        </div>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          <Side market={left?.market} empty="Select pair A." />
-          <Side market={right?.market} empty="Select pair B." />
-        </div>
-      )}
-      {left?.market && right?.market && <Delta left={left.market} right={right.market} />}
+      {a && b && (leftQuery.view.state !== "SUCCESS_DATA" || rightQuery.view.state !== "SUCCESS_DATA") ? <p role="status">Partial comparison: each side has independent availability and freshness.</p> : null}
+      <div className="grid gap-3 md:grid-cols-2">
+        {[[a, leftQuery, "A"], [b, rightQuery, "B"]].map(([id, item, label]) => {
+          const q = item as typeof leftQuery;
+          return <section key={String(label)} className="min-w-0 space-y-2">
+            {id ? <><p className="break-all text-xs">Selected pair {String(label)}: {String(id)}</p><QueryStatus view={q.view} label={`Pair ${String(label)} data`} retry={q.retry} /><Link className="text-sm text-primary" href={label === "A" ? `/compare?b=${encodeURIComponent(b)}` : `/compare?a=${encodeURIComponent(a)}`}>Clear / replace selection</Link>{q.data ? <Side market={q.data.market} empty="" /> : null}</> : <Side empty={`Select pair ${String(label)}.`} />}
+          </section>;
+        })}
+      </div>
+      {left?.market && right?.market && leftQuery.view.state === "SUCCESS_DATA" && rightQuery.view.state === "SUCCESS_DATA" ? <Delta left={left.market} right={right.market} /> : a && b ? <p>Difference (A − B): —. Both operands need current, complete data in the same window.</p> : null}
+
     </div>
   );
 }

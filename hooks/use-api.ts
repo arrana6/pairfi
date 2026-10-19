@@ -1,5 +1,9 @@
 "use client";
 
+import { activeChain } from "@/lib/chain/config";
+import { useEffect, useState } from "react";
+import { classifyRead, readFacts } from "@/lib/public-data/query-state";
+import { publicJson } from "@/lib/public-data/transport";
 import type { MarketDetailResult } from "@/lib/data/types";
 
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
@@ -45,18 +49,52 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+const publicKinds = new Set(["stats", "markets", "market", "home-markets", "assets", "narratives", "leaderboard", "chart", "holders"]);
 function useApi<T>(key: unknown[], path: string | null, options?: Partial<UseQueryOptions<T>>) {
-  return useQuery<T>({
-    queryKey: key,
-    queryFn: () => api<T>(path as string),
+  const kind = String(key[0]);
+  const managed = publicKinds.has(kind);
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!managed) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [managed]);
+  const interval = options?.refetchInterval;
+  const query = useQuery<T>({
+    queryKey: managed ? [...key, "public-api", activeChain.id] : key,
+    queryFn: ({ signal }) => api<T>(path as string, { signal }),
     enabled: path !== null,
     ...options,
+    ...(managed ? {
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const body = await publicJson<T>(path as string, signal);
+        readFacts(kind, body); // Invalid / unavailable payloads must not replace a good snapshot.
+        return body;
+      },
+      retry: false,
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      refetchOnMount: (q: { state: { status: string } }) => q.state.status !== "error",
+      refetchInterval: (q: { state: { status: string } }) => q.state.status === "error" ? false : typeof interval === "number" ? interval : false,
+    } : {}),
   });
+  let facts;
+  let error: unknown = query.error;
+  if (managed && query.data !== undefined) {
+    try { facts = readFacts(kind, query.data); } catch (e) { error = e; }
+  }
+  const view = classifyRead({ data: query.data, facts, error, fetching: query.isFetching, receivedAt: query.dataUpdatedAt, now: Math.max(clock, query.dataUpdatedAt), identity: path?.split("?")[0] });
+  const retry = () => {
+    if (query.isFetching || !view.retryable || Date.now() < view.retryAt) return;
+    return query.refetch({ cancelRefetch: false });
+  };
+  return { ...query, data: managed ? view.data : query.data, view, retry };
 }
 
 export const useConfig = () => useApi<AppConfig>(["config"], "/api/config", { staleTime: 60_000 });
 export const useStats = (initial?: Stats) =>
-  useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000, initialData: initial, placeholderData: initial });
+  useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000, initialData: initial });
 
 export function useMarkets(params: Record<string, string | undefined> = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
@@ -97,7 +135,7 @@ export const usePairPosition = (pairId: string | undefined, wallet: string | und
   );
 
 export const useHolders = (pairId: string | undefined) =>
-  useApi<{ totalSupply: string; holders: { wallet: string; balance: string; share: string; label: string | null; isProtocol: boolean }[] }>(
+  useApi<{ available?: boolean; reason?: string; totalSupply: string | null; holders: { wallet: string; balance: string; share: string | null; label: string | null; isProtocol: boolean }[] }>(
     ["holders", pairId],
     pairId ? `/api/pairs/${pairId}/holders` : null,
     { refetchInterval: 20_000 },
@@ -202,7 +240,7 @@ export type HomeMarketRow = {
   statusLabel?: string;
 };
 
-export const useHomeMarkets = (params: Record<string, string | number | undefined> = {}) => {
+export const useHomeMarkets = (params: Record<string, string | number | undefined> = {}, enabled = true) => {
   const qs = new URLSearchParams(
     Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== "")
@@ -218,7 +256,7 @@ export const useHomeMarkets = (params: Record<string, string | number | undefine
     nativeError: string | null;
     board: string;
     venue: string;
-  }>(["home-markets", qs], `/api/home/markets?${qs}`, { refetchInterval: 15_000 });
+  }>(["home-markets", qs], enabled ? `/api/home/markets?${qs}` : null, { refetchInterval: 15_000 });
 };
 
 export const useTerminalMarkets = (params: Record<string, string | number | undefined> = {}) => {
@@ -342,7 +380,7 @@ export type PairGraphApiResponse = {
 export const usePairGraph = (address: string | undefined) =>
   useApi<PairGraphApiResponse>(
     ["discovery-pair-graph", address],
-    address ? `/api/discovery/graph/${address}` : null,
+    null, // Capability unavailable: never fetch or prefetch the unfinished backend.
     { refetchInterval: 20_000 },
   );
 
@@ -353,7 +391,7 @@ export const useDiscoveryMarketPassport = (
 ) =>
   useApi<import("@/lib/discovery/passport").MarketPassport>(
     ["discovery-market-passport", chainId, venueId, poolId],
-    chainId && venueId && poolId ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}/passport` : null,
+    null, // Capability unavailable until the exact-market backend is accepted.
     { refetchInterval: 15_000 },
   );
 

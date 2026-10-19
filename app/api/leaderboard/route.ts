@@ -1,3 +1,4 @@
+import { withPublicData } from "@/lib/public-data/response";
 import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
@@ -19,6 +20,7 @@ async function localGET(req: NextRequest) {
 
   if (isLiveData()) {
     return json({
+      available: false, code: "CAPABILITY_UNAVAILABLE",
       topTraders: [],
       highestVolume: [],
       bestRoi: [],
@@ -95,7 +97,7 @@ async function localGET(req: NextRequest) {
       }),
   );
 
-  return json({
+  return json(withPublicData({
     topTraders: [...traders].sort((a, b) => b.totalPnlUsd - a.totalPnlUsd).slice(0, limit),
     highestVolume: [...traders].sort((a, b) => b.volumeUsd - a.volumeUsd).slice(0, limit),
     bestRoi: traders.filter((t) => t.roi !== null).sort((a, b) => (b.roi ?? 0) - (a.roi ?? 0)).slice(0, limit),
@@ -105,7 +107,7 @@ async function localGET(req: NextRequest) {
       roi: `ROI requires at least ${MIN_TRADES_FOR_ROI} trades and $${MIN_VOLUME_FOR_ROI} bought. Unrealized P&L uses the latest indexed price.`,
       relative: "Relative return = token 24h USD return − quote asset 24h USD return.",
     },
-  });
+  }, "Indexed wallet rankings · 24h relative returns", []));
 }
 
-export const GET = withNativeApi(localGET);
+export const GET = withNativeApi(async (req: NextRequest) => { try { return await localGET(req); } catch { return Response.json({ code: "UPSTREAM_UNAVAILABLE", error: "Leaderboard is temporarily unavailable" }, { status: 503 }); } });

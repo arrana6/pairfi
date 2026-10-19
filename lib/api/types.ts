@@ -278,8 +278,8 @@ export type Narrative = {
   name: string;
   description: string | null;
   marketCount: number;
-  volume24hUsd: number;
-  liquidityUsd: number;
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
   index24h: number | null;
   topMarkets: Market[];
 };

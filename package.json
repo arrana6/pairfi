@@ -88,7 +88,8 @@
     "validate:privy-session": "node --import tsx scripts/validate-privy-session.ts",
     "validate:agents-runtime": "tsx scripts/validate-agents-runtime.ts",
     "validate:agents-runtime-db": "tsx scripts/validate-agents-runtime-db.ts",
-    "validate:mobile-authenticated": "node scripts/mobile-auth-acceptance/run.mjs"
+    "validate:mobile-authenticated": "node scripts/mobile-auth-acceptance/run.mjs",
+    "validate:public-data-ux": "node scripts/validate-public-data-ux.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

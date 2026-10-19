@@ -56,7 +56,7 @@ async function nativeCatalog(previewHost: string): Promise<HomeMarketRow[]> {
   let count: number | undefined;
   do {
     signal.throwIfAborted();
-    const page = nativePage.parse(await readNativeJson(`/api/home/markets?venue=pairfi&offset=${offset}&limit=50`, previewHost, signal));
+    const page = nativePage.parse(await readNativeJson(`/api/home/markets?offset=${offset}&limit=50`, previewHost, signal));
     count ??= page.pairFiCount;
     if (count !== page.pairFiCount || count > FEDERATION_LIMIT) throw new Error("Native catalog changed or exceeds federation limit");
     for (const row of page.markets) {

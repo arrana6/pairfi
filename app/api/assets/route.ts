@@ -1,3 +1,4 @@
+import { withPublicData } from "@/lib/public-data/response";
 import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { serviceAssets } from "@/lib/data/service";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  try { return json(await serviceAssets(sp.get("status"), sp.get("type"), sp.get("source"))); }
+  try { return json(withPublicData(await serviceAssets(sp.get("status"), sp.get("type"), sp.get("source")), "Registered quote assets")); }
   catch { return error("Quote assets are temporarily unavailable. Please try again.", 503); }
 }
 

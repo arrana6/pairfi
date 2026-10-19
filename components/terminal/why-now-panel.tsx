@@ -58,7 +58,7 @@ export function WhyNowPanel({
         <a className={actionClass} href="#market-watch">Watch</a>
         <Link className={actionClass} href={researchHref}>Research</Link>
         <Link className={actionClass} href={venueId && poolId ? "#ask-pairfi" : dyorHref({ baseToken: asset, quoteAsset, pairId })}>{venueId && poolId ? "Ask / DYOR" : "Open DYOR"}</Link>
-        <Link className={actionClass} href={walletsHref}>View Wallets</Link>
+        {!walletsHref.includes("/graph") && !walletsHref.includes("/passport") ? <Link className={actionClass} href={walletsHref}>View Wallets</Link> : <span className="text-sm text-muted-foreground">Wallet graph unavailable until its data service is connected.</span>}
         <a className={actionClass} href="#why-now-social">View Social</a>
         <Link className={actionClass} href="/agents/pair-builder">Propose Pair</Link>
       </div>
