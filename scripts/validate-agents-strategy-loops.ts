@@ -6,7 +6,7 @@ import { setAgentsChainReaderForTests } from "../lib/agents/live/service";
 import { setNativeCatalogForTests } from "../lib/agents/live/native-catalog";
 import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
 import { compileInstructions, compileStrategy, inferStrategyType } from "../lib/agents/strategy/compile";
-import { createMockObservationProvider, createPendingRobinhoodObservationAdapter, type ChainObservation, type ObservationBatch } from "../lib/agents/strategy/observations";
+import { blankObservationQuery, createMockObservationProvider, createPendingRobinhoodObservationAdapter, type ChainObservation, type ObservationBatch } from "../lib/agents/strategy/observations";
 import { createPairBuilderGateway } from "../lib/agents/strategy/proposals";
 import { explainOpportunity } from "../lib/agents/strategy/reasoning";
 import { scoreSignals } from "../lib/agents/strategy/score";
@@ -207,13 +207,11 @@ assert.ok(missingExplanation.missing.includes("liquidity unavailable"));
 assert.equal(missingExplanation.reasons.some((reason) => reason.startsWith("holder growth")), false);
 assert.equal(JSON.stringify(missingExplanation).includes("holder growth +"), false);
 
-const pending = await createPendingRobinhoodObservationAdapter().load({
-  universe: "ROBINHOOD_CHAIN",
+const pending = await createPendingRobinhoodObservationAdapter().load(blankObservationQuery(now.toISOString(), {
   assetTypes: ["TOKEN"],
   maxAgeHours: 72,
   limit: 10,
-  now: now.toISOString(),
-});
+}));
 assert.deepEqual(pending.observations, []);
 assert.match(pending.reason ?? "", /Agent B/);
 

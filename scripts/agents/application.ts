@@ -1,3 +1,4 @@
+import { durableResultsReader, parseResultId } from "@/lib/agents/definitions/private-results";
 import { listNotifications, readNotification } from "@/lib/agents/runtime/notifications";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { AgentLimitError } from "@/lib/agents/runtime/limits";
@@ -33,7 +34,7 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
     }
     if (method === "GET" && (url.pathname === "/api/agents/definitions" || url.pathname === "/api/agents/my")) {
       const ownerId = requireOwner(ownerHeader);
-      return { status: 200, body: { ownerId, agents: await listMyAgentCards(await getAgentDefinitionStore(), ownerId) } };
+      return { status: 200, body: { ownerId, agents: await listMyAgentCards(await getAgentDefinitionStore(), ownerId, undefined, durableResultsReader()) } };
     }
     if (method === "POST" && url.pathname === "/api/agents/definitions") {
       const ownerId = requireOwner(ownerHeader);
@@ -42,7 +43,13 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
     }
     if (method === "GET" && definition) {
       const ownerId = requireOwner(ownerHeader);
-      const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]));
+      const suggestion = url.searchParams.get("suggestion");
+      const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]), undefined, {
+        resultsReader: durableResultsReader(),
+        suggestionId: parseResultId(suggestion),
+        suggestionRequested: suggestion !== null,
+        cursor: url.searchParams.get("cursor"),
+      });
       return agent ? { status: 200, body: { ownerId, agent } } : { status: 404, body: { error: "Agent not found." } };
     }
     if (method === "POST" && definitionAction?.[2] === "update") {

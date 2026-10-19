@@ -7,6 +7,11 @@ import { isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
 import { nextRunAt, scheduleLabel, type SchedulePresetId } from "@/lib/agents/definitions/schedule";
 import type { AgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { describeStrategy, placeholderStrategyCompiler, type StrategyConfig } from "@/lib/agents/definitions/strategy";
+import {
+  resultsFromRuns,
+  type PrivateResultsPage,
+  type PrivateResultsReader,
+} from "@/lib/agents/definitions/private-results";
 import { getTemplate } from "@/lib/agents/definitions/templates";
 import {
   emptyAgentRelatedReader,
@@ -15,6 +20,7 @@ import {
   type AgentActivityRecord,
   type AgentDefinitionRecord,
   type AgentDraft,
+  type AgentRelatedReadModel,
   type AgentRelatedReader,
   type AgentRunRecord,
   type RelatedItem,
@@ -92,6 +98,15 @@ export type MyAgentDetail = MyAgentCard & {
   suggestionsList: readonly RelatedView[];
   proposalsList: readonly RelatedView[];
   activity: readonly ActivityView[];
+  results: PrivateResultsPage;
+};
+
+export type AgentDetailQuery = {
+  resultsReader?: PrivateResultsReader;
+  suggestionId?: string | null;
+  suggestionRequested?: boolean;
+  cursor?: string | null;
+  limit?: number;
 };
 
 type CreateInput = AgentDraft | (Partial<AgentDraft> & Record<string, unknown>);
@@ -174,7 +189,7 @@ function cardFrom(
           suggestions: latest.suggestionsCreated,
         })
       : "No runs yet",
-    scopeLabel: scope ? scope.pairLabel : "Not attached to one market",
+    scopeLabel: scope ? `${scope.pairLabel} · ${scope.window}` : "Not attached to one market",
     marketHref: scope?.href ?? null,
     activityLabel: read.activityLabel,
     signalLabel: read.signalLabel,
@@ -375,14 +390,17 @@ export async function listMyAgentCards(
   store: AgentDefinitionStore,
   ownerId: string,
   reader: AgentRelatedReader = emptyAgentRelatedReader,
+  resultsReader?: PrivateResultsReader,
 ): Promise<MyAgentCard[]> {
   if (!isAgentOwnerId(ownerId)) return [];
   const definitions = await store.listDefinitions(ownerId);
   const cards: MyAgentCard[] = [];
   for (const definition of definitions) {
-    const [runs, related] = await Promise.all([store.listRuns(definition.id), reader.read(definition.id)]);
-    const suggestionTitle = newestTitle(related.suggestions);
-    cards.push(cardFrom(definition, runs, related.discoveries.length, related.suggestions.length, suggestionTitle));
+    const [runs, related] = await Promise.all([
+      store.listRuns(definition.id),
+      ownedRelated(ownerId, definition.id, reader, resultsReader),
+    ]);
+    cards.push(cardFrom(definition, runs, related.discoveries, related.suggestions, related.suggestionTitle));
   }
   return cards;
 }
@@ -410,11 +428,40 @@ export async function getMyAgentDetail(
   ownerId: string,
   id: string,
   reader: AgentRelatedReader = emptyAgentRelatedReader,
+  query: AgentDetailQuery = {},
 ): Promise<MyAgentDetail | null> {
   if (!isAgentOwnerId(ownerId)) return null;
   const definition = await store.getDefinition(ownerId, id);
   if (!definition) return null;
-  const [runs, events, related] = await Promise.all([store.listRuns(definition.id), store.listActivity(definition.id), reader.read(definition.id)]);
+  const [runs, events, related, durable] = await Promise.all([
+    store.listRuns(definition.id),
+    store.listActivity(definition.id),
+    reader.read(definition.id),
+    query.resultsReader
+      ? query.resultsReader.read({
+          ownerId,
+          agentId: definition.id,
+          suggestionId: query.suggestionId,
+          suggestionRequested: query.suggestionRequested,
+          cursor: query.cursor,
+          limit: query.limit,
+        })
+      : Promise.resolve(null),
+  ]);
+  const results = durable ?? resultsFromRuns({
+    agentId: definition.id,
+    runs,
+    discoveries: related.discoveries,
+    suggestions: related.suggestions,
+    proposals: related.proposals,
+  });
+  const visibleRelated: AgentRelatedReadModel = durable
+    ? {
+        discoveries: results.signals.map((row) => ({ id: row.id, title: row.title, createdAt: row.createdAt })),
+        suggestions: results.suggestions.map((row) => ({ id: row.id, title: row.title, createdAt: row.createdAt })),
+        proposals: results.proposals.map((row) => ({ id: row.id, title: row.title, createdAt: row.createdAt })),
+      }
+    : related;
   const template = getTemplate(definition.template);
   const visibleActivity = sortNewest(events, "createdAt").flatMap((event) => {
     const label = activityLabel(event.kind);
@@ -423,7 +470,13 @@ export async function getMyAgentDetail(
     return [view];
   });
   return {
-    ...cardFrom(definition, runs, related.discoveries.length, related.suggestions.length, newestTitle(related.suggestions)),
+    ...cardFrom(
+      definition,
+      runs,
+      durable ? results.totals.signals : visibleRelated.discoveries.length,
+      durable ? results.totals.suggestions : visibleRelated.suggestions.length,
+      durable ? results.latestSuggestionTitle : newestTitle(visibleRelated.suggestions),
+    ),
     templateId: definition.template,
     templateDescription: template.description,
     signalLabels: template.signalCategories.map((category) => SIGNAL_LABELS[category]),
@@ -459,11 +512,24 @@ export async function getMyAgentDetail(
         errorSummary: run.errorSummary,
       };
     }),
-    discoveriesList: relatedView(related.discoveries),
-    suggestionsList: relatedView(related.suggestions),
-    proposalsList: relatedView(related.proposals),
+    discoveriesList: relatedView(visibleRelated.discoveries),
+    suggestionsList: relatedView(visibleRelated.suggestions),
+    proposalsList: relatedView(visibleRelated.proposals),
     activity: visibleActivity,
+    results,
   };
+}
+
+async function ownedRelated(
+  ownerId: string,
+  agentId: string,
+  reader: AgentRelatedReader,
+  resultsReader: PrivateResultsReader | undefined,
+): Promise<{ discoveries: number; suggestions: number; suggestionTitle: string | null }> {
+  const page = resultsReader ? await resultsReader.read({ ownerId, agentId, limit: 1 }) : null;
+  if (page) return { discoveries: page.totals.signals, suggestions: page.totals.suggestions, suggestionTitle: page.latestSuggestionTitle };
+  const related = await reader.read(agentId);
+  return { discoveries: related.discoveries.length, suggestions: related.suggestions.length, suggestionTitle: newestTitle(related.suggestions) };
 }
 
 function newestTitle(items: readonly RelatedItem[]): string | null {

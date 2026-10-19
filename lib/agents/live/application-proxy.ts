@@ -1,4 +1,5 @@
-import { AgentDefinitionError, getAgentEditorState, getMyAgentDetail, listMyAgentCards, type MyAgentCard, type MyAgentDetail } from "@/lib/agents/definitions/service";
+import { durableResultsReader, parseResultId } from "@/lib/agents/definitions/private-results";
+import { AgentDefinitionError, getAgentEditorState, getMyAgentDetail, listMyAgentCards, type AgentDetailQuery, type MyAgentCard, type MyAgentDetail } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { parseSchedulePreset } from "@/lib/agents/definitions/schedule";
 import { parseStrategyConfig } from "@/lib/agents/definitions/strategy";
@@ -20,19 +21,33 @@ export async function loadOwnerNotifications(ownerId: string, previewHost: strin
 }
 
 export async function loadMyAgentCards(ownerId: string, previewHost: string): Promise<MyAgentCard[]> {
-  if (!agentsApiConfigured()) return listMyAgentCards(await getAgentDefinitionStore(), ownerId);
+  if (!agentsApiConfigured()) return listMyAgentCards(await getAgentDefinitionStore(), ownerId, undefined, durableResultsReader());
   const body = await readOk(await callAgentsApi({ method: "GET", path: "/api/agents/my", previewHost, ownerId }));
   const agents = record(body).agents;
   return Array.isArray(agents) ? agents as MyAgentCard[] : [];
 }
 
-export async function loadMyAgentDetail(ownerId: string, id: string, previewHost: string): Promise<MyAgentDetail | null> {
-  if (!agentsApiConfigured()) return getMyAgentDetail(await getAgentDefinitionStore(), ownerId, id);
-  const result = await callAgentsApi({ method: "GET", path: `/api/agents/definitions/${encodeURIComponent(id)}`, previewHost, ownerId });
+export async function loadMyAgentDetail(ownerId: string, id: string, previewHost: string, query: AgentDetailQuery = {}): Promise<MyAgentDetail | null> {
+  if (!agentsApiConfigured()) {
+    return getMyAgentDetail(await getAgentDefinitionStore(), ownerId, id, undefined, { ...query, resultsReader: query.resultsReader ?? durableResultsReader() });
+  }
+  const params = new URLSearchParams();
+  if (query.suggestionId && parseResultId(query.suggestionId)) params.set("suggestion", query.suggestionId);
+  if (query.cursor) params.set("cursor", query.cursor);
+  const suffix = params.size > 0 ? `?${params.toString()}` : "";
+  const result = await callAgentsApi({ method: "GET", path: `/api/agents/definitions/${encodeURIComponent(id)}${suffix}`, previewHost, ownerId });
   if (result.status === 404) return null;
   const body = await readOk(result);
   const agent = record(body).agent;
-  return agent && typeof agent === "object" ? agent as MyAgentDetail : null;
+  if (!agent || typeof agent !== "object") return null;
+  const detail = agent as MyAgentDetail;
+  if (query.suggestionRequested && !parseResultId(query.suggestionId) && detail.results) {
+    return {
+      ...detail,
+      results: { ...detail.results, selection: "unavailable", selectedSuggestion: null, selectedProposal: null },
+    };
+  }
+  return detail;
 }
 
 export async function loadAgentEditor(ownerId: string, id: string, previewHost: string) {

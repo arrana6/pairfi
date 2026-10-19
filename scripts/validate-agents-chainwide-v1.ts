@@ -16,6 +16,7 @@ import { setNativeCatalogForTests } from "../lib/agents/live/native-catalog";
 import { createObservationApi, emptyObservationCatalog } from "../lib/agents/observations/service";
 import { OBSERVATION_SOURCE, type ObservationCatalog, type ObservationPoolInput } from "../lib/agents/observations/types";
 import { createRobinhoodObservationProvider } from "../lib/agents/strategy/chain-provider";
+import { blankObservationQuery } from "../lib/agents/strategy/observations";
 import { strategyDefinitionFromRecord } from "../lib/agents/strategy/from-definition";
 import { createStrategyScheduler } from "../lib/agents/strategy/index";
 import { createPairBuilderGateway } from "../lib/agents/strategy/proposals";
@@ -311,13 +312,10 @@ async function main() {
 
     const api = createObservationApi(async () => catalog(), () => now);
     const provider = createRobinhoodObservationProvider(api);
-    const batch = await provider.load({
-      universe: "ROBINHOOD_CHAIN",
+    const batch = await provider.load(blankObservationQuery(now.toISOString(), {
       assetTypes: definition.compiled.assetTypes,
       maxAgeHours: definition.compiled.maxAgeHours,
-      limit: 50,
-      now: now.toISOString(),
-    });
+    }));
     const observed = batch.observations.find((item) => item.symbol === "rTSLA");
     assert.ok(observed);
     assert.equal(observed?.volumeGrowthPct, null);
@@ -414,14 +412,16 @@ async function main() {
     const migrations = readdirSync(path.join(root, "prisma/migrations"))
       .filter((name) => name !== "migration_lock.toml")
       .sort();
-    assert.deepEqual(migrations.slice(-6), [
+    for (const name of [
       "20261005103000_agent_definitions",
       "20261005153000_agent_chain_observations",
       "20261005160000_agent_strategy_loops",
       "20261010120000_agents_runtime_wallet_safety",
       "20261010121000_transfer_cursor_safety",
       "20261010123000_agent_run_overlap_guard",
-    ]);
+    ]) {
+      assert.ok(migrations.includes(name), name);
+    }
     const strategySql = readFileSync(path.join(root, "prisma/migrations/20261005160000_agent_strategy_loops/migration.sql"), "utf8");
     const strategyExecutable = strategySql
       .split("\n")

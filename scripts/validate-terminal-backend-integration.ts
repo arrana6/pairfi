@@ -1,6 +1,7 @@
 /** Integration fixtures only: no database connection, migrations, chain writes or email delivery. */
 import assert from "node:assert/strict";
 import { createRobinhoodObservationProvider } from "../lib/agents/strategy/chain-provider";
+import { blankObservationQuery } from "../lib/agents/strategy/observations";
 import { loadObservationDetails } from "../lib/agents/observations/catalog";
 import { emptyObservationCatalog } from "../lib/agents/observations/service";
 import { setAgentsDatabaseForTests, type AgentsDatabase } from "../lib/agents/db";
@@ -54,7 +55,7 @@ async function providerIntegration() {
       if (path.endsWith("/swaps")) return Response.json({ swaps: [], nextCursor: null });
       throw new Error(`Unexpected fixture request: ${path}`);
     };
-    const batch = await createRobinhoodObservationProvider().load({ universe: "ROBINHOOD_CHAIN", assetTypes: ["TOKEN"], maxAgeHours: null, limit: 50, now: now.toISOString() });
+    const batch = await createRobinhoodObservationProvider().load(blankObservationQuery(now.toISOString()));
     assert.equal(batch.observations.length, 2);
     assert.equal(marketReads, 1, "Candidate catalog must be reused for token details");
     assert.equal(cursorReads, 2, "Each token's concurrent consumers share one detail read");

@@ -24,6 +24,7 @@ export function chooseAction(input: {
 }): SuggestedAction | null {
   if (isSelfPair({ baseToken: input.observation.subjectRef, quoteAsset: input.observation.quoteAsset }, input.observation.chainId)) return null;
   if (input.score == null) return null;
+  if (observationConfidence(input.signals) < input.strategy.confidenceThreshold) return null;
   const liquidity = input.observation.liquidityUsd;
   const minimumLiquidity = input.strategy.minLiquidityUsd;
   if (liquidity != null && minimumLiquidity != null && liquidity < minimumLiquidity * 0.5) return "AVOID";
@@ -48,8 +49,14 @@ export function chooseAction(input: {
   return "WATCH";
 }
 
+export function observationConfidence(signals: AgentSignal[]): number {
+  if (signals.length === 0) return 0;
+  return Math.round((signals.filter((signal) => signal.available).length / signals.length) * 100);
+}
+
 export function toStrategySuggestion(input: {
   ranked: RankedObservation;
+  strategy: CompiledStrategy;
   agentId: string;
   runId: string;
   strategyType: string;
@@ -57,8 +64,7 @@ export function toStrategySuggestion(input: {
 }): AgentSuggestion | null {
   if (!input.ranked.action || input.ranked.score == null) return null;
   const observation = input.ranked.observation;
-  const available = input.ranked.signals.filter((signal) => signal.available).length;
-  const confidence = input.ranked.signals.length === 0 ? 0 : Math.round((available / input.ranked.signals.length) * 100);
+  const confidence = observationConfidence(input.ranked.signals);
   const baseToken = isAgentAddress(observation.subjectRef) ? observation.subjectRef.toLowerCase() : ZERO_ADDRESS;
   const quoteAsset = isAgentAddress(observation.quoteAsset) ? observation.quoteAsset.toLowerCase() : ZERO_ADDRESS;
   if (isSelfPair({ baseToken, quoteAsset }, observation.chainId)) return null;
@@ -79,6 +85,24 @@ export function toStrategySuggestion(input: {
     signalData: {
       chainId: observation.chainId,
       strategyType: input.strategyType,
+      execution: {
+        chainId: input.strategy.scope?.chainId ?? observation.chainId,
+        venueId: input.strategy.scope?.venueId ?? observation.venueId ?? null,
+        poolId: input.strategy.scope?.poolId ?? observation.poolId ?? null,
+        asset: input.strategy.scope?.asset ?? observation.subjectRef,
+        window: input.strategy.scope?.window ?? observation.window ?? "24h",
+        minAgeHours: input.strategy.minAgeHours,
+        maxAgeHours: input.strategy.maxAgeHours,
+        minLiquidityUsd: input.strategy.minLiquidityUsd,
+        minVolumeUsd: input.strategy.minVolumeUsd,
+        minVolumeGrowthPct: input.strategy.minVolumeGrowthPct,
+        minHolderGrowthPct: input.strategy.minHolderGrowthPct,
+        assetCategory: input.strategy.assetCategory,
+        requireWalletAccumulation: input.strategy.requireWalletAccumulation,
+        pairAvailability: input.strategy.pairAvailability,
+        pairFiMarket: input.strategy.pairFiMarket,
+        confidenceThreshold: input.strategy.confidenceThreshold,
+      },
       subjectKind: observation.subjectKind,
       subjectRef: observation.subjectRef,
       suggestedAction: input.ranked.action,

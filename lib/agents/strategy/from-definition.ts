@@ -4,7 +4,10 @@ import type { StrategyConfig } from "@/lib/agents/definitions/strategy";
 import { templateDbValue, templateIdFromDb } from "@/lib/agents/definitions/templates";
 import type { AgentDefinitionRecord } from "@/lib/agents/definitions/types";
 import { compileStrategyOrThrow } from "@/lib/agents/strategy/compile";
-import type { AgentDefinition, CompiledStrategy, SchedulePreset, StrategyAssetType, StrategyType } from "@/lib/agents/strategy/types";
+import { executionConfigIssues } from "@/lib/agents/strategy/executable-config";
+import { validateCompiledStrategy } from "@/lib/agents/strategy/schema";
+import { StrategyRejectedError, type AgentDefinition, type CompiledStrategy, type SchedulePreset, type StrategyAssetType, type StrategyType } from "@/lib/agents/strategy/types";
+import { readAttachedScope, type AttachedScope } from "@/lib/terminal/market-scope";
 
 const PRODUCT_SCHEDULE: Record<SchedulePresetId, SchedulePreset> = {
   "every-5-minutes": "5m",
@@ -28,12 +31,13 @@ export const STRATEGY_ENGINE_OWNER_ID = "own_00000000-0000-4000-8000-00000000000
 /** Strategy view of a product agent. Compilation happens here, not in the observation layer. */
 export function strategyDefinitionFromRecord(record: AgentDefinitionRecord): AgentDefinition {
   const strategyType = templateDbValue(record.template) as StrategyType;
+  const attached = readAttachedScope(record.instructions);
   return {
     id: record.id,
     name: record.name,
     strategyType,
     instructions: record.instructions,
-    compiled: applyStrategyConfig(compileStrategyOrThrow({ strategyType, instructions: record.instructions }), record.strategyConfig),
+    compiled: applyStrategyConfig(compileStrategyOrThrow({ strategyType, instructions: record.instructions }), record.strategyConfig, attached),
     schedule: PRODUCT_SCHEDULE[record.schedulePreset],
     status: record.enabled ? "ACTIVE" : "PAUSED",
     lastRunAt: record.lastRunAt,
@@ -43,31 +47,42 @@ export function strategyDefinitionFromRecord(record: AgentDefinitionRecord): Age
   };
 }
 
-export function applyStrategyConfig(strategy: CompiledStrategy, config: StrategyConfig): CompiledStrategy {
-  return {
+export function applyStrategyConfig(strategy: CompiledStrategy, config: StrategyConfig, attached: AttachedScope = readAttachedScope("")): CompiledStrategy {
+  const issues = executionConfigIssues(config, attached);
+  if (issues.length) throw new StrategyRejectedError(issues[0] ?? "Strategy configuration is not executable.");
+  const next: CompiledStrategy = {
     ...strategy,
+    assetCategory: config.assetCategory,
     assetTypes: assetTypesForCategory(config.assetCategory, strategy.assetTypes),
+    scope: attached.scope,
+    minAgeHours: config.ageRange.minHours,
     maxAgeHours: config.ageRange.maxHours,
     minLiquidityUsd: config.minimumLiquidityUsd,
     minVolumeUsd: config.minimumVolumeUsd,
     minVolumeGrowthPct: config.volumeGrowthPercent,
     minHolderGrowthPct: config.holderGrowthPercent,
     requireWalletAccumulation: config.walletAccumulation,
+    pairAvailability: config.pairAvailability,
+    pairFiMarket: config.pairFiMarket,
+    confidenceThreshold: config.confidenceThreshold,
   };
+  const validated = validateCompiledStrategy(next);
+  if (!validated.ok) throw new StrategyRejectedError(validated.reason);
+  return validated.strategy;
 }
 
 export function strategyConfigFromCompiled(compiled: CompiledStrategy): StrategyConfig {
   return {
-    assetCategory: compiled.assetTypes.includes("RWA") ? "rwa" : compiled.assetTypes.includes("STOCK_TOKEN") ? "tokenized_stock" : "any",
+    assetCategory: compiled.assetCategory,
     minimumLiquidityUsd: compiled.minLiquidityUsd,
     minimumVolumeUsd: compiled.minVolumeUsd,
     volumeGrowthPercent: compiled.minVolumeGrowthPct,
     holderGrowthPercent: compiled.minHolderGrowthPct,
     walletAccumulation: compiled.requireWalletAccumulation,
-    ageRange: { minHours: null, maxHours: compiled.maxAgeHours },
-    pairAvailability: compiled.signals.includes("PAIR_MISSING_ON_PAIRFI") ? "unpaired" : "any",
-    pairFiMarket: compiled.signals.includes("PAIR_MISSING_ON_PAIRFI") ? "missing" : "any",
-    confidenceThreshold: 50,
+    ageRange: { minHours: compiled.minAgeHours, maxHours: compiled.maxAgeHours },
+    pairAvailability: compiled.pairAvailability,
+    pairFiMarket: compiled.pairFiMarket,
+    confidenceThreshold: compiled.confidenceThreshold,
   };
 }
 

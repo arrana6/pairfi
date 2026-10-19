@@ -1,4 +1,6 @@
 import type { ValidationResult } from "@/lib/agents/definitions/schedule";
+import { executionConfigIssues } from "@/lib/agents/strategy/executable-config";
+import { readAttachedScope } from "@/lib/terminal/market-scope";
 
 export const ASSET_CATEGORIES = ["any", "crypto", "rwa", "tokenized_stock", "stablecoin", "new_launch"] as const;
 export const PAIR_AVAILABILITY = ["any", "paired", "unpaired"] as const;
@@ -163,6 +165,7 @@ export function compileStrategyPlaceholder(config: StrategyConfig, instructions:
   const parsed = parseStrategyConfig(config);
   const issues = parsed.ok ? [] : [...parsed.issues];
   if (instructions.trim().length === 0) issues.push("Instructions are required.");
+  if (parsed.ok) issues.push(...executionConfigIssues(parsed.value, readAttachedScope(instructions)));
   return { valid: issues.length === 0, issues, query: null };
 }
 

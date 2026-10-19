@@ -8,6 +8,7 @@ import { calculate, compare, metric } from "../lib/intel/terminal/metrics";
 import { INTELLIGENCE_WINDOWS, type IntelligenceHistory, type IntelligenceInput, type IntelligenceMetric } from "../lib/intel/terminal/types";
 import { createObservationApi, emptyObservationCatalog } from "../lib/agents/observations/service";
 import { createRobinhoodObservationProvider } from "../lib/agents/strategy/chain-provider";
+import { blankObservationQuery } from "../lib/agents/strategy/observations";
 import { observeAssets, observePools, poolFromDiscoveryMarket } from "../lib/agents/observations/normalize";
 import { setAgentsDatabaseForTests, type AgentsDatabase } from "../lib/agents/db";
 import { loadObservationCatalog } from "../lib/agents/observations/catalog";
@@ -171,7 +172,7 @@ async function main() {
 
   // Existing provider interface and strategy semantics stay intact; only certified history enables growth.
   const api = createObservationApi(async () => input.catalog, () => NOW, async () => input.history);
-  const query = { universe: "ROBINHOOD_CHAIN" as const, assetTypes: ["TOKEN"], maxAgeHours: null, limit: 50, now: NOW.toISOString() };
+  const query = blankObservationQuery(NOW.toISOString());
   const providerResult = await createRobinhoodObservationProvider(api).load(query);
   const observed = providerResult.observations.find(row => row.subjectRef === TOKEN)!;
   assert.equal(observed.volumeGrowthPct, Number(result.windows["24h"].vsPrevious.volumeUsd.percent.value));

@@ -44,6 +44,29 @@ export type SignalType = (typeof SIGNAL_TYPES)[number];
 export const ASSET_TYPES = ["TOKEN", "RWA", "STOCK_TOKEN", "POOL", "PAIR", "WALLET"] as const;
 export type StrategyAssetType = (typeof ASSET_TYPES)[number];
 
+export const EXECUTION_WINDOWS = ["5m", "15m", "1h", "6h", "24h"] as const;
+export type ExecutionWindow = (typeof EXECUTION_WINDOWS)[number];
+
+export const EXECUTION_ASSET_CATEGORIES = ["any", "crypto", "rwa", "tokenized_stock", "stablecoin", "new_launch"] as const;
+export type ExecutionAssetCategory = (typeof EXECUTION_ASSET_CATEGORIES)[number];
+
+export const PAIR_AVAILABILITY_VALUES = ["any", "paired", "unpaired"] as const;
+export type ExecutionPairAvailability = (typeof PAIR_AVAILABILITY_VALUES)[number];
+
+export const PAIRFI_MARKET_VALUES = ["any", "exists", "missing"] as const;
+export type ExecutionPairFiMarket = (typeof PAIRFI_MARKET_VALUES)[number];
+
+/** Market identity the saved watch asked execution to stay inside. */
+export type ExecutionScope = {
+  chainId: number;
+  venueId: string;
+  poolId: string;
+  asset: string;
+  window: ExecutionWindow;
+  pairLabel: string;
+  href: string;
+};
+
 export const RUN_STATUSES = ["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
@@ -67,15 +90,39 @@ export const STALE_RUN_MS = 30 * 60 * 1000;
 export type CompiledStrategy = {
   universe: "ROBINHOOD_CHAIN";
   assetTypes: StrategyAssetType[];
+  assetCategory: ExecutionAssetCategory;
+  /** Null watches the whole universe. A saved market attachment fills this in. */
+  scope: ExecutionScope | null;
+  minAgeHours: number | null;
   maxAgeHours: number | null;
   minLiquidityUsd: number | null;
   minVolumeUsd: number | null;
   minVolumeGrowthPct: number | null;
   minHolderGrowthPct: number | null;
   requireWalletAccumulation: boolean;
+  pairAvailability: ExecutionPairAvailability;
+  pairFiMarket: ExecutionPairFiMarket;
+  confidenceThreshold: number;
   signals: SignalType[];
   weights: Partial<Record<SignalType, number>>;
 };
+
+type ExecutionDefaultKey = "assetCategory" | "scope" | "minAgeHours" | "pairAvailability" | "pairFiMarket" | "confidenceThreshold";
+
+/** Instruction compilation has no saved threshold until product config is applied. */
+export function withExecutionDefaults(
+  strategy: Omit<CompiledStrategy, ExecutionDefaultKey> & Partial<Pick<CompiledStrategy, ExecutionDefaultKey>>,
+): CompiledStrategy {
+  return {
+    assetCategory: "any",
+    scope: null,
+    minAgeHours: null,
+    pairAvailability: "any",
+    pairFiMarket: "any",
+    confidenceThreshold: 0,
+    ...strategy,
+  };
+}
 
 export type AgentDefinition = {
   id: string;

@@ -110,13 +110,13 @@ async function main() {
         assert.equal(persisted.size, count); assert.equal(notifications.size, count); assert.equal(emails.size, count); assert.equal(proposals.size, count);
         assert.equal(writes, count); assert.equal(chainReads, count);
         assert.equal((await store.listSignals(run.id)).length, count * agent.compiled.signals.length, "Invalid candidates never reach scoring/signals");
-        const good = toStrategySuggestion({ ranked: rankObservation({ observation: observation(TOKEN, USDG), score: 100, signals: [], strategy: agent.compiled }), agentId: agent.id, runId: run.id, strategyType: "PAIR_HUNTER", now })!;
+        const good = toStrategySuggestion({ ranked: rankObservation({ observation: observation(TOKEN, USDG), score: 100, signals: [], strategy: agent.compiled }), strategy: agent.compiled, agentId: agent.id, runId: run.id, strategyType: "PAIR_HUNTER", now })!;
         for (const [baseToken, quoteAsset] of invalidPairs) {
           const bad = { ...good, baseToken, quoteAsset, confidence: 100 };
           const obs = observation(baseToken, quoteAsset);
           const ranked = rankObservation({ observation: obs, score: 100, signals: [], strategy: agent.compiled });
           assert.equal(ranked.action, null);
-          assert.equal(toStrategySuggestion({ ranked: { ...ranked, action: "PROPOSE_PAIR" }, agentId: agent.id, runId: run.id, strategyType: "PAIR_HUNTER", now }), null);
+          assert.equal(toStrategySuggestion({ ranked: { ...ranked, action: "PROPOSE_PAIR" }, strategy: agent.compiled, agentId: agent.id, runId: run.id, strategyType: "PAIR_HUNTER", now }), null);
           const before = [reads, writes, chainReads, persisted.size, notifications.size, emails.size, proposals.size];
           await assert.rejects(durable.saveSuggestion(bad), /two different assets/);
           await assert.rejects(new MemoryStrategyStore().saveSuggestion(bad), /two different assets/);

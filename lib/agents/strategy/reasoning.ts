@@ -49,7 +49,8 @@ function reasonLine(signal: AgentSignal): string | null {
     case "LIQUIDITY_HEALTH":
       return signal.normalizedScore >= 100 ? "liquidity healthy" : `liquidity $${metric}`;
     case "VOLUME_GROWTH":
-      return signal.value > 0 ? "24h volume accelerating" : `24h volume growth ${metric}%`;
+      const windowLabel = typeof signal.evidence.window === "string" ? signal.evidence.window : "24h";
+      return signal.value > 0 ? `${windowLabel} volume accelerating` : `${windowLabel} volume growth ${metric}%`;
     case "WHALE_ACCUMULATION":
       if (signal.evidence.coverage === "partial") {
         return signal.value > 0

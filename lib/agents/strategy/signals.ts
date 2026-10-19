@@ -33,10 +33,11 @@ function withCoverage(type: SignalType, observation: ChainObservation, evidence:
   if (type === "VOLUME_GROWTH") {
     const intelligence = observation.evidence.intelligence as AssetIntelligence | undefined;
     const market = Array.isArray(intelligence?.markets) ? intelligence.markets.find(row => row.market.assetSide === "base") : undefined;
-    const measurement = market?.windows["24h"].vsPrevious.volumeUsd.percent;
+    const measuredWindow = observation.window ?? "24h";
+    const measurement = market?.windows[measuredWindow]?.vsPrevious.volumeUsd.percent;
     if (market && measurement) {
       const ids = new Set(measurement.evidenceIds);
-      evidence = { ...evidence, marketKey: market.market.key, window: "24h", measurement, provenance: market.provenance.filter(row => ids.has(row.id)) };
+      evidence = { ...evidence, marketKey: market.market.key, window: measuredWindow, measurement, provenance: market.provenance.filter(row => ids.has(row.id)) };
     }
   }
   const key =
@@ -47,6 +48,9 @@ function withCoverage(type: SignalType, observation: ChainObservation, evidence:
         : type === "TRANSFER_VELOCITY"
           ? "transferCoverage"
           : null;
+  if (observation.evidence.appliedScope && typeof observation.evidence.appliedScope === "object") {
+    evidence = { ...evidence, appliedScope: observation.evidence.appliedScope };
+  }
   const coverage = key ? observation.evidence[key] : undefined;
   if (typeof coverage !== "string") return evidence;
   return { ...evidence, coverage };

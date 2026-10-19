@@ -79,8 +79,8 @@ async function main() {
 
   const observation = { id: "asset", symbol: "T", assetType: "TOKEN", subjectKind: "TOKEN", subjectRef: token, quoteAsset: bob, quoteSymbol: "Q", creator: alice, liquidityUsd: 100000, whaleAccumulationWallets: 2, listedOnPairFi: true } as ChainObservation;
   const ranked = rankObservation({ observation, signals: [], score: 90, strategy: agent.compiled });
-  const a = toStrategySuggestion({ ranked, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now })!;
-  const b = toStrategySuggestion({ ranked, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now: new Date(now.getTime() + 1000) })!;
+  const a = toStrategySuggestion({ ranked, strategy: agent.compiled, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now })!;
+  const b = toStrategySuggestion({ ranked, strategy: agent.compiled, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now: new Date(now.getTime() + 1000) })!;
   assert.equal(a.id, b.id);
   assert.equal(qualifyingSuggestion(a), false); // no supporting signals
   assert.equal(qualifyingSuggestion({ ...a, confidence: 80 }), true);

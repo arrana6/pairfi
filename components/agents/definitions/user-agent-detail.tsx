@@ -1,8 +1,21 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { resultsFromRuns, type PrivateProposalView, type PrivateResultsPage, type PrivateSuggestionView } from "@/lib/agents/definitions/private-results";
 import type { MyAgentDetail } from "@/lib/agents/definitions/service";
 
+export function AgentResultsLoading() {
+  return <p className="text-sm text-muted-foreground" data-results-status="loading">Loading results…</p>;
+}
+
 export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; controls?: ReactNode }) {
+  const results = detail.results ?? resultsFromRuns({
+    agentId: detail.id,
+    runs: [],
+    discoveries: detail.discoveriesList,
+    suggestions: detail.suggestionsList,
+    proposals: detail.proposalsList,
+  });
+  const next = nextResultsHref(detail.id, results);
   return (
     <article className="mx-auto w-full min-w-0 max-w-3xl space-y-8 pb-24 lg:pb-0" data-user-agent={detail.id}>
       <p className="text-sm">
@@ -96,14 +109,79 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
         )}
       </Section>
 
+      <Section id="results" title="Results">
+        <ResultsStatus results={results} />
+        {results.selection === "unavailable" ? <p data-suggestion-selection="unavailable">That result is not on this agent.</p> : null}
+        {results.selectedSuggestion ? <SelectedSuggestion item={results.selectedSuggestion} /> : null}
+        {results.selectedProposal ? <SelectedProposal item={results.selectedProposal} /> : null}
+        {next ? (
+          <Link href={next} className="text-sm text-primary">
+            Next results
+          </Link>
+        ) : null}
+      </Section>
+
+      <Section id="signals" title="Signals">
+        {results.signals.length === 0 ? (
+          <Empty>No signals yet.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {results.signals.map((signal) => (
+              <li key={signal.id} data-signal={signal.id} data-run-id={signal.runId} data-agent-id={signal.agentId} className="space-y-1 rounded-md border px-3 py-2 text-sm">
+                <p className="break-words">{signal.title}</p>
+                {signal.explanation ? <p data-explanation={signal.id}>{signal.explanation}</p> : null}
+                <p data-evidence={signal.id} className="text-muted-foreground">{signal.evidenceLabel}</p>
+                <p className="text-muted-foreground">Run {signal.runId}</p>
+                <time dateTime={signal.createdAt}>{signal.createdAtLabel}</time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="explanations" title="Explanations">
+        {results.explanations.length === 0 ? (
+          <Empty>No explanations yet.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {results.explanations.map((row) => (
+              <li key={row.id} data-explanation-row={row.id} data-run-id={row.runId ?? ""} data-agent-id={row.agentId} className="rounded-md border px-3 py-2 text-sm">
+                <p className="whitespace-pre-wrap break-words">{row.text}</p>
+                <time dateTime={row.createdAt} className="text-muted-foreground">{row.createdAtLabel}</time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
       <Section id="discoveries" title="Discoveries">
         <RelatedList items={detail.discoveriesList} empty="No discoveries yet." />
       </Section>
       <Section id="suggestions" title="Suggestions">
-        <RelatedList items={detail.suggestionsList} empty="No suggestions yet." />
+        {results.suggestions.length === 0 ? (
+          <Empty>No suggestions yet.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {results.suggestions.map((item) => (
+              <li key={item.id} data-suggestion={item.id} data-selected={results.selectedSuggestion?.id === item.id ? "true" : "false"} className="space-y-1 rounded-md border px-3 py-2 text-sm">
+                <ResultBody item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
       <Section id="pair-proposals" title="Pair Proposals">
-        <RelatedList items={detail.proposalsList} empty="No pair proposals yet." />
+        {results.proposals.length === 0 ? (
+          <Empty>No pair proposals yet.</Empty>
+        ) : (
+          <ul className="space-y-2">
+            {results.proposals.map((item) => (
+              <li key={item.id} data-proposal={item.id} data-selected={results.selectedProposal?.id === item.id ? "true" : "false"} className="space-y-1 rounded-md border px-3 py-2 text-sm">
+                <ResultBody item={item} />
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
       <Section id="activity" title="Activity">
         {detail.activity.length === 0 ? (
@@ -123,6 +201,66 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
       </Section>
     </article>
   );
+}
+
+function ResultsStatus({ results }: { results: PrivateResultsPage }) {
+  if (results.status === "pending") return <p data-results-status="pending">This run is still in progress.</p>;
+  if (results.status === "error") return <p data-results-status="error">{results.errorSummary ?? "This run failed."}</p>;
+  if (results.status === "empty") return <p data-results-status="empty">No results yet.</p>;
+  return <p data-results-status="completed">Completed with results.</p>;
+}
+
+function SelectedSuggestion({ item }: { item: PrivateSuggestionView }) {
+  return (
+    <article data-suggestion-selection="selected" data-selected-suggestion={item.id} className="space-y-2 rounded-md border p-3 text-sm">
+      <h3 className="font-medium">Selected result</h3>
+      <ResultBody item={item} />
+    </article>
+  );
+}
+
+function SelectedProposal({ item }: { item: PrivateProposalView }) {
+  return (
+    <article data-suggestion-selection="selected" data-selected-proposal={item.id} className="space-y-2 rounded-md border p-3 text-sm">
+      <h3 className="font-medium">Selected result</h3>
+      <ResultBody item={item} />
+    </article>
+  );
+}
+
+function ResultBody({ item }: { item: PrivateSuggestionView | PrivateProposalView }) {
+  return (
+    <>
+      <p className="break-words">{item.title}</p>
+      {"explanation" in item && item.explanation ? <p className="whitespace-pre-wrap break-words">{item.explanation}</p> : null}
+      <p data-result-status={item.status}>Status {item.status}</p>
+      <p data-evidence={item.id}>{item.evidenceLabel}</p>
+      <p className="text-muted-foreground">Run {item.runId ?? "not recorded"} · Agent {item.agentId}</p>
+      <time dateTime={item.createdAt}>{item.createdAtLabel}</time>
+      <Handoff item={item} />
+      <p>
+        <Link href={item.resultHref}>Open this result</Link>
+      </p>
+    </>
+  );
+}
+
+function Handoff({ item }: { item: PrivateSuggestionView | PrivateProposalView }) {
+  return (
+    <p className="flex flex-wrap gap-3">
+      {item.dyorHref ? <Link data-dyor-href={item.dyorHref} href={item.dyorHref}>Open DYOR</Link> : null}
+      {item.pairBuilderHref ? <Link data-pair-builder-href={item.pairBuilderHref} href={item.pairBuilderHref}>Open Pair Builder</Link> : null}
+      {item.marketHref ? <Link data-market-href={item.marketHref} href={item.marketHref}>Open market</Link> : null}
+    </p>
+  );
+}
+
+function nextResultsHref(agentId: string, results: PrivateResultsPage): string | null {
+  if (!results.nextCursor) return null;
+  const params = new URLSearchParams({ cursor: results.nextCursor });
+  const selected = results.selectedSuggestion?.id ?? results.selectedProposal?.id;
+  if (selected) params.set("suggestion", selected);
+  return `/agents/my/${encodeURIComponent(agentId)}?${params.toString()}`;
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {

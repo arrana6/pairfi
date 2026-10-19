@@ -3,11 +3,14 @@ import { templateFor } from "@/lib/agents/strategy/templates";
 import {
   SIGNAL_TYPES,
   StrategyRejectedError,
+  withExecutionDefaults,
   type CompiledStrategy,
+  type ExecutionAssetCategory,
   type SignalType,
   type StrategyAssetType,
   type StrategyType,
 } from "@/lib/agents/strategy/types";
+import { instructionBody, readAttachedScope } from "@/lib/terminal/market-scope";
 
 const sendCall = ["send", "Transaction"].join("");
 const keyName = ["private", "Key"].join("");
@@ -53,20 +56,33 @@ export function compileStrategy(input: { strategyType: StrategyType; instruction
     if (rule.test.test(instructions)) return { ok: false, reason: rule.reason };
   }
 
-  const base = input.strategyType === "CUSTOM" ? customBase(instructions) : templateFor(input.strategyType);
+  const attached = readAttachedScope(instructions);
+  if (attached.present && !attached.scope) return { ok: false, reason: "Attached market scope is not executable." };
+  // Pool/venue ids in the attachment must not select signals or asset types.
+  const body = instructionBody(instructions);
+  if (body.length < 8) return { ok: false, reason: "Instructions must be between 8 and 2000 characters." };
+
+  const base = input.strategyType === "CUSTOM" ? customBase(body) : templateFor(input.strategyType);
   if (!base) return { ok: false, reason: "Instructions did not select any allowed signal." };
 
+  const assetTypes = assetTypesFor(input.strategyType, body, base.assetTypes);
   const strategy: CompiledStrategy = {
     ...base,
-    assetTypes: assetTypesFor(input.strategyType, instructions, base.assetTypes),
-    maxAgeHours: numberOverride(instructions, [/(?:within|under|younger than|max age)\s*(\d+)\s*hours/i], base.maxAgeHours),
-    minLiquidityUsd: moneyOverride(instructions, /liquidity(?:[^.\n]{0,40}?)(?:above|over|at least|>=)\s*\$([\d,]+(?:\.\d+)?)/i, base.minLiquidityUsd),
-    minVolumeUsd: moneyOverride(instructions, /volume(?:[^.\n]{0,40}?)(?:above|over|at least|>=)\s*\$([\d,]+(?:\.\d+)?)/i, base.minVolumeUsd),
-    minVolumeGrowthPct: percentOverride(instructions, [/(\d+(?:\.\d+)?)%\s*volume growth/i, /volume growth(?: of| above| over| at least)?\s*(\d+(?:\.\d+)?)%/i], base.minVolumeGrowthPct),
-    minHolderGrowthPct: percentOverride(instructions, [/(\d+(?:\.\d+)?)%\s*holder growth/i, /holder growth(?: of| above| over| at least)?\s*(\d+(?:\.\d+)?)%/i], base.minHolderGrowthPct),
-    requireWalletAccumulation: base.requireWalletAccumulation || /\b(wallet accumulation|accumulating)\b/i.test(instructions),
-    signals: input.strategyType === "CUSTOM" ? signalsFromText(instructions) : base.signals,
-    weights: input.strategyType === "CUSTOM" ? evenWeights(signalsFromText(instructions)) : base.weights,
+    assetTypes,
+    assetCategory: categoryFor(input.strategyType, body, assetTypes),
+    scope: attached.scope,
+    minAgeHours: numberOverride(body, [/(?:older than|at least|minimum age|min age)\s*(\d+)\s*hours/i], base.minAgeHours),
+    maxAgeHours: numberOverride(body, [/(?:within|under|younger than|max age)\s*(\d+)\s*hours/i], base.maxAgeHours),
+    minLiquidityUsd: moneyOverride(body, /liquidity(?:[^.\n]{0,40}?)(?:above|over|at least|>=)\s*\$([\d,]+(?:\.\d+)?)/i, base.minLiquidityUsd),
+    minVolumeUsd: moneyOverride(body, /volume(?:[^.\n]{0,40}?)(?:above|over|at least|>=)\s*\$([\d,]+(?:\.\d+)?)/i, base.minVolumeUsd),
+    minVolumeGrowthPct: percentOverride(body, [/(\d+(?:\.\d+)?)%\s*volume growth/i, /volume growth(?: of| above| over| at least)?\s*(\d+(?:\.\d+)?)%/i], base.minVolumeGrowthPct),
+    minHolderGrowthPct: percentOverride(body, [/(\d+(?:\.\d+)?)%\s*holder growth/i, /holder growth(?: of| above| over| at least)?\s*(\d+(?:\.\d+)?)%/i], base.minHolderGrowthPct),
+    requireWalletAccumulation: base.requireWalletAccumulation || /\b(wallet accumulation|accumulating)\b/i.test(body),
+    pairAvailability: base.pairAvailability,
+    pairFiMarket: base.pairFiMarket,
+    confidenceThreshold: base.confidenceThreshold,
+    signals: input.strategyType === "CUSTOM" ? signalsFromText(body) : base.signals,
+    weights: input.strategyType === "CUSTOM" ? evenWeights(signalsFromText(body)) : base.weights,
   };
 
   const validated = validateCompiledStrategy(strategy);
@@ -75,11 +91,12 @@ export function compileStrategy(input: { strategyType: StrategyType; instruction
 }
 
 export function inferStrategyType(instructions: string): StrategyType {
-  if (/\b(rwa|tokenized[-\s]?stock)\b/i.test(instructions)) return "RWA_SCOUT";
-  if (/\bwhales?\b/i.test(instructions)) return "WHALE_WATCHER";
-  if (/\bmomentum\b/i.test(instructions)) return "MOMENTUM_SCOUT";
-  if (/\b(pair hunter|missing pair|pairfi pair)\b/i.test(instructions)) return "PAIR_HUNTER";
-  if (/\bnew\b/i.test(instructions) && /\btokens?\b/i.test(instructions)) return "NEW_LAUNCH_HUNTER";
+  const body = instructionBody(instructions);
+  if (/\b(rwa|tokenized[-\s]?stock)\b/i.test(body)) return "RWA_SCOUT";
+  if (/\bwhales?\b/i.test(body)) return "WHALE_WATCHER";
+  if (/\bmomentum\b/i.test(body)) return "MOMENTUM_SCOUT";
+  if (/\b(pair hunter|missing pair|pairfi pair)\b/i.test(body)) return "PAIR_HUNTER";
+  if (/\bnew\b/i.test(body) && /\btokens?\b/i.test(body)) return "NEW_LAUNCH_HUNTER";
   return "CUSTOM";
 }
 
@@ -96,7 +113,7 @@ export function compileStrategyOrThrow(input: { strategyType: StrategyType; inst
 function customBase(instructions: string): CompiledStrategy | null {
   const signals = signalsFromText(instructions);
   if (signals.length === 0) return null;
-  return {
+  return withExecutionDefaults({
     universe: "ROBINHOOD_CHAIN",
     assetTypes: assetTypesFor("CUSTOM", instructions, ["TOKEN"]),
     maxAgeHours: /\bnew\b/i.test(instructions) ? 72 : null,
@@ -107,7 +124,16 @@ function customBase(instructions: string): CompiledStrategy | null {
     requireWalletAccumulation: /\b(wallet accumulation|accumulating)\b/i.test(instructions),
     signals,
     weights: evenWeights(signals),
-  };
+  });
+}
+
+function categoryFor(strategyType: StrategyType, instructions: string, assetTypes: StrategyAssetType[]): ExecutionAssetCategory {
+  if (strategyType === "RWA_SCOUT" || /\brwa\b/i.test(instructions) || assetTypes.includes("RWA")) return "rwa";
+  if (strategyType === "NEW_LAUNCH_HUNTER" || (/\bnew\b/i.test(instructions) && /\b(launch|tokens?|assets?)\b/i.test(instructions))) return "new_launch";
+  if (/\btokenized[-\s]?stock\b/i.test(instructions) || (assetTypes.includes("STOCK_TOKEN") && !assetTypes.includes("RWA") && !assetTypes.includes("TOKEN"))) {
+    return "tokenized_stock";
+  }
+  return "any";
 }
 
 function signalsFromText(instructions: string): SignalType[] {

@@ -1,7 +1,7 @@
 import { strategyRunAttempt } from "@/lib/agents/runtime/attempt-context";
 import { isSelfPair } from "@/lib/agents/asset-identity";
 
-import { observationQuery, type ObservationProvider } from "@/lib/agents/strategy/observations";
+import { matchesObservationQuery, observationQuery, type ObservationProvider } from "@/lib/agents/strategy/observations";
 import type { PairProposalGateway } from "@/lib/agents/strategy/proposals";
 import { buildSignals } from "@/lib/agents/strategy/signals";
 import { scoreSignals } from "@/lib/agents/strategy/score";
@@ -12,7 +12,6 @@ import {
   SCHEDULE_INTERVAL_MS,
   type AgentDefinition,
   type AgentRun,
-  type StrategyAssetType,
 } from "@/lib/agents/strategy/types";
 
 export async function executeClaimedRun(input: {
@@ -36,13 +35,14 @@ export async function executeClaimedRun(input: {
     payload: { trigger: input.run.trigger, attempt: input.run.attempt },
     createdAt: input.now.toISOString(),
   }, input.run);
-    const batch = await boundedObservation(input.provider.load(observationQuery(input.definition.compiled, input.now)));
+    const query = observationQuery(input.definition.compiled, input.now);
+    const batch = await boundedObservation(input.provider.load(query));
     const suggestionIds: string[] = [];
     const proposalIds: string[] = [];
     let signalCount = 0;
     for (const observation of batch.observations) {
       if (isSelfPair({ baseToken: observation.subjectRef, quoteAsset: observation.quoteAsset }, observation.chainId)) continue;
-      if (!candidate(observation.assetType, observation.universe, observation.ageHours, observation.volumeUsd, input.definition)) continue;
+      if (!matchesObservationQuery(observation, query)) continue;
       const signals = buildSignals({
         observation,
         strategy: input.definition.compiled,
@@ -71,6 +71,7 @@ export async function executeClaimedRun(input: {
       });
       const suggestion = toStrategySuggestion({
         ranked,
+        strategy: input.definition.compiled,
         agentId: input.definition.id,
         runId: input.run.id,
         strategyType: input.definition.strategyType,
@@ -133,15 +134,6 @@ export async function executeClaimedRun(input: {
     await input.store.finishRun(failed, finishedAt, new Date(finishedAt.getTime() + scheduleMs(input.definition)).toISOString());
     return failed;
   }
-}
-
-function candidate(assetType: StrategyAssetType, universe: string, ageHours: number | null, volumeUsd: number | null, definition: AgentDefinition): boolean {
-  const strategy = definition.compiled;
-  if (universe !== strategy.universe) return false;
-  if (!strategy.assetTypes.includes(assetType)) return false;
-  if (strategy.maxAgeHours != null && ageHours != null && ageHours > strategy.maxAgeHours) return false;
-  if (strategy.minVolumeUsd != null && volumeUsd != null && volumeUsd < strategy.minVolumeUsd) return false;
-  return true;
 }
 
 function scheduleMs(definition: AgentDefinition): number {

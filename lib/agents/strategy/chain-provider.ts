@@ -5,8 +5,9 @@ import type { IntelligenceHistory } from "@/lib/intel/terminal/types";
 import { createObservationApi, type PairFiMarketState, type TransferActivity } from "@/lib/agents/observations/service";
 import type { AssetObservation, ObservationCatalog, PoolObservation, WalletSignalRecord } from "@/lib/agents/observations/types";
 import { agentsPreviewHost } from "@/lib/agents/live/service";
-import type { ChainObservation, ObservationCoverage, ObservationProvider, ObservationQuery } from "@/lib/agents/strategy/observations";
+import { matchesObservationQuery, type ChainObservation, type ObservationCoverage, type ObservationProvider, type ObservationQuery } from "@/lib/agents/strategy/observations";
 import type { StrategyAssetType } from "@/lib/agents/strategy/types";
+import { INTELLIGENCE_WINDOWS, type IntelligenceWindow } from "@/lib/intel/terminal/types";
 
 type ObservationApi = ReturnType<typeof createObservationApi>;
 
@@ -40,15 +41,20 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
         if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost));
         return histories.get(key)!;
       });
-      const assets = await resolved.listCandidateAssets({ limit: query.limit, previewHost });
+      const assets = await resolved.listCandidateAssets({
+        limit: query.limit,
+        previewHost,
+        ...(query.chainId != null ? { chainId: query.chainId } : {}),
+        ...(query.asset ? { token: query.asset } : {}),
+        ...(query.venueId ? { venue: query.venueId } : {}),
+        ...(query.poolId ? { poolId: query.poolId } : {}),
+      });
       const observations: ChainObservation[] = [];
       for (let offset = 0; offset < assets.length; offset += 4) {
         const batch = await Promise.all(assets.slice(offset, offset + 4).map(asset => toChainObservation(resolved, asset, query)));
         for (const observation of batch) {
           if (!observation) continue;
-          if (observation.universe !== query.universe) continue;
-          if (!query.assetTypes.includes(observation.assetType)) continue;
-          if (query.maxAgeHours != null && observation.ageHours != null && observation.ageHours > query.maxAgeHours) continue;
+          if (!matchesObservationQuery(observation, query)) continue;
           observations.push(observation);
         }
       }
@@ -86,12 +92,23 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
   const now = new Date(query.now);
   const [detail, pools, wallets, holders, transfers, market, intelligence] = await Promise.all([
     api.getAssetObservation(asset.token, { chainId: asset.chainId }),
-    api.getPoolObservations({ chainId: asset.chainId, token: asset.token }),
+    api.getPoolObservations({
+      chainId: asset.chainId,
+      token: asset.token,
+      ...(query.poolId ? { poolId: query.poolId } : {}),
+      ...(query.venueId ? { venue: query.venueId } : {}),
+    }),
     api.getWalletObservations(asset.token, { chainId: asset.chainId }),
     api.getHolderTrend(asset.token, { chainId: asset.chainId }),
     api.getTransferActivity(asset.token, { chainId: asset.chainId }),
     api.getPairFiMarketState(asset.token),
-    api.getMarketIntelligence(asset.token, { chainId: asset.chainId, asOf: query.now, marketLimit: 1 }),
+    api.getMarketIntelligence(asset.token, {
+      chainId: asset.chainId,
+      asOf: query.now,
+      marketLimit: 1,
+      ...(query.poolId ? { poolId: query.poolId } : {}),
+      ...(query.venueId ? { venue: query.venueId } : {}),
+    }),
   ]);
   const current = detail ?? asset;
   const isCurrent = (address: string, chainId: number) => isSameAsset(
@@ -101,12 +118,19 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
   const validPools = related.filter((pool) => !isSelfPair({ baseToken: pool.baseToken, quoteAsset: pool.quoteToken }, pool.chainId));
   // Both pool sides enter the asset catalog. A quote-side asset must use the
   // opposite token, never the pool's quote (which would be the asset itself).
-  const quote = validPools.find((pool) => isCurrent(pool.baseToken, pool.chainId)) ?? validPools[0] ?? null;
+  const scopedPool = query.poolId
+    ? validPools.find((pool) => pool.poolId.toLowerCase() === query.poolId!.toLowerCase() && (!query.venueId || pool.venue === query.venueId))
+    : null;
+  const quote = scopedPool ?? validPools.find((pool) => isCurrent(pool.baseToken, pool.chainId)) ?? validPools[0] ?? null;
   if (related.length > 0 && !quote) return null;
   const baseSide = quote && isCurrent(quote.baseToken, quote.chainId);
   const walletKnown = transfers.completeness === "complete";
+  const measuredWindow = intelligenceWindow(query.window);
+  const windowedWallets = query.window === "1h" || query.window === "6h"
+    ? wallets.filter((row) => row.window === (query.window === "1h" ? "agents:1h" : "agents:6h"))
+    : wallets;
   const primary = intelligence.markets.find(row => row.market.assetSide === "base");
-  const volumeGrowth = primary?.windows["24h"].vsPrevious.volumeUsd.percent;
+  const volumeGrowth = primary?.windows[measuredWindow].vsPrevious.volumeUsd.percent;
   return {
     id: `${current.chainId}:${current.token}`,
     chainId: current.chainId,
@@ -120,7 +144,7 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     source: current.sourceType,
     ageHours: ageHours(current.firstSeenAt, now),
     liquidityUsd: finiteNumber(current.liquidityUsd),
-    volumeUsd: volumeGrowth?.availability === "available" ? finiteNumber(primary!.windows["24h"].current.metrics.volumeUsd.value) : finiteNumber(current.volumeUsd),
+    volumeUsd: volumeGrowth?.availability === "available" ? finiteNumber(primary!.windows[measuredWindow].current.metrics.volumeUsd.value) : finiteNumber(current.volumeUsd),
     volumeGrowthPct: volumeGrowth?.availability === "available" ? finiteNumber(volumeGrowth.value) : null,
     holderCount: holders.holderCount,
     holderGrowthPct: holders.growthPercent,
@@ -128,22 +152,37 @@ async function toChainObservation(api: ObservationApi, asset: AssetObservation, 
     transferVelocity: null,
     buyCount: counts(related, "buyCount", current.token),
     sellCount: counts(related, "sellCount", current.token),
-    whaleAccumulationWallets: walletKnown || uniqueWallets(wallets, "ACCUMULATING") > 0 ? uniqueWallets(wallets, "ACCUMULATING") : null,
-    whaleDistributionWallets: walletKnown || uniqueWallets(wallets, "DISTRIBUTING") > 0 ? uniqueWallets(wallets, "DISTRIBUTING") : null,
-    walletConvergence: wallets.find((r) => r.classification === "WALLET_CONVERGENCE")?.evidence?.walletCount as number | undefined ?? (walletKnown ? 0 : null),
-    walletActivitySpike: walletKnown ? wallets.some((row) => row.classification === "HIGH_ACTIVITY") : null,
+    whaleAccumulationWallets: walletKnown || uniqueWallets(windowedWallets, "ACCUMULATING") > 0 ? uniqueWallets(windowedWallets, "ACCUMULATING") : null,
+    whaleDistributionWallets: walletKnown || uniqueWallets(windowedWallets, "DISTRIBUTING") > 0 ? uniqueWallets(windowedWallets, "DISTRIBUTING") : null,
+    walletConvergence: windowedWallets.find((r) => r.classification === "WALLET_CONVERGENCE")?.evidence?.walletCount as number | undefined ?? (walletKnown ? 0 : null),
+    walletActivitySpike: walletKnown ? windowedWallets.some((row) => row.classification === "HIGH_ACTIVITY") : null,
     listedOnPairFi: market.listed,
     quoteAsset: quote ? (baseSide ? quote.quoteToken : quote.baseToken) : null,
     quoteSymbol: quote ? (baseSide ? quote.quoteSymbol : quote.baseSymbol) : null,
     creator: addressMetadata(related, "creator"),
     poolAddress: quote?.poolAddress ?? null,
+    venueId: quote?.venue ?? null,
+    poolId: quote?.poolId ?? null,
+    window: measuredWindow,
     evidence: {
       ...evidenceFor(current, transfers, market),
       intelligence,
-      walletConvergence: wallets.filter((r) => r.classification === "WALLET_CONVERGENCE" || r.classification === "MULTIPLE_NEW_POSITIONS").map((r) => r.evidence ?? {}),
-      walletFlows: wallets.map((r) => ({ wallet: r.wallet, classification: r.classification, window: r.window, ...r.evidence })),
+      appliedScope: {
+        chainId: query.chainId ?? current.chainId,
+        venueId: query.venueId ?? quote?.venue ?? null,
+        poolId: query.poolId ?? quote?.poolId ?? null,
+        asset: query.asset ?? current.token,
+        window: measuredWindow,
+      },
+      walletConvergence: windowedWallets.filter((r) => r.classification === "WALLET_CONVERGENCE" || r.classification === "MULTIPLE_NEW_POSITIONS").map((r) => r.evidence ?? {}),
+      walletFlows: windowedWallets.map((r) => ({ wallet: r.wallet, classification: r.classification, window: r.window, ...r.evidence })),
     },
   };
+}
+
+function intelligenceWindow(value: string | null | undefined): IntelligenceWindow {
+  if (value && value in INTELLIGENCE_WINDOWS) return value as IntelligenceWindow;
+  return "24h";
 }
 
 function evidenceFor(asset: AssetObservation, transfers: TransferActivity, market: PairFiMarketState): Record<string, unknown> {
