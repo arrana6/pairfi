@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { agentsDatabase, type AgentsDatabase } from "@/lib/agents/db";
 import { activeChain } from "@/lib/chain/config";
-import { decideAdminReview, decideApproval, displayProposalStatus, V1_APPROVAL_POLICY, type ApprovalMode } from "@/lib/agents/live/builder/approval";
+import { decideApproval, displayProposalStatus, V1_APPROVAL_POLICY, type ApprovalMode } from "@/lib/agents/live/builder/approval";
 import { readChainSnapshot, type ChainRead } from "@/lib/agents/live/builder/chain-reader";
 import { evaluatePreflight, type ChainSnapshot, type PreflightReport } from "@/lib/agents/live/builder/preflight";
 import { secondaryPairPath } from "@/lib/agents/live/builder/handoff";
@@ -224,35 +224,13 @@ export async function getPairBuilder(id: string, caller: string | null, now = ne
   return presentProposal(row, storedStatus, report, read, observed);
 }
 
-export async function reviewProposal(id: string, action: "approve" | "reject", adminWallet: string, reason?: string): Promise<ProposalView> {
-  const row = await database().agentPairProposal.findUnique({ where: { id }, include: { suggestion: true } });
-  if (!row) throw new AgentFlowError("Proposal not found.", 404);
-  const read = await hydrate(row.baseToken, row.quoteAsset, adminWallet);
-  const report = evaluatePreflight(read.snapshot);
-  let next: ProposalStatus;
-  try {
-    next = decideAdminReview({ current: row.status as ProposalStatus, eligible: report.eligible, action });
-  } catch (err) {
-    throw new AgentFlowError(err instanceof Error ? err.message : "Proposal cannot be reviewed.", 409);
-  }
-  const updated = await database().agentPairProposal.update({
-    where: { id },
-    data: {
-      status: next,
-      eligibility: report as unknown as Prisma.InputJsonValue,
-      approvedBy: action === "approve" ? adminWallet.toLowerCase() : row.approvedBy,
-      rejectedBy: action === "reject" ? adminWallet.toLowerCase() : row.rejectedBy,
-      rejectionReason: action === "reject" ? reason?.slice(0, 280) ?? "Rejected by PairFi admin." : row.rejectionReason,
-    },
-    include: { suggestion: true },
-  });
-  if (updated.suggestionId) {
-    await database().agentSuggestion.update({
-      where: { id: updated.suggestionId },
-      data: { status: next === "REJECTED" ? "REJECTED" : "AWAITING_CREATOR" },
-    });
-  }
-  return presentProposal(updated, next, report, read, null);
+/**
+ * Retired unversioned decision path. Human decisions go through lib/agents/live/review (revisioned CAS,
+ * live reviewer authority, audit and outbox). This refuses so no caller can bypass that contract.
+ */
+export async function reviewProposal(_id: string, _action: "approve" | "reject", _adminWallet: string, _reason?: string): Promise<ProposalView> {
+  void _id; void _action; void _adminWallet; void _reason;
+  throw new AgentFlowError("Use the Agents review decision service with revision, expectedVersion and idempotencyKey.", 428);
 }
 
 async function createProposal(input: {

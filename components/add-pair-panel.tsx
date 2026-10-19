@@ -120,7 +120,7 @@ export function AddPairPanel({
   const preflightBlocked = !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || !readsReady || tx.busy;
 
   const launch = async () => {
-    if (previewLocked || !canSign || preflightBlocked || !selected || !address || activationFee === undefined) return;
+    if (previewLocked || !canSign || preflightBlocked || !selected || !address || typeof activationFee !== "bigint") return;
     const fee = activationFee;
     const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
       {
@@ -219,7 +219,7 @@ export function AddPairPanel({
         ) : (
           <Button
             onClick={launch}
-            disabled={previewLocked || !canSign || preflightBlocked}
+            disabled={previewLocked || typeof activationFee !== "bigint" || !canSign || preflightBlocked}
           >
             {previewLocked ? "Secondary pair locked in this preview" : wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
           </Button>

@@ -13,7 +13,7 @@ export function withAgentsApi<R extends Request, A extends unknown[]>(handler: (
   };
 }
 
-export async function proxyAgentsApi(req: Request, options: { adminWallet?: string; ownerId?: string | null; timeoutMs?: number } = {}): Promise<Response> {
+export async function proxyAgentsApi(req: Request, options: { adminWallet?: string; ownerId?: string | null; timeoutMs?: number; reviewerContext?: string; requestId?: string } = {}): Promise<Response> {
   const base = agentsApiBase();
   const token = process.env.PAIRFI_AGENTS_API_TOKEN ?? "";
   if (!base || token.length < 32) {
@@ -26,6 +26,9 @@ export async function proxyAgentsApi(req: Request, options: { adminWallet?: stri
   });
   if (options.adminWallet) headers.set("x-pairfi-admin-wallet", options.adminWallet);
   if (options.ownerId) headers.set("x-pairfi-agent-owner", options.ownerId);
+  // Signed, request-bound reviewer context. A bare wallet header is never review authority.
+  if (options.reviewerContext) headers.set("x-pairfi-reviewer-context", options.reviewerContext);
+  if (options.requestId) headers.set("x-pairfi-request-id", options.requestId);
   const contentType = req.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   try {

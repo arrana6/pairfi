@@ -21,6 +21,9 @@ import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
 import type { ChainSnapshot } from "../lib/agents/live/builder/preflight";
 import type { QuoteCandidate } from "../lib/agents/live/scout/signals";
 import { agentsHealthBody, handleAgentsRequest } from "./agents/server";
+import { reviewerFromAdmin, signReviewerContext } from "../lib/agents/live/review/authority";
+import { setReviewDepsForTests } from "../lib/agents/live/review/service";
+import { createMemoryReviewStore } from "../lib/agents/live/review/store";
 
 /**
  * Exact Prisma delegate names. A trailing word boundary keeps `asset` from
@@ -326,27 +329,41 @@ try {
   assert.notEqual((blocked?.report.checks.find((check) => check.id === "primary-graduated")?.state), "pass");
 
   setAgentsChainReaderForTests(async () => chain());
+  // A30 (human review journey): legacy approve/reject routes share the authenticated, versioned review
+  // service. A syntactically valid x-pairfi-admin-wallet header is no longer authority by itself.
+  setReviewDepsForTests({ store: createMemoryReviewStore() });
+  const serviceEnv = { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" };
   const denied = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${suggestionId}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
-  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  }), Buffer.from("{}"), serviceEnv);
   assert.equal(denied.status, 403);
-  const approved = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
+  const walletOnly = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
     "x-pairfi-admin-wallet": admin,
-  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(approved.status, 200);
-  assert.equal((approved.body as { storedStatus: string }).storedStatus, "AWAITING_CREATOR");
-
-  const second = await startPairBuilder({ baseToken: base, quoteAsset: usdg, caller: creator, now });
-  const rejected = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(second.id)}/reject`, {
+  }), Buffer.from("{}"), serviceEnv);
+  assert.equal(walletOnly.status, 403);
+  assert.equal((walletOnly.body as { code: string }).code, "REVIEWER_CONTEXT_REQUIRED");
+  const reviewerCtx = reviewerFromAdmin({ wallet: admin, sessionId: "validator-session", onChainRoles: { ASSET_MANAGER_ROLE: true } }, new Date());
+  const signedFor = (proposalId: string, operation: string, requestId: string) => signReviewerContext(reviewerCtx, { proposalId, operation, requestId }, token, new Date());
+  const missingPreconditions = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
-    "x-pairfi-admin-wallet": admin,
-  }), Buffer.from(JSON.stringify({ reason: "Not this quote." })), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(rejected.status, 200);
-  assert.equal((rejected.body as { storedStatus: string }).storedStatus, "REJECTED");
+    "x-pairfi-request-id": "req-legacy-approve",
+    "x-pairfi-reviewer-context": signedFor(proposal.id, "legacy-approve", "req-legacy-approve"),
+  }), Buffer.from("{}"), serviceEnv);
+  assert.equal(missingPreconditions.status, 428);
+  const wrongBinding = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/reject`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-request-id": "req-legacy-reject",
+    "x-pairfi-reviewer-context": signedFor(proposal.id, "legacy-approve", "req-legacy-reject"),
+  }), Buffer.from(JSON.stringify({ reason: "Not this quote." })), serviceEnv);
+  assert.equal(wrongBinding.status, 403);
+  // No legacy bypass: the stored Pair Builder row is unchanged by any of these calls.
+  assert.equal(memory.proposals.find((row) => row.id === proposal.id)?.status, "AWAITING_APPROVAL");
+  setReviewDepsForTests(null);
 
   setNativeCatalogForTests(async () => ({ available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] }));
   const unavailable = await listSuggestions({ now });

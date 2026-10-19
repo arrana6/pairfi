@@ -1,20 +1,21 @@
 import { adminRoute } from "@/lib/admin/route";
-import { error, json } from "@/lib/api/serialize";
 import { agentsApiConfigured, proxyAgentsApi } from "@/lib/agents/live/api-proxy";
-import { AgentFlowError, reviewProposal } from "@/lib/agents/live/service";
+import { legacyProxyOptions } from "@/lib/agents/live/review/legacy-route";
+import { reviewRoute } from "@/lib/agents/live/review/next-route";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Legacy compatibility route. `[id]` is the proposal ID (URL-decoded once), never a suggestion ID.
+ * It uses the same authenticated, versioned decision service; missing preconditions return 428.
+ * A decision changes workflow state only and never signs or submits a transaction.
+ */
+const review = reviewRoute();
+
 const localPOST = adminRoute(["SUPER_ADMIN", "ASSET_MANAGER"], async (admin, req, ctx: { params: Promise<{ id: string }> }) => {
-  if (agentsApiConfigured()) return proxyAgentsApi(req, { adminWallet: admin.wallet });
-  const { id } = await ctx.params;
-  try {
-    return json(await reviewProposal(decodeURIComponent(id), "approve", admin.wallet));
-  } catch (err) {
-    if (err instanceof AgentFlowError) return error(err.message, err.status);
-    console.error("[pairfi-agents]", err instanceof Error ? err.name : "error");
-    return error("Pair Builder is unavailable.", 503, undefined, "AGENTS_UNAVAILABLE");
-  }
+  await ctx.params;
+  if (agentsApiConfigured()) return proxyAgentsApi(req, legacyProxyOptions(req, admin));
+  return review(req);
 });
 
 export const POST = localPOST;

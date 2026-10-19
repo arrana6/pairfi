@@ -9,7 +9,10 @@ import { pathToFileURL } from "node:url";
 import { agentsDatabaseName } from "@/lib/agents/db";
 import { handleAgentApplication } from "./application";
 import { buildAgentsDyorReport } from "@/lib/agents/live/dyor/native-report";
-import { agentsPreviewHost, AgentFlowError, getPairBuilder, getSuggestion, listSuggestions, reviewProposal, reviewSuggestion, startPairBuilder } from "@/lib/agents/live/service";
+import { agentsPreviewHost, AgentFlowError, getPairBuilder, getSuggestion, listSuggestions, reviewSuggestion, startPairBuilder } from "@/lib/agents/live/service";
+import { verifyReviewerContext, type ReviewerContext } from "@/lib/agents/live/review/authority";
+import { handleReviewRequest, REVIEWER_OPERATIONS, reviewOperation } from "@/lib/agents/live/review/http";
+import { ReviewError } from "@/lib/agents/live/review/types";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
 
 const HOST = "127.0.0.1";
@@ -34,7 +37,9 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   const localTest = env.PAIRFI_AGENTS_LOCAL_TEST === "1" && /^127\.0\.0\.1:\d+$/.test(host);
   if (!PREVIEW_HOST.test(host) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
   try {
-    return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-admin-wallet"), header(req, "x-pairfi-agent-owner"))));
+    const review = await dispatchReview(req, url, body, env);
+    if (review) return review;
+    return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-agent-owner"))));
   } catch (err) {
     if (err instanceof ReportError) return { status: err.status, body: { error: err.message, code: err.code } };
     if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
@@ -42,9 +47,46 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   }
 }
 
-async function dispatch(method: string, url: URL, body: Buffer | undefined, adminWallet: string, ownerId: string): Promise<{ status: number; body: unknown }> {
+/**
+ * Agents review journey. Reviewer authority comes only from the signed, request-bound context that the
+ * Next server attaches after a live session and on-chain role check; x-pairfi-admin-wallet is ignored.
+ */
+async function dispatchReview(req: IncomingMessage, url: URL, body: Buffer | undefined, env: Record<string, string | undefined>): Promise<{ status: number; body: unknown } | null> {
+  const method = req.method ?? "GET";
+  const op = (() => {
+    try { return reviewOperation(method, url.pathname); } catch { return undefined; }
+  })();
+  if (op === null) return null;
+  if (op === undefined) return { status: 400, body: { error: "Invalid proposal id.", code: "INVALID_INPUT" } };
+  const requestId = header(req, "x-pairfi-request-id");
+  const rawContext = header(req, "x-pairfi-reviewer-context");
+  let reviewer: ReviewerContext | null = null;
+  if (rawContext) {
+    try {
+      reviewer = verifyReviewerContext(rawContext, { proposalId: op.proposalId, operation: op.operation, requestId }, env.PAIRFI_AGENTS_API_TOKEN ?? "", new Date());
+    } catch (err) {
+      if (err instanceof ReviewError) return { status: err.status, body: { error: err.message, code: err.code } };
+      throw err;
+    }
+  } else if (REVIEWER_OPERATIONS.has(op.operation)) {
+    return { status: 403, body: { error: "admin_required", code: "REVIEWER_CONTEXT_REQUIRED" } };
+  }
+  const ownerHeader = header(req, "x-pairfi-agent-owner");
+  let payload: unknown = undefined;
+  if (method !== "GET") {
+    try { payload = body?.length ? JSON.parse(body.toString("utf8")) : {}; } catch { return { status: 400, body: { error: "Invalid JSON.", code: "INVALID_INPUT" } }; }
+  }
+  return handleReviewRequest(method, url, payload, {
+    requestId: requestId || "service",
+    ownerId: isAuthenticatedOwnerId(ownerHeader) ? ownerHeader : null,
+    reviewer,
+    verifiedWallets: [],
+  });
+}
+
+async function dispatch(method: string, url: URL, body: Buffer | undefined, ownerId: string): Promise<{ status: number; body: unknown }> {
   const suggestion = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)$/);
-  const suggestionAction = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)\/(approve|reject|review)$/);
+  const suggestionAction = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)\/(review)$/);
   const proposal = url.pathname.match(/^\/api\/agents\/pair-builder\/([^/]+)$/);
   const dyor = url.pathname.match(/^\/api\/intel\/dyor\/([^/]+)\/([^/]+)$/);
   if (method === "GET" && url.pathname === "/api/agents/suggestions") {
@@ -58,12 +100,6 @@ async function dispatch(method: string, url: URL, body: Buffer | undefined, admi
   }
   if (method === "POST" && suggestionAction?.[2] === "review") {
     return { status: 200, body: await reviewSuggestion(decodeURIComponent(suggestionAction[1]), caller(body)) };
-  }
-  if (method === "POST" && (suggestionAction?.[2] === "approve" || suggestionAction?.[2] === "reject")) {
-    const wallet = normalizeAgentAddress(adminWallet);
-    if (!wallet) return { status: 403, body: { error: "admin_required" } };
-    const action = suggestionAction[2];
-    return { status: 200, body: await reviewProposal(decodeURIComponent(suggestionAction[1]), action, wallet, action === "reject" ? reason(body) : undefined) };
   }
   if (method === "POST" && url.pathname === "/api/agents/pair-builder") {
     const payload = jsonBody(body);
@@ -115,11 +151,6 @@ function jsonBody(body: Buffer | undefined): Record<string, unknown> {
 function caller(body: Buffer | undefined) {
   const payload = jsonBody(body);
   return typeof payload.caller === "string" ? normalizeAgentAddress(payload.caller) : null;
-}
-
-function reason(body: Buffer | undefined) {
-  const payload = jsonBody(body);
-  return typeof payload.reason === "string" ? payload.reason : undefined;
 }
 
 function text(value: unknown) {

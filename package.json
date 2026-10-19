@@ -74,6 +74,7 @@
     "validate:agents-chainwide": "tsx scripts/validate-agents-chainwide-v1.ts",
     "validate:live-agents": "tsx scripts/validate-live-agents-v1.ts",
     "validate:agents-server": "tsx scripts/validate-agents-server.ts",
+    "validate:agents-human-review": "tsx scripts/validate-agents-human-review.tsx",
     "agents:build": "node scripts/agents/build.mjs",
     "validate:ai-dyor": "tsx scripts/validate-ai-dyor.ts",
     "validate:ai-dyor-phase2": "tsx scripts/validate-ai-dyor-phase2.ts",
