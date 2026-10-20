@@ -133,6 +133,12 @@ function latestValidation(tx: ReviewTx, rev: ProposalRevision): ValidationRecord
   return all.length ? all[all.length - 1] : null;
 }
 
+/** Latest principal-bound CREATOR_READINESS validation of this revision, or null. */
+function latestCreatorReadiness(tx: ReviewTx, rev: ProposalRevision): ValidationRecord | null {
+  const all = tx.listValidations(rev.proposalId, rev.revision).filter((v) => v.purpose === "CREATOR_READINESS");
+  return all.length ? all[all.length - 1] : null;
+}
+
 /** Latest validation that evaluated creator readiness (never a structural refresh). */
 function latestCreatorValidation(tx: ReviewTx, rev: ProposalRevision): ValidationRecord | null {
   const all = tx.listValidations(rev.proposalId, rev.revision).filter((v) => v.purpose === "CREATOR_READINESS" || v.purpose === "POST_DECISION");
@@ -166,7 +172,12 @@ export function queueState(rev: ProposalRevision, latest: ValidationRecord | nul
 
 export type Readiness = "UNSUPPORTED" | "NOT_CHECKED" | "STALE" | "BLOCKED" | "UNAVAILABLE" | "REVIEWABLE" | "LOCKED" | "READY";
 
-export function readiness(rev: ProposalRevision, latest: ValidationRecord | null, now: Date): Readiness {
+/**
+ * Readiness is conservative. READY requires a CREATOR_READINESS validation for this exact revision and action digest
+ * that is still within its own validity window, was evaluated with execution PERMITTED and passed every check. A later
+ * structural refresh neither manufactures READY nor erases a still-valid creator readiness result; an expired one is STALE.
+ */
+export function readiness(rev: ProposalRevision, latest: ValidationRecord | null, now: Date, creator: ValidationRecord | null = null): Readiness {
   if (rev.capability !== "SUPPORTED") return "UNSUPPORTED";
   if (!latest) return "NOT_CHECKED";
   if (now.getTime() > Date.parse(latest.validUntil)) return "STALE";
@@ -174,8 +185,11 @@ export function readiness(rev: ProposalRevision, latest: ValidationRecord | null
   if (!latest.structuralPass) return "UNAVAILABLE";
   if (rev.decision !== "APPROVED") return "REVIEWABLE";
   if (latest.executionGate !== "PERMITTED") return "LOCKED";
-  if (latest.purpose !== "CREATOR_READINESS") return "NOT_CHECKED";
-  return latest.creatorReady ? "READY" : "BLOCKED";
+  const c = latest.purpose === "CREATOR_READINESS" ? latest : creator;
+  if (!c || c.purpose !== "CREATOR_READINESS" || c.proposalId !== rev.proposalId || c.revision !== rev.revision || c.actionDigest !== rev.actionDigest) return "NOT_CHECKED";
+  if (now.getTime() > Date.parse(c.validUntil)) return "STALE";
+  if (c.executionGate !== "PERMITTED") return "LOCKED";
+  return c.creatorReady && c.structuralPass ? "READY" : "BLOCKED";
 }
 
 function sanitizeAction(action: ActionIdentity): ActionIdentity {
@@ -447,9 +461,9 @@ export type QueueQuery = {
   cursor?: string | null;
 };
 
-function inView(view: QueueView, rev: ProposalRevision, latest: ValidationRecord | null, now: Date): boolean {
+function inView(view: QueueView, rev: ProposalRevision, latest: ValidationRecord | null, now: Date, creator: ValidationRecord | null = null): boolean {
   const state = queueState(rev, latest, now);
-  const ready = readiness(rev, latest, now);
+  const ready = readiness(rev, latest, now, creator);
   switch (view) {
     case "needs_review": return rev.capability === "SUPPORTED" && state === "PENDING" && !terminalLifecycle(rev);
     case "awaiting_creator": return state === "APPROVED" && rev.lifecycle === "AWAITING_CREATOR";
@@ -497,7 +511,7 @@ function decodeCursor(raw: string): Cursor {
   }
 }
 
-export function queueRow(rev: ProposalRevision, latest: ValidationRecord | null, now: Date) {
+export function queueRow(rev: ProposalRevision, latest: ValidationRecord | null, now: Date, creator: ValidationRecord | null = null) {
   return {
     proposalId: rev.proposalId,
     revision: rev.revision,
@@ -516,7 +530,7 @@ export function queueRow(rev: ProposalRevision, latest: ValidationRecord | null,
     state: queueState(rev, latest, now),
     decision: rev.decision,
     lifecycle: rev.lifecycle,
-    readiness: readiness(rev, latest, now),
+    readiness: readiness(rev, latest, now, creator),
     reasons: latest?.reasons ?? (rev.capability === "SUPPORTED" ? ["Checks have not run."] : [rev.capabilityReason ?? "UNSUPPORTED_CREATION_GATEWAY"]),
     capability: rev.capability,
     submittedAt: rev.submittedAt,
@@ -542,18 +556,18 @@ export async function listReviewQueue(deps: ReviewDeps, principal: ReviewPrincip
   const watermark = cursor ? cursor.w : now.toISOString();
   return deps.store.read((tx) => {
     const visible = tx.allRevisions().filter((rev) => rev.submittedAt != null && rev.sharingScope === "REVIEWERS_AND_CREATOR" && rev.submittedAt <= watermark);
-    const withLatest = visible.map((rev) => ({ rev, latest: latestValidation(tx, rev) }));
-    const matches = (rev: ProposalRevision, latest: ValidationRecord | null) =>
+    const withLatest = visible.map((rev) => ({ rev, latest: latestValidation(tx, rev), creator: latestCreatorReadiness(tx, rev) }));
+    const matches = (rev: ProposalRevision, latest: ValidationRecord | null, creator: ValidationRecord | null) =>
       (!filters.decision || queueState(rev, latest, now) === filters.decision) &&
-      (!filters.readiness || readiness(rev, latest, now) === filters.readiness) &&
+      (!filters.readiness || readiness(rev, latest, now, creator) === filters.readiness) &&
       (!filters.category || rev.category === filters.category) &&
       (!filters.sourceAgent || rev.definitionId === filters.sourceAgent || rev.sourceType === filters.sourceAgent) &&
       (filters.chainId == null || rev.action.chainId === filters.chainId) &&
       (!filters.creator || rev.action.creator === filters.creator) &&
       (!filters.search || rev.proposalId.toLowerCase() === filters.search || rev.action.baseToken === filters.search || rev.action.quoteAsset === filters.search);
-    const scoped = withLatest.filter(({ rev, latest }) => matches(rev, latest));
-    const counts = Object.fromEntries(QUEUE_VIEWS.map((v) => [v, scoped.filter(({ rev, latest }) => inView(v, rev, latest, now)).length])) as Record<QueueView, number>;
-    const rows = scoped.filter(({ rev, latest }) => inView(view, rev, latest, now)).sort((a, b) => compare(view, a.rev, b.rev));
+    const scoped = withLatest.filter(({ rev, latest, creator }) => matches(rev, latest, creator));
+    const counts = Object.fromEntries(QUEUE_VIEWS.map((v) => [v, scoped.filter(({ rev, latest, creator }) => inView(v, rev, latest, now, creator)).length])) as Record<QueueView, number>;
+    const rows = scoped.filter(({ rev, latest, creator }) => inView(view, rev, latest, now, creator)).sort((a, b) => compare(view, a.rev, b.rev));
     let start = 0;
     if (cursor) {
       const anchor: SortItem = { proposalId: cursor.id, revision: cursor.r, submittedAt: cursor.k, decidedAt: cursor.k, createdAt: cursor.k };
@@ -565,7 +579,7 @@ export async function listReviewQueue(deps: ReviewDeps, principal: ReviewPrincip
     const nextCursor = start + limit < rows.length && last ? encodeCursor({ v: 1, f: filterDigest, w: watermark, k: sortKey(view, last.rev), id: last.rev.proposalId, r: last.rev.revision }) : null;
     return {
       view,
-      rows: page.map(({ rev, latest }) => queueRow(rev, latest, now)),
+      rows: page.map(({ rev, latest, creator }) => queueRow(rev, latest, now, creator)),
       counts,
       countsAvailable: true,
       coverage: "complete" as const,
@@ -651,7 +665,7 @@ export async function getProposalDetail(deps: ReviewDeps, principal: ReviewPrinc
       state: queueState(rev, latest, now),
       decision: rev.decision,
       lifecycle: rev.lifecycle,
-      readiness: readiness(rev, latest, now),
+      readiness: readiness(rev, latest, now, latestCreatorReadiness(tx, rev)),
       capability: rev.capability,
       capabilityReason: rev.capabilityReason,
       capabilityLabel: rev.capability === "SUPPORTED" ? null : UNSUPPORTED_LABEL,
@@ -704,7 +718,14 @@ export async function revalidateProposal(deps: ReviewDeps, principal: ReviewPrin
   const purpose: ValidationPurpose = rev.decision === "APPROVED" && creatorWallet ? "CREATOR_READINESS" : "REFRESH";
   const validation = buildValidation(deps, rev, purpose, market, purpose === "CREATOR_READINESS" ? { facts: creatorFacts, verified: true, wallet: creatorWallet } : null);
   return deps.store.transaction((tx) => {
-    const current = tx.getRevision(proposalId, revision)!;
+    // Re-check everything the async reads depended on. Any change (newer revision, supersession, decision,
+    // lifecycle or version) aborts fail closed: no validation, no state change, no audit event, no notification.
+    const root = tx.getRoot(proposalId);
+    const current = tx.getRevision(proposalId, revision);
+    const newer = tx.allRevisions().some((r) => r.proposalId === proposalId && r.revision > revision);
+    if (!root || !current || newer || root.currentRevision !== revision || current.stateVersion !== rev.stateVersion || current.lifecycle !== rev.lifecycle || current.decision !== rev.decision || current.actionDigest !== rev.actionDigest || terminalLifecycle(current)) {
+      throw new ReviewError("Proposal changed during revalidation. Reload the current revision and retry.", 409, "REVISION_CHANGED");
+    }
     const commitNow = deps.now();
     if (isExpired(current.expiresAt, commitNow)) throw new ReviewError("Revision expired.", 410, "EXPIRED");
     const previous = latestCreatorValidation(tx, current);
@@ -719,7 +740,7 @@ export async function revalidateProposal(deps: ReviewDeps, principal: ReviewPrin
     if (purpose === "CREATOR_READINESS" && current.decision === "APPROVED" && previous && previous.creatorReady !== validation.creatorReady) {
       queueRecipients(deps, tx, current, ev.id, "READINESS_CHANGED", validation.creatorReady ? "Proposal approved. Creator checks now pass." : `Proposal approved. ${firstBlocker(validation)} needs attention.`);
     }
-    return { validation, stateVersion: next.stateVersion, lifecycle: next.lifecycle, readiness: readiness(next, validation, commitNow), signing: null };
+    return { validation, stateVersion: next.stateVersion, lifecycle: next.lifecycle, readiness: readiness(next, validation, commitNow, latestCreatorReadiness(tx, next)), signing: null };
   });
 }
 
@@ -791,11 +812,14 @@ export async function approveProposal(deps: ReviewDeps, principal: ReviewPrincip
       if (again.payloadDigest !== payloadDigest) throw new ReviewError("Idempotency key was used with a different decision.", 409, "IDEMPOTENCY_CONFLICT");
       return again.response;
     }
-    const current = tx.getRevision(proposalId, revision)!;
+    const root = tx.getRoot(proposalId);
+    const current = tx.getRevision(proposalId, revision);
+    if (!root || !current || root.currentRevision !== revision || current.lifecycle === "SUPERSEDED") throw new ReviewError("Revision was superseded.", 409, "SUPERSEDED");
+    if (terminalLifecycle(current) && current.lifecycle !== "EXPIRED" && current.decision === "PENDING") throw new ReviewError("Revision is closed.", 409, "REVISION_CLOSED");
     const commitNow = deps.now();
     // Server time at the conditional write is authoritative.
     if (isExpired(current.expiresAt, commitNow)) throw new ReviewError("Revision expired.", 410, "EXPIRED");
-    if (current.stateVersion !== body.expectedVersion || current.decision !== "PENDING" || current.lifecycle === "SUPERSEDED") throw new ReviewError("Proposal changed or was already decided. Reload to see the current decision.", 409, "VERSION_CONFLICT");
+    if (current.stateVersion !== body.expectedVersion || current.decision !== "PENDING") throw new ReviewError("Proposal changed or was already decided. Reload to see the current decision.", 409, "VERSION_CONFLICT");
     if (commitNow.getTime() - Date.parse(decisionValidation.checkedAt) > STRUCTURAL_MAX_AGE_MS) throw new ReviewError("Decision validation became stale. Retry.", 409, "VALIDATION_STALE");
     const next: ProposalRevision = { ...current, decision: "APPROVED", lifecycle: "AWAITING_CREATOR", stateVersion: current.stateVersion + 1, reviewerWallet: reviewer.wallet, decidedAt: commitNow.toISOString() };
     tx.addValidation(decisionValidation);
@@ -828,7 +852,9 @@ export async function rejectProposal(deps: ReviewDeps, principal: ReviewPrincipa
       if (prior.payloadDigest !== payloadDigest) throw new ReviewError("Idempotency key was used with a different decision.", 409, "IDEMPOTENCY_CONFLICT");
       return prior.response;
     }
-    const { rev } = await authorize(deps, tx, principal, proposalId, revision, "reject");
+    const { root, rev } = await authorize(deps, tx, principal, proposalId, revision, "reject");
+    if (root.currentRevision !== revision || rev.lifecycle === "SUPERSEDED") throw new ReviewError("Revision was superseded.", 409, "SUPERSEDED");
+    if (terminalLifecycle(rev) && rev.lifecycle !== "EXPIRED" && rev.decision === "PENDING") throw new ReviewError("Revision is closed.", 409, "REVISION_CLOSED");
     const commitNow = deps.now();
     gateDecision(principal, rev, body, commitNow);
     const next: ProposalRevision = { ...rev, decision: "REJECTED", lifecycle: "REJECTED", stateVersion: rev.stateVersion + 1, reviewerWallet: reviewer.wallet, decidedAt: commitNow.toISOString(), rejectionReasonCode: reason.code, rejectionReason: reason.text };
