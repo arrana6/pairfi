@@ -133,6 +133,19 @@ function latestValidation(tx: ReviewTx, rev: ProposalRevision): ValidationRecord
   return all.length ? all[all.length - 1] : null;
 }
 
+/** Latest validation that evaluated creator readiness (never a structural refresh). */
+function latestCreatorValidation(tx: ReviewTx, rev: ProposalRevision): ValidationRecord | null {
+  const all = tx.listValidations(rev.proposalId, rev.revision).filter((v) => v.purpose === "CREATOR_READINESS" || v.purpose === "POST_DECISION");
+  return all.length ? all[all.length - 1] : null;
+}
+
+/** The exact creator wallet, only when the authenticated principal has CREATOR visibility and holds it as a verified wallet. */
+export function verifiedCreatorWallet(principal: ReviewPrincipal, roles: ReadonlySet<string>, rev: ProposalRevision): string | null {
+  const creator = rev.action.creator?.toLowerCase() ?? null;
+  if (!creator || !roles.has("CREATOR")) return null;
+  return principal.verifiedWallets.some((w) => typeof w === "string" && w.toLowerCase() === creator) ? creator : null;
+}
+
 function terminalLifecycle(rev: ProposalRevision) {
   return rev.lifecycle === "REJECTED" || rev.lifecycle === "EXPIRED" || rev.lifecycle === "SUPERSEDED" || rev.lifecycle === "CREATED" || rev.lifecycle === "PAIR_ALREADY_EXISTS";
 }
@@ -161,6 +174,7 @@ export function readiness(rev: ProposalRevision, latest: ValidationRecord | null
   if (!latest.structuralPass) return "UNAVAILABLE";
   if (rev.decision !== "APPROVED") return "REVIEWABLE";
   if (latest.executionGate !== "PERMITTED") return "LOCKED";
+  if (latest.purpose !== "CREATOR_READINESS") return "NOT_CHECKED";
   return latest.creatorReady ? "READY" : "BLOCKED";
 }
 
@@ -679,18 +693,21 @@ export async function revalidateProposal(deps: ReviewDeps, principal: ReviewPrin
   if (isExpired(rev.expiresAt, deps.now()) || rev.lifecycle === "EXPIRED") throw new ReviewError("Revision expired.", 410, "EXPIRED");
   if (terminalLifecycle(rev)) throw new ReviewError("Revision is closed.", 409, "REVISION_CLOSED");
   const market = rev.capability === "SUPPORTED" ? await readMarket(deps, rev.action) : null;
-  const creatorWallet = rev.decision === "APPROVED" ? rev.action.creator : null;
+  // Creator readiness is bound to the authenticated principal: CREATOR visibility AND the exact creator wallet
+  // among principal.verifiedWallets. Facts being readable is never proof of verification. Reviewer and owner
+  // refreshes stay structural and can never produce creatorReady=true.
+  const creatorWallet = verifiedCreatorWallet(principal, roles, rev);
   let creatorFacts: CreatorFacts | null = null;
-  if (creatorWallet && market && deps.gate().state === "PERMITTED") {
+  if (rev.decision === "APPROVED" && creatorWallet && market && deps.gate().state === "PERMITTED") {
     try { creatorFacts = await deps.facts.creator(rev.action, creatorWallet); } catch { creatorFacts = null; }
   }
-  const purpose: ValidationPurpose = roles.has("CREATOR") ? "CREATOR_READINESS" : "REFRESH";
-  const validation = buildValidation(deps, rev, purpose, market, rev.decision === "APPROVED" ? { facts: creatorFacts, verified: creatorFacts != null, wallet: creatorWallet } : null);
+  const purpose: ValidationPurpose = rev.decision === "APPROVED" && creatorWallet ? "CREATOR_READINESS" : "REFRESH";
+  const validation = buildValidation(deps, rev, purpose, market, purpose === "CREATOR_READINESS" ? { facts: creatorFacts, verified: true, wallet: creatorWallet } : null);
   return deps.store.transaction((tx) => {
     const current = tx.getRevision(proposalId, revision)!;
     const commitNow = deps.now();
     if (isExpired(current.expiresAt, commitNow)) throw new ReviewError("Revision expired.", 410, "EXPIRED");
-    const previous = latestValidation(tx, current);
+    const previous = latestCreatorValidation(tx, current);
     tx.addValidation(validation);
     let next = current;
     if (current.decision === "PENDING" && current.capability === "SUPPORTED") {
@@ -699,7 +716,7 @@ export async function revalidateProposal(deps: ReviewDeps, principal: ReviewPrin
     }
     if (next !== current) tx.putRevision(next);
     const ev = tx.appendEvent(event(deps, { requestId: principal.requestId, proposalId, revision, actorKind: roles.has("REVIEWER") ? "REVIEWER" : roles.has("CREATOR") ? "CREATOR" : "OWNER", actor: principal.reviewer?.wallet ?? principal.ownerId, authorization: null, beforeVersion: current.stateVersion, afterVersion: next.stateVersion, action: validation.structuralPass ? "VALIDATION_COMPLETED" : "VALIDATION_FAILED", reason: validation.reasons.join("; ") || null, policyVersion: current.policyVersion, evidenceDigest: current.evidenceDigest, validationId: validation.id }));
-    if (current.decision === "APPROVED" && previous && previous.creatorReady !== validation.creatorReady) {
+    if (purpose === "CREATOR_READINESS" && current.decision === "APPROVED" && previous && previous.creatorReady !== validation.creatorReady) {
       queueRecipients(deps, tx, current, ev.id, "READINESS_CHANGED", validation.creatorReady ? "Proposal approved. Creator checks now pass." : `Proposal approved. ${firstBlocker(validation)} needs attention.`);
     }
     return { validation, stateVersion: next.stateVersion, lifecycle: next.lifecycle, readiness: readiness(next, validation, commitNow), signing: null };
@@ -872,12 +889,13 @@ export async function runPostDecisionWork(deps: ReviewDeps) {
       if (market && rev.action.creator && gate.state === "PERMITTED") {
         try { creatorFacts = await deps.facts.creator(rev.action, rev.action.creator); } catch { creatorFacts = null; }
       }
-      validation = buildValidation(deps, rev, "POST_DECISION", market, { facts: creatorFacts, verified: creatorFacts != null, wallet: rev.action.creator });
+      // No principal here: the worker never proves creator verification, so it can never record creatorReady=true.
+      validation = buildValidation(deps, rev, "POST_DECISION", market, { facts: creatorFacts, verified: false, wallet: rev.action.creator });
       if (!market) message = "Proposal approved. Current eligibility checks are unavailable.";
       else if (!validation.structuralPass) message = `Proposal approved. ${firstBlocker(validation)} needs attention.`;
       else if (gate.state !== "PERMITTED") message = "Proposal approved. Trading is locked in this preview.";
-      else if (validation.creatorReady) message = "Proposal approved. Review the secondary market details and sign with the creator wallet.";
-      else message = `Proposal approved. ${firstBlocker(validation)} needs attention.`;
+      else if (validation.creator.every((c) => c.state === "pass" || c.id === "creator-verified")) message = "Proposal approved. Connect the verified creator wallet to recheck readiness.";
+      else message = `Proposal approved. ${firstBlocker({ ...validation, creator: validation.creator.filter((c) => c.id !== "creator-verified") })} needs attention.`;
     }
     await deps.store.transaction((tx) => {
       const current = tx.listOutbox().find((o) => o.id === item.id);

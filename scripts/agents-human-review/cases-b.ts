@@ -264,7 +264,7 @@ export const casesB: [string, string, () => Promise<void>][] = [
     assert.match(panel, /const hostedLocked = !config \|\| config\.previewLockTrading !== false;/);
     assert.match(panel, /if \(hostedLocked \|\| !canSign\) return;/);
     assert.match(panel, /disabled=\{hostedLocked \|\|/);
-    for (const file of ["lib/agents/live/review/service.ts", "lib/agents/live/review/http.ts", "lib/agents/live/review/next-route.ts", "lib/agents/live/review/facts.ts", "components/agents/live/review/proposal-detail.tsx", "components/agents/live/review/review-queue.tsx"]) {
+    for (const file of ["lib/agents/live/review/service.ts", "lib/agents/live/review/http.ts", "lib/agents/live/review/next-route.ts", "lib/agents/live/review/route-core.ts", "lib/agents/live/review/facts.ts", "components/agents/live/review/proposal-detail.tsx", "components/agents/live/review/review-queue.tsx"]) {
       assert.doesNotMatch(source(file), /writeContract|sendTransaction|privateKey|signTypedData|eth_sign/, file);
     }
   }],
