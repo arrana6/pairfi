@@ -9,7 +9,7 @@ import { formatUsd, shortAddress } from "@/lib/format";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { cn } from "@/lib/utils";
 
-export function GlobalSearch({ className, autoFocus = false, onNavigate }: { className?: string; autoFocus?: boolean; onNavigate?: () => void }) {
+export function GlobalSearch({ className, autoFocus = false, onNavigate, inline = false }: { className?: string; autoFocus?: boolean; onNavigate?: () => void; inline?: boolean }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
@@ -31,8 +31,8 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
     const onClick = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, []);
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
   };
 
   return (
-    <div ref={ref} className={cn("relative", className)}>
+    <div ref={ref} className={cn("relative", className)} onBlur={(event) => { if (!inline && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <div className="flex h-8 items-center gap-2 rounded-md border bg-input/30 px-2.5 text-sm focus-within:border-ring">
         {isFetching ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : <Search className="size-3.5 text-muted-foreground" />}
         <input
@@ -96,13 +96,13 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
         <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
       </div>
       {open && !debounced && (
-        <div className="absolute left-0 right-0 top-9 z-50 rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl">
+        <div className={cn("rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl", inline ? "mt-2" : "absolute left-0 right-0 top-9 z-50")}>
           <p className="kicker">Search</p>
           <p className="mt-1">Search a PairFi token or a Robinhood Chain market by name, symbol, contract, or pool.</p>
         </div>
       )}
       {open && debounced && (
-        <div className="absolute left-0 right-0 top-9 z-50 max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl">
+        <div className={cn("max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl", inline ? "mt-2" : "absolute left-0 right-0 top-9 z-50")}>
           {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
           {isError && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</p>}
           {!hasResults && !isFetching && !isError && (

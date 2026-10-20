@@ -20,7 +20,7 @@ export default async function MyAgentPage({ params }: { params: Promise<{ id: st
   const ownerId = await readAgentOwnerId();
   if (!ownerId) {
     return (
-      <PersonalAccess
+      <PersonalAccess ownerId={ownerId}
         title="Agent history"
         body="Sign in to open this agent, edit it, run it, pause it, or read its history."
       >
@@ -31,7 +31,7 @@ export default async function MyAgentPage({ params }: { params: Promise<{ id: st
   const detail = await loadMyAgentDetail(ownerId, id, await agentRequestHost());
   if (!detail) notFound();
   return (
-    <PersonalAccess
+    <PersonalAccess ownerId={ownerId}
       title="Agent history"
       body="Sign in to open this agent, edit it, run it, pause it, or read its history."
     >

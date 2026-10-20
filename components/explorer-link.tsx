@@ -47,14 +47,14 @@ export function ExplorerLink({
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-1 mono text-xs", className)}>
+    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 mono text-xs", className)}>
       {url ? (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-foreground/80 hover:text-primary" title="View on Explorer">
-          {text}
-          <ExternalLink className="size-3 opacity-60" />
+        <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 text-foreground/80 hover:text-primary" title="View on Explorer">
+          <span className={full ? "min-w-0 break-all" : undefined}>{text}</span>
+          <ExternalLink className="size-3 shrink-0 opacity-60" />
         </a>
       ) : (
-        <span className="text-foreground/80" title={value}>
+        <span className={cn("min-w-0 text-foreground/80", full && "break-all")} title={value}>
           {text}
         </span>
       )}
@@ -65,7 +65,7 @@ export function ExplorerLink({
           e.stopPropagation();
           void copy();
         }}
-        className="text-muted-foreground hover:text-foreground"
+        className="shrink-0 text-muted-foreground hover:text-foreground"
         aria-label="Copy"
       >
         {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}

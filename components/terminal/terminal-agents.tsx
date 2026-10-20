@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
+import { useWalletSession } from "@/components/wallet/session";
 import { PersonalAccess } from "@/components/terminal/personal-access";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 
@@ -20,8 +21,11 @@ type MyAgents = { ownerId: string | null; agents: MyAgentCard[] };
 export function TerminalAgents() {
   const [suggestions, setSuggestions] = useState<SuggestionFeed | null>(null);
   const [suggestionsFailed, setSuggestionsFailed] = useState(false);
-  const [mine, setMine] = useState<MyAgents | null>(null);
-  const [mineFailed, setMineFailed] = useState(false);
+  const session = useWalletSession();
+  const ownerId = session?.authenticated ? session.ownerId : null;
+  const [personal, setPersonal] = useState<{ ownerId: string; data: MyAgents | null; failed: boolean } | null>(null);
+  const mine = personal?.ownerId === ownerId ? personal?.data : null;
+  const mineFailed = personal?.ownerId === ownerId && personal?.failed;
 
   useEffect(() => {
     let cancel = false;
@@ -36,21 +40,27 @@ export function TerminalAgents() {
       .catch(() => {
         if (!cancel) setSuggestionsFailed(true);
       });
-    fetch("/api/agents/my", { credentials: "include" })
+    return () => { cancel = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!ownerId) return;
+    let cancel = false;
+    fetch("/api/agents/my", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("unavailable");
         return (await response.json()) as MyAgents;
       })
       .then((body) => {
-        if (!cancel) setMine(body);
+        if (!cancel) setPersonal({ ownerId, data: body, failed: false });
       })
       .catch(() => {
-        if (!cancel) setMineFailed(true);
+        if (!cancel) setPersonal({ ownerId, data: null, failed: true });
       });
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [ownerId]);
 
   return (
     <section className="space-y-4" aria-label="Terminal agents">
@@ -74,7 +84,7 @@ export function TerminalAgents() {
         </div>
         <div className="space-y-3">
           <h3 className="text-sm font-medium">My Agents</h3>
-          <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
+          <PersonalAccess ownerId={mine?.ownerId ?? ownerId} title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}
           {!mine && !mineFailed ? <p className="text-sm text-muted-foreground">Loading your agents…</p> : null}
           {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">Sign in to load agents for your account.</p> : null}

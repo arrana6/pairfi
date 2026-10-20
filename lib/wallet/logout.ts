@@ -15,7 +15,7 @@ export type PairFiWalletStore = {
 export type LogoutWallet = {
   address: string;
   embedded: boolean;
-  disconnect: () => void;
+  disconnect: () => void | Promise<void>;
 };
 
 export function isPairFiSignedOut(storage: Pick<PairFiWalletStore, "getItem">): boolean {
@@ -95,13 +95,15 @@ export async function signOutPairFi(input: {
 }) {
   input.clearSelection();
   markPairFiSignedOut(input.local);
-  for (const wallet of input.wallets) {
-    if (wallet.embedded) continue;
-    try { wallet.disconnect(); } catch { /* Some injected wallets cannot disconnect programmatically. */ }
-  }
-  await input.disconnectWagmi();
-  await input.logoutPrivy();
   input.clearQueries();
   clearPairFiWalletCache(input.local);
   if (input.session) clearPairFiWalletCache(input.session);
+  const results = await Promise.allSettled([
+    ...input.wallets.filter((wallet) => !wallet.embedded).map(async (wallet) => wallet.disconnect()),
+    Promise.resolve().then(input.disconnectWagmi),
+    Promise.resolve().then(input.logoutPrivy),
+  ]);
+  if (results.some((result) => result.status === "rejected")) {
+    throw new Error("Sign-out could not fully finish. Please try again.");
+  }
 }

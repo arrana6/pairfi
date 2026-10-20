@@ -22,7 +22,7 @@ export default async function AgentsPage() {
   return (
     <AgentsDirectory
       personal={
-        <PersonalAccess
+        <PersonalAccess ownerId={ownerId}
           title="My Agents"
           body="Sign in to view your watches, edit them, run them, pause them, or open their history. Pair Scout, DYOR, and Pair Builder stay available without an account."
         >

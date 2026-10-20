@@ -2,7 +2,7 @@
 
 import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { erc20Abi, formatUnits, parseUnits, type Address } from "viem";
 import { useReadContract } from "wagmi";
 import { PairFiFactoryAbi } from "@/lib/abis";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatTokenAmount } from "@/lib/format";
+import { walletError } from "@/lib/wallet/policy";
 
 export function AddPairPanel({
   tokenAddress,
@@ -39,7 +40,9 @@ export function AddPairPanel({
   canSign?: boolean;
   signBlockedReason?: string | null;
 }) {
-  const { address, isConnected, chainId } = useTransactionWallet();
+  const { address, isConnected, chainId, switchChain } = useTransactionWallet();
+  const fieldId = useId();
+  const [networkError, setNetworkError] = useState<string | null>(null);
   const { data: config } = useConfig();
   const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const { data: assets } = useAssets("ACTIVE");
@@ -54,7 +57,7 @@ export function AddPairPanel({
   const quote = quoteChoice ?? matchedInitial ?? initialQuote;
   const selected = available.find((a) => a.address.toLowerCase() === quote.toLowerCase());
 
-  const { data: tokenDecimals } = useReadContract({
+  const { data: tokenDecimals, isError: decimalsError, isFetching: decimalsFetching } = useReadContract({
     chainId: activeChain.id,
     address: tokenAddress as Address,
     abi: erc20Abi,
@@ -62,7 +65,7 @@ export function AddPairPanel({
   });
   const decimals = tokenDecimals ?? 18;
 
-  const { data: minSeed } = useReadContract({
+  const { data: minSeed, isError: minimumError, isFetching: minimumFetching } = useReadContract({
     chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
@@ -94,7 +97,7 @@ export function AddPairPanel({
   }
   const seedMeetsMinimum = minSeed !== undefined && seedRaw >= minSeed;
 
-  const { data: activationFee } = useReadContract({
+  const { data: activationFee, isError: feeError, isFetching: feeFetching } = useReadContract({
     chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
@@ -103,7 +106,7 @@ export function AddPairPanel({
     query: { enabled: Boolean(selected) },
   });
 
-  const { data: preview } = useReadContract({
+  const { data: preview, isError: previewError, isFetching: previewFetching } = useReadContract({
     chainId: activeChain.id,
     address: addresses.factory,
     abi: PairFiFactoryAbi,
@@ -111,10 +114,14 @@ export function AddPairPanel({
     args: selected ? [tokenAddress as Address, selected.address as Address, seedRaw] : undefined,
     query: { enabled: Boolean(selected) && seedMeetsMinimum },
   });
+  const readsReady = tokenDecimals !== undefined && minSeed !== undefined && activationFee !== undefined && preview !== undefined
+    && !decimalsError && !minimumError && !feeError && !previewError
+    && !decimalsFetching && !minimumFetching && !feeFetching && !previewFetching;
+  const preflightBlocked = !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || !readsReady || tx.busy;
 
   const launch = async () => {
-    if (previewLocked || !canSign || !selected || !address || !seedMeetsMinimum) return;
-    const fee = (activationFee as bigint | undefined) ?? 0n;
+    if (previewLocked || !canSign || preflightBlocked || !selected || !address || activationFee === undefined) return;
+    const fee = activationFee;
     const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
       {
         label: `Approve ${tokenSymbol}`,
@@ -160,8 +167,9 @@ export function AddPairPanel({
       )}
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="space-y-1">
-          <Label className="text-xs">Quote asset</Label>
+          <Label htmlFor={`${fieldId}-quote`} className="text-xs">Quote asset</Label>
           <select
+            id={`${fieldId}-quote`}
             className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
             value={quote}
             onChange={(e) => setQuoteChoice(e.target.value)}
@@ -175,8 +183,9 @@ export function AddPairPanel({
           </select>
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">Seed amount ({tokenSymbol})</Label>
+          <Label htmlFor={`${fieldId}-seed`} className="text-xs">Seed amount ({tokenSymbol})</Label>
           <Input
+            id={`${fieldId}-seed`}
             value={seed}
             onChange={(e) => setSeedOverride(e.target.value)}
             placeholder={minSeed !== undefined ? formatUnits(minSeed, decimals) : "Loading on-chain minimum…"}
@@ -197,13 +206,20 @@ export function AddPairPanel({
             : ""}
         </p>
       )}
+      {selected && !readsReady && <p role="status" className="mt-2 text-xs text-amber-200">Waiting for current token decimals, minimum seed, activation fee, and curve preview. Creation stays disabled while a read is loading or unavailable.</p>}
+      {networkError && wrongChain && <p role="alert" className="mt-2 text-xs text-amber-200">{networkError}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {!isConnected ? (
           <WalletButton />
+        ) : wrongChain ? (
+          <Button variant="outline" onClick={() => {
+            setNetworkError(null);
+            void switchChain(activeChain.id).catch((error) => setNetworkError(walletError(error)));
+          }}>Switch to {activeChain.name}</Button>
         ) : (
           <Button
             onClick={launch}
-            disabled={previewLocked || !canSign || !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || tx.busy}
+            disabled={previewLocked || !canSign || preflightBlocked}
           >
             {previewLocked ? "Secondary pair locked in this preview" : wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
           </Button>

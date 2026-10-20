@@ -12,9 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default async function CreateAgentPage() {
-  if (!await readAgentOwnerId()) {
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) {
     return (
-      <PersonalAccess
+      <PersonalAccess ownerId={ownerId}
         title="Create Agent"
         body="Sign in to create an agent. Saving an agent does not submit a transaction."
       >
@@ -23,7 +24,7 @@ export default async function CreateAgentPage() {
     );
   }
   return (
-    <PersonalAccess
+    <PersonalAccess ownerId={ownerId}
       title="Create Agent"
       body="Sign in to create an agent. Saving an agent does not submit a transaction."
     >

@@ -39,7 +39,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
       <Button size="sm" variant={connected ? "outline" : "default"} onClick={() => { setNotice(null); setOpen(true); }}>
         {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : session?.busy ? "Signing in…" : "Sign In"}
       </Button>
-      {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Sign-in interrupted. Open Sign In to retry.</span>}
+      {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Account action interrupted. Open Sign In to retry.</span>}
       <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) { setReceive(false); setSecurity(false); } }}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogTitle>{connected ? "Your PairFi account" : "Welcome to PairFi"}</DialogTitle>
@@ -73,7 +73,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
               <div className="border-t pt-3">
                 {session ? <Button variant="outline" className="w-full" disabled={!session.ready} onClick={() => closeFor(session.connect)}>Connect existing wallet</Button> : <ExternalWalletButton connectLabel="Connect existing wallet" />}
               </div>
-              {session?.authenticated && <Button variant="ghost" className="w-full" onClick={() => void session.logout()}>Sign out</Button>}
+              {(session?.authenticated || session?.signOutIncomplete) && <Button variant="ghost" className="w-full" disabled={session.busy} onClick={() => void session.logout()}>{session.signOutIncomplete ? "Retry sign out" : "Sign out"}</Button>}
             </div>
           )}
           {(notice || session?.error) && <p role="alert" className="text-xs text-amber-300">{notice || session?.error}</p>}

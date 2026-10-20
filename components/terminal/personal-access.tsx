@@ -9,10 +9,13 @@ export function PersonalAccess({
   title,
   body,
   children,
+  ownerId,
 }: {
   title: string;
   body: string;
   children: ReactNode;
+  /** Owner used to load server-rendered data; prevents reuse across account changes. */
+  ownerId?: string | null;
 }) {
   const session = useWalletSession();
   if (!session) {
@@ -47,5 +50,8 @@ export function PersonalAccess({
       </section>
     );
   }
-  return <div data-personal-access="open">{children}</div>;
+  if (ownerId !== undefined && (!ownerId || ownerId !== session.ownerId)) {
+    return <p role="status" data-personal-access="refreshing" className="text-sm text-muted-foreground">Loading this account…</p>;
+  }
+  return <div key={session.ownerId} data-personal-access="open">{children}</div>;
 }

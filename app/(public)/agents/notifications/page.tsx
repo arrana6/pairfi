@@ -18,7 +18,7 @@ export default async function NotificationsPage() {
   const ownerId = await readAgentOwnerId();
   const loaded = ownerId ? await loadInbox(ownerId) : { items: [], unavailable: false };
   return (
-    <PersonalAccess
+    <PersonalAccess ownerId={ownerId}
       title="Notifications"
       body="Sign in to read notifications saved for your account. Email delivery is not configured."
     >

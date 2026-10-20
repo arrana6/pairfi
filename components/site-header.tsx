@@ -99,10 +99,10 @@ export function SiteHeader() {
                 <Menu className="size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-72">
+            <SheetContent side="right" className="w-72 overflow-y-auto">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
               <div className="mt-6 flex flex-col gap-1">
-                <GlobalSearch className="mb-3 md:hidden" onNavigate={() => setMenuOpen(false)} />
+                <GlobalSearch inline className="mb-3 md:hidden" onNavigate={() => setMenuOpen(false)} />
                 {ALL_NAV.map((n) => (
                   <Link key={n.href} href={n.href} onClick={() => setMenuOpen(false)} className="rounded px-3 py-2 text-sm hover:bg-muted">
                     {n.label}

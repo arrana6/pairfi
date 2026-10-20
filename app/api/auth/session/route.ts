@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   (await cookies()).set(USER_SESSION_COOKIE, token, {
     httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/", expires: session.expiresAt,
   });
-  return Response.json({ authenticated: true }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ authenticated: true, ownerId: session.ownerId }, { headers: { "cache-control": "no-store" } });
 }
 export async function DELETE(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "Invalid origin." }, { status: 403 });

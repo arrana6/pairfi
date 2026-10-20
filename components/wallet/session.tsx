@@ -3,6 +3,9 @@ import { createContext, useContext } from "react";
 export type WalletSession = {
   ready: boolean;
   authenticated: boolean;
+  /** Verified owner of the current server cookie; absent until the bridge accepts it. */
+  ownerId?: string | null;
+  signOutIncomplete?: boolean;
   busy: boolean;
   error: string | null;
   wallets: { address: string; embedded: boolean }[];

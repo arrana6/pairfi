@@ -101,7 +101,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
       </section>
 
       <Tabs defaultValue="overview">
-        <TabsList className="w-full overflow-x-auto sm:w-fit" aria-label="Market details">
+        <TabsList className="h-auto w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto sm:w-fit" aria-label="Market details">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="token">Token</TabsTrigger>
           <TabsTrigger value="creator">Creator</TabsTrigger>
@@ -410,9 +410,9 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-w-0 items-start justify-between gap-3">
       <dt className="text-muted-foreground">{k}</dt>
-      <dd className="tabular text-right">{v}</dd>
+      <dd className="min-w-0 tabular text-right [overflow-wrap:anywhere]">{v}</dd>
     </div>
   );
 }
@@ -503,7 +503,7 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
             ? "Paused"
             : m.status;
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
       <TokenProjectCard token={m.base} />
       <div className="space-y-3">
         <div className="rounded-md border bg-card p-4 text-xs">

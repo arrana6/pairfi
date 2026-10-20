@@ -19,7 +19,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
   const ownerId = await readAgentOwnerId();
   if (!ownerId) {
     return (
-      <PersonalAccess title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
+      <PersonalAccess ownerId={ownerId} title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
         <p className="text-sm text-muted-foreground">Sign in to edit an agent on your account.</p>
       </PersonalAccess>
     );
@@ -27,7 +27,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
   const editor = await loadAgentEditor(ownerId, id, await agentRequestHost());
   if (!editor) notFound();
   return (
-    <PersonalAccess title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
+    <PersonalAccess ownerId={ownerId} title="Edit Agent" body="Sign in to edit this agent. Saving changes does not submit a transaction.">
     <CreateAgentFlow
       mode="edit"
       initial={{
