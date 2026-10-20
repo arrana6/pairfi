@@ -801,6 +801,12 @@ export async function approveProposal(deps: ReviewDeps, principal: ReviewPrincip
   const decisionValidation = buildValidation(deps, rev, "DECISION", market, null);
   if (!decisionValidation.structuralPass) {
     await deps.store.transaction((tx) => {
+      // The market read was async: record the failed decision validation only against the unchanged current revision.
+      const root = tx.getRoot(proposalId);
+      const current = tx.getRevision(proposalId, revision);
+      if (!root || !current || root.currentRevision !== revision || current.stateVersion !== rev.stateVersion || current.lifecycle !== rev.lifecycle || current.decision !== rev.decision || current.actionDigest !== rev.actionDigest || isExpired(current.expiresAt, deps.now())) {
+        throw new ReviewError("Proposal changed during the decision checks. Reload the current revision.", 409, "REVISION_CHANGED");
+      }
       tx.addValidation(decisionValidation);
       tx.appendEvent(event(deps, { requestId: principal.requestId, proposalId, revision, actorKind: "REVIEWER", actor: reviewer.wallet, authorization: null, beforeVersion: rev.stateVersion, afterVersion: rev.stateVersion, action: "VALIDATION_FAILED", reason: decisionValidation.reasons.join("; "), policyVersion: rev.policyVersion, evidenceDigest: rev.evidenceDigest, validationId: decisionValidation.id }));
     });
@@ -900,9 +906,26 @@ function queueRecipients(deps: ReviewDeps, tx: ReviewTx, rev: ProposalRevision, 
 export async function runPostDecisionWork(deps: ReviewDeps) {
   const work = await deps.store.read((tx) => tx.listOutbox().filter((o) => o.recipientKind === "WORKER" && o.state === "PENDING"));
   const done: string[] = [];
+  /** Obsolete work (superseded, no longer APPROVED, terminal or missing) is settled once, with no notifications. */
+  const settleObsolete = (item: OutboxItem) => deps.store.transaction((tx) => {
+    const current = tx.listOutbox().find((o) => o.id === item.id);
+    if (!current || current.state !== "PENDING") return false;
+    tx.updateOutbox({ ...current, state: "OBSOLETE", attempts: current.attempts + 1 });
+    return true;
+  });
+  const stillApprovedCurrent = (tx: ReviewTx, item: OutboxItem) => {
+    const root = tx.getRoot(item.proposalId);
+    const rev = tx.getRevision(item.proposalId, item.revision);
+    if (!root || !rev || root.currentRevision !== item.revision || rev.decision !== "APPROVED") return null;
+    if (rev.lifecycle !== "EXPIRED" && terminalLifecycle(rev)) return null;
+    return rev;
+  };
   for (const item of work) {
-    const rev = await deps.store.read((tx) => tx.getRevision(item.proposalId, item.revision));
-    if (!rev) continue;
+    const rev = await deps.store.read((tx) => stillApprovedCurrent(tx, item));
+    if (!rev) {
+      if (await settleObsolete(item)) done.push(item.id);
+      continue;
+    }
     const now = deps.now();
     let message: string;
     let validation: ValidationRecord | null = null;
@@ -923,15 +946,25 @@ export async function runPostDecisionWork(deps: ReviewDeps) {
       else if (validation.creator.every((c) => c.state === "pass" || c.id === "creator-verified")) message = "Proposal approved. Connect the verified creator wallet to recheck readiness.";
       else message = `Proposal approved. ${firstBlocker({ ...validation, creator: validation.creator.filter((c) => c.id !== "creator-verified") })} needs attention.`;
     }
-    await deps.store.transaction((tx) => {
+    const outcome = await deps.store.transaction((tx) => {
       const current = tx.listOutbox().find((o) => o.id === item.id);
-      if (!current || current.state !== "PENDING") return;
+      if (!current || current.state !== "PENDING") return "SKIPPED" as const;
+      // Re-check after the async fact reads: only the unchanged, current, APPROVED revision gets records or messages.
+      const fresh = stillApprovedCurrent(tx, item);
+      if (!fresh) {
+        tx.updateOutbox({ ...current, state: "OBSOLETE", attempts: current.attempts + 1 });
+        return "OBSOLETE" as const;
+      }
+      if (fresh.stateVersion !== rev.stateVersion || fresh.lifecycle !== rev.lifecycle || fresh.actionDigest !== rev.actionDigest) {
+        // Changed but still current and approved: leave the item PENDING so a later run recomputes from fresh facts.
+        return "RETRY" as const;
+      }
       if (validation) tx.addValidation(validation);
-      const fresh = tx.getRevision(item.proposalId, item.revision)!;
-      queueRecipients(deps, tx, fresh, item.eventId, fresh.decision === "APPROVED" ? "APPROVED" : fresh.decision, message);
+      queueRecipients(deps, tx, fresh, item.eventId, "APPROVED", message);
       tx.updateOutbox({ ...current, state: "DONE", attempts: current.attempts + 1 });
+      return "DONE" as const;
     });
-    done.push(item.id);
+    if (outcome === "DONE" || outcome === "OBSOLETE") done.push(item.id);
   }
   return done;
 }

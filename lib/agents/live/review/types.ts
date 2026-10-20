@@ -166,7 +166,7 @@ export type AuditEvent = {
 };
 
 export type NotificationChannel = "IN_APP" | "EMAIL";
-export type DeliveryState = "PENDING" | "AVAILABLE" | "DELIVERED" | "FAILED" | "UNAVAILABLE" | "CONTACT_PENDING" | "BOUND" | "DONE";
+export type DeliveryState = "PENDING" | "AVAILABLE" | "DELIVERED" | "FAILED" | "UNAVAILABLE" | "CONTACT_PENDING" | "BOUND" | "DONE" | "OBSOLETE";
 
 export type OutboxItem = {
   id: string;

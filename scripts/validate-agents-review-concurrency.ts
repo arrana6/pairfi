@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import type { ReviewPrincipal } from "../lib/agents/live/review/authority";
 import type { ReviewDeps } from "../lib/agents/live/review/service";
-import { approveProposal, getProposalDetail, listReviewQueue, openHandoff, rejectProposal, revalidateProposal, reviseProposal } from "../lib/agents/live/review/service";
+import { approveProposal, getProposalDetail, listReviewQueue, openHandoff, rejectProposal, revalidateProposal, reviseProposal, runPostDecisionWork } from "../lib/agents/live/review/service";
 import { approveNow, submitManual } from "./agents-human-review/cases-a";
 import { BASE, CREATOR, createHarness, OWNER_A, QUOTE } from "./agents-human-review/fixtures";
 
@@ -239,6 +239,152 @@ check("Readiness: structural refresh alone never yields READY; failed structure 
   assert.equal(blocked.readiness, "BLOCKED");
   h2.advance(10_000);
   assert.equal(((await revalidateProposal(h2.deps, h2.reviewer(), p2, { revision: 1 })) as { readiness: string }).readiness, "BLOCKED");
+});
+
+/* ------------------------------------------------ stale async writes (approve failure branch, worker) */
+
+function workerItems(h: Harness, proposalId: string) {
+  return Object.values(h.store.snapshot().outbox).filter((o) => o.proposalId === proposalId && o.recipientKind === "WORKER");
+}
+function notices(h: Harness, proposalId: string, revision: number) {
+  return Object.values(h.store.snapshot().outbox).filter((o) => o.proposalId === proposalId && o.revision === revision && o.recipientKind !== "WORKER");
+}
+
+async function failingApprovalSetup() {
+  const h = createHarness();
+  const { proposalId } = await submitManual(h);
+  await revalidateProposal(h.deps, h.reviewer(), proposalId, { revision: 1 });
+  const d = await detail(h, h.reviewer(), proposalId, 1);
+  h.market.overrides = { canonical: false }; // the decision-time structural check will fail
+  const b = barrier(h, "market");
+  const pending = settle(approveProposal(b.deps, h.reviewer(), proposalId, { revision: 1, expectedVersion: d.stateVersion, evidenceDigest: d.evidenceDigest, validationId: d.latestValidation!.id, idempotencyKey: "failing-approve" }));
+  await b.entered;
+  return { h, proposalId, d, b, pending };
+}
+
+check("Failed approval validation racing supersession writes nothing stale (409)", async () => {
+  const { h, proposalId, b, pending } = await failingApprovalSetup();
+  await reviseProposal(h.deps, h.owner(OWNER_A), proposalId, { category: "stock_related" });
+  const mid = ledger(h, proposalId, 1);
+  b.release();
+  const result = await pending;
+  assert.equal(result.ok, false);
+  if (!result.ok) { assert.equal(result.status, 409, `got ${result.status} ${result.code}`); assert.equal(result.code, "REVISION_CHANGED"); }
+  const after = ledger(h, proposalId, 1);
+  assert.equal(after.rev.lifecycle, "SUPERSEDED");
+  assert.deepEqual(after.events, mid.events, "no VALIDATION_FAILED on the superseded revision");
+  assert.equal(after.validations, mid.validations, "no stale DECISION validation");
+  assert.equal(after.outbox, mid.outbox);
+});
+
+check("Failed approval validation racing rejection writes nothing stale (409)", async () => {
+  const { h, proposalId, d, b, pending } = await failingApprovalSetup();
+  await rejectProposal(h.deps, h.reviewer(), proposalId, { revision: 1, expectedVersion: d.stateVersion, idempotencyKey: "rej-during-approve", reasonCode: "MARKET_NOT_SUITABLE", reason: "Quote liquidity is too thin." });
+  const mid = ledger(h, proposalId, 1);
+  b.release();
+  const result = await pending;
+  assert.equal(result.ok, false);
+  if (!result.ok) { assert.equal(result.status, 409, `got ${result.status} ${result.code}`); assert.equal(result.code, "REVISION_CHANGED"); }
+  const after = ledger(h, proposalId, 1);
+  assert.equal(after.rev.decision, "REJECTED");
+  assert.equal(after.rev.lifecycle, "REJECTED");
+  assert.deepEqual(after.events, mid.events, "no VALIDATION_FAILED after REJECTED");
+  assert.equal(after.validations, mid.validations);
+});
+
+check("Failed approval validation on an unchanged current revision is still recorded (422)", async () => {
+  const { h, proposalId, b, pending } = await failingApprovalSetup();
+  const mid = ledger(h, proposalId, 1);
+  b.release();
+  const result = await pending;
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.status, 422);
+  const after = ledger(h, proposalId, 1);
+  assert.equal(after.events.length, mid.events.length + 1);
+  assert.equal(after.events[after.events.length - 1], "VALIDATION_FAILED");
+  assert.equal(after.rev.decision, "PENDING");
+});
+
+check("Post-decision worker racing supersession: no approval/readiness notices, item settled OBSOLETE once", async () => {
+  const h = createHarness();
+  h.permit();
+  h.fundCreator();
+  const { proposalId } = await submitManual(h);
+  await approveNow(h, proposalId);
+  const b = barrier(h, "market");
+  const pending = runPostDecisionWork(b.deps);
+  await b.entered;
+  await reviseProposal(h.deps, h.owner(OWNER_A), proposalId, { category: "stock_related" });
+  const mid = ledger(h, proposalId, 1);
+  const midNotices = notices(h, proposalId, 1);
+  assert.ok(midNotices.every((n) => n.eventType === "SUPERSEDED"), "only supersession notices so far");
+  b.release();
+  await pending;
+  const after = ledger(h, proposalId, 1);
+  assert.equal(after.validations, mid.validations, "no POST_DECISION validation on the superseded revision");
+  const afterNotices = notices(h, proposalId, 1);
+  assert.equal(afterNotices.length, midNotices.length, "no misleading approval or readiness notification");
+  assert.ok(afterNotices.every((n) => n.eventType === "SUPERSEDED" && !/^Proposal approved/.test(n.message)));
+  const items = workerItems(h, proposalId);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].state, "OBSOLETE");
+  // Retries neither reprocess nor duplicate.
+  assert.deepEqual(await runPostDecisionWork(h.deps), []);
+  assert.deepEqual(await runPostDecisionWork(h.deps), []);
+  assert.equal(notices(h, proposalId, 1).length, midNotices.length);
+  assert.equal(workerItems(h, proposalId)[0].attempts, items[0].attempts);
+  assert.equal(ledger(h, proposalId, 1).rev.lifecycle, "SUPERSEDED");
+});
+
+check("Post-decision worker: obsolete item for a revision superseded before the run settles without notices", async () => {
+  const h = createHarness();
+  const { proposalId } = await submitManual(h);
+  await approveNow(h, proposalId);
+  await reviseProposal(h.deps, h.owner(OWNER_A), proposalId, { category: "stock_related" });
+  const before = notices(h, proposalId, 1).length;
+  const marketCalls = h.market.calls;
+  await runPostDecisionWork(h.deps);
+  assert.equal(h.market.calls, marketCalls, "no fact reads for obsolete work");
+  assert.equal(notices(h, proposalId, 1).length, before);
+  assert.equal(workerItems(h, proposalId)[0].state, "OBSOLETE");
+});
+
+check("Concurrent worker retries do not duplicate notifications", async () => {
+  const h = createHarness();
+  const { proposalId } = await submitManual(h);
+  await approveNow(h, proposalId);
+  const b = barrier(h, "market");
+  const slow = runPostDecisionWork(b.deps);
+  await b.entered;
+  await runPostDecisionWork(h.deps);
+  const once = notices(h, proposalId, 1);
+  b.release();
+  await slow;
+  const after = notices(h, proposalId, 1);
+  assert.equal(after.length, once.length, "second worker does not duplicate");
+  assert.equal(new Set(after.map((n) => `${n.eventId}|${n.recipientId}|${n.channel}`)).size, after.length);
+  const vals = Object.values(h.store.snapshot().validations).filter((v) => v.proposalId === proposalId && v.purpose === "POST_DECISION");
+  assert.equal(vals.length, 1, "one POST_DECISION validation");
+  assert.deepEqual(await runPostDecisionWork(h.deps), []);
+  assert.equal(notices(h, proposalId, 1).length, once.length);
+});
+
+check("Valid current-revision worker completes: DONE, one approval notice set, never creatorReady, RC2 lock honest", async () => {
+  const h = createHarness();
+  const { proposalId } = await submitManual(h);
+  await approveNow(h, proposalId);
+  const calls = h.creatorCalls.length;
+  const done = await runPostDecisionWork(h.deps);
+  assert.equal(done.length, 1);
+  assert.equal(workerItems(h, proposalId)[0].state, "DONE");
+  const n = notices(h, proposalId, 1);
+  assert.ok(n.length >= 2, "owner and creator wallet obligations queued");
+  assert.ok(n.every((x) => x.eventType === "APPROVED" && x.message === "Proposal approved. Trading is locked in this preview."));
+  assert.equal(h.creatorCalls.length, calls, "locked gate: no creator facts read");
+  const v = Object.values(h.store.snapshot().validations).filter((x) => x.proposalId === proposalId && x.purpose === "POST_DECISION");
+  assert.equal(v.length, 1);
+  assert.equal(v[0].creatorReady, false);
+  assert.equal(ledger(h, proposalId, 1).rev.decision, "APPROVED");
 });
 
 async function main() {
