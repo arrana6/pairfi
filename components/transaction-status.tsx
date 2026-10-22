@@ -21,7 +21,10 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
   const unknown = state.chainStatus === "unknown";
   const indexingDelayed = confirmed && state.indexing === "delayed";
   const indexingPending = confirmed && state.indexing === "pending";
-  const headline = failed
+  const incomplete = state.workflow === "incomplete";
+  const headline = failed && incomplete
+    ? "Operation incomplete"
+    : failed
     ? state.chainStatus === "replaced"
       ? "Transaction replaced"
       : state.chainStatus === "reverted"
@@ -66,6 +69,11 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
         </ol>
       )}
       {failed && <p className="mt-2 text-rose-300">{state.error}</p>}
+      {incomplete && (
+        <p className="mt-2 text-amber-300">
+          Earlier step(s) confirmed on-chain ({state.steps?.filter((s) => s.status === "confirmed").map((s) => s.label).join(", ")}); the operation itself did not complete.
+        </p>
+      )}
       {unknown && !failed && <p className="mt-2 text-amber-300">{state.message}</p>}
       {(indexingDelayed || indexingPending) && (
         <p className={cn("mt-2", indexingDelayed ? "text-amber-300" : "text-muted-foreground")}>

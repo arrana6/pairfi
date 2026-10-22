@@ -136,7 +136,8 @@ async function main() {
           simulates += 1;
           return { request: { account: factory } };
         },
-        waitForTransactionReceipt: async () => ({ status: "success" }),
+        // Realistic viem receipt: definitive attribution needs a matching hash and sender.
+        waitForTransactionReceipt: async ({ hash }: { hash: Hash }) => ({ status: "success", transactionHash: hash, from: factory }),
       },
       getSigningClient: async () => {
         signingClients += 1;

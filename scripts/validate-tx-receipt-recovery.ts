@@ -39,6 +39,8 @@ async function main() {
     indexingTimeoutMs?: number;
     schedule?: (fn: () => void, ms: number) => () => void;
     chain?: { id: number };
+    skip?: Record<number, () => Promise<boolean>>;
+    simulateFail?: (call: number, functionName: string) => boolean;
   }) {
     const c = { simulates: 0, writes: 0, receipts: 0, callbacks: 0, states: [] as import("../lib/tx/execute-writes").TxState[] };
     const hashes = [...(opts.hashes ?? [h("ab")])];
@@ -50,8 +52,9 @@ async function main() {
         walletClient: { id: "mock" },
         publicClient: {
           chain: opts.chain,
-          simulateContract: async () => {
+          simulateContract: async (args: never) => {
             c.simulates++;
+            if (opts.simulateFail?.(c.simulates, String((args as { functionName?: string }).functionName))) throw new Error("Transaction failed: execution reverted");
             return { request: {} };
           },
           waitForTransactionReceipt: async ({ hash, onReplaced }) => {
@@ -65,7 +68,7 @@ async function main() {
             return hashes.shift() ?? h("ff");
           },
         }),
-        steps: (opts.steps ?? ["buy"]).map((fn, i) => ({ label: fn, address: factory, abi: [] as never, functionName: fn as never, args: [BigInt(i + 1)] as never })),
+        steps: (opts.steps ?? ["buy"]).map((fn, i) => ({ label: fn, address: factory, abi: [] as never, functionName: fn as never, args: [BigInt(i + 1)] as never, skip: opts.skip?.[i] })),
         onConfirmed: async (hash, i) => {
           c.callbacks++;
           await opts.onConfirmed?.(hash, i);
@@ -302,7 +305,7 @@ async function main() {
     const idx = harness({ hashes: [h("e2")], steps: ["launch"], onConfirmed: async () => { throw new Error("x"); } });
     await idx.run();
     assert.ok(idx.c.states.every((s) => s.stage !== "failed" && s.canRetry !== true));
-    // multi-step: later step simulate failure after a confirmed step stays confirmed (no re-run of step 1)
+    // multi-step: a later step failing after a confirmed approval is INCOMPLETE and never returns the approval hash
     let sims = 0;
     const multi = tx.executeWriteSteps({
       env: local, address: alice, walletClient: {}, store: conf.memoryTxRecordStore(), indexingTimeoutMs: 0,
@@ -311,7 +314,7 @@ async function main() {
       steps: [{ label: "approve", address: factory, abi: [] as never, functionName: "approve" as never }, { label: "buy", address: factory, abi: [] as never, functionName: "buy" as never, args: [9n] as never }],
       setState: () => {},
     });
-    assert.equal(await multi, h("e3"));
+    assert.equal(await multi, null);
   }
   ok("no duplicate submission while open or after confirmation");
 
@@ -329,7 +332,235 @@ async function main() {
   }
   ok("hosted RC2 lock refuses all locked writes before RPC or storage");
 
-  console.log(`\n${results.length}/9 tx receipt recovery checks passed`);
+
+  // 10. multi-step workflow completion (Buy, Sell, Launch, secondary-pair)
+  const record = (hash: Hash, stepIndex = 0): import("../lib/tx/confirmation").TxRecord => ({ version: 2, key: `k:${hash}`, chainId: activeChain.id, account: alice.toLowerCase(), hash, label: "x", stepIndex, chainStatus: "confirmed", indexing: "delayed", updatedAt: "x" });
+  const flows: { name: string; steps: string[] }[] = [
+    { name: "buy", steps: ["approve", "buy"] },
+    { name: "sell", steps: ["approve", "sell"] },
+    { name: "launch", steps: ["approve", "launch"] },
+    { name: "secondary-pair", steps: ["approve", "approve", "launchSecondaryPair"] },
+  ];
+  // 10a. approval confirmed + main step not executed
+  for (const flow of flows) {
+    tx.resetTxGuardsForTests();
+    const last = flow.steps.length - 1;
+    const approvals = flow.steps.slice(0, last).map((_s, i) => h(`a${i}`));
+    const finalHash = h("f0");
+    const fails = harness({ steps: flow.steps, hashes: [...approvals], simulateFail: (_n, fn) => fn === flow.steps[last] });
+    assert.equal(await fails.run(), null, flow.name);
+    const st = fails.last();
+    assert.equal(st.workflow, "incomplete", flow.name);
+    assert.equal(st.stage, "failed", flow.name);
+    assert.ok(st.hash === undefined || !approvals.includes(st.hash), `${flow.name}: approval hash is not the operation proof`);
+    approvals.forEach((hash, i) => {
+      assert.equal(st.steps?.[i].status, "confirmed", flow.name);
+      assert.equal(st.steps?.[i].hash, hash, flow.name);
+    });
+    assert.equal(st.steps?.[last].status, "not_executed", flow.name);
+    assert.equal(fails.c.writes, approvals.length, flow.name);
+    // retry without a chain-state reader for the confirmed approval is refused (never auto-repeat)
+    const blind = harness({ steps: flow.steps, hashes: [h("bb")] });
+    assert.equal(await blind.run(), null, flow.name);
+    assert.equal(blind.c.writes + blind.c.simulates, 0, flow.name);
+    assert.equal(blind.last().workflow, "incomplete", flow.name);
+    // recovery after re-reading allowance: still sufficient -> approvals skipped, only the main step is sent
+    let reads = 0;
+    const skipAll = Object.fromEntries(approvals.map((_h, i) => [i, async () => { reads++; return true; }]));
+    const recover = harness({ steps: flow.steps, hashes: [finalHash], skip: skipAll });
+    assert.equal(await recover.run(), finalHash, flow.name);
+    assert.equal(reads, approvals.length, flow.name);
+    assert.equal(recover.c.writes, 1, flow.name);
+    assert.equal(recover.last().workflow, "complete", flow.name);
+    assert.equal(recover.last().steps?.[0].status, "skipped", flow.name);
+  }
+  // allowance consumed/reset since the incomplete attempt -> the reader says redo, approval is resent deliberately
+  tx.resetTxGuardsForTests();
+  {
+    const first = harness({ steps: ["approve", "buy"], hashes: [h("a0")], simulateFail: (_n, fn) => fn === "buy" });
+    await first.run();
+    const redo = harness({ steps: ["approve", "buy"], hashes: [h("a9"), h("f9")], skip: { 0: async () => false } });
+    assert.equal(await redo.run(), h("f9"));
+    assert.equal(redo.c.writes, 2);
+  }
+  ok("approval confirmed + Buy/Sell/Launch/secondary-pair not executed: INCOMPLETE, no approval proof, recovery only after chain-state read");
+
+  // 10b. approval confirmed + later step reverted
+  for (const flow of flows) {
+    tx.resetTxGuardsForTests();
+    const last = flow.steps.length - 1;
+    const approvals = flow.steps.slice(0, last).map((_s, i) => h(`c${i}`));
+    const mainHash = h("d0");
+    let indexedHashes: string[] = [];
+    const t = harness({
+      steps: flow.steps,
+      hashes: [...approvals, mainHash],
+      receipt: async (hash) => ({ status: hash === mainHash ? "reverted" : "success", transactionHash: hash, from: alice }),
+      onConfirmed: (hash) => { indexedHashes.push(hash); },
+    });
+    assert.equal(await t.run(), null, flow.name);
+    const st = t.last();
+    assert.equal(st.workflow, "incomplete", flow.name);
+    assert.equal(st.chainStatus, "reverted", flow.name);
+    assert.equal(st.hash, mainHash, flow.name);
+    assert.equal(st.steps?.[last].status, "reverted", flow.name);
+    approvals.forEach((hash, i) => assert.equal(st.steps?.[i].hash, hash, flow.name));
+    assert.ok(!indexedHashes.includes(mainHash), flow.name);
+    assert.equal(t.c.writes, flow.steps.length, flow.name);
+    const blind = harness({ steps: flow.steps, hashes: [h("bb")] });
+    assert.equal(await blind.run(), null);
+    assert.equal(blind.c.writes, 0, flow.name);
+    indexedHashes = [];
+  }
+  ok("approval confirmed + later step reverted: INCOMPLETE with both receipts kept, no blind repeat");
+
+  // 11. strict receipt identity and status
+  {
+    const cases: { name: string; receipt: (hash: Hash) => Record<string, unknown> }[] = [
+      { name: "missing transactionHash", receipt: () => ({ status: "success", from: alice }) },
+      { name: "missing from", receipt: (hash) => ({ status: "success", transactionHash: hash }) },
+      { name: "malformed transactionHash", receipt: () => ({ status: "success", transactionHash: "0x1234", from: alice }) },
+      { name: "malformed from", receipt: (hash) => ({ status: "success", transactionHash: hash, from: "0xzz" }) },
+      { name: "mismatched transactionHash", receipt: () => ({ status: "success", transactionHash: h("77"), from: alice }) },
+      { name: "mismatched from", receipt: (hash) => ({ status: "success", transactionHash: hash, from: bob }) },
+      { name: "missing status", receipt: (hash) => ({ transactionHash: hash, from: alice }) },
+      { name: "unknown status 'pending'", receipt: (hash) => ({ status: "pending", transactionHash: hash, from: alice }) },
+      { name: "raw RPC status 0x1", receipt: (hash) => ({ status: "0x1", transactionHash: hash, from: alice }) },
+      { name: "numeric status 1", receipt: (hash) => ({ status: 1, transactionHash: hash, from: alice }) },
+      { name: "raw RPC status 0x0", receipt: (hash) => ({ status: "0x0", transactionHash: hash, from: alice }) },
+    ];
+    for (const kase of cases) {
+      tx.resetTxGuardsForTests();
+      const store = conf.memoryTxRecordStore();
+      const t = harness({ store, receipt: async (hash) => kase.receipt(hash) as never });
+      assert.equal(await t.run(), null, kase.name);
+      assert.equal(t.last().stage, "pending", kase.name);
+      assert.equal(t.last().chainStatus, "unknown", kase.name);
+      assert.equal(t.last().canRetry, false, kase.name);
+      assert.equal(t.c.callbacks, 0, kase.name);
+      assert.ok(t.c.states.every((s) => s.stage !== "confirmed" && s.stage !== "failed"), kase.name);
+      const again = harness({ store, hashes: [h("ee")] });
+      assert.equal(await again.run(), null, kase.name);
+      assert.equal(again.c.writes, 0, `${kase.name}: no duplicate submission while unknown`);
+      const rec = { ...record(h("ab")), key: "z", chainStatus: "pending" as const };
+      const r = await tx.reconcileTransaction(rec, { chainId: activeChain.id, account: alice }, async (hash) => kase.receipt(hash as Hash) as never);
+      assert.notEqual(r.status, "confirmed", kase.name);
+      assert.notEqual(r.status, "reverted", kase.name);
+    }
+    assert.equal(conf.classifyReceipt({ status: "success", transactionHash: h("ab").toUpperCase().replace("0X", "0x"), from: alice.toLowerCase() }, h("ab"), alice), "confirmed");
+    assert.equal(conf.classifyReceipt({ status: "reverted", transactionHash: h("ab"), from: alice }, h("ab"), alice), "reverted");
+    assert.equal(conf.classifyReceipt(null, h("ab"), alice), "incomplete");
+  }
+  ok("strict receipt identity: missing/malformed/mismatched hash or from and missing/unknown status are UNKNOWN, never resubmitted");
+
+  // 12. shared indexing outcome
+  {
+    const manual = () => {
+      const timers: (() => void)[] = [];
+      return { schedule: (fn: () => void) => { timers.push(fn); return () => {}; }, fireAll: () => timers.splice(0).forEach((f) => f()) };
+    };
+    const tick = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+    // 12a. first callback still pending when a second invocation arrives
+    tx.resetTxGuardsForTests();
+    {
+      let calls = 0;
+      let resolveFirst: () => void = () => {};
+      const t = harness({ hashes: [h("90")], onConfirmed: () => { calls++; return new Promise<void>((r) => { resolveFirst = r; }); } });
+      const first = t.run();
+      await tick();
+      const m = manual();
+      const second = tx.retryIndexing(record(h("90")), async () => { calls++; }, { timeoutMs: 5, schedule: m.schedule });
+      await tick();
+      m.fireAll();
+      assert.equal(await second, "pending");
+      assert.equal(calls, 1);
+      resolveFirst();
+      assert.equal(await first, h("90"));
+      assert.equal(t.last().indexing, "indexed");
+      assert.equal(await tx.retryIndexing(record(h("90")), async () => { calls++; }, { timeoutMs: 0 }), "indexed");
+      assert.equal(calls, 1, "succeeded callback is not re-run");
+      assert.equal(t.c.writes, 1);
+    }
+    // 12b. first callback failing: a joined invocation reports the failure, not INDEXED; explicit retry then works
+    tx.resetTxGuardsForTests();
+    {
+      let calls = 0;
+      let rejectFirst: (e: Error) => void = () => {};
+      const t = harness({ hashes: [h("91")], onConfirmed: () => { calls++; return new Promise<void>((_r, j) => { rejectFirst = j; }); } });
+      const first = t.run();
+      await tick();
+      const joined = tx.retryIndexing(record(h("91")), async () => { calls++; }, { timeoutMs: 0 });
+      rejectFirst(new Error("indexer down"));
+      assert.equal(await joined, "delayed");
+      assert.equal(await first, h("91"));
+      assert.equal(t.last().indexing, "delayed");
+      assert.equal(t.last().stage, "confirmed");
+      assert.equal(calls, 1);
+      assert.equal(await tx.retryIndexing(record(h("91")), async () => { calls++; }, { timeoutMs: 0 }), "indexed");
+      assert.equal(calls, 2);
+      assert.equal(await tx.retryIndexing(record(h("91")), async () => { calls++; }, { timeoutMs: 0 }), "indexed");
+      assert.equal(calls, 2);
+      assert.equal(t.c.writes, 1);
+    }
+    // 12c. first callback timing out: lock is held until the underlying promise settles
+    tx.resetTxGuardsForTests();
+    {
+      let calls = 0;
+      let active = 0;
+      let maxActive = 0;
+      let settleFirst: (ok: boolean) => void = () => {};
+      const m = manual();
+      const t = harness({
+        hashes: [h("92")],
+        indexingTimeoutMs: 10,
+        schedule: m.schedule,
+        onConfirmed: () => {
+          calls++;
+          active++;
+          maxActive = Math.max(maxActive, active);
+          return new Promise<void>((r, j) => { settleFirst = (ok) => { active--; if (ok) r(); else j(new Error("late failure")); }; });
+        },
+      });
+      const first = t.run();
+      await tick();
+      m.fireAll();
+      assert.equal(await first, h("92"));
+      assert.equal(t.last().indexing, "delayed");
+      // explicit retries while the first is still running: no parallel second run
+      const m2 = manual();
+      const during = tx.retryIndexing(record(h("92")), async () => { calls++; }, { timeoutMs: 5, schedule: m2.schedule });
+      await tick();
+      m2.fireAll();
+      assert.equal(await during, "pending");
+      assert.equal(calls, 1);
+      assert.equal(maxActive, 1);
+      // the underlying call finally fails -> lock released, a later explicit retry runs once and succeeds
+      settleFirst(false);
+      await tick();
+      assert.equal(await tx.retryIndexing(record(h("92")), async () => { calls++; }, { timeoutMs: 0 }), "indexed");
+      assert.equal(calls, 2);
+      assert.equal(t.c.writes, 1);
+      // and if the late call had succeeded, no retry side effect at all
+      tx.resetTxGuardsForTests();
+      let calls2 = 0;
+      let finish: () => void = () => {};
+      const m3 = manual();
+      const t2 = harness({ hashes: [h("93")], indexingTimeoutMs: 10, schedule: m3.schedule, onConfirmed: () => { calls2++; return new Promise<void>((r) => { finish = r; }); } });
+      const p2 = t2.run();
+      await tick();
+      m3.fireAll();
+      await p2;
+      finish();
+      await tick();
+      assert.equal(await tx.retryIndexing(record(h("93")), async () => { calls2++; }, { timeoutMs: 0 }), "indexed");
+      assert.equal(calls2, 1);
+      assert.equal(t2.c.writes, 1);
+    }
+  }
+  ok("shared indexing outcome: pending/failed/timed-out callbacks never report INDEXED early, no parallel or duplicate runs, no extra writes");
+
+  console.log(`\n${results.length}/13 tx receipt recovery checks passed`);
+  assert.equal(results.length, 13);
 }
 
 main().catch((err) => {

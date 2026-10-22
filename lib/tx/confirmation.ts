@@ -12,7 +12,7 @@ export const UNKNOWN_CONFIRMATION_MESSAGE = "Confirmation status is unknown righ
 export const TX_RECORD_PREFIX = "pairfi:tx:";
 
 export type RawReceipt = {
-  status?: string;
+  status?: unknown;
   transactionHash?: string;
   from?: string;
   blockNumber?: bigint | number | string | null;
@@ -54,14 +54,26 @@ export function submissionKey(chainId: number, account: string, steps: { label: 
   return `${chainId}:${lc(account)}:${JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? `${v}n` : v))}`;
 }
 
+const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+export const isTxHash = (v: unknown): v is `0x${string}` => typeof v === "string" && TX_HASH.test(v);
+export const isAddressLike = (v: unknown): v is `0x${string}` => typeof v === "string" && ADDRESS.test(v);
+
+export type ReceiptVerdict = "confirmed" | "reverted" | "mismatch" | "incomplete";
+
 /**
- * A receipt is attributable only if it is for this hash and (when the provider reports a sender) this account.
- * The receipt client is bound to the active chain, so chain identity is enforced by the caller's client.
+ * Definitive attribution needs a well-formed transactionHash equal to the expected hash AND a well-formed `from`
+ * equal to the expected account (case-insensitive). No independently verified substitute exists in this codebase,
+ * so missing or malformed fields are "incomplete" (=> UNKNOWN), never confirmed.
+ * Status: viem's formatted receipts use exactly "success" | "reverted" (formatted from RPC 0x1 / 0x0). Raw RPC
+ * values ("0x1"/"0x0"), numbers, booleans, missing or any other status are deliberately NOT interpreted => "incomplete".
  */
-export function receiptAttributable(receipt: RawReceipt, hash: string, account: string): boolean {
-  if (receipt.transactionHash && lc(receipt.transactionHash) !== lc(hash)) return false;
-  if (receipt.from && lc(receipt.from) !== lc(account)) return false;
-  return true;
+export function classifyReceipt(receipt: RawReceipt | null | undefined, hash: string, account: string): ReceiptVerdict {
+  if (!receipt || !isTxHash(receipt.transactionHash) || !isAddressLike(receipt.from)) return "incomplete";
+  if (lc(receipt.transactionHash) !== lc(hash) || lc(receipt.from) !== lc(account)) return "mismatch";
+  if (receipt.status === "success") return "confirmed";
+  if (receipt.status === "reverted") return "reverted";
+  return "incomplete";
 }
 
 function validRecord(r: unknown): r is TxRecord {
@@ -162,8 +174,14 @@ export async function reconcileStoredTransaction(
     return { status: "unknown", record: next };
   }
   if (!receipt) return { status: "pending", record };
-  if (!receiptAttributable(receipt, record.hash, record.account)) return { status: "not_attributable", reason: "Receipt does not match this transaction or account." };
-  const chainStatus: ChainStatus = receipt.status === "success" ? "confirmed" : "reverted";
+  const verdict = classifyReceipt(receipt, record.hash, record.account);
+  if (verdict === "mismatch") return { status: "not_attributable", reason: "Receipt does not match this transaction or account." };
+  if (verdict === "incomplete") {
+    const next = { ...record, chainStatus: "unknown" as const, updatedAt: (opts.now ?? (() => new Date()))().toISOString() };
+    opts.store?.save(next);
+    return { status: "unknown", record: next };
+  }
+  const chainStatus: ChainStatus = verdict;
   const next: TxRecord = { ...record, chainStatus, updatedAt: (opts.now ?? (() => new Date()))().toISOString() };
   opts.store?.save(next);
   return { status: chainStatus === "confirmed" ? "confirmed" : "reverted", record: next };

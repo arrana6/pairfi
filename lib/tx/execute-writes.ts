@@ -6,7 +6,8 @@ import { HOSTED_TRADING_LOCK_MESSAGE, hostedWriteBlocked } from "@/lib/preview/h
 import {
   browserTxRecordStore,
   INDEXING_DELAY_MESSAGE,
-  receiptAttributable,
+  classifyReceipt,
+  isTxHash,
   reconcileStoredTransaction,
   submissionKey,
   UNKNOWN_CONFIRMATION_MESSAGE,
@@ -33,6 +34,9 @@ export type TxStage = "idle" | "preparing" | "wallet" | "submitting" | "pending"
  * - reverted: on-chain revert receipt             (stage "failed", retry allowed)
  * - replaced: the nonce was used by another tx    (stage "failed" unless repriced and successful)
  */
+export type StepStatus = "skipped" | "pending" | "confirmed" | "reverted" | "replaced" | "unknown" | "not_executed";
+export type StepProgress = { index: number; label: string; status: StepStatus; hash?: Hash };
+
 export type TxState = {
   stage: TxStage;
   hash?: Hash;
@@ -46,6 +50,10 @@ export type TxState = {
   /** False when another submission would duplicate a confirmed or possibly-mined transaction. */
   canRetry?: boolean;
   replacedBy?: Hash;
+  /** Per-step receipts, tracked separately from overall workflow completion. */
+  steps?: StepProgress[];
+  /** "complete" only when every step is confirmed or verified-skipped; "incomplete" when a later step did not land. */
+  workflow?: "running" | "complete" | "incomplete";
 };
 
 export type WriteStep<TAbi extends Abi = Abi> = {
@@ -75,21 +83,67 @@ const defaultScheduler: Scheduler = (fn, ms) => {
   return () => clearTimeout(t);
 };
 
-/** In-session guards: a hash's completion callback runs once; an identical write is not resubmitted while its outcome is open. */
-const callbacksRun = new Set<string>();
+/**
+ * In-session guards:
+ * - indexing: one in-flight completion per chain/account/hash; the lock is held until the underlying promise
+ *   settles (even after a caller's timeout), and a hash is "indexed" only after a callback actually succeeded.
+ * - openSubmissions: an identical write is not resubmitted while its outcome is open (pending/unknown).
+ * - incompleteWorkflows: steps confirmed in a workflow that did not complete; they are never auto-repeated and are
+ *   only skipped or redone after re-reading current chain state through the step's `skip` reader.
+ */
+const indexed = new Set<string>();
+const indexingInFlight = new Map<string, Promise<"ok" | "failed">>();
 const openSubmissions = new Map<string, Hash | "in-flight">();
+const incompleteWorkflows = new Map<string, Map<number, Hash>>();
 
 /** Test seam: clears in-memory guards. */
 export function resetTxGuardsForTests() {
-  callbacksRun.clear();
+  indexed.clear();
+  indexingInFlight.clear();
   openSubmissions.clear();
+  incompleteWorkflows.clear();
 }
 
 const DEFAULT_INDEXING_TIMEOUT_MS = 20_000;
+const indexingId = (chainId: number, account: string, hash: string) => `${chainId}:${account.toLowerCase()}:${hash.toLowerCase()}`;
+
+/**
+ * Run (or join) the completion callback for one confirmed hash.
+ * Returns "indexed" only if a callback for this identity actually succeeded; "pending" while one is still running;
+ * "delayed" when it failed or this caller timed out.
+ */
+async function runIndexing(
+  id: string,
+  callback: () => void | Promise<void>,
+  timeoutMs: number,
+  schedule: Scheduler,
+): Promise<IndexingStatus> {
+  if (indexed.has(id)) return "indexed";
+  const existing = indexingInFlight.get(id);
+  if (existing) {
+    const joined = await withTimeout(existing, timeoutMs, schedule);
+    return joined === "ok" ? "indexed" : joined === "failed" ? "delayed" : "pending";
+  }
+  const run = Promise.resolve()
+    .then(callback)
+    .then(
+      () => "ok" as const,
+      () => "failed" as const,
+    );
+  indexingInFlight.set(id, run);
+  void run.then((outcome) => {
+    if (outcome === "ok") indexed.add(id);
+    if (indexingInFlight.get(id) === run) indexingInFlight.delete(id);
+  });
+  const outcome = await withTimeout(run, timeoutMs, schedule);
+  if (outcome === "ok") indexed.add(id);
+  return outcome === "ok" ? "indexed" : "delayed";
+}
 
 /**
  * Wallet write lifecycle shared by Launch, Buy, Sell, graduation, and secondary-pair signing.
  * The hosted lock runs before simulation, allowance checks, and writeContract.
+ * Returns the final step's hash only when the whole workflow completed; never an earlier approval hash.
  */
 export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
   env?: Record<string, string | undefined>;
@@ -152,12 +206,31 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
     });
     return null;
   }
+  // A previous run of this exact workflow confirmed some steps but did not complete.
+  const priorConfirmed = incompleteWorkflows.get(key) ?? null;
+  if (priorConfirmed) {
+    for (const index of priorConfirmed.keys()) {
+      if (!steps[index]?.skip) {
+        setState({
+          stage: "failed",
+          error: `"${steps[index]?.label ?? "A step"}" already confirmed in an incomplete attempt and its current chain state cannot be re-read here. Refresh before trying again.`,
+          hash: priorConfirmed.get(index),
+          chainId,
+          account,
+          workflow: "incomplete",
+          canRetry: false,
+        });
+        return null;
+      }
+    }
+  }
   openSubmissions.set(key, "in-flight");
 
   const base = { chainId, account };
-  let lastHash: Hash | null = null;
+  const progress: StepProgress[] = steps.map((step, index) => ({ index, label: step.label, status: "not_executed" }));
+  const snapshot = () => progress.map((p) => ({ ...p }));
+  const confirmedSteps = new Map<number, Hash>();
   let indexing: IndexingStatus = "indexed";
-  let confirmedAny = false;
   const save = (record: Omit<TxRecord, "version" | "key" | "chainId" | "account" | "updatedAt">) => {
     try {
       store?.save({ version: 2, key, chainId, account, updatedAt: now().toISOString(), ...record });
@@ -170,15 +243,29 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
     if (!settledKey) openSubmissions.delete(key);
     settledKey = true;
   };
+  const keepOpen = () => {
+    settledKey = true;
+  };
+  /** A step did not land. Earlier confirmed steps are kept and the workflow is INCOMPLETE, never complete. */
+  const incomplete = (failure: Partial<TxState> & { stage: TxStage }) => {
+    if (confirmedSteps.size > 0) incompleteWorkflows.set(key, new Map(confirmedSteps));
+    setState({ ...base, ...failure, steps: snapshot(), workflow: confirmedSteps.size > 0 ? "incomplete" : failure.workflow });
+    return null;
+  };
 
   try {
-    setState({ stage: "preparing", label: `Checking wallet on ${activeChain.name}`, ...base });
+    setState({ stage: "preparing", label: `Checking wallet on ${activeChain.name}`, ...base, steps: snapshot(), workflow: "running" });
     await getSigningClient(address, true);
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
-      if (step.skip && (await step.skip())) continue;
+      // `skip` re-reads current chain state (e.g. allowance). Steps confirmed earlier are only skipped through it.
+      if (step.skip && (await step.skip())) {
+        progress[i].status = "skipped";
+        progress[i].hash = priorConfirmed?.get(i);
+        continue;
+      }
 
-      setState({ stage: "preparing", label: step.label, ...base });
+      setState({ stage: "preparing", label: step.label, ...base, steps: snapshot(), workflow: "running" });
       const { request } = await publicClient.simulateContract({
         account: address,
         address: step.address,
@@ -190,12 +277,12 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
       } as never);
 
       const signer = await getSigningClient(address);
-      setState({ stage: "wallet", label: step.label, ...base });
+      setState({ stage: "wallet", label: step.label, ...base, steps: snapshot(), workflow: "running" });
       const hash = await signer.writeContract({ ...(request as object), chain: activeChain } as never);
-      lastHash = hash;
       openSubmissions.set(key, hash);
+      progress[i] = { index: i, label: step.label, status: "pending", hash };
       save({ hash, label: step.label, stepIndex: i, chainStatus: "pending", indexing: "pending" });
-      setState({ stage: "pending", hash, label: step.label, chainStatus: "pending", canRetry: false, ...base });
+      setState({ stage: "pending", hash, label: step.label, chainStatus: "pending", canRetry: false, ...base, steps: snapshot(), workflow: "running" });
 
       // From here a failure is never a fabricated "failed receipt".
       let replacement: ReplacementInfo | null = null;
@@ -205,103 +292,102 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
       } catch (err) {
         const replaced = replacementFromError(err);
         if (replaced) {
+          progress[i].status = "replaced";
           save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending" });
           closeKey();
-          setState({ stage: "failed", hash, label: step.label, chainStatus: "replaced", error: `Transaction was ${replaced} by another transaction with the same nonce. It did not execute.`, canRetry: !confirmedAny, ...base });
-          return null;
+          return incomplete({ stage: "failed", hash, label: step.label, chainStatus: "replaced", error: `Transaction was ${replaced} by another transaction with the same nonce. It did not execute.`, canRetry: true });
         }
+        progress[i].status = "unknown";
         save({ hash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending" });
-        // Outcome unknown: keep the submission open so it is not resubmitted.
-        settledKey = true;
-        setState({ stage: "pending", hash, label: step.label, chainStatus: "unknown", message: UNKNOWN_CONFIRMATION_MESSAGE, error: humanizeError(err), canRetry: false, ...base });
-        return null;
+        keepOpen();
+        return incomplete({ stage: "pending", hash, label: step.label, chainStatus: "unknown", message: UNKNOWN_CONFIRMATION_MESSAGE, error: humanizeError(err), canRetry: false });
       }
 
-      let confirmedHash: Hash = hash;
+      let receiptHash: Hash = hash;
       const rep = replacement as ReplacementInfo | null;
       if (rep) {
-        const newHash = (rep.transaction?.hash ?? rep.transactionReceipt?.transactionHash) as Hash | undefined;
-        if (rep.reason !== "repriced" || !newHash) {
+        const newHash = rep.transaction?.hash ?? rep.transactionReceipt?.transactionHash;
+        if (rep.reason !== "repriced" || !isTxHash(newHash)) {
+          progress[i].status = "replaced";
           save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending" });
           closeKey();
-          setState({ stage: "failed", hash, replacedBy: newHash, label: step.label, chainStatus: "replaced", error: `Transaction was ${rep.reason} by another transaction with the same nonce. It did not execute.`, canRetry: !confirmedAny, ...base });
-          return null;
+          return incomplete({ stage: "failed", hash, replacedBy: isTxHash(newHash) ? newHash : undefined, label: step.label, chainStatus: "replaced", error: `Transaction was ${rep.reason} by another transaction with the same nonce. It did not execute.`, canRetry: true });
         }
-        confirmedHash = newHash;
+        receiptHash = newHash;
+        progress[i].hash = newHash;
       }
 
-      if (!receiptAttributable(receipt, confirmedHash, account)) {
-        save({ hash: confirmedHash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending" });
-        settledKey = true;
-        setState({ stage: "pending", hash: confirmedHash, label: step.label, chainStatus: "unknown", message: "The receipt returned does not match this transaction or account. Status unknown.", canRetry: false, ...base });
-        return null;
+      const verdict = classifyReceipt(receipt, receiptHash, account);
+      if (verdict !== "confirmed" && verdict !== "reverted") {
+        progress[i].status = "unknown";
+        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending" });
+        keepOpen();
+        return incomplete({
+          stage: "pending",
+          hash: receiptHash,
+          label: step.label,
+          chainStatus: "unknown",
+          message: verdict === "mismatch" ? "The receipt returned does not match this transaction or account. Status unknown." : "The receipt returned is incomplete or has no recognised status. Status unknown; do not submit again.",
+          canRetry: false,
+        });
       }
-      if (receipt.status !== "success") {
-        save({ hash: confirmedHash, label: step.label, stepIndex: i, chainStatus: "reverted", indexing: "pending" });
+      if (verdict === "reverted") {
+        progress[i].status = "reverted";
+        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "reverted", indexing: "pending" });
         closeKey();
-        setState({ stage: "failed", hash: confirmedHash, label: step.label, chainStatus: "reverted", error: "Transaction reverted on-chain.", canRetry: true, ...base });
-        return null;
+        return incomplete({ stage: "failed", hash: receiptHash, label: step.label, chainStatus: "reverted", error: "Transaction reverted on-chain.", canRetry: true });
       }
 
-      lastHash = confirmedHash;
-      confirmedAny = true;
-      openSubmissions.set(key, confirmedHash);
-      save({ hash: confirmedHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: "pending" });
-      // Intermediate steps stay busy so the next step is not raced; the final step is shown as confirmed immediately.
-      setState({ stage: i === steps.length - 1 ? "confirmed" : "preparing", hash: confirmedHash, label: step.label, chainStatus: "confirmed", indexing: "pending", canRetry: false, ...base });
+      progress[i].status = "confirmed";
+      confirmedSteps.set(i, receiptHash);
+      openSubmissions.set(key, receiptHash);
+      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: "pending" });
+      const final = i === steps.length - 1;
+      // Intermediate steps stay busy so the next step is not raced; only the final step shows as confirmed.
+      setState({ stage: final ? "confirmed" : "preparing", hash: receiptHash, label: step.label, chainStatus: "confirmed", indexing: "pending", canRetry: false, ...base, steps: snapshot(), workflow: final ? "complete" : "running" });
 
-      const stepIndexing = await runCompletion(confirmedHash, i);
-      if (stepIndexing === "delayed") indexing = "delayed";
-      save({ hash: confirmedHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: stepIndexing });
-      void runAnalytics(confirmedHash, i);
+      const stepIndexing = await runCompletion(receiptHash, i);
+      if (stepIndexing !== "indexed") indexing = "delayed";
+      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: stepIndexing });
+      void runAnalytics(receiptHash, i);
     }
     closeKey();
-    if (!lastHash) {
-      setState({ stage: "confirmed", label: steps[steps.length - 1]?.label, ...base, canRetry: false });
-      return null;
-    }
+    incompleteWorkflows.delete(key);
+    const finalIndex = steps.length - 1;
+    const finalHash = confirmedSteps.get(finalIndex) ?? null;
     setState({
       stage: "confirmed",
-      hash: lastHash,
-      label: steps[steps.length - 1]?.label,
-      chainStatus: "confirmed",
-      indexing,
-      message: indexing === "delayed" ? INDEXING_DELAY_MESSAGE : undefined,
+      hash: finalHash ?? undefined,
+      label: steps[finalIndex]?.label,
+      chainStatus: finalHash ? "confirmed" : undefined,
+      indexing: finalHash ? indexing : undefined,
+      message: finalHash && indexing !== "indexed" ? INDEXING_DELAY_MESSAGE : undefined,
       canRetry: false,
       ...base,
+      steps: snapshot(),
+      workflow: "complete",
     });
-    return lastHash;
+    return finalHash;
   } catch (err) {
-    // Only pre-submission failures reach here (simulation, wallet rejection, write failure).
+    // Only pre-submission failures of the current step reach here (simulation, wallet rejection, write failure).
     closeKey();
     const message = humanizeError(err);
     const rejected = /rejected in wallet/i.test(message);
-    if (confirmedAny && lastHash) {
-      setState({ stage: "confirmed", hash: lastHash, chainStatus: "confirmed", indexing, error: `A later step did not run: ${message}`, canRetry: false, ...base });
-      return lastHash;
+    const error = rejected
+      ? message
+      : message.startsWith("Transaction failed")
+        ? "Transaction simulation failed. Refresh the quote and try again."
+        : `Transaction simulation failed. ${message}`;
+    if (confirmedSteps.size > 0) {
+      return incomplete({ stage: "failed", error: `Earlier step(s) confirmed, but the operation did not complete: ${error}`, canRetry: true });
     }
-    const simulated = !rejected;
-    setState({
-      stage: "failed",
-      error: simulated
-        ? message.startsWith("Transaction failed")
-          ? "Transaction simulation failed. Refresh the quote and try again."
-          : `Transaction simulation failed. ${message}`
-        : message,
-      canRetry: true,
-      ...base,
-    });
+    setState({ stage: "failed", error, canRetry: true, ...base, steps: snapshot() });
     return null;
   }
 
   async function runCompletion(hash: Hash, stepIndex: number): Promise<IndexingStatus> {
     if (!onConfirmed) return "indexed";
-    const once = `${chainId}:${account}:${hash.toLowerCase()}`;
-    if (callbacksRun.has(once)) return "indexed";
-    callbacksRun.add(once);
-    const outcome = await settle(() => onConfirmed(hash, stepIndex), input.indexingTimeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, input.schedule ?? defaultScheduler);
-    if (outcome !== "ok") callbacksRun.delete(once); // allow a later manual indexing retry
-    return outcome === "ok" ? "indexed" : "delayed";
+    return runIndexing(indexingId(chainId, account, hash), () => onConfirmed(hash, stepIndex), input.indexingTimeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, input.schedule ?? defaultScheduler);
   }
 
   async function runAnalytics(hash: Hash, stepIndex: number) {
@@ -313,11 +399,13 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
   }
 }
 
-/** Retry only the completion (indexing) callback for a confirmed hash. Never simulates, signs or submits. */
+/**
+ * Retry only the completion (indexing) callback for a confirmed hash. Never simulates, signs or submits.
+ * Shares the per-hash indexing lock: never runs in parallel with an in-flight callback, never re-runs a succeeded one.
+ */
 export async function retryIndexing(record: TxRecord, onConfirmed: (hash: Hash, stepIndex: number) => void | Promise<void>, opts: { store?: TxRecordStore | null; timeoutMs?: number; schedule?: Scheduler; now?: () => Date } = {}): Promise<IndexingStatus> {
   if (record.chainStatus !== "confirmed") return "pending";
-  const outcome = await settle(() => onConfirmed(record.hash as Hash, record.stepIndex), opts.timeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, opts.schedule ?? defaultScheduler);
-  const indexing: IndexingStatus = outcome === "ok" ? "indexed" : "delayed";
+  const indexing = await runIndexing(indexingId(record.chainId, record.account, record.hash), () => onConfirmed(record.hash as Hash, record.stepIndex), opts.timeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, opts.schedule ?? defaultScheduler);
   try {
     opts.store?.save({ ...record, indexing, updatedAt: (opts.now ?? (() => new Date()))().toISOString() });
   } catch {
@@ -332,19 +420,17 @@ function replacementFromError(err: unknown): string | null {
   return null;
 }
 
-function settle(run: () => void | Promise<void>, timeoutMs: number, schedule: Scheduler): Promise<"ok" | "failed" | "timeout"> {
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, schedule: Scheduler): Promise<T | "timeout"> {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (s: "ok" | "failed" | "timeout") => {
+    const finish = (value: T | "timeout") => {
       if (done) return;
       done = true;
       cancel();
-      resolve(s);
+      resolve(value);
     };
     const cancel = timeoutMs > 0 ? schedule(() => finish("timeout"), timeoutMs) : () => {};
-    Promise.resolve()
-      .then(run)
-      .then(() => finish("ok"), () => finish("failed"));
+    void promise.then(finish);
   });
 }
 
