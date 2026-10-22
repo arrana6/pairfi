@@ -124,9 +124,32 @@ function newKey() {
 }
 
 /** Owner, creator and reviewer detail page. Decisions are never shown optimistically. */
+type DetailState = "loading" | "ready" | "not-found" | "sign-in" | "unavailable" | "revision-required";
+type DetailResult = { key: string; state: DetailState; detail: ProposalDetail | null };
+
+async function fetchProposalDetail(proposalId: string, revision: number | null, key: string): Promise<DetailResult> {
+  const suffix = revision != null ? `?revision=${revision}` : "";
+  try {
+    const response = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}${suffix}`, { cache: "no-store" });
+    const body = await response.json();
+    if (response.status === 404) return { key, state: "not-found", detail: null };
+    if (response.status === 401) return { key, state: "sign-in", detail: null };
+    if (!response.ok) return { key, state: "unavailable", detail: null };
+    if (body.requiresRevision) return { key, state: "revision-required", detail: null };
+    return { key, state: "ready", detail: body as ProposalDetail };
+  } catch {
+    return { key, state: "unavailable", detail: null };
+  }
+}
+
+/** Owner, creator and reviewer detail page. Decisions are never shown optimistically. */
 export function ProposalDetailClient({ proposalId, revision }: { proposalId: string; revision: number | null }) {
-  const [detail, setDetail] = useState<ProposalDetail | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "not-found" | "sign-in" | "unavailable" | "revision-required">("loading");
+  // Results are keyed by proposal and revision: a result for another proposal is never rendered.
+  const key = `${proposalId}#${revision ?? ""}`;
+  const [loaded, setLoaded] = useState<DetailResult | null>(null);
+  const current = loaded?.key === key ? loaded : null;
+  const state: DetailState = current?.state ?? "loading";
+  const detail = current?.detail ?? null;
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
@@ -135,24 +158,19 @@ export function ProposalDetailClient({ proposalId, revision }: { proposalId: str
   const [rejectError, setRejectError] = useState<string | null>(null);
   const keys = useRef<{ approve: string | null; reject: string | null }>({ approve: null, reject: null });
   const rejectButton = useRef<HTMLElement | null>(null);
+  const activeKey = useRef(key);
 
   const load = useCallback(async () => {
-    const suffix = revision != null ? `?revision=${revision}` : "";
-    try {
-      const response = await fetch(`/api/agents/proposals/${encodeURIComponent(proposalId)}${suffix}`, { cache: "no-store" });
-      const body = await response.json();
-      if (response.status === 404) return setState("not-found");
-      if (response.status === 401) return setState("sign-in");
-      if (!response.ok) return setState("unavailable");
-      if (body.requiresRevision) return setState("revision-required");
-      setDetail(body as ProposalDetail);
-      setState("ready");
-    } catch {
-      setState("unavailable");
-    }
-  }, [proposalId, revision]);
+    const result = await fetchProposalDetail(proposalId, revision, key);
+    if (activeKey.current === result.key) setLoaded(result);
+  }, [proposalId, revision, key]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    activeKey.current = key;
+    fetchProposalDetail(proposalId, revision, key).then((result) => {
+      if (activeKey.current === result.key) setLoaded(result);
+    });
+  }, [proposalId, revision, key]);
 
   async function post(path: string, payload: Record<string, unknown>) {
     setBusy(true);
@@ -170,7 +188,7 @@ export function ProposalDetailClient({ proposalId, revision }: { proposalId: str
   if (state === "loading") return <p role="status">Loading proposal…</p>;
   if (state === "not-found") return <p role="alert">Proposal not found.</p>;
   if (state === "sign-in") return <p role="alert"><Link href={`/agents?next=${encodeURIComponent(`/agents/proposals/${proposalId}${revision != null ? `?revision=${revision}` : ""}`)}`}>Sign in</Link> to view this proposal.</p>;
-  if (state === "revision-required") return <p role="alert">This link has no revision. Open the proposal's current revision to inspect it; nothing is authorized by this link.</p>;
+  if (state === "revision-required") return <p role="alert">This link has no revision. Open the proposal&apos;s current revision to inspect it; nothing is authorized by this link.</p>;
   if (state === "unavailable" || !detail) return <p role="alert">Proposal is unavailable right now. Actions are disabled.</p>;
 
   const refresh = async () => {

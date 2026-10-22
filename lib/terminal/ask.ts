@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { INTEL_WINDOWS, INTEL_WINDOW_MS, type IntelWindowId } from "@/lib/intel/constants";
 import { hostedDyorSchema, parseReportRequest, ReportError, validateQuestion, validateHostedDyorReport, type HostedDyorReport, type ReportRequest } from "@/lib/intel/report-contract";
-import type { MarketScope } from "./market-scope";
+import { isScopeWindow, type MarketScope, type ScopeWindow } from "./market-scope";
 
 export type AskMarket = {
   chainId: number;
@@ -127,9 +127,18 @@ export async function fetchResearch(m: AskMarket, window: IntelWindowId, questio
   } finally { clearTimeout(timer!); signal.removeEventListener("abort", onAbort!); }
 }
 
+/** Ask's default window (ask-panel) and the Watch scope default (marketScope) are both "24h". */
+export const ASK_WATCH_DEFAULT_WINDOW: ScopeWindow = "24h";
+
+/** A Watch measures the Ask window when Watch supports it; Ask-only windows (7d) measure the shared default. */
+export function watchWindowFromAsk(window: IntelWindowId): ScopeWindow {
+  return isScopeWindow(window) ? window : ASK_WATCH_DEFAULT_WINDOW;
+}
+
 export function watchFromAsk(m: AskMarket, window: IntelWindowId): MarketScope {
   askRequest(m, window);
   return { chainId: m.chainId, asset: m.asset.toLowerCase(), venueId: m.venueId, poolId: m.poolId.toLowerCase(), pairLabel: m.pairLabel, href: m.marketHref,
+    window: watchWindowFromAsk(window),
     research: { marketKey: m.marketKey.toLowerCase(), baseToken: m.baseToken.toLowerCase(), quoteToken: m.quoteToken.toLowerCase(), assetSide: m.assetSide, window } };
 }
 export function safeEvidenceUrl(value: string | null | undefined): string | null {

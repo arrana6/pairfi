@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type QueueRowView = {
   proposalId: string;
@@ -98,37 +98,63 @@ export function ReviewQueueView({ status, data, staleRows, filtersActive, error 
   );
 }
 
+type QueueOutcome =
+  | { kind: "ok"; data: QueueResponse }
+  | { kind: "status"; status: QueueStatus; error?: string | null };
+type QueueResult = { key: string; status: QueueStatus; data: QueueResponse | null; rows: QueueRowView[]; error: string | null };
+
+async function fetchQueue(view: string, search: string, cursor: string | null): Promise<QueueOutcome> {
+  const params = new URLSearchParams({ view });
+  if (search.trim()) params.set("q", search.trim());
+  if (cursor) params.set("cursor", cursor);
+  try {
+    const response = await fetch(`/api/agents/review/proposals?${params.toString()}`, { cache: "no-store" });
+    const body = await response.json();
+    if (response.status === 401) return { kind: "status", status: body.code === "SESSION_EXPIRED" ? "session-expired" : "unauthorized" };
+    if (response.status === 403) return { kind: "status", status: "unauthorized" };
+    if (!response.ok) return { kind: "status", status: "unavailable", error: typeof body.error === "string" ? body.error : null };
+    return { kind: "ok", data: body as QueueResponse };
+  } catch {
+    return { kind: "status", status: "unavailable", error: "network error" };
+  }
+}
+
 /** Reviewer queue. No bulk approval, no approve-from-score shortcut, no optimistic decisions. */
 export function ReviewQueueClient() {
   const [view, setView] = useState("needs_review");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<QueueStatus>("loading");
-  const [data, setData] = useState<QueueResponse | null>(null);
-  const [rows, setRows] = useState<QueueRowView[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  // Rows are keyed by the exact query: a response for an older view or search is never shown.
+  const queryKey = `${view}\n${search.trim()}`;
+  const [result, setResult] = useState<QueueResult | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const activeKey = useRef(queryKey);
+  const current = result?.key === queryKey ? result : null;
+  const status: QueueStatus = !current || pending === queryKey ? "loading" : current.status;
+  const data = current?.data ?? null;
+  const rows = current?.rows ?? [];
+  const error = current?.error ?? null;
+
+  const apply = useCallback((key: string, cursor: string | null, outcome: QueueOutcome) => {
+    if (activeKey.current !== key) return;
+    setResult((prev) => {
+      const base = prev?.key === key ? prev : { key, status: "loading" as QueueStatus, data: null, rows: [], error: null };
+      if (outcome.kind === "ok") return { key, status: "ready", data: outcome.data, rows: cursor ? [...base.rows, ...outcome.data.rows] : outcome.data.rows, error: base.error };
+      return { ...base, status: outcome.status, error: outcome.error !== undefined ? outcome.error : base.error };
+    });
+    setPending((p) => (p === key ? null : p));
+  }, []);
 
   const load = useCallback(async (cursor: string | null) => {
-    setStatus("loading");
-    const params = new URLSearchParams({ view });
-    if (search.trim()) params.set("q", search.trim());
-    if (cursor) params.set("cursor", cursor);
-    try {
-      const response = await fetch(`/api/agents/review/proposals?${params.toString()}`, { cache: "no-store" });
-      const body = await response.json();
-      if (response.status === 401) return setStatus(body.code === "SESSION_EXPIRED" ? "session-expired" : "unauthorized");
-      if (response.status === 403) return setStatus("unauthorized");
-      if (!response.ok) { setError(typeof body.error === "string" ? body.error : null); return setStatus("unavailable"); }
-      const next = body as QueueResponse;
-      setData(next);
-      setRows((prev) => (cursor ? [...prev, ...next.rows] : next.rows));
-      setStatus("ready");
-    } catch {
-      setError("network error");
-      setStatus("unavailable");
-    }
-  }, [view, search]);
+    const key = queryKey;
+    setPending(key);
+    apply(key, cursor, await fetchQueue(view, search, cursor));
+  }, [view, search, queryKey, apply]);
 
-  useEffect(() => { void load(null); }, [load]);
+  useEffect(() => {
+    const key = queryKey;
+    activeKey.current = key;
+    fetchQueue(view, search, null).then((outcome) => apply(key, null, outcome));
+  }, [view, search, queryKey, apply]);
 
   return (
     <section aria-labelledby="agents-review-title" className="space-y-3">

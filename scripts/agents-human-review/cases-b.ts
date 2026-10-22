@@ -23,6 +23,7 @@ import {
 } from "../../lib/agents/live/review/service";
 import { HOSTED_LOCK_MESSAGE, LINK_MISMATCH_MESSAGE, REVISION_TTL_MS, UNSUPPORTED_LABEL } from "../../lib/agents/live/review/policy";
 import { approveNow, rejectNow, submitManual } from "./cases-a";
+import { hostedWriteBlocked, stampHostedConfigResponse, tradingPathLocked } from "../../lib/preview/hosted-trading-lock";
 import {
   action,
   BASE,
@@ -260,10 +261,38 @@ export const casesB: [string, string, () => Promise<void>][] = [
     assert.equal(exec.outcome, "LOCKED");
     assert.equal(calls.length, 0, "no account, simulation, allowance or write call");
     assert.equal(h.creatorCalls.length, before, "no creator allowance/balance reads while locked");
+    // RC2 shared helper is the only panel lock: it must be imported, fed the config flag, and guard every write.
     const panel = source("components/add-pair-panel.tsx");
-    assert.match(panel, /const hostedLocked = !config \|\| config\.previewLockTrading !== false;/);
-    assert.match(panel, /if \(hostedLocked \|\| !canSign\) return;/);
-    assert.match(panel, /disabled=\{hostedLocked \|\|/);
+    assert.match(panel, /import \{ tradingPathLocked \} from "@\/lib\/preview\/hosted-trading-lock";/);
+    assert.match(panel, /const previewLocked = tradingPathLocked\(config\?\.previewLockTrading\);/);
+    assert.doesNotMatch(panel, /previewLockTrading !== false|hostedLocked/, "no inline lock expression replaces the helper");
+    const launchAt = panel.indexOf("const launch = async () => {");
+    assert.ok(launchAt > 0, "launch handler present");
+    const launchBody = panel.slice(launchAt, panel.indexOf("\n  };", launchAt));
+    const statements = launchBody.split("\n").slice(1).map((l) => l.trim()).filter((l) => l && !l.startsWith("//"));
+    assert.match(statements[0], /^if \(previewLocked \|\| !canSign \|\|.*\) return;$/, "the lock guard is the first statement of launch()");
+    const guardAt = launchBody.indexOf("if (previewLocked");
+    const feeGuardAt = launchBody.indexOf('if (typeof activationFee !== "bigint") return;');
+    assert.ok(feeGuardAt > guardAt, "unknown activation fee guard present after the lock guard");
+    for (const write of ["tx.run(", "functionName:"]) {
+      const at = launchBody.indexOf(write);
+      assert.ok(at > feeGuardAt, `${write} only after the lock and fee guards`);
+    }
+    assert.equal(panel.split("tx.run(").length - 1, 1, "launch() is the only write entry point in the panel");
+    assert.ok(panel.indexOf("tx.run(") > launchAt && panel.indexOf("tx.run(") < launchAt + launchBody.length, "tx.run lives inside launch()");
+    assert.doesNotMatch(panel, /writeContract|simulateContract|sendTransaction|signTypedData|useWriteContract|useSimulateContract/, "no direct simulate/sign/broadcast in the panel");
+    assert.match(panel, /disabled=\{previewLocked \|\| typeof activationFee !== "bigint" \|\|/, "button disabled under lock and unknown fee");
+    assert.match(panel, /previewLocked \? "Secondary pair locked in this preview"/);
+    assert.match(panel, /Secondary pair signing is locked in this preview\./);
+    // Behaviour of the helper: hosted config can never unlock, and the hosted config route forces the flag on.
+    for (const hostedEnv of [{ VERCEL: "1" }, { NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK: "1" }, { VERCEL: "1", PAIRFI_PREVIEW_LOCK_TRADING: "false" }, { PAIRFI_PREVIEW_LOCK_TRADING: "true" }]) {
+      for (const flag of [undefined, false, true]) assert.equal(tradingPathLocked(flag, hostedEnv), true, `hosted ${JSON.stringify(hostedEnv)} + config ${String(flag)} stays locked`);
+      assert.equal(hostedWriteBlocked(["approve", "launchSecondaryPair"], hostedEnv), true, "secondary pair write batch refused");
+      const stamped = await stampHostedConfigResponse(new Response(JSON.stringify({ previewLockTrading: false }), { headers: { "content-type": "application/json" } }), hostedEnv);
+      assert.equal(((await stamped.json()) as { previewLockTrading: boolean }).previewLockTrading, true, "hosted /api/config forces previewLockTrading");
+    }
+    assert.equal(tradingPathLocked(true, {}), true, "explicit config lock locks off-host");
+    assert.equal(tradingPathLocked(false, {}), false, "off-host local proofs stay open only on explicit false");
     for (const file of ["lib/agents/live/review/service.ts", "lib/agents/live/review/http.ts", "lib/agents/live/review/next-route.ts", "lib/agents/live/review/route-core.ts", "lib/agents/live/review/facts.ts", "components/agents/live/review/proposal-detail.tsx", "components/agents/live/review/review-queue.tsx"]) {
       assert.doesNotMatch(source(file), /writeContract|sendTransaction|privateKey|signTypedData|eth_sign/, file);
     }
