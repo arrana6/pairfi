@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { IndexingStatus, TxRecord, TxRecordStore } from "@/lib/tx/confirmation";
+import type { IndexingStatus, TxRecord, TxRecordChange, TxRecordStore } from "@/lib/tx/confirmation";
 import { buildHistory, type ReceiptReader, type TxHistoryEntry } from "@/lib/tx/history";
 
 export type TxHistoryScope = { account: string; chainId: number };
@@ -33,8 +33,10 @@ export function useTxHistoryCore(input: {
   reconcile: TxHistoryReconcile;
   retry: TxHistoryRetry;
   indexingCallbackId?: string;
+  /** Record-write notifications (same tab and cross-tab). Changes for other accounts/chains are ignored. */
+  subscribe?: (listener: (change: TxRecordChange) => void) => () => void;
 }) {
-  const { store, reader, reconcile, retry, indexingCallbackId } = input;
+  const { store, reader, reconcile, retry, indexingCallbackId, subscribe } = input;
   const account = input.scope?.account.toLowerCase() ?? null;
   const chainId = input.scope?.chainId ?? null;
   const scope = useMemo<TxHistoryScope | null>(() => (account && chainId !== null ? { account, chainId } : null), [account, chainId]);
@@ -48,7 +50,9 @@ export function useTxHistoryCore(input: {
   }, [key]);
 
   // Hints for the current scope, computed synchronously so a switch never shows the previous scope's rows.
-  const hints = useMemo(() => (scope ? buildHistory(store, scope.chainId, scope.account) : []), [scope, store]);
+  const [version, setVersion] = useState(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` deliberately re-reads the store after a write
+  const hints = useMemo(() => (scope ? buildHistory(store, scope.chainId, scope.account) : []), [scope, store, version]);
 
   /** Start one receipt-only reconciliation for `runScope`; publishes only if still the latest request for that scope. */
   const start = useCallback(
@@ -74,6 +78,22 @@ export function useTxHistoryCore(input: {
     else seq.current++; // invalidate any in-flight request
   }, [scope, reader, start]);
 
+  // Hashes currently displayed for the committed scope; a write for a hash not in this set triggers reconciliation.
+  const known = useRef<Set<string>>(new Set());
+
+  // New or updated records (this tab or another tab) refresh the view for the current scope only.
+  useEffect(() => {
+    if (!subscribe || !scope) return;
+    const runKey = scopeKey(scope);
+    return subscribe((change) => {
+      if (change.chainId !== scope.chainId || change.account.toLowerCase() !== scope.account) return;
+      if (currentKey.current !== runKey) return;
+      setVersion((v) => v + 1);
+      setSnapshot((prev) => (prev.key === runKey ? { ...prev, entries: buildHistory(store, scope.chainId, scope.account) } : prev));
+      if (reader && !known.current.has(change.hash.toLowerCase())) void start(scope, reader);
+    });
+  }, [subscribe, scope, store, reader, start]);
+
   const refresh = useCallback(async () => {
     if (!scope || !reader) return;
     setSnapshot({ key, entries: buildHistory(store, scope.chainId, scope.account), status: "loading", failed: [] });
@@ -86,6 +106,10 @@ export function useTxHistoryCore(input: {
     if (snapshot.key !== key) return { entries: hints, status: "loading" as TxHistoryStatus, failed: [] as string[] };
     return { entries: snapshot.entries.filter((e) => belongs(e, scope)), status: snapshot.status, failed: snapshot.failed };
   }, [scope, key, snapshot, hints, reader]);
+
+  useEffect(() => {
+    known.current = new Set(visible.entries.map((e) => e.hash.toLowerCase()));
+  }, [visible.entries]);
 
   const retryIndexing = useCallback(
     async (hash: string): Promise<IndexingStatus | "not_allowed" | "unverified"> => {

@@ -85,11 +85,53 @@ function validRecord(r: unknown): r is TxRecord {
   return !!x && x.version === 2 && typeof x.hash === "string" && typeof x.account === "string" && typeof x.chainId === "number" && typeof x.key === "string";
 }
 
+/** Identity of a changed record. Listeners must still scope by chainId + account before using it. */
+export type TxRecordChange = { chainId: number; account: string; hash: string };
+const recordListeners = new Set<(change: TxRecordChange) => void>();
+
+function emitRecordChange(change: TxRecordChange) {
+  for (const listener of [...recordListeners]) {
+    try {
+      listener(change);
+    } catch {
+      /* a listener failure never affects the write */
+    }
+  }
+}
+
+/** Parse a storage key written by browserTxRecordStore back into its identity, or null for foreign keys. */
+export function parseTxRecordKey(key: string | null | undefined): TxRecordChange | null {
+  if (!key || !key.startsWith(TX_RECORD_PREFIX)) return null;
+  const [chain, account, hash] = key.slice(TX_RECORD_PREFIX.length).split(":");
+  const chainId = Number(chain);
+  if (!Number.isInteger(chainId) || !account || !hash) return null;
+  return { chainId, account: lc(account), hash: lc(hash) };
+}
+
+/**
+ * Subscribe to record writes: same-document saves (any store) and, in a browser, `storage` events from other tabs
+ * for this store's keys. Returns an unsubscribe function. Never reads or exposes anything but record identity.
+ */
+export function subscribeTxRecords(listener: (change: TxRecordChange) => void): () => void {
+  recordListeners.add(listener);
+  const win = typeof window === "undefined" ? null : window;
+  const onStorage = (event: StorageEvent) => {
+    const change = parseTxRecordKey(event.key);
+    if (change) listener(change);
+  };
+  win?.addEventListener("storage", onStorage);
+  return () => {
+    recordListeners.delete(listener);
+    win?.removeEventListener("storage", onStorage);
+  };
+}
+
 export function memoryTxRecordStore(): TxRecordStore & { all(): TxRecord[] } {
   const rows = new Map<string, TxRecord>();
   return {
     save(record) {
       rows.set(recordId(record.chainId, record.account, record.hash), { ...record, account: lc(record.account), hash: lc(record.hash) });
+      emitRecordChange({ chainId: record.chainId, account: lc(record.account), hash: lc(record.hash) });
     },
     byHash(chainId, account, hash) {
       return rows.get(recordId(chainId, account, hash)) ?? null;
@@ -144,7 +186,9 @@ export function browserTxRecordStore(): TxRecordStore | null {
         storage.setItem(TX_RECORD_PREFIX + recordId(record.chainId, record.account, record.hash), JSON.stringify({ ...record, account: lc(record.account), hash: lc(record.hash) }));
       } catch {
         /* quota or disabled storage: in-memory guards still apply */
+        return;
       }
+      emitRecordChange({ chainId: record.chainId, account: lc(record.account), hash: lc(record.hash) });
     },
     byHash(chainId, account, hash) {
       try {

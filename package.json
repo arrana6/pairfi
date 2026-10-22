@@ -16,6 +16,7 @@
     "validate:hosted-trading-lock": "node --import tsx scripts/validate-hosted-trading-lock.ts",
     "validate:tx-receipt-recovery": "node --import tsx scripts/validate-tx-receipt-recovery.ts",
     "validate:tx-history-hook": "node --import tsx scripts/validate-tx-history-hook.tsx",
+    "validate:tx-history-ui": "node --import tsx scripts/validate-tx-history-ui.tsx",
     "validate:ask-trader-ui": "node --import tsx scripts/validate-ask-trader-ui.ts",
     "validate:ask-hosted-transport": "node --import tsx scripts/validate-ask-hosted-transport.ts",
     "validate:ask-watch-scope": "node --import tsx scripts/validate-ask-watch-scope.ts",

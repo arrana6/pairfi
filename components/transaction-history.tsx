@@ -14,22 +14,39 @@ const LABEL: Record<TxHistoryEntry["display"], string> = {
   unverified: "Saved, not yet verified",
 };
 
-/** Saved transactions for the connected account on the active chain. Shows indexing delays and replacements truthfully. */
-export function TransactionHistory({ indexingCallbackId }: { indexingCallbackId?: string }) {
+function indexingNote(e: TxHistoryEntry): string {
+  if (e.display !== "confirmed" || e.indexing === "indexed") return "";
+  return e.indexing === "delayed" ? " (PairFi indexing is delayed)" : " (PairFi is still indexing the result)";
+}
+
+/**
+ * Saved transactions for the connected account on the active chain. Shows indexing delays and replacements truthfully.
+ * Retry indexing only re-runs an allowlisted, non-signing callback; it never submits a transaction.
+ */
+export function TransactionHistory({ indexingCallbackId, showEmpty = false }: { indexingCallbackId?: string; showEmpty?: boolean }) {
   const { entries, status, retryIndexing } = useTxHistory({ indexingCallbackId });
-  if (entries.length === 0) return null;
+  if (entries.length === 0) {
+    if (!showEmpty) return null;
+    return (
+      <div data-testid="tx-history-empty" className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
+        {status === "loading" ? "Checking saved transactions…" : "No saved transactions for this wallet on this network in this browser tab."}
+      </div>
+    );
+  }
   return (
-    <div className="rounded-md border bg-card/60 p-3 text-sm">
-      <div className="mb-2 font-medium">Recent transactions
+    <div data-testid="tx-history" data-status={status} className="rounded-md border bg-card/60 p-3 text-sm">
+      <div className="mb-2 font-medium">
+        Recent transactions
         {status === "loading" ? " · checking…" : ""}
         {status === "partial" ? " · some receipts could not be checked; showing saved status" : ""}
-        {status === "unavailable" ? " · receipts unavailable; showing saved, unverified status" : ""}</div>
+        {status === "unavailable" ? " · receipts unavailable; showing saved, unverified status" : ""}
+      </div>
       <ul className="space-y-2">
         {entries.map((e) => (
-          <li key={e.hash} className="flex flex-wrap items-center justify-between gap-2">
+          <li key={e.hash} data-testid="tx-history-row" data-hash={e.hash} data-display={e.display} data-indexing={e.display === "confirmed" ? e.indexing : ""} className="flex flex-wrap items-center justify-between gap-2">
             <span>
               {e.label}: {LABEL[e.display]}
-              {e.display === "confirmed" && e.indexing !== "indexed" ? " (PairFi is still indexing the result)" : ""}
+              {indexingNote(e)}
               {e.replacedBy ? " → replaced by a newer transaction" : ""}
             </span>
             <span className="flex items-center gap-2">

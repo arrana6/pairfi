@@ -5,7 +5,7 @@ import { usePublicClient } from "wagmi";
 import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { useTxHistoryCore, type TxHistoryReconcile, type TxHistoryRetry } from "@/hooks/use-tx-history-core";
 import { activeChain } from "@/lib/chain/config";
-import { browserTxRecordStore } from "@/lib/tx/confirmation";
+import { browserTxRecordStore, subscribeTxRecords } from "@/lib/tx/confirmation";
 import { retryIndexingById } from "@/lib/tx/execute-writes";
 import { reconcileSessionRecordsDetailed, receiptReaderFrom } from "@/lib/tx/history";
 
@@ -26,5 +26,5 @@ export function useTxHistory(options: { indexingCallbackId?: string } = {}) {
   const scope = useMemo(() => (account && onChain ? { account, chainId: activeChain.id } : null), [account, onChain]);
   const reader = useMemo(() => receiptReaderFrom(publicClient), [publicClient]);
   const store = useMemo(() => browserTxRecordStore(), []);
-  return useTxHistoryCore({ scope, store, reader, reconcile, retry, indexingCallbackId: options.indexingCallbackId });
+  return useTxHistoryCore({ scope, store, reader, reconcile, retry, indexingCallbackId: options.indexingCallbackId, subscribe: subscribeTxRecords });
 }
