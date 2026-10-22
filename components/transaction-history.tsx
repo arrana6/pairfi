@@ -16,11 +16,14 @@ const LABEL: Record<TxHistoryEntry["display"], string> = {
 
 /** Saved transactions for the connected account on the active chain. Shows indexing delays and replacements truthfully. */
 export function TransactionHistory({ indexingCallbackId }: { indexingCallbackId?: string }) {
-  const { entries, reconciling, retryIndexing } = useTxHistory({ indexingCallbackId });
+  const { entries, status, retryIndexing } = useTxHistory({ indexingCallbackId });
   if (entries.length === 0) return null;
   return (
     <div className="rounded-md border bg-card/60 p-3 text-sm">
-      <div className="mb-2 font-medium">Recent transactions{reconciling ? " · checking…" : ""}</div>
+      <div className="mb-2 font-medium">Recent transactions
+        {status === "loading" ? " · checking…" : ""}
+        {status === "partial" ? " · some receipts could not be checked; showing saved status" : ""}
+        {status === "unavailable" ? " · receipts unavailable; showing saved, unverified status" : ""}</div>
       <ul className="space-y-2">
         {entries.map((e) => (
           <li key={e.hash} className="flex flex-wrap items-center justify-between gap-2">

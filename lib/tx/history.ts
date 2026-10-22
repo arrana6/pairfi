@@ -80,8 +80,24 @@ export async function reconcileSessionRecords(input: {
   reader: ReceiptReader | null;
   now?: () => Date;
 }): Promise<TxHistoryEntry[]> {
+  return (await reconcileSessionRecordsDetailed(input)).entries;
+}
+
+/**
+ * Same as reconcileSessionRecords, but every record is looked up independently (Promise.allSettled): one failed receipt
+ * lookup never blocks the others. `failed` lists hashes whose lookup failed this run; those keep their stored hint and
+ * an RPC failure is never turned into a revert. Confirmed/reverted still require a matching receipt (hash + from).
+ */
+export async function reconcileSessionRecordsDetailed(input: {
+  chainId: number;
+  account: string | null | undefined;
+  store: TxRecordStore | null;
+  reader: ReceiptReader | null;
+  now?: () => Date;
+}): Promise<{ entries: TxHistoryEntry[]; failed: string[] }> {
   const { chainId, account, store, reader } = input;
-  if (!account || !store) return [];
+  if (!account || !store) return { entries: [], failed: [] };
+  const failed = new Set<string>();
   if (reader) {
     const getReceipt = async (hash: string) => {
       try {
@@ -89,13 +105,15 @@ export async function reconcileSessionRecords(input: {
       } catch (err) {
         // viem throws TransactionReceiptNotFoundError while a tx is not yet mined: that is pending, not a failure.
         if ((err as { name?: string } | null)?.name === "TransactionReceiptNotFoundError") return null;
+        failed.add(hash.toLowerCase());
         throw err;
       }
     };
-    for (const entry of buildHistory(store, chainId, account)) {
-      if (entry.display === "replaced" || entry.verified) continue;
-      await reconcileTransaction(entry.record, { chainId, account }, getReceipt, { store, now: input.now });
-    }
+    const open = buildHistory(store, chainId, account).filter((entry) => entry.display !== "replaced" && !entry.verified);
+    const settled = await Promise.allSettled(open.map((entry) => reconcileTransaction(entry.record, { chainId, account }, getReceipt, { store, now: input.now })));
+    settled.forEach((s, i) => {
+      if (s.status === "rejected") failed.add(open[i].hash.toLowerCase());
+    });
   }
-  return buildHistory(store, chainId, account);
+  return { entries: buildHistory(store, chainId, account), failed: [...failed] };
 }
