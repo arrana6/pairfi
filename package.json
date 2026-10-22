@@ -51,6 +51,7 @@
     "validate:token-links": "tsx scripts/validate-token-links.ts",
     "validate:pair-layout": "tsx scripts/validate-pair-layout.ts",
     "validate:ohlcv": "tsx scripts/validate-ohlcv.ts",
+    "validate:analytics-denominators": "node --import tsx scripts/validate-analytics-denominators.ts",
     "validate:market-stats": "tsx scripts/validate-market-stats.ts",
     "validate:admin-recovery": "node --import tsx scripts/validate-admin-recovery.ts",
     "validate:admin-auth": "tsx scripts/validate-admin-auth.ts",

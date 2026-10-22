@@ -159,19 +159,20 @@ export type MarketSort = "trending" | "volume" | "gainers" | "losers" | "new" | 
 
 export function sortMarkets<T extends { volume24hUsd: string | number | null; change24h: number | null; createdAt: string; liquidityUsd: string | number | null; relative24h: number | null; marketCapUsd: string | number | null; trendingScore: number }>(list: T[], sort: MarketSort): T[] {
   const num = (v: string | number | null) => Number(v ?? 0);
+  const rank = (a: number | null, b: number | null, direction = -1) => a === null ? b === null ? 0 : 1 : b === null ? -1 : direction * (a - b);
   switch (sort) {
     case "volume":
       return list.sort((a, b) => num(b.volume24hUsd) - num(a.volume24hUsd));
     case "gainers":
-      return list.sort((a, b) => num(b.change24h) - num(a.change24h));
+      return list.sort((a, b) => rank(a.change24h, b.change24h));
     case "losers":
-      return list.sort((a, b) => num(a.change24h) - num(b.change24h));
+      return list.sort((a, b) => rank(a.change24h, b.change24h, 1));
     case "new":
       return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     case "liquidity":
       return list.sort((a, b) => num(b.liquidityUsd) - num(a.liquidityUsd));
     case "relative":
-      return list.sort((a, b) => num(b.relative24h) - num(a.relative24h));
+      return list.sort((a, b) => rank(a.relative24h, b.relative24h));
     case "marketcap":
       return list.sort((a, b) => num(b.marketCapUsd) - num(a.marketCapUsd));
     default:
@@ -179,7 +180,7 @@ export function sortMarkets<T extends { volume24hUsd: string | number | null; ch
   }
 }
 
-export async function listMarkets(opts: {
+export type MarketOptions = {
   quote?: string;
   type?: string;
   status?: string;
@@ -189,8 +190,9 @@ export async function listMarkets(opts: {
   includeHidden?: boolean;
   sort?: MarketSort;
   limit?: number;
-}) {
-  if (!(await indexerFollowsLiveFactory({ throwOnError: true }))) throw new Error("Native indexer is unavailable");
+};
+
+export function marketWhere(opts: MarketOptions) {
   const where: Prisma.PairWhereInput = {};
   if (!opts.includeHidden) where.hidden = false;
   if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();
@@ -219,7 +221,24 @@ export async function listMarkets(opts: {
       ...(isBytes32 ? [{ v4Graduation: { is: { poolId: lower } } }] : []),
     ];
   }
-  const pairs = await prisma.pair.findMany({ where, include: pairInclude, take: 500 });
+  return where;
+}
+
+export const MARKET_CANDIDATE_LIMIT = 500;
+export function marketQueryPlan(opts: MarketOptions) {
+  const order: Partial<Record<MarketSort, Prisma.PairOrderByWithRelationInput>> = {
+    volume: { volume24hUsd: "desc" }, new: { createdAt: "desc" }, marketcap: { marketCapUsd: "desc" },
+  };
+  const databaseOrder = order[opts.sort ?? "trending"];
+  const limit = Math.max(1, Math.min(opts.limit ?? MARKET_CANDIDATE_LIMIT, MARKET_CANDIDATE_LIMIT));
+  return { databaseOrder: Boolean(databaseOrder), take: databaseOrder ? limit : MARKET_CANDIDATE_LIMIT,
+    orderBy: [databaseOrder ?? { volume24hUsd: "desc" }, { pairId: "asc" }] as Prisma.PairOrderByWithRelationInput[] };
+}
+
+export async function listMarkets(opts: MarketOptions) {
+  if (!(await indexerFollowsLiveFactory({ throwOnError: true }))) throw new Error("Market index unavailable for the current factory");
+  const plan = marketQueryPlan(opts);
+  const pairs = await prisma.pair.findMany({ where: marketWhere(opts), include: pairInclude, take: plan.take, orderBy: plan.orderBy });
   const summaries = await Promise.all(pairs.map(summarize));
   const sorted = sortMarkets(summaries, opts.sort ?? "trending");
   return opts.limit ? sorted.slice(0, opts.limit) : sorted;

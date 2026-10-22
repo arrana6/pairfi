@@ -1,3 +1,4 @@
+import type { AnalyticsBoards, MetricCoverage } from "@/lib/analytics/coverage";
 import type { GraduationKind, V4Graduation } from "@/lib/graduation";
 
 export type { GraduationKind, V4Graduation };
@@ -205,6 +206,7 @@ export type AppConfig = {
 };
 
 export type Stats = {
+  analytics?: AnalyticsBoards;
   totals: { volume24hUsd: number | null; volumeTotalUsd: number | null; tvlUsd: number | null; markets: number; tokens: number; traders: number | null; quoteAssets: number };
   protocol: ProtocolState;
   trending: Market[];
@@ -274,6 +276,7 @@ export type Portfolio = {
 };
 
 export type Narrative = {
+  metrics?: Record<string, MetricCoverage>;
   slug: string;
   name: string;
   description: string | null;

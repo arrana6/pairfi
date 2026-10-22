@@ -1,3 +1,4 @@
+import type { MetricCoverage } from "@/lib/analytics/coverage";
 import type { Asset, Candle, Market, Narrative, RelativePerformance, Stats, Trade } from "@/lib/api/types";
 import type { HealthScore } from "@/lib/analytics/health";
 
@@ -7,9 +8,10 @@ export type DataMeta = {
   generatedAt: string;
   warnings: string[];
   chainId: number;
+  coverage?: MetricCoverage;
 };
 
-export type MarketListResult = { markets: Market[]; count: number; meta: DataMeta };
+export type MarketListResult = { markets: Market[]; count: number; totalMatching?: number; meta: DataMeta };
 
 export type MarketDetailResult = {
   market: Market;

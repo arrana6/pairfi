@@ -4,7 +4,7 @@ import { activeChain } from "@/lib/chain/config";
 import { useEffect, useState } from "react";
 import { classifyRead, readFacts } from "@/lib/public-data/query-state";
 import { publicJson } from "@/lib/public-data/transport";
-import type { MarketDetailResult } from "@/lib/data/types";
+import type { DataMeta, MarketDetailResult } from "@/lib/data/types";
 
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import type {
@@ -93,12 +93,15 @@ function useApi<T>(key: unknown[], path: string | null, options?: Partial<UseQue
 }
 
 export const useConfig = () => useApi<AppConfig>(["config"], "/api/config", { staleTime: 60_000 });
+// Managed as a "stats" public read (envelope, truthful 503, query state) under its own cache key.
+export const useAnalytics = () => useApi<Stats>(["stats", "analytics"], "/api/stats?view=analytics", { refetchInterval: 15_000 });
+
 export const useStats = (initial?: Stats) =>
   useApi<Stats>(["stats"], "/api/stats", { refetchInterval: 15_000, initialData: initial });
 
 export function useMarkets(params: Record<string, string | undefined> = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
-  return useApi<{ markets: Market[]; count: number }>(["markets", qs], `/api/markets?${qs}`, { refetchInterval: 15_000 });
+  return useApi<{ markets: Market[]; count: number; totalMatching?: number; meta?: DataMeta }>(["markets", qs], `/api/markets?${qs}`, { refetchInterval: 15_000 });
 }
 
 export const useMarket = (pairId: string | undefined) =>
@@ -146,7 +149,7 @@ export const useAssets = (status?: string, opts?: { source?: "registry" | "launc
   if (status) qs.set("status", status);
   if (opts?.source) qs.set("source", opts.source);
   const query = qs.toString();
-  return useApi<{ assets: Asset[] }>(["assets", status, opts?.source], `/api/assets${query ? `?${query}` : ""}`, {
+  return useApi<{ assets: Asset[]; meta?: DataMeta }>(["assets", status, opts?.source], `/api/assets${query ? `?${query}` : ""}`, {
     refetchInterval: 30_000,
   });
 };

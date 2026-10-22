@@ -14,7 +14,7 @@ async function localGET(req: Request) {
       const entity = isLiveData() ? NARRATIVE_DEFS.find(n => n.slug === slug) ?? null : await prisma.narrative.findUnique({ where: { slug }, select: { slug: true, name: true } });
       return json({ authoritative: true, entity });
     }
-    return json(withPublicData(await serviceNarratives(), "Narrative registry and member metrics", ["Member metrics use at most 500 candidate markets per theme; totals beyond this sample are unknown."]));
+    return json(withPublicData(await serviceNarratives(), "Narrative registry and member metrics", ["Volume, liquidity and index values cover only members with observed data; see each narrative's per-metric coverage. Top markets are a bounded display sample."]));
   } catch { return error("Narrative data is temporarily unavailable", 503, undefined, "UPSTREAM_UNAVAILABLE"); }
 }
 export const GET = withNativeApi(localGET);

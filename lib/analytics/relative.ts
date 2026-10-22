@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { D, PERIOD_SECONDS, pct, toNumber, type Dec } from "./math";
+import { PERIOD_SECONDS, pct, toNumber, type Dec } from "./math";
 
 export type RelativePerformance = {
   period: string;
@@ -21,7 +21,8 @@ export async function relativePerformance(pairId: string, period: string): Promi
 
   const now = new Date();
   const endPriceUsd = pair.priceUsd;
-  const endQuoteUsd = pair.quote.priceUsd ?? D(0);
+  const endQuoteUsd = pair.quote.priceUsd;
+  if (!endQuoteUsd || endQuoteUsd.lte(0) || endPriceUsd.lte(0)) return empty(period);
 
   let startPriceUsd: Dec | null = null;
   let startQuoteUsd: Dec | null = null;
@@ -37,27 +38,16 @@ export async function relativePerformance(pairId: string, period: string): Promi
     const seconds = PERIOD_SECONDS[period];
     if (!seconds) return empty(period);
     const from = new Date(now.getTime() - seconds * 1000);
-    // the latest snapshot at or before the window start; fall back to the first snapshot inside the window
-    const before = await prisma.priceSnapshot.findFirst({
-      where: { pairId, bucket: "1m", timestamp: { lte: from } },
+    // Require the full requested window; shorter retained history is not a 24h return.
+    if (pair.createdAt > from) return empty(period);
+    const snap = await prisma.priceSnapshot.findFirst({
+      where: { pairId, bucket: "1m", timestamp: { lte: from, gte: new Date(from.getTime() - 5 * 60_000) } },
       orderBy: { timestamp: "desc" },
     });
-    const snap =
-      before ??
-      (await prisma.priceSnapshot.findFirst({
-        where: { pairId, bucket: "1m", timestamp: { gt: from } },
-        orderBy: { timestamp: "asc" },
-      }));
     if (snap) {
       startPriceUsd = snap.closeUsd;
       startQuoteUsd = snap.quoteUsd;
       startTs = snap.timestamp;
-    }
-    if (!snap && pair.createdAt > from && pair.launchPriceUsd && pair.launchQuoteUsd) {
-      // market is younger than the window: measure since launch
-      startPriceUsd = pair.launchPriceUsd;
-      startQuoteUsd = pair.launchQuoteUsd;
-      startTs = pair.createdAt;
     }
   }
 

@@ -1,4 +1,6 @@
 "use client";
+import { MetricScopes } from "@/components/metric-scope";
+import type { MetricCoverage } from "@/lib/analytics/coverage";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -15,8 +17,9 @@ type Category = {
   type: string;
   marketCount: number;
   assetCount: number;
-  volume24hUsd: number;
-  liquidityUsd: number;
+  metrics?: Record<string, MetricCoverage>;
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
   topMarkets: Market[];
 };
 
@@ -82,6 +85,7 @@ export default function CategoriesPage() {
                 View in markets
               </Link>
             </div>
+            <MetricScopes metrics={c.metrics} />
             <MarketTable markets={c.topMarkets} emptyMessage="No markets in this category." />
           </section>
         ))
