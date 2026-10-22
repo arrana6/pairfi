@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { activeChain } from "@/lib/chain/config";
+import { loadDeployment } from "@/lib/chain/deployment.server";
 import { INDEXED_ANALYTICS_SQL } from "./indexed-query";
 import { applyFreshness, DEFAULT_INDEXER_STALE_SECONDS, indexerFreshness, scope, type AnalyticsBoards, type IndexerFreshness, type MetricCoverage } from "./coverage";
 
@@ -47,16 +48,38 @@ export function indexedBoards(raw: IndexedAggregate): AnalyticsBoards {
   };
 }
 
+/**
+ * Checkpoint and every aggregate are read by ONE SQL statement. PostgreSQL gives a statement a single
+ * MVCC snapshot even under READ COMMITTED, so the checkpoint (and freshness) always describes the exact
+ * state the totals were computed from; a concurrent indexer commit is either wholly visible or not at all.
+ * MVCC reads take no row locks, so indexer writes are never blocked. The statement runs in a short
+ * READ ONLY transaction with a local statement_timeout so it can neither write nor linger.
+ */
+export const INDEXED_SNAPSHOT_SQL = `SELECT
+  (SELECT row_to_json(c) FROM (SELECT "lastBlock"::text AS "lastBlock", "chainId", factory, "updatedAt" AT TIME ZONE 'UTC' AS "updatedAt" FROM "IndexerState" WHERE id = 1) c) AS checkpoint,
+  agg.* FROM (${INDEXED_ANALYTICS_SQL}) agg`;
+export const ANALYTICS_SNAPSHOT_TIMEOUT_MS = 3000;
+
+type SnapshotCheckpoint = { lastBlock: string; chainId: number; factory: string; updatedAt: string };
+
 export async function getIndexedAnalytics(): Promise<IndexedAggregate> {
-  const checkpoint = await prisma.indexerState.findUnique({ where: { id: 1 } });
+  const { factory } = loadDeployment(activeChain.id);
+  if (!factory) throw new Error("Analytics unavailable: the current factory is not configured.");
+  const now = new Date();
+  const [, , rows] = await prisma.$transaction([
+    prisma.$executeRawUnsafe("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"),
+    prisma.$executeRawUnsafe(`SET LOCAL statement_timeout = ${ANALYTICS_SNAPSHOT_TIMEOUT_MS}`),
+    prisma.$queryRawUnsafe<(IndexedAggregate & { checkpoint: SnapshotCheckpoint | null })[]>(INDEXED_SNAPSHOT_SQL, now),
+  ]);
+  const row = rows[0];
+  if (!row) throw new Error("Analytics aggregate unavailable");
+  const { checkpoint, ...raw } = row;
   if (!checkpoint) throw new Error("Analytics unavailable: no indexer checkpoint has been recorded.");
-  if (!(await indexerFollowsLiveFactory({ throwOnError: true }))) {
+  // Live-factory identity is checked against the checkpoint from the same snapshot as the totals.
+  if (checkpoint.chainId !== activeChain.id || !checkpoint.factory || checkpoint.factory.toLowerCase() !== factory.toLowerCase()) {
     throw new Error("Analytics unavailable: the index does not match the current factory.");
   }
-  const now = new Date();
-  const [raw] = await prisma.$queryRawUnsafe<IndexedAggregate[]>(INDEXED_ANALYTICS_SQL, now);
-  if (!raw) throw new Error("Analytics aggregate unavailable");
   const configured = Number(process.env.PAIRFI_INDEXER_STALE_SECONDS);
   const staleAfter = Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_INDEXER_STALE_SECONDS;
-  return { ...raw, freshness: indexerFreshness(checkpoint.lastBlock, checkpoint.updatedAt, now, staleAfter) };
+  return { ...raw, freshness: indexerFreshness(checkpoint.lastBlock, new Date(checkpoint.updatedAt), now, staleAfter) };
 }

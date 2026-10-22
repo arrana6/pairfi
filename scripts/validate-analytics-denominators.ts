@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-import { Pool } from "pg";
+import pg, { Pool } from "pg";
 import { observedSum, weightedReturn } from "@/lib/analytics/coverage";
 import { INDEXED_ANALYTICS_SQL } from "@/lib/analytics/indexed-query";
 import type { IndexedAggregate } from "@/lib/analytics/indexed";
@@ -200,6 +200,51 @@ async function main() {
     const untouched = { m: { classification: "GLOBAL" as const, source: "s", universe: "u", window: "w", coverage: { included: 1, total: 1 }, completeness: "complete" as const } };
     assert.equal(applyFreshness(untouched, undefined), untouched);
     await pool!.query('UPDATE "IndexerState" SET "updatedAt" = now()');
+  });
+
+  await check("snapshot: a concurrent indexer commit between reads yields wholly old or wholly new state, never mixed", async () => {
+    await fixture(4); // 4 visible + 1 hidden market at checkpoint block 1000
+    await pool!.query(`UPDATE "IndexerState" SET "lastBlock" = 1000, "updatedAt" = now() - interval '1 hour'`);
+    // Barrier: after the reader's first statement that touches IndexerState returns, a concurrent
+    // connection commits a new checkpoint and a newly visible market before the reader continues.
+    const writer = new pg.Client({ host: scratch, user: "postgres", database: "postgres" }); await writer.connect();
+    const proto = pg.Client.prototype as unknown as { query: (...args: unknown[]) => unknown };
+    const original = proto.query; let armed = true; let fired = 0;
+    proto.query = function (this: unknown, ...args: unknown[]) {
+      const text = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string } | undefined)?.text ?? "";
+      if (!armed || this === writer || !/IndexerState/.test(text)) return original.apply(this, args);
+      armed = false;
+      const commitConcurrently = async () => {
+        await writer.query(`BEGIN; UPDATE "IndexerState" SET "lastBlock" = 2000, "updatedAt" = now(); UPDATE "Pair" SET hidden = false; COMMIT`);
+        fired++;
+      };
+      const callback = args[args.length - 1];
+      if (typeof callback === "function") { // pool.query path: delay delivery until the writer has committed
+        args[args.length - 1] = (...cbArgs: unknown[]) => { void commitConcurrently().then(() => callback(...cbArgs), (e) => callback(e)); };
+        return original.apply(this, args);
+      }
+      return (original.apply(this, args) as Promise<unknown>).then(async (value) => { await commitConcurrently(); return value; });
+    };
+    try {
+      const raced = await getIndexedAnalytics();
+      assert.equal(fired, 1, "barrier must fire between the checkpoint read and the reader continuing");
+      const seen = `${raced.freshness!.lastBlock}/${raced.totals.markets}/${raced.freshness!.stale}`;
+      assert.ok(seen === "1000/4/true" || seen === "2000/5/false", `mixed snapshot observed: checkpoint/markets/stale = ${seen}`);
+      assert.equal(seen, "1000/4/true", "the single-statement snapshot predates the concurrent commit");
+      const after = await getIndexedAnalytics();
+      assert.equal(`${after.freshness!.lastBlock}/${after.totals.markets}/${after.freshness!.stale}`, "2000/5/false");
+      // MVCC: an uncommitted indexer transaction neither blocks the reader nor leaks into it.
+      await writer.query(`BEGIN; UPDATE "IndexerState" SET "lastBlock" = 3000; UPDATE "Pair" SET hidden = true WHERE "pairId" = 'p0001'`);
+      const during = await getIndexedAnalytics();
+      assert.equal(`${during.freshness!.lastBlock}/${during.totals.markets}`, "2000/5");
+      await writer.query("ROLLBACK");
+      // The read runs READ ONLY: no write can occur inside the analytics snapshot.
+      const { INDEXED_SNAPSHOT_SQL, ANALYTICS_SNAPSHOT_TIMEOUT_MS } = await import("@/lib/analytics/indexed");
+      assert.match(INDEXED_SNAPSHOT_SQL, /FROM "IndexerState"/); assert.ok(ANALYTICS_SNAPSHOT_TIMEOUT_MS <= 5000);
+    } finally {
+      proto.query = original; await writer.end();
+      await pool!.query(`UPDATE "IndexerState" SET "lastBlock" = 1000, "updatedAt" = now()`);
+    }
   });
 
   // Run the actual live services with fixture provider transports and uncached reads.
