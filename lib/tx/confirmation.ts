@@ -35,6 +35,10 @@ export type TxRecord = {
   chainStatus: ChainStatus;
   indexing: IndexingStatus;
   updatedAt: string;
+  /** Set on an original whose nonce was taken by `replacedBy` (repriced or replaced). */
+  replacedBy?: string;
+  /** Set on a replacement transaction: the original hash it replaced. */
+  replaces?: string;
 };
 
 export type TxRecordStore = {
@@ -101,11 +105,16 @@ export function memoryTxRecordStore(): TxRecordStore & { all(): TxRecord[] } {
   };
 }
 
-/** Session-scoped store (survives refresh, not other tabs/devices). Missing storage degrades to no persistence. */
+/**
+ * Session-scoped store (survives refresh, not other tabs/devices). Records are a hint, not evidence: only a receipt
+ * verified in this session (see markVerified) makes a record show as confirmed. Any storage failure (missing,
+ * throwing getter, quota, throwing methods) degrades to "no persistence" and never throws to callers.
+ */
 export function browserTxRecordStore(): TxRecordStore | null {
   let bin: Storage | null = null;
   try {
     bin = typeof sessionStorage === "undefined" ? null : sessionStorage;
+    if (bin) void bin.length;
   } catch {
     bin = null;
   }
@@ -113,21 +122,29 @@ export function browserTxRecordStore(): TxRecordStore | null {
   const storage = bin;
   const read = (): TxRecord[] => {
     const out: TxRecord[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const k = storage.key(i);
-      if (!k || !k.startsWith(TX_RECORD_PREFIX)) continue;
-      try {
-        const v = JSON.parse(storage.getItem(k) ?? "null");
-        if (validRecord(v)) out.push(v);
-      } catch {
-        /* ignore corrupt rows */
+    try {
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i);
+        if (!k || !k.startsWith(TX_RECORD_PREFIX)) continue;
+        try {
+          const v = JSON.parse(storage.getItem(k) ?? "null");
+          if (validRecord(v)) out.push(v);
+        } catch {
+          /* ignore corrupt rows */
+        }
       }
+    } catch {
+      /* storage became unavailable */
     }
     return out;
   };
   return {
     save(record) {
-      storage.setItem(TX_RECORD_PREFIX + recordId(record.chainId, record.account, record.hash), JSON.stringify({ ...record, account: lc(record.account), hash: lc(record.hash) }));
+      try {
+        storage.setItem(TX_RECORD_PREFIX + recordId(record.chainId, record.account, record.hash), JSON.stringify({ ...record, account: lc(record.account), hash: lc(record.hash) }));
+      } catch {
+        /* quota or disabled storage: in-memory guards still apply */
+      }
     },
     byHash(chainId, account, hash) {
       try {
@@ -146,13 +163,26 @@ export function browserTxRecordStore(): TxRecordStore | null {
   };
 }
 
+/** Receipts verified in this JS session, keyed chainId:account:hash. Storage alone never populates this. */
+const sessionVerified = new Map<string, "confirmed" | "reverted">();
+export function markVerified(chainId: number, account: string, hash: string, status: "confirmed" | "reverted") {
+  sessionVerified.set(recordId(chainId, account, hash), status);
+}
+export function sessionVerification(chainId: number, account: string, hash: string): "confirmed" | "reverted" | null {
+  return sessionVerified.get(recordId(chainId, account, hash)) ?? null;
+}
+export function resetSessionVerificationForTests() {
+  sessionVerified.clear();
+}
+
 export type ReconcileResult =
-  | { status: "confirmed" | "reverted" | "pending" | "unknown"; record: TxRecord }
+  | { status: "confirmed" | "reverted" | "pending" | "unknown" | "replaced"; record: TxRecord }
   | { status: "not_attributable"; reason: string };
 
 /**
  * Re-derive a stored transaction's status from its receipt (e.g. after refresh or a wallet switch).
  * Wrong-chain or wrong-account context never yields success; an RPC failure is "unknown", not "reverted".
+ * A stored confirmed/reverted record is re-verified from its receipt once per session before being trusted.
  */
 export async function reconcileStoredTransaction(
   record: TxRecord,
@@ -162,27 +192,38 @@ export async function reconcileStoredTransaction(
 ): Promise<ReconcileResult> {
   if (record.chainId !== context.chainId) return { status: "not_attributable", reason: `Transaction belongs to chain ${record.chainId}.` };
   if (!context.account || lc(context.account) !== lc(record.account)) return { status: "not_attributable", reason: "Transaction belongs to a different account." };
-  if (record.chainStatus === "confirmed" || record.chainStatus === "reverted" || record.chainStatus === "replaced") {
-    return { status: record.chainStatus === "replaced" ? "unknown" : record.chainStatus, record };
-  }
+  if (record.chainStatus === "replaced") return { status: "replaced", record };
+  const stamp = () => (opts.now ?? (() => new Date()))().toISOString();
+  const save = (next: TxRecord) => {
+    try {
+      opts.store?.save(next);
+    } catch {
+      /* best effort */
+    }
+  };
+  const terminal = record.chainStatus === "confirmed" || record.chainStatus === "reverted";
+  const known = sessionVerification(record.chainId, record.account, record.hash);
+  if (terminal && known === record.chainStatus) return { status: known, record };
   let receipt: RawReceipt | null;
   try {
     receipt = await getReceipt(record.hash);
   } catch {
-    const next = { ...record, chainStatus: "unknown" as const, updatedAt: (opts.now ?? (() => new Date()))().toISOString() };
-    opts.store?.save(next);
+    if (terminal) return { status: "unknown", record }; // do not overwrite a stored outcome on an RPC failure
+    const next = { ...record, chainStatus: "unknown" as const, updatedAt: stamp() };
+    save(next);
     return { status: "unknown", record: next };
   }
-  if (!receipt) return { status: "pending", record };
+  if (!receipt) return { status: terminal ? "unknown" : "pending", record };
   const verdict = classifyReceipt(receipt, record.hash, record.account);
   if (verdict === "mismatch") return { status: "not_attributable", reason: "Receipt does not match this transaction or account." };
   if (verdict === "incomplete") {
-    const next = { ...record, chainStatus: "unknown" as const, updatedAt: (opts.now ?? (() => new Date()))().toISOString() };
-    opts.store?.save(next);
+    if (terminal) return { status: "unknown", record };
+    const next = { ...record, chainStatus: "unknown" as const, updatedAt: stamp() };
+    save(next);
     return { status: "unknown", record: next };
   }
-  const chainStatus: ChainStatus = verdict;
-  const next: TxRecord = { ...record, chainStatus, updatedAt: (opts.now ?? (() => new Date()))().toISOString() };
-  opts.store?.save(next);
-  return { status: chainStatus === "confirmed" ? "confirmed" : "reverted", record: next };
+  markVerified(record.chainId, record.account, record.hash, verdict);
+  const next: TxRecord = { ...record, chainStatus: verdict, updatedAt: stamp() };
+  save(next);
+  return { status: verdict, record: next };
 }

@@ -8,6 +8,9 @@ import {
   INDEXING_DELAY_MESSAGE,
   classifyReceipt,
   isTxHash,
+  markVerified,
+  sessionVerification,
+  resetSessionVerificationForTests,
   reconcileStoredTransaction,
   submissionKey,
   UNKNOWN_CONFIRMATION_MESSAGE,
@@ -87,20 +90,40 @@ const defaultScheduler: Scheduler = (fn, ms) => {
  * In-session guards:
  * - indexing: one in-flight completion per chain/account/hash; the lock is held until the underlying promise
  *   settles (even after a caller's timeout), and a hash is "indexed" only after a callback actually succeeded.
- * - openSubmissions: an identical write is not resubmitted while its outcome is open (pending/unknown).
+ * - workflow guard: keyed by the intent (chain + account + exact steps). Held while a run is in flight and while ANY
+ *   submission of that workflow is pending/unknown; released only when every outstanding submission is definitively
+ *   settled (confirmed, reverted, or replaced-with-link) with matching identity. Storage adds a cross-refresh hint.
  * - incompleteWorkflows: steps confirmed in a workflow that did not complete; they are never auto-repeated and are
  *   only skipped or redone after re-reading current chain state through the step's `skip` reader.
  */
 const indexed = new Set<string>();
 const indexingInFlight = new Map<string, Promise<"ok" | "failed">>();
-const openSubmissions = new Map<string, Hash | "in-flight">();
+const inFlight = new Set<string>();
+const outstanding = new Map<string, Set<string>>();
+const addOutstanding = (key: string, hash: string) => {
+  const set = outstanding.get(key) ?? new Set<string>();
+  set.add(hash.toLowerCase());
+  outstanding.set(key, set);
+};
+const settleOutstanding = (key: string, hash: string) => {
+  const set = outstanding.get(key);
+  if (!set) return;
+  set.delete(hash.toLowerCase());
+  if (set.size === 0) outstanding.delete(key);
+};
+/** Whether the workflow guard for this intent is held in memory (in flight or any outstanding submission). */
+export function workflowGuardHeld(key: string): boolean {
+  return inFlight.has(key) || (outstanding.get(key)?.size ?? 0) > 0;
+}
 const incompleteWorkflows = new Map<string, Map<number, Hash>>();
 
 /** Test seam: clears in-memory guards. */
 export function resetTxGuardsForTests() {
+  resetSessionVerificationForTests();
   indexed.clear();
   indexingInFlight.clear();
-  openSubmissions.clear();
+  inFlight.clear();
+  outstanding.clear();
   incompleteWorkflows.clear();
 }
 
@@ -194,7 +217,13 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
   const store = input.store === undefined ? browserTxRecordStore() : input.store;
   const now = input.now ?? (() => new Date());
   const key = submissionKey(chainId, account, steps);
-  const open = openSubmissions.get(key) ?? store?.openFor(key) ?? null;
+  let storedOpen: string | null = null;
+  try {
+    storedOpen = store?.openFor(key) ?? null;
+  } catch {
+    storedOpen = null;
+  }
+  const open = inFlight.has(key) ? "in-flight" : ([...(outstanding.get(key) ?? [])][0] ?? storedOpen);
   if (open) {
     setState({
       stage: "failed",
@@ -224,7 +253,7 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
       }
     }
   }
-  openSubmissions.set(key, "in-flight");
+  inFlight.add(key);
 
   const base = { chainId, account };
   const progress: StepProgress[] = steps.map((step, index) => ({ index, label: step.label, status: "not_executed" }));
@@ -237,14 +266,6 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
     } catch {
       /* storage is best effort */
     }
-  };
-  let settledKey = false;
-  const closeKey = () => {
-    if (!settledKey) openSubmissions.delete(key);
-    settledKey = true;
-  };
-  const keepOpen = () => {
-    settledKey = true;
   };
   /** A step did not land. Earlier confirmed steps are kept and the workflow is INCOMPLETE, never complete. */
   const incomplete = (failure: Partial<TxState> & { stage: TxStage }) => {
@@ -279,7 +300,7 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
       const signer = await getSigningClient(address);
       setState({ stage: "wallet", label: step.label, ...base, steps: snapshot(), workflow: "running" });
       const hash = await signer.writeContract({ ...(request as object), chain: activeChain } as never);
-      openSubmissions.set(key, hash);
+      addOutstanding(key, hash);
       progress[i] = { index: i, label: step.label, status: "pending", hash };
       save({ hash, label: step.label, stepIndex: i, chainStatus: "pending", indexing: "pending" });
       setState({ stage: "pending", hash, label: step.label, chainStatus: "pending", canRetry: false, ...base, steps: snapshot(), workflow: "running" });
@@ -294,34 +315,38 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
         if (replaced) {
           progress[i].status = "replaced";
           save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending" });
-          closeKey();
+          settleOutstanding(key, hash);
           return incomplete({ stage: "failed", hash, label: step.label, chainStatus: "replaced", error: `Transaction was ${replaced} by another transaction with the same nonce. It did not execute.`, canRetry: true });
         }
         progress[i].status = "unknown";
         save({ hash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending" });
-        keepOpen();
         return incomplete({ stage: "pending", hash, label: step.label, chainStatus: "unknown", message: UNKNOWN_CONFIRMATION_MESSAGE, error: humanizeError(err), canRetry: false });
       }
 
       let receiptHash: Hash = hash;
+      let replaces: Hash | undefined;
       const rep = replacement as ReplacementInfo | null;
       if (rep) {
         const newHash = rep.transaction?.hash ?? rep.transactionReceipt?.transactionHash;
         if (rep.reason !== "repriced" || !isTxHash(newHash)) {
           progress[i].status = "replaced";
-          save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending" });
-          closeKey();
+          save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending", replacedBy: isTxHash(newHash) ? newHash : undefined });
+          settleOutstanding(key, hash);
           return incomplete({ stage: "failed", hash, replacedBy: isTxHash(newHash) ? newHash : undefined, label: step.label, chainStatus: "replaced", error: `Transaction was ${rep.reason} by another transaction with the same nonce. It did not execute.`, canRetry: true });
         }
+        // Repriced: the original is settled as REPLACED with a persisted link; the replacement carries the intent.
+        save({ hash, label: step.label, stepIndex: i, chainStatus: "replaced", indexing: "pending", replacedBy: newHash });
+        settleOutstanding(key, hash);
+        addOutstanding(key, newHash);
         receiptHash = newHash;
+        replaces = hash;
         progress[i].hash = newHash;
       }
 
       const verdict = classifyReceipt(receipt, receiptHash, account);
       if (verdict !== "confirmed" && verdict !== "reverted") {
         progress[i].status = "unknown";
-        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending" });
-        keepOpen();
+        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "unknown", indexing: "pending", replaces });
         return incomplete({
           stage: "pending",
           hash: receiptHash,
@@ -333,25 +358,26 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
       }
       if (verdict === "reverted") {
         progress[i].status = "reverted";
-        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "reverted", indexing: "pending" });
-        closeKey();
+        markVerified(chainId, account, receiptHash, "reverted");
+        save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "reverted", indexing: "pending", replaces });
+        settleOutstanding(key, receiptHash);
         return incomplete({ stage: "failed", hash: receiptHash, label: step.label, chainStatus: "reverted", error: "Transaction reverted on-chain.", canRetry: true });
       }
 
       progress[i].status = "confirmed";
       confirmedSteps.set(i, receiptHash);
-      openSubmissions.set(key, receiptHash);
-      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: "pending" });
+      markVerified(chainId, account, receiptHash, "confirmed");
+      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: "pending", replaces });
+      settleOutstanding(key, receiptHash);
       const final = i === steps.length - 1;
       // Intermediate steps stay busy so the next step is not raced; only the final step shows as confirmed.
       setState({ stage: final ? "confirmed" : "preparing", hash: receiptHash, label: step.label, chainStatus: "confirmed", indexing: "pending", canRetry: false, ...base, steps: snapshot(), workflow: final ? "complete" : "running" });
 
       const stepIndexing = await runCompletion(receiptHash, i);
       if (stepIndexing !== "indexed") indexing = "delayed";
-      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: stepIndexing });
+      save({ hash: receiptHash, label: step.label, stepIndex: i, chainStatus: "confirmed", indexing: stepIndexing, replaces });
       void runAnalytics(receiptHash, i);
     }
-    closeKey();
     incompleteWorkflows.delete(key);
     const finalIndex = steps.length - 1;
     const finalHash = confirmedSteps.get(finalIndex) ?? null;
@@ -370,7 +396,6 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
     return finalHash;
   } catch (err) {
     // Only pre-submission failures of the current step reach here (simulation, wallet rejection, write failure).
-    closeKey();
     const message = humanizeError(err);
     const rejected = /rejected in wallet/i.test(message);
     const error = rejected
@@ -383,6 +408,8 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
     }
     setState({ stage: "failed", error, canRetry: true, ...base, steps: snapshot() });
     return null;
+  } finally {
+    inFlight.delete(key);
   }
 
   async function runCompletion(hash: Hash, stepIndex: number): Promise<IndexingStatus> {
@@ -399,19 +426,42 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
   }
 }
 
+/** The only data an indexing callback ever receives: no signer, wallet client, public client or steps. */
+export type IndexingRef = Readonly<{ chainId: number; account: string; hash: string }>;
+export type IndexingCallback = (ref: IndexingRef) => void | Promise<void>;
+
+const indexingAllowlist = new Map<string, IndexingCallback>();
+/** Register a non-signing indexing callback under an explicit id. Only registered callbacks can be retried by id. */
+export function registerIndexingCallback(id: string, callback: IndexingCallback) {
+  indexingAllowlist.set(id, callback);
+}
+export function unregisterIndexingCallbackForTests(id: string) {
+  indexingAllowlist.delete(id);
+}
+
 /**
  * Retry only the completion (indexing) callback for a confirmed hash. Never simulates, signs or submits.
- * Shares the per-hash indexing lock: never runs in parallel with an in-flight callback, never re-runs a succeeded one.
+ * The callback receives a frozen {chainId, account, hash}. Shares the per-hash indexing lock: never runs in parallel
+ * with an in-flight callback, never re-runs a succeeded one.
  */
-export async function retryIndexing(record: TxRecord, onConfirmed: (hash: Hash, stepIndex: number) => void | Promise<void>, opts: { store?: TxRecordStore | null; timeoutMs?: number; schedule?: Scheduler; now?: () => Date } = {}): Promise<IndexingStatus> {
+export async function retryIndexing(record: TxRecord, callback: IndexingCallback, opts: { store?: TxRecordStore | null; timeoutMs?: number; schedule?: Scheduler; now?: () => Date } = {}): Promise<IndexingStatus> {
   if (record.chainStatus !== "confirmed") return "pending";
-  const indexing = await runIndexing(indexingId(record.chainId, record.account, record.hash), () => onConfirmed(record.hash as Hash, record.stepIndex), opts.timeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, opts.schedule ?? defaultScheduler);
+  const ref: IndexingRef = Object.freeze({ chainId: record.chainId, account: record.account.toLowerCase(), hash: record.hash.toLowerCase() });
+  const indexing = await runIndexing(indexingId(record.chainId, record.account, record.hash), () => callback(ref), opts.timeoutMs ?? DEFAULT_INDEXING_TIMEOUT_MS, opts.schedule ?? defaultScheduler);
   try {
     opts.store?.save({ ...record, indexing, updatedAt: (opts.now ?? (() => new Date()))().toISOString() });
   } catch {
     /* best effort */
   }
   return indexing;
+}
+
+/** UI entry point: retry indexing only through an allowlisted callback id, and only for a receipt verified this session. */
+export async function retryIndexingById(record: TxRecord, callbackId: string, opts: Parameters<typeof retryIndexing>[2] = {}): Promise<IndexingStatus | "not_allowed" | "unverified"> {
+  const callback = indexingAllowlist.get(callbackId);
+  if (!callback) return "not_allowed";
+  if (sessionVerification(record.chainId, record.account, record.hash) !== "confirmed") return "unverified";
+  return retryIndexing(record, callback, opts);
 }
 
 function replacementFromError(err: unknown): string | null {
@@ -437,6 +487,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, schedule: Schedu
 /** Reconcile a stored record from its receipt and release the in-session duplicate guard once the outcome is settled. */
 export async function reconcileTransaction(...args: Parameters<typeof reconcileStoredTransaction>): Promise<ReconcileResult> {
   const result = await reconcileStoredTransaction(...args);
-  if (result.status === "confirmed" || result.status === "reverted") openSubmissions.delete(result.record.key);
+  // Settle only this submission; the workflow guard stays held while any other submission of it is outstanding.
+  if (result.status === "confirmed" || result.status === "reverted" || result.status === "replaced") settleOutstanding(result.record.key, result.record.hash);
   return result;
 }
