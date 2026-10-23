@@ -75,7 +75,7 @@ await check("narratives envelope does not claim the removed 500-candidate cap", 
   assert.equal(b.narratives[0].marketCount, 7); assert.equal(b.narratives[0].index24h, null); assert.doesNotMatch(JSON.stringify(b.publicData), /500 candidate/);
 });
 await check("withPublicData is additive and reports unavailable sources honestly", () => {
-  const out = withPublicData({ a: 1, meta: { sources: ["none"], warnings: [] } } as object, "x") as { a: number; publicData: { available: boolean } };
+  const out = withPublicData({ a: 1, meta: { sources: ["none"], warnings: [] } } as object, "x") as unknown as { a: number; publicData: { available: boolean } };
   assert.equal(out.a, 1); assert.equal(out.publicData.available, false);
 });
 await check("useAnalytics is a managed 'stats' read with its own cache key and ?view=analytics URL", () => {
