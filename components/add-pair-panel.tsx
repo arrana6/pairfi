@@ -121,6 +121,7 @@ export function AddPairPanel({
 
   const launch = async () => {
     if (previewLocked || !canSign || preflightBlocked || !selected || !address || typeof activationFee !== "bigint") return;
+    if (typeof activationFee !== "bigint") return;
     const fee = activationFee;
     const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
       {
