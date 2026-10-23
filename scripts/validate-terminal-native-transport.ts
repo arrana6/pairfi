@@ -73,7 +73,7 @@ async function main() {
       const offset = Number(url.searchParams.get("offset") ?? 0), limit = Number(url.searchParams.get("limit") ?? 25);
       return Response.json({ markets: rows.slice(offset, offset + limit), pairFiCount: rows.length,
         count: rows.length, nextOffset: mode === "bad-offset" ? offset : offset + limit < rows.length ? offset + limit : null,
-        nativeError: mode === "soft-error" ? "Native unavailable" : null });
+        filters: { offset, limit }, nativeError: mode === "soft-error" ? "Native unavailable" : null });
     }
     assert.equal(url.host, "discovery.fixture.invalid"); assert.equal(url.pathname, "/home");
     assert.equal(headers.get("authorization"), "Bearer fixture-discovery-bearer");

@@ -36,7 +36,7 @@ export function useTokenBalance() { return { data: 1000n * 10n ** 18n, refetch: 
 export const useAllowance = useTokenBalance;
 export function usePermit2Allowance() { return { data: [0n, 0, 0], refetch: async () => ({}) }; }
 export function useV4ExactInputQuote() { return { data: undefined }; }
-const wrap = (data: any, error = false) => ({ data: state.loading || error ? undefined : data, isLoading: !!state.loading, isFetching: !!state.loading, isError: error, refetch: async () => patch({ error: false }) });
+const wrap = (data: any, error = false) => ({ data: state.loading || error ? undefined : data, isLoading: !!state.loading, isFetching: !!state.loading, isError: error, refetch: async () => patch({ error: false }), retry: () => patch({ error: false }), view: (() => { const d = state.loading || error ? undefined : data; const empty = !!d && Array.isArray(d.markets) && d.markets.length === 0; const st = state.loading ? 'LOADING' : error ? 'UPSTREAM_UNAVAILABLE' : empty ? 'SUCCESS_EMPTY' : 'SUCCESS_DATA'; return { state: st, data: d, empty, issues: [], source: 'fixture', scope: 'fixture', asOf: null, receivedAt: 0, refreshing: false, retryable: !!error, retryAt: 0, retryReady: true }; })() });
 export function useApiConfig() { const s = useFixture(); return wrap({ chain: { id: 46630, name: activeChain.name }, protocolConfigured: true, previewLockTrading: s.preview, dataMode: 'demo', testAssets: [], v4TradingEnabled: false, protocol: { tradingPaused: false, launchesPaused: false, secondaryPairActivationFeeUsd: '1' } }); }
 export function usePortfolio() { const s = useFixture(); return wrap(s.address === A && !s.empty ? portfolio : { ...portfolio, wallet: B, positions: [], created: [], trades: [] }, s.error); }
 export function useCreator(wallet: string) { const s = useFixture(); return wrap(wallet === A ? creator : { wallet, tokens: [], markets: [] }, s.error); }
@@ -70,7 +70,7 @@ export function useTerminalMarkets() { const s = useFixture(); return wrap({ mar
 export function useMarket() { const s = useFixture(); return wrap({ market, health:{score:80,components:[]}, sinceLaunch:{tokenReturn:2,quoteReturn:0,relativeReturn:2}, meta:{chainId:46630} }, s.error); }
 export function useTrades() { return wrap({ trades: [] }); }
 export function useHolders() { return wrap({ holders: [] }); }
-export function useChart() { return wrap({ points: [], tradeCandles: [] }); }
+export function useChart() { return wrap({ points: [], candles: [], tradeCandles: [] }); }
 export function usePairPosition() { return wrap(undefined); }
 export function useDiscoveryCandles() { return wrap({ candles: [] }); }
 export function useDiscoveryMarket() { const s = useFixture(); return wrap({ market: { ...market, chainId: 4663, venueId: 'uniswap-v4', venueName: 'Uniswap V4', poolId: PAIR, poolManager: CONTRACT, currency0: BASE, currency1: QUOTE, feeTier: 3000, tickSpacing: 60, metricsCoverage: 'incomplete', base: { ...market.base, decimals: 18 } }, swaps: [], relatedMarkets: [] }, s.error); }

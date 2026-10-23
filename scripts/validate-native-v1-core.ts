@@ -24,8 +24,8 @@ function testDiscoveryParked() {
   const home = read("components/home-markets.tsx");
   assert.match(home, /PAIRFI MARKETS/);
   assert.doesNotMatch(home, /Live Robinhood Markets|discoveryError|Uniswap V4/);
-  assert.match(home, /PUBLIC_COPY.nativeUnavailable/);
-  assert.match(home, /PUBLIC_COPY.noMarkets/);
+  assert.match(home, /<QueryStatus view=\{view\} label="PairFi markets"/);
+  assert.match(home, /No PairFi markets match these filters\./);
   const search = read("app/api/search/route.ts");
   assert.match(search, /nativeOnly: true/);
   assert.match(search, /mergeDiscoverySearch/);
@@ -97,7 +97,8 @@ function testChartAndTrades() {
   assert.equal(chartHistory({ candleCount: 2, indexedTrades: 10, fetchedTrades: 2 }), "partial");
   assert.equal(chartHistory({ candleCount: 2, indexedTrades: 2, fetchedTrades: 2 }), "complete");
   assert.match(read("components/price-chart.tsx"), /PUBLIC_COPY.partialHistory/);
-  assert.match(read("components/price-chart.tsx"), /PUBLIC_COPY.noChart/);
+  assert.match(read("components/price-chart.tsx"), /emptyChartMessage\(/);
+  assert.match(read("lib/chart/public-state.ts"), /No chart history for this interval\./);
   assert.match(read("app/(public)/pairs/[pairId]/page.tsx"), /No trades yet/);
   assert.match(read("lib/data/service.ts"), /Curve fills and later V4/);
 }

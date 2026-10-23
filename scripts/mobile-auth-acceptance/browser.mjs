@@ -144,7 +144,7 @@ try {
                 await layout('native-tab-'+name, width);
             }
             await page.evaluate(() => window.__fixture.patch({ error: true }));
-            await page.getByText('Native API unavailable', { exact: true }).waitFor();
+            await page.getByText('Market data is temporarily unavailable.', { exact: true }).waitFor();
             await go('/discovery/markets/4663/uniswap-v4/' + PAIR, { connected: true });
             await page.getByRole('tab', { name: 'Pool', exact: true }).click();
             await page.getByText('Pool information', { exact: true }).waitFor();
