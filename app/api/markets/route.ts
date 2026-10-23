@@ -20,7 +20,14 @@ async function localGET(req: NextRequest) {
       sort: (sp.get("sort") as MarketSort) ?? "trending",
       limit: intParam(sp.get("limit"), 100, 500),
     });
-    return json(withPublicData(result, `Sample of ${result.markets.length} markets; total universe unknown`, ["Market rankings are a bounded sample (maximum 500 candidates), not global totals."]));
+    // Report the real denominator when the service returns one; otherwise keep the bounded-sample disclosure.
+    const scope = typeof result.totalMatching === "number"
+      ? `${result.markets.length} of ${result.totalMatching} matching markets`
+      : `Sample of ${result.markets.length} markets; total universe unknown`;
+    const warnings = typeof result.totalMatching === "number"
+      ? (result.markets.length < result.totalMatching ? ["Rows are one display page; totalMatching is the full matching count."] : [])
+      : ["Market rankings are a bounded sample (maximum 500 candidates), not global totals."];
+    return json(withPublicData(result, scope, warnings));
   } catch (e) {
     const message = e instanceof Error ? e.message : "Failed to load markets";
     return error(message, 503);
