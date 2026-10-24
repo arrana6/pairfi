@@ -105,6 +105,7 @@ export function LaunchWizard() {
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
   const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const protocolReady = (config?.protocolConfigured ?? isProtocolConfigured) && isProtocolConfigured;
+  const readsReady = Boolean(config && protocolReady && config.chain.id === activeChain.id);
   const readyError =
     config?.deploymentError ??
     (protocolReady ? null : protocolNotReadyReason(activeChain.id));
@@ -124,12 +125,14 @@ export function LaunchWizard() {
   }, [form.symbol]);
 
   const { data: launchConfig } = useReadContract({
-    chainId: activeChain.id, address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
+    chainId: activeChain.id, address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig",
+    query: { enabled: readsReady } });
   const { data: fees } = useReadContracts({
     contracts: [
       { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" },
       { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
     ],
+    query: { enabled: readsReady },
   });
   const launchFee = fees?.[0]?.result as bigint | undefined;
   const tradingFee = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
@@ -140,7 +143,7 @@ export function LaunchWizard() {
     abi: PairFiFactoryAbi,
     functionName: "previewCurve",
     args: quote ? [quote.address as Address] : undefined,
-    query: { enabled: Boolean(quote), refetchInterval: 15_000 },
+    query: { enabled: readsReady && Boolean(quote), refetchInterval: 15_000 },
   });
 
   const onLogo = async (file: File | undefined) => {

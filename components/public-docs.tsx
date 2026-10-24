@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useReadContracts } from "wagmi";
 import { formatUnits } from "viem";
 import { FeeManagerAbi } from "@/lib/abis";
-import { addresses } from "@/lib/chain/addresses";
+import { addresses, isProtocolConfigured } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
 import { useAssets, useConfig } from "@/hooks/use-api";
 import { ExplorerLink } from "@/components/explorer-link";
@@ -33,7 +33,7 @@ export function PublicDocs() {
     { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee", chainId: activeChain.id },
     { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee", chainId: activeChain.id },
     { address: addresses.feeManager, abi: FeeManagerAbi, functionName: "secondaryPairActivationFeeUsd", chainId: activeChain.id },
-  ] });
+  ], query: { enabled: Boolean(config && (config.protocolConfigured ?? isProtocolConfigured) && config.chain.id === activeChain.id) } });
   const secondaryFee = fees?.[2]?.result as bigint | undefined;
   const launchFee = fees?.[0]?.result as bigint | undefined;
   const trading = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
