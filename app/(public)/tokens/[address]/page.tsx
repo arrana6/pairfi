@@ -113,6 +113,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
               tokenSymbol={t.symbol}
               existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
               primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
+              indexedToken
               onDone={() => refetch()}
             />
           </Suspense>

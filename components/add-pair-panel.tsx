@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatTokenAmount } from "@/lib/format";
 import { walletError } from "@/lib/wallet/policy";
+import { useSecondaryPairCreation } from "@/hooks/use-secondary-pair-creation";
 
 export function AddPairPanel({
   tokenAddress,
@@ -29,6 +30,7 @@ export function AddPairPanel({
   proposalNote = null,
   canSign = true,
   signBlockedReason = null,
+  indexedToken = null,
 }: {
   tokenAddress: string;
   tokenSymbol: string;
@@ -39,6 +41,7 @@ export function AddPairPanel({
   proposalNote?: string | null;
   canSign?: boolean;
   signBlockedReason?: string | null;
+  indexedToken?: boolean | null;
 }) {
   const { address, isConnected, chainId, switchChain } = useTransactionWallet();
   const fieldId = useId();
@@ -56,6 +59,15 @@ export function AddPairPanel({
   const matchedInitial = available.find((asset) => asset.address.toLowerCase() === initialQuote.toLowerCase())?.address;
   const quote = quoteChoice ?? matchedInitial ?? initialQuote;
   const selected = available.find((a) => a.address.toLowerCase() === quote.toLowerCase());
+  // Secondary Pair Preflight: the full creation plan (creator authority, balances, allowances, contracts, current
+  // preview and chosen seed) is computed from its own reads and ANDed with the existing four-read gate below.
+  const creation = useSecondaryPairCreation({
+    tokenAddress,
+    quoteAddress: selected?.address ?? (quote ? quote : null),
+    seedOverride,
+    indexedToken,
+  });
+  const { plan } = creation;
 
   const { data: tokenDecimals, isError: decimalsError, isFetching: decimalsFetching } = useReadContract({
     chainId: activeChain.id,
@@ -117,28 +129,39 @@ export function AddPairPanel({
   const readsReady = tokenDecimals !== undefined && minSeed !== undefined && activationFee !== undefined && preview !== undefined
     && !decimalsError && !minimumError && !feeError && !previewError
     && !decimalsFetching && !minimumFetching && !feeFetching && !previewFetching;
-  const preflightBlocked = !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || !readsReady || tx.busy;
+  const preflightBlocked = !selected || !seedMeetsMinimum || !primaryGraduated || wrongChain || !readsReady || tx.busy || !plan.canCreate;
+  const blocking = plan.report.checks.filter((check) => check.state !== "pass");
 
   const launch = async () => {
     if (previewLocked || !canSign || preflightBlocked || !selected || !address || typeof activationFee !== "bigint") return;
     if (typeof activationFee !== "bigint") return;
+    if (!plan.canCreate) return;
     const fee = activationFee;
-    const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [
-      {
+    // The plan must describe exactly this launch; otherwise the two read sources disagree and creation fails closed.
+    const planned = plan.calls.find((call) => call.kind === "launch");
+    if (!planned || planned.kind !== "launch") return;
+    if (planned.baseToken.toLowerCase() !== tokenAddress.toLowerCase() || planned.quoteAsset.toLowerCase() !== selected.address.toLowerCase()) return;
+    if (planned.seedAmount !== seedRaw.toString() || planned.activationFee !== fee.toString()) return;
+    const baseApproval = plan.calls.find((call) => call.kind === "approve-base");
+    const quoteApproval = plan.calls.find((call) => call.kind === "approve-quote");
+    const calls: { label: string; address: Address; abi: typeof erc20Abi | typeof PairFiFactoryAbi; functionName: string; args: readonly unknown[] }[] = [];
+    // Approvals are added only when the plan explicitly requires them.
+    if (baseApproval && baseApproval.kind === "approve-base") {
+      calls.push({
         label: `Approve ${tokenSymbol}`,
         address: tokenAddress as Address,
         abi: erc20Abi,
         functionName: "approve",
-        args: [addresses.factory, seedRaw],
-      },
-    ];
-    if (fee > 0n) {
+        args: [addresses.factory, BigInt(baseApproval.amount)],
+      });
+    }
+    if (quoteApproval && quoteApproval.kind === "approve-quote" && fee > 0n) {
       calls.push({
         label: `Approve ${selected.symbol} activation fee`,
         address: selected.address as Address,
         abi: erc20Abi,
         functionName: "approve",
-        args: [addresses.factory, fee],
+        args: [addresses.factory, BigInt(quoteApproval.amount)],
       });
     }
     calls.push({
@@ -208,12 +231,19 @@ export function AddPairPanel({
         </p>
       )}
       {selected && !readsReady && <p role="status" className="mt-2 text-xs text-amber-200">Waiting for current token decimals, minimum seed, activation fee, and curve preview. Creation stays disabled while a read is loading or unavailable.</p>}
+      {selected && readsReady && blocking.length > 0 && (
+        <ul className="mt-3 space-y-1 text-xs text-amber-200">
+          {blocking.map((check) => (
+            <li key={check.id}>{check.detail}</li>
+          ))}
+        </ul>
+      )}
       {networkError && wrongChain && <p role="alert" className="mt-2 text-xs text-amber-200">{networkError}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {!isConnected ? (
           <WalletButton />
         ) : wrongChain ? (
-          <Button variant="outline" onClick={() => {
+          <Button variant="outline" type="button" data-chain-action="switch" onClick={() => {
             setNetworkError(null);
             void switchChain(activeChain.id).catch((error) => setNetworkError(walletError(error)));
           }}>Switch to {activeChain.name}</Button>
@@ -222,7 +252,7 @@ export function AddPairPanel({
             onClick={launch}
             disabled={previewLocked || typeof activationFee !== "bigint" || !canSign || preflightBlocked}
           >
-            {previewLocked ? "Secondary pair locked in this preview" : wrongChain ? `Switch to ${activeChain.name}` : "Create secondary pair"}
+            {previewLocked ? "Secondary pair locked in this preview" : "Create secondary pair"}
           </Button>
         )}
       </div>

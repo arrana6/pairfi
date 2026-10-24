@@ -29,12 +29,14 @@ export function SecondaryPairHandoff({
   existingQuotes,
   primaryGraduated,
   onDone,
+  indexedToken = null,
 }: {
   tokenAddress: string;
   tokenSymbol: string;
   existingQuotes: string[];
   primaryGraduated: boolean;
   onDone?: () => void;
+  indexedToken?: boolean | null;
 }) {
   const params = useSearchParams();
   const quote = params.get("quote") ?? "";
@@ -67,7 +69,7 @@ export function SecondaryPairHandoff({
   }, [key, proposalId, revision, chainId, tokenAddress, quote, address]);
 
   if (!proposalId) {
-    return <AddPairPanel tokenAddress={tokenAddress} tokenSymbol={tokenSymbol} existingQuotes={existingQuotes} primaryGraduated={primaryGraduated} initialQuote={quote} onDone={onDone} />;
+    return <AddPairPanel tokenAddress={tokenAddress} tokenSymbol={tokenSymbol} existingQuotes={existingQuotes} primaryGraduated={primaryGraduated} initialQuote={quote} indexedToken={indexedToken} onDone={onDone} />;
   }
 
   const detailHref = `/agents/proposals/${encodeURIComponent(proposalId)}${revision != null ? `?revision=${revision}` : ""}`;
@@ -104,6 +106,7 @@ export function SecondaryPairHandoff({
         proposalNote={note}
         canSign={false}
         signBlockedReason={block}
+        indexedToken={indexedToken}
         onDone={onDone}
       />
     </div>

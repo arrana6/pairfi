@@ -79,6 +79,7 @@
     "validate:chain-observations": "tsx scripts/validate-chain-observations.ts",
     "validate:agents-chainwide": "tsx scripts/validate-agents-chainwide-v1.ts",
     "validate:live-agents": "tsx scripts/validate-live-agents-v1.ts",
+    "validate:secondary-pair-preflight": "tsx scripts/validate-secondary-pair-preflight.ts",
     "validate:agents-server": "tsx scripts/validate-agents-server.ts",
     "validate:agents-human-review": "tsx scripts/validate-agents-human-review.tsx",
     "validate:agents-review-boundaries": "tsx scripts/validate-agents-review-boundaries.ts",

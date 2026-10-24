@@ -249,6 +249,7 @@ function ManageTokenPairs() {
             tokenSymbol={data.token.symbol}
             existingQuotes={data.markets.map((m) => m.quote.address.toLowerCase())}
             primaryGraduated={data.markets.some((m) => m.isPrimary && m.status === "GRADUATED")}
+            indexedToken
             onDone={() => refetch()}
           />
         </div>
