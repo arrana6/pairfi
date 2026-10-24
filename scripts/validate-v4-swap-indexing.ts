@@ -2,6 +2,7 @@
  * Offline PairFi V4 swap-indexing checks.
  * Imports production normalizers. Does not connect to a user database or send transactions.
  */
+import { testV4Ingestion } from "./gate/v4-ingestion";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -422,15 +423,34 @@ function testDecodedEventRoundTrip() {
   assert.equal(decoded.args.amount1, event.amount1);
 }
 
-testSwapAbiAndTopic();
-testCurrencyMappingAndSides();
-testEvaluateBuySellBothOrders();
-testAttributionNeverUsesEventSender();
-testUnknownPoolAndIntegrity();
-testReplayIdempotencyAndMultiLog();
-testUsdgDecimalsAndWeth();
-testVenueSerializationAndPortfolioShape();
-testNoAmmPoolDependencyAndFlagIndependence();
-testScopeAndDocs();
-testDecodedEventRoundTrip();
-console.log("validate:v4-swap-indexing: ok");
+// Additive: the indexer refactor moved V4 log fetching into indexer/ingest.ts. These checks
+// cover that path in addition to (not instead of) the existing index.ts and public-docs assertions.
+function testIngestWiring() {
+  const ingest = readFileSync(join(process.cwd(), "indexer/ingest.ts"), "utf8");
+  assert.match(ingest, /import \{ fetchV4SwapLogs \} from "\.\/v4-logs"/);
+  assert.match(ingest, /await fetchV4SwapLogs\(ctx, fromBlock, toBlock\)/);
+  assert.match(ingest, /await handleLog\(ctx, log\)/);
+  assert.doesNotMatch(ingest, /PAIRFI_ENABLE_V4_TRADING|ammPool/);
+}
+
+async function main() {
+  await testV4Ingestion();
+  testIngestWiring();
+  testSwapAbiAndTopic();
+  testCurrencyMappingAndSides();
+  testEvaluateBuySellBothOrders();
+  testAttributionNeverUsesEventSender();
+  testUnknownPoolAndIntegrity();
+  testReplayIdempotencyAndMultiLog();
+  testUsdgDecimalsAndWeth();
+  testVenueSerializationAndPortfolioShape();
+  testNoAmmPoolDependencyAndFlagIndependence();
+  testScopeAndDocs();
+  testDecodedEventRoundTrip();
+  console.log("validate:v4-swap-indexing: ok");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
