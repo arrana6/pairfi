@@ -20,7 +20,6 @@ import {
   decodeEventLog,
   erc20Abi,
   formatEther,
-  formatUnits,
   http,
   keccak256,
   parseEther,
@@ -51,7 +50,6 @@ const PAIR_ID = "0x01ed394ab1d84464fcbe7bb35eef08a60e3eddcda68fc8ff3af020f16a6eb
 const PFTL = "0x2F44B08BB7e8E661B2Fd3859b19F4625682ba79c" as Address;
 const CURVE = "0xD8f14E830A881372Fec2BB27d067fA9e5A54dEF8" as Address;
 const WETH = "0x7943e237c7F95DA44E0301572D358911207852Fa" as Address;
-const OFFICIAL_RPC = "https://rpc.testnet.chain.robinhood.com";
 const EXPLORER = "https://explorer.testnet.chain.robinhood.com";
 const APP_URL = (process.env.PAIRFI_APP_URL ?? "http://127.0.0.1:4176").replace(/\/$/, "");
 const BUY_QUOTE = parseEther("0.001");
