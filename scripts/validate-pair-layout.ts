@@ -2,6 +2,7 @@
  * Pair detail layout + public fee presentation + position-accounting preservation.
  * Source-level checks so this milestone cannot silently reintroduce the old page structure.
  */
+import "./gate/pair-identity";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -78,9 +79,14 @@ function testAboutProfile() {
   assert.match(pairPage, /kicker">Market/);
   assert.match(hero, /TokenSocialLinks/);
   assert.match(tokenPage, /TokenSocialLinks/);
-  assert.match(hero, /Token CA/);
-  assert.match(hero, /Bonding Curve CA/);
-  assert.match(hero, /Creator/);
+  const contracts = pairPage.slice(pairPage.indexOf("function ContractsPanel"), pairPage.indexOf("function CreatorFees"));
+  assert.match(pairPage, /<ContractsPanel m=\{m\}/);
+  assert.match(contracts, /IDENTITY_LABELS.token/);
+  assert.match(contracts, /IDENTITY_LABELS.curve/);
+  assert.match(contracts, /Creator/);
+  assert.match(contracts, /value=\{m.base.address\} kind="token"/);
+  assert.match(contracts, /value=\{m.creator\}/);
+  assert.match(contracts, /value=\{m.pairId\} kind="bytes32"/);
 }
 
 function testChartHeight() {
@@ -94,9 +100,11 @@ function testChartHeight() {
   assert.doesNotMatch(chart, /uppercase/);
   assert.match(chart, /FDV/);
   assert.match(overview, /Current price/);
-  assert.match(overview, /label="FDV"/);
-  assert.match(overview, /label="24h volume"/);
-  assert.match(overview, /label="Graduation"/);
+  assert.match(chart, /key: "mcap", label: "FDV"/);
+  assert.match(chart, /mcapRaw: c.mcap/);
+  assert.match(overview, /label="Volume" value=\{formatUsd\(m.volume24hUsd\)\}/);
+  assert.match(overview, /export function PairGraduationCard/);
+  assert.match(overview, /formatGraduationPct\(m.graduationProgress\)/);
   assert.match(chart, /data-ohlc-header/);
   const candles = readFileSync(resolve(root, "components/candle-chart.tsx"), "utf8");
   assert.match(candles, /createPriceLine/);
