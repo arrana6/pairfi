@@ -198,6 +198,13 @@ assert.match(panel, /functionName: "launchSecondaryPair"/);
 assert.match(panel, /if \(!plan\.canCreate/);
 assert.doesNotMatch(panel, /wrongChain \? `Switch to/);
 assert.match(tokenPage, /indexedToken/);
+// The admin markets page only renders AddPairPanel for an indexed token, so it must pass indexedToken as true:
+// exactly one panel, imported from the shared component, with a bare `indexedToken` (or `indexedToken={true}`) prop.
+assert.match(adminMarkets, /^import \{ AddPairPanel \} from "@\/components\/add-pair-panel";$/m);
+const adminPanels = adminMarkets.match(/<AddPairPanel\b[\s\S]*?\/>/g) ?? [];
+assert.equal(adminPanels.length, 1, "admin markets page renders exactly one AddPairPanel");
+assert.equal((adminPanels[0].match(/\bindexedToken\b/g) ?? []).length, 1, "admin AddPairPanel sets indexedToken exactly once");
+assert.match(adminPanels[0], /^\s*indexedToken(?:=\{true\})?\s*$/m, "admin AddPairPanel passes indexedToken as true");
 assert.match(hook, /quoteSecondaryActivationFee/);
 assert.match(hook, /minSecondarySeedAmount/);
 assert.match(hook, /previewCurveForSupply/);
