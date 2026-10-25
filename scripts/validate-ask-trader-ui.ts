@@ -1,7 +1,7 @@
 /** Synthetic browser/contract fixtures. Fully intercepted; no listening service, DB, auth, or transactions. */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm, appendFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve as pathResolve } from "node:path";
 import { researchFixture } from "./ask-trader-fixture";
@@ -67,10 +67,15 @@ const origin = "http://ask.fixture.invalid";
 const browser = await chromium.launch({ headless: true, channel: process.argv[3] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const consoleErrors: string[] = [];
+const forbiddenRequests: string[] = [];
 page.on("pageerror", (error: Error) => consoleErrors.push(error.message));
 await page.route("**/*", async (route: { request: () => { url: () => string; headers: () => Record<string, string> }; abort: () => Promise<void>; fulfill: (data: { status?: number; contentType: string; body: string | Buffer }) => Promise<void> }) => {
   const url = new URL(route.request().url());
-  if (url.origin !== origin) { await route.abort(); return; }
+  if (url.origin !== origin) {
+    forbiddenRequests.push(url.href);
+    await appendFile(process.env.PAIRFI_GATE_DENIAL_LOG || join(output, "network-denials.txt"), `Script: validate-ask-trader-ui.ts\nForbidden browser request: ${url.href}\n`);
+    await route.abort(); return;
+  }
   if (url.pathname === "/app.js" || url.pathname === "/app.css") {
     await route.fulfill({ contentType: url.pathname.endsWith(".js") ? "text/javascript" : "text/css", body: await readFile(join(temp, url.pathname.slice(1))) }); return;
   }
@@ -188,6 +193,7 @@ try {
   for (const call of calls) { assert.equal(call.headers.authorization, undefined); assert.equal(call.headers.cookie, undefined); }
   passed("Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials");
   assert.deepEqual(consoleErrors, []); passed("Browser runtime has no uncaught errors");
+  assert.deepEqual(forbiddenRequests, [], "No request may escape the synthetic Ask fixture");
   await writeFile(join(output, "validation.json"), JSON.stringify({ environment: "local Chromium; all requests intercepted; no listening service; synthetic fixtures; stubbed sign-in/save only", live: 0, historicalReplay: 0, results, requests: calls.map(call => call.path) }, null, 2) + "\n");
 } finally { await browser.close(); await rm(temp, { recursive: true, force: true }); }
 console.log(`${results.length} validation groups passed; no hosted acceptance claimed.`);
