@@ -1,4 +1,4 @@
-import { parseMarketScope } from "@/lib/terminal/market-scope";
+import { attachedResearchIssue, parseMarketScope } from "@/lib/terminal/market-scope";
 import { describeAgentRun, scanSummaryText, walletMetricLabel } from "@/lib/terminal/scan-status";
 import { activityLabel, type ActivityKind } from "@/lib/agents/definitions/activity";
 import { parseDraft } from "@/lib/agents/definitions/draft";
@@ -248,6 +248,8 @@ export async function createAgent(
     strategyConfig: draft.value.strategyConfig,
   });
   if (!compilation.valid || compilation.query !== null) fail([...compilation.issues]);
+  const researchIssue = attachedResearchIssue(draft.value.instructions);
+  if (researchIssue) fail([researchIssue]);
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
   const record: AgentDefinitionRecord = {
@@ -285,6 +287,8 @@ export async function updateAgent(
     strategyConfig: draft.value.strategyConfig,
   });
   if (!compilation.valid || compilation.query !== null) fail([...compilation.issues]);
+  const researchIssue = attachedResearchIssue(draft.value.instructions);
+  if (researchIssue) fail([researchIssue]);
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
   const next: AgentDefinitionRecord = {

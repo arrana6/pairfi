@@ -91,6 +91,35 @@ export function readAttachedScope(instructions: string): AttachedScope {
   return { present, scope: present ? parseMarketScope(instructions) : null };
 }
 
+const RESEARCH_PREFIX = "Research context: ";
+const RESEARCH_KEYS = ["marketKey", "baseToken", "quoteToken", "assetSide", "window"] as const;
+
+/**
+ * Save-time check only. parseMarketScope stays tolerant so stored agents keep running; new or
+ * edited definitions must not carry research context that the parser would silently discard.
+ * Uses parseMarketScope's own exact checks (exact marketKey equality, no normalization).
+ */
+export function attachedResearchIssue(instructions: string): string | null {
+  const lines = instructions.split("\n").filter((item) => item.trim().startsWith("Research context:"));
+  if (lines.length === 0) return null;
+  if (lines.length > 1) return "Research context must appear only once.";
+  if (!lines[0].startsWith(RESEARCH_PREFIX)) return "Research context line is not in the saved format.";
+  if (attachmentLine(instructions) == null) return "Research context requires an attached market.";
+  let value: unknown;
+  try {
+    value = JSON.parse(lines[0].slice(RESEARCH_PREFIX.length));
+  } catch {
+    return "Research context is not valid JSON.";
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "Research context must be an object.";
+  const keys = Object.keys(value);
+  if (keys.length !== RESEARCH_KEYS.length || !keys.every((key) => (RESEARCH_KEYS as readonly string[]).includes(key))) {
+    return "Research context has unexpected or missing fields.";
+  }
+  if (!parseMarketScope(instructions)?.research) return "Research context does not match the attached market.";
+  return null;
+}
+
 function attachmentLine(instructions: string): string | null {
   return instructions.split("\n").map((item) => item.trim()).find((item) => item.startsWith("Attached market:")) ?? null;
 }
