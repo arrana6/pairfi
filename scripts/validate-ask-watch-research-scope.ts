@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { compileStrategy } from "../lib/agents/strategy/compile";
 import { validateCompiledStrategy } from "../lib/agents/strategy/schema";
 import { watchFromAsk, type AskMarket } from "../lib/terminal/ask";
-import { withMarketScope } from "../lib/terminal/market-scope";
+import { parseMarketScope, withMarketScope } from "../lib/terminal/market-scope";
 import { presetDraft } from "../lib/terminal/watches";
 
 const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
@@ -63,4 +63,38 @@ for (const [name, input, reason] of rejects) {
   if (!result.ok) assert.match(result.reason, reason, `${name}: ${result.reason}`);
 }
 console.log(`reject: ${rejects.length} malformed research / unexpected key / invalid scope cases: PASS`);
+// 3. Mixed-case pool IDs. The schema must agree with parseMarketScope (lib/terminal/market-scope.ts),
+// which keeps research only when marketKey === `${chainId}:${venueId}:${poolId}` exactly (pool case preserved).
+const mixedPool = `0x${"aB".repeat(32)}`;
+const mixedMarket = { ...native, poolId: mixedPool, marketKey: `46630:pairfi-native:${mixedPool}` } as AskMarket;
+// 3a. Real Ask path with a mixed-case pool: watchFromAsk canonicalises pool and key together, draft accepted.
+const askMixed = watchFromAsk(mixedMarket, "6h");
+const askMixedDraft = presetDraft("volume", askMixed);
+assert.ok(askMixedDraft.ok, `mixed-case Ask draft accepted: ${askMixedDraft.ok ? "" : askMixedDraft.reason}`);
+// 3b. Saved attachment that keeps the mixed-case pool and the same-market key: parser keeps research, schema accepts it.
+const savedMixed = { ...askMixed, poolId: mixedPool, research: { ...askMixed.research!, marketKey: `46630:pairfi-native:${mixedPool}` } };
+const savedText = withMarketScope("Watch volume growth.", savedMixed);
+assert.deepEqual(parseMarketScope(savedText)?.research, savedMixed.research, "parser keeps same-market mixed-case research");
+const savedCompiled = compileStrategy({ strategyType: "MOMENTUM_SCOUT", instructions: savedText });
+assert.ok(savedCompiled.ok, `mixed-case same-market scope accepted: ${savedCompiled.ok ? "" : savedCompiled.reason}`);
+assert.equal(savedCompiled.strategy.scope?.poolId, mixedPool, "pool id case preserved");
+assert.deepEqual(savedCompiled.strategy.scope?.research, savedMixed.research, "mixed-case research survives compilation");
+console.log("accept: mixed-case pool id, same market (Ask path and saved attachment): PASS");
+// 3c. Rejections keep the parser's meaning: case-only key differences and other markets are not the same key.
+const mixedBase = savedCompiled.strategy as unknown as Record<string, unknown>;
+const mixedScope = mixedBase.scope as Record<string, unknown>;
+const caseOnly = { ...savedMixed, research: { ...savedMixed.research, marketKey: `46630:pairfi-native:${mixedPool.toLowerCase()}` } };
+assert.equal(parseMarketScope(withMarketScope("Watch volume growth.", caseOnly))?.research, undefined, "parser drops case-only mismatched research");
+const mixedRejects: [string, unknown, RegExp][] = [
+  ["case-only marketKey mismatch (parser drops it)", { ...mixedBase, scope: { ...mixedScope, research: caseOnly.research } }, /^scope\.research\.marketKey: Research market does not match/],
+  ["mixed-case scope, other market key", { ...mixedBase, scope: { ...mixedScope, research: { ...savedMixed.research, marketKey: `46630:pairfi-native:${id(101)}` } } }, /^scope\.research\.marketKey: Research market does not match/],
+  ["mixed-case scope, nested extra key", { ...mixedBase, scope: { ...mixedScope, research: { ...savedMixed.research, extra: 1 } } }, /^scope\.research: Unrecognized key/],
+  ["mixed-case scope, outer extra key", { ...mixedBase, scope: { ...mixedScope, extra: 1 } }, /^scope: Unrecognized key/],
+];
+for (const [name, input, reason] of mixedRejects) {
+  const result = validateCompiledStrategy(input);
+  assert.equal(result.ok, false, `${name} must be rejected`);
+  if (!result.ok) assert.match(result.reason, reason, `${name}: ${result.reason}`);
+}
+console.log(`reject: ${mixedRejects.length} mixed-case mismatch / extra key cases: PASS`);
 console.log("validate:ask-watch-research-scope: ok");
