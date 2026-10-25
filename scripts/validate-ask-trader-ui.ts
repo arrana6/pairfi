@@ -68,16 +68,38 @@ const origin = "http://ask.fixture.invalid";
 const allowedOrigins = new Set<string>([origin]);
 assert.deepEqual([...allowedOrigins], [origin], "Ask fixture allowlist must contain only the synthetic fixture origin");
 assert.ok(new URL(origin).hostname.endsWith(".invalid"), "Ask fixture origin must use the reserved .invalid TLD");
+// Exact same-origin method+pathname set observed from this fixture run (no wildcards/prefixes). Query strings
+// vary per market/window and are not part of the key; the existing per-call assertions check them.
+const expectedFixtureRequests = new Set<string>([
+  "GET /", "GET /app.js", "GET /app.css",
+  `GET /api/intel/ask/46630/${address(1)}`, `GET /api/intel/ask/46630/${address(2)}`,
+  `GET /api/intel/ask/4663/${address(1)}`, `GET /api/intel/ask/4663/${address(2)}`,
+  `GET /api/intel/dyor/4663/${address(2)}`,
+  `GET /api/intelligence/1/${address(1)}`, `GET /api/intelligence/4663/${address(1)}`, `GET /api/intelligence/46630/${address(1)}`,
+]);
+assert.deepEqual([...expectedFixtureRequests].sort(), [
+  "GET /", "GET /api/intel/ask/4663/0x0000000000000000000000000000000000000001", "GET /api/intel/ask/4663/0x0000000000000000000000000000000000000002",
+  "GET /api/intel/ask/46630/0x0000000000000000000000000000000000000001", "GET /api/intel/ask/46630/0x0000000000000000000000000000000000000002",
+  "GET /api/intel/dyor/4663/0x0000000000000000000000000000000000000002", "GET /api/intelligence/1/0x0000000000000000000000000000000000000001",
+  "GET /api/intelligence/4663/0x0000000000000000000000000000000000000001", "GET /api/intelligence/46630/0x0000000000000000000000000000000000000001",
+  "GET /app.css", "GET /app.js",
+], "Ask fixture same-origin path set must stay pinned to the observed fixture requests");
 const browser = await chromium.launch({ headless: true, channel: process.argv[3] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const consoleErrors: string[] = [];
 const forbiddenRequests: string[] = [];
+const unexpectedFixtureRequests: string[] = [];
 page.on("pageerror", (error: Error) => consoleErrors.push(error.message));
-await page.route("**/*", async (route: { request: () => { url: () => string; headers: () => Record<string, string> }; abort: () => Promise<void>; fulfill: (data: { status?: number; contentType: string; body: string | Buffer }) => Promise<void> }) => {
+await page.route("**/*", async (route: { request: () => { url: () => string; method: () => string; headers: () => Record<string, string> }; abort: () => Promise<void>; fulfill: (data: { status?: number; contentType: string; body: string | Buffer }) => Promise<void> }) => {
   const url = new URL(route.request().url());
   if (!allowedOrigins.has(url.origin)) {
     forbiddenRequests.push(url.href);
     await appendFile(process.env.PAIRFI_GATE_DENIAL_LOG || join(output, "network-denials.txt"), `Script: validate-ask-trader-ui.ts\nForbidden browser request: ${url.href}\n`);
+    await route.abort(); return;
+  }
+  const requestKey = `${route.request().method()} ${url.pathname}`;
+  if (!expectedFixtureRequests.has(requestKey)) {
+    unexpectedFixtureRequests.push(`${route.request().method()} ${url.href}`);
     await route.abort(); return;
   }
   if (url.pathname === "/app.js" || url.pathname === "/app.css") {
@@ -198,6 +220,7 @@ try {
   passed("Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials");
   assert.deepEqual(consoleErrors, []); passed("Browser runtime has no uncaught errors");
   assert.deepEqual(forbiddenRequests, [], "No request may escape the synthetic Ask fixture");
+  assert.deepEqual(unexpectedFixtureRequests, [], "Same-origin Ask fixture requests must match the pinned method+path set");
   await writeFile(join(output, "validation.json"), JSON.stringify({ environment: "local Chromium; all requests intercepted; no listening service; synthetic fixtures; stubbed sign-in/save only", live: 0, historicalReplay: 0, results, requests: calls.map(call => call.path) }, null, 2) + "\n");
 } finally { await browser.close(); await rm(temp, { recursive: true, force: true }); }
 console.log(`${results.length} validation groups passed; no hosted acceptance claimed.`);
