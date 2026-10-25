@@ -84,12 +84,18 @@ async function main() {
   const legacy = { ...saved, id: "legacy-mismatch", instructions: mismatched };
   assert.ok(parseMarketScope(mismatched), "tolerant parser still returns the scope");
   assert.equal(parseMarketScope(mismatched)?.research, undefined, "tolerant parser still drops mismatched research");
-  const definition = strategyDefinitionFromRecord(legacy);
+  let definition!: ReturnType<typeof strategyDefinitionFromRecord>;
+  assert.doesNotThrow(() => {
+    definition = strategyDefinitionFromRecord(legacy);
+  }, "stored agent with mismatched research must still compile under tolerant runtime");
   assert.ok(definition.compiled.scope, "stored agent keeps its market scope at execution");
   assert.equal(definition.compiled.scope?.research, undefined, "stored agent runs without research context");
   assert.equal(definition.compiled.scope?.poolId, scope.poolId);
   await store.insertDefinition(legacy);
-  const run = await requestAgentRun(store, OWNER, legacy.id, now);
+  let run!: Awaited<ReturnType<typeof requestAgentRun>>;
+  await assert.doesNotReject(async () => {
+    run = await requestAgentRun(store, OWNER, legacy.id, now);
+  }, "stored agent with mismatched research must still run under tolerant runtime");
   assert.equal(run.agentId, legacy.id, "stored agent with mismatched research can still be run");
   console.log("execution: stored agent with mismatched research compiles and runs without research: PASS");
   console.log("validate:ask-research-save: ok");
