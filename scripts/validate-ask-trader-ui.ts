@@ -64,6 +64,10 @@ await writeFile(join(temp, "app.css"), css.css);
 let failure = 0, mode = "partial", delay = 0, malformed = false;
 const calls: { path: string; headers: Record<string, string | string[] | undefined> }[] = [];
 const origin = "http://ask.fixture.invalid";
+// Only the synthetic, fully intercepted fixture origin may be served. Pinned before any page action.
+const allowedOrigins = new Set<string>([origin]);
+assert.deepEqual([...allowedOrigins], [origin], "Ask fixture allowlist must contain only the synthetic fixture origin");
+assert.ok(new URL(origin).hostname.endsWith(".invalid"), "Ask fixture origin must use the reserved .invalid TLD");
 const browser = await chromium.launch({ headless: true, channel: process.argv[3] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const consoleErrors: string[] = [];
@@ -71,7 +75,7 @@ const forbiddenRequests: string[] = [];
 page.on("pageerror", (error: Error) => consoleErrors.push(error.message));
 await page.route("**/*", async (route: { request: () => { url: () => string; headers: () => Record<string, string> }; abort: () => Promise<void>; fulfill: (data: { status?: number; contentType: string; body: string | Buffer }) => Promise<void> }) => {
   const url = new URL(route.request().url());
-  if (url.origin !== origin) {
+  if (!allowedOrigins.has(url.origin)) {
     forbiddenRequests.push(url.href);
     await appendFile(process.env.PAIRFI_GATE_DENIAL_LOG || join(output, "network-denials.txt"), `Script: validate-ask-trader-ui.ts\nForbidden browser request: ${url.href}\n`);
     await route.abort(); return;
