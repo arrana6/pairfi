@@ -20,6 +20,7 @@
     "validate:ask-trader-ui": "node --import tsx scripts/validate-ask-trader-ui.ts",
     "validate:ask-hosted-transport": "node --import tsx scripts/validate-ask-hosted-transport.ts",
     "validate:ask-watch-scope": "node --import tsx scripts/validate-ask-watch-scope.ts",
+    "validate:ask-watch-research-scope": "node --import tsx scripts/validate-ask-watch-research-scope.ts",
     "validate:terminal-intelligence": "node --import tsx scripts/validate-terminal-intelligence.ts",
     "validate:terminal-backend-integration": "node --import tsx scripts/validate-terminal-backend-integration.ts",
     "validate:terminal-native-transport": "node --import tsx scripts/validate-terminal-native-transport.ts",

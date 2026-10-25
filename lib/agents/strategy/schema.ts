@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INTEL_WINDOWS } from "@/lib/intel/constants";
 import {
   ASSET_TYPES,
   EXECUTION_ASSET_CATEGORIES,
@@ -18,6 +19,17 @@ const weightShape = Object.fromEntries(SIGNAL_TYPES.map((signal) => [signal, z.n
   z.ZodOptional<z.ZodNumber>
 >;
 
+const researchAddress = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
+const researchSchema = z
+  .object({
+    marketKey: z.string().min(1).max(220),
+    baseToken: researchAddress,
+    quoteToken: researchAddress,
+    assetSide: z.enum(["base", "quote"]),
+    window: z.enum(INTEL_WINDOWS),
+  })
+  .strict();
+
 export const compiledStrategySchema = z
   .object({
     universe: z.literal("ROBINHOOD_CHAIN"),
@@ -32,8 +44,20 @@ export const compiledStrategySchema = z
         window: z.enum(EXECUTION_WINDOWS),
         pairLabel: z.string().min(1).max(48),
         href: z.string().min(1).max(200),
+        // Ask research metadata (lib/terminal/market-scope.ts MarketScope["research"]); same checks as parseMarketScope.
+        research: researchSchema.optional(),
       })
       .strict()
+      .superRefine((scope, ctx) => {
+        if (!scope.research) return;
+        if (scope.research.marketKey !== `${scope.chainId}:${scope.venueId}:${scope.poolId}`) {
+          ctx.addIssue({ code: "custom", message: "Research market does not match the attached market.", path: ["research", "marketKey"] });
+        }
+        const side = scope.research.assetSide === "base" ? scope.research.baseToken : scope.research.quoteToken;
+        if (side.toLowerCase() !== scope.asset) {
+          ctx.addIssue({ code: "custom", message: "Research asset side does not match the attached asset.", path: ["research", "assetSide"] });
+        }
+      })
       .nullable(),
     minAgeHours: z.number().int().nonnegative().max(100_000).nullable(),
     maxAgeHours: z.number().int().positive().max(24 * 30).nullable(),

@@ -1,4 +1,5 @@
 import type { AgentSuggestion } from "@/lib/agents/live/types";
+import type { IntelWindowId } from "@/lib/intel/constants";
 
 export const STRATEGY_TYPES = [
   "NEW_LAUNCH_HUNTER",
@@ -65,6 +66,8 @@ export type ExecutionScope = {
   window: ExecutionWindow;
   pairLabel: string;
   href: string;
+  /** Ask research metadata carried from MarketScope; validated in strategy/schema.ts. */
+  research?: { marketKey: string; baseToken: string; quoteToken: string; assetSide: "base" | "quote"; window: IntelWindowId };
 };
 
 export const RUN_STATUSES = ["QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"] as const;
