@@ -12,7 +12,13 @@ const mocks = {
   'wagmi': `import { state } from 'creator-test-state'; export const useAccount = () => state.account; export const useReadContracts = (options) => { state.contracts = options.contracts; return { ...state.reads, refetch: async () => { state.balanceRefreshes++; } }; };`,
   '@/hooks/use-api': `import { state } from 'creator-test-state'; export const useCreator = () => ({ ...state.query, refetch: async () => { state.refreshes++; } }); export const usePortfolio = () => ({ isError: true }); export const useToken = () => ({ data: state.tokenData });`,
   '@/hooks/use-transaction': `import { state } from 'creator-test-state'; export const useTransaction = () => ({ busy: state.busy, state: { stage: 'idle' }, reset() {}, async run(steps, confirmed) { state.calls.push(steps); await confirmed(); } });`,
-  '@/lib/chain/config': `export const activeChain = { id: 46630 };`,
+  // Chain ID literals copied verbatim from lib/chain/config.ts:8-9 (the real module reads env and calls viem defineChain).
+  '@/lib/chain/config': `export const ROBINHOOD_CHAIN_ID = 4663; export const ROBINHOOD_TESTNET_CHAIN_ID = 46630; export const activeChain = { id: 46630 };`,
+  // Inert stand-in for the "use server" module (pattern from validate-ask-trader-ui.ts:56-57). Only createAgentAction is
+  // reached (tokens page -> market-command -> market-experience -> market-watch-panel); it never creates an Agent.
+  '@/lib/agents/definitions/actions': `export async function createAgentAction(_input) { return { ok: false, error: 'Creator UX fixture: no Agent created.' }; }`,
+  // Only importer is components/secondary-pair-handoff.tsx:5. Empty params => no proposalId => real AddPairPanel branch (line 71-72).
+  'next/navigation': 'export function useSearchParams() { return new URLSearchParams(); }',
   '@/components/explorer-link': `export function ExplorerLink({ value, kind, chainId }) { return <a data-kind={kind} data-chain={chainId} href={'/explorer/' + value}>{value}</a>; }`,
   '@/components/market-table': `export const MarketTable = () => null;`,
   '@/components/add-pair-panel': `export const AddPairPanel = () => <div>Secondary pair controls</div>;`,
