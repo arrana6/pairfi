@@ -220,7 +220,7 @@ try {
   passed("Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials");
   assert.deepEqual(consoleErrors, []); passed("Browser runtime has no uncaught errors");
   assert.deepEqual(forbiddenRequests, [], "No request may escape the synthetic Ask fixture");
-  assert.deepEqual(unexpectedFixtureRequests, [], "Same-origin Ask fixture requests must match the pinned method+path set");
+  assert.deepEqual(unexpectedFixtureRequests, [], `Same-origin Ask fixture requests must match the pinned method+path set; unexpected: ${unexpectedFixtureRequests.join(", ")}`);
   await writeFile(join(output, "validation.json"), JSON.stringify({ environment: "local Chromium; all requests intercepted; no listening service; synthetic fixtures; stubbed sign-in/save only", live: 0, historicalReplay: 0, results, requests: calls.map(call => call.path) }, null, 2) + "\n");
 } finally { await browser.close(); await rm(temp, { recursive: true, force: true }); }
 console.log(`${results.length} validation groups passed; no hosted acceptance claimed.`);
