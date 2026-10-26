@@ -380,7 +380,8 @@ function testNoAmmPoolDependencyAndFlagIndependence() {
   assert.match(v4Block, /venue: "V4"/);
 
   const indexSrc = readFileSync(join(process.cwd(), "indexer/index.ts"), "utf8");
-  assert.match(indexSrc, /fetchV4SwapLogs/);
+  assert.match(indexSrc, /import \{ ingestBlockRange \} from "\.\/ingest"/);
+  assert.match(indexSrc, /await ingestBlockRange\(ctx, fromBlock, toBlock, addresses\.factory\)/);
   assert.doesNotMatch(indexSrc, /PAIRFI_ENABLE_V4_TRADING/);
 
   const p = pairInput("pair-null-amm", BASE_AS_0, QUOTE_AS_1, 18);
@@ -402,7 +403,7 @@ function testScopeAndDocs() {
   assert.match(schema, /enum TradeVenue \{\n  CURVE\n  AMM\n  V4\n\}/);
   assert.match(schema, /poolFeePips/);
   const docs = readFileSync(join(process.cwd(), "app/(public)/docs/page.tsx"), "utf8");
-  assert.match(docs, /V4 SWAP INDEXING: IMPLEMENTED/);
+  assert.match(readFileSync(join(process.cwd(), "docs/indexer-v4-swaps.md"), "utf8"), /V4 SWAP INDEXING: IMPLEMENTED/);
   assert.doesNotMatch(docs, /does not yet route Uniswap V4/);
   assert.match(readFileSync(join(process.cwd(), "docs/indexer-v4-swaps.md"), "utf8"), /transaction\.from/);
 }
