@@ -440,35 +440,33 @@ function testMobileLayoutHierarchy() {
   const ui = readFileSync(resolve(ROOT, "components/discovery/pair-passport.tsx"), "utf8");
   const page = readFileSync(resolve(ROOT, "app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx"), "utf8");
   const passportPage = readFileSync(resolve(ROOT, "app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/passport/page.tsx"), "utf8");
-  const identity = ui.indexOf("data-passport-identity");
-  const metrics = ui.indexOf("data-passport-metrics");
-  const venue = ui.indexOf("data-passport-venue");
-  const contracts = ui.indexOf("data-passport-contracts");
-  const related = ui.indexOf("data-passport-related");
-  assert.ok(identity >= 0 && metrics > identity && venue > metrics && contracts > venue);
-  assert.ok(ui.indexOf("data-passport-price") > metrics);
-  assert.ok(ui.indexOf("data-passport-liquidity") > ui.indexOf("data-passport-price"));
-  assert.ok(related > contracts);
-  assert.match(ui, /grid-cols-2/);
-  assert.match(ui, /md:grid-cols-4/);
-  assert.doesNotMatch(ui, /dangerouslySetInnerHTML/);
-  assert.doesNotMatch(ui, /riskScore|safetyScore|trustScore/);
+  assert.match(ui, /Pair Passport unavailable until its data service is connected\./);
+  assert.doesNotMatch(ui, /data-passport-|dangerouslySetInnerHTML|riskScore|safetyScore|trustScore/);
+  assert.match(passportPage, /<h1>Pair Passport unavailable<\/h1>/);
+  assert.match(passportPage, /The passport data service is not connected\./);
+  assert.match(passportPage, /Back to market/);
+  assert.doesNotMatch(passportPage, /PairPassport|useDiscoveryMarketPassport|View Pair Graph|data-passport-/);
+  const hooks = readFileSync(resolve(ROOT, "hooks/use-api.ts"), "utf8");
+  assert.match(hooks, /useDiscoveryMarketPassport = \([\s\S]*?null, \/\/ Capability unavailable until the exact-market backend is accepted\./);
+  assert.doesNotMatch(hooks, /\/api\/discovery\/markets\/\$\{chainId\}\/\$\{venueId\}\/\$\{poolId\}\/passport/);
+  const passportRoute = readFileSync(resolve(ROOT, "app/api/discovery/markets/[chainId]/[venueId]/[poolId]/passport/route.ts"), "utf8");
+  const legacyPassportRoute = readFileSync(resolve(ROOT, "app/api/discovery/passport/[address]/route.ts"), "utf8");
+  for (const route of [passportRoute, legacyPassportRoute]) {
+    assert.match(route, /capabilityResponse\(\)/);
+    assert.doesNotMatch(route, /getMarketPassport|buildMarketPassport/);
+  }
   assert.doesNotMatch(page, /PairPassport/);
   assert.doesNotMatch(page, /PAIR PASSPORT|Pair Passport/);
   assert.doesNotMatch(page, /Pair Graph/);
   assert.match(page, /DiscoveryMarketChart/);
-  assert.match(page, /No trade history yet/);
-  assert.match(page, /Analytics \/ discovery only/);
-  assert.match(ui, /data-passport-identity/);
-  assert.match(passportPage, /PairPassport/);
-  assert.match(passportPage, /View Pair Graph/);
-  assert.match(ui, /View Pair Graph/);
-  assert.match(page, /External Buy\/Sell is disabled/);
-  assert.match(page, /chainId=\{Number\(chainId\)\}/);
-  assert.match(ui, /passport\.chain\.name} · \{passport\.chain\.id/);
-  assert.match(ui, /chainId=\{passport\.chain\.id\}/);
+  assert.match(page, /No recent indexed trades/);
+  assert.match(page, /No trades in retained indexed history\./);
+  assert.match(page, /External market · Discovery only/);
+  assert.doesNotMatch(page, /TradingPanel/);
+  assert.match(page, /chain=Number\(chainId\)/);
+  assert.match(page, /ExplorerLink value=\{m\.base\.address\} kind="token" chainId=\{chain\}/);
   const header = readFileSync(resolve(ROOT, "components/site-header.tsx"), "utf8");
-  assert.match(header, /Robinhood Chain Mainnet · 4663/);
+  assert.match(header, /Robinhood Chain · 4663 · Discovery only/);
   assert.match(header, /\{activeChain\.id\}/);
   const explorer = readFileSync(resolve(ROOT, "components/explorer-link.tsx"), "utf8");
   assert.match(explorer, /chainId\?: number/);
@@ -482,7 +480,8 @@ function testDoesNotTouchGraphOrIndexer() {
   assert.match(passportMod, /PASSPORT_FUTURE_ENRICHMENT/);
   assert.match(passportMod, /assertNoPassportScores/);
   const graphRoute = readFileSync(resolve(ROOT, "app/api/discovery/graph/[address]/route.ts"), "utf8");
-  assert.match(graphRoute, /getPairGraph/);
+  assert.match(graphRoute, /capabilityResponse\(\)/);
+  assert.doesNotMatch(graphRoute, /getPairGraph/);
 }
 
 async function main() {

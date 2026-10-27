@@ -19,6 +19,10 @@ const position = readFileSync(resolve(root, "components/your-position.tsx"), "ut
 const accounting = readFileSync(resolve(root, "lib/position-accounting.ts"), "utf8");
 const schema = readFileSync(resolve(root, "prisma/schema.prisma"), "utf8");
 
+function executableSource(src: string) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/[^\n]*/gm, "$1");
+}
+
 function testMainPageStructure() {
   const heroAt = pairPage.indexOf("<PairHero");
   const marketAt = pairPage.indexOf("<PairMarketOverview");
@@ -79,9 +83,18 @@ function testAboutProfile() {
   assert.match(pairPage, /kicker">Market/);
   assert.match(hero, /TokenSocialLinks/);
   assert.match(tokenPage, /TokenSocialLinks/);
-  assert.match(hero, /Token CA/);
-  assert.match(hero, /Bonding Curve CA/);
-  assert.match(hero, /Creator/);
+  assert.doesNotMatch(hero, /Token CA|Bonding Curve CA/);
+  assert.match(pairPage, /<Row k=\{IDENTITY_LABELS\.token\} v=\{<ExplorerLink value=\{m\.base\.address\} kind="token"/);
+  assert.match(pairPage, /<Row k=\{IDENTITY_LABELS\.curve\} v=\{<ExplorerLink value=\{m\.bondingCurve\}/);
+  assert.match(pairPage, /<Row k="Creator" v=\{<ExplorerLink value=\{m\.creator\}/);
+  assert.match(pairPage, /<Row k="Creator wallet" v=\{<ExplorerLink value=\{m\.creator\}/);
+  assert.match(pairPage, /<Row k="Token Contract" v=\{<ExplorerLink value=\{m\.base\.address\} kind="token" full/);
+  assert.match(pairPage, /<Row k="Bonding Curve Address" v=\{<ExplorerLink value=\{m\.bondingCurve\} full/);
+  const feesAt = pairPage.indexOf("function CreatorFees(");
+  const feesEnd = pairPage.indexOf("\nfunction ", feesAt + 1);
+  assert.ok(feesAt >= 0 && feesEnd > feesAt, "CreatorFees function body");
+  const feesExecutable = executableSource(pairPage.slice(feesAt, feesEnd));
+  assert.match(feesExecutable, /address\.toLowerCase\(\) === m\.creator\.toLowerCase\(\)/);
 }
 
 function testChartHeight() {
@@ -95,9 +108,11 @@ function testChartHeight() {
   assert.doesNotMatch(chart, /uppercase/);
   assert.match(chart, /FDV/);
   assert.match(overview, /Current price/);
-  assert.match(overview, /label="FDV"/);
-  assert.match(overview, /label="24h volume"/);
-  assert.match(overview, /label="Graduation"/);
+  assert.match(overview, /label="Volume"/);
+  assert.match(overview, /last 24 hours/);
+  assert.match(overview, /kicker">Graduation/);
+  assert.match(overview, /kicker">Bonding curve progress/);
+  assert.match(chart, /label: "FDV"/);
   assert.match(chart, /data-ohlc-header/);
   const candles = readFileSync(resolve(root, "components/candle-chart.tsx"), "utf8");
   assert.match(candles, /createPriceLine/);

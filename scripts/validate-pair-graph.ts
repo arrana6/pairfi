@@ -484,7 +484,6 @@ function testFilterQueryParsing() {
 
 function testSourceIntegrationAndFallback() {
   const explorer = read("components/discovery/pair-graph-explorer.tsx");
-  const canvas = read("components/discovery/pair-graph-canvas.tsx");
   const list = read("components/discovery/pair-graph-list.tsx");
   const hooks = read("hooks/use-api.ts");
   const assetPage = read("app/(public)/assets/[address]/page.tsx");
@@ -495,19 +494,26 @@ function testSourceIntegrationAndFallback() {
   const pairsPage = read("app/(public)/pairs/[pairId]/page.tsx");
   const graphApi = read("app/api/discovery/graph/[address]/route.ts");
   const engine = read("lib/discovery/engine.ts");
+  const assetGraph = read("app/(public)/assets/[address]/graph/page.tsx");
+  const discoveryGraph = read("app/(public)/discovery/assets/[address]/graph/page.tsx");
+  const whyNow = read("components/terminal/why-now-panel.tsx");
 
   assert.equal(existsSync(resolve(ROOT, "app/(public)/discovery/assets/[address]/graph/page.tsx")), true);
   assert.equal(existsSync(resolve(ROOT, "app/(public)/assets/[address]/graph/page.tsx")), true);
-  assert.match(hooks, /\/api\/discovery\/graph\//);
-  assert.match(graphApi, /getPairGraph/);
-  assert.match(explorer, /usePairGraph/);
-  assert.match(explorer, /Open market/);
-  assert.match(explorer, /Open passport/);
-  assert.match(explorer, /data-pair-graph-mobile-scroll/);
-  assert.match(explorer, /min-w-\[640px\]/);
-  assert.match(list, /data-pair-graph-list/);
-  assert.match(list, /Market relationships/);
-  assert.match(canvas, /data-pair-graph-canvas/);
+  assert.match(hooks, /usePairGraph = \(address: string \| undefined\) =>[\s\S]*?null, \/\/ Capability unavailable: never fetch or prefetch the unfinished backend\./);
+  assert.doesNotMatch(hooks, /\/api\/discovery\/graph\//);
+  assert.match(graphApi, /capabilityResponse\(\)/);
+  assert.doesNotMatch(graphApi, /getPairGraph/);
+  assert.match(explorer, /Pair Graph unavailable/);
+  assert.match(explorer, /The graph data service is not connected\./);
+  assert.doesNotMatch(explorer, /usePairGraph|PairGraphCanvas|PairGraphList|Open market|Open passport/);
+  for (const page of [assetGraph, discoveryGraph]) {
+    assert.match(page, /<h1>Pair Graph unavailable<\/h1>/);
+    assert.match(page, /The graph data service is not connected\./);
+    assert.doesNotMatch(page, /usePairGraph|getPairGraph/);
+  }
+  assert.match(whyNow, /walletsHref\.includes\("\/graph"\)/);
+  assert.match(whyNow, /Wallet graph unavailable until its data service is connected\./);
   assert.doesNotMatch(assetPage, /Pair Graph/);
   assert.match(assetPage, /Markets using/);
   assert.match(discoveryAsset, /DiscoveryAssetNav/);
@@ -518,9 +524,6 @@ function testSourceIntegrationAndFallback() {
   assert.equal(pairsPage.includes("PairGraphExplorer"), false);
   assert.doesNotMatch(explorer, /risk score|trust score|safety score|AI rating/i);
   assert.doesNotMatch(list, /risk score|trust score|safety score|AI rating/i);
-  assert.match(explorer, /Robinhood Chain Mainnet · 4663/);
-  assert.match(explorer, /UNISWAP V4/);
-  assert.match(explorer, /PAIRFI/);
   assert.equal(engine.includes("pair graph"), false);
 }
 
