@@ -79,7 +79,9 @@ function testVenueChips() {
 
 function testPublicV1Surfaces() {
   const home = read("components/home-view.tsx");
-  assert.match(home, /TerminalBoard/);
+  assert.match(home, /TERMINAL_HOME_HREF|Open Discovery Terminal/);
+  assert.match(home, /TerminalAgents/);
+  assert.doesNotMatch(home, /TerminalBoard/);
   assert.match(read("app/(public)/markets/page.tsx"), /href: "\/launch"/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");
@@ -88,16 +90,20 @@ function testPublicV1Surfaces() {
   assert.doesNotMatch(markets, /placeholder=\"Search/);
   assert.match(markets, /PairFi-native/);
   const header = read("components/site-header.tsx");
-  assert.doesNotMatch(header, /href: \"\/discovery\"/);
+  assert.match(header, /TERMINAL_HOME_HREF/);
   assert.match(header, /GlobalSearch/);
   const token = read("app/(public)/tokens/[address]/page.tsx");
   const asset = read("app/(public)/assets/[address]/page.tsx");
   const market = read("app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx");
+  const workspace = read("components/terminal/market-workspace.tsx");
   assert.doesNotMatch(asset, /Pair Graph/);
-  assert.match(market, /MarketCommandCenter/);
+  // Thin Next page composes MarketWorkspace; command center + Discovery-only copy live in the workspace.
+  assert.match(market, /MarketWorkspace/);
+  assert.match(workspace, /MarketCommandCenter/);
   assert.match(token, /MarketCommandCenter/);
-  assert.match(market, /External market · Discovery only/);
+  assert.match(workspace, /Robinhood Chain \{DISCOVERY_CHAIN_ID\}/);
   assert.doesNotMatch(market, /<TradingPanel/);
+  assert.doesNotMatch(workspace, /<TradingPanel/);
   assert.match(read("components/pair-hero.tsx"), /PairFi Native/);
   assert.equal(existsSync(resolve(ROOT, "components/discovery/pair-passport.tsx")), true);
   assert.equal(existsSync(resolve(ROOT, "app/(public)/discovery/assets/[address]/graph/page.tsx")), true);

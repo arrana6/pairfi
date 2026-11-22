@@ -1,4 +1,5 @@
 import { loadObservationCatalog, loadObservationDetails } from "@/lib/agents/observations/catalog";
+import type { DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 import { isSameAsset, isSelfPair } from "@/lib/agents/asset-identity";
 import { loadIntelligenceHistory } from "@/lib/intel/terminal/history";
 import type { IntelligenceHistory } from "@/lib/intel/terminal/types";
@@ -15,7 +16,7 @@ type ObservationApi = ReturnType<typeof createObservationApi>;
  * Strategy-facing adapter over the normalized observation API.
  * It does not read discovery tables or submit transactions.
  */
-export function createRobinhoodObservationProvider(api?: ObservationApi): ObservationProvider {
+export function createRobinhoodObservationProvider(api?: ObservationApi, options?: { discoveryPort?: DiscoveryMarketRead }): ObservationProvider {
   return {
     id: "robinhood-observation-provider",
     async load(query) {
@@ -29,6 +30,7 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
             limit: input.limit ?? query.limit,
             previewHost: input.previewHost?.trim() || previewHost,
             chainId: input.chainId,
+            ...(options?.discoveryPort ? { discoveryPort: options.discoveryPort } : {}),
           });
         }
         if (!input.token) return catalog;
@@ -38,7 +40,7 @@ export function createRobinhoodObservationProvider(api?: ObservationApi): Observ
         return details.get(key)!;
       }, () => new Date(query.now), (pool, now, host) => {
         const key = `${pool.chainId}:${pool.venue}:${pool.poolId}`;
-        if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost));
+        if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost, { discovery: "http" }));
         return histories.get(key)!;
       });
       const assets = await resolved.listCandidateAssets({

@@ -100,6 +100,7 @@ async function notificationIntegration() {
       findUnique: async () => ({ id: "agent", ownerId: owner, name: "Integration" }),
       update: async () => ({ id: "agent", ownerId: owner }),
     },
+    agentActivity: { findUnique: async () => null },
     agentRun: { findUnique: async () => activeRun },
     agentSuggestion: { createMany: async () => { suggestionWrites++; return { count: 1 }; } },
     agentNotificationPreference: { findUnique: async () => preference() },

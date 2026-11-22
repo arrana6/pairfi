@@ -206,9 +206,11 @@ for (const name of ["Pair Scout", "DYOR Agent", "Pair Builder", "Trade Copilot",
   assert.ok(directory.includes(name), name);
 }
 assert.match(directory, /Build agents that watch Robinhood Chain for you/);
-assert.match(directory, /Discover markets/);
-assert.match(directory, /From chain intelligence to PairFi execution/);
-assert.match(directory, /Discover\. Research\. Create\. Trade\./);
+assert.match(directory, /Discover markets\. Track wallets\. Create strategies/);
+assert.match(directory, /execute stays locked|Execution stays locked|Observe-only/i);
+assert.match(directory, /Trade Copilot and Autonomous Trader remain future roadmap items/);
+assert.doesNotMatch(directory, /From chain intelligence to PairFi execution/);
+assert.doesNotMatch(directory, /Discover\. Research\. Create\. Trade\./);
 assert.match(directory, /My Agents/);
 assert.match(directory, /Coming Soon/);
 assert.match(directory, /Coming Later/);
@@ -326,8 +328,17 @@ const changed = execSync("git diff --name-only HEAD && git ls-files --others --e
   .split("\n")
   .map((line) => line.trim())
   .filter(Boolean);
-for (const file of ["lib/agents/catalog.ts", "components/agents/agent-detail.tsx"]) {
+// agent-detail stays frozen; catalog may change for observe-only Discovery CTAs / deferred Copilot copy.
+for (const file of ["components/agents/agent-detail.tsx"]) {
   assert.equal(changed.includes(file), false, file);
+}
+if (changed.includes("lib/agents/catalog.ts")) {
+  const catalog = readFileSync(path.join(root, "lib/agents/catalog.ts"), "utf8");
+  assert.match(catalog, /canExecute:\s*false/);
+  assert.match(catalog, /status:\s*"coming-soon"/);
+  assert.match(catalog, /status:\s*"coming-later"/);
+  assert.match(catalog, /href: "\/discovery"/);
+  assert.match(catalog, /href: "\/creator"/);
 }
 const forbidden = /^(contracts\/|components\/trading-panel|components\/wallet-button|hooks\/use-transaction|lib\/chain)/;
 for (const file of changed) assert.doesNotMatch(file, forbidden, file);

@@ -17,6 +17,8 @@ const eslintConfig = defineConfig([
     "contracts/**",
     // Generated Prisma client
     "lib/generated/**",
+    // Ops evidence fixtures (CommonJS harnesses, not app source)
+    "docs/market-terminal/evidence/**",
   ]),
 ]);
 

@@ -1,5 +1,6 @@
 import { error, json } from "@/lib/api/serialize";
 import { getDiscoveryMarket } from "@/lib/discovery/queries";
+import { discoveryFailure } from "@/lib/discovery/remote";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export async function GET(
     if (!result) return error("Market not found", 404);
     return json(result);
   } catch (e) {
-    return error(e instanceof Error ? e.message : "Failed to load market", 503);
+    const failure = discoveryFailure(e, "Failed to load market", { notFound: "Market not found" });
+    return error(failure.message, failure.status);
   }
 }

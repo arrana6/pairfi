@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
 import { PersonalAccess } from "@/components/terminal/personal-access";
@@ -13,16 +14,17 @@ const EXAMPLES = [
   "Notify me if liquidity drops more than 10%.",
 ] as const;
 
-export function MarketWatchPanel({ scope }: { scope: MarketScope | null }) {
+export function MarketWatchPanel({ scope, createHref = null }: { scope: MarketScope | null; createHref?: string | null }) {
   return (
-    <section id="market-watch" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="market-watch-title" data-market-watch="true">
+    <section id="market-watch" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="market-watch-title" data-market-watch="true" data-pool-watcher="true">
       <div>
-        <h2 id="market-watch-title" className="text-sm font-semibold tracking-tight">Watch this market</h2>
+        <h2 id="market-watch-title" className="text-sm font-semibold tracking-tight">Pool Watcher</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {scope
-            ? `Attached to ${scope.pairLabel}. The existing agent stores that attachment in its instructions.`
-            : "No specific market is selected on this page, so a watch cannot be attached."}
+            ? `Attached to ${scope.pairLabel}. Saving creates an agent in pairfi_agents. This is not the browser Watchlist.`
+            : "No specific market is selected on this page, so Pool Watcher cannot attach one. The browser Watchlist is separate."}
         </p>
+        {createHref ? <Link href={createHref} className="mt-3 inline-flex h-9 items-center rounded-lg border px-3 text-sm text-primary" data-pool-watcher-create="true">Create Pool Watcher</Link> : null}
       </div>
       {scope?.research ? <div className="min-w-0 space-y-1 rounded-md border p-3 text-xs [overflow-wrap:anywhere]" data-watch-handoff="true">
         <p>Review Watch for chain {scope.chainId} · {scope.venueId} · {scope.research.assetSide} asset</p>
@@ -127,7 +129,7 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
           <legend className="text-sm font-medium">Custom watch</legend>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="watch-range" checked={scope != null && !anywhere} disabled={scope == null} onChange={() => { setAnywhere(false); setReview(null); }} />
-            Watch this market
+            Attach this market to Pool Watcher
           </label>
           <label className="flex items-start gap-2 text-sm">
             <input type="radio" name="watch-range" checked={anywhere} onChange={() => { setAnywhere(true); setReview(null); }} />

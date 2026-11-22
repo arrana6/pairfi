@@ -22,6 +22,7 @@ import {
   resolveFrozenCatalogCap,
   type HistoryVenueId,
 } from "@/lib/discovery/backfill";
+import { discoveryDatabaseUrl } from "@/lib/discovery/db";
 import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { enrichMarketCatalog } from "@/lib/discovery/enrich";
@@ -42,6 +43,13 @@ async function main() {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery backfill only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
+  }
+  // Fail closed before RPC: writers must target pairfi_discovery only (see OPS-GATED.md).
+  discoveryDatabaseUrl();
+  if (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true") {
+    throw new Error(
+      "DISCOVERY_ONCE belongs to pnpm discovery:indexer (APPROVED ONE-SHOT), not discovery:backfill. Refusing.",
+    );
   }
   const client = createDiscoveryClient();
   const rpcChain = await withRpcRetry(() => client.getChainId());

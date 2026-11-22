@@ -1,6 +1,8 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { isSelfPair } from "@/lib/agents/asset-identity";
 import { agentsDatabase, withAgentsTransaction, type AgentsDatabase } from "@/lib/agents/db";
+import { notificationMuted, readOwnerFeedback } from "@/lib/agents/feedback";
+import { notificationTarget } from "@/lib/agents/pool-watcher";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { randomUUID } from "node:crypto";
@@ -15,16 +17,18 @@ export async function persistSuggestionNotification(db: AgentsDatabase, s: Agent
   if (!s.definitionId || !qualifyingSuggestion(s)) return;
   const agent = await db.agentDefinition.findUnique({ where: { id: s.definitionId } });
   if (!agent || !isAuthenticatedOwnerId(agent.ownerId)) return;
+  if (notificationMuted(await readOwnerFeedback(db, agent.id), s.signalData)) return;
   const id = `suggestion:${s.id}`;
   const summary = s.rationale.slice(0, 2).join(" ").slice(0, 500) || `${s.suggestedAction}: ${s.baseSymbol}`;
-  const deepLink = `/agents/my/${encodeURIComponent(agent.id)}?suggestion=${encodeURIComponent(s.id)}`;
+  const reviewPath = `/agents/my/${encodeURIComponent(agent.id)}?suggestion=${encodeURIComponent(s.id)}`;
+  const deepLink = notificationTarget(s.signalData, reviewPath);
   await db.agentNotification.createMany({ skipDuplicates: true, data: {
     id, ownerId: agent.ownerId, agentId: agent.id, suggestionId: s.id, subjectRef: s.subjectRef ?? s.baseToken,
     market: `${s.baseSymbol}/${s.quoteSymbol}`, score: s.score, summary, deepLink, createdAt: new Date(s.createdAt),
   } });
   const preference = await db.agentNotificationPreference.findUnique({ where: { ownerId: agent.ownerId } });
   if (!preference?.emailEnabled || !preference.verifiedEmail) return;
-  const payload: AgentEmail = { agentName: agent.name, market: `${s.baseSymbol}/${s.quoteSymbol}`, score: s.score, whyNow: summary, reviewPath: deepLink };
+  const payload: AgentEmail = { agentName: agent.name, market: `${s.baseSymbol}/${s.quoteSymbol}`, score: s.score, whyNow: summary, reviewPath };
   await db.agentEmailDelivery.createMany({ skipDuplicates: true, data: {
     id, notificationId: id, ownerId: agent.ownerId, recipient: preference.verifiedEmail, payload: payload as Prisma.InputJsonValue,
   } });

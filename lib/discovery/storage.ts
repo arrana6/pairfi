@@ -1,4 +1,5 @@
-import { prisma, Prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/discovery/db";
 import { discoveryStoragePolicy, modeForBytes, type StorageMode, type StoragePolicy } from "./storage-policy";
 import { isStorageFullError } from "./db-retry";
 

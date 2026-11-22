@@ -41,7 +41,7 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     if(expired){client.release();client=undefined;return;}
     await client.query('BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ');
     const p=url.pathname, sp=url.searchParams;
-    const market=p.match(/^\/markets\/(4663)\/(uniswap-v[24])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
+    const market=p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
     let value:unknown;
     if(p==='/home')value=await query.home(client,req.method==='POST'?input as query.HomeInput:homeSchema.parse({board:sp.get('board')??undefined,venue:sp.get('venue')??undefined,offset:Number(sp.get('offset')??0),limit:Number(sp.get('limit')??25)}));
     else if(p==='/search')value=await query.search(client,sp.get('q')??'');

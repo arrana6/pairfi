@@ -35,6 +35,13 @@ export default function AnalyticsPage() {
         <p className="kicker">Protocol</p>
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
         <p className="text-sm text-muted-foreground">Coverage is shown for every metric. GLOBAL means all records in the stated indexed universe, not all on-chain activity. Relative performance is token return minus quote return.</p>
+        <nav aria-label="Related pages" className="mt-2 text-sm text-muted-foreground">
+          <Link href="/markets" className="underline-offset-2 hover:underline">PairFi markets</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/pairs" className="underline-offset-2 hover:underline">Pairs</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/portfolio" className="underline-offset-2 hover:underline">Portfolio</Link>
+        </nav>
       </div>
 
       {analyticsView ? <QueryStatus view={analyticsView} label="Analytics data" retry={analyticsQuery.retry} /> : null}
@@ -106,11 +113,11 @@ export default function AnalyticsPage() {
           ) : (
             <ul className="divide-y text-sm">
               {relative.slice(0, 8).map((m) => (
-                <li key={m.pairId} className="flex items-center justify-between px-3 py-2">
+                <li key={m.pairId} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                   <Link href={`/pairs/${m.pairId}`} className="hover:underline">
                     {m.baseSymbol} / {m.quoteSymbol}
                   </Link>
-                  <span className="flex gap-4 tabular text-xs">
+                  <span className="flex flex-wrap gap-x-4 gap-y-1 tabular text-xs">
                     <span className={trendClass(m.change24h)}>{m.baseSymbol} {formatPercent(m.change24h, 1)}</span>
                     <span className={trendClass(m.quoteChange24h)}>{m.quoteSymbol} {formatPercent(m.quoteChange24h, 1)}</span>
                     <span className={cn("font-semibold", trendClass(m.relative24h))}>{formatPercent(m.relative24h, 1)}</span>

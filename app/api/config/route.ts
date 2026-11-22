@@ -52,7 +52,11 @@ async function localGET() {
 
 const proxiedGET = withNativeApi(localGET);
 
-/** Native bodies are forwarded, then the hosted trading lock overwrites previewLockTrading. */
+/**
+ * Native bodies are forwarded, then the hosted trading lock overwrites previewLockTrading.
+ * VERCEL=1 never unlocks Launch/Buy/Sell/graduation/secondary-pair via this route.
+ * This module does not read DISCOVERY_DATABASE_URL or AGENTS_DATABASE_URL.
+ */
 export async function GET(req: Request) {
   return stampHostedConfigResponse(await proxiedGET(req));
 }

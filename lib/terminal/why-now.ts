@@ -1,7 +1,9 @@
 /**
  * Reads the shared Terminal intelligence response.
  * Why Now evidence is a typed condition with numerical operands, never a trade instruction.
+ * Discovery market pages use `describeTerminalWhyNow` and the same windows the page shows.
  */
+import type { DiscoveryFreshness, DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
 
 const WINDOWS = new Set(["5m", "15m", "1h", "6h", "24h"]);
 const KINDS = new Set(["window_comparison", "price_liquidity_divergence", "buyer_growth_precedes_price"]);
@@ -317,4 +319,76 @@ function text(value: unknown): string | null {
 
 function unique(lines: string[]): string[] {
   return [...new Set(lines)];
+}
+
+const TERMINAL_WINDOWS = [
+  ["m5", "5m"],
+  ["h1", "1h"],
+] as const;
+
+/**
+ * Momentum copy for a Discovery market page. Numbers are copied only from a complete window.
+ * A missing window, incomplete coverage, or a null metric is stated as unavailable and is never shown as 0.
+ */
+export function describeTerminalWhyNow(
+  windows: DiscoveryTerminalWindows | null | undefined,
+  freshness: DiscoveryFreshness | null | undefined,
+): WhyNowModel {
+  if (!windows) {
+    return {
+      ...EMPTY,
+      whatHappened: ["Terminal windows unavailable for this market."],
+      whyItMatters: ["PairFi is not describing momentum, because this page did not receive terminal windows."],
+      evidenceNote: "Terminal windows unavailable. No momentum is inferred.",
+      confidence: "Confidence is not available. Terminal windows were not sent.",
+      risks: ["No risk observation is available without terminal windows."],
+      invalidation: ["A Why Now line is omitted when terminal windows are missing."],
+    };
+  }
+
+  const reads = TERMINAL_WINDOWS.map(([key, label]) => readTerminalWindow(label, windows[key]));
+  const measured = reads.flatMap((read) => read.measured);
+  const coverage = reads.map((read) => read.coverage);
+  const fresh = terminalFreshness(freshness);
+  return {
+    status: measured.length > 0 ? "ready" : "partial",
+    whatHappened: measured.length > 0 ? measured : coverage,
+    whyItMatters: measured.length > 0
+      ? ["These lines use the same terminal windows this page shows. They are not a trade instruction."]
+      : ["PairFi is not describing momentum, because the terminal windows are not complete."],
+    evidence: reads.map((read) => ({
+      source: `Terminal windows · ${read.label}`,
+      fact: read.measured.length > 0 ? read.measured.join(" ") : read.coverage,
+    })),
+    evidenceNote: measured.length > 0 ? null : "Incomplete or unavailable windows are shown as coverage only.",
+    confidence: `${fresh} Evidence quality is the terminal-window coverage, not investment merit.`,
+    risks: ["No risk score is available.", ...coverage.filter((line) => !line.endsWith("complete."))],
+    invalidation: [
+      "A metric is omitted when its window coverage is not complete or the value is null.",
+      "This read follows the terminal windows on this page.",
+    ],
+    wallets: "Wallet data unavailable.",
+    social: "Social data unavailable.",
+  };
+}
+
+function readTerminalWindow(label: string, metrics: DiscoveryWindowMetrics | undefined): { label: string; coverage: string; measured: string[] } {
+  if (!metrics) return { label, coverage: `${label} coverage: unavailable.`, measured: [] };
+  const coverage = `${label} coverage: ${metrics.coverage}.`;
+  if (metrics.coverage !== "complete") return { label, coverage, measured: [] };
+  const measured: string[] = [];
+  if (metrics.volumeQuote != null) {
+    const usd = metrics.volumeUsd != null ? ` (${metrics.volumeUsd} USD)` : "";
+    measured.push(`${label} quote volume ${metrics.volumeQuote}${usd}.`);
+  }
+  if (typeof metrics.trades === "number") measured.push(`${label} trades ${metrics.trades}.`);
+  if (metrics.priceChangePct != null) measured.push(`${label} price change ${metrics.priceChangePct}%.`);
+  return { label, coverage, measured };
+}
+
+function terminalFreshness(freshness: DiscoveryFreshness | null | undefined): string {
+  if (!freshness) return "Freshness unavailable.";
+  if (freshness.lastSwapAt) return `Last indexed swap: ${freshness.lastSwapAt}.`;
+  if (freshness.metricsAsOf) return `Metrics as of: ${freshness.metricsAsOf}.`;
+  return "Freshness present but no swap or metrics anchor.";
 }

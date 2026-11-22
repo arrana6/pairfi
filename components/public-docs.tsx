@@ -11,6 +11,7 @@ import { ExplorerLink } from "@/components/explorer-link";
 import { formatBps, formatUsd } from "@/lib/format";
 
 const SECTIONS = [
+  ["terminal", "Terminal and this guide"],
   ["about", "What is PairFi?"],
   ["markets", "How PairFi markets work"],
   ["launch", "How to launch a token"],
@@ -45,6 +46,12 @@ export function PublicDocs() {
       <p className="mt-2 text-muted-foreground">A guide to the PairFi launchpad, native trading, bonding curves, and graduation.</p>
       <details className="mt-5 rounded-md border p-3 lg:hidden"><summary className="cursor-pointer text-sm font-medium">Browse sections</summary>{navigation}</details>
       <div className="mt-8 space-y-10 text-sm leading-relaxed text-muted-foreground">
+        <Section id="terminal" title="Terminal and this guide">
+          <p>PairFi Terminal is the Discovery surface at /discovery (Robinhood Chain 4663). It is separate from this launchpad guide.</p>
+          <p>This page documents the Native Launchpad on Robinhood Chain Testnet (46630): launch, bonding curve, graduation, portfolio.</p>
+          <p>Hosted trading stays locked in Preview. Trade Copilot and Autopilot are not available.</p>
+          <p>Discovery market rows can be empty until an operator-approved ingest runs. Empty is not the same as an outage, and this doc must not claim the catalog is populated.</p>
+        </Section>
         <Section id="about" title="What is PairFi?">
           <p>PairFi V1 is a launchpad for PairFi-native tokens. A pair shows what one token trades against: for example, ABC / WETH. You can launch a token, buy and sell on its bonding curve, and follow that same token through graduation.</p>
           <p>Launch and trading use Robinhood Chain Testnet (46630), with test assets only. External Robinhood market discovery is coming later, after launch. It is not part of public V1.</p>

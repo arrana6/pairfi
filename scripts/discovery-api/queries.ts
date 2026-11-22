@@ -10,7 +10,8 @@ import { homeCatalogQuery, type CatalogPage, type NativeRankRow } from "@/lib/ho
 import { clampHomeLimit, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
 import { discoveryRow } from "@/lib/home/discovery-row";
 import { rollingMetricsQuery, metricWindow, type RollingMetrics } from "@/lib/discovery/rolling-metrics";
-import { marketView, serializeCandle, serializeSwap, searchDiscovery } from "@/lib/discovery/view";
+import { marketView, poolAddressForms, serializeCandle, serializeSwap, searchDiscovery, wantsNewMarketsFilter } from "@/lib/discovery/view";
+import { readTerminalWindows, type TerminalWindowsRow } from "@/lib/discovery/terminal-metrics-sql";
 import { percentChange } from "@/lib/home/change";
 import { isUsdPegQuote } from "@/lib/discovery/pricing";
 import { USDG_ADDRESS, WETH_ADDRESS, NATIVE_ETH_ADDRESS } from "@/lib/discovery/constants";
@@ -20,7 +21,9 @@ const chainId = 4663;
 const bounded = (value: unknown, fallback = 25, max = 50) => Math.max(1, Math.min(max, Math.floor(Number(value) || fallback)));
 export type HomeInput = {board?: string; venue?: string; offset?: number; limit?: number; nativeRows?: NativeRankRow[]};
 
-async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = new Date()) {
+// `windows` adds the Layer 1 5m/1h metrics (one grouped statement, lib/discovery/terminal-metrics-sql.ts) to
+// list, search and detail rows. Home and asset rows never ask for it.
+async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = new Date(), options: { windows?: boolean } = {}) {
   if (!markets.length) return [];
   const ids = markets.map(m => m.id);
   const assets = await rows<DiscoveryAssetRecord>(db, 'SELECT * FROM "DiscoveredAsset" WHERE id = ANY($1::text[])', [[...new Set(markets.flatMap(m => [m.baseAssetId, m.quoteAssetId]))]]);
@@ -38,13 +41,15 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
   const anchorMap = new Map(anchors.map(a=>[`${a.id}:${a.minutes}`,a.priceQuote]));
   const reserves=await rows<{id:string;reserveBase:string|null;reserveQuote:string|null}>(db,`SELECT m.id,s."reserveBase"::text,s."reserveQuote"::text FROM "DiscoveredMarket" m LEFT JOIN LATERAL (SELECT "reserveBase","reserveQuote" FROM "LiquiditySnapshot" WHERE "marketId"=m.id AND timestamp>=now()-interval '5 minutes' AND (m."lastSwapAt" IS NULL OR timestamp>=m."lastSwapAt") ORDER BY "blockNumber" DESC LIMIT 1) s ON true WHERE m.id=ANY($1::text[])`,[ids]);
   const reserveMap=new Map(reserves.map(r=>[r.id,r]));
+  // Issued LAST: a failed read aborts the request's single transaction, so nothing may follow it.
+  const terminal=options.windows?await readTerminalWindows(q=>sqlRows<TerminalWindowsRow>(db,q),markets,assetMap,now):undefined;
   return markets.map(m => {
     const metric = metricMap.get(m.id);
     const quote = assetMap.get(m.quoteAssetId);
     return {...marketView(m, assetMap, venueMap, {
       volume24hQuote:metric?.quote, volume24hUsd:quote && isUsdPegQuote(quote.normalizedAddress) ? metric?.quote : null,
       trades24h:metric?.trades, buys24h:metric?.buys, sells24h:metric?.sells, metricsComplete:metric?.complete,
-      metricsAsOf:metricWindow(now).end.toISOString(),
+      metricsAsOf:metricWindow(now).end.toISOString(), ...terminal?.get(m.id),
     }),liquidityBase:tokenAmount(reserveMap.get(m.id)?.reserveBase,assetMap.get(m.baseAssetId)?.decimals),
       liquidityQuote:tokenAmount(reserveMap.get(m.id)?.reserveQuote,quote?.decimals),change5mPct:percentChange(anchorMap.get(`${m.id}:5`)??null,m.priceQuote),
       change1hPct:percentChange(anchorMap.get(`${m.id}:60`)??null,m.priceQuote),
@@ -134,7 +139,10 @@ export async function search(db: PoolClient, raw: string) {
     assets=[...new Map(pairAssets.map(a=>[a.id,a])).values()];
   }
   const ids=assets.map(a=>a.id);
-  const match=pairAssetGroups.length===2?Prisma.sql`(("baseAssetId"=ANY(${pairAssetGroups[0]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[1]}::text[])) OR ("baseAssetId"=ANY(${pairAssetGroups[1]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[0]}::text[])))`:Prisma.sql`("poolId"=${lower} OR "poolAddress"=${lower} OR "baseAssetId"=ANY(${ids}::text[]) OR "quoteAssetId"=ANY(${ids}::text[]))`;
+  // poolAddress is stored checksummed (V2) while poolId is lowercase: compare every spelling of an address query.
+  // A V4 PoolId (64 hex) is matched by "poolId" and has no poolAddress.
+  const poolForms=poolAddressForms(lower);
+  const match=pairAssetGroups.length===2?Prisma.sql`(("baseAssetId"=ANY(${pairAssetGroups[0]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[1]}::text[])) OR ("baseAssetId"=ANY(${pairAssetGroups[1]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[0]}::text[])))`:Prisma.sql`("poolId"=${lower} OR "poolAddress"=ANY(${poolForms}::text[]) OR "baseAssetId"=ANY(${ids}::text[]) OR "quoteAssetId"=ANY(${ids}::text[]))`;
   const common=pairAssetGroups.length!==2&&ids.some(id=>[USDG_ADDRESS,WETH_ADDRESS,NATIVE_ETH_ADDRESS].some(a=>id===`4663:${a.toLowerCase()}`));
   const source=common?Prisma.sql`"DiscoveredMarket"`:Prisma.sql`(SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663 AND ${match} OFFSET 0) matched`;
   const active=await sqlRows<DiscoveryMarketRecord>(db,Prisma.sql`SELECT * FROM ${source} WHERE "chainId"=4663 AND "lastSwapAt" IS NOT NULL AND ${match}
@@ -143,7 +151,7 @@ export async function search(db: PoolClient, raw: string) {
     ORDER BY "createdBlock" DESC,id LIMIT ${50-active.length}`):[];
   const markets=[...active,...inactive];
   const found=searchDiscovery({q,assets,markets});
-  return {assets:found.assets.map(a=>({address:a.address,symbol:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.symbol,name:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.name,metadataStatus:a.metadataStatus})),markets:await hydrate(db,found.markets)};
+  return {assets:found.assets.map(a=>({address:a.address,symbol:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.symbol,name:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.name,metadataStatus:a.metadataStatus})),markets:await hydrate(db,found.markets,new Date(),{windows:true})};
 }
 export async function swaps(db: PoolClient,id:string,cursor:string|null,limit:number) {
   const take=bounded(limit);
@@ -179,8 +187,9 @@ export async function detail(db:PoolClient,id:string) {
   if(!market)return null;
   const related=await rows<DiscoveryMarketRecord>(db,`SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663 AND id<>$1 AND "baseAssetId"=$2 AND "quoteAssetId"=$3
     ORDER BY "liquidityUsd" DESC NULLS LAST,"lastSwapAt" DESC NULLS LAST,id LIMIT 20`,[id,market.baseAssetId,market.quoteAssetId]);
-  const views=await hydrate(db,[market,...related]);
+  // Swaps first: hydrate ends with the window-metrics read, after which the transaction may be aborted.
   const trades=await swaps(db,id,null,25);
+  const views=await hydrate(db,[market,...related],new Date(),{windows:true});
   return {market:views[0],relatedMarkets:views.slice(1),swaps:trades.swaps,nextSwapCursor:trades.nextCursor,analyticsOnly:true,chainLabel:'Robinhood Chain Mainnet · 4663'};
 }
 export async function asset(db:PoolClient,address:string) {
@@ -193,13 +202,14 @@ export async function asset(db:PoolClient,address:string) {
 }
 export async function list(db:PoolClient,sp:URLSearchParams) {
   if(sp.get('q')||sp.get('search')) {const found=await search(db,sp.get('q')??sp.get('search')??'');return {...found,count:found.markets.length,nextCursor:null};}
-  const venue=sp.get('venue'),cursor=sp.get('cursor'),limit=bounded(sp.get('limit'),50),recent=sp.get('new')==='1'||sp.get('sort')==='new';
+  // `sort=new` is only the ordering below (newest first); the seven-day filter is the explicit `new=1`.
+  const venue=sp.get('venue'),cursor=sp.get('cursor'),limit=bounded(sp.get('limit'),50),recent=wantsNewMarketsFilter(sp);
   const markets=await rows<DiscoveryMarketRecord>(db,`SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663
     AND ($1::text IS NULL OR "venueId"=$1) AND ($2::text IS NULL OR ("createdBlock","createdAt",id)<(SELECT "createdBlock","createdAt",id FROM "DiscoveredMarket" WHERE id=$2))
     AND (NOT $3::boolean OR "createdAt">=now()-interval '7 days')
     AND ($4::text IS NULL OR "baseAssetId"=$4) AND ($5::text IS NULL OR "quoteAssetId"=$5)
     ORDER BY "createdBlock" DESC,"createdAt" DESC,id DESC LIMIT $6`,[venue,cursor,recent,sp.get('base')?`4663:${sp.get('base')!.toLowerCase()}`:null,sp.get('quote')?`4663:${sp.get('quote')!.toLowerCase()}`:null,limit+1]);
-  return {markets:await hydrate(db,markets.slice(0,limit)),nextCursor:markets.length>limit?markets[limit-1].id:null,count:Math.min(markets.length,limit)};
+  return {markets:await hydrate(db,markets.slice(0,limit),new Date(),{windows:true}),nextCursor:markets.length>limit?markets[limit-1].id:null,count:Math.min(markets.length,limit)};
 }
 export async function status(db:PoolClient) {
   const checkpoints=await rows<{venueId:string;startBlock:string;lastBlock:string;safeBlock:string;updatedAt:Date}>(db,'SELECT "venueId","startBlock","lastBlock","safeBlock","updatedAt" FROM "DiscoveryIndexerState" WHERE "chainId"=4663');

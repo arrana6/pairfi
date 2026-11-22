@@ -1,0 +1,34 @@
+[Unit]
+Description=PairFi Discovery API (AWS Mumbai ARM64 primary)
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=db.json:/root/.config/pairfi/postgres-discovery-reader.json
+LoadCredential=token:/etc/pairfi-discovery-api/token
+Environment=PAIRFI_API_DB_CONFIG=%d/db.json
+Environment=PAIRFI_API_TOKEN_FILE=%d/token
+Environment=TZ=UTC
+# Install Node 22 ARM64 under this path (linux-arm64, not linux-x64).
+ExecStart=/opt/pairfi-live/node-v22.23.2-linux-arm64/bin/node --max-old-space-size=256 /opt/pairfi-discovery-api/server.mjs
+Restart=on-failure
+RestartSec=15
+MemoryMax=512M
+MemorySwapMax=0
+CPUQuota=50%
+Nice=5
+TasksMax=64
+LimitNOFILE=512
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

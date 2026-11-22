@@ -1,26 +1,161 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CandleChart } from "@/components/candle-chart";
 import { useDiscoveryCandles } from "@/hooks/use-api";
-import { DISCOVERY_CHART_INTERVALS } from "@/lib/discovery/storage-policy";
+import {
+  TERMINAL_CHART_INTERVALS,
+  UNAVAILABLE_DISCOVERY_CHART_INTERVALS,
+  chartIntervalUnavailableReason,
+  coerceTerminalChartInterval,
+  extraStoredChartIntervals,
+  mapDiscoveryCandlesToChart,
+  retainedHistoryCopy,
+  type DiscoveryChartSelectableInterval,
+  type TerminalChartInterval,
+} from "@/lib/discovery/terminal-chart";
+import { EmptyState, UnavailableState } from "@/components/terminal-ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { chartCandles } from "@/lib/discovery/chart-data";
-
-export function DiscoveryMarketChart({chainId,venueId,poolId,quoteSymbol,className}: {
-  chainId:string;venueId:string;poolId:string;quoteSymbol:string;hasTrades?:boolean;chartAvailable?:boolean;className?:string;
+export function DiscoveryMarketChart({
+  chainId,
+  venueId,
+  poolId,
+  quoteSymbol,
+  className,
+  lockedInterval,
+}: {
+  chainId: string;
+  venueId: string;
+  poolId: string;
+  quoteSymbol: string;
+  hasTrades?: boolean;
+  chartAvailable?: boolean;
+  className?: string;
+  /** When set, the chart stays on one terminal interval and ignores the page `tf` param. */
+  lockedInterval?: TerminalChartInterval;
 }) {
-  const [interval,setInterval]=useState<(typeof DISCOVERY_CHART_INTERVALS)[number]>('5m');
-  const {data,isLoading,isError,refetch}=useDiscoveryCandles(chainId,venueId,poolId,interval);
-  const {candles,hasUsd}=useMemo(()=>chartCandles(data?.candles??[]),[data]);
-  return <section className={cn('min-w-0 rounded-xl border bg-card p-3',className)}>
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">Price · {hasUsd?'USD':quoteSymbol}</h2>
-      <div className="flex gap-1" aria-label="Chart resolution">{DISCOVERY_CHART_INTERVALS.map(b=><button key={b} type="button" aria-pressed={interval===b} onClick={()=>setInterval(b)} className={cn('rounded px-3 py-1.5 text-xs',interval===b?'bg-primary/10 text-primary':'text-muted-foreground hover:bg-white/5')}>{b}</button>)}</div>
-    </div>
-    {isLoading?<Skeleton className="h-[300px] w-full"/>:isError?<div role="alert" className="py-20 text-center text-sm">Chart could not load. <button onClick={()=>void refetch()} className="text-primary">Retry</button></div>:candles.length===0?<p className="py-24 text-center text-sm text-muted-foreground">No indexed candles for this interval.</p>:<div className="h-[300px] min-w-0 md:h-[400px]"><CandleChart key={`${chainId}:${venueId}:${poolId}:${interval}`} candles={candles} unit={hasUsd?'usd':'quote'} quoteSymbol={quoteSymbol} volumeSymbol={quoteSymbol} className="h-full"/></div>}
-    <div className="mt-3 flex flex-wrap justify-between gap-2 text-[10px] text-muted-foreground"><span>Partial chart history · PairFi indexing and retained trades only. Volume in {quoteSymbol}.</span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView Lightweight Charts™</a></div>
-  </section>;
+  const sp = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const extraStored = useMemo(() => extraStoredChartIntervals(), []);
+  const chartInterval = lockedInterval ?? coerceTerminalChartInterval(sp.get("tf"));
+  const { data, isLoading, isError, refetch } = useDiscoveryCandles(chainId, venueId, poolId, chartInterval);
+  const { candles, hasUsd, hasVolume, emptyReason } = useMemo(
+    () => mapDiscoveryCandlesToChart(data?.candles ?? []),
+    [data],
+  );
+  const selectInterval = (next: DiscoveryChartSelectableInterval) => {
+    const params = new URLSearchParams(sp.toString());
+    params.set("tf", next);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  const intervalButton = (
+    bucket: string,
+    opts: { active: boolean; disabled?: boolean; title?: string; onSelect?: () => void },
+  ) => (
+    <button
+      key={bucket}
+      type="button"
+      aria-pressed={opts.active}
+      aria-disabled={opts.disabled || undefined}
+      disabled={opts.disabled}
+      title={opts.title}
+      onClick={() => {
+        if (opts.disabled || lockedInterval) return;
+        opts.onSelect?.();
+      }}
+      className={cn(
+        "rounded-[var(--pf-radius)] px-3 py-1.5 pf-t-xs font-medium",
+        opts.disabled
+          ? "cursor-not-allowed text-pf-fg-3/50 line-through decoration-pf-fg-3/40"
+          : opts.active
+            ? "bg-pf-accent/15 text-pf-accent"
+            : "text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-2",
+      )}
+    >
+      {bucket}
+    </button>
+  );
+
+  return (
+    <section className={cn("pf-terminal min-w-0 border border-pf-line bg-pf-ink-1 p-3", className)} aria-label="Price chart">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">
+          Price · {hasUsd ? "USD" : quoteSymbol}
+        </h2>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Chart resolution">
+          {TERMINAL_CHART_INTERVALS.map((bucket) => {
+            if (lockedInterval && bucket !== lockedInterval) return null;
+            return intervalButton(bucket, {
+              active: chartInterval === bucket,
+              onSelect: () => selectInterval(bucket),
+            });
+          })}
+          {!lockedInterval
+            ? extraStored.map((bucket) =>
+                intervalButton(bucket, {
+                  active: chartInterval === bucket,
+                  onSelect: () => selectInterval(bucket),
+                  title: "Stored by Discovery candle pipeline (extra timeframe)",
+                }),
+              )
+            : null}
+          {!lockedInterval
+            ? UNAVAILABLE_DISCOVERY_CHART_INTERVALS.map((bucket) =>
+                intervalButton(bucket, {
+                  active: false,
+                  disabled: true,
+                  title: chartIntervalUnavailableReason(bucket),
+                }),
+              )
+            : null}
+        </div>
+      </div>
+
+      {isLoading ? (
+        <Skeleton className="h-[280px] w-full rounded-[var(--pf-radius)] bg-pf-ink-3 md:h-[380px]" />
+      ) : isError ? (
+        <UnavailableState
+          title="Chart unavailable"
+          description="PairFi could not load indexed candles for this market. No candles are invented."
+          compact
+          retry={
+            <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          }
+        />
+      ) : candles.length === 0 ? (
+        <EmptyState
+          title="No candles in retained history"
+          description={emptyReason ?? "No indexed candles for this interval."}
+          compact
+        />
+      ) : (
+        <div className="h-[280px] min-w-0 md:h-[380px]">
+          <CandleChart
+            key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
+            candles={candles}
+            unit={hasUsd ? "usd" : "quote"}
+            quoteSymbol={quoteSymbol}
+            volumeSymbol={quoteSymbol}
+            showVolume={hasVolume}
+            className="h-full"
+          />
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-2 pf-t-micro text-pf-fg-3">
+        <span>{retainedHistoryCopy(chartInterval, quoteSymbol, hasVolume)}</span>
+        <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="text-pf-fg-3 hover:text-pf-fg-2">
+          Charts by TradingView Lightweight Charts™
+        </a>
+      </div>
+    </section>
+  );
 }

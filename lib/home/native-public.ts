@@ -84,7 +84,7 @@ export type PublicNativeMarketsResult = {
   markets: PublicNativeMarketRow[];
   count: number | null;
   nextOffset: number | null;
-  pairFiCount: number;
+  pairFiCount: number | null;
   discoveryCount: number | null;
   discoveryError: null;
   nativeError: string | null;
@@ -101,7 +101,7 @@ function empty(nativeError: string | null, count = 0): PublicNativeMarketsResult
     markets: [],
     count: nativeError ? null : count,
     nextOffset: null,
-    pairFiCount: nativeError ? 0 : count,
+    pairFiCount: nativeError ? null : count,
     discoveryCount: 0,
     discoveryError: null,
     nativeError,

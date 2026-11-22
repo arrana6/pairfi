@@ -2,6 +2,7 @@ import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
 import { metricWindow } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { prisma as discoveryPrisma } from "@/lib/discovery/db";
 import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { overviewLiquidityUsd } from "@/lib/markets/stats";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
@@ -54,7 +55,7 @@ export type HomeMarketsResult = {
   markets: HomeMarketRow[];
   count: number | null;
   nextOffset: number | null;
-  pairFiCount: number;
+  pairFiCount: number | null;
   discoveryCount: number | null;
   discoveryError: string | null;
   nativeError: string | null;
@@ -64,7 +65,7 @@ export type HomeMarketsResult = {
 };
 
 function wantPairFi(board: HomeBoard, venue: HomeVenue): boolean {
-  if (venue === "uniswap-v4" || venue === "uniswap-v2") return false;
+  if (venue === "uniswap-v4" || venue === "uniswap-v3" || venue === "uniswap-v2") return false;
   if (board === "pairfi") return true;
   return venue === "all" || venue === "pairfi";
 }
@@ -126,28 +127,58 @@ function pairFiRow(p: {
 }
 
 
-async function loadCatalogPage(input: Parameters<typeof homeCatalogQuery>[0]): Promise<HomeMarketsResult> {
-  if (!input.native && !input.discovery) {
-    return { markets: [], count: 0, nextOffset: null, pairFiCount: 0, discoveryCount: 0,
-      nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
-  }
-  // Hydration shares the ranking/count snapshot, so concurrent deletion cannot
-  // create holes within a response. Only this page's full records are fetched.
-  return prisma.$transaction(async (tx) => {
-    const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery(input));
-    const nativeIds = page.entries.filter((e) => e.source === "pairfi").map((e) => e.id);
-    const discoveryIds = page.entries.filter((e) => e.source === "discovery").map((e) => e.id);
-    const pairs = nativeIds.length
-      ? await tx.pair.findMany({ where: { pairId: { in: nativeIds } }, include: { base: true, quote: true } }) : [];
-    const discovered = discoveryIds.length
-      ? await tx.discoveredMarket.findMany({ where: { id: { in: discoveryIds } } }) : [];
+type CatalogInput = Parameters<typeof homeCatalogQuery>[0];
+
+const catalogTransaction = {
+  isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+  timeout: 30_000,
+} as const;
+
+function emptyHomeMarkets(input: Pick<CatalogInput, "board" | "venue">): HomeMarketsResult {
+  return { markets: [], count: 0, nextOffset: null, pairFiCount: 0, discoveryCount: 0,
+    nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
+}
+
+/** Native ranking keys for a discovery-database union. Pair tables are not queried on pairfi_discovery. */
+async function nativeRankRows(): Promise<NativeRankRow[]> {
+  const rows = await prisma.$queryRaw<Array<{
+    id: string; volume: string; liquidity: string | null; created: Date; last: Date | null; trades: number;
+  }>>`SELECT p."pairId" AS id, p."volume24hUsd"::text AS volume,
+    (CASE WHEN p.status::text IN ('ACTIVE_CURVE', 'GRADUATING') THEN
+      trunc(trunc(greatest(p."realQuoteReserve", 0) / power(10::numeric,
+        greatest(0, least(36, a.decimals))), 18) * greatest(coalesce(a."priceUsd", 0), 0), 18)
+      ELSE p."liquidityUsd" END)::text AS liquidity,
+    p."createdAt" AS created, p."lastTradeAt" AS last, p."tradeCount" AS trades
+    FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset" WHERE NOT p.hidden`;
+  return rows.map((row) => ({
+    id: row.id,
+    volume: row.volume,
+    liquidity: row.liquidity,
+    created: row.created.toISOString(),
+    last: row.last?.toISOString() ?? null,
+    trades: row.trades,
+  }));
+}
+
+async function hydrateCatalogPage(
+  page: CatalogPage,
+  input: CatalogInput,
+  nativeDb: Prisma.TransactionClient | typeof prisma,
+  discoveryDb: Prisma.TransactionClient,
+): Promise<HomeMarketsResult> {
+  const nativeIds = page.entries.filter((e) => e.source === "pairfi").map((e) => e.id);
+  const discoveryIds = page.entries.filter((e) => e.source === "discovery").map((e) => e.id);
+  const pairs = nativeIds.length
+    ? await nativeDb.pair.findMany({ where: { pairId: { in: nativeIds } }, include: { base: true, quote: true } }) : [];
+  const discovered = discoveryIds.length
+    ? await discoveryDb.discoveredMarket.findMany({ where: { id: { in: discoveryIds } } }) : [];
     const markets = discovered.map((m) => asMarket(m)!).filter(Boolean);
     const { assets, venues } = markets.length
-      ? await maps(input.chainId, markets, tx)
+      ? await maps(input.chainId, markets, discoveryDb)
       : { assets: new Map(), venues: new Map() };
     const rankedMetrics = input.board === "volume" || input.board === "trending";
-    const vols = rankedMetrics ? null : await volume24h(markets, assets, tx, input.now);
-    const changes = await change24hForMarkets(discoveryIds, tx, input.now);
+    const vols = rankedMetrics ? null : await volume24h(markets, assets, discoveryDb, input.now);
+    const changes = await change24hForMarkets(discoveryIds, discoveryDb, input.now);
     const byId = new Map(pairs.map((p) => [`pairfi:${p.pairId}`, pairFiRow(p)]));
     const entries = new Map(page.entries.filter((e) => e.source === "discovery").map((e) => [e.id, e]));
     for (const market of markets) {
@@ -172,7 +203,40 @@ async function loadCatalogPage(input: Parameters<typeof homeCatalogQuery>[0]): P
       nextOffset: nextCatalogOffset(input.offset, page),
       pairFiCount: page.pairFiCount, discoveryCount: page.discoveryCount,
       nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30_000 });
+}
+
+function withSourceHonesty(page: HomeMarketsResult, nativeError: string | null, discoveryError: string | null): HomeMarketsResult {
+  // A failed source is not an empty catalog. Zero is reserved for a read that succeeded and found nothing.
+  return {
+    ...page,
+    nativeError,
+    discoveryError,
+    pairFiCount: nativeError && page.pairFiCount === 0 ? null : page.pairFiCount,
+    discoveryCount: discoveryError ? null : page.discoveryCount,
+    count: nativeError || discoveryError ? null : page.count,
+  };
+}
+
+async function loadCatalogPage(input: CatalogInput): Promise<HomeMarketsResult> {
+  if (input.discovery && process.env.VERCEL === "1") {
+    throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
+  }
+  if (!input.native && !input.discovery) return emptyHomeMarkets(input);
+  // Pair and DiscoveredMarket live in different databases, so a combined page
+  // ranks native keys inside the discovery query instead of joining Pair there.
+  // A single-source page keeps one repeatable-read snapshot on that source's client.
+  if (input.native && input.discovery) {
+    const nativeRows = await nativeRankRows();
+    return discoveryPrisma.$transaction(async (tx) => {
+      const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery({ ...input, nativeRows }));
+      return hydrateCatalogPage(page, input, prisma, tx);
+    }, catalogTransaction);
+  }
+  const client = input.discovery ? discoveryPrisma : prisma;
+  return client.$transaction(async (tx) => {
+    const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery(input));
+    return hydrateCatalogPage(page, input, tx, tx);
+  }, catalogTransaction);
 }
 
 async function change24hForMarkets(marketIds: string[], db: Prisma.TransactionClient, now: Date): Promise<Map<string, string | null>> {
@@ -249,13 +313,15 @@ export async function listHomeMarkets(params: {
       } catch { nativeError="PairFi markets unavailable"; nativeRanks=[]; }
     }
     if (!wantDiscovery(board,venue)) {
-      try { return {...(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS})),nativeError}; }
-      catch { return {markets:[],count:null,nextOffset:null,pairFiCount:0,discoveryCount:0,nativeError:"PairFi markets unavailable",discoveryError:null,board,venue}; }
+      try {
+        return withSourceHonesty(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS}), nativeError, null);
+      }
+      catch { return withSourceHonesty(emptyHomeMarkets({board,venue}), "PairFi markets unavailable", null); }
     }
     let result:HomeMarketsResult;
     try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRanks}); } catch {
       const fallback=await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS});
-      return {...fallback,nativeError,discoveryError:"External discovery temporarily unavailable"};
+      return withSourceHonesty(fallback, nativeError, "External discovery temporarily unavailable");
     }
     const nativeIds=result.markets.filter(row=>row.source==='pairfi').map(row=>row.id.slice('pairfi:'.length));
     const nativePage=nativeIds.length ? await prisma.pair.findMany({where:{pairId:{in:nativeIds}},include:{base:true,quote:true}}).catch(()=>{
@@ -269,10 +335,10 @@ export async function listHomeMarkets(params: {
       if(!nativeRow){nativeError="PairFi markets unavailable";return [];}
       return nativeRow;
     });
-    return {...result,nativeError,markets};
+    return withSourceHonesty({ ...result, markets }, nativeError, result.discoveryError ?? null);
   }
   const result = await readHomeSources(native, wantDiscovery(board, venue), (includeNative, includeDiscovery) =>
     loadCatalogPage({ board, venue, offset, limit, now, native: includeNative, discovery: includeDiscovery,
       chainId: discoveryChainId(), usdQuote: USDG_ADDRESS }));
-  return { ...result.data, nativeError: nativeError ?? result.nativeError, discoveryError: result.discoveryError };
+  return withSourceHonesty(result.data, nativeError ?? result.nativeError, result.discoveryError);
 }

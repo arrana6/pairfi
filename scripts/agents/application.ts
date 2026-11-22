@@ -1,4 +1,5 @@
 import { durableResultsReader, parseResultId } from "@/lib/agents/definitions/private-results";
+import { durableFeedbackReader, recordOwnerFeedback } from "@/lib/agents/feedback";
 import { listNotifications, readNotification } from "@/lib/agents/runtime/notifications";
 import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
 import { AgentLimitError } from "@/lib/agents/runtime/limits";
@@ -24,6 +25,11 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
   const definition = url.pathname.match(/^\/api\/agents\/definitions\/([^/]+)$/);
   const run = url.pathname.match(/^\/api\/agents\/runs\/([^/]+)$/);
   try {
+    const feedback = url.pathname.match(/^\/api\/agents\/my\/([^/]+)\/feedback$/);
+    if (method === "POST" && feedback) {
+      const result = await recordOwnerFeedback(requireOwner(ownerHeader), decodeURIComponent(feedback[1]), jsonBody(body));
+      return { status: result.status, body: result.body };
+    }
     if (method === "GET" && url.pathname === "/api/agents/notifications") return { status: 200, body: { notifications: await listNotifications(requireOwner(ownerHeader)) } };
     const notification = url.pathname.match(/^\/api\/agents\/notifications\/([^/]+)$/);
     if (method === "PATCH" && notification) {
@@ -46,6 +52,7 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
       const suggestion = url.searchParams.get("suggestion");
       const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]), undefined, {
         resultsReader: durableResultsReader(),
+        feedbackReader: durableFeedbackReader(),
         suggestionId: parseResultId(suggestion),
         suggestionRequested: suggestion !== null,
         cursor: url.searchParams.get("cursor"),

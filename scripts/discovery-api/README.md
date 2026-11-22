@@ -2,9 +2,38 @@
 
 The API is a separate localhost HTTP process. A free Cloudflare Quick Tunnel provides HTTPS; Vercel calls it server-side using a branch-scoped bearer token. PostgreSQL stays on localhost. Database credentials are loaded by systemd from the existing VM-only configuration through `LoadCredential`; they are never copied to Vercel.
 
-Build with `node scripts/discovery-api/build.mjs server`. The generated bundle is ignored under `.local/discovery-api`. The bundle aliases Prisma's generated module to SQL tags only. It reuses the existing catalog ranking query, rolling metric SQL, market view, swap/candle serialization, pricing and change calculations, without starting Prisma's query engine or hydrating the catalog.
+## Offline build / smoke (local Mac — no AWS, no DB)
 
-The two systemd files are installation templates, not automatic installers. API limits: 128 MiB RAM, no swap, 64 MiB Node old space, one PostgreSQL connection, read-only transactions, 3.5-second SQL timeout, 4.8-second request deadline, two admitted requests, 240 authenticated requests/minute, 64 KiB body limit and bounded query results. Cloudflared is separately capped at 80 MiB. Only the new services may be stopped/restarted during Preview work. No worker or PostgreSQL restart is required.
+Four source inputs must be present in the working tree before install:
+
+| Path | Role |
+|---|---|
+| `scripts/discovery-api/queries.ts` | list/search/detail hydrate with `{windows:true}` |
+| `lib/discovery/terminal-metrics-sql.ts` | `readTerminalWindows`, tag `layer1:terminal-windows` |
+| `lib/discovery/terminal-metrics.ts` | window builders |
+| `lib/discovery/view.ts` | emits `windows` / `freshness` |
+
+```bash
+node scripts/discovery-api/build.mjs server
+# or one-shot smoke (build + syntax + metafile four-file check + tag count):
+node scripts/discovery-api/smoke-artifact.mjs
+grep -o 'layer1:terminal-windows' .local/discovery-api/server.mjs | wc -l   # must be ≥ 1
+node --check .local/discovery-api/server.mjs
+```
+
+The generated bundle is ignored under `.local/discovery-api`. The bundle aliases Prisma's generated module to SQL tags only. It reuses the existing catalog ranking query, rolling metric SQL, market view, swap/candle serialization, pricing and change calculations, without starting Prisma's query engine or hydrating the catalog.
+
+## systemd templates
+
+| Unit | Host |
+|---|---|
+| `pairfi-discovery-api.service` | Oracle x86_64 (`linux-x64` Node, `MemoryMax=128M`) |
+| `pairfi-discovery-api.aws-arm64.service` | AWS Mumbai `m7g.xlarge` ARM64 (`linux-arm64` Node, `MemoryMax=512M`) |
+| `pairfi-discovery-tunnel.service` | Quick Tunnel → `127.0.0.1:4188` (either host) |
+
+These are installation templates, not automatic installers. Do not copy the Oracle x86_64 `ExecStart` Node path onto Mumbai. Full Mumbai sequence: `docs/market-terminal/AWS-16GB-RUNBOOK.md`.
+
+Oracle API limits (2 GB guest): 128 MiB RAM, no swap, 64 MiB Node old space, one PostgreSQL connection, read-only transactions, 3.5-second SQL timeout, 4.8-second request deadline, two admitted requests, 240 authenticated requests/minute, 64 KiB body limit and bounded query results. Cloudflared is separately capped at 80 MiB. Only the Discovery API / tunnel units may be stopped/restarted during Preview work. No worker or PostgreSQL restart is required.
 
 ## Read surface
 

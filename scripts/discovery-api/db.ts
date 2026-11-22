@@ -2,6 +2,10 @@ import { Pool, type PoolClient, type QueryResultRow } from "pg";
 import { readFileSync } from "node:fs";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
+if (process.env.VERCEL === "1") {
+  throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
+}
+
 const config = JSON.parse(readFileSync(process.env.PAIRFI_API_DB_CONFIG ?? "/root/.config/pairfi/postgres.json", "utf8"));
 export const pool = new Pool({
   host: "127.0.0.1", port: 5432, user: config.user, password: config.password,

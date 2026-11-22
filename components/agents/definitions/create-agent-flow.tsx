@@ -44,21 +44,26 @@ export function CreateAgentFlow({
   initialStep = 1,
   initial,
   submit,
+  notice = null,
 }: {
   mode?: "create" | "edit";
   initialStep?: Step;
   initial?: Partial<FlowState>;
   submit?: (draft: unknown) => Promise<{ ok: false; error: string } | void>;
+  notice?: string | null;
 }) {
-  const [state, setState] = useState<FlowState>(() => ({
-    step: initialStep,
-    templateId: initial?.templateId ?? "",
-    name: initial?.name ?? "",
-    instructions: initial?.instructions ?? "",
-    strategy: initial?.strategy ?? getTemplate("custom").strategyConfig,
-    schedulePreset: initial?.schedulePreset ?? "",
-    enabled: initial?.enabled ?? true,
-  }));
+  const [state, setState] = useState<FlowState>(() => {
+    const seeded = initial?.templateId ? getTemplate(initial.templateId) : null;
+    return {
+      step: initialStep,
+      templateId: initial?.templateId ?? "",
+      name: initial?.name ?? seeded?.title ?? "",
+      instructions: initial?.instructions ?? seeded?.instructions ?? "",
+      strategy: initial?.strategy ?? seeded?.strategyConfig ?? getTemplate("custom").strategyConfig,
+      schedulePreset: initial?.schedulePreset ?? seeded?.schedulePreset ?? "",
+      enabled: initial?.enabled ?? true,
+    };
+  });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const step = STEPS.find((item) => item.id === state.step) ?? STEPS[0];
@@ -154,6 +159,7 @@ export function CreateAgentFlow({
           Step {state.step} of {STEPS.length}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">{step.title}</h1>
+        {notice ? <p className="text-sm text-muted-foreground" data-pool-watcher-notice="true">{notice}</p> : null}
       </header>
 
       {state.step === 1 ? (

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { SuggestionFeedback } from "@/components/agents/definitions/suggestion-feedback";
 import { resultsFromRuns, type PrivateProposalView, type PrivateResultsPage, type PrivateSuggestionView } from "@/lib/agents/definitions/private-results";
+import { emptyOwnerFeedback, knownLogicVersion, type OwnerFeedback } from "@/lib/agents/feedback-model";
 import type { MyAgentDetail } from "@/lib/agents/definitions/service";
 
 export function AgentResultsLoading() {
@@ -8,6 +10,7 @@ export function AgentResultsLoading() {
 }
 
 export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; controls?: ReactNode }) {
+  const feedback = detail.ownerFeedback ?? emptyOwnerFeedback();
   const results = detail.results ?? resultsFromRuns({
     agentId: detail.id,
     runs: [],
@@ -112,7 +115,7 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
       <Section id="results" title="Results">
         <ResultsStatus results={results} />
         {results.selection === "unavailable" ? <p data-suggestion-selection="unavailable">That result is not on this agent.</p> : null}
-        {results.selectedSuggestion ? <SelectedSuggestion item={results.selectedSuggestion} /> : null}
+        {results.selectedSuggestion ? <SelectedSuggestion item={results.selectedSuggestion} feedback={feedback} /> : null}
         {results.selectedProposal ? <SelectedProposal item={results.selectedProposal} /> : null}
         {next ? (
           <Link href={next} className="text-sm text-primary">
@@ -164,7 +167,7 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
           <ul className="space-y-2">
             {results.suggestions.map((item) => (
               <li key={item.id} data-suggestion={item.id} data-selected={results.selectedSuggestion?.id === item.id ? "true" : "false"} className="space-y-1 rounded-md border px-3 py-2 text-sm">
-                <ResultBody item={item} />
+                <ResultBody item={item} feedback={feedback} />
               </li>
             ))}
           </ul>
@@ -210,11 +213,11 @@ function ResultsStatus({ results }: { results: PrivateResultsPage }) {
   return <p data-results-status="completed">Completed with results.</p>;
 }
 
-function SelectedSuggestion({ item }: { item: PrivateSuggestionView }) {
+function SelectedSuggestion({ item, feedback }: { item: PrivateSuggestionView; feedback: OwnerFeedback }) {
   return (
     <article data-suggestion-selection="selected" data-selected-suggestion={item.id} className="space-y-2 rounded-md border p-3 text-sm">
       <h3 className="font-medium">Selected result</h3>
-      <ResultBody item={item} />
+      <ResultBody item={item} feedback={feedback} />
     </article>
   );
 }
@@ -228,7 +231,7 @@ function SelectedProposal({ item }: { item: PrivateProposalView }) {
   );
 }
 
-function ResultBody({ item }: { item: PrivateSuggestionView | PrivateProposalView }) {
+function ResultBody({ item, feedback }: { item: PrivateSuggestionView | PrivateProposalView; feedback?: OwnerFeedback }) {
   return (
     <>
       <p className="break-words">{item.title}</p>
@@ -238,6 +241,14 @@ function ResultBody({ item }: { item: PrivateSuggestionView | PrivateProposalVie
       <p className="text-muted-foreground">Run {item.runId ?? "not recorded"} · Agent {item.agentId}</p>
       <time dateTime={item.createdAt}>{item.createdAtLabel}</time>
       <Handoff item={item} />
+      {"explanation" in item && feedback ? (
+        <SuggestionFeedback
+          agentId={item.agentId}
+          suggestionId={item.id}
+          logicVersion={knownLogicVersion(item.evidence)}
+          feedback={feedback}
+        />
+      ) : null}
       <p>
         <Link href={item.resultHref}>Open this result</Link>
       </p>

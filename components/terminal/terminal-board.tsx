@@ -1,5 +1,11 @@
 "use client";
 
+/**
+ * Legacy combined home board (PairFi-native + Discovery venues on one table).
+ * Product home no longer mounts this — use `/discovery` for Terminal markets and `/markets` for Native.
+ * Kept for reference / possible deep links; do not reintroduce as the default Overview.
+ */
+
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";

@@ -26,6 +26,11 @@ export default function MarketsPage() {
           </Link>
         ))}
       </div>
+      <nav aria-label="Related pages" className="text-sm text-muted-foreground">
+        <Link href="/analytics" className="underline-offset-2 hover:underline">Analytics</Link>
+        <span className="px-1.5" aria-hidden="true">·</span>
+        <Link href="/pairs" className="underline-offset-2 hover:underline">Pairs</Link>
+      </nav>
       <Suspense fallback={<p role="status">Loading markets…</p>}><HomeMarkets /></Suspense>
     </div>
   );

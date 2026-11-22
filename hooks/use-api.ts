@@ -211,6 +211,7 @@ export type SearchResult = {
   }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
+  queryStatus?: "invalid_address";
 };
 
 export type HomeMarketRow = {
@@ -251,10 +252,10 @@ export const useHomeMarkets = (params: Record<string, string | number | undefine
   ).toString();
   return useApi<{
     markets: HomeMarketRow[];
-    count: number;
+    count: number | null;
     nextOffset: number | null;
-    pairFiCount: number;
-    discoveryCount: number;
+    pairFiCount: number | null;
+    discoveryCount: number | null;
     discoveryError: string | null;
     nativeError: string | null;
     board: string;
@@ -272,7 +273,7 @@ export const useTerminalMarkets = (params: Record<string, string | number | unde
     markets: HomeMarketRow[];
     count: number | null;
     nextOffset: number | null;
-    pairFiCount: number;
+    pairFiCount: number | null;
     discoveryCount: number | null;
     discoveryError: string | null;
     nativeError: string | null;
@@ -322,9 +323,116 @@ export const useTokens = () =>
     tokens: { address: string; name: string; symbol: string; creator: string; createdAt: string; logoUrl: string | null; marketCount: number; markets: { pairId: string; quote: string; isPrimary: boolean }[] }[];
   }>(["tokens"], "/api/tokens", { refetchInterval: 20_000 });
 
-export const useDiscoveryMarkets = (params: Record<string, string | undefined> = {}) => {
+import type {
+  DiscoveryFreshness,
+  DiscoveryTerminalWindows,
+  LegacyChartInterval,
+  TerminalChartInterval,
+} from "@/lib/discovery/terminal-metrics";
+
+/** Query string of `GET /api/discovery/markets`. */
+export type DiscoveryMarketsParams = {
+  venue?: string;
+  base?: string;
+  quote?: string;
+  q?: string;
+  cursor?: string;
+  offset?: string;
+  limit?: string;
+  /** Ordering only: newest first, the sole supported order. It never filters. Any other value is a 400. */
+  sort?: "new";
+  /** "1" restricts the list to markets created in the last seven days. It is the only way to ask for that filter. */
+  new?: "1";
+  /** Discovery terminal board. Volume/Trending/Gainers/Losers rank on the local Discovery database. */
+  board?: "new" | "volume" | "trending" | "gainers" | "losers";
+  minLiq?: string;
+  maxLiq?: string;
+  minVol?: string;
+  maxVol?: string;
+  active?: "1h" | "24h" | "7d";
+  maxAge?: string;
+};
+
+export type DiscoveryMarketsResponse = {
+  markets: DiscoveryMarketRow[];
+  count: number;
+  nextCursor: string | null;
+  nextOffset?: number | null;
+  board?: "new" | "volume" | "trending" | "gainers" | "losers" | null;
+  ranking?: "ranked" | "unavailable" | "unranked";
+  rankingReason?: string | null;
+  queryStatus?: "invalid_address";
+};
+
+export type DiscoveryMarketDetailResponse = {
+  market: DiscoveryMarketRow;
+  swaps: DiscoverySwapRow[];
+  relatedMarkets?: DiscoveryMarketRow[];
+  nextSwapCursor?: string | null;
+  analyticsOnly?: boolean;
+  chainLabel?: string;
+};
+
+export type DiscoverySearchResponse = {
+  markets: DiscoveryMarketRow[];
+  assets: { address: string; symbol: string | null; name: string | null; metadataStatus?: string }[];
+  /** Set by the route when the search itself failed (it still answers 200 with empty lists). */
+  error?: string;
+  /** Set when the query looks like an address or pool id but is not 20 or 32 bytes. */
+  queryStatus?: "invalid_address";
+};
+
+/**
+ * `GET /api/discovery/status`. Counts, block numbers and "complete" flags describe what PairFi
+ * Discovery has indexed for the venues it supports; none is a claim that every market or swap on the
+ * chain is covered. Typed from the local and hosted implementations, plus the two fields the route adds.
+ */
+export type DiscoveryStatus = {
+  chainId: number;
+  /** null from the hosted Discovery API, which does not count (see `countsUnavailable`). */
+  markets: number | null;
+  assets: number | null;
+  swaps: number | null;
+  countsUnavailable?: boolean;
+  marketsByVenue: Record<string, number>;
+  earliestCreatedBlock: string | null;
+  latestCreatedBlock: string | null;
+  /** Historical scan progress. "Complete" means the scan reached its frozen target block. */
+  history: {
+    targetEnd: string | null;
+    v4Last: string | null;
+    v2Last: string | null;
+    v4Complete: boolean;
+    v2Complete: boolean;
+    /** Hosted Discovery API only. */
+    v4CoveragePercent?: number;
+  };
+  checkpoints: { venueId: string; startBlock: string; lastBlock: string; safeBlock: string; updatedAt: string }[];
+  readOnly: true;
+  tradingEnabled: false;
+  /** Added by the route from the venue table. */
+  venues?: {
+    venueId: string;
+    name: string;
+    protocol: string;
+    version: string;
+    classification: string;
+    factory: string;
+    enabled: boolean;
+    poolCreationEvent: string;
+    swapEvent: string;
+    liquidityEvent: string;
+    quoteBaseMethod: string;
+    pricingMethod: string;
+    notes: string;
+  }[];
+  /** Added by the route: venues that are documented but deliberately not indexed. */
+  documented?: { venueId: string; name: string; factory: string; status: string; reason: string; source: string }[];
+};
+
+export const useDiscoveryMarkets = (params: DiscoveryMarketsParams = {}) => {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]).toString();
-  return useApi<{ markets: DiscoveryMarketRow[]; count: number; nextCursor: string | null }>(
+  return useApi<DiscoveryMarketsResponse>(
     ["discovery-markets", qs],
     `/api/discovery/markets?${qs}`,
     { refetchInterval: 15_000 },
@@ -332,28 +440,47 @@ export const useDiscoveryMarkets = (params: Record<string, string | undefined> =
 };
 
 export const useDiscoveryMarket = (chainId: string | undefined, venueId: string | undefined, poolId: string | undefined) =>
-  useApi<{
-    market: DiscoveryMarketRow;
-    swaps: DiscoverySwapRow[];
-    relatedMarkets?: DiscoveryMarketRow[];
-    nextSwapCursor?: string | null;
-    analyticsOnly?: boolean;
-    chainLabel?: string;
-  }>(
+  useApi<DiscoveryMarketDetailResponse>(
     ["discovery-market", chainId, venueId, poolId],
     chainId && venueId && poolId ? `/api/discovery/markets/${chainId}/${venueId}/${poolId}` : null,
     { refetchInterval: 10_000 },
   );
 
+export type DiscoverySwapsResponse = {
+  swaps: DiscoverySwapRow[];
+  nextCursor: string | null;
+};
+
+/** Paginated retained swap history. Cursor pages only — never invents trades. */
+export async function fetchDiscoverySwaps(input: {
+  chainId: string;
+  venueId: string;
+  poolId: string;
+  cursor?: string | null;
+  limit?: number;
+  minUsd?: number | null;
+  signal?: AbortSignal;
+}): Promise<DiscoverySwapsResponse> {
+  const qs = new URLSearchParams();
+  if (input.cursor) qs.set("cursor", input.cursor);
+  if (input.limit != null) qs.set("limit", String(input.limit));
+  if (input.minUsd != null) qs.set("minUsd", String(input.minUsd));
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return api<DiscoverySwapsResponse>(
+    `/api/discovery/markets/${encodeURIComponent(input.chainId)}/${encodeURIComponent(input.venueId)}/${encodeURIComponent(input.poolId)}/swaps${suffix}`,
+    { signal: input.signal },
+  );
+}
+
 export const useDiscoverySearch = (q: string) =>
-  useApi<{ markets: DiscoveryMarketRow[]; assets: { address: string; symbol: string | null; name: string | null }[] }>(
+  useApi<DiscoverySearchResponse>(
     ["discovery-search", q],
     q ? `/api/discovery/search?q=${encodeURIComponent(q)}` : null,
     { refetchInterval: 15_000 },
   );
 
 export const useDiscoveryStatus = () =>
-  useApi<Record<string, unknown>>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000 });
+  useApi<DiscoveryStatus>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000 });
 
 export type PairGraphApiResponse = {
   asset: { address: string; normalizedAddress: string; name: string | null; symbol: string | null; chainId: number };
@@ -416,8 +543,10 @@ export type DiscoveryCandleResponse = {
       n: number;
     }[];
   };
+/** Terminal chart intervals are 5m and 1h; "1d" is a temporary compatibility exception (see LEGACY_CHART_INTERVALS). */
 export const useDiscoveryCandles = (
-  chainId: string | undefined, venueId: string | undefined, poolId: string | undefined, interval = "5m",
+  chainId: string | undefined, venueId: string | undefined, poolId: string | undefined,
+  interval: TerminalChartInterval | LegacyChartInterval = "5m",
 ) => {
   const client = useQueryClient();
   const key = ["discovery-candles", chainId, venueId, poolId, interval];
@@ -482,6 +611,16 @@ export type DiscoveryMarketRow = {
   buyCount?: number;
   sellCount?: number;
   lastSwapAt?: string | null;
+  /**
+   * Honest 5-minute and 1-hour metrics over closed, 5-minute-aligned windows, with coverage and
+   * reasons (contract: lib/discovery/terminal-metrics.ts). Sent by the markets list, search and market
+   * detail endpoints; absent from other payloads and from an older hosted Discovery API: treat a
+   * missing `windows` as unavailable. Unlike `change5mPct` / `change1hPct` (current price against an
+   * earlier candle), `windows.*.priceChangePct` is measured over the same closed window as its volume.
+   */
+  windows?: DiscoveryTerminalWindows;
+  /** `lastSwapAt` and `metricsAsOf` for this market (see terminal-metrics.ts). Same presence rules as `windows`. */
+  freshness?: DiscoveryFreshness;
 };
 
 export type DiscoverySwapRow = {

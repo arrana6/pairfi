@@ -41,9 +41,9 @@ export function HomeMarkets() {
       {filters.type ? <button type="button" className="rounded border p-2 text-sm" onClick={() => change("type")}>Category: {filters.type} · Remove</button> : null}
       {filters.creator ? <div className="break-all text-sm" title={filters.creator}>Creator: {filters.creator} <button type="button" className="min-h-10 text-primary" onClick={() => change("creator")}>Remove creator</button></div> : null}
       {problem ? <div role="alert" className="rounded border p-3">{problem.message}: {problem.field}. <button type="button" className="min-h-10 text-primary" onClick={() => change(problem.field)}>Remove filter</button></div> : <>
-        <QueryStatus view={view} label="PairFi markets" retry={query.retry} empty={data?.count ? "No markets on this page." : "No PairFi markets match these filters."} />
+        <QueryStatus view={view} label="PairFi markets" retry={query.retry} empty={data?.count == null ? "Matching total unavailable." : data.count ? "No markets on this page." : "No PairFi markets match these filters."} />
         {view.state === "LOADING" ? <HomeMarketList loading /> : data && rows.length ? <HomeMarketList rows={rows} /> : null}
-        {data && view.empty && data.count > 0 ? <button type="button" onClick={() => change("offset", "0")}>First page</button> : null}
+        {data && view.empty && data.count != null && data.count > 0 ? <button type="button" onClick={() => change("offset", "0")}>First page</button> : null}
         {(filters.type || filters.creator) ? <button type="button" className="min-h-10 text-primary" onClick={clear}>Clear filters</button> : null}
         {data && (offset > 0 || data.nextOffset != null) ? <div className="flex items-center justify-between text-sm">
           <button type="button" disabled={offset === 0} onClick={() => change("offset", String(Math.max(0, offset - limit)))} className="min-h-10 text-primary disabled:text-muted-foreground">Previous</button>

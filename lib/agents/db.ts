@@ -3,7 +3,18 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 
 const globalForAgents = globalThis as unknown as { agentsPrisma?: PrismaClient };
 
-const REFUSED_DATABASES = new Set(["/pairfi_native_46630", "/pairfi_discovery"]);
+const CANONICAL_DATABASE = "pairfi_agents";
+/**
+ * Canonical local name is pairfi_agents. The other three names are already
+ * required by committed callers and are not a second product database:
+ * agents server contract, disposable runtime harness, AWS adapter DATABASE.
+ */
+const ALLOWED_DATABASES = new Set([
+  CANONICAL_DATABASE,
+  "pairfi_agents_preview",
+  "pairfi_agents_runtime_test",
+  "pairfi_terminal_agents_preview",
+]);
 
 /** Agents application storage. Never falls back to native, discovery, or DATABASE_URL. */
 export function agentsDatabaseUrl(env: Record<string, string | undefined> = process.env): string {
@@ -16,9 +27,12 @@ export function agentsDatabaseUrl(env: Record<string, string | undefined> = proc
   if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") {
     throw new Error("AGENTS_DATABASE_URL must be a PostgreSQL URL.");
   }
-  const name = decodeURIComponent(parsed.pathname);
-  if (REFUSED_DATABASES.has(name)) {
+  const name = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+  if (name === "pairfi_native_46630" || name === "pairfi_discovery") {
     throw new Error("Agents database must be separate from native and discovery storage.");
+  }
+  if (!ALLOWED_DATABASES.has(name)) {
+    throw new Error(`Agents database must be ${CANONICAL_DATABASE}. Refusing ${name || "an empty database name"}.`);
   }
   if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost" && env.AGENTS_DATABASE_ALLOW_REMOTE !== "1") {
     throw new Error("Agents database must use the localhost Oracle endpoint.");

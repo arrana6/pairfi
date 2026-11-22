@@ -1,4 +1,5 @@
-import { prisma, Prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/discovery/db";
 import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
 import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";

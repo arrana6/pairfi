@@ -1,26 +1,39 @@
-import { groupPools } from "@/lib/discovery/terminal";
 import type { SearchPayload } from "@/lib/data/types";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
+import { discoveryAssetHref, discoveryMarketHref, marketRefFrom } from "@/lib/terminal/market-ref";
 
 type MarketHit = SearchPayload["markets"][number];
 type TokenHit = NonNullable<SearchPayload["tokens"]>[number];
 
-function num(v: string | number | null | undefined): number {
-  const n = Number(v ?? 0);
-  return Number.isFinite(n) ? n : 0;
+function knownNumber(v: string | number | null | undefined): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function compareKnownDesc(a: number | null, b: number | null): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return b - a;
 }
 
 function markPrimary(markets: MarketHit[]): MarketHit[] {
   if (markets.length < 2) return markets;
-  const ranked = [...markets].sort((a, b) => num(b.liquidityUsd) - num(a.liquidityUsd) || num(b.volume24hUsd) - num(a.volume24hUsd));
+  const ranked = [...markets].sort((a, b) => {
+    const byLiquidity = compareKnownDesc(knownNumber(a.liquidityUsd), knownNumber(b.liquidityUsd));
+    if (byLiquidity !== 0) return byLiquidity;
+    return compareKnownDesc(knownNumber(a.volume24hUsd), knownNumber(b.volume24hUsd));
+  });
   const top = ranked[0];
   const second = ranked[1];
-  if (!top) return markets;
-  const topLiq = num(top.liquidityUsd);
-  const secondLiq = num(second?.liquidityUsd);
-  const clear = topLiq > 0 && (secondLiq === 0 || topLiq >= secondLiq * 2);
+  if (!top || !second) return markets;
+  const topLiq = knownNumber(top.liquidityUsd);
+  const secondLiq = knownNumber(second.liquidityUsd);
+  // Missing liquidity is unknown. It does not count as zero and cannot win "primary".
+  const clear = topLiq != null && secondLiq != null && topLiq > 0 && (secondLiq === 0 || topLiq >= secondLiq * 2);
   return markets.map((m) => ({
     ...m,
     primary: Boolean(clear && m.pairId === top.pairId),
@@ -38,6 +51,28 @@ function uniqMarkets(markets: MarketHit[]): MarketHit[] {
   return out;
 }
 
+/** True for a 20-byte address or 32-byte V4 PoolId (checksummed or lowercase). */
+export function isDiscoveryPoolOrAddressQuery(q: string): boolean {
+  const trimmed = q.trim();
+  return /^0x[0-9a-fA-F]{40}$/.test(trimmed) || /^0x[0-9a-fA-F]{64}$/.test(trimmed);
+}
+
+function discoveryMarketHitHref(m: {
+  chainId: number;
+  venueId: string;
+  poolId: string;
+}): string {
+  const ref = marketRefFrom({ chainId: m.chainId, venueId: m.venueId, poolId: m.poolId });
+  if (ref) return discoveryMarketHref(ref);
+  // Fallback only if identity validation rejects (should not happen for indexed rows).
+  return `/discovery/markets/${encodeURIComponent(String(m.chainId))}/${encodeURIComponent(m.venueId)}/${encodeURIComponent(m.poolId)}`;
+}
+
+/**
+ * Merge Robinhood Discovery (4663) hits into a PairFi search payload.
+ * Discovery rows use canonical `discoveryMarketHref` / `discoveryAssetHref` links.
+ * Address and V4 PoolId queries match checksummed and lowercase forms via the Discovery search API.
+ */
 export async function mergeDiscoverySearch(base: SearchPayload, q: string, options: { requireDiscovery?: boolean } = {}): Promise<SearchPayload> {
   let discovered: Awaited<ReturnType<typeof searchDiscoveryApi>>;
   try {
@@ -53,11 +88,11 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
     venueLabel: m.venueLabel ?? "PairFi",
     source: m.source ?? "pairfi",
   }));
-  const exactPool = /^0x[0-9a-f]{64}$/i.test(q) || discovered.markets.some(m=>m.poolId.toLowerCase()===q.toLowerCase());
-  const grouped = exactPool ? discovered.markets.map(m=>({...m,poolCount:1})) : groupPools(discovered.markets ?? []);
-  const discoveryMarkets: MarketHit[] = grouped.map((m) => ({
+  const exactPool = isDiscoveryPoolOrAddressQuery(q) && /^0x[0-9a-fA-F]{64}$/.test(q.trim())
+    || discovered.markets.some((m) => m.poolId.toLowerCase() === q.trim().toLowerCase());
+  const discoveryMarkets: MarketHit[] = (discovered.markets ?? []).map((m) => ({
     resultKind: exactPool ? "pool" : "pair",
-    poolCount: m.poolCount,
+    poolCount: 1,
     poolCountLowerBound: discovered.markets.length >= 50,
     pairId: m.marketKey,
     symbol: m.pair.replace("/", " / "),
@@ -65,7 +100,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
     status: m.status,
     priceUsd: m.priceUsd,
     volume24hUsd: m.volume24hUsd,
-    href: `/discovery/markets/${m.chainId}/${m.venueId}/${encodeURIComponent(m.poolId)}`,
+    href: discoveryMarketHitHref(m),
     venueLabel: venueChipLabel({ classification: m.classification, venueName: m.venueName, venueId: m.venueId }),
     source: "discovery",
     liquidityUsd: m.liquidityUsd,
@@ -101,7 +136,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
         creator: "",
         marketCount: related.length,
         source: "discovery",
-        href: `/discovery/assets/${a.address}`,
+        href: discoveryAssetHref(a.address),
         markets: markPrimary(related),
       });
     }
@@ -123,5 +158,21 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
     ...base,
     markets,
     tokens: [...tokenMap.values()].slice(0, 10),
+    ...("queryStatus" in discovered && discovered.queryStatus ? { queryStatus: discovered.queryStatus } : {}),
   };
+}
+
+/**
+ * Discovery-only search payload for the 4663 terminal surface.
+ * Never includes native PairFi (46630) rows.
+ */
+export async function discoveryOnlySearch(q: string): Promise<SearchPayload> {
+  const empty = {
+    markets: [],
+    assets: [],
+    tokens: [],
+    narratives: [],
+    creators: [],
+  } as unknown as SearchPayload;
+  return mergeDiscoverySearch(empty, q, { requireDiscovery: true });
 }

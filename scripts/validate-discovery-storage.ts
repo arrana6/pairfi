@@ -14,6 +14,8 @@ async function main() {
   const sql = new Client({ connectionString: url.toString() });
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.toString() }) });
   (globalThis as typeof globalThis & { prisma?: PrismaClient }).prisma = db;
+  const { setDiscoveryDatabaseForTests } = await import("@/lib/discovery/db");
+  setDiscoveryDatabaseForTests(db);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error("No outbound network in storage tests"); };
   try {
@@ -191,6 +193,8 @@ async function main() {
     assert.equal(engine.stats.skippedMalformedLogs - skipped, 4, 'V2 malformed logs invalidate coverage');
     console.log("PASS malformed V4/V2 range logs invalidate live coverage rather than reporting zero");
   } finally {
+    const { setDiscoveryDatabaseForTests } = await import("@/lib/discovery/db");
+    setDiscoveryDatabaseForTests(null);
     globalThis.fetch = originalFetch;
     await db.$disconnect(); await sql.end();
   }

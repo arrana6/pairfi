@@ -6,6 +6,7 @@ import {
   METADATA_STATUS,
   NATIVE_ETH_ADDRESS,
   ROBINHOOD_V2_VENUE,
+  ROBINHOOD_V3_VENUE,
   ROBINHOOD_V4_VENUE,
   SWAP_SIDE,
   USDG_ADDRESS,
@@ -36,6 +37,8 @@ import type {
   V2PairCreatedDecoded,
   V2SwapDecoded,
   V2SyncDecoded,
+  V3PoolCreatedDecoded,
+  V3SwapDecoded,
   V4InitializeEvent,
   V4ModifyLiquidityDecoded,
   V4SwapDecoded,
@@ -530,6 +533,90 @@ export class DiscoveryEngine {
       liquidityUsd: null,
       sqrtPriceX96: null,
       source: "v2-sync",
+    });
+  }
+
+  async ingestV3PoolCreated(
+    chainId: number,
+    event: V3PoolCreatedDecoded,
+    ctx: DiscoveryLogContext & { txHash: string; logIndex: number; blockNumber: bigint },
+  ): Promise<DiscoveryMarketRecord | null> {
+    if (chainId !== ROBINHOOD_V3_VENUE.chainId) return null;
+    this.ensureVenue(chainId, "uniswap-v3", "Uniswap V3", "UNISWAP_V3", "3", ROBINHOOD_V3_VENUE.factory);
+    const [asset0, asset1] = await Promise.all([
+      this.ensureAsset({ chainId, address: event.token0, block: ctx.blockNumber, timestamp: ctx.timestamp, source: "uniswap-v3-pool-created" }),
+      this.ensureAsset({ chainId, address: event.token1, block: ctx.blockNumber, timestamp: ctx.timestamp, source: "uniswap-v3-pool-created" }),
+    ]);
+    const decision = decideBaseQuote(event.token0, event.token1);
+    const base = decision.baseIsCurrency0 ? asset0 : asset1;
+    const quote = decision.baseIsCurrency0 ? asset1 : asset0;
+    const pool = event.pool.toLowerCase();
+    const key = marketKey(chainId, "uniswap-v3", pool);
+    const existing = this.store.getMarket(key);
+    if (!existing) this.stats.marketsCreated += 1;
+    return this.store.upsertMarket({
+      id: key,
+      chainId,
+      marketKey: key,
+      venueRowId: venueRowId(chainId, "uniswap-v3"),
+      venueId: "uniswap-v3",
+      poolId: pool,
+      poolAddress: checksumOrRaw(pool),
+      baseAssetId: base.id,
+      quoteAssetId: quote.id,
+      currency0: asset0.normalizedAddress,
+      currency1: asset1.normalizedAddress,
+      feeTier: event.fee,
+      hooks: null,
+      tickSpacing: event.tickSpacing,
+      createdBlock: existing?.createdBlock ?? ctx.blockNumber,
+      createdAt: existing?.createdAt ?? ctx.timestamp,
+      discoveredAt: existing?.discoveredAt ?? this.now(),
+      status: MARKET_STATUS.ACTIVE,
+      classification: CLASSIFICATION.OTHER_SUPPORTED_DEX,
+      sqrtPriceX96: existing?.sqrtPriceX96 ?? null,
+      tick: existing?.tick ?? null,
+      liquidity: existing?.liquidity ?? null,
+      priceQuote: existing?.priceQuote ?? null,
+      priceUsd: existing?.priceUsd ?? null,
+      liquidityUsd: existing?.liquidityUsd ?? null,
+      tradeCount: existing?.tradeCount ?? 0,
+      buyCount: existing?.buyCount ?? 0,
+      sellCount: existing?.sellCount ?? 0,
+      lastSwapAt: existing?.lastSwapAt ?? null,
+      lastSwapBlock: existing?.lastSwapBlock ?? null,
+      createdTxHash: existing?.createdTxHash ?? ctx.txHash.toLowerCase(),
+      createdLogIndex: existing?.createdLogIndex ?? ctx.logIndex,
+    });
+  }
+
+  ingestV3Swap(
+    chainId: number,
+    pool: string,
+    event: V3SwapDecoded,
+    ctx: DiscoveryLogContext & { txHash: string; logIndex: number; blockNumber: bigint },
+  ): DiscoverySwapRecord | null {
+    if (chainId !== ROBINHOOD_V3_VENUE.chainId) return null;
+    const market = this.store.getMarketByPool(chainId, "uniswap-v3", pool);
+    if (!market) {
+      this.stats.swapsUnknownPool += 1;
+      return null;
+    }
+    // V3 amounts are pool deltas. recordSwap uses the trader delta: negative means the trader paid that token.
+    // In-range Swap.liquidity is stored on the snapshot and is not a V2 reserve or a USD liquidity figure.
+    return this.recordSwap({
+      market,
+      amount0: -event.amount0,
+      amount1: -event.amount1,
+      sqrtPriceX96: event.sqrtPriceX96,
+      liquidity: event.liquidity,
+      tick: event.tick,
+      sender: event.sender,
+      trader: event.recipient,
+      txHash: ctx.txHash,
+      logIndex: ctx.logIndex,
+      blockNumber: ctx.blockNumber,
+      timestamp: ctx.timestamp,
     });
   }
 

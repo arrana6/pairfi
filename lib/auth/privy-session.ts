@@ -5,6 +5,13 @@ export const USER_SESSION_COOKIE = "pairfi_user_session";
 export const authenticatedOwnerId = (subject: string) => `usr_${createHash("sha256").update(subject).digest("hex")}`;
 export const isAuthenticatedOwnerId = (value: string) => /^usr_[a-f0-9]{64}$/.test(value);
 
+/**
+ * Agents feedback/notifications (and all owner-scoped agents APIs) must resolve identity
+ * only through this cookie + verifyPrivySession. Client headers such as x-pairfi-agent-owner,
+ * x-owner-id, or wallet never establish a session on the Next host.
+ */
+export const OWNER_SESSION_IDENTITY_SOURCE = "pairfi_user_session+privy_jwks" as const;
+
 // Retain jose's cache and fetch coalescing across requests. Only server configuration
 // can replace this resolver; no JWT header or claim supplies a URL or a trusted key.
 let trustedJwks: { url: string; resolve: ReturnType<typeof createRemoteJWKSet> } | undefined;

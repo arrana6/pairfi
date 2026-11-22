@@ -7,6 +7,13 @@ import { error, intParam, json } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
+const MARKET_SORTS: readonly MarketSort[] = ["trending", "volume", "gainers", "losers", "new", "liquidity", "relative", "marketcap"];
+
+function marketSort(value: string | null): MarketSort {
+  if (value !== null && (MARKET_SORTS as readonly string[]).includes(value)) return value as MarketSort;
+  return "trending";
+}
+
 async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   try {
@@ -17,7 +24,7 @@ async function localGET(req: NextRequest) {
       narrative: sp.get("narrative") ?? undefined,
       creator: sp.get("creator") ?? undefined,
       q: sp.get("q") ?? undefined,
-      sort: (sp.get("sort") as MarketSort) ?? "trending",
+      sort: marketSort(sp.get("sort")),
       limit: intParam(sp.get("limit"), 100, 500),
     });
     // Report the real denominator when the service returns one; otherwise keep the bounded-sample disclosure.

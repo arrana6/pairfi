@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/discovery/db";
 import { MemoryDiscoveryStore } from "./engine";
 import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "./live";
 import { persistEngine } from "./persist";

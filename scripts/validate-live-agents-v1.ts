@@ -244,7 +244,7 @@ assert.match(agentsPage, /AgentsDirectory/);
 assert.match(home, /TerminalAgents/);
 assert.match(readFileSync(new URL("../components/terminal/terminal-agents.tsx", import.meta.url), "utf8"), /SuggestionCard/);
 assert.match(creatorPage, /CreatorSuggestions/);
-assert.match(header, /href: "\/", label: "Terminal"/);
+assert.match(header, /href: TERMINAL_HOME_HREF,\s*label: "Terminal"/);
 assert.match(header, /href: "\/markets", label: "Markets"/);
 assert.match(readFileSync(new URL("../app/(public)/markets/page.tsx", import.meta.url), "utf8"), /href: "\/launch"/);
 assert.match(header, /href: "\/agents", label: "Agents"/);

@@ -1,5 +1,5 @@
 import { Prisma } from "@/lib/generated/prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/discovery/db";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
 import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
@@ -7,6 +7,7 @@ import { discoveryStorage } from "./storage";
 import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
 import { commitLiveWindow, type LiveStorageWindow } from "./live-storage";
 import { checkpointId } from "./identity";
+import { seedVenueRecords } from "./venues";
 import type {
   DiscoveryAssetRecord,
   DiscoveryCheckpoint,
@@ -85,6 +86,10 @@ async function persistEngineOnce(
     .map((id) => store.getCheckpoint(id))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
   for (const venue of venues) await persistVenue(venue);
+  // Venues seeded into a live store are cleared from the dirty set, and ensureVenue then
+  // no-ops because the row is already in memory. Write those parents before any market upsert
+  // so DiscoveredMarket_venueRowId_fkey cannot fail on an empty catalog.
+  for (const venue of marketVenueParents(store, markets)) await persistVenue(venue);
   await mapPool(assets, 24, (asset) => persistAsset(asset));
   await mapPool(markets, 24, async (market) => {
     if (opts.catalog) await persistMarketCatalog(market);
@@ -96,6 +101,25 @@ async function persistEngineOnce(
   if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
   if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpointRow(cp);
   if (!opts.deferClear) store.clearDirty();
+}
+
+/** Parent `MarketVenue` rows for markets about to be upserted, including rows that are not dirty. */
+export function marketVenueParents(
+  store: Pick<MemoryDiscoveryStore, "getVenue">,
+  markets: readonly Pick<DiscoveryMarketRecord, "venueRowId" | "chainId">[],
+): DiscoveryVenueRecord[] {
+  const byId = new Map<string, DiscoveryVenueRecord>();
+  for (const market of markets) {
+    if (byId.has(market.venueRowId)) continue;
+    const stored = store.getVenue(market.venueRowId);
+    if (stored) {
+      byId.set(stored.id, stored);
+      continue;
+    }
+    const seeded = seedVenueRecords(market.chainId).find((row) => row.id === market.venueRowId);
+    if (seeded) byId.set(seeded.id, seeded);
+  }
+  return [...byId.values()];
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {
@@ -189,7 +213,7 @@ export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
   });
 }
 
-function swapCreateData(row: DiscoverySwapRecord) {
+export function swapCreateData(row: DiscoverySwapRecord) {
   return {
     ...row,
     amount0: req(row.amount0, 78, 0),

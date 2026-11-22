@@ -84,6 +84,35 @@ export function isCloudflareChallenge(err: unknown): boolean {
   return /just a moment|cloudflare|cf-ray|attention required/.test(message);
 }
 
+/**
+ * DNS and connect failures. Narrow on purpose: rate limits, timeouts, and HTTP 5xx stay
+ * retryable for the long-lived tail. `DISCOVERY_ONCE` uses this to stop instead of looping.
+ */
+export function isPersistentTransportRpcError(err: unknown): boolean {
+  const e = err as RpcErrorLike;
+  const nested = e?.cause as RpcErrorLike | undefined;
+  const deep = nested?.cause as RpcErrorLike | undefined;
+  const codes = [e?.code, nested?.code, deep?.code].filter((code) => code != null).map((code) => String(code));
+  if (codes.some((code) => code === "ENOTFOUND" || code === "EAI_AGAIN" || code === "ECONNREFUSED" || code === "ENETUNREACH" || code === "EHOSTUNREACH")) {
+    return true;
+  }
+  return /enotfound|eai_again|getaddrinfo|econnrefused|enettunreach|ehostunreach/.test(collectErrorText(err).toLowerCase());
+}
+
+/**
+ * Outer-loop budget for `DISCOVERY_ONCE` after `withRpcRetry` has already given up.
+ * Persistent DNS/connect errors stop on the first outer failure. Other retryable errors
+ * get a few more outer attempts, then once-mode exits non-zero. Unset `DISCOVERY_ONCE`
+ * does not consult this.
+ */
+export const DISCOVERY_ONCE_RETRY_LIMIT = 3;
+
+export function onceModeShouldStop(err: unknown, consecutiveFailures: number, retryable: boolean): boolean {
+  if (!retryable) return true;
+  if (isPersistentTransportRpcError(err)) return true;
+  return consecutiveFailures >= DISCOVERY_ONCE_RETRY_LIMIT;
+}
+
 export function isRetryableRpcError(err: unknown): boolean {
   if (isRangeTooLarge(err)) return false;
   if (isRateLimited(err)) return true;

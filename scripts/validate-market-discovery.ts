@@ -24,7 +24,9 @@ import { decideBaseQuote, marketKey, parseMarketKey } from "@/lib/discovery/iden
 import { resolveTokenMetadata, sanitizeTokenString } from "@/lib/discovery/metadata";
 import { canonicalQuoteUsd, quotePerBaseFromSqrt } from "@/lib/discovery/pricing";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
-import { formatRpcError, isCloudflareChallenge, isRangeTooLarge, isRateLimited, isRetryableRpcError, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { DISCOVERY_ONCE_RETRY_LIMIT, formatRpcError, isCloudflareChallenge, isPersistentTransportRpcError, isRangeTooLarge, isRateLimited, isRetryableRpcError, onceModeShouldStop, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { marketVenueParents } from "@/lib/discovery/persist";
+import { seedVenueRecords } from "@/lib/discovery/venues";
 import { isTransientDbError, withDbRetry } from "@/lib/discovery/db-retry";
 import { orderMarketsNewestFirst, pairGraph, pairPassport, searchDiscovery } from "@/lib/discovery/view";
 import { discoveryIntervals } from "@/lib/discovery/candles";
@@ -441,7 +443,17 @@ async function testRpcRetry() {
   assert.equal(n, 3);
   assert.equal(isRateLimited({ status: 429 }), true);
   assert.equal(isRetryableRpcError({ message: "timeout" }), true);
-  assert.equal(isRetryableRpcError({ message: "HTTP request failed.", cause: { message: "fetch failed", cause: { code: "ENOTFOUND" } } }), true);
+  const enotfound = { message: "HTTP request failed.", cause: { message: "fetch failed", cause: { code: "ENOTFOUND" } } };
+  assert.equal(isRetryableRpcError(enotfound), true);
+  assert.equal(isPersistentTransportRpcError(enotfound), true);
+  assert.equal(onceModeShouldStop(enotfound, 1, true), true);
+  assert.equal(onceModeShouldStop({ message: "getaddrinfo EAI_AGAIN rpc.example.invalid" }, 1, true), true);
+  assert.equal(onceModeShouldStop({ code: "ECONNREFUSED", message: "connect ECONNREFUSED" }, 1, true), true);
+  assert.equal(isPersistentTransportRpcError({ status: 429, message: "rate limit" }), false);
+  assert.equal(onceModeShouldStop({ status: 429, message: "rate limit" }, 1, true), false);
+  assert.equal(onceModeShouldStop({ message: "timeout" }, DISCOVERY_ONCE_RETRY_LIMIT - 1, true), false);
+  assert.equal(onceModeShouldStop({ message: "timeout" }, DISCOVERY_ONCE_RETRY_LIMIT, true), true);
+  assert.equal(onceModeShouldStop({ message: "execution reverted" }, 1, false), true);
   assert.equal(isRetryableRpcError({ message: "An unknown RPC error occurred." }), true);
   assert.equal(isCloudflareChallenge({ status: 403, message: "Just a moment..." }), true);
   assert.equal(isRetryableRpcError({ status: 403, message: "Just a moment..." }), true);
@@ -605,6 +617,20 @@ async function testIncompleteV2PairCreatedDoesNotCrash() {
   assert.equal(eng.store.listMarkets().length, 0);
 }
 
+function testVenueParentsSurviveClearDirty() {
+  const store = new MemoryDiscoveryStore();
+  for (const row of seedVenueRecords(CHAIN)) store.upsertVenue(row);
+  store.clearDirty();
+  assert.equal(store.dirtyVenues.size, 0);
+  const parents = marketVenueParents(store, [{ chainId: CHAIN, venueRowId: "4663:uniswap-v2" }]);
+  assert.equal(parents.length, 1);
+  assert.equal(parents[0]?.id, "4663:uniswap-v2");
+  assert.equal(parents[0]?.protocol, "UNISWAP_V2");
+  const fromSeed = marketVenueParents(new MemoryDiscoveryStore(), [{ chainId: CHAIN, venueRowId: "4663:uniswap-v4" }]);
+  assert.equal(fromSeed[0]?.id, "4663:uniswap-v4");
+  assert.deepEqual(marketVenueParents(store, [{ chainId: CHAIN, venueRowId: "4663:not-a-venue" }]), []);
+}
+
 async function main() {
   testMetadataSanitization();
   testQuoteIdentity();
@@ -620,6 +646,7 @@ async function main() {
   await testCheckpointRestart();
   await testSearchAndGraphPassport();
   await testRpcRetry();
+  testVenueParentsSurviveClearDirty();
   testFitSqlDecimal();
   await testUnknownPoolSwapSkipped();
   await testIncompleteV2PairCreatedDoesNotCrash();

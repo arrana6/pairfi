@@ -1,7 +1,7 @@
 export const HOME_BOARDS = ["all", "pairfi", "trending", "new", "volume", "liquidity"] as const;
 export type HomeBoard = (typeof HOME_BOARDS)[number];
 
-export const HOME_VENUES = ["all", "pairfi", "uniswap-v4", "uniswap-v2"] as const;
+export const HOME_VENUES = ["all", "pairfi", "uniswap-v4", "uniswap-v3", "uniswap-v2"] as const;
 export type HomeVenue = (typeof HOME_VENUES)[number];
 
 export const HOME_DEFAULT_LIMIT = 25;
@@ -48,4 +48,61 @@ export function parseHomeBoard(raw: string | null | undefined): HomeBoard {
 
 export function parseHomeVenue(raw: string | null | undefined): HomeVenue {
   return HOME_VENUES.includes(raw as HomeVenue) ? (raw as HomeVenue) : "all";
+}
+
+export const ACTIVITY_WINDOWS = ["1h", "24h", "7d"] as const;
+export type ActivityWindow = (typeof ACTIVITY_WINDOWS)[number];
+
+export type CatalogBounds = {
+  minLiq: number | null;
+  maxLiq: number | null;
+  minVol: number | null;
+  maxVol: number | null;
+  active: ActivityWindow | null;
+};
+
+export function catalogBoundsActive(bounds: CatalogBounds | undefined): boolean {
+  if (!bounds) return false;
+  return bounds.minLiq != null || bounds.maxLiq != null || bounds.minVol != null || bounds.maxVol != null || bounds.active != null;
+}
+
+function boundNumber(value: string | null | undefined, name: string): { ok: true; value: number | null } | { ok: false; message: string } {
+  const text = value?.trim() ?? "";
+  if (!text) return { ok: true, value: null };
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return { ok: false, message: `${name} must be a number.` };
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed)) return { ok: false, message: `${name} must be a number.` };
+  return { ok: true, value: parsed };
+}
+
+/** Null bounds stay null. A null liquidity, volume, or last-swap value fails the comparison. */
+export function parseCatalogBounds(raw: {
+  minLiq?: string | null;
+  maxLiq?: string | null;
+  minVol?: string | null;
+  maxVol?: string | null;
+  active?: string | null;
+}): { ok: true; bounds: CatalogBounds } | { ok: false; message: string } {
+  const minLiq = boundNumber(raw.minLiq, "minLiq");
+  if (!minLiq.ok) return minLiq;
+  const maxLiq = boundNumber(raw.maxLiq, "maxLiq");
+  if (!maxLiq.ok) return maxLiq;
+  const minVol = boundNumber(raw.minVol, "minVol");
+  if (!minVol.ok) return minVol;
+  const maxVol = boundNumber(raw.maxVol, "maxVol");
+  if (!maxVol.ok) return maxVol;
+  const activeText = raw.active?.trim() ?? "";
+  if (activeText && !ACTIVITY_WINDOWS.includes(activeText as ActivityWindow)) {
+    return { ok: false, message: "active must be 1h, 24h, or 7d." };
+  }
+  return {
+    ok: true,
+    bounds: {
+      minLiq: minLiq.value,
+      maxLiq: maxLiq.value,
+      minVol: minVol.value,
+      maxVol: maxVol.value,
+      active: activeText ? activeText as ActivityWindow : null,
+    },
+  };
 }

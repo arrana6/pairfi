@@ -9,7 +9,7 @@ import type { IncomingMessage } from "node:http";
 import { GET as askGET } from "@/app/api/intel/ask/[chainId]/[address]/route";
 import { GET as dyorGET } from "@/app/api/intel/dyor/[chainId]/[address]/route";
 import { handleAgentsRequest as sourceHandler } from "./agents/server";
-import { parseReportRequest, reportClaims, type HostedDyorReport } from "@/lib/intel/report-contract";
+import { parseReportRequest, ReportError, reportClaims, type HostedDyorReport } from "@/lib/intel/report-contract";
 import { buildHostedDyorReport } from "@/lib/agents/live/dyor/report";
 import { buildAskContext, composeAskDraft } from "@/lib/intel/ask";
 import { callAgentsApi } from "@/lib/agents/live/api-client";
@@ -20,7 +20,7 @@ const nativeToken = "fixture-native-bearer-never-public-123456";
 const discoveryToken = "fixture-discovery-bearer-never-public-123456";
 const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
 const id = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
-const asset = address(1), quote = address(2), pair = id(100), v2 = address(100), v4 = id(101);
+const asset = address(1), quote = address(2), pair = id(100), v2 = address(100), v3 = address(300), v4 = id(101);
 const RealDate = Date;
 const nowMs = Math.floor(RealDate.now() / 3600_000) * 3600_000 + 60_000;
 const iso = (offset = 0) => new RealDate(nowMs + offset).toISOString();
@@ -33,7 +33,7 @@ function nativeRow(pool = pair) {
   return { pairId: sourceMode === "wrong-pool" ? id(999) : pool, base: { address: asset, symbol: "NATIVE", name: "Native" }, quote: { address: quote, symbol: "QUOTE" }, priceQuote: "2", priceUsd: "4", liquidityUsd: sourceMode === "null-metrics" ? null : "1000", volume24hUsd: sourceMode === "null-metrics" ? null : "200", tradeCount: 300, buyCount: 200, sellCount: 100, createdAt: iso(-86400_000), lastTradeAt: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), status: "ACTIVE_CURVE", isPrimary: true, creator: address(3), txHash: id(3) };
 }
 function discoveryRow(pool = v2, venue = "uniswap-v2") {
-  return { chainId: sourceMode === "wrong-chain" ? 46630 : 4663, venueId: venue, marketKey: `4663:${venue}:${pool}`, poolId: pool, poolAddress: venue === "uniswap-v2" ? pool : address(700), base: { address: asset, normalizedAddress: asset, symbol: "DISCOVERY", chainId: 4663 }, quote: { address: quote, symbol: "QUOTE", chainId: 4663 }, priceQuote: "3", priceUsd: "6", liquidityUsd: "2000", volume24hUsd: "400", volume24hQuote: "200", tradeCount: 500, trades24h: 5, buys24h: 3, sells24h: 2, metricsCoverage: "complete", metricsAsOf: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), lastSwapAt: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), createdAt: iso(-86400_000) };
+  return { chainId: sourceMode === "wrong-chain" ? 46630 : 4663, venueId: venue, marketKey: `4663:${venue}:${pool}`, poolId: pool, poolAddress: venue === "uniswap-v2" || venue === "uniswap-v3" ? pool : address(700), base: { address: asset, normalizedAddress: asset, symbol: "DISCOVERY", chainId: 4663 }, quote: { address: quote, symbol: "QUOTE", chainId: 4663 }, priceQuote: "3", priceUsd: "6", liquidityUsd: venue === "uniswap-v3" ? "150000000" : "2000", volume24hUsd: "400", volume24hQuote: "200", tradeCount: 500, trades24h: 5, buys24h: 3, sells24h: 2, metricsCoverage: "complete", metricsAsOf: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), lastSwapAt: sourceMode === "stale" ? iso(-86400_000) : iso(-30_000), createdAt: iso(-86400_000) };
 }
 function candles(interval: string) {
   if (["unknown-history", "stale", "null-metrics"].includes(sourceMode)) return [];
@@ -175,6 +175,35 @@ async function main() {
     await test("Stale timestamps retained; current claims suppressed", async () => { sourceMode = "stale"; const d = await request(46630, nativeQuery(), asset, true); assert.equal(d.status, 200); assert.ok(d.body.evidence.some((e: { timestamp: string }) => e.timestamp === iso(-86400_000))); assert.equal((await request(46630, nativeQuery("liquidity"))).status, 503); });
     await test("Exact authoritative lookup beyond catalog cap and 404", async () => { const r = await request(46630, nativeQuery().replace(pair, id(9876))); assert.equal(r.status, 200); assert.ok(calls.every(c => c.url.pathname !== "/api/markets")); sourceMode = "absent"; assert.equal((await request(46630, nativeQuery())).status, 404); assert.equal((await request(4663, discoveryQuery())).status, 404); });
     await test("V4 uses exact bytes32 pool identity", async () => { const r = await request(4663, discoveryQuery("overview", v4, "uniswap-v4")); assert.equal(r.status, 200); assert.equal(r.body.context.reportMetadata.scope.poolId, v4); assert.notEqual(r.body.context.reportMetadata.scope.poolId, address(700)); });
+    await test("V3 uses a 20-byte pool and does not cite concentrated liquidity as USD", async () => {
+      const parsed = parseReportRequest("4663", asset, new URLSearchParams({ venue: "uniswap-v3", poolId: v3, marketKey: `4663:uniswap-v3:${v3}` }));
+      assert.equal(parsed.venue, "uniswap-v3");
+      assert.equal(parsed.poolId, v3);
+      assert.equal(parsed.marketKey, `4663:uniswap-v3:${v3}`);
+      assert.doesNotMatch(parsed.marketKey, /poolManager/);
+      for (const [venue, pool] of [["uniswap-v3", v4], ["uniswap-v4", v2], ["uniswap-v2", v4]] as const) {
+        assert.throws(() => parseReportRequest("4663", asset, new URLSearchParams({ venue, poolId: pool })), (error: unknown) => error instanceof ReportError && error.code === "INVALID_IDENTITY");
+      }
+      assert.throws(() => parseReportRequest("4663", asset, new URLSearchParams({ marketKey: `4663:uniswap-v3:${v3}:poolManager` })), (error: unknown) => error instanceof ReportError && error.code === "INVALID_IDENTITY");
+      assert.throws(() => parseReportRequest("4663", asset, new URLSearchParams({ marketKey: "4663:uniswap-v3:poolManager" })), (error: unknown) => error instanceof ReportError && error.code === "INVALID_IDENTITY");
+      const r = await request(4663, discoveryQuery("overview", v3, "uniswap-v3"), asset, true);
+      assert.equal(r.status, 200);
+      assert.equal(r.body.scope.venue, "uniswap-v3");
+      assert.equal(r.body.scope.poolId, v3);
+      assert.equal(r.body.scope.marketKey, `4663:uniswap-v3:${v3}`);
+      assert.equal(r.body.scope.contributingMarkets[0].venue, "uniswap-v3");
+      const liquidity = r.body.metrics.find((m: { name: string }) => m.name === "current.liquidityUsd");
+      assert.equal(liquidity.metric.value, null);
+      assert.equal(liquidity.metric.availability, "unavailable");
+      assert.equal(r.body.liquidityActivity.claims.length, 0);
+      assert.ok(r.body.metrics.some((m: { name: string; metric: { value: string | null } }) => m.name === "current.priceUsd" && m.metric.value !== null));
+      assert.ok(r.body.metrics.some((m: { name: string; metric: { value: string | null } }) => (m.name === "window.volumeQuote" || m.name === "window.transactions") && m.metric.value !== null));
+      const serialized = JSON.stringify(r.body);
+      assert.equal(serialized.includes("150000000"), false);
+      assert.equal(serialized.includes("ROBINHOOD_V2"), false);
+      assert.equal(serialized.includes("ROBINHOOD_V4"), false);
+      assert.equal(serialized.includes("poolManager"), false);
+    });
     await test("Broken, duplicate and mismatched evidence contracts", async () => { for (const mode of ["broken-ids", "duplicate-ids", "mismatched", "wrong-window"]) { agentsMode = mode; assert.equal((await request(46630, nativeQuery())).status, 502); } });
     await test("external=0 and existing provider scope", async () => {
       assert.equal((await request(4663, discoveryQuery())).status, 200); assert.ok(calls.every(c => /fixture\.invalid$/.test(c.url.host)));

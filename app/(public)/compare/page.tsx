@@ -1,9 +1,9 @@
 "use client";
 
 import { QueryStatus } from "@/components/public-query-state";
-import { Suspense, useMemo } from "react";
+import { Suspense, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMarket, useMarkets } from "@/hooks/use-api";
 import { PairAvatar } from "@/components/token-avatar";
 import { MarketStatusBadge } from "@/components/status-badge";
@@ -11,6 +11,7 @@ import { isV4Graduated } from "@/lib/product/graduation";
 import { formatPercent, formatUsd, trendClass } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Market } from "@/lib/api/types";
+import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
 
 export default function ComparePage() {
   return (
@@ -22,15 +23,23 @@ export default function ComparePage() {
 
 function CompareInner() {
   const sp = useSearchParams();
+  const router = useRouter();
+  const markets = sp.get("markets");
   const a = sp.get("a") ?? "";
   const b = sp.get("b") ?? "";
-  const leftQuery = useMarket(a || undefined);
-  const rightQuery = useMarket(b || undefined);
-  const catalogQuery = useMarkets({ sort: "volume" });
+  const leftQuery = useMarket(markets == null ? a || undefined : undefined);
+  const rightQuery = useMarket(markets == null ? b || undefined : undefined);
+  const catalogQuery = useMarkets(markets == null ? { sort: "volume" } : undefined);
+  useEffect(() => {
+    if (markets == null) return;
+    // Discovery keys belong on /discovery/compare. Native pair compare stays on a/b.
+    router.replace(discoveryCompareHref(parseCompareKeys(markets)));
+  }, [markets, router]);
   const left = leftQuery.data;
   const right = rightQuery.data;
   const catalog = catalogQuery.data;
   const picks = catalog?.markets.slice(0, 12) ?? [];
+  if (markets != null) return null;
 
   return (
     <div className="space-y-6">

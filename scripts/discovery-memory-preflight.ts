@@ -1,4 +1,20 @@
-/** Read-only Oracle preflight. Never imports the live loop or persistence entry points. */
+/**
+ * Read-only Oracle memory preflight. Never imports the live loop or persistence entry points.
+ *
+ * Not an APPROVED ONE-SHOT substitute. Does not write checkpoints, markets, or swaps.
+ * See docs/market-terminal/OPS-GATED.md — DISCOVERY_ONCE / certified ingest stays gated.
+ *
+ * Exact env for this preflight (local Oracle tunnel only):
+ *   DATABASE_URL=postgresql://…@127.0.0.1:5432/pairfi_discovery   (or port 55433 on Mac)
+ *   # optional: DISCOVERY_PREFLIGHT_CONFIG=/path/to.json  (merged into process.env)
+ *   # optional: --profile-legacy  (Mac 55433 only)
+ *   # optional: --dry-live requires PAIRFI_PREFLIGHT_DRY_LIVE=1 (public RPC read into memory;
+ *   #           still no DB writes; still not ONE-SHOT)
+ *
+ * Refuses: DISCOVERY_ONCE, VERCEL=1, non-loopback / wrong DB name, --dry-live without the env.
+ *
+ * Run: node --expose-gc --import tsx scripts/discovery-memory-preflight.ts
+ */
 import fs from "node:fs";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -17,6 +33,14 @@ function hostMemory() {
 
 async function main() {
   const started = performance.now();
+  if (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true") {
+    throw new Error(
+      "REFUSE DISCOVERY_ONCE is set. Memory preflight is read-only and is not APPROVED ONE-SHOT (OPS-GATED.md).",
+    );
+  }
+  if (process.env.VERCEL === "1") {
+    throw new Error("REFUSE VERCEL=1 cannot open Discovery Postgres; memory preflight is local Oracle only.");
+  }
   const config = process.env.DISCOVERY_PREFLIGHT_CONFIG;
   if (config) Object.assign(process.env, JSON.parse(fs.readFileSync(config, "utf8")));
   const url = new URL(process.env.DATABASE_URL ?? "");
@@ -74,7 +98,7 @@ async function main() {
       // Keep all old startup consumers live through the last measurement.
       console.log(JSON.stringify({ retained: hydrated.markets.size + v4.markets.size + v2.markets.size + metadata.reduce((n, m) => n + m.size, 0) + pairs.size }));
     } else {
-      const stores = await startLiveStores(4663, liveCatalogReader(4663));
+      const stores = await startLiveStores(4663, liveCatalogReader(4663, db));
       const { createDiscoveryEngine } = await import("@/lib/discovery/live");
       // Construct both real engines without allowing an RPC operation in preflight.
       const noRpc = new Proxy({}, { get() { throw new Error("RPC is forbidden in startup preflight"); } });
@@ -94,8 +118,13 @@ async function main() {
       const counts = await pool.query('SELECT (SELECT count(*) FROM "DiscoveredMarket")::int AS markets, (SELECT count(*) FROM "DiscoveredAsset")::int AS assets, (SELECT count(*) FROM pg_stat_activity WHERE datname=current_database())::int AS connections');
       sample("validation-complete", { ...counts.rows[0], readOnly: true, rpcRequests: 0 });
       if (process.argv.includes("--dry-live")) {
+        if (process.env.PAIRFI_PREFLIGHT_DRY_LIVE !== "1") {
+          throw new Error(
+            "REFUSE --dry-live requires PAIRFI_PREFLIGHT_DRY_LIVE=1. Still not APPROVED ONE-SHOT; no DB writes (OPS-GATED.md).",
+          );
+        }
         const { createDiscoveryClient, fetchV4RangeLogs, fetchV2RangeLogs, ingestV4Range, ingestV2Range } = await import("@/lib/discovery/live");
-        // Validation is public-only and never opens, edits or reserves the Alchemy ledger.
+        // Validation is public-only and never opens, edits or reserves a private RPC ledger.
         const client = createDiscoveryClient("https://rpc.mainnet.chain.robinhood.com");
         const dryEngines = Object.values(stores).map(store => createDiscoveryEngine(store, client));
         for (let iteration = 0; iteration < 2; iteration++) {

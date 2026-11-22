@@ -3,6 +3,24 @@ export function oracleConfigured() { return Boolean(process.env.PAIRFI_DISCOVERY
 export class DiscoveryReadError extends Error {
   constructor(public readonly status: number) { super("Discovery API read failed"); }
 }
+
+/**
+ * Read failures stay errors. A missing Discovery API or database must not be
+ * rewritten into an empty catalog or a zero count. Upstream 404 is "not found"
+ * only when the caller names that case; every other upstream status is unavailable.
+ */
+export function discoveryFailure(
+  error: unknown,
+  fallback: string,
+  options?: { notFound?: string },
+): { message: string; status: number } {
+  if (error instanceof DiscoveryReadError) {
+    if (error.status === 404 && options?.notFound) return { message: options.notFound, status: 404 };
+    return { message: "Discovery data is unavailable.", status: 503 };
+  }
+  const message = error instanceof Error && error.message.trim() ? error.message : fallback;
+  return { message, status: 503 };
+}
 export async function oracleRead<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   // The native service may call the unchanged, authenticated discovery API on
   // the same VM. This fixed loopback origin is never enabled in Vercel.

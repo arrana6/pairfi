@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
+import { IntelligenceSlot } from "@/components/terminal/intelligence-slot";
 import { MarketExperience } from "@/components/terminal/market-experience";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
@@ -9,6 +10,16 @@ import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
 import { TokenSocialLinks } from "@/components/token-socials";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 import { activeChain } from "@/lib/chain/config";
+import type { DiscoveryFreshness, DiscoveryTerminalWindows } from "@/lib/discovery/terminal-metrics";
+import {
+  DISCOVERY_CHAIN_ID,
+  discoveryMarketHref,
+  isDiscoveryMarketRef,
+  isNativeOnlyPath,
+  marketLinks,
+  marketRefFrom,
+  type MarketRef,
+} from "@/lib/terminal/market-ref";
 import { isAssetAddress } from "@/lib/terminal/market-scope";
 import { visibleTokenLinks, type TokenSocialFields } from "@/lib/token-links";
 
@@ -22,7 +33,94 @@ export type MarketAttachment = {
   marketHref: string;
   researchHref: string;
   walletsHref: string;
+  poolManager?: string | null;
 };
+
+/**
+ * Build a Discovery attachment with exact `/discovery/markets/{chainId}/{venueId}/{poolId}` links.
+ * Returns null when identity is malformed (so callers never emit a bad href).
+ */
+export function discoveryMarketAttachment(input: {
+  chainId: number | string;
+  venueId: string;
+  poolId: string;
+  pairLabel: string;
+  baseAddress: string;
+  poolManager?: string | null;
+}): MarketAttachment | null {
+  const ref = marketRefFrom(input);
+  if (!ref || !isDiscoveryMarketRef(ref) || !isAssetAddress(input.baseAddress)) return null;
+  const links = marketLinks(ref, input.baseAddress.toLowerCase());
+  return {
+    chainId: ref.chainId,
+    venueId: ref.venueId,
+    poolId: ref.poolId,
+    pairLabel: input.pairLabel,
+    marketHref: links.marketHref,
+    researchHref: links.researchHref,
+    walletsHref: links.walletsHref,
+    ...(ref.poolManager ? { poolManager: ref.poolManager } : {}),
+  };
+}
+
+/** Normalise an attachment so Discovery markets never keep a native-only marketHref. */
+function resolveAttachment(
+  attachment: MarketAttachment | null | undefined,
+  discovery: { chainId: string; venueId: string; poolId: string; poolManager?: string | null } | null | undefined,
+  baseToken: string | null,
+): { attachment: MarketAttachment | null; market: MarketRef | null } {
+  const fromAttachment = attachment
+    ? marketRefFrom({
+        chainId: attachment.chainId,
+        venueId: attachment.venueId,
+        poolId: attachment.poolId,
+        poolManager: attachment.poolManager,
+      })
+    : null;
+  const fromDiscovery = discovery
+    ? marketRefFrom({
+        chainId: discovery.chainId,
+        venueId: discovery.venueId,
+        poolId: discovery.poolId,
+        poolManager: discovery.poolManager,
+      })
+    : null;
+  const market = fromAttachment ?? fromDiscovery;
+  if (!market) return { attachment: attachment ?? null, market: null };
+
+  if (isDiscoveryMarketRef(market)) {
+    const base = isAssetAddress(baseToken) ? baseToken.toLowerCase() : null;
+    const links = base
+      ? marketLinks(market, base)
+      : {
+          marketHref: discoveryMarketHref(market),
+          researchHref: attachment?.researchHref ?? "#",
+          walletsHref: attachment?.walletsHref ?? "#wallets",
+        };
+    // Kill native-only paths that may have been hand-built for a 4663 market.
+    const marketHref = isNativeOnlyPath(links.marketHref) ? discoveryMarketHref(market) : links.marketHref;
+    return {
+      market,
+      attachment: {
+        chainId: market.chainId,
+        venueId: market.venueId,
+        poolId: market.poolId,
+        pairLabel: attachment?.pairLabel ?? `${market.venueId}/${market.poolId.slice(0, 10)}`,
+        marketHref,
+        researchHref: links.researchHref,
+        walletsHref: links.walletsHref,
+        ...(market.poolManager ? { poolManager: market.poolManager } : {}),
+      },
+    };
+  }
+
+  return {
+    market,
+    attachment: attachment
+      ? { ...attachment, chainId: market.chainId, venueId: market.venueId, poolId: market.poolId }
+      : null,
+  };
+}
 
 export function MarketCommandCenter({
   baseToken,
@@ -30,50 +128,74 @@ export function MarketCommandCenter({
   pairId,
   social,
   wallets,
+  discovery = null,
   attachment = null,
+  windows,
+  freshness,
 }: {
   baseToken: string | null;
   quoteAsset: string | null;
   pairId: string | null;
   social?: TokenSocialFields | null;
   wallets?: ReactNode;
-  discovery?: { chainId: string; venueId: string; poolId: string } | null;
+  discovery?: { chainId: string; venueId: string; poolId: string; poolManager?: string | null } | null;
   attachment?: MarketAttachment | null;
+  /** Layer 1 terminal windows — forwarded into IntelligenceSlot for Layer 2 agents. */
+  windows?: DiscoveryTerminalWindows;
+  freshness?: DiscoveryFreshness;
 }) {
   const links = social ? visibleTokenLinks(social) : [];
   const asset = isAssetAddress(baseToken) ? baseToken : null;
+  const resolved = resolveAttachment(attachment, discovery, baseToken);
+  const bound = resolved.attachment;
+  const market = resolved.market;
+
+  const experience = bound && asset ? (
+    <MarketExperience
+      key={`${bound.chainId}:${bound.venueId}:${bound.poolId}:${baseToken}:${quoteAsset}`}
+      chainId={bound.chainId}
+      asset={asset}
+      quoteAsset={quoteAsset}
+      venueId={bound.venueId}
+      poolId={bound.poolId}
+      pairLabel={bound.pairLabel}
+      marketHref={bound.marketHref}
+      researchHref={bound.researchHref}
+      walletsHref={bound.walletsHref}
+      pairId={bound.chainId === DISCOVERY_CHAIN_ID ? null : pairId}
+      windows={windows}
+      freshness={freshness}
+    />
+  ) : asset ? (
+    <>
+      <WhyNowPanel key={`${activeChain.id}:${asset}`} chainId={activeChain.id} asset={asset} quoteAsset={isAssetAddress(quoteAsset) ? quoteAsset : null} pairId={pairId} researchHref={`/tokens/${asset}`} walletsHref="#wallets" />
+      <MarketWatchPanel scope={null} />
+    </>
+  ) : (
+    <section className="rounded-xl border bg-card p-4" data-why-now="no-data">
+      <h3 className="text-sm font-semibold">Why Now</h3>
+      <p className="mt-2 text-sm text-muted-foreground">No data available. This page has no asset address to research.</p>
+    </section>
+  );
 
   return (
     <section className="space-y-4" aria-label="Market command center">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Command center</h2>{attachment ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi</a> : null}</div>
-      {attachment && asset ? (
-        <MarketExperience
-          key={`${attachment.chainId}:${attachment.venueId}:${attachment.poolId}:${baseToken}:${quoteAsset}`}
-          chainId={attachment.chainId}
-          asset={asset}
-          quoteAsset={quoteAsset}
-          venueId={attachment.venueId}
-          poolId={attachment.poolId}
-          pairLabel={attachment.pairLabel}
-          marketHref={attachment.marketHref}
-          researchHref={attachment.researchHref}
-          walletsHref={attachment.walletsHref}
-          pairId={pairId}
-        />
-      ) : asset ? (
-        <>
-          <WhyNowPanel key={`${activeChain.id}:${asset}`} chainId={activeChain.id} asset={asset} quoteAsset={isAssetAddress(quoteAsset) ? quoteAsset : null} pairId={pairId} researchHref={`/tokens/${asset}`} walletsHref="#wallets" />
-          <MarketWatchPanel scope={null} />
-        </>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Command center</h2>
+        {bound ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi</a> : null}
+      </div>
+      {market ? (
+        <IntelligenceSlot market={market} windows={windows} freshness={freshness}>
+          {experience}
+        </IntelligenceSlot>
       ) : (
-        <section className="rounded-xl border bg-card p-4" data-why-now="no-data">
-          <h3 className="text-sm font-semibold">Why Now</h3>
-          <p className="mt-2 text-sm text-muted-foreground">No data available. This page has no asset address to research.</p>
-        </section>
+        experience
       )}
-      {!attachment ? <Section id="intelligence" title="Intelligence">
-        <DyorAgentPanel key={`${baseToken}:${quoteAsset}:${pairId}`} context={{ baseToken, quoteAsset, pairId, proposalId: null }} />
-      </Section> : null}
+      {!bound ? (
+        <Section id="intelligence" title="Intelligence">
+          <DyorAgentPanel key={`${baseToken}:${quoteAsset}:${pairId}`} context={{ baseToken, quoteAsset, pairId, proposalId: null }} />
+        </Section>
+      ) : null}
       <Section id="wallets" title="Wallets">
         {wallets ?? <p className="text-sm text-muted-foreground">Wallet data unavailable.</p>}
       </Section>

@@ -55,7 +55,9 @@ assert.match(visibleStatus(directory, "coming-soon"), /Coming Soon/);
 assert.match(visibleStatus(directory, "coming-later"), /Coming Later/);
 assert.match(visibleStatus(copilot, "coming-soon"), /Coming Soon/);
 assert.match(visibleStatus(trader, "coming-later"), /Coming Later/);
-assert.match(directory, /Discover\. Research\. Create\. Trade\./);
+assert.match(directory, /Discover markets\. Track wallets\. Create strategies/);
+assert.match(directory, /execute stays locked|Execution stays locked|Observe-only/i);
+assert.doesNotMatch(directory, /Discover\. Research\. Create\. Trade\./);
 assert.match(directory, /Trade with approval/);
 assert.match(directory, /Automate with limits/);
 assert.match(directory, /grid-cols-1/);
@@ -121,8 +123,8 @@ for (const [agent, page] of LIVE_AGENTS.map((agent, index) => [agent, livePages[
   assert.match(page, new RegExp(`href="${agent.continueTo.href}"`));
   assert.equal(getAgent(agent.slug)?.status, "live");
 }
-assert.match(livePages[0], /href="\/markets"/);
-assert.match(livePages[1], /href="\/markets"/);
+assert.match(livePages[0], /href="\/discovery"/);
+assert.match(livePages[1], /href="\/discovery"/);
 assert.match(livePages[2], /href="\/creator"/);
 assert.doesNotMatch(livePages.join("\n"), /Instant Pair|Create Pair|\/create-pair/);
 
@@ -130,6 +132,8 @@ const header = readFileSync(path.join(root, "components/site-header.tsx"), "utf8
 const footer = readFileSync(path.join(root, "components/site-footer.tsx"), "utf8");
 assert.match(header, /href: "\/agents", label: "Agents"/);
 assert.doesNotMatch(header, /Trade Copilot|Autonomous Trader/);
+assert.match(footer, /TERMINAL_HOME_HREF/);
+assert.match(footer, /\["Terminal", TERMINAL_HOME_HREF\]/);
 assert.match(footer, /\["Agents", "\/agents"\]/);
 assert.doesNotMatch(footer, /Trade Copilot|Autonomous Trader/);
 
@@ -164,9 +168,17 @@ const roadmapBan = [
 for (const file of sources) {
   const source = readFileSync(file, "utf8");
   const live = file.includes(`${path.sep}live${path.sep}`);
+  // Same-origin observe-only UI may call Agents APIs (feedback, notifications, my-agents).
+  const allowSameOriginFetch =
+    file.endsWith(`${path.sep}suggestion-feedback.tsx`) ||
+    file.includes(`${path.sep}definitions${path.sep}`) ||
+    file.includes(`${path.sep}notifications${path.sep}`);
   for (const pattern of executionBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
   if (!live) {
-    for (const pattern of roadmapBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+    for (const pattern of roadmapBan) {
+      if (allowSameOriginFetch && (pattern.source === "fetch\\(" || pattern.source === "\\/api\\/")) continue;
+      assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+    }
   }
   if (!file.endsWith(`${path.sep}strategy.ts`) && !file.endsWith(`${path.sep}chain-reader.ts`)) {
     assert.doesNotMatch(source, /launchSecondaryPair/, `${file} must not name launchSecondaryPair`);

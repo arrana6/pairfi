@@ -1,7 +1,8 @@
 import { DISCOVERY_DEFAULT_LIMIT, DISCOVERY_MAX_LIMIT } from "./constants";
 import { displayName, displaySymbol } from "./metadata";
-import { parseMarketKey } from "./identity";
+import { checksumOrRaw, normalizeDiscoveryAddress, parseMarketKey } from "./identity";
 import { sourceVerificationWording } from "./passport";
+import type { DiscoveryFreshness, DiscoveryTerminalWindows } from "./terminal-metrics";
 import type {
   DiscoveryAssetRecord,
   DiscoveryCandleRecord,
@@ -50,6 +51,15 @@ export type DiscoveryMarketView = {
   buyCount: number;
   sellCount: number;
   lastSwapAt: string | null;
+  /**
+   * Honest 5-minute and 1-hour metrics over closed, 5-minute-aligned windows (contract and coverage
+   * rules: lib/discovery/terminal-metrics.ts). Present on the markets list, search results and the
+   * market detail response; absent from the home board, asset and graph payloads, and from an older
+   * hosted Discovery API. A consumer that finds `windows` missing must treat it as unavailable.
+   */
+  windows?: DiscoveryTerminalWindows;
+  /** `lastSwapAt` / `metricsAsOf` for this market, see terminal-metrics.ts. Same presence rules as `windows`. */
+  freshness?: DiscoveryFreshness;
 };
 
 export type DiscoveryAssetView = {
@@ -161,7 +171,17 @@ export function marketView(
   market: DiscoveryMarketRecord,
   assets: Map<string, DiscoveryAssetRecord>,
   venues: Map<string, DiscoveryVenueRecord>,
-  extras: { volume24hUsd?: string | null; volume24hQuote?: string | null; trades24h?: number | null; buys24h?: number | null; sells24h?: number | null; metricsComplete?: boolean; metricsAsOf?: string | null } = {},
+  extras: {
+    volume24hUsd?: string | null;
+    volume24hQuote?: string | null;
+    trades24h?: number | null;
+    buys24h?: number | null;
+    sells24h?: number | null;
+    metricsComplete?: boolean;
+    metricsAsOf?: string | null;
+    windows?: DiscoveryTerminalWindows;
+    freshness?: DiscoveryFreshness;
+  } = {},
 ): DiscoveryMarketView {
   const base = assets.get(market.baseAssetId);
   const quote = assets.get(market.quoteAssetId);
@@ -231,7 +251,38 @@ export function marketView(
     buyCount: market.buyCount,
     sellCount: market.sellCount,
     lastSwapAt: market.lastSwapAt?.toISOString() ?? null,
+    ...(extras.windows ? { windows: extras.windows } : {}),
+    ...(extras.freshness ? { freshness: extras.freshness } : {}),
   };
+}
+
+/**
+ * Orders the markets list supports. `new` is the default and the only one: createdBlock desc,
+ * createdAt desc, id desc (`orderMarketsNewestFirst`). It is ORDER only, never a filter.
+ */
+export const DISCOVERY_LIST_SORTS = ["new"] as const;
+export type DiscoveryListSort = (typeof DISCOVERY_LIST_SORTS)[number];
+export function isDiscoveryListSort(value: unknown): value is DiscoveryListSort {
+  return typeof value === "string" && (DISCOVERY_LIST_SORTS as readonly string[]).includes(value);
+}
+
+/**
+ * The "new markets" filter (created within the last seven days) is requested by `new=1` and by
+ * nothing else. Both read paths and the route use this single definition; `sort=new` only orders.
+ */
+export function wantsNewMarketsFilter(params: { get(name: string): string | null }): boolean {
+  return params.get("new") === "1";
+}
+
+/**
+ * Every stored spelling of a pool-address query. A V2 market stores `poolAddress` EIP-55 checksummed
+ * and `poolId` lowercase, so an equality test of `poolAddress` against the lowercase query never
+ * matches; compare against both forms. Empty unless `query` is a 20-byte address (a V4 PoolId is a
+ * 64-hex `poolId`, and its `poolAddress` is null).
+ */
+export function poolAddressForms(query: string): string[] {
+  const lower = normalizeDiscoveryAddress(query);
+  return lower ? [...new Set([lower, checksumOrRaw(lower)])] : [];
 }
 
 export function searchDiscovery(input: {

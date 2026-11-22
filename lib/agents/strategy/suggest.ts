@@ -3,7 +3,10 @@ import { isSelfPair } from "@/lib/agents/asset-identity";
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
 import { explainOpportunity } from "@/lib/agents/strategy/reasoning";
 import { isAgentAddress, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
+import { newLaunchFilterEvidenceFromSignals } from "@/lib/agents/new-launch-filter";
+import { poolWatcherEvidenceFromSignals } from "@/lib/agents/pool-watcher";
 import type { AgentSignal, CompiledStrategy, OpportunityReasoning } from "@/lib/agents/strategy/types";
+import { DISCOVERY_CHAIN_ID, marketRefFrom } from "@/lib/terminal/market-ref";
 
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const SUGGESTION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -70,6 +73,27 @@ export function toStrategySuggestion(input: {
   if (isSelfPair({ baseToken, quoteAsset }, observation.chainId)) return null;
   const creator = isAgentAddress(observation.creator) ? observation.creator.toLowerCase() : ZERO_ADDRESS;
   const stock = observation.assetType === "RWA" || observation.assetType === "STOCK_TOKEN";
+  const scope = input.strategy.scope;
+  const scopedEvidence = input.strategyType === "MOMENTUM_SCOUT" && scope
+    ? poolWatcherEvidenceFromSignals({
+        chainId: scope.chainId,
+        venueId: scope.venueId,
+        poolId: scope.poolId,
+        window: scope.window,
+        signals: input.ranked.signals,
+      })
+    : input.strategyType === "NEW_LAUNCH_HUNTER" && scope
+      ? newLaunchFilterEvidenceFromSignals({
+          chainId: scope.chainId,
+          venueId: scope.venueId,
+          poolId: scope.poolId,
+          window: scope.window,
+          signals: input.ranked.signals,
+        })
+      : null;
+  // Stamp Discovery marketKey for handoffs even when the agent is unscoped / not a Pool Watcher.
+  const marketKey = scopedEvidence?.marketKey
+    ?? discoveryMarketKey(scope?.chainId ?? observation.chainId, scope?.venueId ?? observation.venueId, scope?.poolId ?? observation.poolId);
   return {
     id: createHash("sha256").update(JSON.stringify([input.agentId, input.runId, observation.id])).digest("hex"),
     agentType: input.ranked.action === "PROPOSE_PAIR" ? "PAIR_SCOUT" : "DYOR",
@@ -83,6 +107,8 @@ export function toStrategySuggestion(input: {
     confidenceLabel: confidence >= 75 ? "high" : confidence >= 40 ? "medium" : "low",
     rationale: input.ranked.reasoning.reasons,
     signalData: {
+      ...(scopedEvidence ?? {}),
+      ...(marketKey && !scopedEvidence ? { marketKey } : {}),
       chainId: observation.chainId,
       strategyType: input.strategyType,
       execution: {
@@ -151,4 +177,16 @@ export function rankObservation(input: {
     reasoning,
     action: chooseAction({ observation: input.observation, strategy: input.strategy, score: input.score, signals: input.signals }),
   };
+}
+
+/** Discovery (4663) market key only — never invents a key from incomplete venue/pool parts. */
+function discoveryMarketKey(
+  chainId: number | null | undefined,
+  venueId: string | null | undefined,
+  poolId: string | null | undefined,
+): string | null {
+  if (chainId == null || venueId == null || poolId == null) return null;
+  const ref = marketRefFrom({ chainId, venueId, poolId });
+  if (!ref || ref.chainId !== DISCOVERY_CHAIN_ID) return null;
+  return ref.marketKey;
 }

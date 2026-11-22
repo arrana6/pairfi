@@ -29,8 +29,10 @@ async function localGET(_req: Request, { params }: { params: Promise<{ wallet: s
   let totalRealized = D(0);
   let value24hAgo = D(0);
 
+  const relatives = await Promise.all(holdings.map((h) => relativePerformance(h.pairId, "24h")));
+
   const items = [];
-  for (const h of holdings) {
+  for (const [index, h] of holdings.entries()) {
     const pos = positionMap.get(h.pairId);
     const qty = rawToDecimal(h.balance, 18);
     const value = qty.mul(h.pair.priceUsd);
@@ -41,7 +43,7 @@ async function localGET(_req: Request, { params }: { params: Promise<{ wallet: s
     if (unrealized) totalUnrealized = totalUnrealized.plus(unrealized);
     if (pos) totalRealized = totalRealized.plus(pos.realizedPnlUsd);
 
-    const rel = await relativePerformance(h.pairId, "24h");
+    const rel = relatives[index];
     const change = rel.tokenReturn;
     if (change !== null) value24hAgo = value24hAgo.plus(value.div(D(1).plus(D(change).div(100))));
     else value24hAgo = value24hAgo.plus(value);

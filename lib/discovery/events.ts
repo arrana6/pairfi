@@ -10,6 +10,8 @@ import type {
   V2PairCreatedDecoded,
   V2SwapDecoded,
   V2SyncDecoded,
+  V3PoolCreatedDecoded,
+  V3SwapDecoded,
   V4InitializeEvent,
   V4ModifyLiquidityDecoded,
   V4SwapDecoded,
@@ -47,6 +49,14 @@ export const V2_SWAP_EVENT = parseAbiItem(
 
 export const V2_SYNC_EVENT = parseAbiItem(
   "event Sync(uint112 reserve0, uint112 reserve1)",
+);
+
+export const V3_POOL_CREATED_EVENT = parseAbiItem(
+  "event PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)",
+);
+
+export const V3_SWAP_EVENT = parseAbiItem(
+  "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
 );
 
 export const STATE_VIEW_ABI = [
@@ -306,4 +316,44 @@ export function decodeV2Sync(log: { data: Hex; topics: readonly Hex[] }): V2Sync
   const args = decode<{ reserve0: bigint; reserve1: bigint }>([V2_SYNC_EVENT], log, "Sync");
   if (!args) return null;
   return args;
+}
+
+export function decodeV3PoolCreated(log: { data: Hex; topics: readonly Hex[] }): V3PoolCreatedDecoded | null {
+  const args = decode<{
+    token0: V3PoolCreatedDecoded["token0"];
+    token1: V3PoolCreatedDecoded["token1"];
+    fee: number | bigint;
+    tickSpacing: number | bigint;
+    pool: V3PoolCreatedDecoded["pool"];
+  }>([V3_POOL_CREATED_EVENT], log, "PoolCreated");
+  if (!args || !isAddress(args.token0) || !isAddress(args.token1) || !isAddress(args.pool)) return null;
+  return {
+    token0: args.token0,
+    token1: args.token1,
+    fee: Number(args.fee),
+    tickSpacing: Number(args.tickSpacing),
+    pool: args.pool,
+  };
+}
+
+export function decodeV3Swap(log: { data: Hex; topics: readonly Hex[] }): V3SwapDecoded | null {
+  const args = decode<{
+    sender: V3SwapDecoded["sender"];
+    recipient: V3SwapDecoded["recipient"];
+    amount0: bigint;
+    amount1: bigint;
+    sqrtPriceX96: bigint;
+    liquidity: bigint;
+    tick: number | bigint;
+  }>([V3_SWAP_EVENT], log, "Swap");
+  if (!args || !isAddress(args.sender) || !isAddress(args.recipient)) return null;
+  return {
+    sender: args.sender,
+    recipient: args.recipient,
+    amount0: args.amount0,
+    amount1: args.amount1,
+    sqrtPriceX96: args.sqrtPriceX96,
+    liquidity: args.liquidity,
+    tick: Number(args.tick),
+  };
 }

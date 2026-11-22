@@ -82,11 +82,13 @@ function nativePageRows(rows: HomeMarketRow[], board: HomeBoard, venue: HomeVenu
   const desc = (a: string | number | null, b: string | number | null): number =>
     a === null ? (b === null ? 0 : 1) : b === null ? -1 : new Prisma.Decimal(b).cmp(a);
   const time = (s: string | null) => s === null ? null : Date.parse(s);
-  const score = (row: HomeMarketRow) => {
+  const score = (row: HomeMarketRow): string | null => {
+    // Unknown 24h volume is not zero. Those rows sort last instead of taking a fake score.
+    if (row.volume24hUsd == null) return null;
     const age = row.lastTradeAt === null ? Infinity : now - Date.parse(row.lastTradeAt);
     const boost = age >= 0 && age < 3_600_000 ? 100 : age >= 0 && age < 86_400_000 ? 10 : 0;
     // Existing native federation has no trades24h input. Do not substitute lifetime trades.
-    return new Prisma.Decimal(row.volume24hUsd ?? 0).plus(boost).toFixed();
+    return new Prisma.Decimal(row.volume24hUsd).plus(boost).toFixed();
   };
   const eligible = rows.filter(row => board !== "new" || Date.parse(row.createdAt) >= now - 7 * 86_400_000);
   eligible.sort((a, b) => {
@@ -151,7 +153,7 @@ export async function listRemoteHomeMarkets(input: {
       const external = result.markets.slice(0, available);
       const markets = [...page.rows, ...external];
       const hasMore = offset + page.rows.length < nativeCount || result.markets.length > available || result.nextOffset !== null;
-      return { ...result, markets, pairFiCount: nativeCount, count: nativeError ? null : result.count === null ? null : nativeCount + result.count,
+      return { ...result, markets, pairFiCount: nativeError && nativeCount === 0 ? null : nativeCount, count: nativeError ? null : result.count === null ? null : nativeCount + result.count,
         nextOffset: hasMore ? offset + markets.length : null, nativeError, discoveryError, board, venue };
     }
   } else if (input.discovery) {
@@ -165,7 +167,7 @@ export async function listRemoteHomeMarkets(input: {
       // Without a comparable rank the page is explicitly unranked. Retain both
       // source pages and disable global continuation until ranking recovers.
       if (!rankable) return { ...result, markets: [...page.rows, ...result.markets], count: null, nextOffset: null,
-        pairFiCount: page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
+        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
       let hydrationMissing = false;
       const markets = result.markets.map(row => {
         if (row.source === "discovery") return row;
@@ -174,8 +176,8 @@ export async function listRemoteHomeMarkets(input: {
         return native;
       }).filter((row): row is HomeMarketRow => Boolean(row));
       if (hydrationMissing) return { ...result, markets: [...page.rows, ...markets.filter(row => row.source === "discovery")], count: null, nextOffset: null,
-        pairFiCount: page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
-      return { ...result, count: nativeError ? null : result.count, board, venue, nativeError, markets };
+        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
+      return { ...result, count: nativeError ? null : result.count, pairFiCount: nativeError && result.pairFiCount === 0 ? null : result.pairFiCount, board, venue, nativeError, markets };
     }
   }
   return {
@@ -184,7 +186,7 @@ export async function listRemoteHomeMarkets(input: {
     markets: page.rows,
     count: nativeError || discoveryError ? null : page.count,
     nextOffset: offset + page.rows.length < page.count ? offset + page.rows.length : null,
-    pairFiCount: page.count, discoveryCount: discoveryError ? null : 0,
+    pairFiCount: nativeError && page.count === 0 ? null : page.count, discoveryCount: discoveryError ? null : 0,
     nativeError, discoveryError, board, venue,
   };
 }

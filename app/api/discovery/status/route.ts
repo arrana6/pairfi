@@ -1,5 +1,6 @@
 import { error, json } from "@/lib/api/serialize";
 import { discoveryStatus } from "@/lib/discovery/queries";
+import { discoveryFailure } from "@/lib/discovery/remote";
 import { documentedButDisabledVenues, venueSpecs } from "@/lib/discovery/venues";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export async function GET() {
       documented: documentedButDisabledVenues(),
     });
   } catch (e) {
-    return error(e instanceof Error ? e.message : "Discovery status unavailable", 503);
+    const failure = discoveryFailure(e, "Discovery status unavailable");
+    return error(failure.message, 503);
   }
 }

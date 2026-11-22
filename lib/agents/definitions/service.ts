@@ -1,3 +1,4 @@
+import { emptyOwnerFeedback, isOwnerFeedbackActivity, type OwnerFeedback, type OwnerFeedbackReader } from "@/lib/agents/feedback";
 import { attachedResearchIssue, parseMarketScope } from "@/lib/terminal/market-scope";
 import { describeAgentRun, scanSummaryText, walletMetricLabel } from "@/lib/terminal/scan-status";
 import { activityLabel, type ActivityKind } from "@/lib/agents/definitions/activity";
@@ -99,10 +100,12 @@ export type MyAgentDetail = MyAgentCard & {
   proposalsList: readonly RelatedView[];
   activity: readonly ActivityView[];
   results: PrivateResultsPage;
+  ownerFeedback: OwnerFeedback;
 };
 
 export type AgentDetailQuery = {
   resultsReader?: PrivateResultsReader;
+  feedbackReader?: OwnerFeedbackReader;
   suggestionId?: string | null;
   suggestionRequested?: boolean;
   cursor?: string | null;
@@ -437,7 +440,7 @@ export async function getMyAgentDetail(
   if (!isAgentOwnerId(ownerId)) return null;
   const definition = await store.getDefinition(ownerId, id);
   if (!definition) return null;
-  const [runs, events, related, durable] = await Promise.all([
+  const [runs, events, related, durable, ownerFeedback] = await Promise.all([
     store.listRuns(definition.id),
     store.listActivity(definition.id),
     reader.read(definition.id),
@@ -451,6 +454,7 @@ export async function getMyAgentDetail(
           limit: query.limit,
         })
       : Promise.resolve(null),
+    query.feedbackReader ? query.feedbackReader.read(definition.id) : Promise.resolve(emptyOwnerFeedback()),
   ]);
   const results = durable ?? resultsFromRuns({
     agentId: definition.id,
@@ -468,6 +472,7 @@ export async function getMyAgentDetail(
     : related;
   const template = getTemplate(definition.template);
   const visibleActivity = sortNewest(events, "createdAt").flatMap((event) => {
+    if (isOwnerFeedbackActivity(event)) return [];
     const label = activityLabel(event.kind);
     if (!label) return [];
     const view: ActivityView = { id: event.id, kind: event.kind, label, createdAt: event.createdAt, createdAtLabel: formatTimestamp(event.createdAt, event.createdAt) };
@@ -521,6 +526,7 @@ export async function getMyAgentDetail(
     proposalsList: relatedView(visibleRelated.proposals),
     activity: visibleActivity,
     results,
+    ownerFeedback,
   };
 }
 

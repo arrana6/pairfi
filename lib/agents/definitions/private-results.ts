@@ -2,6 +2,7 @@ import { agentsDatabase, type AgentsDatabase } from "@/lib/agents/db";
 import { isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
 import type { RunStatus } from "@/lib/agents/definitions/types";
 import { dyorHref } from "@/lib/agents/live/dyor/context";
+import { DISCOVERY_CHAIN_ID, marketHrefFromIdentity, parseMarketKey } from "@/lib/terminal/market-ref";
 
 const RESULT_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -186,22 +187,59 @@ export function evidenceLabel(evidence: Record<string, unknown>): string {
   return parts.slice(0, 6).join("; ") || "Evidence recorded";
 }
 
+/**
+ * Resolve market / DYOR / Pair Builder handoff links for a private result.
+ *
+ * Discovery markets (pairId or evidence `marketKey` shaped `4663:venue:poolId`) always receive
+ * `/discovery/markets/{chainId}/{venueId}/{poolId}` — never `/pairs/:id` or `/tokens/:address`.
+ * Native pair ids keep `/pairs/:id`. Token fallback is only used when no market identity resolves.
+ */
 export function resultHandoff(input: {
   id: string;
   kind: "suggestion" | "proposal";
   baseToken: string;
   quoteAsset: string;
   pairId: string | null;
+  evidence?: Record<string, unknown> | null;
 }): ResultHandoff {
   const base = ADDRESS.test(input.baseToken) ? input.baseToken.toLowerCase() : null;
   const quote = ADDRESS.test(input.quoteAsset) ? input.quoteAsset.toLowerCase() : null;
-  const pairId = input.pairId && MARKET_ID.test(input.pairId) ? input.pairId : null;
+  const discoveryKey = discoveryMarketKeyFrom(input.pairId, input.evidence ?? null);
+  const nativePairId = !discoveryKey && input.pairId && MARKET_ID.test(input.pairId) && !input.pairId.includes(":")
+    ? input.pairId
+    : null;
+  const dyorPairId = discoveryKey ?? nativePairId;
   const params = input.kind === "proposal" ? `proposal=${encodeURIComponent(input.id)}` : `suggestion=${encodeURIComponent(input.id)}`;
   return {
-    dyorHref: base ? dyorHref({ baseToken: base, quoteAsset: quote, pairId }) : null,
+    dyorHref: base ? dyorHref({ baseToken: base, quoteAsset: quote, pairId: dyorPairId }) : null,
     pairBuilderHref: `/agents/pair-builder?${params}`,
-    marketHref: pairId ? `/pairs/${pairId}` : base ? `/tokens/${base}` : null,
+    marketHref: marketHrefFromIdentity({
+      pairId: discoveryKey ?? nativePairId ?? input.pairId,
+      marketKey: discoveryKey,
+      baseToken: base,
+    }),
   };
+}
+
+/** Prefer an explicit Discovery market key from pairId or nested suggestion evidence. */
+function discoveryMarketKeyFrom(pairId: string | null, evidence: Record<string, unknown> | null): string | null {
+  const fromPair = pairId ? parseMarketKey(pairId) : null;
+  if (fromPair && fromPair.chainId === DISCOVERY_CHAIN_ID) return fromPair.marketKey;
+  if (!evidence) return null;
+  const direct = typeof evidence.marketKey === "string" ? parseMarketKey(evidence.marketKey) : null;
+  if (direct && direct.chainId === DISCOVERY_CHAIN_ID) return direct.marketKey;
+  const signals = evidence.signals;
+  if (!Array.isArray(signals)) return null;
+  for (const row of signals) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    const nested = (row as Record<string, unknown>).evidence;
+    if (!nested || typeof nested !== "object" || Array.isArray(nested)) continue;
+    const key = (nested as Record<string, unknown>).marketKey;
+    if (typeof key !== "string") continue;
+    const ref = parseMarketKey(key);
+    if (ref && ref.chainId === DISCOVERY_CHAIN_ID) return ref.marketKey;
+  }
+  return null;
 }
 
 export function classifyResultJourney(
@@ -584,7 +622,7 @@ function toSuggestion(agentId: string, row: StoredSuggestion): PrivateSuggestion
     createdAt: row.createdAt,
     createdAtLabel: formatResultTimestamp(row.createdAt),
     resultHref: resultPath(agentId, row.id),
-    ...resultHandoff({ id: row.id, kind: "suggestion", baseToken: row.baseToken, quoteAsset: row.quoteAsset, pairId: row.pairId }),
+    ...resultHandoff({ id: row.id, kind: "suggestion", baseToken: row.baseToken, quoteAsset: row.quoteAsset, pairId: row.pairId, evidence: row.evidence }),
   };
 }
 
@@ -601,7 +639,7 @@ function toProposal(agentId: string, row: StoredProposal): PrivateProposalView {
     createdAt: row.createdAt,
     createdAtLabel: formatResultTimestamp(row.createdAt),
     resultHref: resultPath(agentId, row.id),
-    ...resultHandoff({ id: row.id, kind: "proposal", baseToken: row.baseToken, quoteAsset: row.quoteAsset, pairId: row.pairId }),
+    ...resultHandoff({ id: row.id, kind: "proposal", baseToken: row.baseToken, quoteAsset: row.quoteAsset, pairId: row.pairId, evidence: row.evidence }),
   };
 }
 

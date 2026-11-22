@@ -18,7 +18,7 @@ export const freshnessSchema = z.object({ asOf: nullableTime, ageSeconds: z.numb
 export const reportMetricSchema = z.object({ value: decimal.nullable(), unit: text, availability, confidence: quality, freshness: freshnessSchema, evidenceIds: texts, reason: text.nullable() }).strict();
 const claimSchema = z.object({ text, topic: z.enum(ASK_TOPICS), evidenceIds: texts.min(1), evidenceQuality: quality, qualityReasons: texts.min(1), freshnessDependent: z.boolean() }).strict();
 const sectionSchema = z.object({ availability, unavailableReason: text.nullable(), claims: z.array(claimSchema).max(100) }).strict();
-export const marketIdentitySchema = z.object({ chainId: z.union([z.literal(4663), z.literal(46630)]), venue: z.enum(["pairfi-native", "uniswap-v2", "uniswap-v4"]), poolId: text, marketKey: text, baseToken: addressSchema, quoteToken: addressSchema, assetSide: z.enum(["base", "quote"]) }).strict();
+export const marketIdentitySchema = z.object({ chainId: z.union([z.literal(4663), z.literal(46630)]), venue: z.enum(["pairfi-native", "uniswap-v2", "uniswap-v3", "uniswap-v4"]), poolId: text, marketKey: text, baseToken: addressSchema, quoteToken: addressSchema, assetSide: z.enum(["base", "quote"]) }).strict();
 const sourceSchema = z.object({ id: text, status: z.enum(["available", "partial", "unavailable", "not_applicable", "disabled"]), sourceTimestamp: nullableTime, retrievedAt: timestampSchema, completeness: z.enum(["complete", "partial", "unknown", "unavailable"]), gaps: texts, truncated: z.boolean(), reason: text.nullable(), watermarks: z.array(z.object({ name: text, blockNumber: z.string().regex(/^\d+$/).nullable(), blockHash: z.string().nullable(), timestamp: nullableTime }).strict()).max(200) }).strict();
 const evidenceSchema = z.object({ id: text.min(1), sourceType: z.enum(["PAIRFI_INDEX", "ROBINHOOD_RPC", "BLOCKSCOUT", "COINGECKO", "COINMARKETCAP", "PROJECT_WEBSITE", "X", "GITHUB"]), sourceName: text, chainId: z.number().int(), tokenAddress: addressSchema, marketKey: text.nullable(), timestamp: nullableTime, retrievedAt: timestampSchema, txHash: text.nullable(), blockNumber: z.string().nullable(), url: z.string().url().nullable(), rawFact: text, structuredFact: z.record(z.string(), z.json()), completeness: z.enum(["complete", "partial", "unknown"]), evidenceQuality: quality, adapterVersion: text }).strict();
 export const hostedDyorSchema = z.object({
@@ -38,7 +38,7 @@ export const hostedDyorSchema = z.object({
 export type HostedDyorReport = z.infer<typeof hostedDyorSchema>;
 export type HostedClaim = z.infer<typeof claimSchema>;
 export type ReportSource = z.infer<typeof sourceSchema>;
-export type ReportRequest = { chainId: 4663 | 46630; token: string; venue: "pairfi-native" | "uniswap-v2" | "uniswap-v4" | null; poolId: string | null; marketKey: string | null; window: IntelWindowId; external: boolean };
+export type ReportRequest = { chainId: 4663 | 46630; token: string; venue: "pairfi-native" | "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | null; poolId: string | null; marketKey: string | null; window: IntelWindowId; external: boolean };
 
 const errorMessages = {
   INVALID_IDENTITY: "Invalid or inconsistent asset/market identity.", INVALID_WINDOW: "Unsupported window. Use 1h, 6h, 24h or 7d.", INVALID_QUESTION: "A question of 1–1000 characters is required.",
@@ -76,8 +76,8 @@ export function parseReportRequest(chain: string, token: string, query: URLSearc
     [ , venue, poolId] = parts;
     poolId = poolId.toLowerCase();
   }
-  if (venue !== null && !(chainId === 46630 ? ["pairfi-native"] : ["uniswap-v2", "uniswap-v4"]).includes(venue)) throw new ReportError(422, "UNSUPPORTED_VENUE");
-  if (poolId !== null && !(venue === "uniswap-v2" ? /^0x[0-9a-f]{40}$/ : /^0x[0-9a-f]{64}$/).test(poolId)) throw new ReportError(400, "INVALID_IDENTITY");
+  if (venue !== null && !(chainId === 46630 ? ["pairfi-native"] : ["uniswap-v2", "uniswap-v3", "uniswap-v4"]).includes(venue)) throw new ReportError(422, "UNSUPPORTED_VENUE");
+  if (poolId !== null && !(venue === "uniswap-v2" || venue === "uniswap-v3" ? /^0x[0-9a-f]{40}$/ : /^0x[0-9a-f]{64}$/).test(poolId)) throw new ReportError(400, "INVALID_IDENTITY");
   if (query.has("external") && !["0", "1"].includes(query.get("external")!)) throw new ReportError(400, "INVALID_IDENTITY");
   if (query.has("format") && query.get("format") !== HOSTED_DYOR_VERSION) throw new ReportError(400, "INVALID_IDENTITY");
   return { chainId, token: token.toLowerCase(), venue: venue as ReportRequest["venue"], poolId, marketKey: venue ? `${chainId}:${venue}:${poolId}` : null, window: window as IntelWindowId, external: query.get("external") !== "0" };

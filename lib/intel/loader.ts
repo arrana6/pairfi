@@ -15,18 +15,24 @@ export async function loadDyorBundle(input: {
   }
   const now = input.now ?? new Date();
   const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const { prisma } = await import("@/lib/db");
+  // Hosted Preview never opens either database. Local Discovery rows use the
+  // discovery client; PairFi token, metadata, and holders stay on the native client.
+  if (process.env.VERCEL === "1") {
+    throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
+  }
+  const { prisma: discovery } = await import("@/lib/discovery/db");
+  const { prisma: native } = await import("@/lib/db");
   const assetId = `${input.chainId}:${addr}`;
 
   const [assetRow, pairFiToken] = await Promise.all([
-    prisma.discoveredAsset.findUnique({ where: { id: assetId } }),
-    prisma.token.findUnique({
+    discovery.discoveredAsset.findUnique({ where: { id: assetId } }),
+    native.token.findUnique({
       where: { address: addr },
       include: { metadata: true, holders: { orderBy: { balance: "desc" }, take: MAX_HOLDERS_LOADED } },
     }).catch(() => null),
   ]);
 
-  const marketRows = await prisma.discoveredMarket.findMany({
+  const marketRows = await discovery.discoveredMarket.findMany({
     where: input.marketKey
       ? { chainId: input.chainId, marketKey: input.marketKey }
       : { chainId: input.chainId, OR: [{ baseAssetId: assetId }, { quoteAssetId: assetId }] },
@@ -65,17 +71,17 @@ export async function loadDyorBundle(input: {
 
   const [swapRows, candleRows, snapshotRows] = marketIds.length
     ? await Promise.all([
-        prisma.discoveredSwap.findMany({
+        discovery.discoveredSwap.findMany({
           where: { marketId: { in: marketIds }, timestamp: { gte: since } },
           orderBy: { timestamp: "desc" },
           take: MAX_SWAPS_LOADED,
         }),
-        prisma.discoveredCandle.findMany({
+        discovery.discoveredCandle.findMany({
           where: { marketId: { in: marketIds }, interval: "1h", openTime: { gte: since } },
           orderBy: { openTime: "desc" },
           take: MAX_CANDLES_LOADED,
         }),
-        prisma.liquiditySnapshot.findMany({
+        discovery.liquiditySnapshot.findMany({
           where: { marketId: { in: marketIds }, timestamp: { gte: since } },
           orderBy: { timestamp: "desc" },
           take: MAX_LIQUIDITY_SNAPSHOTS_PER_MARKET * Math.max(1, marketIds.length),

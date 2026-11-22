@@ -207,6 +207,24 @@ export type V2SyncDecoded = {
   reserve1: bigint;
 };
 
+export type V3PoolCreatedDecoded = {
+  token0: Address;
+  token1: Address;
+  fee: number;
+  tickSpacing: number;
+  pool: Address;
+};
+
+export type V3SwapDecoded = {
+  sender: Address;
+  recipient: Address;
+  amount0: bigint;
+  amount1: bigint;
+  sqrtPriceX96: bigint;
+  liquidity: bigint;
+  tick: number;
+};
+
 export type IndexedLogRef = {
   address: Address;
   txHash: Hex;

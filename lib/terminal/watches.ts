@@ -21,8 +21,8 @@ export type WatchPreset = {
 export const WATCH_PRESETS: readonly WatchPreset[] = [
   {
     id: "momentum",
-    label: "Watch Momentum",
-    detail: "Uses the Momentum Scout template: volume growth, buy/sell imbalance, transfer velocity, and liquidity health.",
+    label: "Pool Watcher",
+    detail: "Uses the Momentum Scout engine on this market: volume, liquidity, and the attached window. This agent is stored in pairfi_agents, not the browser Watchlist.",
     supported: true,
   },
   {
@@ -107,7 +107,7 @@ export function presetDraft(id: WatchId, scope: MarketScope): { ok: true; draft:
     const template = getTemplate(id === "momentum" ? "momentum-scout" : "whale-watcher");
     return finishDraft({
       templateId: template.id,
-      name: scopedName(template.title, scope),
+      name: scopedName(id === "momentum" ? "Pool Watcher" : template.title, scope),
       instructions: withMarketScope(template.instructions, scope),
       strategyConfig: template.strategyConfig,
       schedulePreset: template.schedulePreset,

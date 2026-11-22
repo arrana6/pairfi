@@ -3,7 +3,7 @@ import { loadApiHistory } from "@/lib/agents/live/dyor/report-history";
 import { nativeApiBase, nativeGet } from "@/lib/agents/live/native-catalog";
 import type { PoolObservation } from "@/lib/agents/observations/types";
 import { marketKey } from "@/lib/discovery/identity";
-import { oracleConfigured } from "@/lib/discovery/remote";
+import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
 import type { IntelligenceCandle, IntelligenceHistory, IntelligenceSnapshot, IntelligenceTrade } from "./types";
 
 export function emptyIntelligenceHistory(reason?: string): IntelligenceHistory {
@@ -11,7 +11,7 @@ export function emptyIntelligenceHistory(reason?: string): IntelligenceHistory {
 }
 
 /** Bounded reads of existing storage/transports. No ingestion, RPC scan, persistence or provider hierarchy. */
-export async function loadIntelligenceHistory(pool: PoolObservation, now: Date, previewHost = "", options: { apiOnly?: boolean; signal?: AbortSignal } = {}): Promise<IntelligenceHistory> {
+export async function loadIntelligenceHistory(pool: PoolObservation, now: Date, previewHost = "", options: { apiOnly?: boolean; signal?: AbortSignal; discovery?: "http" | "database" } = {}): Promise<IntelligenceHistory> {
   if (options.apiOnly) {
     const market = await loadApiHistory(pool, now, previewHost, options.signal);
     const stored = await observationHistory(pool, now).catch(() => emptyIntelligenceHistory("Stored observation history unavailable."));
@@ -21,38 +21,26 @@ export async function loadIntelligenceHistory(pool: PoolObservation, now: Date, 
     return { ...market, publicSources: [...(market.publicSources ?? []), storedSource], snapshots: [...market.snapshots, ...stored.snapshots], holderSnapshots: stored.holderSnapshots, limitations: [...market.limitations, ...stored.limitations] };
   }
   const [market, stored] = await Promise.all([
-    (pool.sourceType === "PAIRFI_NATIVE" ? nativeHistory(pool, previewHost) : discoveryHistory(pool)).catch(() => emptyIntelligenceHistory("Market history source unavailable.")),
+    (pool.sourceType === "PAIRFI_NATIVE" ? nativeHistory(pool, previewHost) : discoveryHistory(pool, discoveryTransport(options))).catch(() => emptyIntelligenceHistory("Market history source unavailable.")),
     observationHistory(pool, now).catch(() => emptyIntelligenceHistory("Stored observation history unavailable.")),
   ]);
   return { ...market, snapshots: [...market.snapshots, ...stored.snapshots], holderSnapshots: stored.holderSnapshots,
     limitations: [...market.limitations, ...stored.limitations] };
 }
 
-async function discoveryHistory(pool: PoolObservation): Promise<IntelligenceHistory> {
+/** Agent observation passes `http`. The database branch is not on that path. */
+function discoveryTransport(options: { discovery?: "http" | "database" }): "http" | "database" {
+  if (options.discovery === "http") return "http";
+  if (options.discovery === "database") return "database";
+  if (process.env.VERCEL === "1" || oracleConfigured()) return "http";
+  return "database";
+}
+
+async function discoveryHistory(pool: PoolObservation, transport: "http" | "database"): Promise<IntelligenceHistory> {
+  if (transport === "http") return httpDiscoveryHistory(pool);
   const history = emptyIntelligenceHistory();
   const key = marketKey(pool.chainId, pool.venue, pool.poolId);
-  if (oracleConfigured()) {
-    const { getDiscoveryCandles, getDiscoverySwaps } = await import("@/lib/discovery/queries");
-    // Existing remote contract does not certify candle completeness or explicitly denominate `v` in USD.
-    // Do not reinterpret quote volume as USD, nor rebuild the discovery API to obtain it.
-    const results = await Promise.allSettled([
-      getDiscoveryCandles(pool.chainId, pool.venue, pool.poolId, "5m", 61),
-      getDiscoveryCandles(pool.chainId, pool.venue, pool.poolId, "1h", 121),
-      getDiscoverySwaps(pool.chainId, pool.venue, pool.poolId, null, 50),
-    ]);
-    for (const [i, result] of results.entries()) {
-      if (result.status === "rejected") { history.limitations.push(`Discovery history read ${i} unavailable.`); continue; }
-      if ("candles" in result.value) {
-        for (const row of result.value.candles) history.candles.push({ id: `${key}:${i}:${row.t}`, timestamp: row.t, source: "DiscoveredCandle", completeness: "partial",
-          intervalMs: i === 0 ? 300_000 : 3_600_000, openUsd: row.oUsd, closeUsd: row.cUsd, openQuote: row.o, closeQuote: row.c, volumeQuote: row.volumeQuote, volumeUsd: null, transactions: row.n, buys: row.buyCount, sells: row.sellCount });
-      } else {
-        history.trades.push(...result.value.swaps.map(row => ({ id: row.id, timestamp: row.timestamp, source: "DiscoveredSwap", completeness: "partial" as const, txHash: row.txHash, logIndex: row.logIndex, trader: row.trader, side: row.side })));
-      }
-    }
-    history.limitations.push("Remote discovery history is partial; USD volume and complete trader coverage are not certified by the existing API.");
-    return history;
-  }
-  const { prisma } = await import("@/lib/db");
+  const { prisma } = await import("@/lib/discovery/db");
   const results = await Promise.allSettled([
     prisma.discoveredCandle.findMany({ where: { marketId: key, interval: "5m" }, orderBy: { openTime: "desc" }, take: 61 }),
     prisma.discoveredCandle.findMany({ where: { marketId: key, interval: "1h" }, orderBy: { openTime: "desc" }, take: 121 }),
@@ -73,6 +61,45 @@ async function discoveryHistory(pool: PoolObservation): Promise<IntelligenceHist
   if (results[3].status === "fulfilled") history.snapshots = results[3].value.map(row => ({ id: row.id, timestamp: row.timestamp.toISOString(), source: "LiquiditySnapshot", completeness: "complete", priceUsd: null, liquidityUsd: row.liquidityUsd?.toFixed() ?? null }));
   else history.limitations.push("Liquidity snapshots unavailable.");
   history.limitations.push("Retained discovery candles/swaps have no continuous coverage certificate; derived totals remain partial.");
+  return history;
+}
+
+type RemoteCandle = { t: string; o?: string | null; c?: string | null; oUsd?: string | null; cUsd?: string | null; volumeQuote?: string | null; n?: number | null; buyCount?: number | null; sellCount?: number | null };
+type RemoteSwap = { id: string; timestamp: string; txHash: string; logIndex: number; trader?: string | null; side: string };
+
+function candlePage(value: unknown): { candles: RemoteCandle[] } | null {
+  if (!value || typeof value !== "object" || !("candles" in value) || !Array.isArray((value as { candles?: unknown }).candles)) return null;
+  return value as { candles: RemoteCandle[] };
+}
+
+function swapPage(value: unknown): { swaps: RemoteSwap[] } | null {
+  if (!value || typeof value !== "object" || !("swaps" in value) || !Array.isArray((value as { swaps?: unknown }).swaps)) return null;
+  return value as { swaps: RemoteSwap[] };
+}
+
+/** Discovery HTTP candles and swaps. `v` stays off USD volume. This function does not import Discovery Prisma. */
+async function httpDiscoveryHistory(pool: PoolObservation): Promise<IntelligenceHistory> {
+  const history = emptyIntelligenceHistory();
+  const key = marketKey(pool.chainId, pool.venue, pool.poolId);
+  const path = (suffix: string) => `markets/${pool.chainId}/${encodeURIComponent(pool.venue)}/${encodeURIComponent(pool.poolId)}/${suffix}`;
+  const results = await Promise.allSettled([
+    oracleRead<unknown>(path("candles?interval=5m&limit=61")),
+    oracleRead<unknown>(path("candles?interval=1h&limit=121")),
+    oracleRead<unknown>(path("swaps?limit=50")),
+  ]);
+  for (const [i, result] of results.entries()) {
+    if (result.status === "rejected") { history.limitations.push(`Discovery history read ${i} unavailable.`); continue; }
+    const candles = candlePage(result.value);
+    if (candles) {
+      for (const row of candles.candles) history.candles.push({ id: `${key}:${i}:${row.t}`, timestamp: row.t, source: "DiscoveredCandle", completeness: "partial",
+        intervalMs: i === 0 ? 300_000 : 3_600_000, openUsd: row.oUsd ?? null, closeUsd: row.cUsd ?? null, openQuote: row.o ?? null, closeQuote: row.c ?? null, volumeQuote: row.volumeQuote ?? null, volumeUsd: null, transactions: row.n ?? null, buys: row.buyCount ?? null, sells: row.sellCount ?? null });
+    } else {
+      const swaps = swapPage(result.value);
+      if (swaps) history.trades.push(...swaps.swaps.map(row => ({ id: row.id, timestamp: row.timestamp, source: "DiscoveredSwap", completeness: "partial" as const, txHash: row.txHash, logIndex: row.logIndex, trader: row.trader ?? null, side: row.side })));
+      else history.limitations.push(`Discovery history read ${i} unavailable.`);
+    }
+  }
+  history.limitations.push("Remote discovery history is partial; USD volume and complete trader coverage are not certified by the existing API.");
   return history;
 }
 

@@ -6,6 +6,7 @@ import { assetsFromPools, poolFromDiscoveryMarket, poolsFromNativeMarkets } from
 import { emptyObservationCatalog } from "@/lib/agents/observations/service";
 import { OBSERVATION_SOURCE, type ObservationCatalog, type ObservationLoadInput } from "@/lib/agents/observations/types";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
+import { httpDiscoveryMarketRead, type DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 import type { DiscoveryMarketView } from "@/lib/discovery/view";
 import type { TokenTransferFact } from "@/lib/intel/types";
 
@@ -27,7 +28,7 @@ export async function loadObservationCatalog(input: ObservationLoadInput = {}): 
   const discoveryChainId = input.chainId ?? ROBINHOOD_CHAIN_ID;
   const catalog = emptyObservationCatalog(now, discoveryChainId, ROBINHOOD_TESTNET_CHAIN_ID);
   const [discovery, native] = await Promise.all([
-    input.venue === "pairfi-native" ? Promise.resolve({ available: false, markets: [] }) : loadDiscovery(discoveryChainId, input.token, input.limit, input.poolId, input.venue),
+    input.venue === "pairfi-native" ? Promise.resolve({ available: false, markets: [] }) : loadDiscovery(discoveryChainId, input.token, input.limit, input.poolId, input.venue, input.discoveryPort, input.signal),
     input.venue && input.venue !== "pairfi-native" ? Promise.resolve({ available: false, chainId: null, markets: [] }) : loadNative(input.previewHost?.trim() || agentsPreviewHost.getStore()?.trim() || "", input.poolId),
   ]);
   catalog.availability.discovery = discovery.available ? "available" : "unavailable";
@@ -59,29 +60,14 @@ export async function loadObservationDetails(catalog: ObservationCatalog, chainI
     availability: { ...catalog.availability, transfers: facts.available ? "available" : "unavailable" } };
 }
 
-async function loadDiscovery(chainId: number, token: string | undefined, limit: number | undefined, poolId?: string, venue?: string): Promise<{ available: boolean; markets: DiscoveryMarketView[] }> {
+async function loadDiscovery(chainId: number, token: string | undefined, limit: number | undefined, poolId?: string, venue?: string, port?: DiscoveryMarketRead, signal?: AbortSignal): Promise<{ available: boolean; markets: DiscoveryMarketView[] }> {
   try {
-    const { listDiscoveryMarkets, getDiscoveryMarket } = await import("@/lib/discovery/queries");
+    const reader = port ?? httpDiscoveryMarketRead(signal);
     if (poolId && venue) {
-      const detail = await getDiscoveryMarket(chainId, venue, poolId);
-      return { available: true, markets: detail ? [detail.market] : [] };
+      const market = await reader.get({ chainId, venue, poolId });
+      return { available: true, markets: market ? [market] : [] };
     }
-    const take = limit ?? 50;
-    if (!token) {
-      const page = await listDiscoveryMarkets({ chainId, limit: take });
-      return { available: true, markets: page.markets };
-    }
-    const [base, quote] = await Promise.all([
-      listDiscoveryMarkets({ chainId, base: token, limit: take }),
-      listDiscoveryMarkets({ chainId, quote: token, limit: take }),
-    ]);
-    const seen = new Set<string>();
-    const markets = [...base.markets, ...quote.markets].filter((market) => {
-      if (seen.has(market.marketKey)) return false;
-      seen.add(market.marketKey);
-      return true;
-    });
-    return { available: true, markets };
+    return { available: true, markets: await reader.list({ chainId, ...(token ? { token } : {}), ...(limit != null ? { limit } : {}) }) };
   } catch {
     return { available: false, markets: [] };
   }

@@ -1,15 +1,20 @@
 import type { NextRequest } from "next/server";
-import { json } from "@/lib/api/serialize";
+import { error, json } from "@/lib/api/serialize";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
+import { discoveryFailure } from "@/lib/discovery/remote";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
+  // A blank query is an empty result, not a failed read.
   if (q.length < 1) return json({ markets: [], assets: [] });
   try {
+    // No matches and invalid-address results resolve here as HTTP 200.
+    // oracleRead / database failures throw and must not look like count 0.
     return json(await searchDiscoveryApi(q));
   } catch (e) {
-    return json({ markets: [], assets: [], error: e instanceof Error ? e.message : "search_failed" });
+    const failure = discoveryFailure(e, "Discovery search unavailable");
+    return error(failure.message, 503);
   }
 }

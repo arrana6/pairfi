@@ -66,6 +66,7 @@ async function main() {
       async findUnique({ where }: { where: { id: string } }) { reads++; return persisted.get(where.id) ?? null; },
       async update({ where, data }: { where: { id: string }; data: Record<string, unknown> }) { Object.assign(persisted.get(where.id)!, data); return persisted.get(where.id); },
     },
+    agentActivity: { async findUnique() { return null; } },
     agentNotification: { async createMany({ data }: { data: { id: string; suggestionId: string } }) { assert.ok(persisted.has(data.suggestionId), "No orphan notification"); notifications.add(data.id); return { count: 1 }; } },
     agentNotificationPreference: { async findUnique() { return { emailEnabled: true, verifiedEmail: "fixture@example.org" }; } },
     agentEmailDelivery: { async createMany({ data }: { data: { id: string } }) { emails.add(data.id); return { count: 1 }; } },

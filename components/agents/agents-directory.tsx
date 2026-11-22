@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Compass, Hammer, Search, Shield, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, Hammer, Radar, Search, Shield, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   AGENT_PROGRESSION,
@@ -10,6 +10,7 @@ import {
   getAgent,
   type Agent,
 } from "@/lib/agents/catalog";
+import { AGENT_TEMPLATES } from "@/lib/agents/definitions/templates";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
 import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
 import type { MyAgentCard } from "@/lib/agents/definitions/service";
@@ -33,27 +34,49 @@ export function AgentsDirectory({
 }) {
   return (
     <div className="space-y-8 pb-24 lg:pb-0">
-      <header className="max-w-3xl">
-        <p className="kicker text-primary">PairFi Agents</p>
+      <header className="max-w-3xl" data-agentic-terminal="hub">
+        <p className="kicker text-primary">Agentic Terminal</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Build agents that watch Robinhood Chain for you.</h1>
         <p className="mt-3 text-sm text-muted-foreground md:text-base">
-          Discover markets. Track wallets. Detect opportunities. Create strategies. Run them continuously.
+          The Agentic Terminal is PairFi’s home for opportunities, watches, and evidence-backed suggestions. Discover
+          markets. Track wallets. Create strategies. Run them — execute stays locked in V1.
         </p>
-        <p className="mt-2 text-sm text-muted-foreground md:text-base">From chain intelligence to PairFi execution.</p>
+        <p className="mt-2 text-sm text-muted-foreground md:text-base">
+          Live catalog agents (Pair Scout, DYOR, Pair Builder) sit beside Watchers &amp; Hunters you create. Market
+          pages host Ask / Why / Watch and hunter panels inside IntelligenceSlot.
+        </p>
         <p className="mt-3 text-sm text-muted-foreground md:text-base">
-          Pair Scout, Pair Builder, and DYOR Agent are live. Trade Copilot and Autonomous Trader are roadmap previews.
-          They cannot trade, sign, or move funds in V1.
+          Trade Copilot and Autonomous Trader remain future roadmap items (deferred this sprint). They cannot trade,
+          sign, simulate fills, or move funds. Observe-only agents stay locked to monitoring, analysis, and alerts.
         </p>
-        <p className="mt-3 text-sm font-medium">Discover. Research. Create. Trade.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href="/agents/create"
+            className="inline-flex h-9 items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground"
+          >
+            Create agent
+          </Link>
+          <Link href="/agents/my" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+            My Agents
+          </Link>
+          <Link href="/agents/notifications" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+            Alerts
+          </Link>
+          <Link href="/discovery" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+            Open Terminal
+          </Link>
+        </div>
       </header>
 
       {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
+
+      <WatchersAndHunters />
 
       <AgentProgression />
 
       <section className="space-y-3" aria-labelledby="live-agents">
         <h2 id="live-agents" className="kicker">
-          Live
+          Live catalog
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-agent-layout="stack-until-md">
           {LIVE_AGENT_LIST.map((agent) => (
@@ -78,6 +101,72 @@ export function AgentsDirectory({
         </div>
       </section>
     </div>
+  );
+}
+
+function WatchersAndHunters() {
+  const hunters = AGENT_TEMPLATES.filter((t) => t.id !== "custom");
+  return (
+    <section className="space-y-3" aria-labelledby="watchers-hunters" data-agentic-section="hunters">
+      <div className="max-w-3xl">
+        <h2 id="watchers-hunters" className="kicker">
+          Watchers &amp; Hunters
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Template agents that continuously observe Discovery markets, score opportunities with evidence, and deep-link
+          into Terminal. Create one here, then manage runs under My Agents. Execution stays locked.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-agent-layout="stack-until-md">
+        {hunters.map((hunter) => {
+          const poolWatcher = hunter.id === "momentum-scout";
+          const launchFilter = hunter.id === "new-launch-hunter";
+          return (
+          <Link
+            key={hunter.id}
+            href={poolWatcher ? "/agents/create?template=pool-watcher" : launchFilter ? "/agents/create?template=new-launch-filter" : `/agents/create?template=${encodeURIComponent(hunter.id)}`}
+            data-hunter-card={hunter.id}
+            className="flex h-full flex-col gap-3 rounded-md border border-primary/25 bg-card p-4 transition-colors hover:border-primary/50"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+                <Radar className="size-4" aria-hidden />
+              </span>
+              <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                Template
+              </span>
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold tracking-tight">{poolWatcher ? "Pool Watcher" : launchFilter ? "New Launch Filter" : hunter.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{poolWatcher ? "Watch one Discovery market with the Momentum Scout engine. This is an agent, not the browser Watchlist." : launchFilter ? "Watch young Discovery markets with the New Launch Hunter engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue." : hunter.description}</p>
+            </div>
+            <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-2.5 text-sm text-primary-foreground">
+              {poolWatcher ? "Create Pool Watcher" : launchFilter ? "Create New Launch Filter" : "Create agent"}
+            </span>
+          </Link>
+          );
+        })}
+        <Link
+          href="/agents/create?template=custom"
+          data-hunter-card="custom"
+          className="flex h-full flex-col gap-3 rounded-md border border-white/10 bg-card p-4 transition-colors hover:border-primary/40"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <span className="flex size-8 items-center justify-center rounded-md border border-white/10 bg-white/5 text-sky-100">
+              <Sparkles className="size-4" aria-hidden />
+            </span>
+            <span className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              Custom
+            </span>
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight">Custom Agent</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Start from your own instructions and filters.</p>
+          </div>
+          <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg border px-2.5 text-sm">Create custom</span>
+        </Link>
+      </div>
+    </section>
   );
 }
 

@@ -1,10 +1,12 @@
 import type { TokenTransferFact } from "@/lib/intel/types";
 import type { WalletBalanceDraft } from "@/lib/agents/observations/balances";
+import type { DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 
 /** Where an observation was read from. PairFi-native is one source, not the universe. */
 export const OBSERVATION_SOURCE = {
   PAIRFI_NATIVE: "PAIRFI_NATIVE",
   ROBINHOOD_V2: "ROBINHOOD_V2",
+  ROBINHOOD_V3: "ROBINHOOD_V3",
   ROBINHOOD_V4: "ROBINHOOD_V4",
   TRANSFER: "TRANSFER",
   WALLET: "WALLET",
@@ -183,4 +185,6 @@ export type ObservationLoadInput = {
   venue?: string;
   previewHost?: string;
   limit?: number;
+  /** When set, discovery markets come from this reader. The default reader is Discovery HTTP. */
+  discoveryPort?: DiscoveryMarketRead;
 };

@@ -80,6 +80,7 @@ export function CandleChart({
   unit,
   quoteSymbol,
   volumeSymbol,
+  showVolume = true,
   currentPrice,
   onHoverOhlc,
   className,
@@ -88,6 +89,8 @@ export function CandleChart({
   unit: Unit;
   quoteSymbol: string;
   volumeSymbol?: string;
+  /** When false, the histogram is omitted. Missing volume must not be plotted as zero. */
+  showVolume?: boolean;
   currentPrice?: string | null;
   onHoverOhlc?: (ohlc: OhlcValues | null) => void;
   className?: string;
@@ -140,7 +143,7 @@ export function CandleChart({
 
   const last = rows.at(-1);
   const summary = last
-    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}, volume ${volumeSymbol ? formatOhlcvPrice(last.volume, 'quote', volumeSymbol) : formatOhlcvVolume(last.volume)}, ${last.trades} trades.`
+    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}${showVolume ? `, volume ${volumeSymbol ? formatOhlcvPrice(last.volume, "quote", volumeSymbol) : formatOhlcvVolume(last.volume)}` : ""}, ${last.trades} trades.`
     : "Candlestick chart. No trades in this interval.";
 
   useEffect(() => {
@@ -196,16 +199,18 @@ export function CandleChart({
       lastValueVisible: false,
       priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => formatChartAxisPrice(p, unit, axisDigitsRef.current) },
     });
-    const volumeSeries = chart.addSeries(HistogramSeries, {
+    const volumeSeries = showVolume ? chart.addSeries(HistogramSeries, {
       priceScaleId: "volume",
       priceFormat: { type: "volume" },
       lastValueVisible: false,
       priceLineVisible: false,
-    });
-    chart.priceScale("volume").applyOptions({
-      scaleMargins: { ...VOLUME_SCALE_MARGINS },
-      borderVisible: false,
-    });
+    }) : null;
+    if (volumeSeries) {
+      chart.priceScale("volume").applyOptions({
+        scaleMargins: { ...VOLUME_SCALE_MARGINS },
+        borderVisible: false,
+      });
+    }
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || param.time == null) {
@@ -250,14 +255,14 @@ export function CandleChart({
       volumeSeriesRef.current = null;
       priceLineRef.current = null;
     };
-  }, [unit, quoteSymbol]);
+  }, [unit, quoteSymbol, showVolume]);
 
   useEffect(() => {
     const candleSeries = candleSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
     const chart = chartRef.current;
     byTimeRef.current = new Map(rows.map((r) => [r.time, r]));
-    if (!candleSeries || !volumeSeries || !chart) return;
+    if (!candleSeries || !chart) return;
     const previous = priorRowsRef.current;
     const candleData = (r: ChartRow) => ({time:r.time,open:r.openN,high:r.highN,low:r.lowN,close:r.closeN});
     const volumeData = (r: ChartRow) => ({time:r.time,value:r.volumeN,color:r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)"});
@@ -265,11 +270,11 @@ export function CandleChart({
     if (incremental) {
       for (const row of rows.slice(previous.length-1)) {
         candleSeries.update(candleData(row));
-        volumeSeries.update(volumeData(row));
+        volumeSeries?.update(volumeData(row));
       }
     } else {
       candleSeries.setData(rows.map(candleData));
-      volumeSeries.setData(rows.map(volumeData));
+      volumeSeries?.setData(rows.map(volumeData));
     }
     priorRowsRef.current = rows;
     if (!fittedRef.current && rows.length > 0) {
@@ -343,8 +348,12 @@ export function CandleChart({
             <dd className="text-right font-medium">{formatOhlcvPrice(hover.low, unit, quoteSymbol)}</dd>
             <dt className="text-muted-foreground">Close</dt>
             <dd className="text-right font-medium">{formatOhlcvPrice(hover.close, unit, quoteSymbol)}</dd>
-            <dt className="text-muted-foreground">Volume</dt>
-            <dd className="text-right font-medium">{volumeSymbol ? formatOhlcvPrice(hover.volume, 'quote', volumeSymbol) : formatOhlcvVolume(hover.volume)}</dd>
+            {showVolume ? (
+              <>
+                <dt className="text-muted-foreground">Volume</dt>
+                <dd className="text-right font-medium">{volumeSymbol ? formatOhlcvPrice(hover.volume, "quote", volumeSymbol) : formatOhlcvVolume(hover.volume)}</dd>
+              </>
+            ) : null}
             <dt className="text-muted-foreground">Trades</dt>
             <dd className="text-right font-medium">{hover.trades}</dd>
           </dl>

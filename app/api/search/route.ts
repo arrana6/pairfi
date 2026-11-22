@@ -2,7 +2,7 @@ import { withNativeApi } from "@/lib/native-api";
 import type { NextRequest } from "next/server";
 import { serviceSearch } from "@/lib/data/service";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
-import { mergeDiscoverySearch } from "@/lib/home/search";
+import { discoveryOnlySearch, mergeDiscoverySearch } from "@/lib/home/search";
 import { dataMode } from "@/lib/data/mode";
 import type { SearchPayload } from "@/lib/data/types";
 import { activeChain } from "@/lib/chain/config";
@@ -56,9 +56,28 @@ function nativePayload(value: unknown): { payload: SearchPayload; warning?: stri
   };
 }
 
-/** Public search keeps PairFi results and adds chainwide Robinhood discovery results. */
+/**
+ * Public search.
+ * - default: PairFi native results + Robinhood Discovery (4663) via mergeDiscoverySearch
+ * - scope=terminal: Discovery-only (4663). Used by GlobalSearch on /discovery* paths so native 46630
+ *   never mixes onto the terminal surface. Scope is derived by the client from pathname.
+ */
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);
+  const scope = (req.nextUrl.searchParams.get("scope") ?? "").trim().toLowerCase();
+
+  if (scope === "terminal") {
+    if (q.length < 1) {
+      return json({ markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: searchMeta() });
+    }
+    try {
+      const merged = await discoveryOnlySearch(q);
+      return json({ ...merged, meta: merged.meta ?? searchMeta() });
+    } catch {
+      return error("Robinhood search is unavailable.", 503);
+    }
+  }
+
   const native = await readNativeSearch(req);
   if (q.length < 1) return native;
 
@@ -75,7 +94,7 @@ export async function GET(req: NextRequest) {
   };
 
   try {
-    const merged = await mergeDiscoverySearch(base, q);
+    const merged = await mergeDiscoverySearch(base, q, { requireDiscovery: true });
     const warning = [nativeWarning, unavailable].filter(Boolean).join(" ");
     const hasDiscovery = merged.markets.some((market) => market.source === "discovery") || (merged.tokens ?? []).some((token) => token.source === "discovery");
     if (!native.ok && !hasDiscovery) return error(PUBLIC_COPY.nativeUnavailable, native.status || 503);

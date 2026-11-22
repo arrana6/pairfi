@@ -46,7 +46,7 @@ export default function PortfolioPage() {
       <CreatorAccess wallet={address} />
 
       {isError ? (
-        <div role="alert" className="rounded-md border p-8 text-center">Portfolio is temporarily unavailable. <button className="text-primary" onClick={() => void refetch()}>Retry</button></div>
+        <div role="alert" className="rounded-md border p-8 text-center">Portfolio is temporarily unavailable. <button type="button" aria-label="Retry loading portfolio" className="rounded-sm text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50" onClick={() => void refetch()}>Retry</button></div>
       ) : (
         <>
           <Tabs defaultValue="overview">

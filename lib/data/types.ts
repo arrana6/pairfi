@@ -82,6 +82,7 @@ export type SearchPayload = {
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
   meta: DataMeta;
+  queryStatus?: "invalid_address";
 };
 
 export type StatsResult = Stats & { meta: DataMeta };

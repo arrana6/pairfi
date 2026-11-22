@@ -7,6 +7,7 @@ import type { IntelWindowId } from "@/lib/intel/constants";
 import { ASK_MAX_QUESTION_LENGTH, reportClaims } from "@/lib/intel/report-contract";
 import { askMarketKey, chainLabel, fetchResearch, safeEvidenceUrl, uiFailure, venueLabel, watchFromAsk, type AskMarket, type AskUiError, type ResearchResult } from "@/lib/terminal/ask";
 import type { MarketScope } from "@/lib/terminal/market-scope";
+import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
 const button = "inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
 const input = "mt-1 w-full min-w-0 rounded-lg border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary md:text-sm";
@@ -100,7 +101,7 @@ function ResearchSession({ market, window, onCreateWatch }: { market: AskMarket;
         {state.kind === "error" ? <div role="alert" className="space-y-2 rounded-lg border border-amber-500/50 p-3" data-ask-error={state.error.code}>
           <h3 className="font-medium">{state.error.title}{state.error.status ? ` (${state.error.status})` : ""}</h3>
           <p className="text-sm">{state.error.message}</p>
-          {state.error.status === 409 || state.error.status === 404 ? <Link href="/" className={button}>Select a market in Terminal</Link> : null}
+          {state.error.status === 409 || state.error.status === 404 ? <Link href={TERMINAL_HOME_HREF} className={button}>Select a market in Terminal</Link> : null}
         </div> : null}
         {state.kind === "ready" ? <ResearchAnswer result={state.result} /> : null}
       </div>

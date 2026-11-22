@@ -24,8 +24,9 @@ import {
   type IngestTimings,
   type PrefetchedRange,
 } from "@/lib/discovery/live";
+import { discoveryDatabaseUrl, prisma } from "@/lib/discovery/db";
 import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
-import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, isRateLimited, isRetryableRpcError, onceModeShouldStop, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
@@ -48,6 +49,8 @@ async function main() {
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery indexer only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
+  // Identity fence before any RPC or store open: pairfi_discovery only; VERCEL=1 refused.
+  discoveryDatabaseUrl();
   const client = createDiscoveryClient();
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
@@ -65,7 +68,20 @@ async function main() {
 
   console.log(`[discovery] read-only chain ${chainId} live-tail parallel-venues`);
   const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
-  const once = !railway && (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true");
+  const onceRequested = process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true";
+  // Railway long-lived workers ignore DISCOVERY_ONCE. AWS ONE-SHOT uses DISCOVERY_ONCE only after
+  // an operator sentence containing APPROVED ONE-SHOT plus a rotated RPC (OPS-GATED.md) — not here.
+  const once = !railway && onceRequested;
+  if (onceRequested && railway) {
+    console.warn(
+      "[discovery] DISCOVERY_ONCE ignored under Railway env; long-lived tail continues (OPS-GATED ONE-SHOT is AWS-writer only)",
+    );
+  }
+  if (once) {
+    console.log(
+      "[discovery] DISCOVERY_ONCE catch-up mode: one pass then exit; incomplete catch-up windows withhold candles/metrics (no invented zeros)",
+    );
+  }
   const progressAt: Record<LiveVenueId, number> = {
     "uniswap-v4": Date.now(),
     "uniswap-v2": Date.now(),
@@ -97,6 +113,12 @@ async function main() {
       }),
     ),
   );
+  // One catch-up pass is finished. Do not fall through into the poll tail.
+  // Disconnect so an idle pool cannot keep the once-mode process alive.
+  if (once) {
+    await prisma.$disconnect().catch(() => undefined);
+    process.exit(0);
+  }
 }
 
 async function runVenue(input: {
@@ -263,7 +285,9 @@ async function runVenue(input: {
       const retryable = err instanceof CacheCapacityError || isRetryableRpcError(err) || isTransientDbError(err);
       if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
-      if (input.once && !retryable) throw err;
+      // Long-lived mode still retries. Once-mode exits non-zero: immediately on DNS/connect
+      // failures (withRpcRetry already spent its budget), and after a few outer attempts otherwise.
+      if (input.once && onceModeShouldStop(err, consecutiveFailures, retryable)) throw err;
       const reset = isRateLimited(err) ? rateLimitResetMs(err) ?? 15_000 : 0;
       await sleep(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
       continue;

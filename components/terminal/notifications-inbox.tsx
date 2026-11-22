@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { SuggestionFeedback } from "@/components/agents/definitions/suggestion-feedback";
+import { FEEDBACK_PRIVACY_COPY, type OwnerFeedback } from "@/lib/agents/feedback-model";
 import { EMAIL_PROVIDER_CONFIGURED, type TerminalNotification } from "@/lib/terminal/notifications";
 
 export function NotificationsInbox({
   items,
   unavailable = false,
+  feedbackByAgent,
 }: {
   items: readonly TerminalNotification[];
   unavailable?: boolean;
+  feedbackByAgent?: Readonly<Record<string, OwnerFeedback>>;
 }) {
   const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -46,6 +50,7 @@ export function NotificationsInbox({
         <p className="text-sm text-muted-foreground">
           Rows come from the agent notification service for this account. A missing score, market, or explanation stays unavailable.
         </p>
+        <p className="text-sm text-muted-foreground" data-feedback-privacy="true">{FEEDBACK_PRIVACY_COPY}</p>
       </header>
       {unavailable ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-notifications-empty="unavailable">
@@ -82,6 +87,15 @@ export function NotificationsInbox({
                   <Field label="Why now" value={item.summary} />
                 </div>
               </dl>
+              {item.suggestionId ? (
+                <SuggestionFeedback
+                  agentId={item.agentId}
+                  suggestionId={item.suggestionId}
+                  logicVersion={item.logicVersion}
+                  feedback={feedbackByAgent?.[item.agentId]}
+                  showPrivacy={false}
+                />
+              ) : null}
               <div className="flex flex-col gap-2 text-sm sm:flex-row">
                 <Link className="text-primary" href={item.deepLink}>Open</Link>
                 <Link className="text-primary" href={item.agentHref}>Open agent</Link>

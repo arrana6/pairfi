@@ -455,16 +455,20 @@ function testMobileLayoutHierarchy() {
     assert.match(route, /capabilityResponse\(\)/);
     assert.doesNotMatch(route, /getMarketPassport|buildMarketPassport/);
   }
+  const workspace = readFileSync(resolve(ROOT, "components/terminal/market-workspace.tsx"), "utf8");
   assert.doesNotMatch(page, /PairPassport/);
   assert.doesNotMatch(page, /PAIR PASSPORT|Pair Passport/);
   assert.doesNotMatch(page, /Pair Graph/);
-  assert.match(page, /DiscoveryMarketChart/);
-  assert.match(page, /No recent indexed trades/);
-  assert.match(page, /No trades in retained indexed history\./);
-  assert.match(page, /External market · Discovery only/);
+  // Wave 2: page is a thin MarketWorkspace shell; chart / trades / Discovery copy live in the workspace.
+  assert.match(page, /MarketWorkspace/);
+  assert.match(workspace, /DiscoveryMarketChart/);
+  assert.match(workspace, /No trades in retained indexed history for this market\./);
+  assert.match(workspace, /Robinhood Chain \{DISCOVERY_CHAIN_ID\}/);
+  assert.match(workspace, /Latest 25 indexed · retained history only/);
   assert.doesNotMatch(page, /TradingPanel/);
-  assert.match(page, /chain=Number\(chainId\)/);
-  assert.match(page, /ExplorerLink value=\{m\.base\.address\} kind="token" chainId=\{chain\}/);
+  assert.doesNotMatch(workspace, /TradingPanel/);
+  assert.match(workspace, /const chain = ref\.chainId/);
+  assert.match(workspace, /ExplorerLink value=\{m\.base\.address\} kind="token" chainId=\{chain\}/);
   const header = readFileSync(resolve(ROOT, "components/site-header.tsx"), "utf8");
   assert.match(header, /Robinhood Chain · 4663 · Discovery only/);
   assert.match(header, /\{activeChain\.id\}/);

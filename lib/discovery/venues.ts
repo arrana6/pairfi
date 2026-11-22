@@ -9,10 +9,10 @@ import {
   DISCOVERY_MAX_BATCH_SIZE,
   PAIRFI_NATIVE_VENUE_ID,
   ROBINHOOD_V2_VENUE,
-  ROBINHOOD_V3_FACTORY_DOCUMENTED,
+  ROBINHOOD_V3_VENUE,
   ROBINHOOD_V4_VENUE,
 } from "./constants";
-import { venueRowId } from "./identity";
+import { checkpointId, venueRowId } from "./identity";
 import type { DiscoveryVenueRecord } from "./types";
 
 export type DiscoveryVenueSpec = {
@@ -150,6 +150,21 @@ export function venueSpecs(chainId = discoveryChainId()): DiscoveryVenueSpec[] {
       notes: "Live tail follows recent PairCreated + swaps. Historical PairCreated is ingested by pnpm discovery:backfill from the proven factory deploy block.",
     },
     {
+      venueId: ROBINHOOD_V3_VENUE.venueId,
+      name: ROBINHOOD_V3_VENUE.name,
+      protocol: ROBINHOOD_V3_VENUE.protocol,
+      version: ROBINHOOD_V3_VENUE.version,
+      classification: ROBINHOOD_V3_VENUE.classification,
+      factory: ROBINHOOD_V3_VENUE.factory,
+      enabled: true,
+      poolCreationEvent: "PoolCreated(address,address,uint24,int24,address)",
+      swapEvent: "Swap(address,address,int256,int256,uint160,uint128,int24)",
+      liquidityEvent: "Swap liquidity (in-range). Mint, Burn, and Collect are not indexed.",
+      quoteBaseMethod: "token0/token1 + canonical USDG/WETH rank",
+      pricingMethod: "post-swap sqrtPriceX96, fallback swap amount ratio. USD only via USDG or WETH/USDG. No reserve price.",
+      notes: "Local PoolCreated and Swap adapter. Live polling stays off until a proven factory start block exists. In-range Swap.liquidity is not a V2 reserve.",
+    },
+    {
       venueId: PAIRFI_NATIVE_VENUE_ID,
       name: "PairFi",
       protocol: "PAIRFI_NATIVE",
@@ -167,19 +182,28 @@ export function venueSpecs(chainId = discoveryChainId()): DiscoveryVenueSpec[] {
   ];
 }
 
-export function documentedButDisabledVenues() {
-  return [
-    {
-      venueId: "uniswap-v3",
-      name: "Uniswap V3",
-      factory: ROBINHOOD_V3_FACTORY_DOCUMENTED,
-      status: "DOCUMENTED_NOT_ENABLED",
-      poolCreationEvent: "PoolCreated(address,address,uint24,int24,address)",
-      reason: "Official 4663 factory is listed by Uniswap. Per-pool Swap indexing is deferred until a dedicated adapter is validated.",
-      source: "https://github.com/Uniswap/contracts/blob/main/deployments/4663.md",
-    },
-  ];
+/** Venues with a known deployment that this process still does not index. V3 is registered separately and is not in this list. */
+export function documentedButDisabledVenues(): Array<{
+  venueId: string;
+  name: string;
+  factory: Address;
+  status: string;
+  poolCreationEvent: string;
+  reason: string;
+  source: string;
+}> {
+  return [];
 }
+
+/** Identity of the local V3 adapter. The live poller does not include this venue. */
+export const V3_DISCOVERY_REGISTRATION = {
+  venueId: ROBINHOOD_V3_VENUE.venueId,
+  chainId: ROBINHOOD_V3_VENUE.chainId,
+  factory: ROBINHOOD_V3_VENUE.factory,
+  checkpointId: checkpointId(ROBINHOOD_V3_VENUE.chainId, ROBINHOOD_V3_VENUE.venueId),
+  enabledInPoller: false,
+  reason: "No proven factory start block. Live polling stays on uniswap-v4 and uniswap-v2.",
+} as const;
 
 export function seedVenueRecords(chainId = discoveryChainId()): DiscoveryVenueRecord[] {
   return venueSpecs(chainId)

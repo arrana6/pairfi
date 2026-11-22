@@ -1,7 +1,12 @@
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
 import { getDiscoveryCandles } from "@/lib/discovery/queries";
-import { DISCOVERY_INTERVALS } from "@/lib/discovery/constants";
+import { discoveryFailure } from "@/lib/discovery/remote";
+import {
+  STORED_DISCOVERY_CHART_INTERVALS,
+  isStoredDiscoveryChartInterval,
+} from "@/lib/discovery/terminal-chart";
+import { TERMINAL_CHART_INTERVALS, isTerminalChartInterval } from "@/lib/discovery/terminal-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +16,21 @@ export async function GET(
 ) {
   const { chainId, venueId, poolId } = await params;
   const chain = Number(chainId);
+  if (!Number.isInteger(chain)) return error("Invalid chainId");
   const interval = req.nextUrl.searchParams.get("interval") ?? "5m";
-  if (!DISCOVERY_INTERVALS.includes(interval as (typeof DISCOVERY_INTERVALS)[number])) {
-    return error("Unsupported interval");
+  // Primary terminal contract: 5m / 1h. Extra intervals (e.g. 1d) only when the candle pipeline
+  // already stores them (DISCOVERY_CHART_INTERVALS / STORED_DISCOVERY_CHART_INTERVALS).
+  if (!isTerminalChartInterval(interval) && !isStoredDiscoveryChartInterval(interval)) {
+    return error(
+      `Unsupported interval. Supported: ${[...new Set([...TERMINAL_CHART_INTERVALS, ...STORED_DISCOVERY_CHART_INTERVALS])].join(", ")}`,
+    );
   }
   try {
     return json(
       await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400)),
     );
   } catch (e) {
-    return error(e instanceof Error ? e.message : "Failed to load candles", 503);
+    const failure = discoveryFailure(e, "Failed to load candles", { notFound: "Market not found" });
+    return error(failure.message, failure.status);
   }
 }

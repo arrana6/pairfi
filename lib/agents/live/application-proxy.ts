@@ -1,4 +1,5 @@
 import { durableResultsReader, parseResultId } from "@/lib/agents/definitions/private-results";
+import { durableFeedbackReader } from "@/lib/agents/feedback";
 import { AgentDefinitionError, getAgentEditorState, getMyAgentDetail, listMyAgentCards, type AgentDetailQuery, type MyAgentCard, type MyAgentDetail } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
 import { parseSchedulePreset } from "@/lib/agents/definitions/schedule";
@@ -29,7 +30,11 @@ export async function loadMyAgentCards(ownerId: string, previewHost: string): Pr
 
 export async function loadMyAgentDetail(ownerId: string, id: string, previewHost: string, query: AgentDetailQuery = {}): Promise<MyAgentDetail | null> {
   if (!agentsApiConfigured()) {
-    return getMyAgentDetail(await getAgentDefinitionStore(), ownerId, id, undefined, { ...query, resultsReader: query.resultsReader ?? durableResultsReader() });
+    return getMyAgentDetail(await getAgentDefinitionStore(), ownerId, id, undefined, {
+      ...query,
+      resultsReader: query.resultsReader ?? durableResultsReader(),
+      feedbackReader: query.feedbackReader ?? durableFeedbackReader(),
+    });
   }
   const params = new URLSearchParams();
   if (query.suggestionId && parseResultId(query.suggestionId)) params.set("suggestion", query.suggestionId);

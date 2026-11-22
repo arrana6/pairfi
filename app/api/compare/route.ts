@@ -11,7 +11,11 @@ async function localGET(req: NextRequest) {
   const extra = req.nextUrl.searchParams.get("b");
   const ids = [...raw.split(","), extra].filter((v): v is string => Boolean(v && v.trim()));
   if (!ids.length) return error("Provide ids (comma-separated pair addresses)");
-  return json(await serviceCompare(ids));
+  try {
+    return json(await serviceCompare(ids));
+  } catch {
+    return error("Compare is temporarily unavailable", 503);
+  }
 }
 
 export const GET = withNativeApi(localGET);

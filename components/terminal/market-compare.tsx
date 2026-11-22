@@ -1,0 +1,206 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { EmptyState, LoadingRows, MetricValue, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
+import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
+import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
+import { useDiscoveryMarket, useDiscoverySearch, type DiscoveryMarketRow } from "@/hooks/use-api";
+import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
+import { discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
+import { formatUsd } from "@/lib/format";
+import { venueLabel } from "@/components/terminal/market-screener-model";
+
+type Cell = { text: string | null; reason: string | null; numeric: number | null };
+
+function numeric(value: string | number | null | undefined): number | null {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function money(value: string | null | undefined, reason: string): Cell {
+  const n = numeric(value);
+  return n == null ? { text: null, reason, numeric: null } : { text: formatUsd(value), reason: null, numeric: n };
+}
+
+function count(value: number | null | undefined, covered: boolean, reason: string): Cell {
+  if (!covered || value == null) return { text: null, reason, numeric: null };
+  return { text: String(value), reason: null, numeric: value };
+}
+
+function cellsFor(market: DiscoveryMarketRow | undefined, loading: boolean, error: boolean): Cell[] {
+  if (loading) return Array.from({ length: 9 }, () => ({ text: null, reason: "Loading indexed market.", numeric: null }));
+  if (error || !market) return Array.from({ length: 9 }, () => ({ text: null, reason: "Market could not be loaded.", numeric: null }));
+  const covered24 = market.metricsCoverage === "complete";
+  const h1 = market.windows?.h1;
+  const m5 = market.windows?.m5;
+  const h1Covered = h1?.coverage === "complete";
+  const m5Covered = m5?.coverage === "complete";
+  const ageHours = Number.isFinite(Date.parse(market.createdAt))
+    ? (Date.now() - Date.parse(market.createdAt)) / 3_600_000
+    : null;
+  return [
+    money(market.priceUsd, "No indexed USD price."),
+    money(market.liquidityUsd, "Liquidity USD is not available from indexed state."),
+    covered24 ? money(market.volume24hUsd, "24h USD volume is incomplete for this quote or window.") : { text: null, reason: "24h volume withheld until metric coverage is complete.", numeric: null },
+    m5Covered ? money(m5?.volumeUsd, m5?.volumeUsdReason ?? "5m USD volume unavailable.") : { text: null, reason: m5?.reason ?? "5m window coverage is incomplete.", numeric: null },
+    h1Covered ? money(h1?.volumeUsd, h1?.volumeUsdReason ?? "1h USD volume unavailable.") : { text: null, reason: h1?.reason ?? "1h window coverage is incomplete.", numeric: null },
+    count(h1?.trades, h1Covered, h1?.reason ?? "1h trades withheld until coverage is complete."),
+    count(h1?.buys, h1Covered, h1?.reason ?? "1h buys withheld until coverage is complete."),
+    count(h1?.sells, h1Covered, h1?.reason ?? "1h sells withheld until coverage is complete."),
+    ageHours == null ? { text: null, reason: "Created time is unknown.", numeric: null } : { text: `${ageHours.toFixed(1)}h`, reason: null, numeric: ageHours },
+  ];
+}
+
+const LABELS = ["Price USD", "Liquidity USD", "Volume 24h USD", "Volume 5m USD", "Volume 1h USD", "Trades 1h", "Buys 1h", "Sells 1h", "Age"];
+
+function useSlot(marketKey: string | undefined) {
+  const ref = marketKey ? parseMarketKey(marketKey) : null;
+  const query = useDiscoveryMarket(ref ? String(ref.chainId) : undefined, ref?.venueId, ref?.poolId);
+  return { ref, query };
+}
+
+export function MarketCompare({ keys }: { keys: string[] }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState("");
+  const search = useDiscoverySearch(draft.trim());
+  const a = useSlot(keys[0]);
+  const b = useSlot(keys[1]);
+  const c = useSlot(keys[2]);
+  const d = useSlot(keys[3]);
+  const slots = [a, b, c, d].slice(0, Math.max(keys.length, 0));
+  const columns = slots.map((slot) => cellsFor(slot.query.data?.market, slot.query.isLoading, slot.query.isError));
+  const missing = slots
+    .filter((slot) => slot.ref && !slot.query.isLoading && (slot.query.isError || !slot.query.data?.market))
+    .map((slot) => slot.ref?.marketKey)
+    .filter((key): key is string => Boolean(key));
+
+  const addKey = (marketKey: string) => {
+    const next = parseCompareKeys([...keys, marketKey].join(","));
+    router.push(discoveryCompareHref(next));
+  };
+  const removeKey = (marketKey: string) => {
+    router.push(discoveryCompareHref(keys.filter((key) => key !== marketKey)));
+  };
+
+  return (
+    <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
+      <nav className="pf-t-xs text-pf-fg-3">
+        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">← Markets</Link>
+      </nav>
+      <header className="border-b border-pf-line pb-3">
+        <h1 className="pf-t-xl m-0 font-semibold text-pf-fg-1">Compare markets</h1>
+        <p className="pf-t-sm m-0 max-w-[68ch] text-pf-fg-2">
+          Discovery markets on chain 4663, compared with the same windows as the screener. A dash means that metric is missing for that market. Deltas appear only when both the first market and that column have the metric.
+        </p>
+      </header>
+
+      <form
+        className="flex min-w-0 flex-wrap items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const ref = parseMarketKey(draft.trim());
+          if (ref) addKey(ref.marketKey);
+        }}
+      >
+        <label className="sr-only" htmlFor="compare-search">Search markets to compare</label>
+        <input
+          id="compare-search"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Symbol, pool address, or market key"
+          className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+        />
+        <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1">Add key</button>
+      </form>
+      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" /> : null}
+      {draft.trim() && search.data?.markets?.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {search.data.markets.slice(0, 8).map((market) => (
+            <li key={market.marketKey}>
+              <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                Add {market.pair} · {venueLabel(market.venueId, market.venueName)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : draft.trim() && search.isError ? (
+        <UnavailableState title="Search unavailable" description="No markets were invented. Try the symbol or pool address again." compact />
+      ) : draft.trim() && !search.isLoading && search.data?.queryStatus === "invalid_address" ? (
+        <EmptyState title="That address or pool id is not valid" description="Nothing was added to this comparison." compact />
+      ) : draft.trim() && !search.isLoading && search.data ? (
+        <EmptyState title="No matching markets" description="Search only returns indexed Discovery markets." compact />
+      ) : null}
+
+      {missing.length > 0 ? (
+        <p role="status" className="pf-t-sm m-0 text-pf-fg-2">Missing: {missing.join(", ")}</p>
+      ) : null}
+
+      {keys.length < 2 ? (
+        <EmptyState title="Pick at least two markets" description="Select Compare on the screener, or search for a second Discovery market above." />
+      ) : (
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full min-w-[40rem] border-collapse pf-t-sm">
+            <thead>
+              <tr>
+                <th className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-3">Metric</th>
+                {slots.map((slot) => {
+                  const market = slot.query.data?.market;
+                  const href = slot.ref ? discoveryMarketHref(slot.ref) : TERMINAL_HOME_HREF;
+                  return (
+                    <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
+                      <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
+                      <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? venueLabel(slot.ref.venueId) : ""}</span>
+                      <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {LABELS.map((label, row) => (
+                <tr key={label}>
+                  <th className="border-b border-pf-line px-2 py-2 text-left font-normal text-pf-fg-3">{label}</th>
+                  {columns.map((column, index) => {
+                    const cell = column[row];
+                    const base = columns[0]?.[row];
+                    const delta = index > 0 && cell?.numeric != null && base?.numeric != null ? cell.numeric - base.numeric : null;
+                    return (
+                      <td key={`${label}-${index}`} className="border-b border-pf-line px-2 py-2 align-top">
+                        <MetricValue value={cell?.text ?? null} reason={cell?.reason} size="sm" />
+                        {delta != null ? (
+                          <span className="mt-1 block pf-t-xs text-pf-fg-3">Δ vs first {delta > 0 ? "+" : ""}{Number.isInteger(delta) ? String(delta) : delta.toPrecision(4)}</span>
+                        ) : null}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {keys.length > 0 ? (
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          {slots.map((slot) => {
+            const market = slot.query.data?.market;
+            if (!slot.ref) return null;
+            return (
+              <DiscoveryMarketChart
+                key={slot.ref.marketKey}
+                chainId={String(slot.ref.chainId)}
+                venueId={slot.ref.venueId}
+                poolId={slot.ref.poolId}
+                quoteSymbol={market?.quote.symbol || "quote"}
+                lockedInterval="1h"
+                className="min-w-0"
+              />
+            );
+          })}
+        </div>
+      ) : null}
+    </TerminalSurface>
+  );
+}

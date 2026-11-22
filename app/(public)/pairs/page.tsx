@@ -42,6 +42,13 @@ function PairsInner() {
         <p className="kicker">Pair discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Pairs</h1>
         <p className="text-sm text-muted-foreground">Every market is a TOKEN / QUOTE relationship. Pick a quote asset to see everything trading against it.</p>
+        <nav aria-label="Related pages" className="mt-2 text-sm text-muted-foreground">
+          <Link href="/markets" className="underline-offset-2 hover:underline">PairFi markets</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/analytics" className="underline-offset-2 hover:underline">Analytics</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/portfolio" className="underline-offset-2 hover:underline">Portfolio</Link>
+        </nav>
       </div>
 
       <DiscoveryNav />
@@ -50,6 +57,7 @@ function PairsInner() {
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           type="button"
+          aria-pressed={!params.quote}
           onClick={() => set("quote", undefined)}
           className={cn("shrink-0 rounded-md border px-3 py-2 text-sm", !params.quote ? "border-primary bg-primary/10" : "hover:bg-muted")}
         >
@@ -59,6 +67,7 @@ function PairsInner() {
           <button
             key={a.address}
             type="button"
+            aria-pressed={params.quote === a.address}
             onClick={() => set("quote", a.address)}
             className={cn("flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-sm", params.quote === a.address ? "border-primary bg-primary/10" : "hover:bg-muted")}
           >

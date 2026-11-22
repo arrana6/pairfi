@@ -166,3 +166,854 @@
   background: oklch(1 0 0 / 12%);
   border-radius: 4px;
 }
+
+/* ==========================================================================
+   PairFi Layer 1: market terminal identity.
+   ADDITIVE and NAMESPACED: every selector, token and utility below starts with `pf-`.
+   Nothing above this line was changed; no global token is modified. Native pages (Layer 3) are unaffected
+   unless they opt in with `.pf-terminal` / `.pf-chrome`.
+   Contract and usage: docs/market-terminal/LAYER1_DESIGN_DIRECTION.md
+   ========================================================================== */
+
+/* Utilities for the scoped tokens: bg-pf-ink-1, text-pf-fg-2, border-pf-line, text-pf-up ...
+   `inline` makes them read the variable at the use site, so they only resolve inside `.pf-terminal`. */
+@theme inline {
+  --color-pf-ink-0: var(--pf-ink-0);
+  --color-pf-ink-1: var(--pf-ink-1);
+  --color-pf-ink-2: var(--pf-ink-2);
+  --color-pf-ink-3: var(--pf-ink-3);
+  --color-pf-line: var(--pf-line);
+  --color-pf-line-strong: var(--pf-line-strong);
+  --color-pf-fg-1: var(--pf-fg-1);
+  --color-pf-fg-2: var(--pf-fg-2);
+  --color-pf-fg-3: var(--pf-fg-3);
+  --color-pf-up: var(--pf-up);
+  --color-pf-down: var(--pf-down);
+  --color-pf-flat: var(--pf-flat);
+  --color-pf-na: var(--pf-na);
+  --color-pf-accent: var(--pf-accent);
+  --color-pf-on-accent: var(--pf-on-accent);
+  --color-pf-warn: var(--pf-warn);
+}
+
+@layer base {
+  /* Token scope. Dark only (the app is dark). ink-0 IS the host page background, so chrome, content and footer
+     never show a seam. Contrast of every text token on every ink step is >= 4.5:1 (checked in
+     scripts/validate-layer1-ui-primitives.ts). */
+  .pf-terminal {
+    --pf-ink-0: var(--background);
+    --pf-ink-1: oklch(0.165 0.028 250);
+    --pf-ink-2: oklch(0.205 0.028 250);
+    --pf-ink-3: oklch(0.25 0.03 250);
+    --pf-line: oklch(0.86 0.05 240 / 10%);
+    --pf-line-strong: oklch(0.86 0.05 240 / 20%);
+    --pf-fg-1: oklch(0.97 0.008 240);
+    --pf-fg-2: oklch(0.82 0.02 245);
+    --pf-fg-3: oklch(0.7 0.025 245);
+    /* Up and down differ in hue AND lightness (teal-aqua vs orange-red), so they stay apart under
+       red/green color-vision deficiency. Sign and arrow always repeat the meaning. */
+    --pf-up: oklch(0.84 0.14 178);
+    --pf-down: oklch(0.66 0.19 40);
+    --pf-flat: oklch(0.76 0.02 250);
+    --pf-na: oklch(0.66 0.02 250);
+    --pf-accent: oklch(0.8 0.1 238);
+    --pf-on-accent: oklch(0.17 0.03 250);
+    --pf-warn: oklch(0.82 0.15 85);
+    --pf-focus: var(--pf-accent);
+    --pf-radius: 3px;
+    --pf-header-h: 3.25rem;
+    --pf-shell-max: 1400px;
+  }
+
+  /* Chrome scope (site header and footer). Remaps the host shadcn tokens inside the header and footer subtree
+     so existing components there (GlobalSearch, outline Button, Sheet) adopt the terminal look without edits. */
+  .pf-chrome {
+    --border: var(--pf-line-strong);
+    --input: var(--pf-line-strong);
+    --popover: var(--pf-ink-2);
+    --popover-foreground: var(--pf-fg-1);
+    --muted: var(--pf-ink-2);
+    --muted-foreground: var(--pf-fg-3);
+    --radius: 0.25rem;
+  }
+
+  /* Visible focus for everything keyboard-reachable inside the terminal scope (specificity kept low on purpose). */
+  .pf-terminal :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--pf-focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Type scale (use these, not text-xs/sm: `cn` would drop an unknown text-<size> next to a text color).
+   Numbers: add `font-mono tabular-nums`. */
+@utility pf-t-micro {
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+  letter-spacing: 0.06em;
+}
+@utility pf-t-xs {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+@utility pf-t-sm {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+@utility pf-t-base {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+@utility pf-t-lg {
+  font-size: 1rem;
+  line-height: 1.375rem;
+  letter-spacing: -0.005em;
+}
+@utility pf-t-xl {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  letter-spacing: -0.01em;
+}
+@utility pf-t-2xl {
+  font-size: 1.75rem;
+  line-height: 2rem;
+  letter-spacing: -0.02em;
+}
+
+@layer components {
+  /* ---- Page root ------------------------------------------------------- */
+  .pf-surface {
+    color: var(--pf-fg-1);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+
+  /* ---- Unavailable value: muted dash, dotted underline, reason on hover/focus ---- */
+  .pf-na {
+    position: relative;
+    display: inline-block;
+    color: var(--pf-na);
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in oklab, var(--pf-na) 70%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    white-space: nowrap;
+    cursor: help;
+  }
+  .pf-na::after {
+    content: attr(data-reason);
+    position: absolute;
+    z-index: 50;
+    left: 0;
+    bottom: calc(100% + 6px);
+    width: max-content;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--pf-line-strong);
+    border-radius: var(--pf-radius);
+    background: var(--pf-ink-3);
+    color: var(--pf-fg-1);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    line-height: 1rem;
+    letter-spacing: 0;
+    text-align: left;
+    text-decoration: none;
+    text-transform: none;
+    white-space: normal;
+    pointer-events: none;
+    /* Not laid out at all until shown. `opacity: 0` / `visibility: hidden` keep an absolutely positioned box in its
+       ancestors' scrollable overflow, which made a phone-width page scroll sideways whenever a dash sat in the right-hand column. */
+    display: none;
+  }
+  /* `:focus` (not only `:focus-visible`) so a tap on a focusable dash opens the reason on touch screens. */
+  .pf-na:hover::after,
+  .pf-na:focus::after {
+    display: block;
+    animation: pf-tip-in 90ms ease-out;
+  }
+  /* Inside a StatStrip cell the reason is confined to the cell, so it cannot run off a narrow screen from the right-hand column. */
+  .pf-stat {
+    position: relative;
+  }
+  .pf-stat .pf-na {
+    position: static;
+  }
+  .pf-stat .pf-na::after {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+  }
+
+  /* ---- Update flash (opt-in via data-flash; short; removed under reduced motion) ---- */
+  .pf-flash {
+    border-radius: 2px;
+  }
+  .pf-flash[data-flash="up"] {
+    animation: pf-flash-up 800ms ease-out;
+  }
+  .pf-flash[data-flash="down"] {
+    animation: pf-flash-down 800ms ease-out;
+  }
+
+  /* ---- Pair rail: the two-bar mark in front of panel titles (echo of the linked-pair brand mark) ---- */
+  .pf-rail {
+    display: inline-block;
+    flex: none;
+    width: 0.4375rem;
+    height: 0.875rem;
+    background: linear-gradient(
+      to right,
+      var(--pf-accent) 0 2px,
+      transparent 2px 3px,
+      color-mix(in oklab, var(--pf-accent) 45%, transparent) 3px 5px,
+      transparent 5px
+    );
+  }
+
+  /* ---- Token marks: ring in the row background so overlapping glyphs separate cleanly ---- */
+  .pf-glyph-ring {
+    box-shadow: 0 0 0 2px var(--pf-row-bg, var(--pf-ink-0));
+  }
+  /* PairGlyph: the quote mark is partly covered by the base mark and its ring; centre a monogram in what stays visible. */
+  .pf-glyph-quote > span {
+    padding-left: calc(var(--pf-overlap, 0px) + 2px);
+  }
+
+  /* ---- StatStrip: hairline-separated, container-responsive (2 / 3 / N columns) ---- */
+  .pf-stats-wrap {
+    container: pf-stats / inline-size;
+    border-top: 1px solid var(--pf-line);
+  }
+  .pf-stats {
+    display: grid;
+    margin: 0;
+    grid-template-columns: repeat(var(--pf-stat-cols-sm, 2), minmax(0, 1fr));
+  }
+  .pf-stat {
+    min-width: 0;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--pf-line);
+    border-left: 1px solid var(--pf-line);
+  }
+  .pf-stat[data-first~="sm"] {
+    border-left-color: transparent;
+  }
+  .pf-stat-label {
+    margin: 0;
+    font-size: 0.625rem;
+    line-height: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--pf-fg-3);
+  }
+  .pf-stat-value {
+    margin: 0.125rem 0 0;
+    min-width: 0;
+  }
+  .pf-stat-sub {
+    margin: 0.125rem 0 0;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    color: var(--pf-fg-3);
+  }
+  @container pf-stats (min-width: 32rem) {
+    .pf-stats {
+      grid-template-columns: repeat(var(--pf-stat-cols-md, 3), minmax(0, 1fr));
+    }
+    .pf-stat {
+      border-left-color: var(--pf-line);
+    }
+    .pf-stat[data-first~="md"] {
+      border-left-color: transparent;
+    }
+  }
+  @container pf-stats (min-width: 56rem) {
+    .pf-stats {
+      grid-template-columns: repeat(var(--pf-stat-cols, 4), minmax(0, 1fr));
+    }
+    .pf-stat {
+      border-left-color: var(--pf-line);
+    }
+    .pf-stat[data-first~="lg"] {
+      border-left-color: transparent;
+    }
+  }
+
+  /* ---- DataTable ---------------------------------------------------------
+     One DOM. Explicit ARIA roles keep it a table for assistive tech; CSS does the layout:
+       - container >= 40rem: columns collapse by data-priority (3 hides < 48rem, 4 < 56rem, 5 < 66rem, 6 < 76rem)
+       - container <  40rem: header becomes a row of sort chips, body rows become two lines
+         (primary + value on line 1, labelled secondary cells on line 2)
+       - layout="scroll": every column stays, the wrapper scrolls horizontally, optional sticky first column */
+  .pf-dt-wrap {
+    container: pf-dt / inline-size;
+    position: relative;
+    min-width: 0;
+    overflow-x: clip;
+  }
+  .pf-dt-wrap[data-scroll="y"],
+  .pf-dt-wrap[data-layout="scroll"] {
+    overflow: auto;
+  }
+  .pf-dt {
+    --pf-row-h: 2.125rem;
+    display: block;
+    min-width: 0;
+    color: var(--pf-fg-1);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  .pf-dt[data-density="comfortable"] {
+    --pf-row-h: 2.75rem;
+  }
+  .pf-dt-wrap[data-layout="scroll"] .pf-dt {
+    min-width: var(--pf-dt-min, 56rem);
+  }
+  .pf-dt[data-refreshing] .pf-dt-body {
+    opacity: 0.6;
+    transition: opacity 120ms ease-out;
+  }
+  .pf-dt-head {
+    background: var(--pf-ink-1);
+  }
+  .pf-dt[data-sticky-header] .pf-dt-head {
+    position: sticky;
+    top: var(--pf-dt-top, 0px);
+    z-index: 3;
+  }
+  .pf-dt-row {
+    --pf-row-bg: var(--pf-ink-0);
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--pf-row-h);
+    background-color: var(--pf-row-bg);
+    border-bottom: 1px solid var(--pf-line);
+  }
+  .pf-dt-hrow {
+    --pf-row-bg: var(--pf-ink-1);
+    min-height: 2rem;
+    border-bottom-color: var(--pf-line-strong);
+  }
+  .pf-dt-body .pf-dt-row[data-interactive] {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .pf-dt-body .pf-dt-row[data-interactive]:hover {
+      --pf-row-bg: var(--pf-ink-1);
+    }
+  }
+  .pf-dt-body .pf-dt-row:has(.pf-dt-link:focus-visible) {
+    --pf-row-bg: var(--pf-ink-2);
+    outline: 2px solid var(--pf-focus);
+    outline-offset: -2px;
+  }
+  @supports selector(:has(*)) {
+    .pf-dt-link:focus-visible {
+      outline: none;
+    }
+  }
+  .pf-dt-th,
+  .pf-dt-cell {
+    flex: var(--pf-flex, 1 1 0);
+    min-width: 0;
+    padding: 0 0.625rem;
+  }
+  .pf-dt-cell {
+    padding-block: 0.25rem;
+    white-space: nowrap;
+    color: var(--pf-fg-1);
+  }
+  .pf-dt-cell[role="rowheader"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  .pf-dt-cell[data-numeric] {
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .pf-dt-cell[data-align="end"],
+  .pf-dt-th[data-align="end"] {
+    text-align: right;
+  }
+  .pf-dt-cell[data-align="center"],
+  .pf-dt-th[data-align="center"] {
+    text-align: center;
+  }
+  .pf-dt-th {
+    display: flex;
+    align-items: center;
+    padding-block: 0.375rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--pf-fg-3);
+  }
+  .pf-dt-th[data-align="end"] {
+    justify-content: flex-end;
+  }
+  .pf-dt-th[data-align="center"] {
+    justify-content: center;
+  }
+  .pf-dt-th-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pf-dt-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    min-height: 1.5rem;
+    margin-inline: -0.25rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: var(--pf-radius);
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+  .pf-dt-sort:hover,
+  .pf-dt-sort[data-active] {
+    color: var(--pf-fg-1);
+  }
+  .pf-dt-sort-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pf-dt-sort-glyph {
+    flex: none;
+    width: 0.375rem;
+    height: 0.5rem;
+  }
+  .pf-dt-sort-glyph path {
+    fill: currentColor;
+    opacity: 0.3;
+  }
+  .pf-dt-sort-glyph path.is-on {
+    opacity: 1;
+  }
+  .pf-dt-link {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  /* Unavailable-value tooltips inside tables: open away from the edges they would be clipped at. */
+  .pf-dt-cell[data-align="end"] .pf-na::after {
+    left: auto;
+    right: 0;
+  }
+  .pf-dt-body .pf-dt-row:nth-child(-n + 2) .pf-na::after {
+    bottom: auto;
+    top: calc(100% + 6px);
+  }
+  /* Sticky first column (scroll layout only). */
+  .pf-dt[data-sticky-first] .pf-dt-row > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--pf-row-bg);
+    box-shadow: 1px 0 0 var(--pf-line);
+  }
+  .pf-dt[data-sticky-first] .pf-dt-hrow > :first-child {
+    z-index: 2;
+  }
+  /* Priority collapse. Bounded ranges so they never overlap the compact layout below. */
+  @container pf-dt (min-width: 40rem) and (max-width: 47.999rem) {
+    .pf-dt[data-layout="adaptive"] :is([data-priority="3"], [data-priority="4"], [data-priority="5"], [data-priority="6"]) {
+      display: none;
+    }
+  }
+  @container pf-dt (min-width: 48rem) and (max-width: 55.999rem) {
+    .pf-dt[data-layout="adaptive"] :is([data-priority="4"], [data-priority="5"], [data-priority="6"]) {
+      display: none;
+    }
+  }
+  @container pf-dt (min-width: 56rem) and (max-width: 65.999rem) {
+    .pf-dt[data-layout="adaptive"] :is([data-priority="5"], [data-priority="6"]) {
+      display: none;
+    }
+  }
+  @container pf-dt (min-width: 66rem) and (max-width: 75.999rem) {
+    .pf-dt[data-layout="adaptive"] [data-priority="6"] {
+      display: none;
+    }
+  }
+  /* Compact layout: sort chips + two-line rows. */
+  @container pf-dt (max-width: 39.999rem) {
+    .pf-dt[data-layout="adaptive"][data-sortable="false"] .pf-dt-head {
+      display: none;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-hrow {
+      gap: 0.375rem;
+      min-height: 0;
+      padding: 0.375rem 0.75rem;
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-hrow::before {
+      content: "Sort";
+      flex: none;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--pf-fg-3);
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-th:not([aria-sort]) {
+      display: none;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-th {
+      flex: none;
+      padding: 0;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-sort {
+      min-height: 1.75rem;
+      margin: 0;
+      padding: 0 0.5rem;
+      border: 1px solid var(--pf-line-strong);
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-sort[data-active] {
+      border-color: var(--pf-accent);
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-body .pf-dt-row {
+      flex-wrap: wrap;
+      align-content: center;
+      column-gap: 0.75rem;
+      row-gap: 0.125rem;
+      min-height: 3.5rem;
+      padding: 0.5rem 0.75rem;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-body .pf-dt-row::before {
+      content: "";
+      order: 3;
+      flex: 0 0 100%;
+      height: 0;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-body .pf-dt-cell {
+      display: none;
+      padding: 0;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-cell[data-mobile="primary"] {
+      display: block;
+      order: 1;
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-align: left;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-cell[data-mobile="value"] {
+      display: block;
+      order: 2;
+      flex: 0 0 auto;
+      text-align: right;
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-cell[data-mobile="secondary"] {
+      display: block;
+      order: 4;
+      flex: 0 0 auto;
+      font-size: 0.6875rem;
+      line-height: 1rem;
+      text-align: left;
+      color: var(--pf-fg-2);
+    }
+    .pf-dt[data-layout="adaptive"] .pf-dt-cell[data-mobile="secondary"][data-label]::before {
+      content: attr(data-label);
+      margin-right: 0.3125rem;
+      font-size: 0.625rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--pf-fg-3);
+    }
+  }
+
+  /* ---- Market source switch (navigation only) ------------------------------ */
+  .pf-source {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--pf-line-strong);
+    border-radius: var(--pf-radius);
+    background: var(--pf-ink-1);
+  }
+  .pf-source-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 2px;
+    color: var(--pf-fg-2);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  @media (min-width: 40rem) {
+    .pf-source-link {
+      padding-inline: 0.625rem;
+    }
+  }
+  /* Touch targets: 36px on phones, tablets and any coarse pointer; the dense 28px bar is for desktop mice. */
+  @media (max-width: 63.999rem), (pointer: coarse) {
+    .pf-source-link {
+      align-items: center;
+      min-height: 2.25rem;
+    }
+  }
+  .pf-source-link:hover {
+    background: var(--pf-ink-2);
+    color: var(--pf-fg-1);
+  }
+  .pf-source-link[data-active] {
+    background: var(--pf-ink-3);
+    color: var(--pf-fg-1);
+    box-shadow: inset 0 -2px 0 var(--pf-accent);
+  }
+  .pf-source-chain {
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.625rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--pf-fg-3);
+  }
+  .pf-source-link[data-active] .pf-source-chain {
+    color: var(--pf-fg-2);
+  }
+  .pf-source[data-chain-ids="wide"] .pf-source-chain {
+    display: none;
+  }
+  @media (min-width: 80rem) {
+    .pf-source[data-chain-ids="wide"] .pf-source-chain {
+      display: inline;
+    }
+  }
+  .pf-source-stacked {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .pf-source-stacked .pf-source-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    row-gap: 0.125rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--pf-line);
+    border-radius: var(--pf-radius);
+    background: var(--pf-ink-1);
+    white-space: normal;
+  }
+  .pf-source-stacked .pf-source-link[data-active] {
+    border-color: var(--pf-accent);
+    box-shadow: none;
+  }
+  .pf-source-desc {
+    grid-column: 1 / -1;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    color: var(--pf-fg-3);
+  }
+
+  /* ---- Site chrome: status rail, primary nav, menu and mobile tabs -------------- */
+  .pf-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.25rem 1rem;
+    border-bottom: 1px solid var(--pf-line);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    text-align: center;
+  }
+  .pf-banner[data-tone="info"] {
+    background: color-mix(in oklab, var(--pf-accent) 9%, var(--pf-ink-0));
+    color: var(--pf-accent);
+  }
+  .pf-banner[data-tone="warn"] {
+    background: color-mix(in oklab, var(--pf-warn) 9%, var(--pf-ink-0));
+    color: var(--pf-warn);
+  }
+  .pf-banner[data-tone="alert"] {
+    background: color-mix(in oklab, var(--pf-down) 11%, var(--pf-ink-0));
+    color: var(--pf-down);
+  }
+  .pf-banner[data-tone="neutral"] {
+    background: var(--pf-ink-1);
+    color: var(--pf-fg-2);
+  }
+  .pf-nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: calc(var(--pf-header-h) - 1px);
+    padding: 0 0.75rem;
+    color: var(--pf-fg-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .pf-nav-link:hover,
+  .pf-nav-link[aria-current="page"] {
+    color: var(--pf-fg-1);
+  }
+  .pf-nav-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: -1px;
+    height: 2px;
+    background: var(--pf-accent);
+  }
+  .pf-menu-link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--pf-line);
+    color: var(--pf-fg-1);
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+  .pf-menu-link:hover {
+    background: var(--pf-ink-2);
+  }
+  .pf-menu-link[aria-current="page"] {
+    box-shadow: inset 2px 0 0 var(--pf-accent);
+    background: var(--pf-ink-2);
+  }
+  .pf-mnav-link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 3.25rem;
+    color: var(--pf-fg-3);
+    font-size: 0.625rem;
+    line-height: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+  .pf-mnav-link[aria-current="page"] {
+    color: var(--pf-accent);
+  }
+  .pf-mnav-link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 25%;
+    right: 25%;
+    height: 2px;
+    background: var(--pf-accent);
+  }
+}
+
+/* Header and footer buttons: flat accent instead of the host gradient + glow. These live in the utilities layer
+   with higher specificity because the host Button styles are utilities. Scoped to `.pf-chrome`, so the sign-in
+   dialog (portaled) and every native page keep the host look. */
+@layer utilities {
+  .pf-chrome [data-slot="button"] {
+    border-radius: var(--pf-radius);
+  }
+  .pf-chrome [data-slot="button"][data-variant="default"] {
+    background-image: none;
+    background-color: var(--pf-accent);
+    color: var(--pf-on-accent);
+    box-shadow: none;
+    font-weight: 600;
+  }
+  .pf-chrome [data-slot="button"][data-variant="default"]:hover {
+    background-color: color-mix(in oklab, var(--pf-accent) 86%, white);
+    box-shadow: none;
+    filter: none;
+  }
+  .pf-chrome [data-slot="button"][data-variant="outline"] {
+    border-color: var(--pf-line-strong);
+    background-color: var(--pf-ink-1);
+  }
+  .pf-chrome [data-slot="button"][data-variant="outline"]:hover {
+    border-color: var(--pf-line-strong);
+    background-color: var(--pf-ink-2);
+  }
+  /* Touch targets: 36px controls in the chrome on phones, tablets and any coarse pointer. */
+  @media (max-width: 63.999rem), (pointer: coarse) {
+    .pf-chrome [data-slot="button"] {
+      min-height: 2.25rem;
+    }
+    .pf-chrome [data-slot="button"][data-size="icon"] {
+      min-width: 2.25rem;
+    }
+  }
+}
+
+@keyframes pf-tip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pf-flash-up {
+  from {
+    background-color: color-mix(in oklab, var(--pf-up) 30%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes pf-flash-down {
+  from {
+    background-color: color-mix(in oklab, var(--pf-down) 30%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Motion is limited to short update flashes, skeleton pulse and the menu slide. All of it stops for users who ask. */
+@media (prefers-reduced-motion: reduce) {
+  .pf-terminal,
+  .pf-terminal *,
+  .pf-terminal *::before,
+  .pf-terminal *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
