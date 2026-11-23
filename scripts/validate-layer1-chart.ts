@@ -151,9 +151,10 @@ check("discovery-chart.tsx keeps terminal primary; stored extras; unstored unava
   // Chart UI must not import storage-policy DISCOVERY_CHART_INTERVALS directly (STORED_* / UNAVAILABLE_* helpers only).
   assert.doesNotMatch(src, /(?<!UNAVAILABLE_|STORED_)DISCOVERY_CHART_INTERVALS/);
   assert.doesNotMatch(src, /from ["']@\/lib\/discovery\/storage-policy["']/);
-  assert.match(src, /TradingView Lightweight Charts/);
-  assert.match(src, /mapDiscoveryCandlesToChart|retainedHistoryCopy/);
+  assert.match(src, /mapDiscoveryCandlesToChart/);
   assert.match(src, /showVolume=\{hasVolume\}/);
+  assert.match(src, /No chart data/);
+  assert.doesNotMatch(src, /retainedHistoryCopy/);
 });
 
 check("terminal-chart.ts imports intervals from terminal-metrics (does not redefine primary)", () => {

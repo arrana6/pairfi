@@ -19,6 +19,8 @@ export type FreshnessPillProps = {
   label?: string;
   /** Full tooltip. When set, replaces the default age + freshness + coverage sentence. */
   detail?: string;
+  /** Dot + age only — for dense screener pair sublines. Full detail stays in the tooltip. */
+  compact?: boolean;
   className?: string;
 };
 
@@ -33,7 +35,15 @@ const DOT: Record<FreshnessStatus, string> = {
  * (complete | partial | unavailable | unknown). Coverage always speaks about PairFi's indexed scope, never the whole chain.
  * State is carried by text and the dot shape, not by color alone.
  */
-export function FreshnessPill({ status, ageSeconds, coverage, label, detail: detailOverride, className }: FreshnessPillProps) {
+export function FreshnessPill({
+  status,
+  ageSeconds,
+  coverage,
+  label,
+  detail: detailOverride,
+  compact = false,
+  className,
+}: FreshnessPillProps) {
   const age = status === "unknown" ? null : formatAge(ageSeconds);
   const headline = label ?? FRESHNESS_LABEL[status];
   const detail = detailOverride ?? [
@@ -43,6 +53,21 @@ export function FreshnessPill({ status, ageSeconds, coverage, label, detail: det
   ]
     .filter(Boolean)
     .join(" ");
+  if (compact) {
+    return (
+      <span
+        className={cn("pf-terminal inline-flex shrink-0 items-center gap-1 text-pf-fg-3", className)}
+        data-freshness={status}
+        data-coverage={coverage ?? undefined}
+        data-compact=""
+        title={detail}
+      >
+        <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", DOT[status])} />
+        {age ? <span className="font-mono tabular-nums pf-t-micro">{age}</span> : null}
+        <span className="sr-only">{headline}{coverage ? `, ${COVERAGE_LABEL[coverage]}` : ""}</span>
+      </span>
+    );
+  }
   return (
     <span
       className={cn(

@@ -11,7 +11,6 @@ import {
   coerceTerminalChartInterval,
   extraStoredChartIntervals,
   mapDiscoveryCandlesToChart,
-  retainedHistoryCopy,
   type DiscoveryChartSelectableInterval,
   type TerminalChartInterval,
 } from "@/lib/discovery/terminal-chart";
@@ -43,7 +42,7 @@ export function DiscoveryMarketChart({
   const extraStored = useMemo(() => extraStoredChartIntervals(), []);
   const chartInterval = lockedInterval ?? coerceTerminalChartInterval(sp.get("tf"));
   const { data, isLoading, isError, refetch } = useDiscoveryCandles(chainId, venueId, poolId, chartInterval);
-  const { candles, hasUsd, hasVolume, emptyReason } = useMemo(
+  const { candles, hasUsd, hasVolume } = useMemo(
     () => mapDiscoveryCandlesToChart(data?.candles ?? []),
     [data],
   );
@@ -122,7 +121,6 @@ export function DiscoveryMarketChart({
       ) : isError ? (
         <UnavailableState
           title="Chart unavailable"
-          description="PairFi could not load indexed candles for this market. No candles are invented."
           compact
           retry={
             <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
@@ -131,11 +129,7 @@ export function DiscoveryMarketChart({
           }
         />
       ) : candles.length === 0 ? (
-        <EmptyState
-          title="No candles in retained history"
-          description={emptyReason ?? "No indexed candles for this interval."}
-          compact
-        />
+        <EmptyState title="No chart data" compact />
       ) : (
         <div className="h-[280px] min-w-0 md:h-[380px]">
           <CandleChart
@@ -149,13 +143,6 @@ export function DiscoveryMarketChart({
           />
         </div>
       )}
-
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-2 pf-t-micro text-pf-fg-3">
-        <span>{retainedHistoryCopy(chartInterval, quoteSymbol, hasVolume)}</span>
-        <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className="text-pf-fg-3 hover:text-pf-fg-2">
-          Charts by TradingView Lightweight Charts™
-        </a>
-      </div>
     </section>
   );
 }

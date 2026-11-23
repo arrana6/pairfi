@@ -44,9 +44,11 @@ export type ScreenerSortColumn =
   | "price"
   | "m5"
   | "h1"
+  | "h24"
   | "liquidity"
   | "vol5m"
   | "vol1h"
+  | "vol24h"
   | "buys"
   | "sells"
   | "txns"
@@ -112,8 +114,32 @@ export function parseScreenerBoard(board: string | null | undefined, legacyNew: 
 }
 
 export function isScreenerSortColumn(value: string | null | undefined): value is ScreenerSortColumn {
-  return value === "pair" || value === "price" || value === "m5" || value === "h1" || value === "liquidity"
-    || value === "vol5m" || value === "vol1h" || value === "buys" || value === "sells" || value === "txns" || value === "age";
+  return value === "pair" || value === "price" || value === "m5" || value === "h1" || value === "h24" || value === "liquidity"
+    || value === "vol5m" || value === "vol1h" || value === "vol24h" || value === "buys" || value === "sells" || value === "txns" || value === "age";
+}
+
+/** 24h change from the market row (board-aligned). Blank stays unavailable — never invent 0. */
+export function present24hChange(row: Pick<DiscoveryMarketRow, "change24hPct">): ScreenerPresent {
+  if (row.change24hPct != null && String(row.change24hPct).trim() !== "") {
+    return { kind: "value", value: row.change24hPct };
+  }
+  return { kind: "unavailable", reason: "24h change not reported for this pool." };
+}
+
+/**
+ * 24h USD volume from the market row. Incomplete/unavailable metricsCoverage withholds the figure.
+ * Measured zero only when a numeric string is present.
+ */
+export function present24hVolumeUsd(
+  row: Pick<DiscoveryMarketRow, "volume24hUsd" | "metricsCoverage">,
+): ScreenerPresent {
+  if (row.metricsCoverage === "incomplete") {
+    return { kind: "unavailable", reason: INCOMPLETE_WINDOW_REASON };
+  }
+  if (row.volume24hUsd != null && String(row.volume24hUsd).trim() !== "") {
+    return { kind: "value", value: row.volume24hUsd };
+  }
+  return { kind: "unavailable", reason: "24h USD volume not reported for this pool." };
 }
 
 /** Exact market page href, or null when the row is not a well-formed 4663 Discovery identity. */
@@ -290,46 +316,46 @@ export function rankingUnavailableCopy(
   board: ScreenerBoard | undefined,
   rankingReason: string | null | undefined,
 ): { title: string; description: string; badgeDetail: string } {
-  const badgeDetail = "This board is not ranked. Missing volume is not zero. Coverage is PairFi's indexed scope, not the whole chain.";
+  const badgeDetail = "This board is not ranked. Missing volume is not zero.";
   const safeReason = rankingReason && rankingReason.trim() && !INFRA_BLAME.test(rankingReason) ? rankingReason.trim() : null;
   if (rankingReason?.includes("cannot apply them")) {
     return {
-      title: "Filters are unavailable on hosted Discovery",
-      description: "Liquidity, volume, activity, and age bounds stay off. PairFi will not treat a missing value as zero.",
+      title: "Filters unavailable",
+      description: "Liquidity, volume, activity, and age filters stay off until Discovery can apply them.",
       badgeDetail,
     };
   }
   if (board === "trending") {
     return {
       title: "Trending is unavailable",
-      description: safeReason ?? "Trending stays unlabeled until a metric cursor covers the closed 24h window. PairFi will not invent a score.",
+      description: safeReason ?? "Needs a complete 24h metric window.",
       badgeDetail,
     };
   }
   if (board === "volume") {
     return {
       title: "Volume ranking is unavailable",
-      description: safeReason ?? "Volume stays unlabeled until USD volume over the closed 24h window is complete. Incomplete volume stays blank.",
+      description: safeReason ?? "Needs complete 24h USD volume.",
       badgeDetail,
     };
   }
   if (board === "gainers") {
     return {
       title: "Gainers ranking is unavailable",
-      description: safeReason ?? "Gainers stay unlabeled until the closed 1h terminal window is covered. PairFi will not invent a percent change.",
+      description: safeReason ?? "Needs a complete 1h window.",
       badgeDetail,
     };
   }
   if (board === "losers") {
     return {
       title: "Losers ranking is unavailable",
-      description: safeReason ?? "Losers stay unlabeled until the closed 1h terminal window is covered. PairFi will not invent a percent change.",
+      description: safeReason ?? "Needs a complete 1h window.",
       badgeDetail,
     };
   }
   return {
     title: "Board unavailable",
-    description: safeReason ?? "PairFi will not label this board as ranked until Discovery metrics cover the window.",
+    description: safeReason ?? "Ranking needs covered Discovery metrics.",
     badgeDetail,
   };
 }
@@ -353,12 +379,16 @@ function sortKeyFor(row: DiscoveryMarketRow, columnId: ScreenerSortColumn, nowMs
       return numericSortKey(presentWindowChange(row.windows, "m5"));
     case "h1":
       return numericSortKey(presentWindowChange(row.windows, "h1"));
+    case "h24":
+      return numericSortKey(present24hChange(row));
     case "liquidity":
       return liquiditySortKey(row);
     case "vol5m":
       return numericSortKey(presentWindowVolumeUsd(row.windows, "m5"));
     case "vol1h":
       return numericSortKey(presentWindowVolumeUsd(row.windows, "h1"));
+    case "vol24h":
+      return numericSortKey(present24hVolumeUsd(row));
     case "buys":
       return numericSortKey(presentBuys(row.windows));
     case "sells":

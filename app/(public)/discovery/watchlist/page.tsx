@@ -2,12 +2,27 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { EmptyState, LoadingRows, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
+import {
+  ChangeCell,
+  EmptyState,
+  LoadingRows,
+  MetricValue,
+  PairGlyph,
+  TerminalSurface,
+  UnavailableState,
+  formatAge,
+} from "@/components/terminal-ui";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
+import {
+  marketAgeSeconds,
+  present24hChange,
+  presentWindowChange,
+  venueLabel,
+} from "@/components/terminal/market-screener-model";
 import { useDiscoveryMarket, useDiscoverySearch } from "@/hooks/use-api";
+import { formatUsdPrice } from "@/lib/format";
 import { discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
-import { venueLabel } from "@/components/terminal/market-screener-model";
 
 export default function DiscoveryWatchlistPage() {
   const watchlist = useDiscoveryWatchlist();
@@ -23,7 +38,9 @@ export default function DiscoveryWatchlistPage() {
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
       <nav className="pf-t-xs text-pf-fg-3">
-        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">← Markets</Link>
+        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">
+          ← Terminal
+        </Link>
       </nav>
       <header className="border-b border-pf-line pb-3">
         <h1 className="pf-t-xl m-0 font-semibold text-pf-fg-1">Watchlist</h1>
@@ -38,7 +55,9 @@ export default function DiscoveryWatchlistPage() {
           if (ref) watchlist.toggle(ref.marketKey);
         }}
       >
-        <label className="sr-only" htmlFor="watchlist-search">Find a market to save</label>
+        <label className="sr-only" htmlFor="watchlist-search">
+          Find a market to save
+        </label>
         <input
           id="watchlist-search"
           value={draft}
@@ -57,14 +76,28 @@ export default function DiscoveryWatchlistPage() {
         ) : search.data.markets.length === 0 ? (
           <EmptyState title="No matching markets" description="Search only returns indexed Discovery markets." compact />
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {search.data.markets.slice(0, 8).map((market) => (
-              <li key={market.marketKey}>
-                <button type="button" onClick={() => watchlist.toggle(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-                  {watchlist.saved.has(market.marketKey) ? "Remove from watchlist" : "Add to watchlist"} {market.pair} · {venueLabel(market.venueId, market.venueName)}
-                </button>
-              </li>
-            ))}
+          <ul className="m-0 flex list-none flex-col gap-1 border border-pf-line p-0">
+            {search.data.markets.slice(0, 8).map((market) => {
+              const [base, quote] = (market.pair ?? "").split("/");
+              return (
+                <li key={market.marketKey} className="flex items-center justify-between gap-2 border-b border-pf-line px-3 py-2 last:border-0">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <PairGlyph baseSymbol={market.base.symbol ?? base ?? "—"} quoteSymbol={market.quote.symbol ?? quote ?? "—"} size={16} />
+                    <span className="min-w-0 truncate pf-t-sm text-pf-fg-1">
+                      {market.pair}
+                      <span className="text-pf-fg-3"> · {venueLabel(market.venueId, market.venueName)}</span>
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => watchlist.toggle(market.marketKey)}
+                    className="shrink-0 pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                  >
+                    {watchlist.saved.has(market.marketKey) ? "Remove" : "Add"}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )
       ) : null}
@@ -81,16 +114,43 @@ export default function DiscoveryWatchlistPage() {
 
       {!watchlist.ready ? <LoadingRows rows={4} label="Loading watchlist" /> : null}
       {watchlist.ready && watchlist.marketKeys.length === 0 ? (
-        <EmptyState title="No saved markets" description="Save a pool from the screener or market page. The list stays in this browser." />
+        <EmptyState
+          title="No saved markets"
+          description="Star a pool from the Terminal screener. The list stays in this browser."
+          action={
+            <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Open Terminal
+            </Link>
+          }
+        />
       ) : null}
       {watchlist.ready && watchlist.marketKeys.length > 0 && visible.length === 0 ? (
         <EmptyState title="No saved markets match this filter" description="The watchlist itself is unchanged." compact />
       ) : null}
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {visible.map((marketKey) => (
-          <WatchlistRow key={marketKey} marketKey={marketKey} onRemove={() => watchlist.toggle(marketKey)} />
-        ))}
-      </ul>
+
+      {visible.length > 0 ? (
+        <div className="overflow-x-auto border border-pf-line">
+          <table className="w-full min-w-[36rem] border-collapse pf-t-sm">
+            <thead>
+              <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
+                <th className="px-3 py-2 font-medium">Pair</th>
+                <th className="px-3 py-2 text-right font-medium">Price</th>
+                <th className="px-3 py-2 text-right font-medium">1h</th>
+                <th className="px-3 py-2 text-right font-medium">24h</th>
+                <th className="px-3 py-2 text-right font-medium">Age</th>
+                <th className="px-3 py-2 text-right font-medium">
+                  <span className="sr-only">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((marketKey) => (
+                <WatchlistRow key={marketKey} marketKey={marketKey} onRemove={() => watchlist.toggle(marketKey)} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </TerminalSurface>
   );
 }
@@ -100,21 +160,58 @@ function WatchlistRow({ marketKey, onRemove }: { marketKey: string; onRemove: ()
   const query = useDiscoveryMarket(ref ? String(ref.chainId) : undefined, ref?.venueId, ref?.poolId);
   const href = ref ? discoveryMarketHref(ref) : TERMINAL_HOME_HREF;
   const market = query.data?.market;
+  const [base, quote] = (market?.pair ?? "").split("/");
+  const baseSymbol = market?.base.symbol ?? base?.trim() ?? "—";
+  const quoteSymbol = market?.quote.symbol ?? quote?.trim() ?? "—";
+  const h1 = presentWindowChange(market?.windows, "h1");
+  const h24 = market ? present24hChange(market) : { kind: "unavailable" as const, reason: "Market unavailable." };
+  const age = formatAge(marketAgeSeconds(market?.createdAt));
+
   return (
-    <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 border border-pf-line px-3 py-2">
-      <div className="min-w-0">
-        <Link href={href} className="pf-t-sm font-medium text-pf-fg-1 hover:underline">
-          {market?.pair ?? marketKey}
+    <tr className="border-b border-pf-line last:border-0">
+      <th scope="row" className="px-3 py-2.5 text-left font-medium">
+        <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
+          <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate">
+              {baseSymbol}
+              <span className="text-pf-fg-3"> / {quoteSymbol}</span>
+            </span>
+            <span className="pf-t-xs block truncate text-pf-fg-3">
+              {ref ? venueLabel(ref.venueId, market?.venueName) : "Invalid market key"}
+              {query.isLoading ? " · loading" : ""}
+              {query.isError ? " · unavailable" : ""}
+            </span>
+          </span>
         </Link>
-        <p className="pf-t-xs m-0 text-pf-fg-3">
-          {ref ? venueLabel(ref.venueId, market?.venueName) : "Invalid market key"}
-          {query.isLoading ? " · loading" : ""}
-          {query.isError ? " · market unavailable" : ""}
-        </p>
-      </div>
-      <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
-        Remove
-      </button>
-    </li>
+      </th>
+      <td className="px-3 py-2.5 text-right">
+        <MetricValue
+          value={market?.priceUsd != null ? formatUsdPrice(market.priceUsd) : null}
+          reason={market?.priceUsd == null ? "No USD price yet." : undefined}
+          size="sm"
+        />
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        <ChangeCell
+          value={h1.kind === "value" ? h1.value : null}
+          reason={h1.kind === "unavailable" ? h1.reason : undefined}
+        />
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        <ChangeCell
+          value={h24.kind === "value" ? h24.value : null}
+          reason={h24.kind === "unavailable" ? h24.reason : undefined}
+        />
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        <MetricValue value={age} reason={age ? undefined : "Age unknown."} size="sm" tone="muted" />
+      </td>
+      <td className="px-3 py-2.5 text-right">
+        <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+          Remove
+        </button>
+      </td>
+    </tr>
   );
 }

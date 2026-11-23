@@ -28,7 +28,6 @@ import {
 import { mulPrice } from "@/lib/discovery/pricing";
 import { feeLabel, pairIdentity, tokenAmount } from "@/lib/discovery/terminal";
 import type { DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
-import { RETAINED_HISTORY_LABEL } from "@/lib/discovery/terminal-chart";
 import {
   DEFAULT_LARGE_TRADE_USD,
   LARGE_TRADE_USD_PRESETS,
@@ -36,7 +35,7 @@ import {
   filterLargeTrades,
   swapNotionalUsd,
 } from "@/lib/discovery/terminal-trades";
-import { formatCount, formatDecimalString, formatQuotePrice, formatUsd, shortAddress, timeAgo } from "@/lib/format";
+import { formatCount, formatDecimalString, formatQuotePrice, formatUsd, formatUsdPrice, shortAddress, timeAgo } from "@/lib/format";
 import {
   DISCOVERY_CHAIN_ID,
   discoveryMarketHref,
@@ -50,10 +49,7 @@ import {
   V3_LIQUIDITY_USD_LABEL,
   V3_LIQUIDITY_USD_REASON,
   UNKNOWN_LIQUIDITY_USD_REASON,
-  WINDOW_COVERAGE_LABEL,
-  screenerCoverageNote,
   screenerRowFreshness,
-  windowCoverageNote,
 } from "@/components/terminal/market-screener-model";
 import { cn } from "@/lib/utils";
 
@@ -138,6 +134,60 @@ function buildMarketRef(chainId: string, venueId: string, poolId: string, poolMa
   return marketRefFrom({ chainId, venueId, poolId, poolManager });
 }
 
+type MarketPane = "chart" | "trades" | "info";
+
+/** Desktop: chart | trades side-by-side. Mobile: tabbed Chart / Trades / Info. */
+function MarketPaneTabs({
+  chart,
+  trades,
+  info,
+}: {
+  chart: ReactNode;
+  trades: ReactNode;
+  info: ReactNode;
+}) {
+  const [pane, setPane] = useState<MarketPane>("chart");
+  return (
+    <>
+      <div className="flex gap-1 border-b border-pf-line lg:hidden" role="tablist" aria-label="Market panels">
+        {(
+          [
+            ["chart", "Chart"],
+            ["trades", "Trades"],
+            ["info", "Info"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={pane === id}
+            onClick={() => setPane(id)}
+            className={cn(
+              "h-9 flex-1 pf-t-sm font-medium",
+              pane === id ? "border-b-2 border-pf-accent text-pf-fg-1" : "text-pf-fg-3",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="hidden min-w-0 gap-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:items-start">
+        <div className="min-w-0 lg:sticky lg:top-[calc(var(--pf-header-h)+0.75rem)]">{chart}</div>
+        <div className="min-w-0 max-h-[min(70vh,40rem)] overflow-auto border-l border-pf-line pl-4">{trades}</div>
+      </div>
+      <div className="hidden lg:block">{info}</div>
+
+      <div className="lg:hidden">
+        {pane === "chart" ? chart : null}
+        {pane === "trades" ? trades : null}
+        {pane === "info" ? info : null}
+      </div>
+    </>
+  );
+}
+
 /** Professional Discovery market detail workspace for one pool (chain 4663). */
 export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, className }: MarketWorkspaceProps) {
   const watchlist = useDiscoveryWatchlist();
@@ -183,9 +233,6 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const windows = m.windows;
   const freshness = m.freshness;
   const fresh = screenerRowFreshness({ freshness, lastSwapAt: m.lastSwapAt, metricsAsOf: m.metricsAsOf }, nowMs);
-  const coverage = screenerCoverageNote(windows);
-  const m5Coverage = windowCoverageNote(windows?.m5?.coverage);
-  const h1Coverage = windowCoverageNote(windows?.h1?.coverage);
   const related = data.relatedMarkets ?? [];
   const otherPools = related.filter((r) => pairIdentity(r) === pairIdentity(m));
   const liquidity = liquidityLabel(m, baseSymbol, quoteSymbol, venueId);
@@ -194,206 +241,189 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const fdv = supply != null && m.priceUsd != null ? mulPrice(supply, m.priceUsd) : null;
   const vol5 = formatWindowVolume(windows?.m5, quoteSymbol);
   const vol1h = formatWindowVolume(windows?.h1, quoteSymbol);
+  const vol24 =
+    m.volume24hUsd != null && String(m.volume24hUsd).trim() !== ""
+      ? { value: formatUsd(m.volume24hUsd), reason: null as string | null }
+      : { value: null as string | null, reason: null as string | null };
   const trades5 = formatWindowCount(windows?.m5?.trades, windows?.m5, "Trades");
   const buys5 = formatWindowCount(windows?.m5?.buys, windows?.m5, "Buys");
   const sells5 = formatWindowCount(windows?.m5?.sells, windows?.m5, "Sells");
   const trades1h = formatWindowCount(windows?.h1?.trades, windows?.h1, "Trades");
   const buys1h = formatWindowCount(windows?.h1?.buys, windows?.h1, "Buys");
   const sells1h = formatWindowCount(windows?.h1?.sells, windows?.h1, "Sells");
+  const change1h =
+    windows?.h1?.priceChangePct ??
+    (m.change1hPct != null && String(m.change1hPct).trim() !== "" ? m.change1hPct : null);
+  const change24h = m.change24hPct != null && String(m.change24hPct).trim() !== "" ? m.change24hPct : null;
+  const txns =
+    trades1h.value ??
+    trades5.value ??
+    (m.trades24h != null ? formatCount(m.trades24h) : m.tradeCount != null ? formatCount(m.tradeCount) : null);
 
   const stripItems: Stat[] = [
     {
       id: "price",
       label: "Price",
-      value: price,
-      reason: price == null ? "No indexed price for this market yet." : null,
-      sub: windows?.m5 ? (
-        <ChangeCell value={windows.m5.priceChangePct} reason={windows.m5.priceChangeReason ?? windows.m5.reason ?? "5m change was not sent for this market."} />
-      ) : (
-        <span className="text-pf-fg-3">5m change unavailable</span>
-      ),
+      value: price ?? (m.priceUsd != null ? formatUsdPrice(m.priceUsd) : null),
+      reason: null,
+      sub: windows?.m5?.priceChangePct != null ? <ChangeCell value={windows.m5.priceChangePct} /> : null,
     },
     {
       id: "chg1h",
-      label: "1h change",
-      value: windows?.h1 ? (
-        <ChangeCell value={windows.h1.priceChangePct} reason={windows.h1.priceChangeReason ?? windows.h1.reason ?? "1h change was not sent for this market."} />
-      ) : null,
-      reason: windows ? null : "Window metrics were not sent for this market.",
+      label: "1h",
+      value: change1h != null ? <ChangeCell value={change1h} /> : null,
+      reason: null,
+    },
+    {
+      id: "chg24h",
+      label: "24h",
+      value: change24h != null ? <ChangeCell value={change24h} /> : null,
+      reason: null,
     },
     {
       id: "liq",
       label: "Liquidity",
       value: liquidity.value,
-      reason: liquidity.reason,
-      sub: liquidity.note ? <span className="text-pf-fg-3">{liquidity.note}</span> : null,
+      reason: null,
     },
     {
-      id: "vol5",
-      label: "Volume 5m",
-      value: vol5.value,
-      reason: vol5.reason,
-      sub: <span className="text-pf-fg-3">{m5Coverage === "complete" ? "Closed window" : WINDOW_COVERAGE_LABEL[m5Coverage]}</span>,
-    },
-    {
-      id: "vol1h",
-      label: "Volume 1h",
-      value: vol1h.value,
-      reason: vol1h.reason,
-      sub: <span className="text-pf-fg-3">{h1Coverage === "complete" ? "Closed window" : WINDOW_COVERAGE_LABEL[h1Coverage]}</span>,
-    },
-    {
-      id: "txns5",
-      label: "Txns 5m",
-      value: trades5.value,
-      reason: trades5.reason,
+      id: "vol",
+      label: "Volume",
+      value: vol24.value ?? vol1h.value ?? vol5.value,
+      reason: null,
       sub:
-        buys5.value != null && sells5.value != null ? (
+        vol24.value != null ? (
+          <span className="text-pf-fg-3">24h</span>
+        ) : vol1h.value != null ? (
+          <span className="text-pf-fg-3">1h</span>
+        ) : vol5.value != null ? (
+          <span className="text-pf-fg-3">5m</span>
+        ) : null,
+    },
+    {
+      id: "txns",
+      label: "Txns",
+      value: txns,
+      reason: null,
+      sub:
+        buys1h.value != null && sells1h.value != null ? (
+          <span className="font-mono tabular-nums text-pf-fg-3">
+            {buys1h.value}B / {sells1h.value}S
+          </span>
+        ) : buys5.value != null && sells5.value != null ? (
           <span className="font-mono tabular-nums text-pf-fg-3">
             {buys5.value}B / {sells5.value}S
           </span>
-        ) : (
-          <span className="text-pf-fg-3">{buys5.reason ?? sells5.reason ?? "Buys/sells unavailable"}</span>
-        ),
+        ) : null,
     },
   ];
 
   return (
-    <TerminalSurface className={cn("flex min-w-0 flex-col gap-5", className)}>
+    <TerminalSurface className={cn("flex min-w-0 flex-col gap-4", className)}>
       <nav className="pf-t-xs text-pf-fg-3">
         <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">
-          ← Markets
+          ← Terminal
         </Link>
       </nav>
 
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-4 border-b border-pf-line pb-4">
-        <div className="min-w-0 space-y-2">
+      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-pf-line pb-3">
+        <div className="min-w-0 space-y-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
             <h1 className="pf-t-2xl m-0 min-w-0 font-semibold tracking-tight text-pf-fg-1">
               {baseSymbol} <span className="text-pf-fg-3">/</span> {quoteSymbol}
             </h1>
           </div>
-          <p className="pf-t-sm m-0 text-pf-fg-2">
-            Robinhood Chain {DISCOVERY_CHAIN_ID} · {m.venueName}
-            <span className="text-pf-fg-3"> · {ref.venueId}</span>
+          <p className="pf-t-xs m-0 text-pf-fg-3">
+            {m.venueName} · {timeAgo(m.createdAt)}
+            {m.lastSwapAt ? ` · last trade ${timeAgo(m.lastSwapAt)}` : ""}
           </p>
-          <p className="pf-t-xs m-0 max-w-[68ch] text-pf-fg-3">
-            5m and 1h volume, trades, buys, and sells appear only when that window&apos;s coverage is complete. A dash is missing data, not zero. 24h volume uses the same closed window as the Volume board. Venue-specific claims are limited to the indexed venue id.
-          </p>
-          <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 pf-t-xs text-pf-fg-3">
-            <div className="min-w-0">
-              <dt className="inline text-pf-fg-3">Pool ID </dt>
-              <dd className="inline break-all font-mono text-pf-fg-2" title={ref.poolId}>
-                {shortAddress(ref.poolId, 8)}
-              </dd>
-            </div>
+          <p className="pf-t-xs m-0 font-mono text-pf-fg-3" title={ref.poolId}>
+            {shortAddress(ref.poolId, 10)}
             {ref.poolManager ? (
-              <div className="min-w-0">
-                <dt className="inline text-pf-fg-3">PoolManager </dt>
-                <dd className="inline">
-                  <ExplorerLink value={ref.poolManager} kind="address" chainId={chain} />
-                </dd>
-              </div>
+              <>
+                {" · "}
+                <ExplorerLink value={ref.poolManager} kind="address" chainId={chain} />
+              </>
             ) : null}
-            <div>
-              <dt className="inline text-pf-fg-3">Created </dt>
-              <dd className="inline text-pf-fg-2">{timeAgo(m.createdAt)}</dd>
-            </div>
-          </dl>
+          </p>
         </div>
 
         <div className="flex w-full min-w-0 flex-col items-stretch gap-2 text-left sm:w-auto sm:items-end sm:text-right">
-          <MetricValue value={price} reason={price == null ? "No indexed price." : null} size="xl" />
+          <MetricValue value={price} size="xl" />
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} coverage={coverage} />
-            <Link href={discoveryCompareHref([ref.marketKey])} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+            <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} compact />
+            <Link href={discoveryCompareHref([ref.marketKey])} className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1">
               Compare
             </Link>
             <button
               type="button"
               aria-pressed={saved}
               onClick={() => watchlist.toggle(ref.marketKey)}
-              className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+              className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1"
             >
-              {saved ? "Saved on this browser" : "Save to watchlist"}
+              {saved ? "★ Saved" : "☆ Watch"}
             </button>
-            <span
-              className="pf-t-xs inline-flex items-center gap-1.5 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 py-0.5 text-pf-fg-2"
-              title="5m window coverage within PairFi indexed scope"
-              data-window-coverage="m5"
-            >
-              <span className="font-medium text-pf-fg-1">5m</span>
-              <span className="min-w-0 truncate">{WINDOW_COVERAGE_LABEL[m5Coverage]}</span>
-            </span>
-            <span
-              className="pf-t-xs inline-flex items-center gap-1.5 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 py-0.5 text-pf-fg-2"
-              title="1h window coverage within PairFi indexed scope"
-              data-window-coverage="h1"
-            >
-              <span className="font-medium text-pf-fg-1">1h</span>
-              <span className="min-w-0 truncate">{WINDOW_COVERAGE_LABEL[h1Coverage]}</span>
-            </span>
           </div>
-          <p className="pf-t-micro m-0 max-w-[28ch] text-pf-fg-3">{RETAINED_HISTORY_LABEL}</p>
         </div>
       </header>
 
-      <StatStrip items={stripItems} label="Market windows" columns={6} />
+      <StatStrip items={stripItems} label="Market stats" columns={6} />
 
-      <Section
-        title="Chart"
-        description="5m / 1h primary · extra TFs only when stored"
-        actions={<span className="pf-t-micro text-pf-fg-3">Unstored resolutions stay unavailable</span>}
-      >
-        <DiscoveryMarketChart chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} />
-      </Section>
-
-      <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-        <Section title="Activity" description="Closed 5m / 1h windows">
-          <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
-        </Section>
-        <Section title="Pool" description={m.venueName}>
-          <PoolFacts m={m} chain={chain} v4={v4} v3={v3} liquidity={liquidity} />
-        </Section>
-      </div>
-
-      <Section title="Token" description={m.base.name || baseSymbol}>
-        <TokenFacts
-          m={m}
-          chain={chain}
-          baseSymbol={baseSymbol}
-          price={price}
-          supply={supply}
-          fdv={fdv}
-          assetHref={links.researchHref}
-        />
-      </Section>
-
-      <Section title="Recent trades" description="Indexed swaps · retained history only">
-        <TradesTable
-          swaps={data.swaps}
-          m={m}
-          chain={chain}
-          chainId={chainId}
-          venueId={venueId}
-          poolId={poolId}
-          initialCursor={data.nextSwapCursor ?? null}
-          baseSymbol={baseSymbol}
-          quoteSymbol={quoteSymbol}
-        />
-      </Section>
-
-      <Section title="Large trades" description="Indexed swaps at or above a USD threshold · retained history only">
-        <LargeTradesPanel swaps={data.swaps} m={m} chain={chain} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
-      </Section>
-
-      <Section title="Other pools" description={`${baseSymbol} / ${quoteSymbol}`}>
-        <OtherPools
-          pools={otherPools}
-          browseHref={`${TERMINAL_HOME_HREF}?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
-        />
-      </Section>
+      <MarketPaneTabs
+        chart={
+          <Section title="Chart">
+            <DiscoveryMarketChart chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} />
+          </Section>
+        }
+        trades={
+          <Section title="Trades">
+            <TradesTable
+              swaps={data.swaps}
+              m={m}
+              chain={chain}
+              chainId={chainId}
+              venueId={venueId}
+              poolId={poolId}
+              initialCursor={data.nextSwapCursor ?? null}
+              baseSymbol={baseSymbol}
+              quoteSymbol={quoteSymbol}
+            />
+          </Section>
+        }
+        info={
+          <div className="flex min-w-0 flex-col gap-5">
+            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+              <Section title="Activity">
+                <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
+              </Section>
+              <Section title="Pool">
+                <PoolFacts m={m} chain={chain} v4={v4} v3={v3} liquidity={liquidity} />
+              </Section>
+            </div>
+            <Section title="Token">
+              <TokenFacts
+                m={m}
+                chain={chain}
+                baseSymbol={baseSymbol}
+                price={price}
+                supply={supply}
+                fdv={fdv}
+                assetHref={links.researchHref}
+              />
+            </Section>
+            <Section title="Large trades">
+              <LargeTradesPanel swaps={data.swaps} m={m} chain={chain} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
+            </Section>
+            <Section title="Other pools">
+              <OtherPools
+                pools={otherPools}
+                browseHref={`${TERMINAL_HOME_HREF}?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
+              />
+            </Section>
+          </div>
+        }
+      />
 
       <MarketCommandCenter
         baseToken={m.base.address}
@@ -430,11 +460,7 @@ function WindowActivityTable({
   sells1h: { value: string | null; reason: string | null };
 }) {
   if (!windows) {
-    return (
-      <p className="pf-t-sm m-0 text-pf-fg-3">
-        Window metrics were not sent for this market. Treat 5m/1h activity as unavailable — PairFi does not invent values.
-      </p>
-    );
+    return <p className="pf-t-sm m-0 py-4 text-center text-pf-fg-3">No activity yet</p>;
   }
 
   const rows: { key: string; label: string; w: DiscoveryWindowMetrics }[] = [
@@ -444,10 +470,10 @@ function WindowActivityTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[28rem] border-collapse pf-t-sm">
+      <table className="w-full min-w-[24rem] border-collapse pf-t-sm">
         <thead>
           <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
-            {["Window", "Change", "Volume", "Buys", "Sells", "Txns", "Coverage"].map((h) => (
+            {["Window", "Change", "Volume", "Buys", "Sells", "Txns"].map((h) => (
               <th key={h} className="px-2 py-2 font-medium">
                 {h}
               </th>
@@ -466,21 +492,20 @@ function WindowActivityTable({
                   {label}
                 </th>
                 <td className="px-2 py-2.5">
-                  <ChangeCell value={w.priceChangePct} reason={w.priceChangeReason ?? w.reason} />
+                  <ChangeCell value={w.priceChangePct} />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={vol.value} reason={vol.reason} size="sm" />
+                  <MetricValue value={vol.value} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? buys1h.value ?? buys.value : buys.value} reason={buys.reason} size="sm" />
+                  <MetricValue value={key === "h1" ? buys1h.value ?? buys.value : buys.value} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? sells1h.value ?? sells.value : sells.value} reason={sells.reason} size="sm" />
+                  <MetricValue value={key === "h1" ? sells1h.value ?? sells.value : sells.value} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? trades1h.value ?? trades.value : trades.value} reason={trades.reason} size="sm" />
+                  <MetricValue value={key === "h1" ? trades1h.value ?? trades.value : trades.value} size="sm" />
                 </td>
-                <td className="px-2 py-2.5 pf-t-xs text-pf-fg-2">{WINDOW_COVERAGE_LABEL[windowCoverageNote(w.coverage)]}</td>
               </tr>
             );
           })}
@@ -648,18 +673,14 @@ function TradesTable({
       });
       setCursor(page.nextCursor);
     } catch {
-      setError("More trades could not be loaded from retained indexed history.");
+      setError("Could not load more trades.");
     } finally {
       setLoading(false);
     }
   }
 
   if (swaps.length === 0) {
-    return (
-      <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">
-        No trades in retained indexed history for this market.
-      </p>
-    );
+    return <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">No trades yet</p>;
   }
 
   return (
@@ -758,28 +779,23 @@ function LargeTradesPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="pf-t-xs m-0 text-pf-fg-3">
-          Among the latest indexed swaps returned for this market. Missing USD size is withheld, not drawn as $0.
-        </p>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Large trade USD threshold">
-          {LARGE_TRADE_USD_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              aria-pressed={thresholdUsd === preset}
-              onClick={() => setThreshold(preset)}
-              className={cn(
-                "rounded-[var(--pf-radius)] px-2.5 py-1 pf-t-xs font-medium",
-                thresholdUsd === preset
-                  ? "bg-pf-accent/15 text-pf-accent"
-                  : "text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-2",
-              )}
-            >
-              ≥ ${preset.toLocaleString("en-US")}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-1" role="group" aria-label="Large trade USD threshold">
+        {LARGE_TRADE_USD_PRESETS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            aria-pressed={thresholdUsd === preset}
+            onClick={() => setThreshold(preset)}
+            className={cn(
+              "rounded-[var(--pf-radius)] px-2.5 py-1 pf-t-xs font-medium",
+              thresholdUsd === preset
+                ? "bg-pf-accent/15 text-pf-accent"
+                : "text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-2",
+            )}
+          >
+            ≥ ${preset.toLocaleString("en-US")}
+          </button>
+        ))}
       </div>
 
       {filtered.unavailableReason ? (
@@ -849,7 +865,7 @@ function OtherPools({
         Browse all pools →
       </Link>
       {pools.length === 0 ? (
-        <p className="pf-t-sm m-0 text-pf-fg-3">No other pools in the related result set.</p>
+        <p className="pf-t-sm m-0 text-pf-fg-3">No other pools</p>
       ) : (
         <ul className="m-0 grid list-none gap-0 p-0 md:grid-cols-2">
           {pools.map((r) => {

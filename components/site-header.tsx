@@ -54,17 +54,11 @@ export function SiteHeader() {
         {isTestnet && !onDiscovery && (
           <Banner tone="warn">PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
         )}
-        {liveData && onDiscovery && (
-          <Banner tone="info">
-            Market data: Robinhood Chain live (Uniswap + GeckoTerminal). Trading and launch use the connected wallet chain. Demo numbers are never mixed in.
-          </Banner>
-        )}
+        {liveData && onDiscovery && <Banner tone="info">Live · Robinhood Chain 4663</Banner>}
         {preview && (
           <Banner tone="neutral">
             <PreviewState kind={preview} />
-            {preview === "PRIVATE PREVIEW"
-              ? "Transaction signing is locked in this preview. Discovery remains read-only."
-              : "Demo catalog from the local indexer. Successful on-chain fills are never simulated."}
+            {preview === "PRIVATE PREVIEW" ? "Read-only preview" : "Demo catalog"}
           </Banner>
         )}
         {paused && (

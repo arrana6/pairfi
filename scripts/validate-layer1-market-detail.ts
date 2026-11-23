@@ -94,21 +94,18 @@ check("market-workspace mounts MarketCommandCenter with Discovery hrefs; Intelli
   assert.doesNotMatch(src, /from ["']@\/components\/terminal\/market-command["'][\s\S]*function MarketCommand/);
 });
 
-check("workspace shows identity + window metrics honesty + retained history", () => {
+check("workspace shows identity + chart/trades dual pane without instructional essays", () => {
   const src = read("components/terminal/market-workspace.tsx");
-  assert.match(src, /DISCOVERY_CHAIN_ID|Robinhood Chain/);
+  assert.match(src, /DISCOVERY_CHAIN_ID|Terminal/);
   assert.match(src, /poolManager/);
   assert.match(src, /windows\?\.m5|windows\.m5/);
   assert.match(src, /windows\?\.h1|windows\.h1/);
-  assert.match(src, /RETAINED_HISTORY_LABEL|Partial indexed history/);
-  assert.match(src, /does not invent|were not sent|unavailable/i);
   assert.match(src, /FreshnessPill/);
-  assert.match(src, /screenerCoverageNote\(windows\)/);
-  assert.match(src, /WINDOW_COVERAGE_LABEL/);
+  assert.match(src, /MarketPaneTabs/);
   assert.match(src, /V3_LIQUIDITY_USD_REASON|USD not indexed/);
-  assert.match(src, /data-window-coverage="m5"/);
-  assert.match(src, /data-window-coverage="h1"/);
-  assert.doesNotMatch(src, /local Discovery database|coverage=\{m5Coverage\}/);
+  assert.doesNotMatch(src, /local Discovery database/);
+  assert.doesNotMatch(src, /does not invent values|Window metrics show only when coverage/);
+  assert.doesNotMatch(src, /RETAINED_HISTORY_LABEL|Partial indexed history/);
   assert.match(src, /StatStrip/);
   assert.match(src, /DiscoveryMarketChart/);
 });

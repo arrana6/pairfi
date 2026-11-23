@@ -135,67 +135,68 @@ function DiscoveryWorkspace() {
   const stripItems = [
     {
       id: "markets",
-      label: "Indexed pools",
+      label: "Pools",
       value: marketCount == null ? null : String(marketCount),
-      reason: marketCount == null ? "Pool count not reported by Discovery." : undefined,
-      sub: counts?.countsUnavailable ? "Counts unavailable from hosted Discovery" : "Robinhood Chain · 4663",
+      reason: marketCount == null ? "Pool count unavailable" : undefined,
+      sub: "4663",
     },
     {
       id: "assets",
-      label: "Indexed assets",
+      label: "Assets",
       value: counts?.assets == null ? null : String(counts.assets),
-      reason: counts?.assets == null ? "Asset count not reported by Discovery." : undefined,
+      reason: counts?.assets == null ? "Asset count unavailable" : undefined,
     },
     {
       id: "swaps",
-      label: "Indexed swaps",
+      label: "Swaps",
       value: counts?.swaps == null ? null : String(counts.swaps),
-      reason: counts?.swaps == null ? "Swap count not reported by Discovery." : undefined,
+      reason: counts?.swaps == null ? "Swap count unavailable" : undefined,
     },
     {
       id: "fresh",
       label: "Indexer",
       value: checkpointAge == null ? null : formatAge(checkpointAge),
-      reason: checkpointAge == null ? "No indexer checkpoint age yet." : undefined,
-      sub: freshness === "fresh" ? "Recently updated" : freshness === "stale" ? "May be behind" : "Age unknown",
+      reason: checkpointAge == null ? "Age unknown" : undefined,
+      sub: freshness === "fresh" ? "Fresh" : freshness === "stale" ? "Stale" : null,
       tone: freshness === "stale" ? ("down" as const) : ("muted" as const),
     },
   ];
 
+  const clearFiltersHref = href({
+    q: undefined,
+    venue: undefined,
+    board: undefined,
+    new: undefined,
+    minLiq: undefined,
+    maxLiq: undefined,
+    minVol: undefined,
+    maxVol: undefined,
+    active: undefined,
+    maxAge: undefined,
+    cursor: undefined,
+    offset: undefined,
+  });
+
   return (
-    <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
-      <header className="flex min-w-0 flex-col gap-1 border-b border-pf-line pb-3">
-        <p className="pf-t-micro m-0 tracking-[0.12em] text-pf-fg-3">Robinhood Chain · 4663</p>
-        <h1 className="pf-t-xl m-0 font-semibold tracking-tight text-pf-fg-1">Market discovery</h1>
-        <p className="pf-t-sm m-0 max-w-[62ch] text-pf-fg-2">
-          Uniswap pools indexed by PairFi. Read-only — trading is not enabled. This surface is chain 4663
-          only and never mixes native PairFi markets on 46630.
-        </p>
-        <p className="pf-t-xs m-0">
-          <Link href="/discovery/watchlist" className="text-pf-accent underline-offset-2 hover:underline">Watchlist</Link>
-          <span className="text-pf-fg-3"> · {watchlist.label}</span>
-        </p>
-        {counts?.countsUnavailable ? (
-          <p className="pf-t-xs m-0 text-pf-fg-3" role="status" data-discovery-counts="unavailable">
-            Hosted Discovery is reachable, but pool/asset/swap counts are not reported yet. An empty screener means the
-            catalog is not populated (ingest still gated) — not that every pool on chain 4663 was checked.
-          </p>
-        ) : null}
+    <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-3 px-3 py-3 md:px-4 md:py-4">
+      <header className="flex min-w-0 flex-wrap items-end justify-between gap-3 border-b border-pf-line pb-3">
+        <div className="min-w-0 space-y-0.5">
+          <p className="pf-t-micro m-0 tracking-[0.12em] text-pf-fg-3">Robinhood Chain · 4663</p>
+          <h1 className="pf-t-xl m-0 font-semibold tracking-tight text-pf-fg-1">Terminal</h1>
+        </div>
+        <nav className="flex flex-wrap items-center gap-3 pf-t-xs">
+          <Link href="/discovery/watchlist" className="text-pf-accent underline-offset-2 hover:underline">
+            Watchlist · {watchlist.marketKeys.length}
+          </Link>
+          <Link href="/discovery/compare" className="text-pf-fg-2 underline-offset-2 hover:underline">
+            Compare
+          </Link>
+        </nav>
       </header>
 
-      <StatStrip label="Discovery coverage" items={stripItems} columns={4} />
+      <StatStrip label="Coverage" items={stripItems} columns={4} />
 
-      <Section
-        title="Screener"
-        description={boardMeta.description}
-        actions={
-          nextHref ? (
-            <Link href={nextHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
-              Next page →
-            </Link>
-          ) : null
-        }
-      >
+      <Section title="Screener">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2" role="navigation" aria-label="Screener workspaces">
             {SCREENER_BOARDS.map((item) => (
@@ -253,11 +254,7 @@ function DiscoveryWorkspace() {
 
           <PanelHeader
             title={boardMeta.label}
-            description={
-              isFetching && !isLoading
-                ? "Refreshing…"
-                : "5m and 1h windows · unavailable values are dashes with reasons, never invented zeros"
-            }
+            description={isFetching && !isLoading ? "Refreshing…" : undefined}
             level={3}
           />
 
@@ -287,6 +284,19 @@ function DiscoveryWorkspace() {
             onRetry={() => {
               void refetch();
             }}
+            onClearFilters={() => router.push(clearFiltersHref)}
+            footer={
+              nextHref ? (
+                <div className="mt-3 flex justify-center border-t border-pf-line pt-3">
+                  <Link
+                    href={nextHref}
+                    className="inline-flex h-9 items-center rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-4 pf-t-sm font-medium text-pf-fg-1 hover:border-pf-line-strong"
+                  >
+                    Load more pools
+                  </Link>
+                </div>
+              ) : null
+            }
           />
         </div>
       </Section>
@@ -329,6 +339,21 @@ function ScreenerDraftForms({
   const [activeDraft, setActiveDraft] = useState(activeWindow);
   const [ageDraft, setAgeDraft] = useState(maxAge);
   const [filterError, setFilterError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(minLiq || maxLiq || minVol || maxVol || activeWindow || maxAge));
+
+  const activeChips: { id: string; label: string; clear: Record<string, string | undefined> }[] = [];
+  if (q) activeChips.push({ id: "q", label: `Search: ${q}`, clear: { q: undefined } });
+  if (venueId) activeChips.push({ id: "venue", label: venueLabel(venueId), clear: { venue: undefined } });
+  if (minLiq) activeChips.push({ id: "minLiq", label: `Liq ≥ $${minLiq}`, clear: { minLiq: undefined } });
+  if (maxLiq) activeChips.push({ id: "maxLiq", label: `Liq ≤ $${maxLiq}`, clear: { maxLiq: undefined } });
+  if (minVol) activeChips.push({ id: "minVol", label: `Vol ≥ $${minVol}`, clear: { minVol: undefined } });
+  if (maxVol) activeChips.push({ id: "maxVol", label: `Vol ≤ $${maxVol}`, clear: { maxVol: undefined } });
+  if (activeWindow) activeChips.push({ id: "active", label: `Active ${activeWindow}`, clear: { active: undefined } });
+  if (maxAge) activeChips.push({ id: "maxAge", label: `Age ≤ ${maxAge}h`, clear: { maxAge: undefined } });
+
+  const applyPreset = (next: Record<string, string | undefined>) => {
+    router.push(href(next));
+  };
 
   return (
     <>
@@ -347,7 +372,7 @@ function ScreenerDraftForms({
         ) : null}
 
         <form
-          className="ml-auto flex min-w-0 flex-1 basis-[14rem] items-center gap-2 sm:max-w-xs"
+          className="ml-auto flex min-w-0 flex-1 basis-[14rem] items-center gap-2 sm:max-w-md"
           onSubmit={(e) => {
             e.preventDefault();
             router.push(href({ q: draft.trim() || undefined }));
@@ -360,7 +385,7 @@ function ScreenerDraftForms({
             id="discovery-screener-q"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Name, symbol, token, pool, or V4 PoolId"
+            placeholder="Search symbol, name, token, or pool"
             className="h-8 w-full min-w-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 outline-none placeholder:text-pf-fg-3 focus-visible:border-pf-accent"
           />
           <button
@@ -372,118 +397,179 @@ function ScreenerDraftForms({
         </form>
       </div>
 
-      <form
-        className="flex min-w-0 flex-wrap items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const bound = (value: string) => {
-            const text = value.trim();
-            if (!text) return { ok: true as const, value: undefined };
-            if (!/^\d+(\.\d+)?$/.test(text)) return { ok: false as const };
-            return { ok: true as const, value: text };
-          };
-          const ageText = ageDraft.trim();
-          const ageNumber = ageText === "" ? null : Number(ageText);
-          const ageOk = ageText === "" || (/^\d+(\.\d+)?$/.test(ageText) && ageNumber != null && ageNumber > 0 && ageNumber <= 24 * 365);
-          const minLiqBound = bound(liqDraft);
-          const maxLiqBound = bound(maxLiqDraft);
-          const minVolBound = bound(minVolDraft);
-          const maxVolBound = bound(maxVolDraft);
-          if (!minLiqBound.ok || !maxLiqBound.ok || !minVolBound.ok || !maxVolBound.ok || !ageOk) {
-            setFilterError("Liquidity and volume bounds must be non-negative numbers. Max age must be a positive number of hours, at most one year. Blank clears a bound.");
-            return;
-          }
-          setFilterError(null);
-          const active = activeDraft === "1h" || activeDraft === "24h" || activeDraft === "7d" ? activeDraft : undefined;
-          router.push(href({
-            minLiq: minLiqBound.value,
-            maxLiq: maxLiqBound.value,
-            minVol: minVolBound.value,
-            maxVol: maxVolBound.value,
-            active,
-            maxAge: ageOk && ageText ? ageText : undefined,
-          }));
-        }}
-      >
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Min liquidity USD
-          <input
-            value={liqDraft}
-            inputMode="decimal"
-            onChange={(e) => setLiqDraft(e.target.value)}
-            placeholder="Known liquidity only"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          />
-        </label>
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Max liquidity USD
-          <input
-            value={maxLiqDraft}
-            inputMode="decimal"
-            onChange={(e) => setMaxLiqDraft(e.target.value)}
-            placeholder="Known liquidity only"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          />
-        </label>
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Min 24h volume USD
-          <input
-            value={minVolDraft}
-            inputMode="decimal"
-            onChange={(e) => setMinVolDraft(e.target.value)}
-            placeholder="Complete USD volume only"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          />
-        </label>
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Max 24h volume USD
-          <input
-            value={maxVolDraft}
-            inputMode="decimal"
-            onChange={(e) => setMaxVolDraft(e.target.value)}
-            placeholder="Complete USD volume only"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          />
-        </label>
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Active within
-          <select
-            value={activeDraft}
-            onChange={(e) => setActiveDraft(e.target.value)}
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          >
-            <option value="">Any</option>
-            <option value="1h">1h</option>
-            <option value="24h">24h</option>
-            <option value="7d">7d</option>
-          </select>
-        </label>
-        <label className="flex min-w-[8rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
-          Max age (hours)
-          <input
-            value={ageDraft}
-            inputMode="decimal"
-            onChange={(e) => setAgeDraft(e.target.value)}
-            placeholder="From created time"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
-          />
-        </label>
-        <button
-          type="submit"
-          className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
-        >
-          Apply filters
+      <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Quick filters">
+        <button type="button" className={chip(minLiq === "1000" && !maxLiq)} onClick={() => applyPreset({ minLiq: "1000", maxLiq: undefined })}>
+          Liq ≥ $1k
         </button>
-        <p className="pf-t-xs m-0 max-w-[36rem] text-pf-fg-3">
-          Column sort reorders this page only. Unknown liquidity or incomplete volume does not pass a bound. Clearing search restores this board. On hosted Discovery these bounds stay unavailable instead of treating a missing value as zero.
-        </p>
-        {filterError ? <p role="alert" className="pf-t-xs m-0 text-pf-fg-2">{filterError}</p> : null}
-        {board === "new" ? (
-          <p className="pf-t-xs m-0 max-w-[36rem] text-pf-fg-3" data-new-launches-filters>
-            Active within and max age only narrow the 7-day New launches set. They do not rank it.
-          </p>
-        ) : null}
-      </form>
+        <button type="button" className={chip(minLiq === "10000" && !maxLiq)} onClick={() => applyPreset({ minLiq: "10000", maxLiq: undefined })}>
+          Liq ≥ $10k
+        </button>
+        <button type="button" className={chip(activeWindow === "1h")} onClick={() => applyPreset({ active: activeWindow === "1h" ? undefined : "1h" })}>
+          Active 1h
+        </button>
+        <button type="button" className={chip(activeWindow === "24h")} onClick={() => applyPreset({ active: activeWindow === "24h" ? undefined : "24h" })}>
+          Active 24h
+        </button>
+        <button type="button" className={chip(maxAge === "24")} onClick={() => applyPreset({ maxAge: maxAge === "24" ? undefined : "24" })}>
+          Age ≤ 24h
+        </button>
+        <button
+          type="button"
+          className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline"
+          onClick={() => setAdvancedOpen((open) => !open)}
+          aria-expanded={advancedOpen}
+        >
+          {advancedOpen ? "Hide bounds" : "More bounds"}
+        </button>
+      </div>
+
+      {activeChips.length > 0 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Active filters">
+          {activeChips.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="inline-flex h-7 items-center gap-1 rounded-[var(--pf-radius)] border border-pf-accent/40 bg-pf-ink-2 px-2 pf-t-xs text-pf-fg-1"
+              onClick={() => router.push(href(item.clear))}
+              title={`Clear ${item.label}`}
+            >
+              <span>{item.label}</span>
+              <span aria-hidden="true" className="text-pf-fg-3">
+                ×
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline"
+            onClick={() =>
+              router.push(
+                href({
+                  q: undefined,
+                  venue: undefined,
+                  minLiq: undefined,
+                  maxLiq: undefined,
+                  minVol: undefined,
+                  maxVol: undefined,
+                  active: undefined,
+                  maxAge: undefined,
+                }),
+              )
+            }
+          >
+            Clear all
+          </button>
+        </div>
+      ) : null}
+
+      {advancedOpen ? (
+        <form
+          className="flex min-w-0 flex-wrap items-end gap-2 border-t border-pf-line pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const bound = (value: string) => {
+              const text = value.trim();
+              if (!text) return { ok: true as const, value: undefined };
+              if (!/^\d+(\.\d+)?$/.test(text)) return { ok: false as const };
+              return { ok: true as const, value: text };
+            };
+            const ageText = ageDraft.trim();
+            const ageNumber = ageText === "" ? null : Number(ageText);
+            const ageOk = ageText === "" || (/^\d+(\.\d+)?$/.test(ageText) && ageNumber != null && ageNumber > 0 && ageNumber <= 24 * 365);
+            const minLiqBound = bound(liqDraft);
+            const maxLiqBound = bound(maxLiqDraft);
+            const minVolBound = bound(minVolDraft);
+            const maxVolBound = bound(maxVolDraft);
+            if (!minLiqBound.ok || !maxLiqBound.ok || !minVolBound.ok || !maxVolBound.ok || !ageOk) {
+              setFilterError("Bounds must be non-negative numbers. Max age must be a positive number of hours (≤ 1 year). Blank clears a bound.");
+              return;
+            }
+            setFilterError(null);
+            const active = activeDraft === "1h" || activeDraft === "24h" || activeDraft === "7d" ? activeDraft : undefined;
+            router.push(
+              href({
+                minLiq: minLiqBound.value,
+                maxLiq: maxLiqBound.value,
+                minVol: minVolBound.value,
+                maxVol: maxVolBound.value,
+                active,
+                maxAge: ageOk && ageText ? ageText : undefined,
+              }),
+            );
+          }}
+        >
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Min liq USD
+            <input
+              value={liqDraft}
+              inputMode="decimal"
+              onChange={(e) => setLiqDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            />
+          </label>
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Max liq USD
+            <input
+              value={maxLiqDraft}
+              inputMode="decimal"
+              onChange={(e) => setMaxLiqDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            />
+          </label>
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Min 24h vol
+            <input
+              value={minVolDraft}
+              inputMode="decimal"
+              onChange={(e) => setMinVolDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            />
+          </label>
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Max 24h vol
+            <input
+              value={maxVolDraft}
+              inputMode="decimal"
+              onChange={(e) => setMaxVolDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            />
+          </label>
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Active within
+            <select
+              value={activeDraft}
+              onChange={(e) => setActiveDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            >
+              <option value="">Any</option>
+              <option value="1h">1h</option>
+              <option value="24h">24h</option>
+              <option value="7d">7d</option>
+            </select>
+          </label>
+          <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
+            Max age (h)
+            <input
+              value={ageDraft}
+              inputMode="decimal"
+              onChange={(e) => setAgeDraft(e.target.value)}
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+            />
+          </label>
+          <button
+            type="submit"
+            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
+          >
+            Apply
+          </button>
+          {filterError ? <p role="alert" className="basis-full pf-t-xs m-0 text-pf-fg-2">{filterError}</p> : null}
+          {board === "new" ? (
+            <p className="basis-full pf-t-xs m-0 text-pf-fg-3" data-new-launches-filters>
+              Bounds only narrow the 7-day New launches set — they do not rank it.
+            </p>
+          ) : null}
+        </form>
+      ) : null}
     </>
   );
 }

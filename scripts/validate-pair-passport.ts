@@ -462,9 +462,9 @@ function testMobileLayoutHierarchy() {
   // Wave 2: page is a thin MarketWorkspace shell; chart / trades / Discovery copy live in the workspace.
   assert.match(page, /MarketWorkspace/);
   assert.match(workspace, /DiscoveryMarketChart/);
-  assert.match(workspace, /No trades in retained indexed history for this market\./);
-  assert.match(workspace, /Robinhood Chain \{DISCOVERY_CHAIN_ID\}/);
-  assert.match(workspace, /Latest 25 indexed · retained history only/);
+  assert.match(workspace, /No trades yet/);
+  assert.match(workspace, /MarketPaneTabs/);
+  assert.doesNotMatch(workspace, /retained indexed history|Latest 25 indexed/);
   assert.doesNotMatch(page, /TradingPanel/);
   assert.doesNotMatch(workspace, /TradingPanel/);
   assert.match(workspace, /const chain = ref\.chainId/);

@@ -63,14 +63,14 @@ const EXPECTED_SCREENER_COLUMNS = [
   "price",
   "m5",
   "h1",
+  "h24",
   "liquidity",
-  "vol5m",
+  "vol24h",
   "vol1h",
-  "buys",
-  "sells",
   "txns",
+  "buys",
   "age",
-  "coverage",
+  "actions",
 ] as const;
 
 const V2_POOL = `0x${"11".repeat(20)}`;
@@ -136,7 +136,6 @@ function main() {
     assert.match(page, /SCREENER_VENUE_OPTIONS/);
     assert.match(page, /venueParam/);
     assert.match(page, /Robinhood Chain · 4663|chain 4663/);
-    assert.match(page, /never mixes native|46630/);
     assert.doesNotMatch(page, /46630\s*as\s*SCREENER|chainId:\s*46630/);
   });
 
@@ -252,7 +251,8 @@ function main() {
 
     const page = read("app/(public)/discovery/page.tsx");
     assert.match(page, /4663/);
-    assert.match(page, /46630/); // copy warning only
+    // Native chain stays forbidden in the screener model — no need for visitor essay copy.
+    assert.match(read("components/terminal/market-screener-model.ts"), /NATIVE_CHAIN_ID_FORBIDDEN\s*=\s*46630/);
     // No filter that includes native chain id as allowed.
     assert.doesNotMatch(page, /chainId\s*[=:]\s*46630/);
     assert.doesNotMatch(read("components/terminal/market-screener-model.ts"), /SCREENER_CHAIN_ID\s*=\s*46630/);
