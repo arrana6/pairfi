@@ -563,11 +563,6 @@ function ScreenerDraftForms({
             Apply
           </button>
           {filterError ? <p role="alert" className="basis-full pf-t-xs m-0 text-pf-fg-2">{filterError}</p> : null}
-          {board === "new" ? (
-            <p className="basis-full pf-t-xs m-0 text-pf-fg-3" data-new-launches-filters>
-              Bounds only narrow the 7-day New launches set — they do not rank it.
-            </p>
-          ) : null}
         </form>
       ) : null}
     </>

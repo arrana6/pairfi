@@ -65,10 +65,12 @@ const EXPECTED_SCREENER_COLUMNS = [
   "h1",
   "h24",
   "liquidity",
-  "vol24h",
+  "vol5m",
   "vol1h",
-  "txns",
+  "vol24h",
   "buys",
+  "sells",
+  "txns",
   "age",
   "actions",
 ] as const;
@@ -155,7 +157,7 @@ function main() {
     for (const id of EXPECTED_SCREENER_COLUMNS) {
       assert.match(screener, new RegExp(`id:\\s*["']${id}["']`));
     }
-    assert.match(screener, /layout=["']adaptive["']/);
+    assert.match(screener, /layout=["']scroll["']/);
     assert.match(screener, /screenerMarketHref/);
     assert.match(screener, /presentWindowChange|presentWindowVolumeUsd|presentBuys/);
     assert.match(screener, /FreshnessPill/);
@@ -320,10 +322,10 @@ function main() {
 
   check("responsive layout intent (390 / 768 / 1280) via source contracts", () => {
     const screener = read("components/terminal/market-screener.tsx");
-    assert.match(screener, /layout=["']adaptive["']/);
-    // DataTable adaptive + priority columns → mobile collapse path owned by terminal-ui.
+    assert.match(screener, /layout=["']scroll["']/);
+    // DataTable keeps adaptive/priority for other surfaces; screener uses scroll so trader columns stay visible.
     const dataTable = read("components/terminal-ui/data-table.tsx");
-    assert.match(dataTable, /adaptive|priority|mobile/);
+    assert.match(dataTable, /adaptive|priority|mobile|scroll/);
 
     const page = read("app/(public)/discovery/page.tsx");
     assert.match(page, /flex-wrap/);

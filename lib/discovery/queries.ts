@@ -42,7 +42,16 @@ export async function listDiscoveryMarkets(params:Parameters<typeof local.listDi
   }
   const localFilters = Boolean(minLiquidityUsd || (maxAgeHours != null && maxAgeHours > 0) || catalogBoundsActive(bounds));
   if (hostedDiscovery() && (rankedBoard === "volume" || rankedBoard === "trending" || rankedBoard === "gainers" || rankedBoard === "losers")) {
-    return emptyTerminalPage(rankedBoard, "unavailable", TERMINAL_RANKING_HOSTED_REASON);
+    // Hosted Preview cannot rank these boards. Still return the newest-first catalog so the
+    // screener stays a dense market table (honest `ranking: "unavailable"`), not an empty essay page.
+    const page = await readDiscovery(`markets?${query({ ...rest })}`, () => local.listDiscoveryMarkets({ ...params, neu: false }));
+    return {
+      ...page,
+      nextOffset: null,
+      board: rankedBoard,
+      ranking: "unavailable",
+      rankingReason: TERMINAL_RANKING_HOSTED_REASON,
+    };
   }
   if (hostedDiscovery() && localFilters) {
     return emptyTerminalPage(rankedBoard, "unavailable", TERMINAL_FILTER_HOSTED_REASON);

@@ -82,29 +82,56 @@ export function screenerVenueParam(raw: string | null | undefined): string | und
 }
 
 export const SCREENER_BOARDS: ReadonlyArray<{ id: ScreenerBoard; label: string; description: string }> = [
-  { id: "all", label: "All", description: "All indexed pools, newest first. This is not a volume or trending rank." },
-  { id: "new", label: "New launches", description: "Created in the last 7 days, newest first. Indexed Uniswap pools already in the catalog. This is not a rank and not a bonding-curve board." },
-  {
-    id: "volume",
-    label: "Volume",
-    description: "Ranked by USD volume over the closed 24h window when metric coverage is complete. Incomplete volume stays blank.",
-  },
-  {
-    id: "trending",
-    label: "Trending",
-    description: "Ranked only when a Discovery metric cursor covers the closed 24h window. Score = USD volume + trades × 25 + recency (100 if the last swap is under 1 hour, 10 if under 24 hours). The score is not shown.",
-  },
-  {
-    id: "gainers",
-    label: "Gainers",
-    description: "Ranked by 1h price change over the closed terminal window when coverage is complete. Incomplete windows are not ranked. Missing % stays blank.",
-  },
-  {
-    id: "losers",
-    label: "Losers",
-    description: "Ranked by lowest 1h price change over the closed terminal window when coverage is complete. Incomplete windows are not ranked. Missing % stays blank.",
-  },
+  { id: "all", label: "All", description: "" },
+  { id: "new", label: "New launches", description: "" },
+  { id: "volume", label: "Volume", description: "" },
+  { id: "trending", label: "Trending", description: "" },
+  { id: "gainers", label: "Gainers", description: "" },
+  { id: "losers", label: "Losers", description: "" },
 ];
+
+/** Truncated hex / full address — never treat these as an official ticker. */
+const ADDRESSISH_SYMBOL = /^(?:0x[\da-f]{6,}(?:…|\.\.\.)[\da-f]{3,}|0x[\da-f]{20,})$/i;
+
+export function isOfficialScreenerSymbol(value: string | null | undefined): value is string {
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  if (!text || text === "—") return false;
+  if (ADDRESSISH_SYMBOL.test(text)) return false;
+  if (/^0x/i.test(text)) return false;
+  return true;
+}
+
+/**
+ * Primary PAIR label: official base/quote tickers when present.
+ * Never lead with hex when a real symbol exists on the row or in `pair`.
+ */
+export function screenerPairSymbols(row: {
+  pair?: string | null;
+  base?: { symbol?: string | null; name?: string | null } | null;
+  quote?: { symbol?: string | null; name?: string | null } | null;
+}): { baseSymbol: string; quoteSymbol: string } {
+  const [pairBase, pairQuote] = (row.pair ?? "").split("/");
+  const pick = (symbol: string | null | undefined, fromPair: string | undefined, name: string | null | undefined): string => {
+    if (isOfficialScreenerSymbol(symbol)) return symbol.trim();
+    if (isOfficialScreenerSymbol(fromPair)) return fromPair.trim();
+    if (isOfficialScreenerSymbol(name) && name.trim().length <= 16) return name.trim();
+    const fallback = (fromPair ?? symbol ?? "").trim();
+    return fallback || "—";
+  };
+  return {
+    baseSymbol: pick(row.base?.symbol, pairBase, row.base?.name),
+    quoteSymbol: pick(row.quote?.symbol, pairQuote, row.quote?.name),
+  };
+}
+
+/** Short pool id for the PAIR secondary line (venue · pool). */
+export function screenerPoolShort(poolId: string | null | undefined, chars = 4): string {
+  if (typeof poolId !== "string" || !poolId.trim()) return "";
+  const id = poolId.trim();
+  if (id.length <= chars * 2 + 2) return id;
+  return `${id.slice(0, chars + 2)}…${id.slice(-chars)}`;
+}
 
 export function parseScreenerBoard(board: string | null | undefined, legacyNew: boolean): ScreenerBoard {
   if (board === "new" || board === "volume" || board === "trending" || board === "gainers" || board === "losers" || board === "all") {
@@ -316,46 +343,46 @@ export function rankingUnavailableCopy(
   board: ScreenerBoard | undefined,
   rankingReason: string | null | undefined,
 ): { title: string; description: string; badgeDetail: string } {
-  const badgeDetail = "This board is not ranked. Missing volume is not zero.";
+  const badgeDetail = "Showing all markets · not ranked";
   const safeReason = rankingReason && rankingReason.trim() && !INFRA_BLAME.test(rankingReason) ? rankingReason.trim() : null;
   if (rankingReason?.includes("cannot apply them")) {
     return {
       title: "Filters unavailable",
-      description: "Liquidity, volume, activity, and age filters stay off until Discovery can apply them.",
+      description: "Showing all markets.",
       badgeDetail,
     };
   }
   if (board === "trending") {
     return {
-      title: "Trending is unavailable",
-      description: safeReason ?? "Needs a complete 24h metric window.",
+      title: "Trending ranking unavailable",
+      description: safeReason ?? "Showing all markets.",
       badgeDetail,
     };
   }
   if (board === "volume") {
     return {
-      title: "Volume ranking is unavailable",
-      description: safeReason ?? "Needs complete 24h USD volume.",
+      title: "Volume ranking unavailable",
+      description: safeReason ?? "Showing all markets.",
       badgeDetail,
     };
   }
   if (board === "gainers") {
     return {
-      title: "Gainers ranking is unavailable",
-      description: safeReason ?? "Needs a complete 1h window.",
+      title: "Gainers ranking unavailable",
+      description: safeReason ?? "Showing all markets.",
       badgeDetail,
     };
   }
   if (board === "losers") {
     return {
-      title: "Losers ranking is unavailable",
-      description: safeReason ?? "Needs a complete 1h window.",
+      title: "Losers ranking unavailable",
+      description: safeReason ?? "Showing all markets.",
       badgeDetail,
     };
   }
   return {
-    title: "Board unavailable",
-    description: safeReason ?? "Ranking needs covered Discovery metrics.",
+    title: "Ranking unavailable",
+    description: safeReason ?? "Showing all markets.",
     badgeDetail,
   };
 }
@@ -371,8 +398,10 @@ function compareNullableNumber(a: number | null, b: number | null, direction: So
 
 function sortKeyFor(row: DiscoveryMarketRow, columnId: ScreenerSortColumn, nowMs: number): number | string | null {
   switch (columnId) {
-    case "pair":
-      return row.pair?.toLowerCase() ?? "";
+    case "pair": {
+      const { baseSymbol, quoteSymbol } = screenerPairSymbols(row);
+      return `${baseSymbol}/${quoteSymbol}`.toLowerCase();
+    }
     case "price":
       return priceSortKey(row);
     case "m5":

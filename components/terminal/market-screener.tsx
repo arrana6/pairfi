@@ -31,6 +31,8 @@ import {
   rankingUnavailableCopy,
   screenerCoverageNote,
   screenerMarketHref,
+  screenerPairSymbols,
+  screenerPoolShort,
   screenerRowFreshness,
   sortScreenerRows,
   venueLabel,
@@ -80,11 +82,10 @@ function presentCount(present: ScreenerPresent): { value: string | null; reason?
 }
 
 function PairCell({ row }: { row: DiscoveryMarketRow }) {
-  const [base, quote] = (row.pair ?? "").split("/");
-  const baseSymbol = row.base.symbol ?? base?.trim() ?? "—";
-  const quoteSymbol = row.quote.symbol ?? quote?.trim() ?? "—";
+  const { baseSymbol, quoteSymbol } = screenerPairSymbols(row);
   const fresh = screenerRowFreshness(row);
   const coverage = screenerCoverageNote(row.windows);
+  const poolShort = screenerPoolShort(row.poolId);
   return (
     <span className="flex min-w-0 items-center gap-2">
       <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={18} />
@@ -94,7 +95,10 @@ function PairCell({ row }: { row: DiscoveryMarketRow }) {
           <span className="text-pf-fg-3"> / {quoteSymbol}</span>
         </span>
         <span className="pf-t-xs flex min-w-0 items-center gap-1.5 truncate text-pf-fg-3">
-          <span className="truncate">{venueLabel(row.venueId, row.venueName)}</span>
+          <span className="truncate">
+            {venueLabel(row.venueId, row.venueName)}
+            {poolShort ? ` · ${poolShort}` : ""}
+          </span>
           <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} coverage={coverage} compact />
         </span>
       </span>
@@ -276,6 +280,32 @@ export function MarketScreener({
         },
       },
       {
+        id: "vol5m",
+        header: "5m Vol",
+        label: "5m volume",
+        numeric: true,
+        sortable: true,
+        priority: 3,
+        mobile: "secondary",
+        cell: (row) => {
+          const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "m5"));
+          return <MetricValue value={value} reason={reason} size="sm" />;
+        },
+      },
+      {
+        id: "vol1h",
+        header: "1h Vol",
+        label: "1h volume",
+        numeric: true,
+        sortable: true,
+        priority: 3,
+        mobile: "secondary",
+        cell: (row) => {
+          const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "h1"));
+          return <MetricValue value={value} reason={reason} size="sm" />;
+        },
+      },
+      {
         id: "vol24h",
         header: "24h Vol",
         label: "24h volume",
@@ -289,16 +319,29 @@ export function MarketScreener({
         },
       },
       {
-        id: "vol1h",
-        header: "1h Vol",
-        label: "1h volume",
+        id: "buys",
+        header: "Buys",
+        label: "1h buys",
         numeric: true,
         sortable: true,
         priority: 4,
         mobile: "secondary",
         cell: (row) => {
-          const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "h1"));
-          return <MetricValue value={value} reason={reason} size="sm" />;
+          const { value, reason } = presentCount(presentBuys(row.windows));
+          return <MetricValue value={value} reason={reason} size="sm" tone="up" />;
+        },
+      },
+      {
+        id: "sells",
+        header: "Sells",
+        label: "1h sells",
+        numeric: true,
+        sortable: true,
+        priority: 4,
+        mobile: "secondary",
+        cell: (row) => {
+          const { value, reason } = presentCount(presentSells(row.windows));
+          return <MetricValue value={value} reason={reason} size="sm" tone="down" />;
         },
       },
       {
@@ -312,28 +355,6 @@ export function MarketScreener({
         cell: (row) => {
           const { value, reason } = presentCount(presentTxns(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" />;
-        },
-      },
-      {
-        id: "buys",
-        header: "B/S",
-        label: "1h buys / sells",
-        numeric: true,
-        priority: 5,
-        mobile: "secondary",
-        cell: (row) => {
-          const buys = presentCount(presentBuys(row.windows));
-          const sells = presentCount(presentSells(row.windows));
-          if (buys.value == null && sells.value == null) {
-            return <MetricValue value={null} reason={buys.reason ?? sells.reason} size="sm" />;
-          }
-          return (
-            <span className="font-mono tabular-nums pf-t-sm">
-              <span className="text-pf-up">{buys.value ?? "—"}</span>
-              <span className="text-pf-fg-3">/</span>
-              <span className="text-pf-down">{sells.value ?? "—"}</span>
-            </span>
-          );
         },
       },
       {
@@ -396,28 +417,11 @@ export function MarketScreener({
     [onTogglePick, onToggleSaved, picked, saved],
   );
 
-  if (rankingUnavailable) {
-    const copy = rankingUnavailableCopy(board, rankingReason);
-    return (
-      <div className={className}>
-        <div className="mb-3 flex justify-center">
-          <FreshnessPill status="unknown" coverage="unavailable" label="Not ranked" detail={copy.badgeDetail} />
-        </div>
-        <UnavailableState
-          title={copy.title}
-          description={copy.description}
-          detail="Missing volume is not shown as zero."
-        />
-      </div>
-    );
-  }
-
   if (unavailable) {
     return (
       <UnavailableState
-        title="Discovery data unavailable"
-        description="PairFi could not load Robinhood Chain (4663) pool data right now. No numbers are shown instead of guessed ones."
-        detail="Uniswap V2, V3, and V4 pools indexed by PairFi. Trading is not enabled."
+        title="Discovery unavailable"
+        description="Could not load Robinhood Chain pools."
         retry={
           onRetry ? (
             <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
@@ -430,14 +434,13 @@ export function MarketScreener({
     );
   }
 
-  const filteredEmpty = Boolean(query || onlyNew || venueLabelActive || board === "volume" || board === "trending" || board === "gainers" || board === "losers");
+  const rankingCopy = rankingUnavailable ? rankingUnavailableCopy(board, rankingReason) : null;
+  const filteredEmpty = Boolean(
+    query || onlyNew || venueLabelActive || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
+  );
   const emptyFilterHint = [
-    invalidQuery ? "That address or pool id is not valid." : null,
-    !invalidQuery && query ? `No indexed pools match “${query}”.` : null,
-    onlyNew || board === "new" ? "New launches: pools created in the last 7 days." : null,
-    board === "volume" ? "Volume board needs complete 24h USD volume." : null,
-    board === "trending" ? "Trending needs a complete 24h metric cursor." : null,
-    board === "gainers" || board === "losers" ? "Movers need complete 1h window price change." : null,
+    invalidQuery ? "Invalid address or pool id." : null,
+    !invalidQuery && query ? `No pools match “${query}”.` : null,
     venueLabelActive ? `Venue: ${venueLabelActive}.` : null,
   ]
     .filter(Boolean)
@@ -445,6 +448,11 @@ export function MarketScreener({
 
   return (
     <div className={className}>
+      {rankingCopy ? (
+        <p role="status" className="pf-t-xs mb-2 m-0 text-pf-fg-3">
+          {rankingCopy.title} · {rankingCopy.badgeDetail}
+        </p>
+      ) : null}
       <DataTable
         label="Robinhood Chain pools"
         columns={columns}
@@ -453,31 +461,25 @@ export function MarketScreener({
         sort={sort}
         onSortChange={setSort}
         rowHref={(row) => screenerMarketHref(row)}
-        rowLabel={(row) => `${row.pair}, open market`}
+        rowLabel={(row) => {
+          const { baseSymbol, quoteSymbol } = screenerPairSymbols(row);
+          return `${baseSymbol} / ${quoteSymbol}, open market`;
+        }}
         loading={loading}
         loadingRows={8}
-        layout="adaptive"
+        layout="scroll"
+        minWidth="72rem"
         density="compact"
         stickyHeader
+        stickyFirstColumn
         empty={
           indexing && !filteredEmpty ? (
-            <IndexingState
-              scope="Uniswap V2, V3, and V4 pools on Robinhood Chain"
-              description="Markets appear as soon as they are indexed. Empty means not indexed yet — not that none exist on 4663."
-            />
+            <IndexingState scope="Robinhood Chain pools" description="No indexed pools yet." compact />
           ) : (
             <EmptyState
-              title={
-                invalidQuery
-                  ? "Invalid address or pool id"
-                  : filteredEmpty
-                    ? "No pools match"
-                    : "No indexed pools yet"
-              }
-              description={
-                emptyFilterHint ||
-                "Indexed Uniswap V2/V3/V4 pools on Robinhood Chain (4663) only. Native 46630 markets stay on Markets."
-              }
+              title={invalidQuery ? "Invalid address or pool id" : filteredEmpty ? "No pools match" : "No pools"}
+              description={emptyFilterHint || undefined}
+              compact
               action={
                 onClearFilters && filteredEmpty ? (
                   <button

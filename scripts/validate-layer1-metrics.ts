@@ -1282,20 +1282,25 @@ async function testRoutes({ prisma }: Fakes) {
     assert.equal(bad.calls, 0);
     const hostedVolume = await get("?board=volume");
     assert.equal(hostedVolume.status, 200);
-    assert.equal(hostedVolume.calls, 0, "hosted Volume must not be fetched and relabeled as newest-first");
+    assert.equal(hostedVolume.calls, 1, "hosted Volume falls back to newest-first catalog with ranking unavailable");
+    assert.equal(hostedVolume.url.pathname, "/markets");
+    assert.equal(hostedVolume.url.searchParams.has("board"), false);
     const hostedBody = await marketsRoute.GET(new NextRequest("http://localhost/api/discovery/markets?board=trending"));
-    const hostedJson = await hostedBody.json() as { ranking?: string; markets?: unknown[] };
+    const hostedJson = await hostedBody.json() as { ranking?: string; markets?: unknown[]; board?: string; rankingReason?: string | null };
     assert.equal(hostedJson.ranking, "unavailable");
-    assert.deepEqual(hostedJson.markets, []);
+    assert.equal(hostedJson.board, "trending");
+    assert.ok(Array.isArray(hostedJson.markets), "hosted ranked boards return a markets array (table payload), not an essay-only page");
+    assert.ok(typeof hostedJson.rankingReason === "string" && hostedJson.rankingReason.length > 0);
     for (const movers of ["gainers", "losers"] as const) {
       const hostedMovers = await get(`?board=${movers}`);
       assert.equal(hostedMovers.status, 200);
-      assert.equal(hostedMovers.calls, 0, `hosted ${movers} must not be fetched and relabeled as newest-first`);
+      assert.equal(hostedMovers.calls, 1, `hosted ${movers} falls back to newest-first catalog with ranking unavailable`);
+      assert.equal(hostedMovers.url.pathname, "/markets");
       const moversBody = await marketsRoute.GET(new NextRequest(`http://localhost/api/discovery/markets?board=${movers}`));
       const moversJson = await moversBody.json() as { ranking?: string; markets?: unknown[]; board?: string };
       assert.equal(moversJson.ranking, "unavailable");
       assert.equal(moversJson.board, movers);
-      assert.deepEqual(moversJson.markets, []);
+      assert.ok(Array.isArray(moversJson.markets), `hosted ${movers} returns a markets array for the screener table`);
     }
     const hostedNew = await get("?board=new");
     assert.equal(hostedNew.url.searchParams.get("new"), "1");
@@ -1328,6 +1333,8 @@ async function testRoutes({ prisma }: Fakes) {
     delete process.env.PAIRFI_DISCOVERY_API_TOKEN;
     delete process.env.VERCEL;
     delete process.env.PAIRFI_NATIVE_API_URL;
+    // Fail-closed local reads require the URL even when Prisma is swapped for a fake client.
+    process.env.DISCOVERY_DATABASE_URL = process.env.DISCOVERY_DATABASE_URL?.trim() || "postgresql://fixture:fixture@127.0.0.1:5432/fixture";
     await withClock(NOW, async () => {
       for (const [query, filtered] of [["?sort=new", false], ["?new=1", true], ["?sort=new&new=1", true]] as const) {
         prisma.calls.length = 0;

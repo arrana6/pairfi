@@ -34,6 +34,7 @@ import {
   V3_LIQUIDITY_USD_REASON,
   filterScreenerMarkets,
   isAllowedScreenerMarket,
+  isOfficialScreenerSymbol,
   presentBuys,
   presentLiquidityUsd,
   presentSells,
@@ -45,6 +46,7 @@ import {
   rankingUnavailableCopy,
   screenerCoverageNote,
   screenerMarketHref,
+  screenerPairSymbols,
   screenerRowFreshness,
   sortScreenerRows,
   venueParam,
@@ -333,12 +335,12 @@ check("Volume and Trending unavailable copy hides infra blame", () => {
     const copy = rankingUnavailableCopy(board, hosted);
     assert.doesNotMatch(`${copy.title} ${copy.description} ${copy.badgeDetail}`, /database|postgres|localhost|hosted discovery api/i);
     assert.match(copy.badgeDetail, /not ranked/i);
-    assert.match(copy.badgeDetail, /not zero/i);
+    assert.match(copy.description, /Showing all markets/i);
   }
-  assert.equal(rankingUnavailableCopy("volume", hosted).title, "Volume ranking is unavailable");
-  assert.equal(rankingUnavailableCopy("trending", hosted).title, "Trending is unavailable");
-  assert.equal(rankingUnavailableCopy("gainers", hosted).title, "Gainers ranking is unavailable");
-  assert.equal(rankingUnavailableCopy("losers", hosted).title, "Losers ranking is unavailable");
+  assert.equal(rankingUnavailableCopy("volume", hosted).title, "Volume ranking unavailable");
+  assert.equal(rankingUnavailableCopy("trending", hosted).title, "Trending ranking unavailable");
+  assert.equal(rankingUnavailableCopy("gainers", hosted).title, "Gainers ranking unavailable");
+  assert.equal(rankingUnavailableCopy("losers", hosted).title, "Losers ranking unavailable");
   const coverage = "24h metric coverage is incomplete, so this board is not ranked.";
   assert.equal(rankingUnavailableCopy("volume", coverage).description, coverage);
   const moversCoverage = "1h terminal window coverage is incomplete, so this board is not ranked.";
@@ -378,17 +380,51 @@ check("screener badge: incomplete window and V3 null liquidity stay visible", ()
   assert.match(html, /Uniswap V3 USD liquidity is not indexed/);
   assert.doesNotMatch(html.replace(/<[^>]*>/g, " "), /\$0(?:\.00)?\b/);
 
+  const rankedRow = row({
+    venueId: "uniswap-v2",
+    poolId: "0xdefdefdefdefdefdefdefdefdefdefdefdefdefd",
+    pair: "AAA/WETH",
+    base: { address: "0x1111111111111111111111111111111111111111", symbol: "AAA", name: "Aaa" },
+    quote: { address: "0x2222222222222222222222222222222222222222", symbol: "WETH", name: "Wrapped Ether" },
+  });
   const ranked = renderToStaticMarkup(h(MarketScreener, {
-    markets: [],
+    markets: [rankedRow],
     board: "trending",
     rankingUnavailable: true,
     rankingReason: "Volume and Trending ranking runs on the local Discovery database.",
   }));
-  assert.match(ranked, /data-freshness="unknown"/);
-  assert.match(ranked, /data-coverage="unavailable"/);
-  assert.match(ranked, /Not ranked/);
-  assert.match(ranked, /Trending is unavailable/);
+  assert.match(ranked, /Trending ranking unavailable/);
+  assert.match(ranked, /not ranked/i);
+  assert.match(ranked, /AAA/);
+  assert.match(ranked, /WETH/);
+  assert.match(ranked, /role="columnheader"/);
   assert.doesNotMatch(ranked, /local Discovery database|database/i);
+  assert.doesNotMatch(ranked, /Missing volume is not shown as zero/i);
+});
+
+check("PAIR cell prefers official symbols over hex pair fallback", () => {
+  assert.equal(isOfficialScreenerSymbol("WETH"), true);
+  assert.equal(isOfficialScreenerSymbol("0x8b12…abcd"), false);
+  assert.equal(isOfficialScreenerSymbol("0x8b1234567890abcdef1234567890abcdef123456"), false);
+  const withSymbols = screenerPairSymbols({
+    pair: "0x8b12…abcd/0xcd34…ef01",
+    base: { symbol: "TOKEN", name: null },
+    quote: { symbol: "WETH", name: null },
+  });
+  assert.equal(withSymbols.baseSymbol, "TOKEN");
+  assert.equal(withSymbols.quoteSymbol, "WETH");
+  const html = renderToStaticMarkup(h(MarketScreener, {
+    markets: [row({
+      venueId: "uniswap-v2",
+      poolId: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      pair: "0x8b12…abcd/0xcd34…ef01",
+      base: { address: "0x1111111111111111111111111111111111111111", symbol: "TOKEN", name: "Token" },
+      quote: { address: "0x2222222222222222222222222222222222222222", symbol: "WETH", name: "WETH" },
+    })],
+  }));
+  assert.match(html, /TOKEN/);
+  assert.match(html, /WETH/);
+  assert.doesNotMatch(html, /0x8b12/);
 });
 
 // --- intentional mutants (must fail if helpers regress) ---
