@@ -15,7 +15,7 @@ import {
   type BarPrice,
 } from "lightweight-charts";
 import type { Candle } from "@/lib/api/types";
-import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { chartPriceMinMove, formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
 import { PRICE_SCALE_MARGINS, VOLUME_PANE_FRACTION, VOLUME_SCALE_MARGINS } from "@/lib/chart/config";
 import type { OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
@@ -263,6 +263,13 @@ export function CandleChart({
     const chart = chartRef.current;
     byTimeRef.current = new Map(rows.map((r) => [r.time, r]));
     if (!candleSeries || !chart) return;
+    candleSeries.applyOptions({
+      priceFormat: {
+        type: "custom",
+        minMove: chartPriceMinMove(rows.flatMap((row) => [row.openN, row.highN, row.lowN, row.closeN])),
+        formatter: (price: number) => formatChartAxisPrice(price, unit, axisDigitsRef.current),
+      },
+    });
     const previous = priorRowsRef.current;
     const candleData = (r: ChartRow) => ({time:r.time,open:r.openN,high:r.highN,low:r.lowN,close:r.closeN});
     const volumeData = (r: ChartRow) => ({time:r.time,value:r.volumeN,color:r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)"});
@@ -281,7 +288,7 @@ export function CandleChart({
       chart.timeScale().fitContent();
       fittedRef.current = true;
     }
-  }, [rows]);
+  }, [rows, unit]);
 
   useEffect(() => {
     const series = candleSeriesRef.current;

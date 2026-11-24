@@ -181,7 +181,7 @@ export function AiInvestigationPanel({
   poolId,
   pairLabel,
   windowChoice,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = ((input, init) => globalThis.fetch(input, init)) as typeof fetch,
 }: {
   chainId: number;
   venueId: string;
@@ -370,7 +370,7 @@ export function AiInvestigationChrome({
   poolId,
   pairLabel,
   windowChoice,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = ((input, init) => globalThis.fetch(input, init)) as typeof fetch,
   children,
 }: {
   chainId: number;

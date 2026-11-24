@@ -12,6 +12,8 @@ const panelSource = readFileSync(new URL("../components/terminal/ai-investigatio
 assert.doesNotMatch(panelSource, /buy signal|sell signal|risk score|forecast/i);
 assert.match(panelSource, /Analyze with PairFi AI/);
 assert.match(panelSource, /\/api\/intelligence\/investigations/);
+assert.match(panelSource, /globalThis\.fetch\(input, init\)/);
+assert.doesNotMatch(panelSource, /fetchImpl = globalThis\.fetch,/);
 
 assert.deepEqual(investigationWindowForChart(null), { windowMs: 5 * 60_000, label: "5m" });
 assert.deepEqual(investigationWindowForChart("1h"), { windowMs: 60 * 60_000, label: "1h" });

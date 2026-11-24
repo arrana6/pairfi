@@ -125,7 +125,7 @@ function liquidityLabel(m: DiscoveryMarketRow, baseSymbol: string, quoteSymbol: 
 }
 
 function priceLabel(m: DiscoveryMarketRow, quoteSymbol: string): string | null {
-  if (m.priceUsd != null) return formatUsd(m.priceUsd, false);
+  if (m.priceUsd != null) return formatUsdPrice(m.priceUsd);
   if (m.priceQuote != null) return formatQuotePrice(m.priceQuote, quoteSymbol);
   return null;
 }
@@ -706,7 +706,7 @@ function TradesTable({
                   </td>
                   <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
-                    {s.priceUsd != null ? formatUsd(s.priceUsd, false) : formatQuotePrice(s.priceQuote, quoteSymbol)}
+                    {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
                   </td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
                     {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
@@ -827,7 +827,7 @@ function LargeTradesPanel({
                     </td>
                     <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
-                      {s.priceUsd != null ? formatUsd(s.priceUsd, false) : formatQuotePrice(s.priceQuote, quoteSymbol)}
+                      {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
                     </td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
                       {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { containsScientific } from "@/lib/decimal-plain";
 import { CHART_INTERVALS, DEFAULT_CHART_INTERVAL, DEFAULT_PRICE_CHART_STYLE, VOLUME_PANE_FRACTION } from "@/lib/chart/config";
-import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { chartPriceMinMove, formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
 import { ohlcHeaderView } from "@/lib/chart/ohlc-header";
 import { aggregateOhlcv, formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
 
@@ -215,6 +215,10 @@ function testChartAxisPrecision() {
   const quote = formatChartAxisPrice(0.000000007503, "quote", 12);
   assert.equal(quote, "0.000000007503");
   refuteSci("axis quote", quote);
+  const jacket = chartPriceMinMove([0.000000005202, 0.000000000000011181]);
+  assert.equal(jacket, 1e-15);
+  assert.ok(jacket < 0.000000000000011181, `min move ${jacket} hides the smaller Jacket price`);
+  assert.equal(chartPriceMinMove([0.0000000000000000137]), 1e-15);
 }
 
 function testOhlcHeader() {

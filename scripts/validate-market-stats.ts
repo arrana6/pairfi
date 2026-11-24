@@ -3,7 +3,7 @@
  * Does not lock in Preview-specific values — it checks the formulas against fixtures.
  */
 import assert from "node:assert/strict";
-import { formatGraduationPct, formatUsd } from "@/lib/format";
+import { formatGraduationPct, formatQuotePrice, formatUsd, formatUsdPrice } from "@/lib/format";
 import {
   countExternalHolders,
   curveGraduationProgress,
@@ -18,6 +18,8 @@ function testCurveLiquidityFromReserve() {
   const dust = curveLiquidityUsdFromReserve("4", 18, "3200");
   assert.equal(dust, "0.0000000000000128");
   assert.equal(formatUsd(dust), "$<0.000000000001");
+  assert.equal(formatUsdPrice("0.000000000019788212882411217008").startsWith("$0.000000000019"), true);
+  assert.equal(formatQuotePrice("0.000000000000011181035739519642", "WETH").includes("0.00000000000001118"), true);
   assert.equal(curveLiquidityUsdFromReserve("0", 18, "3200"), "0");
   assert.equal(formatUsd("0"), "$0.00");
 }

@@ -36,6 +36,20 @@ function numberToPlainString(price: number): string {
  * Format a chart Y-axis / price-line label. Never scientific notation.
  * `fractionDigits` is typically `axisFractionDigits` for the visible ticks.
  */
+/** Smallest chart step that can still show the smallest non-zero price. */
+export function chartPriceMinMove(prices: readonly number[]): number {
+  let min = Number.POSITIVE_INFINITY;
+  for (const price of prices) {
+    const abs = Math.abs(price);
+    if (abs > 0 && abs < min) min = abs;
+  }
+  if (!Number.isFinite(min)) return 1e-12;
+  // 1/minMove must be an exact power of ten. 1e15 is the last base that stays exact in IEEE-754.
+  const exp = Math.floor(Math.log10(min)) - 4;
+  const move = 10 ** Math.min(Math.max(exp, -15), 8);
+  return Number.isFinite(move) && move > 0 ? move : 1e-15;
+}
+
 export function formatChartAxisPrice(
   price: number,
   unit: "usd" | "quote",
