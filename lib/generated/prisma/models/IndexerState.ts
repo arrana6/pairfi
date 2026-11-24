@@ -43,6 +43,8 @@ export type IndexerStateMinAggregateOutputType = {
   lastBlock: bigint | null
   chainId: number | null
   factory: string | null
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date | null
 }
 
@@ -51,6 +53,8 @@ export type IndexerStateMaxAggregateOutputType = {
   lastBlock: bigint | null
   chainId: number | null
   factory: string | null
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date | null
 }
 
@@ -59,6 +63,8 @@ export type IndexerStateCountAggregateOutputType = {
   lastBlock: number
   chainId: number
   factory: number
+  lastBlockHash: number
+  lastParentHash: number
   updatedAt: number
   _all: number
 }
@@ -81,6 +87,8 @@ export type IndexerStateMinAggregateInputType = {
   lastBlock?: true
   chainId?: true
   factory?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
 }
 
@@ -89,6 +97,8 @@ export type IndexerStateMaxAggregateInputType = {
   lastBlock?: true
   chainId?: true
   factory?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
 }
 
@@ -97,6 +107,8 @@ export type IndexerStateCountAggregateInputType = {
   lastBlock?: true
   chainId?: true
   factory?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
   _all?: true
 }
@@ -192,6 +204,8 @@ export type IndexerStateGroupByOutputType = {
   lastBlock: bigint
   chainId: number
   factory: string
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date
   _count: IndexerStateCountAggregateOutputType | null
   _avg: IndexerStateAvgAggregateOutputType | null
@@ -223,6 +237,8 @@ export type IndexerStateWhereInput = {
   lastBlock?: Prisma.BigIntFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntFilter<"IndexerState"> | number
   factory?: Prisma.StringFilter<"IndexerState"> | string
+  lastBlockHash?: Prisma.StringNullableFilter<"IndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableFilter<"IndexerState"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"IndexerState"> | Date | string
 }
 
@@ -231,6 +247,8 @@ export type IndexerStateOrderByWithRelationInput = {
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
   factory?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -242,6 +260,8 @@ export type IndexerStateWhereUniqueInput = Prisma.AtLeast<{
   lastBlock?: Prisma.BigIntFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntFilter<"IndexerState"> | number
   factory?: Prisma.StringFilter<"IndexerState"> | string
+  lastBlockHash?: Prisma.StringNullableFilter<"IndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableFilter<"IndexerState"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"IndexerState"> | Date | string
 }, "id">
 
@@ -250,6 +270,8 @@ export type IndexerStateOrderByWithAggregationInput = {
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
   factory?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.IndexerStateCountOrderByAggregateInput
   _avg?: Prisma.IndexerStateAvgOrderByAggregateInput
@@ -266,6 +288,8 @@ export type IndexerStateScalarWhereWithAggregatesInput = {
   lastBlock?: Prisma.BigIntWithAggregatesFilter<"IndexerState"> | bigint | number
   chainId?: Prisma.IntWithAggregatesFilter<"IndexerState"> | number
   factory?: Prisma.StringWithAggregatesFilter<"IndexerState"> | string
+  lastBlockHash?: Prisma.StringNullableWithAggregatesFilter<"IndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableWithAggregatesFilter<"IndexerState"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"IndexerState"> | Date | string
 }
 
@@ -274,6 +298,8 @@ export type IndexerStateCreateInput = {
   lastBlock: bigint | number
   chainId: number
   factory?: string
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -282,6 +308,8 @@ export type IndexerStateUncheckedCreateInput = {
   lastBlock: bigint | number
   chainId: number
   factory?: string
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -290,6 +318,8 @@ export type IndexerStateUpdateInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
   factory?: Prisma.StringFieldUpdateOperationsInput | string
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -298,6 +328,8 @@ export type IndexerStateUncheckedUpdateInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
   factory?: Prisma.StringFieldUpdateOperationsInput | string
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -306,6 +338,8 @@ export type IndexerStateCreateManyInput = {
   lastBlock: bigint | number
   chainId: number
   factory?: string
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -314,6 +348,8 @@ export type IndexerStateUpdateManyMutationInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
   factory?: Prisma.StringFieldUpdateOperationsInput | string
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -322,6 +358,8 @@ export type IndexerStateUncheckedUpdateManyInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   chainId?: Prisma.IntFieldUpdateOperationsInput | number
   factory?: Prisma.StringFieldUpdateOperationsInput | string
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -330,6 +368,8 @@ export type IndexerStateCountOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
   factory?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -344,6 +384,8 @@ export type IndexerStateMaxOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
   factory?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -352,6 +394,8 @@ export type IndexerStateMinOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   chainId?: Prisma.SortOrder
   factory?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -368,6 +412,8 @@ export type IndexerStateSelect<ExtArgs extends runtime.Types.Extensions.Internal
   lastBlock?: boolean
   chainId?: boolean
   factory?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -376,6 +422,8 @@ export type IndexerStateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   lastBlock?: boolean
   chainId?: boolean
   factory?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -384,6 +432,8 @@ export type IndexerStateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   lastBlock?: boolean
   chainId?: boolean
   factory?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["indexerState"]>
 
@@ -392,10 +442,12 @@ export type IndexerStateSelectScalar = {
   lastBlock?: boolean
   chainId?: boolean
   factory?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }
 
-export type IndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "lastBlock" | "chainId" | "factory" | "updatedAt", ExtArgs["result"]["indexerState"]>
+export type IndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "lastBlock" | "chainId" | "factory" | "lastBlockHash" | "lastParentHash" | "updatedAt", ExtArgs["result"]["indexerState"]>
 
 export type $IndexerStatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "IndexerState"
@@ -409,6 +461,11 @@ export type $IndexerStatePayload<ExtArgs extends runtime.Types.Extensions.Intern
      * historical deployments (e.g. legacy PFTL) cannot mix with a public-ready redeploy.
      */
     factory: string
+    /**
+     * Hash of lastBlock after that range committed. Null until the first canonical checkpoint.
+     */
+    lastBlockHash: string | null
+    lastParentHash: string | null
     updatedAt: Date
   }, ExtArgs["result"]["indexerState"]>
   composites: {}
@@ -837,6 +894,8 @@ export interface IndexerStateFieldRefs {
   readonly lastBlock: Prisma.FieldRef<"IndexerState", 'BigInt'>
   readonly chainId: Prisma.FieldRef<"IndexerState", 'Int'>
   readonly factory: Prisma.FieldRef<"IndexerState", 'String'>
+  readonly lastBlockHash: Prisma.FieldRef<"IndexerState", 'String'>
+  readonly lastParentHash: Prisma.FieldRef<"IndexerState", 'String'>
   readonly updatedAt: Prisma.FieldRef<"IndexerState", 'DateTime'>
 }
     

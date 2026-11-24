@@ -66,6 +66,12 @@ export const ModelName = {
   TreasuryTransaction: 'TreasuryTransaction',
   ProtocolFeeEvent: 'ProtocolFeeEvent',
   IndexerState: 'IndexerState',
+  CanonicalBlock: 'CanonicalBlock',
+  CanonicalRecovery: 'CanonicalRecovery',
+  PairQuarantine: 'PairQuarantine',
+  TokenQuarantine: 'TokenQuarantine',
+  PriceHistoryGap: 'PriceHistoryGap',
+  NativeHolderDelta: 'NativeHolderDelta',
   Narrative: 'Narrative',
   PairNarrative: 'PairNarrative',
   AdminUser: 'AdminUser',
@@ -78,6 +84,8 @@ export const ModelName = {
   MarketVenue: 'MarketVenue',
   DiscoveredMarket: 'DiscoveredMarket',
   DiscoveredSwap: 'DiscoveredSwap',
+  DiscoverySwapReceipt: 'DiscoverySwapReceipt',
+  DiscoveryHistoryGap: 'DiscoveryHistoryGap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
@@ -350,6 +358,7 @@ export const FeeChangeScalarFieldEnum = {
   current: 'current',
   changedBy: 'changedBy',
   txHash: 'txHash',
+  logIndex: 'logIndex',
   blockNumber: 'blockNumber',
   timestamp: 'timestamp'
 } as const
@@ -393,10 +402,98 @@ export const IndexerStateScalarFieldEnum = {
   lastBlock: 'lastBlock',
   chainId: 'chainId',
   factory: 'factory',
+  lastBlockHash: 'lastBlockHash',
+  lastParentHash: 'lastParentHash',
   updatedAt: 'updatedAt'
 } as const
 
 export type IndexerStateScalarFieldEnum = (typeof IndexerStateScalarFieldEnum)[keyof typeof IndexerStateScalarFieldEnum]
+
+
+export const CanonicalBlockScalarFieldEnum = {
+  projector: 'projector',
+  chainId: 'chainId',
+  number: 'number',
+  hash: 'hash',
+  parentHash: 'parentHash'
+} as const
+
+export type CanonicalBlockScalarFieldEnum = (typeof CanonicalBlockScalarFieldEnum)[keyof typeof CanonicalBlockScalarFieldEnum]
+
+
+export const CanonicalRecoveryScalarFieldEnum = {
+  id: 'id',
+  projector: 'projector',
+  chainId: 'chainId',
+  status: 'status',
+  checkpointNumber: 'checkpointNumber',
+  checkpointHash: 'checkpointHash',
+  checkpointParentHash: 'checkpointParentHash',
+  affectedFrom: 'affectedFrom',
+  affectedTo: 'affectedTo',
+  error: 'error',
+  proposedNumber: 'proposedNumber',
+  proposedHash: 'proposedHash',
+  proposedParentHash: 'proposedParentHash',
+  evidenceJson: 'evidenceJson',
+  operatorNote: 'operatorNote',
+  recordedAt: 'recordedAt',
+  decidedAt: 'decidedAt'
+} as const
+
+export type CanonicalRecoveryScalarFieldEnum = (typeof CanonicalRecoveryScalarFieldEnum)[keyof typeof CanonicalRecoveryScalarFieldEnum]
+
+
+export const PairQuarantineScalarFieldEnum = {
+  pairId: 'pairId',
+  chainId: 'chainId',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  reason: 'reason',
+  evidenceJson: 'evidenceJson',
+  quarantinedAt: 'quarantinedAt',
+  releasedAt: 'releasedAt'
+} as const
+
+export type PairQuarantineScalarFieldEnum = (typeof PairQuarantineScalarFieldEnum)[keyof typeof PairQuarantineScalarFieldEnum]
+
+
+export const TokenQuarantineScalarFieldEnum = {
+  tokenAddress: 'tokenAddress',
+  chainId: 'chainId',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  reason: 'reason',
+  evidenceJson: 'evidenceJson',
+  quarantinedAt: 'quarantinedAt',
+  releasedAt: 'releasedAt'
+} as const
+
+export type TokenQuarantineScalarFieldEnum = (typeof TokenQuarantineScalarFieldEnum)[keyof typeof TokenQuarantineScalarFieldEnum]
+
+
+export const PriceHistoryGapScalarFieldEnum = {
+  id: 'id',
+  pairId: 'pairId',
+  bucket: 'bucket',
+  openTime: 'openTime',
+  reason: 'reason'
+} as const
+
+export type PriceHistoryGapScalarFieldEnum = (typeof PriceHistoryGapScalarFieldEnum)[keyof typeof PriceHistoryGapScalarFieldEnum]
+
+
+export const NativeHolderDeltaScalarFieldEnum = {
+  chainId: 'chainId',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  wallet: 'wallet',
+  tokenAddress: 'tokenAddress',
+  delta: 'delta',
+  blockNumber: 'blockNumber'
+} as const
+
+export type NativeHolderDeltaScalarFieldEnum = (typeof NativeHolderDeltaScalarFieldEnum)[keyof typeof NativeHolderDeltaScalarFieldEnum]
 
 
 export const NarrativeScalarFieldEnum = {
@@ -583,6 +680,7 @@ export type DiscoveredMarketScalarFieldEnum = (typeof DiscoveredMarketScalarFiel
 export const DiscoveredSwapScalarFieldEnum = {
   id: 'id',
   marketId: 'marketId',
+  chainId: 'chainId',
   txHash: 'txHash',
   logIndex: 'logIndex',
   blockNumber: 'blockNumber',
@@ -601,6 +699,29 @@ export const DiscoveredSwapScalarFieldEnum = {
 } as const
 
 export type DiscoveredSwapScalarFieldEnum = (typeof DiscoveredSwapScalarFieldEnum)[keyof typeof DiscoveredSwapScalarFieldEnum]
+
+
+export const DiscoverySwapReceiptScalarFieldEnum = {
+  chainId: 'chainId',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  marketId: 'marketId',
+  side: 'side',
+  blockNumber: 'blockNumber'
+} as const
+
+export type DiscoverySwapReceiptScalarFieldEnum = (typeof DiscoverySwapReceiptScalarFieldEnum)[keyof typeof DiscoverySwapReceiptScalarFieldEnum]
+
+
+export const DiscoveryHistoryGapScalarFieldEnum = {
+  id: 'id',
+  marketId: 'marketId',
+  interval: 'interval',
+  openTime: 'openTime',
+  reason: 'reason'
+} as const
+
+export type DiscoveryHistoryGapScalarFieldEnum = (typeof DiscoveryHistoryGapScalarFieldEnum)[keyof typeof DiscoveryHistoryGapScalarFieldEnum]
 
 
 export const LiquiditySnapshotScalarFieldEnum = {
@@ -651,6 +772,8 @@ export const DiscoveryIndexerStateScalarFieldEnum = {
   lastBlock: 'lastBlock',
   safeBlock: 'safeBlock',
   startBlock: 'startBlock',
+  lastBlockHash: 'lastBlockHash',
+  lastParentHash: 'lastParentHash',
   updatedAt: 'updatedAt'
 } as const
 

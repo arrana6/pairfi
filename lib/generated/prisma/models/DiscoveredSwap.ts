@@ -27,6 +27,7 @@ export type AggregateDiscoveredSwap = {
 }
 
 export type DiscoveredSwapAvgAggregateOutputType = {
+  chainId: number | null
   logIndex: number | null
   blockNumber: number | null
   amount0: runtime.Decimal | null
@@ -38,6 +39,7 @@ export type DiscoveredSwapAvgAggregateOutputType = {
 }
 
 export type DiscoveredSwapSumAggregateOutputType = {
+  chainId: number | null
   logIndex: number | null
   blockNumber: bigint | null
   amount0: runtime.Decimal | null
@@ -51,6 +53,7 @@ export type DiscoveredSwapSumAggregateOutputType = {
 export type DiscoveredSwapMinAggregateOutputType = {
   id: string | null
   marketId: string | null
+  chainId: number | null
   txHash: string | null
   logIndex: number | null
   blockNumber: bigint | null
@@ -71,6 +74,7 @@ export type DiscoveredSwapMinAggregateOutputType = {
 export type DiscoveredSwapMaxAggregateOutputType = {
   id: string | null
   marketId: string | null
+  chainId: number | null
   txHash: string | null
   logIndex: number | null
   blockNumber: bigint | null
@@ -91,6 +95,7 @@ export type DiscoveredSwapMaxAggregateOutputType = {
 export type DiscoveredSwapCountAggregateOutputType = {
   id: number
   marketId: number
+  chainId: number
   txHash: number
   logIndex: number
   blockNumber: number
@@ -111,6 +116,7 @@ export type DiscoveredSwapCountAggregateOutputType = {
 
 
 export type DiscoveredSwapAvgAggregateInputType = {
+  chainId?: true
   logIndex?: true
   blockNumber?: true
   amount0?: true
@@ -122,6 +128,7 @@ export type DiscoveredSwapAvgAggregateInputType = {
 }
 
 export type DiscoveredSwapSumAggregateInputType = {
+  chainId?: true
   logIndex?: true
   blockNumber?: true
   amount0?: true
@@ -135,6 +142,7 @@ export type DiscoveredSwapSumAggregateInputType = {
 export type DiscoveredSwapMinAggregateInputType = {
   id?: true
   marketId?: true
+  chainId?: true
   txHash?: true
   logIndex?: true
   blockNumber?: true
@@ -155,6 +163,7 @@ export type DiscoveredSwapMinAggregateInputType = {
 export type DiscoveredSwapMaxAggregateInputType = {
   id?: true
   marketId?: true
+  chainId?: true
   txHash?: true
   logIndex?: true
   blockNumber?: true
@@ -175,6 +184,7 @@ export type DiscoveredSwapMaxAggregateInputType = {
 export type DiscoveredSwapCountAggregateInputType = {
   id?: true
   marketId?: true
+  chainId?: true
   txHash?: true
   logIndex?: true
   blockNumber?: true
@@ -282,6 +292,7 @@ export type DiscoveredSwapGroupByArgs<ExtArgs extends runtime.Types.Extensions.I
 export type DiscoveredSwapGroupByOutputType = {
   id: string
   marketId: string
+  chainId: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint
@@ -325,6 +336,7 @@ export type DiscoveredSwapWhereInput = {
   NOT?: Prisma.DiscoveredSwapWhereInput | Prisma.DiscoveredSwapWhereInput[]
   id?: Prisma.StringFilter<"DiscoveredSwap"> | string
   marketId?: Prisma.StringFilter<"DiscoveredSwap"> | string
+  chainId?: Prisma.IntNullableFilter<"DiscoveredSwap"> | number | null
   txHash?: Prisma.StringFilter<"DiscoveredSwap"> | string
   logIndex?: Prisma.IntFilter<"DiscoveredSwap"> | number
   blockNumber?: Prisma.BigIntFilter<"DiscoveredSwap"> | bigint | number
@@ -346,6 +358,7 @@ export type DiscoveredSwapWhereInput = {
 export type DiscoveredSwapOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   marketId?: Prisma.SortOrder
+  chainId?: Prisma.SortOrderInput | Prisma.SortOrder
   txHash?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
@@ -367,10 +380,12 @@ export type DiscoveredSwapOrderByWithRelationInput = {
 export type DiscoveredSwapWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   txHash_logIndex?: Prisma.DiscoveredSwapTxHashLogIndexCompoundUniqueInput
+  chainId_txHash_logIndex?: Prisma.DiscoveredSwapChainIdTxHashLogIndexCompoundUniqueInput
   AND?: Prisma.DiscoveredSwapWhereInput | Prisma.DiscoveredSwapWhereInput[]
   OR?: Prisma.DiscoveredSwapWhereInput[]
   NOT?: Prisma.DiscoveredSwapWhereInput | Prisma.DiscoveredSwapWhereInput[]
   marketId?: Prisma.StringFilter<"DiscoveredSwap"> | string
+  chainId?: Prisma.IntNullableFilter<"DiscoveredSwap"> | number | null
   txHash?: Prisma.StringFilter<"DiscoveredSwap"> | string
   logIndex?: Prisma.IntFilter<"DiscoveredSwap"> | number
   blockNumber?: Prisma.BigIntFilter<"DiscoveredSwap"> | bigint | number
@@ -387,11 +402,12 @@ export type DiscoveredSwapWhereUniqueInput = Prisma.AtLeast<{
   sqrtPriceX96?: Prisma.StringNullableFilter<"DiscoveredSwap"> | string | null
   liquidity?: Prisma.StringNullableFilter<"DiscoveredSwap"> | string | null
   market?: Prisma.XOR<Prisma.DiscoveredMarketScalarRelationFilter, Prisma.DiscoveredMarketWhereInput>
-}, "id" | "txHash_logIndex">
+}, "id" | "txHash_logIndex" | "chainId_txHash_logIndex">
 
 export type DiscoveredSwapOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   marketId?: Prisma.SortOrder
+  chainId?: Prisma.SortOrderInput | Prisma.SortOrder
   txHash?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
@@ -420,6 +436,7 @@ export type DiscoveredSwapScalarWhereWithAggregatesInput = {
   NOT?: Prisma.DiscoveredSwapScalarWhereWithAggregatesInput | Prisma.DiscoveredSwapScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"DiscoveredSwap"> | string
   marketId?: Prisma.StringWithAggregatesFilter<"DiscoveredSwap"> | string
+  chainId?: Prisma.IntNullableWithAggregatesFilter<"DiscoveredSwap"> | number | null
   txHash?: Prisma.StringWithAggregatesFilter<"DiscoveredSwap"> | string
   logIndex?: Prisma.IntWithAggregatesFilter<"DiscoveredSwap"> | number
   blockNumber?: Prisma.BigIntWithAggregatesFilter<"DiscoveredSwap"> | bigint | number
@@ -439,6 +456,7 @@ export type DiscoveredSwapScalarWhereWithAggregatesInput = {
 
 export type DiscoveredSwapCreateInput = {
   id: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -460,6 +478,7 @@ export type DiscoveredSwapCreateInput = {
 export type DiscoveredSwapUncheckedCreateInput = {
   id: string
   marketId: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -479,6 +498,7 @@ export type DiscoveredSwapUncheckedCreateInput = {
 
 export type DiscoveredSwapUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -500,6 +520,7 @@ export type DiscoveredSwapUpdateInput = {
 export type DiscoveredSwapUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   marketId?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -520,6 +541,7 @@ export type DiscoveredSwapUncheckedUpdateInput = {
 export type DiscoveredSwapCreateManyInput = {
   id: string
   marketId: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -539,6 +561,7 @@ export type DiscoveredSwapCreateManyInput = {
 
 export type DiscoveredSwapUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -559,6 +582,7 @@ export type DiscoveredSwapUpdateManyMutationInput = {
 export type DiscoveredSwapUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   marketId?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -591,9 +615,16 @@ export type DiscoveredSwapTxHashLogIndexCompoundUniqueInput = {
   logIndex: number
 }
 
+export type DiscoveredSwapChainIdTxHashLogIndexCompoundUniqueInput = {
+  chainId: number
+  txHash: string
+  logIndex: number
+}
+
 export type DiscoveredSwapCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   marketId?: Prisma.SortOrder
+  chainId?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
@@ -612,6 +643,7 @@ export type DiscoveredSwapCountOrderByAggregateInput = {
 }
 
 export type DiscoveredSwapAvgOrderByAggregateInput = {
+  chainId?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   amount0?: Prisma.SortOrder
@@ -625,6 +657,7 @@ export type DiscoveredSwapAvgOrderByAggregateInput = {
 export type DiscoveredSwapMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   marketId?: Prisma.SortOrder
+  chainId?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
@@ -645,6 +678,7 @@ export type DiscoveredSwapMaxOrderByAggregateInput = {
 export type DiscoveredSwapMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   marketId?: Prisma.SortOrder
+  chainId?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
@@ -663,6 +697,7 @@ export type DiscoveredSwapMinOrderByAggregateInput = {
 }
 
 export type DiscoveredSwapSumOrderByAggregateInput = {
+  chainId?: Prisma.SortOrder
   logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   amount0?: Prisma.SortOrder
@@ -717,6 +752,7 @@ export type DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput = {
 
 export type DiscoveredSwapCreateWithoutMarketInput = {
   id: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -736,6 +772,7 @@ export type DiscoveredSwapCreateWithoutMarketInput = {
 
 export type DiscoveredSwapUncheckedCreateWithoutMarketInput = {
   id: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -785,6 +822,7 @@ export type DiscoveredSwapScalarWhereInput = {
   NOT?: Prisma.DiscoveredSwapScalarWhereInput | Prisma.DiscoveredSwapScalarWhereInput[]
   id?: Prisma.StringFilter<"DiscoveredSwap"> | string
   marketId?: Prisma.StringFilter<"DiscoveredSwap"> | string
+  chainId?: Prisma.IntNullableFilter<"DiscoveredSwap"> | number | null
   txHash?: Prisma.StringFilter<"DiscoveredSwap"> | string
   logIndex?: Prisma.IntFilter<"DiscoveredSwap"> | number
   blockNumber?: Prisma.BigIntFilter<"DiscoveredSwap"> | bigint | number
@@ -804,6 +842,7 @@ export type DiscoveredSwapScalarWhereInput = {
 
 export type DiscoveredSwapCreateManyMarketInput = {
   id: string
+  chainId?: number | null
   txHash: string
   logIndex: number
   blockNumber: bigint | number
@@ -823,6 +862,7 @@ export type DiscoveredSwapCreateManyMarketInput = {
 
 export type DiscoveredSwapUpdateWithoutMarketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -842,6 +882,7 @@ export type DiscoveredSwapUpdateWithoutMarketInput = {
 
 export type DiscoveredSwapUncheckedUpdateWithoutMarketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -861,6 +902,7 @@ export type DiscoveredSwapUncheckedUpdateWithoutMarketInput = {
 
 export type DiscoveredSwapUncheckedUpdateManyWithoutMarketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
   logIndex?: Prisma.IntFieldUpdateOperationsInput | number
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
@@ -883,6 +925,7 @@ export type DiscoveredSwapUncheckedUpdateManyWithoutMarketInput = {
 export type DiscoveredSwapSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   marketId?: boolean
+  chainId?: boolean
   txHash?: boolean
   logIndex?: boolean
   blockNumber?: boolean
@@ -904,6 +947,7 @@ export type DiscoveredSwapSelect<ExtArgs extends runtime.Types.Extensions.Intern
 export type DiscoveredSwapSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   marketId?: boolean
+  chainId?: boolean
   txHash?: boolean
   logIndex?: boolean
   blockNumber?: boolean
@@ -925,6 +969,7 @@ export type DiscoveredSwapSelectCreateManyAndReturn<ExtArgs extends runtime.Type
 export type DiscoveredSwapSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   marketId?: boolean
+  chainId?: boolean
   txHash?: boolean
   logIndex?: boolean
   blockNumber?: boolean
@@ -946,6 +991,7 @@ export type DiscoveredSwapSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
 export type DiscoveredSwapSelectScalar = {
   id?: boolean
   marketId?: boolean
+  chainId?: boolean
   txHash?: boolean
   logIndex?: boolean
   blockNumber?: boolean
@@ -963,7 +1009,7 @@ export type DiscoveredSwapSelectScalar = {
   liquidity?: boolean
 }
 
-export type DiscoveredSwapOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "marketId" | "txHash" | "logIndex" | "blockNumber" | "timestamp" | "trader" | "sender" | "amount0" | "amount1" | "baseAmount" | "quoteAmount" | "priceQuote" | "priceUsd" | "side" | "sqrtPriceX96" | "liquidity", ExtArgs["result"]["discoveredSwap"]>
+export type DiscoveredSwapOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "marketId" | "chainId" | "txHash" | "logIndex" | "blockNumber" | "timestamp" | "trader" | "sender" | "amount0" | "amount1" | "baseAmount" | "quoteAmount" | "priceQuote" | "priceUsd" | "side" | "sqrtPriceX96" | "liquidity", ExtArgs["result"]["discoveredSwap"]>
 export type DiscoveredSwapInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   market?: boolean | Prisma.DiscoveredMarketDefaultArgs<ExtArgs>
 }
@@ -982,6 +1028,10 @@ export type $DiscoveredSwapPayload<ExtArgs extends runtime.Types.Extensions.Inte
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     marketId: string
+    /**
+     * Chain of the parent market. Null only on rows written before canonical indexing.
+     */
+    chainId: number | null
     txHash: string
     logIndex: number
     blockNumber: bigint
@@ -1423,6 +1473,7 @@ export interface Prisma__DiscoveredSwapClient<T, Null = never, ExtArgs extends r
 export interface DiscoveredSwapFieldRefs {
   readonly id: Prisma.FieldRef<"DiscoveredSwap", 'String'>
   readonly marketId: Prisma.FieldRef<"DiscoveredSwap", 'String'>
+  readonly chainId: Prisma.FieldRef<"DiscoveredSwap", 'Int'>
   readonly txHash: Prisma.FieldRef<"DiscoveredSwap", 'String'>
   readonly logIndex: Prisma.FieldRef<"DiscoveredSwap", 'Int'>
   readonly blockNumber: Prisma.FieldRef<"DiscoveredSwap", 'BigInt'>
