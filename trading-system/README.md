@@ -1,6 +1,8 @@
 # PairFi trading system
 
-Standalone trading engine for PairFi's Robinhood Chain crypto terminal. It is intentionally isolated from the main DApp: every file, migration, fixture, and lockfile lives in this directory. Manual trading, Trade Copilot, and Autonomous trading share one order lifecycle, quote path, policy check, execution venue, and audit log.
+Standalone trading engine for PairFi's Robinhood Chain crypto terminal. Application code, migrations, fixtures, and the npm lockfile live in this directory. Manual trading, Trade Copilot, and Autonomous trading share one order lifecycle, quote path, policy check, execution venue, and audit log.
+
+The root `tsconfig.json` excludes `trading-system`, and the root ESLint config ignores it. This tree imports `.ts` extensions so Node can run it directly, which the Next.js typecheck does not allow. Leaving it inside the app typecheck fails the Vercel build.
 
 Milestone 1 settles on a **paper test book** shaped like Robinhood Chain testnet (chain id **46630**). Live autonomous execution is hard-gated and does not broadcast transactions.
 

@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Foundry project (Solidity toolchain, vendored libs, build output)
     "contracts/**",
+    // Standalone trading engine. It has its own tsconfig and must stay out of the Next build.
+    "trading-system/**",
     // Generated Prisma client
     "lib/generated/**",
   ]),
