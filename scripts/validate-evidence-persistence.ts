@@ -17,6 +17,27 @@ function pgBin(name: string): string {
   return execFileSync("which", [name], { encoding: "utf8" }).trim();
 }
 
+/**
+ * A second initdb cluster cannot bind 54329 while the isolated evidence server is already
+ * listening. Reuse that server only when it is the local pairfi_evidence_dev database.
+ * A refused or wrong database does not fall through to another host.
+ */
+async function existingIsolatedDatabase(): Promise<boolean> {
+  const db = new pg.Client({ connectionString: databaseUrl, connectionTimeoutMillis: 1_500 });
+  try {
+    await db.connect();
+    const ident = await db.query<{ db: string; port: number }>(
+      `SELECT current_database() AS db, inet_server_port() AS port`,
+    );
+    const row = ident.rows[0];
+    return row?.db === "pairfi_evidence_dev" && Number(row.port) === port;
+  } catch {
+    return false;
+  } finally {
+    await db.end().catch(() => undefined);
+  }
+}
+
 function ensureCluster() {
   const initdb = pgBin("initdb");
   const pgCtl = pgBin("pg_ctl");
@@ -50,7 +71,11 @@ const market: MarketKey = { chainId: 4663, venueId: "uniswap-v2", poolId: `0x${"
 
 async function main() {
 
-ensureCluster();
+if (await existingIsolatedDatabase()) {
+  console.log("reusing existing isolated pairfi_evidence_dev on 127.0.0.1:54329; not starting a second cluster");
+} else {
+  ensureCluster();
+}
 await ensureDatabase();
 process.env.INTELLIGENCE_DATABASE_URL = databaseUrl;
 const store = await resolveInvestigationStore(process.env);
