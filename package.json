@@ -124,7 +124,9 @@
     "validate:agent-observation-boundary": "node --import tsx scripts/validate-agent-observation-boundary.ts",
     "local:disposable-db": "node scripts/local/disposable-discovery-agents.mjs",
     "validate:mobile-authenticated": "node scripts/mobile-auth-acceptance/run.mjs",
-    "validate:public-data-ux": "node scripts/validate-public-data-ux.mjs"
+    "validate:public-data-ux": "node scripts/validate-public-data-ux.mjs",
+    "validate:v3-discovery": "tsx scripts/validate-v3-discovery.ts",
+    "validate:canonical-indexing": "tsx scripts/validate-canonical-indexing.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

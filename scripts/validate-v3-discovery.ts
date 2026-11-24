@@ -21,10 +21,10 @@ import {
 import { discoveryMarketHref, venueChipLabel } from "@/lib/discovery/graph-model";
 import { marketKey, swapId } from "@/lib/discovery/identity";
 import { feeLabel } from "@/lib/discovery/terminal";
-import { swapCreateData } from "@/lib/discovery/persist";
+import { swapCreateData } from "@/lib/discovery/receipts";
 import { V3_DISCOVERY_REGISTRATION, documentedButDisabledVenues, venueSpecs } from "@/lib/discovery/venues";
 import { homeCatalogQuery } from "@/lib/home/catalog-query";
-import { parseHomeVenue } from "@/lib/home/ranking";
+import { discoveryPoolAddressLength, isDiscoveryScreenerVenue, parseHomeVenue, wantPairFi } from "@/lib/home/ranking";
 import { parseMarketKey } from "@/lib/terminal/market-ref";
 
 const CHAIN = 4663;
@@ -122,6 +122,7 @@ function testFactoryAndChain() {
   assert.equal(V3_DISCOVERY_REGISTRATION.checkpointId, "4663:uniswap-v3");
   assert.equal(V3_DISCOVERY_REGISTRATION.chainId, 4663);
   const indexer = readFileSync(new URL("../indexer/discovery/index.ts", import.meta.url), "utf8");
+  // Product policy: live indexing is V2/V4 only. V3 remains offline-adapter + UI-filter capable.
   assert.match(indexer, /const venues: LiveVenueId\[\] = \["uniswap-v4", "uniswap-v2"\]/);
   assert.equal(indexer.includes("uniswap-v3"), false);
 }
@@ -177,7 +178,7 @@ async function testMarketSwapAndIdentity() {
     blockNumber: 120n,
   });
   assert.ok(swap);
-  assert.equal(swap.id, swapId(TX, 4));
+  assert.equal(swap.id, swapId(CHAIN, TX, 4));
   assert.equal(swap.txHash, TX);
   assert.equal(swap.logIndex, 4);
   assert.equal(swap.blockNumber, 120n);
@@ -190,6 +191,8 @@ async function testMarketSwapAndIdentity() {
   assert.equal(swap.sqrtPriceX96, Q96.toString());
   assert.equal(swap.liquidity, "12345678901234567890");
   const persisted = swapCreateData(swap);
+  assert.equal(persisted.chainId, 4663);
+  assert.equal(persisted.id, swap.id);
   assert.equal(persisted.amount0.toFixed(0), "-5000");
   assert.equal(persisted.amount1.toFixed(0), "2500");
   assert.equal(persisted.sqrtPriceX96, swap.sqrtPriceX96);
@@ -270,6 +273,14 @@ async function testExistingVenuesStillDecode() {
 function testScreener() {
   assert.equal(parseHomeVenue("uniswap-v3"), "uniswap-v3");
   assert.equal(parseHomeVenue("nope"), "all");
+  assert.equal(wantPairFi("all", "uniswap-v3"), false);
+  assert.equal(wantPairFi("new", "uniswap-v2"), false);
+  assert.equal(wantPairFi("all", "all"), true);
+  assert.equal(isDiscoveryScreenerVenue("uniswap-v3"), true);
+  assert.equal(isDiscoveryScreenerVenue("all"), false);
+  assert.equal(discoveryPoolAddressLength("uniswap-v3"), 42);
+  assert.equal(discoveryPoolAddressLength("uniswap-v2"), 42);
+  assert.equal(discoveryPoolAddressLength("uniswap-v4"), 66);
   const filtered = sqlText(homeCatalogQuery({
     board: "all",
     venue: "uniswap-v3",
@@ -303,6 +314,7 @@ function testScreener() {
   assert.match(workspace, /Tick spacing/);
   assert.match(markets, /uniswap-v3/);
   const indexer = readFileSync(new URL("../indexer/discovery/index.ts", import.meta.url), "utf8");
+  // Product policy: live indexing is V2/V4 only. V3 remains offline-adapter + UI-filter capable.
   assert.match(indexer, /const venues: LiveVenueId\[\] = \["uniswap-v4", "uniswap-v2"\]/);
   assert.equal(indexer.includes("uniswap-v3"), false);
 }

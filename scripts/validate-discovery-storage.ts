@@ -138,7 +138,7 @@ async function main() {
     await db.pair.create({ data: { pairId: 'native-pair', baseToken: 'native-token', quoteAsset: 'native-quote', bondingCurve: 'native-curve', creator: 'creator', status: 'ACTIVE_CURVE', createdAt: now, blockNumber: 1n, txHash: 'native', totalSupply: '1000', curveSupply: '1000', virtualQuote0: '1', virtualToken0: '1', graduationTarget: '1000' } });
     const nativeBefore = { assets: await db.asset.findMany(), tokens: await db.token.findMany(), pairs: await db.pair.findMany() };
     const preservedBefore = { market: await db.discoveredMarket.findMany(), assets: await db.discoveredAsset.findMany(), venues: await db.marketVenue.findMany(), checkpoints: await db.discoveryIndexerState.findMany(), cursor: await db.discoveryMetricCursor.findMany() };
-    const batchPolicy = { ...policy, batch: 2 };
+    const batchPolicy = { ...policy, batch: 2, evidenceMode: "apply" as const };
     await pruneDiscovery(db, now, batchPolicy);
     assert.equal(await db.discoveredSwap.count({ where: { timestamp: { lt: hoursAgo(2) } } }), 3, "one small batch only");
     assert.equal(await db.liquiditySnapshot.count(), 3);
