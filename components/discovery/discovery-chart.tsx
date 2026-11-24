@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CandleChart } from "@/components/candle-chart";
 import { useDiscoveryCandles } from "@/hooks/use-api";
@@ -25,6 +25,7 @@ export function DiscoveryMarketChart({
   quoteSymbol,
   className,
   lockedInterval,
+  toolbarEnd,
 }: {
   chainId: string;
   venueId: string;
@@ -35,6 +36,8 @@ export function DiscoveryMarketChart({
   className?: string;
   /** When set, the chart stays on one terminal interval and ignores the page `tf` param. */
   lockedInterval?: TerminalChartInterval;
+  /** Research actions that sit with the interval controls, such as Analyze with PairFi AI. */
+  toolbarEnd?: ReactNode;
 }) {
   const sp = useSearchParams();
   const router = useRouter();
@@ -87,6 +90,7 @@ export function DiscoveryMarketChart({
         <h2 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">
           Price · {hasUsd ? "USD" : quoteSymbol}
         </h2>
+        <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Chart resolution">
           {TERMINAL_CHART_INTERVALS.map((bucket) => {
             if (lockedInterval && bucket !== lockedInterval) return null;
@@ -113,6 +117,8 @@ export function DiscoveryMarketChart({
                 }),
               )
             : null}
+        </div>
+        {toolbarEnd}
         </div>
       </div>
 

@@ -128,7 +128,8 @@
     "validate:v3-discovery": "tsx scripts/validate-v3-discovery.ts",
     "validate:canonical-indexing": "tsx scripts/validate-canonical-indexing.ts",
 "validate:evidence-engine": "tsx scripts/validate-evidence-engine.ts",
-    "validate:evidence-persistence": "tsx scripts/validate-evidence-persistence.ts"
+    "validate:evidence-persistence": "tsx scripts/validate-evidence-persistence.ts",
+    "validate:ai-investigation-ui": "node --import tsx scripts/validate-ai-investigation-ui.tsx"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",

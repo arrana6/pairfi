@@ -3,10 +3,17 @@ import { resolveIntelligenceSource } from "../lib/intelligence/evidence/source";
 import { readInvestigation, startInvestigation } from "../lib/intelligence/evidence/service";
 import { resolveInvestigationStore } from "../lib/intelligence/evidence/database";
 import type { MarketKey } from "../lib/intelligence/evidence/types";
+import { needsProofResume } from "../lib/terminal/ai-investigation";
 
 async function main() {
 const envFile = new URL("../.local/discovery-read.env", import.meta.url);
-for (const line of readFileSync(envFile, "utf8").split("\n")) {
+let envText = "";
+try {
+  envText = readFileSync(envFile, "utf8");
+} catch {
+  envText = "";
+}
+for (const line of envText.split("\n")) {
   const trimmed = line.trim();
   if (!trimmed || trimmed.startsWith("#")) continue;
   const eq = trimmed.indexOf("=");
@@ -23,14 +30,28 @@ const market: MarketKey = {
 };
 
 const store = await resolveInvestigationStore();
-const created = await startInvestigation({
+const source = await resolveIntelligenceSource();
+const idempotencyKey = "rumor-weth-terminal-9a";
+let created = await startInvestigation({
   ownerId: "evidence-live-read",
   market,
   nowMs: Date.now(),
   windowMs: 60 * 60_000,
-  source: await resolveIntelligenceSource(),
+  source,
+  idempotencyKey,
   store,
 });
+for (let attempt = 1; created.report && needsProofResume(created.report) && attempt < 6; attempt += 1) {
+  created = await startInvestigation({
+    ownerId: "evidence-live-read",
+    market,
+    nowMs: Date.now(),
+    windowMs: 60 * 60_000,
+    source,
+    idempotencyKey,
+    store,
+  });
+}
 if (!created.report) {
   console.log(JSON.stringify({ httpStatus: created.httpStatus, error: created.error }));
   process.exit(1);

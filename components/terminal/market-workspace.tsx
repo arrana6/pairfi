@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
+import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
 import { ExplorerLink } from "@/components/explorer-link";
 import { ClientTime } from "@/components/client-time";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
@@ -373,7 +373,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
       <MarketPaneTabs
         chart={
           <Section title="Chart">
-            <DiscoveryMarketChart chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} />
+            <MarketChartInvestigation chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} pairLabel={pairLabel} />
           </Section>
         }
         trades={
