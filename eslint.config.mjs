@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     "lib/generated/**",
     // Ops evidence fixtures (CommonJS harnesses, not app source)
     "docs/market-terminal/evidence/**",
+    // Standalone Evidence Engine starter package (not app compile)
+    "pairfi-evidence-engine-starter/**",
   ]),
 ]);
 
