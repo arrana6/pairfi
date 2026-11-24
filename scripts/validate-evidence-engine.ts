@@ -376,6 +376,8 @@ test("coverage, receipt verification, and reorg conflicts are explicit", async (
   const conflicts = canonicalConflicts([{ id: "swap-1", category: "onchain-swap", market, observedAtMs: now, source: { chainId: 4663, blockNumber: 100, blockHash: hash }, description: "swap", data: {} }], new Map([[100, `0x${"d".repeat(64)}`]]));
   assert.deepEqual(conflicts, ["swap-1"]);
   assert.throws(() => intelligenceDatabaseUrl({ INTELLIGENCE_DATABASE_URL: "postgresql://127.0.0.1/pairfi_discovery" }), /isolated/);
+  assert.throws(() => intelligenceDatabaseUrl({ VERCEL: "1", INTELLIGENCE_DATABASE_URL: "postgresql://pairfi_evidence@127.0.0.1:54329/pairfi_evidence_dev" }), /Hosted Preview cannot open the investigation database/);
+  assert.throws(() => discoveryReadUrl({ VERCEL: "1", DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read@127.0.0.1:5432/pairfi" }), /Hosted Preview cannot open the Discovery database/);
   assert.throws(() => discoveryReadUrl({ DISCOVERY_DATABASE_URL: "postgresql://127.0.0.1/pairfi_evidence_dev" }), /Discovery database/);
   assert.throws(() => discoveryReadUrl({ DISCOVERY_DATABASE_URL: "postgresql://pairfi@127.0.0.1:5432/pairfi" }), /SELECT-only/);
   assert.equal(discoveryReadUrl({ DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read@127.0.0.1:5432/pairfi" }).includes("/pairfi"), true);

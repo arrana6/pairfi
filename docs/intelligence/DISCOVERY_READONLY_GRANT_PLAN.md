@@ -58,6 +58,29 @@ TO pairfi_evidence_ro;
 
 Do **not** grant: INSERT/UPDATE/DELETE, TRIGGER, TRUNCATE, CREATE, superuser, BYPASSRLS, or ownership.
 
+## Phase 9A verification (local Colima `pairfi` only)
+
+Checked the existing login `pairfi_evidence_read` without changing grants:
+
+- Not a superuser. A real login has `transaction_read_only=on`.
+- `SELECT` succeeds on every table the live reader queries: `DiscoveredMarket`, `DiscoveredAsset`, `DiscoveryIndexerState`, `DiscoveryMetricCursor`, `DiscoveredSwap`, `DiscoveryMetricBucket`, `DiscoveredCandle`, `LiquiditySnapshot`, `DiscoveryHistoryGap`.
+- `INSERT` is denied.
+- `SELECT` is denied on `DiscoveryCoverageSpan`, `DiscoverySwapReceipt`, `CanonicalBlock`, and `CanonicalRecovery`.
+
+`lib/intelligence/evidence/discovery-live.ts` does not query those four tables. Receipt and header proofs use public RPC. No additional grant is required for the current reader, and none was applied.
+
+If a later revision reads coverage spans or stored receipts from SQL, the minimum additional permission is:
+
+```sql
+-- NOT APPLIED. Requires separate approval.
+GRANT SELECT ON TABLE
+  "DiscoveryCoverageSpan",
+  "DiscoverySwapReceipt",
+  "CanonicalBlock",
+  "CanonicalRecovery"
+TO pairfi_evidence_read;
+```
+
 ## Recommended additive grants (Phase 8A alignment; optional)
 
 If a future Evidence revision reads DB-backed receipts or canonical headers instead of RPC-only proofs, add SELECT only after product approval:
