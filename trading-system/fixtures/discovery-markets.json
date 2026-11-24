@@ -1,0 +1,70 @@
+{
+  "fixtureLabel": "discovery.robinhood-testnet.v1",
+  "sourceLabel": "fixture:discovery.robinhood-testnet.v1",
+  "description": "Local test book shaped like PairFi Discovery markets on Robinhood Chain testnet (chain id 46630). Pool ids are fixture ids, not live Uniswap pair addresses. Token addresses and the Uniswap V2 router/factory match the addresses documented in lib/data/config.ts. Execution against this book is paper settlement.",
+  "chainId": 46630,
+  "chainName": "Robinhood Chain Testnet",
+  "router": "0x89e5DB8B5aA49aA85AC63f691524311AEB649eba",
+  "factory": "0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f",
+  "dex": "Uniswap V2 (Robinhood)",
+  "venue": "paper-test-market",
+  "feeBps": 30,
+  "markets": [
+    {
+      "pairId": "0x46630a11e0000000000000000000000000000001",
+      "symbol": "WETH/USDG",
+      "base": {
+        "address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+        "symbol": "WETH",
+        "name": "Wrapped Ether",
+        "decimals": 18
+      },
+      "quote": {
+        "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "decimals": 6,
+        "priceUsd": "1",
+        "type": "STABLECOIN"
+      },
+      "reserveBase": "1000",
+      "reserveQuote": "2500000",
+      "priceUsd": "2500",
+      "volume24hUsd": "5000000",
+      "change24hBps": 350,
+      "status": "GRADUATED",
+      "candlesUsd": ["2300", "2320", "2340", "2360", "2380", "2400", "2420", "2440"]
+    },
+    {
+      "pairId": "0x46630a11e0000000000000000000000000000002",
+      "symbol": "WBTC/USDG",
+      "base": {
+        "address": "0x46630b70c00000000000000000000000000000b1",
+        "symbol": "WBTC",
+        "name": "Fixture Wrapped Bitcoin",
+        "decimals": 8
+      },
+      "quote": {
+        "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "symbol": "USDG",
+        "name": "Global Dollar",
+        "decimals": 6,
+        "priceUsd": "1",
+        "type": "CRYPTO"
+      },
+      "reserveBase": "10",
+      "reserveQuote": "650000",
+      "priceUsd": "65000",
+      "volume24hUsd": "1200000",
+      "change24hBps": -80,
+      "status": "GRADUATED",
+      "candlesUsd": ["64000", "64200", "64500", "64800", "65100", "64900", "65200", "65300"]
+    }
+  ],
+  "paperWallet": {
+    "note": "Anvil dev account #0. Funded only inside the paper venue ledger.",
+    "usdg": "1000000",
+    "weth": "100",
+    "wbtc": "1"
+  }
+}

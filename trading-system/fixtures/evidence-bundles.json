@@ -1,0 +1,68 @@
+{
+  "fixtureLabel": "evidence.engine.pending.v1",
+  "sourceLabel": "fixture:evidence.engine.pending.v1",
+  "description": "The PairFi repository does not yet expose an Evidence Engine HTTP interface. These bundles stand in for that read-only contract. Every bundle is labeled as a fixture and must not be presented as a live evidence feed.",
+  "bundles": [
+    {
+      "marketId": "0x46630a11e0000000000000000000000000000001",
+      "signals": [
+        {
+          "id": "sig_weth_momentum",
+          "kind": "momentum",
+          "summary": "WETH/USDG on the Robinhood test book is above its short moving average with positive 24h change.",
+          "strength": "medium",
+          "asOf": "2026-11-24T00:00:00.000Z"
+        },
+        {
+          "id": "sig_weth_liquidity",
+          "kind": "liquidity",
+          "summary": "Pool liquidity is deep relative to a small test notional, so expected price impact is low.",
+          "strength": "high",
+          "asOf": "2026-11-24T00:00:00.000Z"
+        }
+      ],
+      "citations": [
+        {
+          "id": "cite_discovery_markets",
+          "title": "PairFi Discovery market shape (lib/api/types.ts Market, GET /api/markets)",
+          "url": null,
+          "observedAt": "2026-11-24T00:00:00.000Z"
+        },
+        {
+          "id": "cite_uniswap_rh",
+          "title": "Uniswap V2 router and factory documented in lib/data/config.ts",
+          "url": "https://robinhoodchain.blockscout.com",
+          "observedAt": "2026-11-24T00:00:00.000Z"
+        }
+      ],
+      "riskNotes": [
+        "Fixture evidence only. Metrics are copied from the local test book, not from a live Evidence Engine.",
+        "Oracle and DEX prices in PairFi are informational. This bundle is not an execution price and is not financial advice.",
+        "Live Robinhood pools in the main DApp are discovery-only until a verified execution route and scoped wallet delegation exist."
+      ]
+    },
+    {
+      "marketId": "0x46630a11e0000000000000000000000000000002",
+      "signals": [
+        {
+          "id": "sig_wbtc_flat",
+          "kind": "trend",
+          "summary": "WBTC/USDG fixture market is slightly down over 24h.",
+          "strength": "low",
+          "asOf": "2026-11-24T00:00:00.000Z"
+        }
+      ],
+      "citations": [
+        {
+          "id": "cite_wbtc_fixture",
+          "title": "Fixture WBTC/USDG test market",
+          "url": null,
+          "observedAt": "2026-11-24T00:00:00.000Z"
+        }
+      ],
+      "riskNotes": [
+        "Fixture evidence only. WBTC address in this book is a test id, not a canonical Robinhood listing."
+      ]
+    }
+  ]
+}
