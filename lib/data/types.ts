@@ -26,10 +26,10 @@ export type ChartResult = {
   bucket: string;
   candles: Candle[];
   tradeCandles: Candle[];
-  history: "empty" | "partial" | "complete";
+  history: "empty" | "partial" | "complete" | "incomplete";
   meta: DataMeta;
 };
-export type TradesResult = { trades: Trade[]; meta: DataMeta };
+export type TradesResult = { trades: Trade[]; history?: "incomplete"; meta: DataMeta };
 export type HoldersResult = {
   totalSupply: string;
   holders: { wallet: string; balance: string; share: string; label: string | null; isProtocol: boolean }[];

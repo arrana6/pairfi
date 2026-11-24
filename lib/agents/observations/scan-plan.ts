@@ -12,8 +12,17 @@ export type ScanCursor = {
   coveredTo: Date | null;
   completeness: "complete" | "partial";
   indexedBlockHash?: string | null;
+  /** Legacy claim only. Transfer indexing does not walk a header chain. A claim must match or the scan restarts. */
+  indexedParentHash?: string | null;
   historyComplete?: boolean;
 };
+
+/** Absent means the cursor does not claim a parent. A claim without a matching observation rescans from origin. */
+export function cursorParentClaim(cursor: { indexedParentHash?: string | null }, observedParent: string | null): "absent" | "verified" | "rescan" {
+  if (!cursor.indexedParentHash) return "absent";
+  if (!observedParent || observedParent.toLowerCase() !== cursor.indexedParentHash.toLowerCase()) return "rescan";
+  return "verified";
+}
 
 export type TransferScanPlan =
   | { status: "caught_up"; safeHead: bigint; fullRescan: false }
@@ -28,7 +37,7 @@ export function confirmedHead(head: bigint, confirmations: bigint): bigint {
 export function rewoundCursor(cursor: ScanCursor, safeHead: bigint): ScanCursor {
   const floor = cursor.startBlock > 0n ? cursor.startBlock - 1n : -1n;
   const indexedToBlock = safeHead < floor ? floor : safeHead;
-  return { ...cursor, indexedToBlock, indexedBlockHash: null, historyComplete: cursor.startBlock === 0n && cursor.historyComplete === true, coveredTo: null, completeness: "partial" };
+  return { ...cursor, indexedToBlock, indexedBlockHash: null, indexedParentHash: null, historyComplete: cursor.startBlock === 0n && cursor.historyComplete === true, coveredTo: null, completeness: "partial" };
 }
 
 export function planTransferScan(input: {

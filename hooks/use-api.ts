@@ -543,10 +543,10 @@ export type DiscoveryCandleResponse = {
       n: number;
     }[];
   };
-/** Terminal chart intervals are 5m and 1h; "1d" is a temporary compatibility exception (see LEGACY_CHART_INTERVALS). */
+/** Terminal chart intervals are 5m and 1h; stored extras (6h/1d) come from the Discovery candle pipeline. */
 export const useDiscoveryCandles = (
   chainId: string | undefined, venueId: string | undefined, poolId: string | undefined,
-  interval: TerminalChartInterval | LegacyChartInterval = "5m",
+  interval: TerminalChartInterval | LegacyChartInterval | "6h" = "5m",
 ) => {
   const client = useQueryClient();
   const key = ["discovery-candles", chainId, venueId, poolId, interval];
@@ -556,7 +556,7 @@ export const useDiscoveryCandles = (
     queryFn: async () => {
       const previous = client.getQueryData<DiscoveryCandleResponse>(key);
       // Fetch just a bounded tail after initial history. Widen it after a suspended tab.
-      const seconds = interval === "1d" ? 86400 : interval === "1h" ? 3600 : 300;
+      const seconds = interval === "1d" ? 86400 : interval === "6h" ? 21600 : interval === "1h" ? 3600 : 300;
       const last = previous?.candles.at(-1);
       const limit = last ? Math.min(400, Math.max(2, Math.ceil((Date.now()-Date.parse(last.t))/1000/seconds)+2)) : 400;
       const next = await api<DiscoveryCandleResponse>(`/api/discovery/markets/${chainId}/${venueId}/${poolId}/candles?interval=${interval}&limit=${limit}`);

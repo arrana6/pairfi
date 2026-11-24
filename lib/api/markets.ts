@@ -5,6 +5,7 @@ import { relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
 import { serializeGraduation } from "@/lib/graduation";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { publicNativePairWhere } from "@/lib/indexer/public-quarantine";
 import { curveGraduationProgress, overviewLiquidityUsd } from "@/lib/markets/stats";
 
 export type PairWithRelations = Prisma.PairGetPayload<{
@@ -193,7 +194,7 @@ export type MarketOptions = {
 };
 
 export function marketWhere(opts: MarketOptions) {
-  const where: Prisma.PairWhereInput = {};
+  const where: Prisma.PairWhereInput = publicNativePairWhere();
   if (!opts.includeHidden) where.hidden = false;
   if (opts.quote) where.quoteAsset = opts.quote.toLowerCase();
   if (opts.creator) where.creator = opts.creator.toLowerCase();

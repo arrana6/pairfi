@@ -3,6 +3,7 @@ import { listMarkets, pairInclude, summarize } from "@/lib/api/markets";
 import { toJsonSafe } from "@/lib/api/serialize";
 import type { Stats } from "@/lib/api/types";
 import { getIndexedAnalytics, indexedBoards } from "@/lib/analytics/indexed";
+import { publicNativePairWhere } from "@/lib/indexer/public-quarantine";
 
 /** Totals and rankings use database aggregates, independently of display pages. */
 export async function getHomeStats(options: { analyticsOnly?: boolean } = {}): Promise<Stats> {
@@ -18,7 +19,7 @@ export async function getHomeStats(options: { analyticsOnly?: boolean } = {}): P
     listMarkets({ sort: "trending", limit: 6 }),
     listMarkets({ sort: "new", limit: 6 }),
     listMarkets({ sort: "volume", limit: 6 }),
-    prisma.pair.findMany({ where: { pairId: { in: raw.relative.slice(0, 6).map((r) => r.pairId) } }, include: pairInclude }),
+    prisma.pair.findMany({ where: publicNativePairWhere({ pairId: { in: raw.relative.slice(0, 6).map((r) => r.pairId) } }), include: pairInclude }),
     prisma.asset.findMany({ where: { status: "ACTIVE" }, orderBy: [{ marketCount: "desc" }, { address: "asc" }], take: 8 }),
     prisma.protocolState.findUnique({ where: { id: 1 } }),
   ]);
