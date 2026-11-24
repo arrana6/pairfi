@@ -60,7 +60,7 @@ async function main() {
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery indexer only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
-  // Identity fence before any RPC or store open: pairfi_discovery only; VERCEL=1 refused.
+  // Identity fence before any RPC or store open: pairfi_discovery, or the explicit Colima opt-in for pairfi. VERCEL=1 refused.
   discoveryDatabaseUrl();
   const client = createDiscoveryClient();
   const rpcChain = await withRpcRetry(() => client.getChainId());
