@@ -9,9 +9,12 @@ import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry
 import type { DiscoveryEngine } from "@/lib/discovery/engine";
 import { catchUpHealth, hoursToCatchHead } from "@/lib/discovery/health";
 import {
+  applyVerifiedHeaderTimestamps,
   canIngestPrefetchedNext,
   createDiscoveryClient,
   createDiscoveryEngine,
+  discoveryRangeLoadStats,
+  dropObservedBlockHeaders,
   fetchV2RangeLogs,
   fetchV4RangeLogs,
   ingestV2Range,
@@ -19,14 +22,22 @@ import {
   isLiveCatchUp,
   liveCatchUpBatch,
   liveIndexerHealth,
+  liveWindowIsComplete,
   nextCheckpoint,
+  readCanonicalHeaders,
   resolveStartBlock,
   type IngestTimings,
   type PrefetchedRange,
 } from "@/lib/discovery/live";
 import { discoveryDatabaseUrl, prisma } from "@/lib/discovery/db";
-import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
+import { rewindDiscoveryCanonical, storedDiscoveryHeaders } from "@/lib/discovery/canonical-reorg";
+import { loadCheckpoint, persistEngineThenCheckpoint, type LiveCommitTiming } from "@/lib/discovery/persist";
+import { CANONICAL_REORG_BOUND, canonicalHeaderNumbers, catchUpExtension, discoveryProjector, headersLinked, locateCommonAncestor, overlappingExtension, type ExtensionStatus } from "@/lib/indexer/canonical";
+import { publishDiscoveryHead } from "@/lib/discovery/indexer-freshness";
+import { CanonicalRecoveryHalt, isRecoveryStorageError, projectorFailureClass } from "@/lib/indexer/recovery";
+import { openCanonicalRecovery, reconcileProjectorRecovery } from "@/lib/indexer/recovery-store";
 import { formatRpcError, isRateLimited, isRetryableRpcError, onceModeShouldStop, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { ensureCoverageTable, invalidateCoverageAfter, recordCoverageSpan } from "@/lib/discovery/coverage";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
@@ -65,6 +76,7 @@ async function main() {
   };
   const poll = discoveryPollMs();
   resetRpcRuntimeStats();
+  await ensureCoverageTable();
 
   console.log(`[discovery] read-only chain ${chainId} live-tail parallel-venues`);
   const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
@@ -141,14 +153,24 @@ async function runVenue(input: {
   let prefetch: Promise<PrefetchedRange> | null = null;
   let prefetchFrom: bigint | null = null;
   let prefetchTo: bigint | null = null;
+  let rangeFrom: bigint | null = null;
+  let rangeTo: bigint | null = null;
 
   for (;;) {
     let behindHead = 0n;
     try {
+      const projector = discoveryProjector(input.chainId, input.venueId);
+      const gate = await reconcileProjectorRecovery({ projector, chainId: input.chainId, venueId: input.venueId });
+      if (gate.halt) throw new CanonicalRecoveryHalt(projector, gate.halt);
+      if (gate.resumeFrom != null) {
+        const fresh = await loadCheckpoint(input.chainId, input.venueId);
+        if (fresh) input.store.upsertCheckpoint(fresh);
+      }
       const head = await withRpcRetry(() => input.client.getBlockNumber());
       const cap = discoveryEndBlock();
       const confirmed = head > discoveryConfirmations() ? head - discoveryConfirmations() : 0n;
       const latest = cap != null && cap < confirmed ? cap : confirmed;
+      await publishDiscoveryHead(input.chainId, latest, head);
       if (input.origin.head == null) input.origin.head = latest;
       const cp =
         input.store.getCheckpoint(checkpointId(input.chainId, input.venueId)) ??
@@ -179,6 +201,8 @@ async function runVenue(input: {
       const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
       attemptedSpan = batch;
       const to = from + batch - 1n > latest ? latest : from + batch - 1n;
+      rangeFrom = from;
+      rangeTo = to;
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch
@@ -191,6 +215,50 @@ async function runVenue(input: {
       prefetchFrom = null;
       prefetchTo = null;
       const fetched = await reuse;
+      const previous = cp?.lastBlockHash && cp.lastParentHash
+        ? { number: cp.lastBlock, hash: cp.lastBlockHash, parentHash: cp.lastParentHash }
+        : null;
+      const headerNumbers = canonicalHeaderNumbers(from, to, previous?.number ?? null);
+      const contiguousHeaders = to >= from && headerNumbers.length === Number(to - from + 1n);
+      const headerStarted = Date.now();
+      const loaded = await loadVerifiedHeaders(input.client, headerNumbers, previous, from, to, contiguousHeaders);
+      const headers = loaded.headers;
+      const canonicalStatus = loaded.status;
+      const headerMs = Date.now() - headerStarted;
+      if (canonicalStatus === "malformed" || canonicalStatus === "gap") {
+        throw new Error(`Canonical discovery range refused: ${canonicalStatus}.`);
+      }
+      if (canonicalStatus === "parent_mismatch" && previous) {
+        const lookFrom = previous.number > CANONICAL_REORG_BOUND ? previous.number - CANONICAL_REORG_BOUND : 0n;
+        const ancestorNumbers: bigint[] = [];
+        for (let number = lookFrom; number <= previous.number; number += 1n) ancestorNumbers.push(number);
+        const canonical = (await readCanonicalHeaders(input.client, ancestorNumbers, { fresh: true })).headers;
+        if (!headersLinked(canonical)) throw new Error("RPC returned a broken canonical header chain.");
+        const stored = await storedDiscoveryHeaders(input.chainId, input.venueId, lookFrom, previous.number);
+        const found = locateCommonAncestor(stored, canonical);
+        if ("error" in found) {
+          try {
+            await openCanonicalRecovery({
+              projector: discoveryProjector(input.chainId, input.venueId),
+              chainId: input.chainId,
+              checkpoint: previous,
+              affectedFrom: from,
+              affectedTo: to,
+              error: "Canonical reorg exceeds the bounded ancestor window.",
+            });
+          } catch (err) {
+            throw new CanonicalRecoveryHalt(discoveryProjector(input.chainId, input.venueId), `Projector stopped. Recovery evidence was not stored: ${(err as Error).message}`);
+          }
+          throw new CanonicalRecoveryHalt(discoveryProjector(input.chainId, input.venueId), "Canonical reorg exceeds the bounded ancestor window.");
+        }
+        await rewindDiscoveryCanonical({ chainId: input.chainId, venueId: input.venueId, ancestor: found.ancestor });
+        await invalidateCoverageAfter(input.chainId, input.venueId, found.ancestor.number);
+        input.store.clearVolatile();
+        if (found.ancestor.number + 1n !== from) continue;
+      } else if (canonicalStatus === "parent_mismatch") {
+        throw new Error("Canonical discovery range refused: parent_mismatch.");
+      }
+      applyVerifiedHeaderTimestamps(fetched.timestamps, headers);
       await input.store.prepare(fetched.logs, fetched.pairLogs);
       const timings: IngestTimings = {
         getLogsMs: fetched.getLogsMs,
@@ -199,7 +267,7 @@ async function runVenue(input: {
         ingestMs: 0,
       };
       const started = Date.now();
-      const unknownBefore = input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs;
+      const malformedBefore = input.engine.stats.skippedMalformedLogs;
       const logs =
         input.venueId === "uniswap-v4"
           ? await ingestV4Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched })
@@ -211,20 +279,37 @@ async function runVenue(input: {
         startBlock: cp?.startBlock ?? from,
         toBlock: to,
       });
-      const [fromHeader, toHeader] = await Promise.all([
-        withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
-        withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
-      ]);
-      const liveWindow = { from, fromTime: new Date(Number(fromHeader.timestamp) * 1000),
-        toTime: new Date(Number(toHeader.timestamp) * 1000),
-        complete: !catchUp && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
+      const tip = headers[headers.length - 1];
+      if (tip) {
+        next.lastBlockHash = tip.hash;
+        next.lastParentHash = tip.parentHash;
+      }
+      const fromTs = fetched.timestamps.get(from);
+      const toTs = fetched.timestamps.get(to);
+      let fromTime = fromTs;
+      let toTime = toTs;
+      if (!fromTime || !toTime) {
+        const [fromHeader, toHeader] = await Promise.all([
+          withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
+          withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
+        ]);
+        fromTime = new Date(Number(fromHeader.timestamp) * 1000);
+        toTime = new Date(Number(toHeader.timestamp) * 1000);
+      }
+      const liveWindow = { from, fromTime, toTime, headers,
+        complete: liveWindowIsComplete({
+          catchUp,
+          malformedBefore,
+          malformedAfter: input.engine.stats.skippedMalformedLogs,
+        }) };
       const persistStarted = Date.now();
+      const persistTiming: LiveCommitTiming = { receiptsMs: 0, candlesMs: 0, canonicalMs: 0, checkpointMs: 0 };
       const persistP = persistEngineThenCheckpoint(input.engine, input.store, next, cp, {
         liveWindow,
         skipCandles: catchUp,
         skipSnapshots: catchUp,
         skipSwaps: catchUp,
-      });
+      }, persistTiming);
       const resumeFrom = next.safeBlock + 1n;
       if (resumeFrom <= latest && memoryRangeCap == null) {
         const nextBehind = latest > resumeFrom ? latest - resumeFrom : 0n;
@@ -241,6 +326,23 @@ async function runVenue(input: {
           );
       }
       await persistP;
+      const swapsInRange = [...input.store.swaps.values()].filter((swap) => swap.blockNumber >= from && swap.blockNumber <= to).length;
+      await recordCoverageSpan({
+        chainId: input.chainId,
+        venueId: input.venueId,
+        fromBlock: from,
+        toBlock: to,
+        fromTime,
+        toTime,
+        status: swapsInRange > 0 ? "processed-swaps" : "processed-empty",
+        swaps: swapsInRange,
+        gapFree: liveWindow.complete,
+        reason: swapsInRange > 0
+          ? (liveWindow.complete ? null : catchUp ? "catch-up is not a gap-free proof" : "malformed or partial window")
+          : logs > 0
+            ? "processed logs without a retained swap"
+            : (liveWindow.complete ? null : "processed empty range"),
+      }).catch((err) => console.warn(`[discovery] coverage span not recorded ${formatRpcError(err)}`));
       if (!canIngestPrefetchedNext({ persisted: true, checkpointWritten: true })) {
         prefetch = null;
       }
@@ -269,10 +371,14 @@ async function runVenue(input: {
       });
       if (logs || input.once || behind > CATCH_UP_BEHIND_BLOCKS || health.stalled) {
         console.log(
-          `[discovery] ${input.venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${input.window.preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} persistMs=${persistMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} etaH=${eta == null ? "n/a" : eta.toFixed(1)} ageMs=${health.ageMs} markets=${input.engine.stats.marketsCreated} swaps=${input.engine.stats.swapsInserted} skipped=${input.engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+          `[discovery] ${input.venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${input.window.preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} headerMs=${headerMs} headerCache=${loaded.stats.cacheHits} headerBatch=${loaded.stats.batchBlocks} headerSingle=${loaded.stats.singleBlocks} persistMs=${persistMs} receiptMs=${persistTiming.receiptsMs} candleMs=${persistTiming.candlesMs} canonicalMs=${persistTiming.canonicalMs} checkpointMs=${persistTiming.checkpointMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} etaH=${eta == null ? "n/a" : eta.toFixed(1)} ageMs=${health.ageMs} markets=${input.engine.stats.marketsCreated} swaps=${input.engine.stats.swapsInserted} skipped=${input.engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures} rpc429=${rpcRuntimeStats.rateLimits} tsBatch=${discoveryRangeLoadStats.timestampBatchBlocks} tsSingle=${discoveryRangeLoadStats.timestampSingleBlocks}`,
         );
       }
     } catch (err) {
+      if (projectorFailureClass(err) === "halt" || isRecoveryStorageError(err)) {
+        console.error(`[discovery] ${input.venueId} ${err instanceof Error ? err.message : "Projector halted."}`);
+        return;
+      }
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;
@@ -283,8 +389,20 @@ async function runVenue(input: {
       }
       consecutiveFailures += 1;
       const retryable = err instanceof CacheCapacityError || isRetryableRpcError(err) || isTransientDbError(err);
-      if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
+      if (!isTransientDbError(err) && !isStorageFullError(err) && shouldSplitGetLogs(err, attemptedSpan)) splitStreak += 1;
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
+      if (rangeFrom != null && rangeTo != null) {
+        await recordCoverageSpan({
+          chainId: input.chainId,
+          venueId: input.venueId,
+          fromBlock: rangeFrom,
+          toBlock: rangeTo,
+          status: "failed",
+          swaps: 0,
+          gapFree: false,
+          reason: formatRpcError(err).slice(0, 240),
+        }).catch(() => undefined);
+      }
       // Long-lived mode still retries. Once-mode exits non-zero: immediately on DNS/connect
       // failures (withRpcRetry already spent its budget), and after a few outer attempts otherwise.
       if (input.once && onceModeShouldStop(err, consecutiveFailures, retryable)) throw err;
@@ -296,6 +414,36 @@ async function runVenue(input: {
     if (behindHead > 2_000n) continue;
     await sleep(input.poll);
   }
+}
+
+async function loadVerifiedHeaders(
+  client: PublicClient,
+  numbers: bigint[],
+  previous: { number: bigint; hash: string; parentHash: string } | null,
+  from: bigint,
+  to: bigint,
+  contiguous: boolean,
+): Promise<{ headers: Awaited<ReturnType<typeof readCanonicalHeaders>>["headers"]; status: ExtensionStatus; stats: Awaited<ReturnType<typeof readCanonicalHeaders>>["stats"] }> {
+  const tip = numbers[numbers.length - 1];
+  if (tip != null) dropObservedBlockHeaders([tip]);
+  let loaded = await readCanonicalHeaders(client, numbers);
+  const statusFor = (headers: typeof loaded.headers) =>
+    contiguous ? overlappingExtension(previous, headers) : catchUpExtension(previous, headers, from, to);
+  let status = statusFor(loaded.headers);
+  if (status === "parent_mismatch" || status === "malformed") {
+    const fresh = await readCanonicalHeaders(client, numbers, { fresh: true });
+    loaded = {
+      headers: fresh.headers,
+      stats: {
+        ms: loaded.stats.ms + fresh.stats.ms,
+        cacheHits: loaded.stats.cacheHits + fresh.stats.cacheHits,
+        batchBlocks: loaded.stats.batchBlocks + fresh.stats.batchBlocks,
+        singleBlocks: loaded.stats.singleBlocks + fresh.stats.singleBlocks,
+      },
+    };
+    status = statusFor(fresh.headers);
+  }
+  return { headers: loaded.headers, status, stats: loaded.stats };
 }
 
 function sleep(ms: number) {

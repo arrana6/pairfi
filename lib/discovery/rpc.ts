@@ -1,8 +1,97 @@
-export const rpcRuntimeStats = { retries: 0, failures: 0 };
+import { redactRpcCredentials } from "@/lib/http/redact-rpc";
+
+export const rpcRuntimeStats = { retries: 0, failures: 0, scheduled: 0, rateLimits: 0 };
 
 export function resetRpcRuntimeStats() {
   rpcRuntimeStats.retries = 0;
   rpcRuntimeStats.failures = 0;
+  rpcRuntimeStats.scheduled = 0;
+  rpcRuntimeStats.rateLimits = 0;
+}
+
+type SchedulerState = {
+  inFlight: number;
+  queue: Array<() => void>;
+  nextStartAt: number;
+  pauseUntil: number;
+};
+
+const rpcScheduler: SchedulerState = { inFlight: 0, queue: [], nextStartAt: 0, pauseUntil: 0 };
+
+function schedulerLimits() {
+  const max = Number(process.env.DISCOVERY_RPC_MAX_INFLIGHT ?? 4);
+  const gap = Number(process.env.DISCOVERY_RPC_MIN_INTERVAL_MS ?? 40);
+  return {
+    max: Number.isFinite(max) ? Math.max(1, Math.min(8, Math.floor(max))) : 2,
+    gapMs: Number.isFinite(gap) ? Math.max(0, Math.min(5_000, Math.floor(gap))) : 80,
+  };
+}
+
+/** Pause every queued discovery RPC after a 429. The retrying caller still uses its own backoff. */
+export function noteRpcRateLimit(ms: number, now = Date.now()) {
+  if (!Number.isFinite(ms) || ms <= 0) return;
+  rpcRuntimeStats.rateLimits += 1;
+  rpcScheduler.pauseUntil = Math.max(rpcScheduler.pauseUntil, now + Math.min(90_000, ms));
+}
+
+export function resetRpcSchedulerForTests() {
+  rpcScheduler.inFlight = 0;
+  rpcScheduler.queue = [];
+  rpcScheduler.nextStartAt = 0;
+  rpcScheduler.pauseUntil = 0;
+}
+
+function waitMs(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * One in-process gate for discovery HTTP. viem calls take a slot here so the
+ * indexer cannot fan out one eth_getBlock per header beside getLogs.
+ * A 429 pauses new starts until the shared deadline.
+ */
+export async function scheduleRpc<T>(fn: () => Promise<T>): Promise<T> {
+  const { max, gapMs } = schedulerLimits();
+  for (;;) {
+    const pause = rpcScheduler.pauseUntil - Date.now();
+    if (pause > 0) {
+      await waitMs(pause);
+      continue;
+    }
+    if (rpcScheduler.inFlight >= max) {
+      await new Promise<void>((resolve) => rpcScheduler.queue.push(resolve));
+      continue;
+    }
+    const gapWait = rpcScheduler.nextStartAt - Date.now();
+    if (gapWait > 0) {
+      await waitMs(gapWait);
+      continue;
+    }
+    rpcScheduler.inFlight += 1;
+    rpcScheduler.nextStartAt = Date.now() + gapMs;
+    rpcRuntimeStats.scheduled += 1;
+    break;
+  }
+  try {
+    return await fn();
+  } finally {
+    rpcScheduler.inFlight -= 1;
+    const next = rpcScheduler.queue.shift();
+    if (next) next();
+  }
+}
+
+/** Discovery transport fetch. Scheduling lives here so retries and getLogs share one limiter. */
+export function scheduledDiscoveryFetch(input: RequestInfo | URL, init?: RequestInit, opts?: { rateLimitPauseMs?: number }): Promise<Response> {
+  return scheduleRpc(async () => {
+    const response = await fetch(input, init);
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get("retry-after"));
+      const fallback = opts?.rateLimitPauseMs ?? 15_000;
+      noteRpcRateLimit(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1_000 : fallback);
+    }
+    return response;
+  });
 }
 
 export type RpcRetryOptions = {
@@ -50,7 +139,7 @@ export function collectErrorText(err: unknown): string {
 export function formatRpcError(err: unknown): string {
   const text = collectErrorText(err).replace(/\s+/g, " ").trim();
   if (!text) return "unknown_rpc_error";
-  return text.slice(0, 400);
+  return redactRpcCredentials(text.slice(0, 400));
 }
 
 export function isRateLimited(err: unknown): boolean {
@@ -166,6 +255,7 @@ export async function withRpcRetry<T>(fn: () => Promise<T>, opts: RpcRetryOption
       if (isRateLimited(err)) {
         const reset = rateLimitResetMs(err) ?? 15_000;
         wait = Math.min(90_000, Math.max(wait, reset));
+        noteRpcRateLimit(wait);
       }
       await delay(wait, opts.sleep);
     }

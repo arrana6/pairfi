@@ -5,7 +5,10 @@ import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { discoveryStorage } from "./storage";
 import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
-import { commitLiveWindow, type LiveStorageWindow } from "./live-storage";
+import { commitLiveWindow, type LiveCommitTiming, type LiveStorageWindow } from "./live-storage";
+
+export type { LiveCommitTiming };
+import { applyDiscoveryReceipts, swapCreateData } from "./receipts";
 import { checkpointId } from "./identity";
 import { seedVenueRecords } from "./venues";
 import type {
@@ -20,10 +23,6 @@ function d(value: string | null | undefined, precision = 60, scale = 30): Prisma
   const fitted = fitSqlDecimal(value, precision, scale);
   if (fitted == null) return null;
   return new Prisma.Decimal(fitted);
-}
-
-function req(value: string, precision = 78, scale = 0): Prisma.Decimal {
-  return new Prisma.Decimal(fitSqlDecimal(value, precision, scale) ?? "0");
 }
 
 function isNumericOverflow(err: unknown): boolean {
@@ -93,12 +92,12 @@ async function persistEngineOnce(
   await mapPool(assets, 24, (asset) => persistAsset(asset));
   await mapPool(markets, 24, async (market) => {
     if (opts.catalog) await persistMarketCatalog(market);
-    else await persistMarket(market);
+    else await persistMarket(market, { preserveCounters: Boolean(opts.liveWindow) });
   });
   const retention = discoveryStoragePolicy();
   const cutoff = Date.now() - retention.rawHours * 3_600_000;
   const swaps = retention.rawHours > 0 ? [...store.swaps.values()].filter(s => s.timestamp.getTime() >= cutoff) : [];
-  if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
+  if (!opts.liveWindow && swaps.length) await persistSwaps(swaps, !opts.skipSwaps);
   if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpointRow(cp);
   if (!opts.deferClear) store.clearDirty();
 }
@@ -154,10 +153,16 @@ export async function persistAsset(row: DiscoveryAssetRecord) {
   });
 }
 
-export async function persistMarket(row: DiscoveryMarketRecord) {
+export async function persistMarket(row: DiscoveryMarketRecord, opts?: { preserveCounters?: boolean }) {
+  const created = decimalMarket(row);
+  // Receipts own lifetime counters. A create must not also store the in-memory total.
+  void opts;
+  created.tradeCount = 0;
+  created.buyCount = 0;
+  created.sellCount = 0;
   await prisma.discoveredMarket.upsert({
     where: { id: row.id },
-    create: decimalMarket(row),
+    create: created,
     update: {
       status: row.status,
       classification: row.classification,
@@ -167,9 +172,6 @@ export async function persistMarket(row: DiscoveryMarketRecord) {
       priceQuote: d(row.priceQuote, 60, 30),
       priceUsd: d(row.priceUsd, 60, 30),
       liquidityUsd: d(row.liquidityUsd, 38, 6),
-      tradeCount: row.tradeCount,
-      buyCount: row.buyCount,
-      sellCount: row.sellCount,
       lastSwapAt: row.lastSwapAt,
       lastSwapBlock: row.lastSwapBlock,
       feeTier: row.feeTier,
@@ -213,18 +215,6 @@ export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
   });
 }
 
-export function swapCreateData(row: DiscoverySwapRecord) {
-  return {
-    ...row,
-    amount0: req(row.amount0, 78, 0),
-    amount1: req(row.amount1, 78, 0),
-    baseAmount: req(row.baseAmount, 78, 0),
-    quoteAmount: req(row.quoteAmount, 78, 0),
-    priceQuote: req(row.priceQuote, 60, 30),
-    priceUsd: d(row.priceUsd, 60, 30),
-  };
-}
-
 export async function persistSwap(row: DiscoverySwapRecord) {
   await prisma.discoveredSwap.upsert({
     where: { id: row.id },
@@ -233,21 +223,9 @@ export async function persistSwap(row: DiscoverySwapRecord) {
   });
 }
 
-/** Swaps are write-once. Batch insert so live catch-up is not one Neon round-trip per log. */
-export async function persistSwaps(rows: DiscoverySwapRecord[]) {
-  const chunkSize = 500;
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    try {
-      await prisma.discoveredSwap.createMany({
-        data: chunk.map(swapCreateData),
-        skipDuplicates: true,
-      });
-    } catch (err) {
-      if (!isNumericOverflow(err)) throw err;
-      for (const row of chunk) await persistIgnoringOverflow(`swap=${row.id}`, () => persistSwap(row));
-    }
-  }
+/** Swaps are write-once. Receipts make trade counters idempotent even when raw rows are skipped. */
+export async function persistSwaps(rows: DiscoverySwapRecord[], raw = true) {
+  await applyDiscoveryReceipts(prisma, rows, raw ? rows : []);
 }
 
 async function persistCheckpointRow(row: DiscoveryCheckpoint) {
@@ -258,6 +236,8 @@ async function persistCheckpointRow(row: DiscoveryCheckpoint) {
       lastBlock: row.lastBlock,
       safeBlock: row.safeBlock,
       startBlock: row.startBlock,
+      lastBlockHash: row.lastBlockHash,
+      lastParentHash: row.lastParentHash,
     },
   });
 }
@@ -274,13 +254,14 @@ export async function persistCheckpoint(row: DiscoveryCheckpoint) {
 export async function persistEngineThenCheckpoint(
   engine: DiscoveryEngine, store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
   previous: DiscoveryCheckpoint | undefined, opts: PersistOptions = {},
+  timing: LiveCommitTiming | null = null,
 ): Promise<void> {
   try {
     if (opts.liveWindow) {
       const mode = await discoveryStorage.tick();
       await withDbRetry(() => persistEngineOnce(engine, { ...opts, deferClear: true,
         skipSwaps: true, skipCandles: true, skipSnapshots: true }));
-      await commitLiveWindow(store, next, opts.liveWindow, mode);
+      await commitLiveWindow(store, next, opts.liveWindow, mode, undefined, undefined, timing);
       store.upsertCheckpoint(next);
       store.clearDirty();
     } else {
@@ -308,6 +289,8 @@ export async function loadCheckpoint(chainId: number, venueId: string): Promise<
       lastBlock: row.lastBlock,
       safeBlock: row.safeBlock,
       startBlock: row.startBlock,
+      lastBlockHash: row.lastBlockHash ?? null,
+      lastParentHash: row.lastParentHash ?? null,
     };
   });
 }

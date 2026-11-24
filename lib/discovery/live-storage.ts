@@ -1,38 +1,50 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
-import { aggregateDiscoveryCandles } from "./candles";
+import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
+import { aggregateDiscoveryCandles, bucketStartUtc } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
-import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
+import { applyDiscoveryReceipts } from "./receipts";
+import { metricCursorSince } from "./coverage";
+import { discoveryStoragePolicy, derivedWrites, DISCOVERY_STORED_INTERVALS, type StorageMode } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
-import { humanAmount, isUsdPegQuote } from "./pricing";
+import { candleIsSuppressed, type HistoryGap } from "./history-gap";
+import { isUsdPegQuote, unsignedHumanAmount } from "./pricing";
 
-export type LiveStorageWindow = { from: bigint; fromTime: Date; toTime: Date; complete: boolean };
+export type LiveStorageWindow = { from: bigint; fromTime: Date; toTime: Date; complete: boolean; headers?: CanonicalHeader[] };
+export type LiveCommitTiming = { receiptsMs: number; candlesMs: number; canonicalMs: number; checkpointMs: number };
 type Cursor = { lastBlock: bigint; since: Date | null; through: Date };
 
 /** Required catalog/current-state writes must finish first. This transaction commits the
  * aggregate watermark, optional history and checkpoint together. Replay remains idempotent
  * even after raw rows have expired. Only the ordered, confirmation-delayed live stream may call it. */
 export async function commitLiveWindow(store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
-  window: LiveStorageWindow, mode: StorageMode, db = prisma, now = new Date()) {
+  window: LiveStorageWindow, mode: StorageMode, db = prisma, now = new Date(), timing: LiveCommitTiming | null = null) {
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   const policy = discoveryStoragePolicy();
-  const writes = derivedWrites(mode);
+  const plan = liveCommitPlan(mode, window.complete);
   const id = next.id;
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
     const [cursor] = await tx.$queryRaw<Cursor[]>`SELECT "lastBlock", since, through FROM "DiscoveryMetricCursor" WHERE id=${id} FOR UPDATE`;
     // Never regress a cursor or resurrect old raw rows after retention.
     if (cursor && next.lastBlock <= cursor.lastBlock) return;
+    const gapRows = await tx.discoveryHistoryGap.findMany({ where: { marketId: { startsWith: `${id}:` } } });
+    const gaps: HistoryGap[] = gapRows.map((gap) => ({ marketId: gap.marketId, interval: gap.interval, openTime: gap.openTime, reason: gap.reason }));
     const fresh = [...store.swaps.values()]
       .filter(s => s.marketId.startsWith(id + ":") && s.blockNumber >= window.from && s.blockNumber <= next.lastBlock && (!cursor || s.blockNumber > cursor.lastBlock))
       .sort((a,b) => a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : a.logIndex-b.logIndex);
-    const complete = writes.metrics && window.complete;
+    const complete = plan.metrics;
     const contiguous = cursor && window.from <= cursor.lastBlock + 1n && window.toTime >= cursor.through;
-    const since = complete ? (contiguous && cursor.since ? cursor.since : window.fromTime) : null;
+    const since = metricCursorSince({
+      complete,
+      contiguous: Boolean(contiguous),
+      previousSince: cursor?.since ?? null,
+      windowFrom: window.fromTime,
+    });
     if (complete) {
-      const eligible = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.metricHours*3_600_000);
+      const eligible = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.metricHours*3_600_000 && !candleIsSuppressed(gaps, s.marketId, "5m", bucketStartUtc(s.timestamp, "5m") ?? s.timestamp));
       if (eligible.length) {
-        const json = JSON.stringify(eligible.map(s => ({ marketId:s.marketId, timestamp:s.timestamp.toISOString(), quote:s.quoteAmount, side:s.side })));
+        const json = JSON.stringify(eligible.map(s => ({ marketId:s.marketId, timestamp:s.timestamp.toISOString(), quote:absRaw(s.quoteAmount), side:s.side })));
         await tx.$executeRaw`INSERT INTO "DiscoveryMetricBucket" ("marketId","openTime","quoteAmount",trades,buys,sells)
           SELECT x."marketId", date_bin(interval '5 minutes', x.timestamp, timestamp '1970-01-01'),sum(x.quote),count(*)::int,
             count(*) FILTER (WHERE x.side='BUY')::int,count(*) FILTER (WHERE x.side='SELL')::int
@@ -47,21 +59,57 @@ export async function commitLiveWindow(store: MemoryDiscoveryStore, next: Discov
       if (known.length) await tx.$executeRaw`UPDATE "DiscoveredMarket" SET "metricsSince"=${window.fromTime}
         WHERE id IN (${Prisma.join(known)}) AND "metricsSince" IS NULL`;
     }
-    if (writes.swaps) {
-      const rows = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.rawHours*3_600_000);
-      if (policy.rawHours > 0) for (let offset = 0; offset < rows.length; offset += 500) {
-        await tx.discoveredSwap.createMany({ data: rows.slice(offset, offset + 500), skipDuplicates: true });
-      }
-    }
-    if (writes.candles && window.complete) await writeCandles(tx,store,fresh,now);
+    const recent = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.rawHours*3_600_000);
+    // Receipts require a raw row. Swaps outside raw retention must not abort the checkpoint.
+    const rawRows = plan.rawSwaps && policy.rawHours > 0 ? recent : [];
+    const receiptStarted = Date.now();
+    if (rawRows.length) await applyDiscoveryReceipts(tx, rawRows, rawRows);
+    if (timing) timing.receiptsMs += Date.now() - receiptStarted;
+    // Known swaps inside candle retention are real bars, including during catch-up and partial windows.
+    const candleStarted = Date.now();
+    if (plan.candles) await writeCandles(tx,store,fresh,now,gaps);
+    if (timing) timing.candlesMs += Date.now() - candleStarted;
     await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
       VALUES (${id},${next.lastBlock},${since},${window.toTime}) ON CONFLICT (id) DO UPDATE SET
       "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
-    await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock}});
+    const projector = discoveryProjector(next.chainId, next.venueId);
+    const headers = window.headers ?? [];
+    const canonicalStarted = Date.now();
+    if (headers.length) {
+      const json = JSON.stringify(headers.map((header) => ({
+        number: header.number.toString(),
+        hash: header.hash,
+        parentHash: header.parentHash,
+      })));
+      await tx.$executeRaw`
+        INSERT INTO "CanonicalBlock" (projector, "chainId", number, hash, "parentHash")
+        SELECT ${projector}, ${next.chainId}, x.number::bigint, x.hash, x."parentHash"
+        FROM jsonb_to_recordset(${json}::jsonb) AS x(number text, hash text, "parentHash" text)
+        ON CONFLICT (projector, "chainId", number) DO UPDATE SET
+          hash = excluded.hash, "parentHash" = excluded."parentHash"`;
+    }
+    if (timing) timing.canonicalMs += Date.now() - canonicalStarted;
+    const checkpointStarted = Date.now();
+    await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock,lastBlockHash:next.lastBlockHash,lastParentHash:next.lastParentHash}});
+    if (timing) timing.checkpointMs += Date.now() - checkpointStarted;
   }, {timeout:30_000,maxWait:5000});
 }
 
-async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, rows: DiscoverySwapRecord[], now: Date) {
+/** Metrics stay gated on a complete live window. Candles are written from the swaps that were decoded. */
+export function liveCommitPlan(mode: StorageMode, windowComplete: boolean) {
+  const writes = derivedWrites(mode);
+  return {
+    metrics: writes.metrics && windowComplete,
+    candles: writes.candles,
+    rawSwaps: writes.swaps,
+  };
+}
+
+function absRaw(value: string): string {
+  return value.startsWith("-") ? value.slice(1) : value;
+}
+
+async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, rows: DiscoverySwapRecord[], now: Date, gaps: HistoryGap[] = []) {
   const groups = new Map<string,DiscoverySwapRecord[]>();
   for (const row of rows) { const group=groups.get(row.marketId) ?? [];group.push(row);groups.set(row.marketId,group); }
   const policy=discoveryStoragePolicy();
@@ -74,14 +122,14 @@ async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscovery
     if (base?.decimals == null || quote?.decimals == null) continue;
     const baseDecimals = base.decimals, quoteDecimals = quote.decimals;
     const volumeFor=(s:DiscoverySwapRecord)=>({
-      base:humanAmount(BigInt(s.baseAmount),baseDecimals) ?? "0",
-      quote:humanAmount(BigInt(s.quoteAmount),quoteDecimals) ?? "0",
-      usd:quote && isUsdPegQuote(quote.normalizedAddress) ? humanAmount(BigInt(s.quoteAmount),quoteDecimals) : null,
+      base:unsignedHumanAmount(s.baseAmount, baseDecimals) ?? "0",
+      quote:unsignedHumanAmount(s.quoteAmount, quoteDecimals) ?? "0",
+      usd:quote && isUsdPegQuote(quote.normalizedAddress) ? unsignedHumanAmount(s.quoteAmount, quoteDecimals) : null,
     });
-    for(const interval of DISCOVERY_CHART_INTERVALS) {
+    for(const interval of DISCOVERY_STORED_INTERVALS) {
       const candles=aggregateDiscoveryCandles(swaps,interval,volumeFor)
         .filter(c=>c.openTime.getTime()>=now.getTime()-policy.candleHours[interval]*3_600_000);
-      records.push(...candles);
+      records.push(...candles.filter((candle) => !candleIsSuppressed(gaps, candle.marketId, candle.interval, candle.openTime)));
     }
   }
   // Batch across markets: one network round trip per 500 candles, not three per market.

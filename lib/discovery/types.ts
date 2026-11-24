@@ -130,6 +130,8 @@ export type DiscoveryCheckpoint = {
   lastBlock: bigint;
   safeBlock: bigint;
   startBlock: bigint;
+  lastBlockHash?: string | null;
+  lastParentHash?: string | null;
 };
 
 export type TokenMetadataInput = {

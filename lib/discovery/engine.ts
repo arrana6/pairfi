@@ -702,7 +702,7 @@ export class DiscoveryEngine {
     blockNumber: bigint;
     timestamp: Date;
   }): DiscoverySwapRecord | null {
-    const id = swapId(input.txHash, input.logIndex);
+    const id = swapId(input.market.chainId, input.txHash, input.logIndex);
     if (this.store.getSwap(id)) {
       this.stats.swapsDuplicate += 1;
       return this.store.getSwap(id) ?? null;
@@ -717,8 +717,10 @@ export class DiscoveryEngine {
       baseIsCurrency0,
     });
     if (!mapped.ok) return null;
-    const baseDecimals = base.decimals ?? 18;
-    const quoteDecimals = quote.decimals ?? 18;
+    // Missing token decimals cannot support a real price. Do not assume 18.
+    if (base.decimals == null || quote.decimals == null) return null;
+    const baseDecimals = base.decimals;
+    const quoteDecimals = quote.decimals;
     const priceFromSqrt =
       input.sqrtPriceX96 && base.decimals != null && quote.decimals != null
         ? quotePerBaseFromSqrt({
