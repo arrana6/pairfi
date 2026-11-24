@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PairFi Trading Terminal</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">PF</span>
+        <div>
+          <strong>PAIRFI</strong>
+          <span>Trading terminal</span>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge paper" data-testid="paper-badge">Paper</span>
+        <span class="badge fixture" data-testid="fixture-badge">Fixture data</span>
+        <span class="badge danger" data-testid="live-disabled">Live execution disabled</span>
+      </div>
+      <div class="wallet" data-testid="paper-wallet">Paper wallet loading…</div>
+    </header>
+    <nav class="modes" aria-label="Trading mode">
+      <button type="button" data-testid="tab-manual" data-action="mode" data-mode="manual" class="active">Manual</button>
+      <button type="button" data-testid="tab-copilot" data-action="mode" data-mode="copilot">Copilot</button>
+      <button type="button" data-testid="tab-autonomous" data-action="mode" data-mode="autonomous">Autonomous</button>
+    </nav>
+    <div class="layout">
+      <aside class="panel rail" id="market-rail" data-testid="market-rail"></aside>
+      <main class="workspace" id="workspace"></main>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>

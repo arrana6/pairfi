@@ -4,3 +4,6 @@ data/*.sqlite-*
 *.tsbuildinfo
 .env
 demo-report.json
+test-results/
+playwright-report/
+blob-report/

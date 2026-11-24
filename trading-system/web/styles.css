@@ -1,0 +1,153 @@
+:root {
+  color-scheme: dark;
+  --bg: oklch(0.13 0.03 250);
+  --bg-raise: oklch(0.17 0.032 250);
+  --bg-sunken: oklch(0.11 0.028 252);
+  --line: oklch(0.82 0.08 220 / 16%);
+  --text: oklch(0.96 0.015 220);
+  --muted: oklch(0.72 0.03 230);
+  --faint: oklch(0.58 0.03 240);
+  --primary: oklch(0.74 0.11 220);
+  --primary-ink: oklch(0.16 0.04 250);
+  --buy: oklch(0.78 0.16 160);
+  --sell: oklch(0.74 0.17 22);
+  --amber: oklch(0.83 0.14 85);
+  --danger: oklch(0.72 0.16 25);
+  --shadow: 0 18px 50px oklch(0.05 0.02 250 / 45%);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at top left, oklch(0.28 0.06 230 / 35%), transparent 42%),
+    linear-gradient(oklch(1 0 0 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(1 0 0 / 3%) 1px, transparent 1px);
+  background-size: auto, 28px 28px, 28px 28px;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.topbar, .modes, .layout { width: min(1280px, calc(100% - 32px)); margin: 0 auto; }
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0 8px;
+}
+.brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+.brand strong { display: block; letter-spacing: 0.14em; font-size: 13px; }
+.brand span { color: var(--muted); font-size: 13px; }
+.mark {
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--bg-raise);
+  color: var(--primary); font-weight: 700; letter-spacing: 0.04em;
+}
+.badges { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+.badge {
+  border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px;
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.badge.paper { color: var(--primary); border-color: oklch(0.74 0.11 220 / 45%); }
+.badge.fixture { color: var(--amber); border-color: oklch(0.83 0.14 85 / 45%); }
+.badge.danger { color: var(--danger); border-color: oklch(0.72 0.16 25 / 50%); }
+.wallet { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: var(--muted); text-align: right; }
+.wallet b { display: block; color: var(--text); font-weight: 500; }
+
+.modes { display: flex; gap: 8px; padding: 10px 0 16px; }
+.modes button {
+  background: transparent; border: 1px solid transparent; color: var(--muted);
+  padding: 8px 14px; border-radius: 999px;
+}
+.modes button.active { color: var(--text); border-color: var(--line); background: var(--bg-raise); }
+
+.layout { display: grid; grid-template-columns: 250px 1fr; gap: 16px; padding-bottom: 40px; }
+.panel {
+  background: oklch(0.16 0.03 250 / 92%);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.rail { padding: 14px; }
+.rail h2, .panel h2, .panel h3 { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 650; }
+.market {
+  width: 100%; text-align: left; margin-top: 10px; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--bg-sunken);
+}
+.market.selected { border-color: oklch(0.74 0.11 220 / 70%); }
+.market .sym { display: flex; justify-content: space-between; gap: 8px; font-weight: 650; }
+.market .px { font-family: ui-monospace, Menlo, Consolas, monospace; margin-top: 6px; font-size: 18px; }
+.up { color: var(--buy); }
+.down { color: var(--sell); }
+.meta { color: var(--faint); font-size: 12px; margin-top: 6px; }
+.balances { margin-top: 16px; display: grid; gap: 6px; }
+.balances div { display: flex; justify-content: space-between; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+
+.workspace { display: grid; gap: 16px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.block { padding: 16px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+label.field { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
+input, select {
+  background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+}
+.side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+.side button, .btn, .btn.ghost {
+  border-radius: 10px; border: 1px solid var(--line); background: var(--bg-sunken); padding: 10px 12px;
+}
+.side button.on.buy { background: oklch(0.78 0.16 160 / 18%); color: var(--buy); border-color: oklch(0.78 0.16 160 / 50%); }
+.side button.on.sell { background: oklch(0.74 0.17 22 / 16%); color: var(--sell); border-color: oklch(0.74 0.17 22 / 50%); }
+.btn.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; font-weight: 700; }
+.btn.buy { background: var(--buy); color: oklch(0.16 0.04 160); border-color: transparent; font-weight: 700; }
+.btn.sell { background: var(--sell); color: white; border-color: transparent; font-weight: 700; }
+.btn.warn { color: var(--amber); }
+.stack { display: grid; gap: 10px; margin-top: 12px; }
+
+.quote { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 12px; }
+.quote div { display: grid; gap: 2px; }
+.quote span { color: var(--faint); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.quote b { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 560; }
+.route {
+  grid-column: 1 / -1; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--muted);
+  padding: 8px 10px; border-radius: 8px; background: var(--bg-sunken);
+}
+.intent {
+  margin: 0; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45;
+  background: var(--bg-sunken); border-radius: 10px; padding: 12px; border: 1px dashed var(--line); max-height: 220px; overflow: auto;
+}
+.sig { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; word-break: break-all; color: var(--muted); }
+.banner {
+  border-radius: 10px; padding: 10px 12px; background: oklch(0.83 0.14 85 / 12%); color: var(--amber); border: 1px solid oklch(0.83 0.14 85 / 35%);
+}
+.banner.bad { background: oklch(0.72 0.16 25 / 12%); color: var(--danger); border-color: oklch(0.72 0.16 25 / 40%); }
+.banner.ok { background: oklch(0.78 0.16 160 / 12%); color: var(--buy); border-color: oklch(0.78 0.16 160 / 35%); }
+.kicker { color: var(--amber); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 8px; }
+.signal, .note, .cite { padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.note { color: var(--muted); }
+.status { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.08em; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--faint); font-weight: 560; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.mono, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+
+.templates { display: flex; gap: 8px; flex-wrap: wrap; }
+.condition { display: grid; grid-template-columns: 1.3fr repeat(3, 1fr) auto; gap: 8px; align-items: end; }
+.agents { display: grid; gap: 10px; }
+.agent { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-sunken); text-align: left; width: 100%; }
+.agent.selected { border-color: oklch(0.74 0.11 220 / 70%); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font-size: 14px; }
+.demo { border: 1px dashed oklch(0.83 0.14 85 / 55%); }
+.error { color: var(--danger); font-size: 13px; }
+
+@media (max-width: 980px) {
+  .layout, .split, .condition { grid-template-columns: 1fr; }
+  .topbar { flex-wrap: wrap; }
+  .wallet { text-align: left; }
+}

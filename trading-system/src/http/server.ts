@@ -1,6 +1,9 @@
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import { liveAutonomousGate } from "../config.ts";
 import { TradingError } from "../domain/errors.ts";
+import { webDir } from "../paths.ts";
 import type { TradingSystem } from "../system.ts";
 
 export type RunningServer = {
@@ -13,7 +16,12 @@ export function startServer(system: TradingSystem, host: string, port: number): 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", `http://${host}`);
+      if ((req.method ?? "GET") === "GET" && serveStatic(url.pathname, res)) return;
       const result = await route(system, req.method ?? "GET", url, await readBody(req));
+      if ((req.method ?? "GET") !== "GET") {
+        system.store.endTransaction();
+        system.store.checkpoint();
+      }
       send(res, result.status, result.body);
     } catch (error) {
       if (error instanceof TradingError) {
@@ -45,7 +53,7 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
   const path = url.pathname.replace(/\/$/, "") || "/";
   const { engine, flags } = system;
 
-  if (method === "GET" && path === "/health") return { status: 200, body: { ok: true, service: "pairfi-trading-system" } };
+  if (method === "GET" && path === "/health") return { status: 200, body: { ok: true, service: "pairfi-trading-system", terminal: true } };
   if (method === "GET" && path === "/v1/flags") {
     const gate = liveAutonomousGate(flags);
     return {
@@ -61,11 +69,41 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
         evidenceFixture: system.evidence.fixtureLabel,
         venue: system.venue.kind,
         venueLabel: system.venue.label,
+        liveExecution: "disabled",
+        paperWallet: engine.paperIdentity(),
         gate,
       },
     };
   }
+  if (method === "GET" && path === "/v1/session") {
+    return { status: 200, body: { ...engine.paperIdentity(), executionMode: flags.executionMode, liveExecution: "disabled" } };
+  }
   if (method === "GET" && path === "/v1/markets") return { status: 200, body: { markets: await engine.listMarkets() } };
+  if (method === "GET" && path === "/v1/orders") {
+    return {
+      status: 200,
+      body: {
+        orders: engine.listOrders({
+          wallet: url.searchParams.get("wallet") ?? undefined,
+          agentId: url.searchParams.get("agentId") ?? undefined,
+          mode: url.searchParams.get("mode") ?? undefined,
+        }),
+      },
+    };
+  }
+  if (method === "GET" && path === "/v1/agents") {
+    return { status: 200, body: { agents: engine.listAgents(url.searchParams.get("owner") ?? undefined) } };
+  }
+  if (method === "GET" && path === "/v1/balances") {
+    const wallet = url.searchParams.get("wallet");
+    if (!wallet) throw new TradingError("WALLET_REQUIRED", "wallet query parameter is required");
+    return { status: 200, body: { balances: engine.balances(wallet) } };
+  }
+  if (method === "GET" && path === "/v1/events") {
+    const pairId = url.searchParams.get("pairId");
+    if (!pairId) throw new TradingError("MARKET_REQUIRED", "pairId query parameter is required");
+    return { status: 200, body: { events: system.store.listEvents(pairId), fixtureLabel: "fixture:events.inbox.v1" } };
+  }
   if (method === "GET" && path === "/v1/audit") {
     return {
       status: 200,
@@ -79,12 +117,22 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
     if (!found) throw new TradingError("MARKET_NOT_FOUND", "Market not found", 404);
     return { status: 200, body: { market: found } };
   }
+  const chart = path.match(/^\/v1\/markets\/([^/]+)\/chart$/);
+  if (method === "GET" && chart) {
+    return { status: 200, body: { candles: await system.discovery.getChart(decodeURIComponent(chart[1])), fixtureLabel: system.discovery.fixtureLabel } };
+  }
   const evidence = path.match(/^\/v1\/markets\/([^/]+)\/evidence$/);
   if (method === "POST" && evidence) return { status: 200, body: await engine.analyze(decodeURIComponent(evidence[1])) };
 
   if (method === "POST" && path === "/v1/quotes") {
     return { status: 201, body: { quote: engine.requestQuote(body as never) } };
   }
+  const refreshQuote = path.match(/^\/v1\/quotes\/([^/]+)\/refresh$/);
+  if (method === "POST" && refreshQuote) return { status: 201, body: { quote: engine.refreshQuote(decodeURIComponent(refreshQuote[1])) } };
+  const expireQuote = path.match(/^\/v1\/demo\/quotes\/([^/]+)\/expire$/);
+  if (method === "POST" && expireQuote) return { status: 200, body: { quote: engine.expireQuoteForDemo(decodeURIComponent(expireQuote[1])) } };
+  const quoteById = path.match(/^\/v1\/quotes\/([^/]+)$/);
+  if (method === "GET" && quoteById) return { status: 200, body: { quote: engine.describeQuote(decodeURIComponent(quoteById[1])) } };
   const intent = path.match(/^\/v1\/quotes\/([^/]+)\/intent$/);
   if (method === "GET" && intent) {
     const wallet = url.searchParams.get("wallet");
@@ -92,7 +140,13 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
     return { status: 200, body: engine.intentForQuote(decodeURIComponent(intent[1]), wallet) };
   }
   if (method === "POST" && path === "/v1/orders") return { status: 201, body: { order: engine.executeSigned(body as never) } };
+  if (method === "POST" && path === "/v1/paper/sign") return { status: 200, body: engine.paperSign(String(body.message ?? "")) };
   if (method === "POST" && path === "/v1/copilot/proposals") return { status: 201, body: await engine.propose(body as never) };
+  if (method === "POST" && path === "/v1/demo/replay") return { status: 201, body: engine.replayDemo(body as never) };
+  const proposalRefresh = path.match(/^\/v1\/copilot\/proposals\/([^/]+)\/refresh$/);
+  if (method === "POST" && proposalRefresh) return { status: 200, body: engine.refreshProposal(decodeURIComponent(proposalRefresh[1])) };
+  const proposal = path.match(/^\/v1\/copilot\/proposals\/([^/]+)$/);
+  if (method === "GET" && proposal) return { status: 200, body: engine.proposalView(decodeURIComponent(proposal[1])) };
   if (method === "POST" && path === "/v1/agents") return { status: 201, body: { agent: engine.createAgent(body as never) } };
   if (method === "POST" && path === "/v1/events") return { status: 201, body: { event: engine.ingestEvent(body as never) } };
   if (method === "POST" && path === "/v1/autonomous/live-attempt") {
@@ -101,31 +155,11 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
   if (method === "POST" && path === "/v1/worker/tick") return { status: 200, body: { results: await engine.tickAll() } };
 
   const agent = path.match(/^\/v1\/agents\/([^/]+)$/);
-  if (method === "GET" && agent) {
-    const row = system.store.getAgent(decodeURIComponent(agent[1]));
-    if (!row) throw new TradingError("AGENT_NOT_FOUND", "Agent not found", 404);
-    const permission = system.store.getPermission(row.id);
-    return {
-      status: 200,
-      body: {
-        agent: { id: row.id, owner: row.owner, name: row.name, status: row.status, cycle: row.cycle, strategy: row.strategy },
-        permission: permission
-          ? {
-              allowedMarkets: permission.allowedMarkets,
-              allowedSides: permission.allowedSides,
-              maxNotionalUsdMicro: permission.maxNotionalUsdMicro,
-              totalSpendCapUsdMicro: permission.totalSpendCapUsdMicro,
-              dailySpendCapUsdMicro: permission.dailySpendCapUsdMicro,
-              maxSlippageBps: permission.maxSlippageBps,
-              expiresAt: permission.expiresAt,
-              revokedAt: permission.revokedAt,
-              revision: permission.revision,
-            }
-          : null,
-        orders: enginePublicOrders(system, row.id),
-      },
-    };
-  }
+  if (method === "GET" && agent) return { status: 200, body: engine.agentDetail(decodeURIComponent(agent[1])) };
+  const pause = path.match(/^\/v1\/agents\/([^/]+)\/pause$/);
+  if (method === "POST" && pause) return { status: 200, body: engine.pauseAgent(decodeURIComponent(pause[1]), String(body.owner ?? "")) };
+  const resume = path.match(/^\/v1\/agents\/([^/]+)\/resume$/);
+  if (method === "POST" && resume) return { status: 200, body: engine.resumeAgent(decodeURIComponent(resume[1]), String(body.owner ?? "")) };
   const permIntent = path.match(/^\/v1\/agents\/([^/]+)\/permissions\/intent$/);
   if (method === "POST" && permIntent) {
     return { status: 200, body: engine.delegationIntent(decodeURIComponent(permIntent[1]), body as never) };
@@ -151,16 +185,6 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
   throw new TradingError("NOT_FOUND", `No route for ${method} ${path}`, 404);
 }
 
-function enginePublicOrders(system: TradingSystem, agentId: string) {
-  return system.store.listOrders({ agentId }).map((order) => ({
-    id: order.id,
-    status: order.status,
-    side: order.side,
-    skipReason: order.skipReason,
-    txRef: order.txRef,
-  }));
-}
-
 function send(res: http.ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(payload) });
@@ -183,4 +207,25 @@ async function readBody(req: http.IncomingMessage): Promise<Record<string, unkno
     throw new TradingError("BODY_INVALID", "JSON object body is required");
   }
   return parsed as Record<string, unknown>;
+}
+
+const STATIC_FILES = new Map<string, string>([
+  ["/", "index.html"],
+  ["/index.html", "index.html"],
+  ["/app.js", "app.js"],
+  ["/styles.css", "styles.css"],
+]);
+
+function serveStatic(pathname: string, res: http.ServerResponse): boolean {
+  const name = STATIC_FILES.get(pathname);
+  if (!name) return false;
+  const file = path.resolve(webDir, name);
+  if (!file.startsWith(webDir + path.sep) && file !== path.join(webDir, name)) return false;
+  if (!fs.existsSync(file)) return false;
+  const ext = path.extname(file);
+  const type = ext === ".css" ? "text/css; charset=utf-8" : ext === ".js" ? "text/javascript; charset=utf-8" : "text/html; charset=utf-8";
+  const payload = fs.readFileSync(file);
+  res.writeHead(200, { "content-type": type, "content-length": payload.length, "cache-control": "no-store" });
+  res.end(payload);
+  return true;
 }

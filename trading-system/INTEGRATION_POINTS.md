@@ -112,6 +112,10 @@ A later ingest worker can insert the same rows once a real feed exists. The stra
 | Evidence HTTP adapter | off unless `PAIRFI_TS_EVIDENCE_SOURCE=http` | none; fails closed |
 | Live chain broadcast | not implemented | `robinhood-chain-execution.unwired` |
 
+## 6b. Paper terminal
+
+`web/` is served by this process at `GET /`. It does not call the Next.js app. Copilot proposals, manual orders, and agent delegation all go through the signed-intent routes above. The terminal badges fixture-backed markets, evidence, and demo event replay. Live execution stays disabled.
+
 ## 7. Database
 
 SQLite file from `PAIRFI_TS_DATABASE_PATH` (default `trading-system/data/trading.sqlite`). Migrations in `migrations/` are applied by `src/db/store.ts` and recorded in `schema_migrations`. This schema is not the main Prisma schema and must not be applied to the DApp database.

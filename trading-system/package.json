@@ -13,6 +13,7 @@
     "worker": "node --experimental-strip-types src/cli.ts worker",
     "demo": "node --experimental-strip-types src/cli.ts demo",
     "test": "node --experimental-strip-types --test test/*.test.ts",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@noble/hashes": "^2.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@types/node": "^22.19.1",
     "typescript": "^5.9.3"
   }

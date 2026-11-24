@@ -29,6 +29,7 @@ if (command === "setup") {
 } else if (command === "serve") {
   const system = openTradingSystem(loadFlags());
   const server = await startServer(system, system.flags.httpHost, system.flags.httpPort);
+  console.log(`pairfi trading terminal ${server.url}`);
   console.log(`pairfi trading api ${server.url}`);
   const stop = async () => {
     await server.close();

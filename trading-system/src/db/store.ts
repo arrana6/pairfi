@@ -172,6 +172,18 @@ export type AuditRow = {
   createdAt: string;
 };
 
+export type EvaluationRow = {
+  id: string;
+  agentId: string;
+  decision: string;
+  reason: string | null;
+  intent: string | null;
+  fingerprint: string;
+  inputs: unknown;
+  orderId: string | null;
+  createdAt: string;
+};
+
 type SqlRow = Record<string, unknown>;
 
 function text(row: SqlRow, key: string): string {
@@ -196,6 +208,24 @@ export class Store {
 
   close(): void {
     this.db.close();
+  }
+
+  /** Commit a transaction left open by the driver, if one exists. */
+  endTransaction(): void {
+    try {
+      this.db.exec("COMMIT");
+    } catch {
+      // The connection is already in autocommit mode.
+    }
+  }
+
+  /** Fold the WAL into the main file so another process sees committed rows. */
+  checkpoint(): void {
+    try {
+      this.db.exec("PRAGMA wal_checkpoint(FULL)");
+    } catch {
+      // A concurrent reader can delay a checkpoint. The next write tries again.
+    }
   }
 
   migrate(): string[] {
@@ -292,6 +322,34 @@ export class Store {
       .run(reserveBase, reserveQuote, priceUsdMicro, liquidityUsdMicro, updatedAt, pairId);
   }
 
+  updateMarketTick(
+    pairId: string,
+    patch: {
+      reserveQuote: string;
+      priceUsdMicro: string;
+      volume24hUsdMicro: string;
+      liquidityUsdMicro: string;
+      change24hBps: number;
+      updatedAt: string;
+    },
+  ): void {
+    this.db
+      .prepare(
+        `UPDATE markets
+         SET reserve_quote = ?, price_usd_micro = ?, volume_24h_usd_micro = ?, liquidity_usd_micro = ?, change_24h_bps = ?, updated_at = ?
+         WHERE pair_id = ?`,
+      )
+      .run(
+        patch.reserveQuote,
+        patch.priceUsdMicro,
+        patch.volume24hUsdMicro,
+        patch.liquidityUsdMicro,
+        patch.change24hBps,
+        patch.updatedAt,
+        pairId,
+      );
+  }
+
   insertCandle(row: CandleRow): void {
     this.db
       .prepare("INSERT INTO candles (pair_id, t, close_usd_micro, volume_usd_micro, liquidity_usd_micro) VALUES (?, ?, ?, ?, ?)")
@@ -347,6 +405,16 @@ export class Store {
       .run(wallet.toLowerCase(), token.toLowerCase(), amount.toString());
   }
 
+  listBalances(wallet: string): { wallet: string; token: string; amount: string }[] {
+    return (this.db.prepare("SELECT wallet, token, amount FROM balances WHERE wallet = ? ORDER BY token").all(wallet.toLowerCase()) as SqlRow[]).map(
+      (row) => ({
+        wallet: text(row, "wallet"),
+        token: text(row, "token"),
+        amount: text(row, "amount"),
+      }),
+    );
+  }
+
   creditIfMissing(wallet: string, token: string, amount: bigint): void {
     this.db
       .prepare("INSERT INTO balances (wallet, token, amount) VALUES (?, ?, ?) ON CONFLICT(wallet, token) DO NOTHING")
@@ -377,6 +445,10 @@ export class Store {
         row.expiresAt,
         row.createdAt,
       );
+  }
+
+  expireQuote(id: string, expiresAt: string): void {
+    this.db.prepare("UPDATE quotes SET expires_at = ? WHERE id = ?").run(expiresAt, id);
   }
 
   getQuote(id: string): QuoteRow | null {
@@ -444,6 +516,10 @@ export class Store {
     this.db.prepare("UPDATE proposals SET status = ?, order_id = ?, updated_at = ? WHERE id = ?").run(status, orderId, updatedAt, id);
   }
 
+  setProposalQuote(id: string, quoteId: string, updatedAt: string): void {
+    this.db.prepare("UPDATE proposals SET quote_id = ?, updated_at = ? WHERE id = ?").run(quoteId, updatedAt, id);
+  }
+
   insertAgent(row: AgentRow): void {
     this.db
       .prepare(
@@ -459,6 +535,15 @@ export class Store {
 
   listActiveAgents(): AgentRow[] {
     return (this.db.prepare("SELECT * FROM agents WHERE status = 'active' ORDER BY created_at").all() as SqlRow[]).map(mapAgent);
+  }
+
+  listEvaluableAgents(): AgentRow[] {
+    return (this.db.prepare("SELECT * FROM agents WHERE status IN ('active', 'paused') ORDER BY created_at").all() as SqlRow[]).map(mapAgent);
+  }
+
+  listAgents(owner?: string): AgentRow[] {
+    if (!owner) return (this.db.prepare("SELECT * FROM agents ORDER BY created_at").all() as SqlRow[]).map(mapAgent);
+    return (this.db.prepare("SELECT * FROM agents WHERE owner = ? ORDER BY created_at").all(owner.toLowerCase()) as SqlRow[]).map(mapAgent);
   }
 
   setAgentStatus(id: string, status: string, updatedAt: string): void {
@@ -581,7 +666,7 @@ export class Store {
     return row ? mapOrder(row) : null;
   }
 
-  listOrders(filter: { agentId?: string; mode?: string } = {}): OrderRow[] {
+  listOrders(filter: { agentId?: string; mode?: string; wallet?: string } = {}): OrderRow[] {
     const clauses: string[] = [];
     const args: string[] = [];
     if (filter.agentId) {
@@ -592,8 +677,16 @@ export class Store {
       clauses.push("mode = ?");
       args.push(filter.mode);
     }
+    if (filter.wallet) {
+      clauses.push("wallet = ?");
+      args.push(filter.wallet.toLowerCase());
+    }
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
     return (this.db.prepare(`SELECT * FROM orders ${where} ORDER BY created_at`).all(...args) as SqlRow[]).map(mapOrder);
+  }
+
+  rewriteIdempotencyKey(id: string, idempotencyKey: string): void {
+    this.db.prepare("UPDATE orders SET idempotency_key = ? WHERE id = ?").run(idempotencyKey, id);
   }
 
   countOrders(): number {
@@ -613,6 +706,26 @@ export class Store {
       detail: JSON.parse(text(row, "detail_json")),
       createdAt: text(row, "created_at"),
     }));
+  }
+
+  insertEvaluation(row: EvaluationRow): void {
+    this.db
+      .prepare(
+        `INSERT INTO evaluations (id, agent_id, decision, reason, intent, fingerprint, inputs_json, order_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(row.id, row.agentId, row.decision, row.reason, row.intent, row.fingerprint, JSON.stringify(row.inputs ?? {}), row.orderId, row.createdAt);
+  }
+
+  latestEvaluation(agentId: string): EvaluationRow | null {
+    const row = this.db.prepare("SELECT * FROM evaluations WHERE agent_id = ? ORDER BY created_at DESC, id DESC LIMIT 1").get(agentId) as
+      | SqlRow
+      | undefined;
+    return row ? mapEvaluation(row) : null;
+  }
+
+  listEvaluations(agentId: string): EvaluationRow[] {
+    return (this.db.prepare("SELECT * FROM evaluations WHERE agent_id = ? ORDER BY created_at, id").all(agentId) as SqlRow[]).map(mapEvaluation);
   }
 
   appendAudit(entry: { actor: string; action: string; entityType: string; entityId: string; detail: unknown; createdAt: string }): void {
@@ -798,6 +911,20 @@ function mapOrder(row: SqlRow): OrderRow {
     txRef: nullable(row, "tx_ref"),
     createdAt: text(row, "created_at"),
     updatedAt: text(row, "updated_at"),
+  };
+}
+
+function mapEvaluation(row: SqlRow): EvaluationRow {
+  return {
+    id: text(row, "id"),
+    agentId: text(row, "agent_id"),
+    decision: text(row, "decision"),
+    reason: nullable(row, "reason"),
+    intent: nullable(row, "intent"),
+    fingerprint: text(row, "fingerprint"),
+    inputs: JSON.parse(text(row, "inputs_json")),
+    orderId: nullable(row, "order_id"),
+    createdAt: text(row, "created_at"),
   };
 }
 
