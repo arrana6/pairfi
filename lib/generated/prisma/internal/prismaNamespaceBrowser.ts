@@ -107,7 +107,10 @@ export const ModelName = {
   AgentOwnerRuntime: 'AgentOwnerRuntime',
   AgentNotification: 'AgentNotification',
   AgentNotificationPreference: 'AgentNotificationPreference',
-  AgentEmailDelivery: 'AgentEmailDelivery'
+  AgentEmailDelivery: 'AgentEmailDelivery',
+  MarketInvestigation: 'MarketInvestigation',
+  MarketInvestigationEvidence: 'MarketInvestigationEvidence',
+  MarketMonitoringRule: 'MarketMonitoringRule'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1129,6 +1132,49 @@ export const AgentEmailDeliveryScalarFieldEnum = {
 } as const
 
 export type AgentEmailDeliveryScalarFieldEnum = (typeof AgentEmailDeliveryScalarFieldEnum)[keyof typeof AgentEmailDeliveryScalarFieldEnum]
+
+
+export const MarketInvestigationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  idempotencyKey: 'idempotencyKey',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  status: 'status',
+  windowStart: 'windowStart',
+  windowEnd: 'windowEnd',
+  createdAt: 'createdAt',
+  completedAt: 'completedAt',
+  reportJson: 'reportJson'
+} as const
+
+export type MarketInvestigationScalarFieldEnum = (typeof MarketInvestigationScalarFieldEnum)[keyof typeof MarketInvestigationScalarFieldEnum]
+
+
+export const MarketInvestigationEvidenceScalarFieldEnum = {
+  id: 'id',
+  investigationId: 'investigationId',
+  evidenceKey: 'evidenceKey',
+  category: 'category',
+  recordJson: 'recordJson'
+} as const
+
+export type MarketInvestigationEvidenceScalarFieldEnum = (typeof MarketInvestigationEvidenceScalarFieldEnum)[keyof typeof MarketInvestigationEvidenceScalarFieldEnum]
+
+
+export const MarketMonitoringRuleScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  kind: 'kind',
+  thresholdBps: 'thresholdBps',
+  createdAt: 'createdAt'
+} as const
+
+export type MarketMonitoringRuleScalarFieldEnum = (typeof MarketMonitoringRuleScalarFieldEnum)[keyof typeof MarketMonitoringRuleScalarFieldEnum]
 
 
 export const SortOrder = {

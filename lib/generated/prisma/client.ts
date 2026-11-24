@@ -332,3 +332,18 @@ export type AgentNotificationPreference = Prisma.AgentNotificationPreferenceMode
  * 
  */
 export type AgentEmailDelivery = Prisma.AgentEmailDeliveryModel
+/**
+ * Model MarketInvestigation
+ * 
+ */
+export type MarketInvestigation = Prisma.MarketInvestigationModel
+/**
+ * Model MarketInvestigationEvidence
+ * 
+ */
+export type MarketInvestigationEvidence = Prisma.MarketInvestigationEvidenceModel
+/**
+ * Model MarketMonitoringRule
+ * 
+ */
+export type MarketMonitoringRule = Prisma.MarketMonitoringRuleModel

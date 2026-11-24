@@ -379,7 +379,6 @@ export type DiscoveredSwapOrderByWithRelationInput = {
 
 export type DiscoveredSwapWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  txHash_logIndex?: Prisma.DiscoveredSwapTxHashLogIndexCompoundUniqueInput
   chainId_txHash_logIndex?: Prisma.DiscoveredSwapChainIdTxHashLogIndexCompoundUniqueInput
   AND?: Prisma.DiscoveredSwapWhereInput | Prisma.DiscoveredSwapWhereInput[]
   OR?: Prisma.DiscoveredSwapWhereInput[]
@@ -402,7 +401,7 @@ export type DiscoveredSwapWhereUniqueInput = Prisma.AtLeast<{
   sqrtPriceX96?: Prisma.StringNullableFilter<"DiscoveredSwap"> | string | null
   liquidity?: Prisma.StringNullableFilter<"DiscoveredSwap"> | string | null
   market?: Prisma.XOR<Prisma.DiscoveredMarketScalarRelationFilter, Prisma.DiscoveredMarketWhereInput>
-}, "id" | "txHash_logIndex" | "chainId_txHash_logIndex">
+}, "id" | "chainId_txHash_logIndex">
 
 export type DiscoveredSwapOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -608,11 +607,6 @@ export type DiscoveredSwapListRelationFilter = {
 
 export type DiscoveredSwapOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
-}
-
-export type DiscoveredSwapTxHashLogIndexCompoundUniqueInput = {
-  txHash: string
-  logIndex: number
 }
 
 export type DiscoveredSwapChainIdTxHashLogIndexCompoundUniqueInput = {

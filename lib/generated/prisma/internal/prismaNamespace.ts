@@ -453,7 +453,10 @@ export const ModelName = {
   AgentOwnerRuntime: 'AgentOwnerRuntime',
   AgentNotification: 'AgentNotification',
   AgentNotificationPreference: 'AgentNotificationPreference',
-  AgentEmailDelivery: 'AgentEmailDelivery'
+  AgentEmailDelivery: 'AgentEmailDelivery',
+  MarketInvestigation: 'MarketInvestigation',
+  MarketInvestigationEvidence: 'MarketInvestigationEvidence',
+  MarketMonitoringRule: 'MarketMonitoringRule'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -469,7 +472,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "canonicalBlock" | "canonicalRecovery" | "pairQuarantine" | "tokenQuarantine" | "priceHistoryGap" | "nativeHolderDelta" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "discoverySwapReceipt" | "discoveryHistoryGap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation" | "agentOwnerRuntime" | "agentNotification" | "agentNotificationPreference" | "agentEmailDelivery"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "canonicalBlock" | "canonicalRecovery" | "pairQuarantine" | "tokenQuarantine" | "priceHistoryGap" | "nativeHolderDelta" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "discoverySwapReceipt" | "discoveryHistoryGap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation" | "agentOwnerRuntime" | "agentNotification" | "agentNotificationPreference" | "agentEmailDelivery" | "marketInvestigation" | "marketInvestigationEvidence" | "marketMonitoringRule"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4691,6 +4694,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    MarketInvestigation: {
+      payload: Prisma.$MarketInvestigationPayload<ExtArgs>
+      fields: Prisma.MarketInvestigationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MarketInvestigationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MarketInvestigationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        findFirst: {
+          args: Prisma.MarketInvestigationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MarketInvestigationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        findMany: {
+          args: Prisma.MarketInvestigationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>[]
+        }
+        create: {
+          args: Prisma.MarketInvestigationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        createMany: {
+          args: Prisma.MarketInvestigationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MarketInvestigationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>[]
+        }
+        delete: {
+          args: Prisma.MarketInvestigationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        update: {
+          args: Prisma.MarketInvestigationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        deleteMany: {
+          args: Prisma.MarketInvestigationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MarketInvestigationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MarketInvestigationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>[]
+        }
+        upsert: {
+          args: Prisma.MarketInvestigationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationPayload>
+        }
+        aggregate: {
+          args: Prisma.MarketInvestigationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMarketInvestigation>
+        }
+        groupBy: {
+          args: Prisma.MarketInvestigationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketInvestigationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MarketInvestigationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketInvestigationCountAggregateOutputType> | number
+        }
+      }
+    }
+    MarketInvestigationEvidence: {
+      payload: Prisma.$MarketInvestigationEvidencePayload<ExtArgs>
+      fields: Prisma.MarketInvestigationEvidenceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MarketInvestigationEvidenceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MarketInvestigationEvidenceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        findFirst: {
+          args: Prisma.MarketInvestigationEvidenceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MarketInvestigationEvidenceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        findMany: {
+          args: Prisma.MarketInvestigationEvidenceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>[]
+        }
+        create: {
+          args: Prisma.MarketInvestigationEvidenceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        createMany: {
+          args: Prisma.MarketInvestigationEvidenceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MarketInvestigationEvidenceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>[]
+        }
+        delete: {
+          args: Prisma.MarketInvestigationEvidenceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        update: {
+          args: Prisma.MarketInvestigationEvidenceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        deleteMany: {
+          args: Prisma.MarketInvestigationEvidenceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MarketInvestigationEvidenceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MarketInvestigationEvidenceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>[]
+        }
+        upsert: {
+          args: Prisma.MarketInvestigationEvidenceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketInvestigationEvidencePayload>
+        }
+        aggregate: {
+          args: Prisma.MarketInvestigationEvidenceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMarketInvestigationEvidence>
+        }
+        groupBy: {
+          args: Prisma.MarketInvestigationEvidenceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketInvestigationEvidenceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MarketInvestigationEvidenceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketInvestigationEvidenceCountAggregateOutputType> | number
+        }
+      }
+    }
+    MarketMonitoringRule: {
+      payload: Prisma.$MarketMonitoringRulePayload<ExtArgs>
+      fields: Prisma.MarketMonitoringRuleFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MarketMonitoringRuleFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MarketMonitoringRuleFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        findFirst: {
+          args: Prisma.MarketMonitoringRuleFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MarketMonitoringRuleFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        findMany: {
+          args: Prisma.MarketMonitoringRuleFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>[]
+        }
+        create: {
+          args: Prisma.MarketMonitoringRuleCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        createMany: {
+          args: Prisma.MarketMonitoringRuleCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MarketMonitoringRuleCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>[]
+        }
+        delete: {
+          args: Prisma.MarketMonitoringRuleDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        update: {
+          args: Prisma.MarketMonitoringRuleUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        deleteMany: {
+          args: Prisma.MarketMonitoringRuleDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MarketMonitoringRuleUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MarketMonitoringRuleUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>[]
+        }
+        upsert: {
+          args: Prisma.MarketMonitoringRuleUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringRulePayload>
+        }
+        aggregate: {
+          args: Prisma.MarketMonitoringRuleAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMarketMonitoringRule>
+        }
+        groupBy: {
+          args: Prisma.MarketMonitoringRuleGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringRuleGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MarketMonitoringRuleCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringRuleCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -5735,6 +5960,49 @@ export const AgentEmailDeliveryScalarFieldEnum = {
 export type AgentEmailDeliveryScalarFieldEnum = (typeof AgentEmailDeliveryScalarFieldEnum)[keyof typeof AgentEmailDeliveryScalarFieldEnum]
 
 
+export const MarketInvestigationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  idempotencyKey: 'idempotencyKey',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  status: 'status',
+  windowStart: 'windowStart',
+  windowEnd: 'windowEnd',
+  createdAt: 'createdAt',
+  completedAt: 'completedAt',
+  reportJson: 'reportJson'
+} as const
+
+export type MarketInvestigationScalarFieldEnum = (typeof MarketInvestigationScalarFieldEnum)[keyof typeof MarketInvestigationScalarFieldEnum]
+
+
+export const MarketInvestigationEvidenceScalarFieldEnum = {
+  id: 'id',
+  investigationId: 'investigationId',
+  evidenceKey: 'evidenceKey',
+  category: 'category',
+  recordJson: 'recordJson'
+} as const
+
+export type MarketInvestigationEvidenceScalarFieldEnum = (typeof MarketInvestigationEvidenceScalarFieldEnum)[keyof typeof MarketInvestigationEvidenceScalarFieldEnum]
+
+
+export const MarketMonitoringRuleScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  kind: 'kind',
+  thresholdBps: 'thresholdBps',
+  createdAt: 'createdAt'
+} as const
+
+export type MarketMonitoringRuleScalarFieldEnum = (typeof MarketMonitoringRuleScalarFieldEnum)[keyof typeof MarketMonitoringRuleScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -6395,6 +6663,9 @@ export type GlobalOmitConfig = {
   agentNotification?: Prisma.AgentNotificationOmit
   agentNotificationPreference?: Prisma.AgentNotificationPreferenceOmit
   agentEmailDelivery?: Prisma.AgentEmailDeliveryOmit
+  marketInvestigation?: Prisma.MarketInvestigationOmit
+  marketInvestigationEvidence?: Prisma.MarketInvestigationEvidenceOmit
+  marketMonitoringRule?: Prisma.MarketMonitoringRuleOmit
 }
 
 /* Types for Logging */
