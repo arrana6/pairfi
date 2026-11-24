@@ -1,0 +1,45 @@
+{
+  "fixtureLabel": "events.inbox.v1",
+  "sourceLabel": "fixture:events.inbox.v1",
+  "description": "Example event-condition inputs. The worker reads the events table, not this file. Demo and tests insert rows with the same shape. verified=false rows never satisfy a strategy condition.",
+  "examples": [
+    {
+      "id": "evt_listing_weth",
+      "kind": "verified_listing",
+      "pairId": "0x46630a11e0000000000000000000000000000001",
+      "verified": true,
+      "observedAt": "2026-11-24T00:00:00.000Z",
+      "payload": {
+        "market": "WETH/USDG",
+        "chainId": 46630,
+        "venue": "Uniswap V2 (Robinhood)",
+        "note": "Fixture verified listing. Not a live Robinhood listing feed."
+      }
+    },
+    {
+      "id": "evt_kol_weth",
+      "kind": "kol_post",
+      "pairId": "0x46630a11e0000000000000000000000000000001",
+      "verified": true,
+      "observedAt": "2026-11-24T00:05:00.000Z",
+      "payload": {
+        "handle": "pairfi_research",
+        "topic": "WETH",
+        "text": "Fixture KOL post: WETH/USDG liquidity on the Robinhood test book looks orderly.",
+        "note": "Fixture post. Not a live social ingest."
+      }
+    },
+    {
+      "id": "evt_wallet_sale_weth",
+      "kind": "confirmed_wallet_sale",
+      "pairId": "0x46630a11e0000000000000000000000000000001",
+      "verified": true,
+      "observedAt": "2026-11-24T00:10:00.000Z",
+      "payload": {
+        "wallet": "0xabc0000000000000000000000000000000000def",
+        "side": "SELL",
+        "note": "Fixture confirmed wallet sale. Not a live chain trace."
+      }
+    }
+  ]
+}

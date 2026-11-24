@@ -1,0 +1,26 @@
+{
+  "name": "@pairfi/trading-system",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone PairFi trading engine for Robinhood Chain crypto markets. Manual, Copilot, and Autonomous modes share one engine. Isolated from the main DApp.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "setup": "node --experimental-strip-types src/cli.ts setup",
+    "start": "node --experimental-strip-types src/cli.ts serve",
+    "worker": "node --experimental-strip-types src/cli.ts worker",
+    "demo": "node --experimental-strip-types src/cli.ts demo",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.0.1",
+    "@noble/hashes": "^2.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "typescript": "^5.9.3"
+  }
+}

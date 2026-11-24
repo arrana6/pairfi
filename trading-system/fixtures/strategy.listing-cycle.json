@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "listing-and-momentum",
+  "run": "once",
+  "watch": {
+    "markets": ["0x46630a11e0000000000000000000000000000001"],
+    "events": ["verified_listing", "kol_post", "confirmed_wallet_sale"]
+  },
+  "entry": {
+    "when": {
+      "op": "all",
+      "conditions": [
+        { "type": "price_threshold", "op": "gte", "priceUsd": "2000" },
+        { "type": "percent_change", "window": "24h", "op": "gte", "percent": "1" },
+        { "type": "volume_threshold", "metric": "volume24hUsd", "op": "gte", "value": "1000000" },
+        { "type": "moving_average_breakout", "period": 5, "direction": "above" },
+        { "type": "verified_listing" },
+        { "type": "kol_post", "handle": "pairfi_research", "topic": "WETH" }
+      ]
+    },
+    "order": { "side": "BUY", "notionalUsd": "100", "slippageBps": 50 }
+  },
+  "exit": {
+    "when": {
+      "op": "any",
+      "conditions": [
+        { "type": "take_profit", "percent": "5" },
+        { "type": "stop_loss", "percent": "8" },
+        { "type": "confirmed_wallet_sale", "wallet": "0xabc0000000000000000000000000000000000def" }
+      ]
+    },
+    "order": { "side": "SELL", "size": "full", "slippageBps": 50 }
+  }
+}
