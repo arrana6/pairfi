@@ -1390,3 +1390,50 @@ model AgentEmailDelivery {
   createdAt DateTime @default(now())
   @@index([status, nextAttemptAt])
 }
+
+// ---------------------------------------------------------------------------
+// Read-only market investigations. Additive. Does not alter discovery rows,
+// agent execution, or protocol state. Apply only to the agents database.
+// ---------------------------------------------------------------------------
+
+model MarketInvestigation {
+  id              String   @id
+  ownerId         String
+  idempotencyKey  String?
+  chainId         Int
+  venueId         String
+  poolId          String
+  status          String
+  windowStart     DateTime
+  windowEnd       DateTime
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  reportJson      Json
+  evidence        MarketInvestigationEvidence[]
+  @@unique([ownerId, idempotencyKey])
+  @@index([ownerId, createdAt])
+  @@index([chainId, venueId, poolId, createdAt])
+}
+
+model MarketInvestigationEvidence {
+  id              String @id
+  investigationId String
+  evidenceKey     String
+  category        String
+  recordJson      Json
+  investigation   MarketInvestigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  @@unique([investigationId, evidenceKey])
+}
+
+model MarketMonitoringRule {
+  id           String   @id
+  ownerId      String
+  chainId      Int
+  venueId      String
+  poolId       String
+  kind         String
+  thresholdBps Int?
+  createdAt    DateTime @default(now())
+  @@index([ownerId, createdAt])
+  @@index([ownerId, chainId, venueId, poolId])
+}
