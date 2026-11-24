@@ -1,0 +1,61 @@
+# Terminal integration — PairFi investigations
+
+The Market Terminal worktree is not changed by this contract. The Terminal can call these read-only routes after the user session cookie used by agents is present.
+
+## Launch an investigation
+
+`POST /api/intelligence/investigations`
+
+```json
+{ "chainId": 4663, "venueId": "uniswap-v2", "poolId": "0x…", "windowMs": 3600000 }
+```
+
+`venueId` is `uniswap-v2` or `uniswap-v4`. `windowMs` defaults to one hour and must be from 5 minutes through 2 hours. Send `Idempotency-Key` to reuse a completed request. The API stores investigations only in the isolated local database named `pairfi_evidence_dev`, configured with `INTELLIGENCE_DATABASE_URL`. If that database is unavailable, the route returns 503 and does not pretend the report was saved. `POST /api/intelligence/investigations/:id/follow-up` is a stored-evidence lookup: `newResearch` is false.
+
+`BLOCKED` means the engine refused a market fact. `FAILED` means the evidence source could not be read. A reachable database or RPC endpoint is not treated as current data. Raw swap findings require an independent safe-head sample, receipt-and-header block hashes, a Discovery metric cursor that covers the window, raw retention that still holds the swaps, and no invalidated proofs. Unknown coverage stays unknown. It is not reported as a history gap.
+
+A missing `DiscoveryMetricBucket` inside a cursor whose `since` and `through` cover the bucket, and whose market `metricsSince` is at or before the bucket, is a verified interval with no swaps. A missing candle is not missing blockchain history. `DiscoveryIndexerState.safeBlock` is not the chain head. `DiscoveredSwap` does not store a block hash. A caller-supplied hash is not accepted.
+
+Proofs are checked in pages of 8, at most 5 pages per request, with a short delay between pages. Completed proofs are stored on `proofProgress`. Sending the same `Idempotency-Key` again resumes that run instead of repeating the RPC calls. The window is not verified while `proofProgress.done` is false or `proofProgress.invalidated` is greater than zero. Reading a saved report rechecks stored block hashes against current canonical headers and withholds findings whose hashes changed.
+
+## Progress and retrieval
+
+The report `stages` array is the progress record. Names include `validate-market`, `collect-observations`, `verify-proofs`, `freshness`, `specialists`, `verify`, `assemble`, and `save`. A stage status is `ok`, `blocked`, `skipped`, or `failed`. This version finishes one proof page inside the request. `proofProgress` carries the cursor for the next page.
+
+- `GET /api/intelligence/investigations` lists the signed-in owner's reports.
+- `GET /api/intelligence/investigations/:id` returns one report.
+- `GET /api/intelligence/investigations/:id/evidence` returns the stored evidence snapshot.
+
+Another owner receives 404. Requests without a session receive 401.
+
+## Follow-up research
+
+`POST /api/intelligence/investigations/:id/follow-up`
+
+```json
+{ "question": "What quote volume was verified?" }
+```
+
+The answer repeats stored verified findings and their evidence ids. It does not create new market facts, dollar values, or trader claims.
+
+## Monitoring rules
+
+`POST /api/intelligence/monitoring`
+
+```json
+{ "chainId": 4663, "venueId": "uniswap-v2", "poolId": "0x…", "kind": "indexer-not-healthy" }
+```
+
+`kind` may also be `quote-volume-change-bps` with `thresholdBps`. `POST /api/intelligence/monitoring/:id/evaluate` with `{ "investigationId": "…" }` compares a stored report with a stored rule. Evaluation does not trade, sign, or schedule a new worker. A later Terminal change can ask the existing agents scheduler to call evaluate. This branch does not add a worker.
+
+## Report fields the chart can render
+
+Use `summary`, `sections`, `positiveObservations`, `negativeObservations`, `contradictions`, `dataQuality`, `confidence`, `limitations`, and `monitoringSuggestions`. Open `evidence` for block, transaction, and log references. Separate `classification` values `onchain-fact`, `calculation`, and `third-party-observation`. This engine does not emit an AI interpretation as a fact.
+
+## Enable a local read-only Discovery reader
+
+Set `PAIRFI_INTELLIGENCE_DISCOVERY=readonly` and `DISCOVERY_DATABASE_URL` to a local read-only login. The database name may be `pairfi_discovery`, `pairfi_discovery_fixture`, or the local development database `pairfi` when Discovery tables live there. The login must not be a superuser, and the session runs with `default_transaction_read_only=on`. The reader runs `SELECT` only. It does not start an indexer or write Discovery rows. Investigation rows stay in `pairfi_evidence_dev`. A cursor row or an empty `DiscoveryHistoryGap` table does not prove contiguous history.
+
+The reader selects `DiscoveredMarket`, `DiscoveredAsset`, `DiscoveryIndexerState.lastBlock`, `DiscoveryMetricCursor`, `DiscoveredSwap`, `DiscoveryMetricBucket`, `DiscoveredCandle`, and `LiquiditySnapshot`. It samples a safe head with `eth_blockNumber` and `eth_getBlockByNumber`, then checks swap identity with `eth_getTransactionReceipt` and the matching header. Candle volume is not treated as quote-raw, and V4 liquidity is not reported as TVL.
+
+Authentication is the existing agent session. Requests without a session receive 401. Freshness requires the indexer checkpoint and the independent safe-head sample to be under two minutes old and no more than 32 blocks apart. Older or missing samples block specialist findings.
