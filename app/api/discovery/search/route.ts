@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function publicGET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
   // A blank query is an empty result, not a failed read.
   if (q.length < 1) return json({ markets: [], assets: [] });
@@ -18,3 +19,5 @@ export async function GET(req: NextRequest) {
     return error(failure.message, 503);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

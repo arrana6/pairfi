@@ -1,3 +1,9 @@
+import { isQuarantineStorageError, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
+
+function nativeFailure(error: unknown): string {
+  return isQuarantineStorageError(error) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
+}
+
 /** Keep an unavailable source distinct from a valid empty catalog. Recovery only
  * runs after a failed combined read; normal requests execute one catalog query. */
 export async function readHomeSources<T>(
@@ -12,7 +18,7 @@ export async function readHomeSources<T>(
     if (!native || !discovery) {
       return {
         data: await read(false, false),
-        nativeError: native ? "PairFi markets unavailable" : null,
+        nativeError: native ? nativeFailure(error) : null,
         discoveryError: discovery ? "Discovery unavailable" : null,
       };
     }
@@ -24,7 +30,7 @@ export async function readHomeSources<T>(
     return {
       data: pairFi.status === "fulfilled" ? pairFi.value
         : external.status === "fulfilled" ? external.value : await read(false, false),
-      nativeError: pairFi.status === "rejected" ? "PairFi markets unavailable" : null,
+      nativeError: pairFi.status === "rejected" ? nativeFailure(pairFi.reason) : null,
       discoveryError: external.status === "rejected" ? "Discovery unavailable" : null,
     };
   }
