@@ -8,7 +8,7 @@ export async function resolveIntelligenceSource(): Promise<IntelligenceSource> {
   return {
     async getBundle() {
       throw new Error(
-        "Discovery evidence reader is not configured. Set PAIRFI_INTELLIGENCE_DISCOVERY=readonly and DISCOVERY_DATABASE_URL to a local read-only pairfi_discovery database. The evidence engine does not write Discovery rows.",
+        "Discovery evidence reader is not configured. Set PAIRFI_INTELLIGENCE_DISCOVERY=readonly and DISCOVERY_DATABASE_URL to a local read-only Discovery database (pairfi, pairfi_discovery, or pairfi_discovery_fixture). The evidence engine does not write Discovery rows.",
       );
     },
   };
