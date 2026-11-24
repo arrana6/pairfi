@@ -6,6 +6,8 @@ The root `tsconfig.json` excludes `trading-system`, and the root ESLint config i
 
 Milestone 1 settles on a **paper test book** shaped like Robinhood Chain testnet (chain id **46630**). Live autonomous execution is hard-gated and does not broadcast transactions.
 
+Milestone 2 adds a standalone paper-trading terminal on the same process. Open `http://127.0.0.1:4780` after `npm start`. Manual, Copilot, and Autonomous modes run with the main DApp offline. Market, evidence, and event data shown in the terminal are labeled fixtures.
+
 ## Setup
 
 Requires Node.js 22.13 or newer. No Postgres, Redis, or chain daemon.
@@ -27,9 +29,10 @@ Copy `.env.example` to `.env` only if you want to override the defaults. The def
 | `npm run setup` | Migrate SQLite and seed the test book |
 | `npm test` | Automated proofs for all three modes, limits, revocation, restart idempotency, and the live gate |
 | `npm run demo` | HTTP manual + copilot flow, then a standalone worker with the API stopped |
-| `npm start` | HTTP API on `127.0.0.1:4780` |
-| `npm run worker` | Background worker. Evaluates active agents after the API/browser is closed |
+| `npm start` | HTTP API and paper terminal on `127.0.0.1:4780` |
+| `npm run worker` | Background worker. Evaluates active agents after the API/browser is closed. Paused and revoked agents are blocked before submission |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run test:e2e` | Playwright browser proofs for manual, copilot, autonomous, and safety flows. Installs Chromium on first run via `npx playwright install chromium` |
 
 Postgres DDL is in `migrations/postgres/001_init.sql` for a later driver. The runtime refuses `PAIRFI_TS_DATABASE=postgres` instead of pretending a daemon is available.
 
@@ -105,6 +108,8 @@ Paper signatures use the well-known Anvil dev key (`0xf39f…2266`). It never le
 
 ## HTTP surface
 
-`GET /health` · `GET /v1/flags` · `GET /v1/markets` · `GET /v1/markets/:pairId` · `POST /v1/markets/:pairId/evidence` · `POST /v1/quotes` · `GET /v1/quotes/:id/intent` · `POST /v1/orders` · `POST /v1/copilot/proposals` · `POST /v1/agents` · `POST /v1/agents/:id/permissions` · `POST /v1/agents/:id/revoke` · `POST /v1/events` · `POST /v1/autonomous/live-attempt` · `POST /v1/worker/tick` · `GET /v1/orders/:id` · `GET /v1/audit`
+`GET /` paper terminal · `GET /health` · `GET /v1/flags` · `GET /v1/session` · `GET /v1/markets` · `GET /v1/markets/:pairId` · `GET /v1/markets/:pairId/chart` · `POST /v1/markets/:pairId/evidence` · `POST /v1/quotes` · `GET /v1/quotes/:id` · `POST /v1/quotes/:id/refresh` · `GET /v1/quotes/:id/intent` · `POST /v1/paper/sign` · `POST /v1/orders` · `GET /v1/orders` · `POST /v1/copilot/proposals` · `GET /v1/copilot/proposals/:id` · `POST /v1/copilot/proposals/:id/refresh` · `POST /v1/agents` · `GET /v1/agents` · `GET /v1/agents/:id` · `POST /v1/agents/:id/permissions` · `POST /v1/agents/:id/pause` · `POST /v1/agents/:id/resume` · `POST /v1/agents/:id/revoke` · `POST /v1/events` · `POST /v1/demo/replay` · `POST /v1/demo/quotes/:id/expire` · `POST /v1/autonomous/live-attempt` · `POST /v1/worker/tick` · `GET /v1/orders/:id` · `GET /v1/audit`
+
+`POST /v1/paper/sign` returns a paper signature and does not submit an order. It refuses when `PAIRFI_TS_EXECUTION_MODE=live`. `POST /v1/demo/replay` writes a labeled fixture event or discovery tick. `POST /v1/demo/quotes/:id/expire` only marks a quote expired so the terminal can ask for a fresh signature. Pause and revoke are enforced in the worker before `venue.submit`.
 
 See `INTEGRATION_POINTS.md` for what is real, what is fixture-backed, and what the main DApp still has to wire.
