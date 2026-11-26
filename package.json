@@ -131,6 +131,7 @@
     "validate:evidence-persistence": "tsx scripts/validate-evidence-persistence.ts",
     "validate:ai-investigation-ui": "node --import tsx scripts/validate-ai-investigation-ui.tsx",
     "validate:monitoring-worker": "tsx scripts/validate-monitoring-worker.ts",
+    "validate:intelligence-hosted-transport": "tsx scripts/validate-intelligence-hosted-transport.ts",
     "monitoring:worker": "tsx scripts/intelligence/monitoring-worker.ts",
     "monitoring:worker:check": "tsx scripts/intelligence/monitoring-worker.ts --check-config"
   },
