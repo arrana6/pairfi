@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useDiscoveryMarkets, useDiscoveryStatus } from "@/hooks/use-api";
+import { DiscoveryScanners } from "@/components/terminal/discovery-scanners";
 import { MarketScreener } from "@/components/terminal/market-screener";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
 import { discoveryCompareHref, parseCompareKeys, toggleCompareKey } from "@/lib/terminal/compare";
@@ -202,6 +203,7 @@ function DiscoveryWorkspace() {
       </header>
 
       <StatStrip label="Coverage" items={stripItems} columns={4} />
+      <DiscoveryScanners />
       {historyNote ? (
         <p role="status" className="pf-t-xs m-0 text-pf-fg-2">
           {historyNote}

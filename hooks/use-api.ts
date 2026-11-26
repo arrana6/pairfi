@@ -527,6 +527,10 @@ export const useDiscoveryMarketPassport = (
 
 export type DiscoveryCandleResponse = {
     interval: string;
+    /** Present when the candle API reports coverage. Absent means the payload did not classify it. */
+    completeness?: "canonical" | "incomplete" | "unverified" | "expired" | null;
+    /** Present when the candle API reports indexer freshness. Absent is not treated as stale. */
+    freshness?: "fresh" | "stale" | "unknown" | "unavailable" | null;
     candles: {
       t: string;
       o: string;

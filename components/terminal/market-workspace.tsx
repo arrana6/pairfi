@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
+import { AgentTabList, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
+import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { ExplorerLink } from "@/components/explorer-link";
 import { ClientTime } from "@/components/client-time";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
@@ -12,7 +14,6 @@ import {
   FreshnessPill,
   MetricValue,
   PairGlyph,
-  Section,
   StatStrip,
   TerminalSurface,
   UnavailableState,
@@ -44,6 +45,7 @@ import {
   type MarketRef,
 } from "@/lib/terminal/market-ref";
 import { discoveryCompareHref } from "@/lib/terminal/compare";
+import { isAssetAddress } from "@/lib/terminal/market-scope";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
 import {
   V3_LIQUIDITY_USD_LABEL,
@@ -135,29 +137,34 @@ function buildMarketRef(chainId: string, venueId: string, poolId: string, poolMa
   return marketRefFrom({ chainId, venueId, poolId, poolManager });
 }
 
-type MarketPane = "chart" | "trades" | "info";
+type MarketPane = "trades" | "activity" | "large" | "token" | "notes";
 
-/** Desktop: chart | trades side-by-side. Mobile: tabbed Chart / Trades / Info. */
+/** History and extended metadata sit below the chart and the agent rail. */
 function MarketPaneTabs({
-  chart,
   trades,
-  info,
+  activity,
+  large,
+  token,
+  notes,
 }: {
-  chart: ReactNode;
   trades: ReactNode;
-  info: ReactNode;
+  activity: ReactNode;
+  large: ReactNode;
+  token: ReactNode;
+  notes: ReactNode;
 }) {
-  const [pane, setPane] = useState<MarketPane>("chart");
+  const [pane, setPane] = useState<MarketPane>("trades");
+  const panes = [
+    ["trades", "Trades", trades],
+    ["activity", "Activity", activity],
+    ["large", "Large trades", large],
+    ["token", "Token", token],
+    ["notes", "Notes", notes],
+  ] as const;
   return (
-    <>
-      <div className="flex gap-1 border-b border-pf-line lg:hidden" role="tablist" aria-label="Market panels">
-        {(
-          [
-            ["chart", "Chart"],
-            ["trades", "Trades"],
-            ["info", "Info"],
-          ] as const
-        ).map(([id, label]) => (
+    <section className="min-w-0 border border-pf-line bg-pf-ink-1" aria-label="Market history">
+      <div className="flex overflow-x-auto border-b border-pf-line" role="tablist" aria-label="Market history">
+        {panes.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -165,7 +172,7 @@ function MarketPaneTabs({
             aria-selected={pane === id}
             onClick={() => setPane(id)}
             className={cn(
-              "h-9 flex-1 pf-t-sm font-medium",
+              "h-9 shrink-0 px-3 pf-t-xs font-medium",
               pane === id ? "border-b-2 border-pf-accent text-pf-fg-1" : "text-pf-fg-3",
             )}
           >
@@ -173,25 +180,15 @@ function MarketPaneTabs({
           </button>
         ))}
       </div>
-
-      <div className="hidden min-w-0 gap-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_minmax(18rem,1fr)] lg:items-start">
-        <div className="min-w-0 lg:sticky lg:top-[calc(var(--pf-header-h)+0.75rem)]">{chart}</div>
-        <div className="min-w-0 max-h-[min(70vh,40rem)] overflow-auto border-l border-pf-line pl-4">{trades}</div>
-      </div>
-      <div className="hidden lg:block">{info}</div>
-
-      <div className="lg:hidden">
-        {pane === "chart" ? chart : null}
-        {pane === "trades" ? trades : null}
-        {pane === "info" ? info : null}
-      </div>
-    </>
+      <div className="min-w-0 p-3">{panes.find(([id]) => id === pane)?.[2]}</div>
+    </section>
   );
 }
 
 /** Professional Discovery market detail workspace for one pool (chain 4663). */
 export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, className }: MarketWorkspaceProps) {
   const watchlist = useDiscoveryWatchlist();
+  const [agentTab, setAgentTab] = useState<TokenAgentTab>("analyze");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [backHref, setBackHref] = useState(TERMINAL_HOME_HREF);
   useEffect(() => {
@@ -327,131 +324,208 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
     },
   ];
 
-  return (
-    <TerminalSurface className={cn("flex min-w-0 flex-col gap-4", className)}>
-      <nav className="pf-t-xs text-pf-fg-3">
-        <Link href={backHref} className="text-pf-accent hover:underline">
-          ← Terminal
-        </Link>
-      </nav>
+  const selectAgent = (next: TokenAgentTab) => {
+    setAgentTab(next);
+    requestAnimationFrame(() => {
+      document.getElementById("pairfi-agents")?.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const largeTrades = (key: string) => (
+    <LargeTradesPanel key={key} swaps={data.swaps} m={m} chain={chain} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
+  );
 
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-pf-line pb-3">
-        <div className="min-w-0 space-y-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
-            <h1 className="pf-t-2xl m-0 min-w-0 font-semibold tracking-tight text-pf-fg-1">
-              {baseSymbol} <span className="text-pf-fg-3">/</span> {quoteSymbol}
-            </h1>
-          </div>
-          <p className="pf-t-xs m-0 text-pf-fg-3">
-            Robinhood Chain {DISCOVERY_CHAIN_ID} · {m.venueName} · {timeAgo(m.createdAt)}
-            {m.lastSwapAt ? ` · last trade ${timeAgo(m.lastSwapAt)}` : ""}
-          </p>
-          <p className="pf-t-xs m-0 font-mono text-pf-fg-3" title={ref.poolId}>
-            {shortAddress(ref.poolId, 10)}
-            {ref.poolManager ? (
-              <>
-                {" · "}
-                <ExplorerLink value={ref.poolManager} kind="address" chainId={chain} />
-              </>
-            ) : null}
+  return (
+    <TerminalSurface className={cn("flex min-w-0 flex-col gap-2 pb-28 md:pb-0", className)}>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-pf-line pb-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link href={backHref} className="pf-t-xs shrink-0 text-pf-accent hover:underline">
+            Terminal
+          </Link>
+          <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={22} />
+          <h1 className="pf-t-lg m-0 min-w-0 truncate font-semibold tracking-tight text-pf-fg-1">
+            {baseSymbol}
+            <span className="text-pf-fg-3"> / </span>
+            {quoteSymbol}
+          </h1>
+          <p className="pf-t-xs m-0 hidden truncate text-pf-fg-3 sm:block">
+            Robinhood Chain {DISCOVERY_CHAIN_ID} · {m.venueName}
+            {m.lastSwapAt ? ` · ${timeAgo(m.lastSwapAt)}` : ""}
           </p>
         </div>
-
-        <div className="flex w-full min-w-0 flex-col items-stretch gap-2 text-left sm:w-auto sm:items-end sm:text-right">
-          <MetricValue value={price} size="xl" />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} compact />
-            <Link href={discoveryCompareHref([ref.marketKey])} className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1">
-              Compare
-            </Link>
-            <button
-              type="button"
-              aria-pressed={saved}
-              onClick={() => watchlist.toggle(ref.marketKey)}
-              className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1"
-            >
-              {saved ? "★ Saved" : "☆ Watch"}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} compact />
+          <Link href={discoveryCompareHref([ref.marketKey])} className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1">
+            Compare
+          </Link>
+          <button
+            type="button"
+            aria-pressed={saved}
+            onClick={() => watchlist.toggle(ref.marketKey)}
+            className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1"
+          >
+            {saved ? "★ Saved" : "☆ Watch"}
+          </button>
         </div>
       </header>
 
       <StatStrip items={stripItems} label="Market stats" columns={6} />
 
+      <div className="grid min-h-0 gap-2 md:h-[calc(100dvh-17.5rem)] md:grid-cols-[minmax(0,1.55fr)_minmax(18rem,24rem)] md:items-stretch">
+        <MarketChartInvestigation
+          chainId={chainId}
+          venueId={venueId}
+          poolId={poolId}
+          quoteSymbol={quoteSymbol}
+          pairLabel={pairLabel}
+          className="min-h-[240px] md:h-full"
+        />
+        <div className="flex min-h-[280px] min-w-0 flex-col gap-2 md:h-full md:min-h-0">
+          <CompactMarketFacts
+            m={m}
+            chain={chain}
+            v4={v4}
+            v3={v3}
+            baseSymbol={baseSymbol}
+            quoteSymbol={quoteSymbol}
+            fee={feeLabel(m.feeTier, m.venueId)}
+          />
+          <MarketCommandCenter
+            className="flex min-h-0 flex-1 flex-col"
+            placement="rail"
+            agentTab={agentTab}
+            onAgentTab={selectAgent}
+            largeTrades={largeTrades("rail")}
+            baseToken={m.base.address}
+            quoteAsset={m.quote.address}
+            pairId={null}
+            discovery={{ chainId, venueId, poolId }}
+            attachment={{
+              chainId: chain,
+              venueId: ref.venueId,
+              poolId: ref.poolId,
+              pairLabel,
+              marketHref: links.marketHref,
+              researchHref: links.researchHref,
+              walletsHref: links.walletsHref,
+            }}
+            windows={windows}
+            freshness={freshness}
+          />
+        </div>
+      </div>
+
       <MarketPaneTabs
-        chart={
-          <Section title="Chart">
-            <MarketChartInvestigation chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} pairLabel={pairLabel} />
-          </Section>
-        }
         trades={
-          <Section title="Trades">
-            <TradesTable
-              swaps={data.swaps}
-              m={m}
-              chain={chain}
-              chainId={chainId}
-              venueId={venueId}
-              poolId={poolId}
-              initialCursor={data.nextSwapCursor ?? null}
-              baseSymbol={baseSymbol}
-              quoteSymbol={quoteSymbol}
-            />
-          </Section>
+          <TradesTable
+            swaps={data.swaps}
+            m={m}
+            chain={chain}
+            chainId={chainId}
+            venueId={venueId}
+            poolId={poolId}
+            initialCursor={data.nextSwapCursor ?? null}
+            baseSymbol={baseSymbol}
+            quoteSymbol={quoteSymbol}
+          />
         }
-        info={
-          <div className="flex min-w-0 flex-col gap-5">
-            <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-              <Section title="Activity">
-                <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
-              </Section>
-              <Section title="Pool">
-                <PoolFacts m={m} chain={chain} v4={v4} v3={v3} liquidity={liquidity} />
-              </Section>
-            </div>
-            <Section title="Token">
-              <TokenFacts
-                m={m}
-                chain={chain}
-                baseSymbol={baseSymbol}
-                price={price}
-                supply={supply}
-                fdv={fdv}
-                assetHref={links.researchHref}
-              />
-            </Section>
-            <Section title="Large trades">
-              <LargeTradesPanel swaps={data.swaps} m={m} chain={chain} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
-            </Section>
-            <Section title="Other pools">
-              <OtherPools
-                pools={otherPools}
-                browseHref={`${TERMINAL_HOME_HREF}?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
-              />
-            </Section>
+        activity={
+          <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
+        }
+        large={largeTrades("history")}
+        token={
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <section>
+              <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Pool</h2>
+              <PoolFacts m={m} chain={chain} v4={v4} v3={v3} liquidity={liquidity} />
+            </section>
+            <section>
+              <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Token</h2>
+              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} price={price} supply={supply} fdv={fdv} assetHref={links.researchHref} />
+              <div className="mt-4">
+                <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Other pools</h2>
+                <OtherPools
+                  pools={otherPools}
+                  browseHref={`${TERMINAL_HOME_HREF}?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
+                />
+              </div>
+            </section>
           </div>
+        }
+        notes={
+          isAssetAddress(m.base.address) ? (
+            <WhyNowPanel
+              chainId={chain}
+              asset={m.base.address}
+              quoteAsset={isAssetAddress(m.quote.address) ? m.quote.address : null}
+              pairId={null}
+              researchHref={links.researchHref}
+              walletsHref={links.walletsHref}
+              venueId={ref.venueId}
+              poolId={ref.poolId}
+              windows={windows}
+              freshness={freshness}
+              groundInTerminalWindows
+              launchHref="/discovery#market-scanners"
+            />
+          ) : (
+            <p className="pf-t-sm m-0 text-pf-fg-3">This market has no asset address for a longer note.</p>
+          )
         }
       />
 
-      <MarketCommandCenter
-        baseToken={m.base.address}
-        quoteAsset={m.quote.address}
-        pairId={null}
-        discovery={{ chainId, venueId, poolId }}
-        attachment={{
-          chainId: chain,
-          venueId: ref.venueId,
-          poolId: ref.poolId,
-          pairLabel,
-          marketHref: links.marketHref,
-          researchHref: links.researchHref,
-          walletsHref: links.walletsHref,
-        }}
-        windows={windows}
-        freshness={freshness}
-      />
+      <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-40 border-t border-pf-line bg-pf-ink-1 md:hidden">
+        <AgentTabList tab={agentTab} onTab={selectAgent} idPrefix="agent-tab-mobile" />
+      </div>
     </TerminalSurface>
+  );
+}
+
+function CompactMarketFacts({
+  m,
+  chain,
+  v4,
+  v3,
+  baseSymbol,
+  quoteSymbol,
+  fee,
+}: {
+  m: DiscoveryMarketRow;
+  chain: number;
+  v4: boolean;
+  v3: boolean;
+  baseSymbol: string;
+  quoteSymbol: string;
+  fee: string;
+}) {
+  const pool = v4 ? (
+    <ExplorerLink value={m.poolId} kind="bytes32" chainId={chain} />
+  ) : v3 ? (
+    v3PoolContract(m) ? <ExplorerLink value={v3PoolContract(m)!} kind="address" chainId={chain} /> : "—"
+  ) : m.poolAddress ? (
+    <ExplorerLink value={m.poolAddress} kind="address" chainId={chain} />
+  ) : (
+    "—"
+  );
+  return (
+    <section className="shrink-0 border border-pf-line bg-pf-ink-1 px-2.5 py-2" aria-label="Token and pool">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+        <CompactKV k="Chain" v={String(chain)} />
+        <CompactKV k="Venue" v={m.venueName} />
+        <CompactKV k="Fee" v={fee} />
+        <CompactKV k="Pair" v={`${baseSymbol}/${quoteSymbol}`} />
+        <CompactKV k="Token" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
+        <CompactKV k={v4 ? "Pool ID" : "Pool"} v={pool} />
+      </dl>
+    </section>
+  );
+}
+
+function CompactKV({ k, v }: { k: string; v: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-2">
+      <dt className="pf-t-micro shrink-0 text-pf-fg-3">{k}</dt>
+      <dd className="pf-t-xs m-0 min-w-0 truncate text-right text-pf-fg-1">{v}</dd>
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
 import { IntelligenceSlot } from "@/components/terminal/intelligence-slot";
 import { MarketExperience } from "@/components/terminal/market-experience";
+import { TokenAgentWorkspace, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
@@ -132,6 +133,11 @@ export function MarketCommandCenter({
   attachment = null,
   windows,
   freshness,
+  placement = "page",
+  agentTab = "analyze",
+  onAgentTab,
+  largeTrades = null,
+  className,
 }: {
   baseToken: string | null;
   quoteAsset: string | null;
@@ -143,12 +149,44 @@ export function MarketCommandCenter({
   /** Layer 1 terminal windows — forwarded into IntelligenceSlot for Layer 2 agents. */
   windows?: DiscoveryTerminalWindows;
   freshness?: DiscoveryFreshness;
+  /** `rail` is the token workspace beside the chart. `page` keeps the pair and token pages. */
+  placement?: "page" | "rail";
+  agentTab?: TokenAgentTab;
+  onAgentTab?: (tab: TokenAgentTab) => void;
+  largeTrades?: ReactNode;
+  className?: string;
 }) {
   const links = social ? visibleTokenLinks(social) : [];
   const asset = isAssetAddress(baseToken) ? baseToken : null;
   const resolved = resolveAttachment(attachment, discovery, baseToken);
   const bound = resolved.attachment;
   const market = resolved.market;
+
+  if (placement === "rail") {
+    if (!bound || !market || !onAgentTab) {
+      return (
+        <section className={className} data-token-agents="unavailable">
+          <p className="pf-t-sm m-0 text-pf-fg-2">This market identity cannot be attached to PairFi agents.</p>
+        </section>
+      );
+    }
+    return (
+      <IntelligenceSlot market={market} windows={windows} freshness={freshness} className={className}>
+        <TokenAgentWorkspace
+          chainId={bound.chainId}
+          venueId={bound.venueId}
+          poolId={bound.poolId}
+          pairLabel={bound.pairLabel}
+          marketHref={bound.marketHref}
+          baseToken={asset ?? baseToken ?? ""}
+          quoteToken={quoteAsset}
+          tab={agentTab}
+          onTab={onAgentTab}
+          largeTrades={largeTrades}
+        />
+      </IntelligenceSlot>
+    );
+  }
 
   const experience = bound && asset ? (
     <MarketExperience

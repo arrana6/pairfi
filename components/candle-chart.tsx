@@ -292,6 +292,23 @@ export function CandleChart({
   }, [rows, unit]);
 
   useEffect(() => {
+    const el = hostRef.current;
+    const chart = chartRef.current;
+    if (!el || !chart || rows.length === 0) return;
+    let seen = el.clientWidth > 0 && el.clientHeight > 0;
+    const observer = new ResizeObserver(() => {
+      const visible = el.clientWidth > 0 && el.clientHeight > 0;
+      if (visible && !seen) {
+        seen = true;
+        chart.timeScale().fitContent();
+      }
+      if (!visible) seen = false;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [rows.length]);
+
+  useEffect(() => {
     const series = candleSeriesRef.current;
     if (!series) return;
     const lastRow = rows.at(-1);

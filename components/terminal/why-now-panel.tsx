@@ -18,6 +18,7 @@ export function WhyNowPanel({
   windows,
   freshness,
   groundInTerminalWindows = false,
+  launchHref = "#hunter-panels-title",
 }: {
   chainId: number;
   asset: string;
@@ -31,6 +32,8 @@ export function WhyNowPanel({
   freshness?: DiscoveryFreshness;
   /** Discovery market pages pass this so a missing report cannot fill in momentum. */
   groundInTerminalWindows?: boolean;
+  /** Market-wide launch scanners live on Discovery, not on the token chart. */
+  launchHref?: string;
 }) {
   const [model, setModel] = useState<WhyNowModel | null>(null);
   const [failed, setFailed] = useState(false);
@@ -79,7 +82,7 @@ export function WhyNowPanel({
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Actions">
         <a className={actionClass} href="#market-watch" title="Pool Watcher is an agent. It is not the browser Watchlist.">Pool Watcher</a>
         {venueId && poolId ? <Link className={actionClass} href="/discovery/watchlist">Watchlist</Link> : null}
-        {venueId && poolId ? <a className={actionClass} href="#hunter-panels-title" title="New Launch Filter is an agent. It is not Pool Watcher and not the browser Watchlist.">New Launch Filter</a> : null}
+        {venueId && poolId ? <a className={actionClass} href={launchHref} title="New Launch Filter is an agent. It is not Pool Watcher and not the browser Watchlist.">New Launch Filter</a> : null}
         <Link className={actionClass} href={researchHref}>Research</Link>
         <Link className={actionClass} href={venueId && poolId ? "#ask-pairfi" : dyorHref({ baseToken: asset, quoteAsset, pairId })}>{venueId && poolId ? "Ask / DYOR" : "Open DYOR"}</Link>
         {!walletsHref.includes("/graph") && !walletsHref.includes("/passport") ? <Link className={actionClass} href={walletsHref}>View Wallets</Link> : <span className="text-sm text-muted-foreground">Wallet graph unavailable until its data service is connected.</span>}
