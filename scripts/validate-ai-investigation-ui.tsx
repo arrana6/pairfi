@@ -127,11 +127,17 @@ async function main() {
     });
     const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
     assert.match(text, /BLOCKED/);
+    assert.match(text, /incomplete evidence coverage, not a confirmed token-risk finding/);
+    assert.match(text, /No confirmed token-risk finding/);
+    assert.match(text, /checkpoint age/);
     assert.match(text, /The indexer cannot prove this window/);
     assert.match(text, /History in this window cannot be proven/);
     assert.match(text, /Candle volume disagrees with raw swaps/);
     assert.match(text, /Confidence none/);
     assert.match(text, /saved in the evidence database/);
+    assert.match(text, /Stages/);
+    assert.match(text, /freshness · blocked/);
+    assert.match(text, /onchain-swap/);
     assert.doesNotMatch(text, /Buy|Sell|forecast/i);
     const post = calls.find((call) => call.method === "POST");
     assert.ok(post);
@@ -187,10 +193,218 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Saved BLOCKED/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
     });
     assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Saved blocker/);
     assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /saved report/);
+    cleanup();
+  }
+
+  {
+    const stored = report({
+      id: "saved-no-tx",
+      summary: "Checkpoint evidence has no swap transaction.",
+      stages: [],
+      evidence: [{
+        id: "checkpoint:4663",
+        category: "indexer-checkpoint",
+        market: { chainId: 4663, venueId: "uniswap-v2", poolId: pool },
+        observedAtMs: Date.parse("2026-11-24T06:00:00.000Z"),
+        source: { chainId: 4663, blockNumber: 10, name: "DiscoveryIndexerState.lastBlock" },
+        description: "Indexer checkpoint used for freshness.",
+        data: {},
+      }],
+    });
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("limit=20")) return json({ investigations: [stored] });
+      if (method === "GET" && url.endsWith("/evidence")) return json({ evidence: stored.evidence });
+      if (method === "GET") return json(stored);
+      throw new Error(method + url);
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
+    });
+    const region = screen.getByRole("region", { name: "PairFi AI investigation" });
+    const text = region.textContent ?? "";
+    assert.match(text, /Indexer checkpoint used for freshness/);
+    assert.match(text, /DiscoveryIndexerState\.lastBlock/);
+    assert.match(text, /block 10/);
+    assert.match(text, /No transaction reference in the stored evidence/);
+    assert.equal(region.querySelector('a[href*="/tx/"]'), null);
+    assert.doesNotMatch(text, /Stages/);
+    assert.doesNotMatch(text, /validate-market/);
+    cleanup();
+  }
+
+  {
+    const healthyBlocked = report({
+      id: "blocked-complete",
+      summary: "No finding remained verified.",
+      health: { status: "HEALTHY", evaluatedAtMs: Date.parse("2026-11-24T06:00:00.000Z"), lagBlocks: 0, checkpointAgeMs: 1_000, reasons: [] },
+      dataQuality: { indexerStatus: "HEALTHY", checkpointAgeMs: 1_000, lagBlocks: 0, swapCoverage: "complete", historyGap: false, notes: [] },
+      window: {
+        current: { startMs: Date.parse("2026-11-24T05:55:00.000Z"), endMs: Date.parse("2026-11-24T06:00:00.000Z"), coverage: "complete" },
+        previous: { startMs: Date.parse("2026-11-24T05:50:00.000Z"), endMs: Date.parse("2026-11-24T05:55:00.000Z"), coverage: "complete" },
+      },
+      evidence: [],
+    });
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return json({ investigations: [] });
+      return json(healthyBlocked);
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+    });
+    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    assert.match(text, /BLOCKED/);
+    assert.match(text, /No confirmed token-risk finding/);
+    assert.match(text, /Freshness HEALTHY/);
+    assert.doesNotMatch(text, /incomplete evidence coverage/);
+    cleanup();
+  }
+
+  {
+    const failed = report({
+      id: "failed-provider",
+      status: "FAILED",
+      summary: "Evidence provider failed: timeout.",
+      stages: [{ name: "collect-observations", status: "failed", detail: "timeout" }],
+    });
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return json({ investigations: [] });
+      if (String(input).endsWith("/evidence")) return json({ evidence: failed.evidence });
+      return json(failed);
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+    });
+    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    assert.match(text, /FAILED/);
+    assert.match(text, /evidence-provider failure, not a confirmed token-risk finding/);
+    assert.match(text, /collect-observations · failed · timeout/);
+    assert.doesNotMatch(text, /incomplete evidence coverage/);
+    cleanup();
+  }
+
+  {
+    const confirmed = report({
+      id: "confirmed-risk",
+      status: "COMPLETED",
+      summary: "One verified token finding.",
+      confidence: "high",
+      health: { status: "HEALTHY", evaluatedAtMs: Date.parse("2026-11-24T06:00:00.000Z"), lagBlocks: 0, checkpointAgeMs: 1_000, reasons: [] },
+      dataQuality: { indexerStatus: "HEALTHY", checkpointAgeMs: 1_000, lagBlocks: 0, swapCoverage: "complete", historyGap: false, notes: [] },
+      window: {
+        current: { startMs: Date.parse("2026-11-24T05:55:00.000Z"), endMs: Date.parse("2026-11-24T06:00:00.000Z"), coverage: "complete" },
+        previous: { startMs: Date.parse("2026-11-24T05:50:00.000Z"), endMs: Date.parse("2026-11-24T05:55:00.000Z"), coverage: "complete" },
+      },
+      sections: {
+        priceAndVolume: [],
+        liquidity: [],
+        wallets: [],
+        tokenRisk: [{
+          id: "tr1",
+          status: "VERIFIED",
+          classification: "onchain-fact",
+          kind: "token-privilege",
+          statement: "Owner can change the fee.",
+          evidenceIds: ["e1"],
+          calculations: {},
+          limitations: [],
+        }],
+      },
+    });
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && String(input).endsWith("/evidence")) return json({ evidence: confirmed.evidence });
+      if (method === "GET") return json({ investigations: [] });
+      return json(confirmed);
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+    });
+    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    assert.match(text, /COMPLETED/);
+    assert.match(text, /Owner can change the fee/);
+    assert.doesNotMatch(text, /No confirmed token-risk finding/);
+    assert.doesNotMatch(text, /incomplete evidence coverage/);
+    cleanup();
+  }
+
+  {
+    const badTx = report({
+      id: "bad-tx",
+      summary: "Evidence names a value that is not a transaction hash.",
+      evidence: [{
+        id: "e-bad",
+        category: "onchain-swap",
+        market: { chainId: 4663, venueId: "uniswap-v2", poolId: pool },
+        observedAtMs: Date.parse("2026-11-24T06:00:00.000Z"),
+        source: { chainId: 4663, txHash: "not-a-hash", blockNumber: 11 },
+        description: "Unlinked swap reference",
+        data: {},
+      }],
+    });
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.includes("limit=20")) return json({ investigations: [badTx] });
+      if (method === "GET" && url.endsWith("/evidence")) return json({ evidence: badTx.evidence });
+      if (method === "GET") return json(badTx);
+      throw new Error(method + url);
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
+    });
+    const region = screen.getByRole("region", { name: "PairFi AI investigation" });
+    const text = region.textContent ?? "";
+    assert.match(text, /not-a-hash/);
+    assert.match(text, /block 11/);
+    assert.equal(region.querySelector('a[href*="/tx/"]'), null);
+    cleanup();
+  }
+
+  {
+    let posts = 0;
+    const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET") return json({ investigations: [] });
+      posts += 1;
+      if (posts === 1) throw new Error("socket hang up");
+      return json(report({ id: "retried", summary: "Recovered after retry." }));
+    };
+    await act(async () => {
+      render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+    });
+    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /socket hang up/);
+    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Analyze with PairFi AI again to retry/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+    });
+    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Recovered after retry/);
+    assert.equal(posts, 2);
     cleanup();
   }
 

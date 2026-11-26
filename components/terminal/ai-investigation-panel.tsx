@@ -15,6 +15,7 @@ import {
 } from "@/lib/terminal/ai-investigation";
 
 const MAX_PROOF_REQUESTS = 6;
+const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
 type Phase =
   | { kind: "idle" }
@@ -98,7 +99,9 @@ function useAiInvestigation({
     const response = await fetchRef.current(`/api/intelligence/investigations/${encodeURIComponent(id)}/evidence`, { signal, credentials: "same-origin" });
     if (!response.ok) return { evidence: null, note: await readApiError(response) };
     const body = (await response.json()) as { evidence?: unknown };
-    if (!Array.isArray(body.evidence)) return { evidence: null, note: "Stored evidence response was incomplete." };
+    if (!Array.isArray(body.evidence) || body.evidence.some((record) => !isDisplayEvidence(record))) {
+      return { evidence: null, note: "Stored evidence response was incomplete." };
+    }
     return { evidence: body.evidence as EvidenceRecord[], note: null };
   }
 
@@ -216,7 +219,7 @@ function AnalyzeButton({ running, onClick }: { running: boolean; onClick: () => 
       onClick={onClick}
       disabled={running}
       className={cn(
-        "rounded-[var(--pf-radius)] px-3 py-1.5 pf-t-xs font-medium",
+        "shrink-0 rounded-[var(--pf-radius)] px-3 py-1.5 pf-t-xs font-medium",
         running ? "cursor-wait bg-pf-accent/10 text-pf-accent" : "bg-pf-accent/15 text-pf-accent hover:bg-pf-accent/25",
       )}
     >
@@ -247,15 +250,23 @@ function InvestigationBody({
     <section className="min-w-0 border border-pf-line bg-pf-ink-1 p-3" aria-label="PairFi AI investigation" aria-busy={phase.kind === "running"}>
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-pf-line pb-2">
         <h3 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">PairFi AI</h3>
-        <p className="pf-t-xs m-0 text-pf-fg-3">
+        <p className="pf-t-xs m-0 min-w-0 break-words text-pf-fg-3">
           {pairLabel} · chain {chainId} · {venueId} · {windowChoice.label}
         </p>
       </header>
-      {phase.kind === "idle" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-3">No investigation yet. Analyze uses the signed-in evidence API for this chart window.</p> : null}
+      {phase.kind === "idle" ? (
+        <p className="pf-t-sm m-0 mt-3 text-pf-fg-3">
+          {saved.length > 0
+            ? "Saved reports for this market can be reopened below."
+            : "No investigation yet. Analyze uses the signed-in evidence API for this chart window."}
+        </p>
+      ) : null}
       {phase.kind === "auth" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message} Sign in to investigate this market.</p> : null}
       {phase.kind === "unsupported" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message}</p> : null}
-      {phase.kind === "error" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message}</p> : null}
-      {phase.kind === "running" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.label}</p> : null}
+      {phase.kind === "error" ? (
+        <p className="pf-t-sm m-0 mt-3 break-words text-pf-fg-2">{phase.message} Analyze with PairFi AI again to retry.</p>
+      ) : null}
+      {phase.kind === "running" ? <p className="pf-t-sm m-0 mt-3 break-words text-pf-fg-2">Running · {phase.label}</p> : null}
       {shown ? (
         <ReportBody
           report={shown}
@@ -265,16 +276,51 @@ function InvestigationBody({
         />
       ) : null}
       {saved.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {saved.map((report) => (
-            <button key={report.id} type="button" onClick={() => onOpenSaved(report.id)} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
-              Saved {report.status} · {formatWhen(report.generatedAtMs)}
-            </button>
-          ))}
+        <div className="mt-3 flex min-w-0 flex-col gap-2">
+          <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Saved reports</h4>
+          <div className="flex flex-wrap gap-2">
+            {saved.map((report) => (
+              <button key={report.id} type="button" onClick={() => onOpenSaved(report.id)} title={report.id} className="pf-t-xs max-w-full break-all text-left text-pf-accent underline-offset-2 hover:underline">
+                Reopen saved {report.status} · {report.id.slice(0, 8)} · {formatWhen(report.generatedAtMs)}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </section>
   );
+}
+
+function coverageNotes(report: IntelligenceReport): string[] {
+  const summary = report.summary.trim();
+  const seen = new Set<string>();
+  const notes: string[] = [];
+  const add = (value: string) => {
+    const text = value.trim();
+    if (!text || text === summary || seen.has(text)) return;
+    seen.add(text);
+    notes.push(text);
+  };
+  const reasons = Array.isArray(report.health?.reasons) ? report.health.reasons : [];
+  const qualityNotes = Array.isArray(report.dataQuality?.notes) ? report.dataQuality.notes : [];
+  for (const reason of reasons) add(reason);
+  for (const note of qualityNotes) add(note);
+  return notes;
+}
+
+function evidenceCoverageIncomplete(report: IntelligenceReport): boolean {
+  return (
+    report.dataQuality.indexerStatus !== "HEALTHY" ||
+    report.dataQuality.swapCoverage !== "complete" ||
+    report.dataQuality.historyGap === true ||
+    report.window.current.coverage !== "complete"
+  );
+}
+
+function isDisplayEvidence(value: unknown): value is EvidenceRecord {
+  if (!value || typeof value !== "object") return false;
+  const record = value as EvidenceRecord;
+  return typeof record.id === "string" && typeof record.category === "string" && !!record.source && typeof record.source === "object";
 }
 
 function ReportBody({
@@ -288,15 +334,21 @@ function ReportBody({
   evidenceNote: string | null;
   source: "new" | "saved" | null;
 }) {
-  const findings = reportFindings(report);
+  const findings = reportFindings(report).filter((finding) => finding.kind !== "token-privilege");
   const verified = findings.filter((finding) => finding.status === "VERIFIED");
   const withheld = findings.filter((finding) => finding.status !== "VERIFIED");
-  const refs = evidenceTxReferences(evidence ?? report.evidence);
+  const confirmedTokenRisk = report.sections.tokenRisk.filter((finding) => finding.status === "VERIFIED");
+  const unconfirmedTokenRisk = report.sections.tokenRisk.filter((finding) => finding.status !== "VERIFIED");
+  const records = evidence ?? report.evidence;
+  const refs = evidenceTxReferences(records);
+  const notes = coverageNotes(report);
   const progress = report.proofProgress;
   const partial = Boolean(progress && progress.done === false);
+  const coverageBlock = report.status === "BLOCKED" && confirmedTokenRisk.length === 0 && evidenceCoverageIncomplete(report);
+  const providerFailure = report.status === "FAILED" && confirmedTokenRisk.length === 0;
   return (
-    <div className="mt-3 flex flex-col gap-3 pf-t-sm text-pf-fg-2">
-      <p className="m-0">
+    <div className="mt-3 flex min-w-0 flex-col gap-3 pf-t-sm text-pf-fg-2">
+      <p className="m-0 break-words">
         <span className="font-medium text-pf-fg-1">{report.status}</span>
         {partial ? " · partial proofs" : ""}
         {source === "saved" ? " · saved report" : ""}
@@ -305,10 +357,16 @@ function ReportBody({
         {" · "}
         {formatWhen(report.generatedAtMs)}
       </p>
-      <p className="m-0 text-pf-fg-3">
+      {coverageBlock ? (
+        <p className="m-0">This BLOCKED result is incomplete evidence coverage, not a confirmed token-risk finding.</p>
+      ) : null}
+      {providerFailure ? (
+        <p className="m-0">This FAILED result is an evidence-provider failure, not a confirmed token-risk finding.</p>
+      ) : null}
+      <p className="m-0 break-words text-pf-fg-3">
         Window {formatWhen(report.window.current.startMs)} → {formatWhen(report.window.current.endMs)} · coverage {report.window.current.coverage}
       </p>
-      <p className="m-0">
+      <p className="m-0 break-words">
         Freshness {report.dataQuality.indexerStatus} · checkpoint {formatAge(report.dataQuality.checkpointAgeMs)} · lag{" "}
         {report.dataQuality.lagBlocks == null ? "unknown" : `${report.dataQuality.lagBlocks} blocks`} · swap coverage {report.dataQuality.swapCoverage} · history gap{" "}
         {report.dataQuality.historyGap ? "recorded" : "not recorded"}
@@ -316,34 +374,61 @@ function ReportBody({
       {partial && progress ? (
         <p className="m-0">Verified {progress.verified} swap proofs. {progress.remaining} remain. Invalidated {progress.invalidated}. The window is not verified.</p>
       ) : null}
-      <p className="m-0 text-pf-fg-1">{report.summary}</p>
+      <p className="m-0 break-words text-pf-fg-1">{report.summary}</p>
+      {notes.length > 0 ? <FindingList title="Coverage notes" items={notes.map((note) => ({ id: note, text: note }))} /> : null}
       <p className="m-0">Confidence {report.confidence}</p>
       <FindingList title="Verified findings" empty="No verified finding." items={verified.map((finding) => ({ id: finding.id, text: finding.statement }))} />
       {withheld.length > 0 ? <FindingList title="Withheld or rejected" items={withheld.map((finding) => ({ id: finding.id, text: `${finding.status}: ${finding.statement}` }))} /> : null}
-      {report.contradictions.length > 0 ? <FindingList title="Contradictions" items={report.contradictions.map((item) => ({ id: item.description, text: item.description }))} /> : null}
       <div>
-        <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Evidence</h4>
-        {evidenceNote ? <p className="m-0 mt-1">{evidenceNote}</p> : null}
-        {refs.length === 0 ? <p className="m-0 mt-1">No transaction reference in the stored evidence.</p> : (
+        <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Token risk</h4>
+        {confirmedTokenRisk.length === 0 ? <p className="m-0 mt-1">No confirmed token-risk finding.</p> : (
           <ul className="m-0 mt-1 list-disc pl-4">
-            {refs.slice(0, 8).map((ref) => {
-              const href = explorerUrl("tx", ref.txHash, report.market.chainId);
+            {confirmedTokenRisk.map((finding) => <li key={finding.id} className="break-words">{finding.statement}</li>)}
+          </ul>
+        )}
+        {unconfirmedTokenRisk.length > 0 ? (
+          <ul className="m-0 mt-1 list-disc pl-4">
+            {unconfirmedTokenRisk.map((finding) => <li key={finding.id} className="break-words">{finding.status}: {finding.statement}</li>)}
+          </ul>
+        ) : null}
+      </div>
+      {report.contradictions.length > 0 ? <FindingList title="Contradictions" items={report.contradictions.map((item) => ({ id: item.description, text: item.description }))} /> : null}
+      <div className="min-w-0">
+        <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Evidence</h4>
+        {evidenceNote ? <p className="m-0 mt-1 break-words">{evidenceNote}</p> : null}
+        {records.length > 0 ? (
+          <ul className="m-0 mt-1 list-disc pl-4">
+            {records.filter(isDisplayEvidence).slice(0, 8).map((record) => {
+              const rawTx = typeof record.source.txHash === "string" ? record.source.txHash : "";
+              const txHash = TX_HASH.test(rawTx) ? rawTx : "";
+              const href = txHash ? explorerUrl("tx", txHash, report.market.chainId) : null;
               return (
-                <li key={ref.id}>
-                  {href ? <a href={href} className="text-pf-accent underline-offset-2 hover:underline">{shortAddress(ref.txHash, 8)}</a> : shortAddress(ref.txHash, 8)}
-                  {ref.blockNumber != null ? ` · block ${ref.blockNumber}` : ""}
-                  {ref.description ? ` · ${ref.description}` : ""}
+                <li key={record.id} className="break-words">
+                  {record.category}
+                  {record.description ? ` · ${record.description}` : ""}
+                  {record.source.name ? ` · ${record.source.name}` : ""}
+                  {typeof record.source.blockNumber === "number" ? ` · block ${record.source.blockNumber}` : ""}
+                  {rawTx ? (
+                    <>
+                      {" · "}
+                      {txHash && href ? <a href={href} className="text-pf-accent underline-offset-2 hover:underline">{shortAddress(txHash, 8)}</a> : rawTx}
+                    </>
+                  ) : null}
                 </li>
               );
             })}
           </ul>
-        )}
-        {refs.length > 8 ? <p className="m-0 mt-1 text-pf-fg-3">{refs.length - 8} more stored transaction references.</p> : null}
+        ) : null}
+        {records.length > 8 ? <p className="m-0 mt-1 text-pf-fg-3">{records.length - 8} more stored evidence records.</p> : null}
+        {refs.length === 0 ? <p className="m-0 mt-1">No transaction reference in the stored evidence.</p> : null}
       </div>
       {report.stages.length > 0 ? (
-        <ol className="m-0 list-decimal pl-4 text-pf-fg-3">
-          {report.stages.map((stage, index) => <li key={`${stage.name}:${index}`}>{stage.name} · {stage.status}{stage.detail ? ` · ${stage.detail}` : ""}</li>)}
-        </ol>
+        <div>
+          <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Stages</h4>
+          <ol className="m-0 mt-1 list-decimal pl-4 text-pf-fg-3">
+            {report.stages.map((stage, index) => <li key={`${stage.name}:${index}`} className="break-words">{stage.name} · {stage.status}{stage.detail ? ` · ${stage.detail}` : ""}</li>)}
+          </ol>
+        </div>
       ) : null}
       {report.limitations.length > 0 ? <FindingList title="Limitations" items={report.limitations.map((item) => ({ id: item, text: item }))} /> : null}
     </div>
@@ -356,7 +441,7 @@ function FindingList({ title, items, empty }: { title: string; items: Array<{ id
       <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">{title}</h4>
       {items.length === 0 && empty ? <p className="m-0 mt-1">{empty}</p> : (
         <ul className="m-0 mt-1 list-disc pl-4">
-          {items.map((item) => <li key={item.id}>{item.text}</li>)}
+          {items.map((item) => <li key={item.id} className="break-words">{item.text}</li>)}
         </ul>
       )}
     </div>
