@@ -2,7 +2,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma as nativePrisma } from "@/lib/db";
 import { prisma } from "@/lib/discovery/db";
 import { invalidHexMarketQuery, normalizeDiscoveryAddress, parseMarketKey } from "./identity";
-import type { CatalogBounds } from "@/lib/home/ranking";
+import { indexedActivityRange, type CatalogBounds } from "@/lib/home/ranking";
 import { isUsdPegQuote } from "./pricing";
 import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
@@ -162,6 +162,12 @@ export async function discoveryListWhere(params: DiscoveryListFilter): Promise<P
   }
   if (createdGte) where.createdAt = { gte: createdGte };
   if (params.minLiquidityUsd) where.liquidityUsd = { not: null, gte: params.minLiquidityUsd };
+  if (params.bounds?.active) {
+    const now = new Date();
+    const range = indexedActivityRange(now, params.bounds.active);
+    // gte/lte excludes null lastSwapAt. Pool existence alone is not activity.
+    where.lastSwapAt = { gte: range.since, lte: range.until };
+  }
   if (params.base) {
     const addr = normalizeDiscoveryAddress(params.base);
     if (addr) where.baseAssetId = `${chainId}:${addr}`;

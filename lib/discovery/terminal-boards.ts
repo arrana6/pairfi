@@ -20,7 +20,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { homeCatalogQuery, nextCatalogOffset, type CatalogPage } from "@/lib/home/catalog-query";
 import type { HomeVenue } from "@/lib/home/ranking";
 import type { CatalogBounds } from "@/lib/home/ranking";
-import { catalogBoundsActive } from "@/lib/home/ranking";
+import { catalogBoundsActive, passesIndexedActivity } from "@/lib/home/ranking";
 import { invalidHexMarketQuery } from "@/lib/discovery/identity";
 import { USDG_ADDRESS } from "@/lib/discovery/constants";
 import { prisma } from "@/lib/discovery/db";
@@ -171,13 +171,7 @@ function passesCatalogBounds(
   if (bounds.maxVol != null) {
     if (volumeUsd == null || Number(volumeUsd) > bounds.maxVol) return false;
   }
-  if (bounds.active) {
-    if (!market.lastSwapAt) return false;
-    const span = bounds.active === "1h" ? 3_600_000 : bounds.active === "24h" ? 86_400_000 : 7 * 86_400_000;
-    const sinceActive = now.getTime() - span;
-    const last = market.lastSwapAt.getTime();
-    if (!Number.isFinite(last) || last < sinceActive || last > now.getTime()) return false;
-  }
+  if (bounds.active && !passesIndexedActivity(market.lastSwapAt, now, bounds.active)) return false;
   return true;
 }
 
