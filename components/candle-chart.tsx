@@ -111,35 +111,36 @@ export function CandleChart({
     onHoverRef.current = onHoverOhlc;
   }, [onHoverOhlc]);
 
-  const rows = useMemo(
-    () =>
-      candles.map((c) => {
-        const open = pick(c, unit, "o");
-        const high = pick(c, unit, "h");
-        const low = pick(c, unit, "l");
-        const close = pick(c, unit, "c");
-        const openN = chartNumber(open);
-        const closeN = chartNumber(close);
-        const up = closeN >= openN;
-        return {
-          time: Math.floor(new Date(c.t).getTime() / 1000) as UTCTimestamp,
-          iso: c.t,
-          open,
-          high,
-          low,
-          close,
-          volume: c.v,
-          trades: c.n,
-          openN,
-          highN: chartNumber(high),
-          lowN: chartNumber(low),
-          closeN,
-          volumeN: chartNumber(c.v),
-          up,
-        };
-      }),
-    [candles, unit],
-  );
+  const rows = useMemo(() => {
+    const byTime = new Map<number, ChartRow>();
+    for (const c of candles) {
+      const time = Math.floor(new Date(c.t).getTime() / 1000);
+      if (!Number.isFinite(time)) continue;
+      const open = pick(c, unit, "o");
+      const high = pick(c, unit, "h");
+      const low = pick(c, unit, "l");
+      const close = pick(c, unit, "c");
+      const openN = chartNumber(open);
+      const closeN = chartNumber(close);
+      byTime.set(time, {
+        time: time as UTCTimestamp,
+        iso: c.t,
+        open,
+        high,
+        low,
+        close,
+        volume: c.v,
+        trades: c.n,
+        openN,
+        highN: chartNumber(high),
+        lowN: chartNumber(low),
+        closeN,
+        volumeN: chartNumber(c.v),
+        up: closeN >= openN,
+      });
+    }
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }, [candles, unit]);
 
   const last = rows.at(-1);
   const summary = last

@@ -38,6 +38,12 @@ function formatWhen(ms: number): string {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : "unknown";
 }
 
+function formatSavedWhen(ms: number): string {
+  if (!Number.isFinite(ms)) return "unknown time";
+  const iso = new Date(ms).toISOString();
+  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
+}
+
 async function parseReport(response: Response): Promise<IntelligenceReport | { error: string; status: number }> {
   if (response.status === 401) return { error: await readApiError(response), status: 401 };
   if (!response.ok) return { error: await readApiError(response), status: response.status };
@@ -66,6 +72,7 @@ function useAiInvestigation({
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [saved, setSaved] = useState<IntelligenceReport[]>([]);
+  const [savedState, setSavedState] = useState<"loading" | "ready" | "unavailable">("loading");
   const active = useRef<AbortController | null>(null);
   const fetchRef = useRef(fetchImpl);
   fetchRef.current = fetchImpl;
@@ -76,18 +83,28 @@ function useAiInvestigation({
       try {
         const response = await fetchRef.current("/api/intelligence/investigations?limit=20", { signal: controller.signal, credentials: "same-origin" });
         if (response.status === 401) {
+          if (!controller.signal.aborted) setSavedState("ready");
           setPhase((current) => (current.kind === "idle" ? { kind: "auth", message: "Sign in required." } : current));
           return;
         }
-        if (!response.ok) return;
+        if (!response.ok) {
+          if (!controller.signal.aborted) setSavedState("unavailable");
+          return;
+        }
         const body = (await response.json()) as { investigations?: unknown };
-        if (!Array.isArray(body.investigations)) return;
+        if (!Array.isArray(body.investigations)) {
+          if (!controller.signal.aborted) setSavedState("unavailable");
+          return;
+        }
         const reports = body.investigations.filter(isIntelligenceReport).filter((report) => {
           return report.market.venueId === venueId && report.market.poolId.toLowerCase() === poolId.toLowerCase();
         });
-        if (!controller.signal.aborted) setSaved(reports.slice(0, 5));
+        if (!controller.signal.aborted) {
+          setSaved(reports.slice(0, 5));
+          setSavedState("ready");
+        }
       } catch {
-        // Listing can fail without hiding the analyze action.
+        if (!controller.signal.aborted) setSavedState("unavailable");
       }
     })();
     return () => controller.abort();
@@ -175,7 +192,7 @@ function useAiInvestigation({
     }
   }
 
-  return { phase, saved, analyze, openSaved };
+  return { phase, saved, savedState, analyze, openSaved };
 }
 
 export function AiInvestigationPanel({
@@ -206,6 +223,7 @@ export function AiInvestigationPanel({
         windowChoice={windowChoice}
         phase={investigation.phase}
         saved={investigation.saved}
+        savedState={investigation.savedState}
         onOpenSaved={(id) => void investigation.openSaved(id)}
       />
     </div>
@@ -235,6 +253,7 @@ function InvestigationBody({
   windowChoice,
   phase,
   saved,
+  savedState,
   onOpenSaved,
 }: {
   pairLabel: string;
@@ -243,6 +262,7 @@ function InvestigationBody({
   windowChoice: InvestigationWindowChoice;
   phase: Phase;
   saved: IntelligenceReport[];
+  savedState: "loading" | "ready" | "unavailable";
   onOpenSaved: (id: string) => void;
 }) {
   const shown = phase.kind === "report" ? phase.report : phase.kind === "running" ? phase.report : null;
@@ -256,10 +276,15 @@ function InvestigationBody({
       </header>
       {phase.kind === "idle" ? (
         <p className="pf-t-sm m-0 mt-3 text-pf-fg-3">
-          {saved.length > 0
-            ? "Saved reports for this market can be reopened below."
-            : "No investigation yet. Analyze uses the signed-in evidence API for this chart window."}
+          {savedState === "loading"
+            ? "Checking saved reports for this market."
+            : saved.length > 0
+              ? "Saved reports for this market can be reopened below."
+              : "No investigation yet. Analyze uses the signed-in evidence API for this chart window."}
         </p>
+      ) : null}
+      {savedState === "unavailable" && phase.kind !== "auth" ? (
+        <p className="pf-t-sm m-0 mt-3 text-pf-fg-2" role="status">Saved reports could not be loaded.</p>
       ) : null}
       {phase.kind === "auth" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message} Sign in to investigate this market.</p> : null}
       {phase.kind === "unsupported" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message}</p> : null}
@@ -278,12 +303,23 @@ function InvestigationBody({
       {saved.length > 0 ? (
         <div className="mt-3 flex min-w-0 flex-col gap-2">
           <h4 className="pf-t-xs m-0 uppercase tracking-wider text-pf-fg-3">Saved reports</h4>
-          <div className="flex flex-wrap gap-2">
-            {saved.map((report) => (
-              <button key={report.id} type="button" onClick={() => onOpenSaved(report.id)} title={report.id} className="pf-t-xs max-w-full break-all text-left text-pf-accent underline-offset-2 hover:underline">
-                Reopen saved {report.status} · {report.id.slice(0, 8)} · {formatWhen(report.generatedAtMs)}
-              </button>
-            ))}
+          <div className="flex min-w-0 flex-col gap-1">
+            {saved.map((report) => {
+              const open = phase.kind === "report" && phase.report.id === report.id;
+              return (
+                <button
+                  key={report.id}
+                  type="button"
+                  onClick={() => onOpenSaved(report.id)}
+                  disabled={phase.kind === "running"}
+                  title={report.id}
+                  aria-current={open ? "true" : undefined}
+                  className="pf-t-xs max-w-full text-left text-pf-accent underline-offset-2 hover:underline disabled:cursor-wait disabled:opacity-60"
+                >
+                  Reopen saved {report.status} · {formatSavedWhen(report.generatedAtMs)}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : null}
@@ -477,6 +513,7 @@ export function AiInvestigationChrome({
         windowChoice={windowChoice}
         phase={investigation.phase}
         saved={investigation.saved}
+        savedState={investigation.savedState}
         onOpenSaved={(id) => void investigation.openSaved(id)}
       />
     ),

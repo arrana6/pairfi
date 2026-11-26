@@ -45,7 +45,7 @@ export function DiscoveryMarketChart({
   const extraStored = useMemo(() => extraStoredChartIntervals(), []);
   const chartInterval = lockedInterval ?? coerceTerminalChartInterval(sp.get("tf"));
   const { data, isLoading, isError, refetch } = useDiscoveryCandles(chainId, venueId, poolId, chartInterval);
-  const { candles, hasUsd, hasVolume } = useMemo(
+  const { candles, hasUsd, hasVolume, emptyReason } = useMemo(
     () => mapDiscoveryCandlesToChart(data?.candles ?? []),
     [data],
   );
@@ -135,18 +135,25 @@ export function DiscoveryMarketChart({
           }
         />
       ) : candles.length === 0 ? (
-        <EmptyState title="No chart data" compact />
+        <EmptyState title="No chart data" description={emptyReason ?? undefined} compact />
       ) : (
-        <div className="h-[280px] min-w-0 md:h-[380px]">
-          <CandleChart
-            key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
-            candles={candles}
-            unit={hasUsd ? "usd" : "quote"}
-            quoteSymbol={quoteSymbol}
-            volumeSymbol={quoteSymbol}
-            showVolume={hasVolume}
-            className="h-full"
-          />
+        <div className="min-w-0">
+          <div className="h-[280px] min-w-0 md:h-[380px]">
+            <CandleChart
+              key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
+              candles={candles}
+              unit={hasUsd ? "usd" : "quote"}
+              quoteSymbol={quoteSymbol}
+              volumeSymbol={quoteSymbol}
+              showVolume={hasVolume}
+              className="h-full"
+            />
+          </div>
+          <p className="pf-t-micro m-0 mt-2 text-pf-fg-3">
+            {hasVolume
+              ? "Indexed candles for this pool. Missing bars are omitted."
+              : "Indexed candles for this pool. Quote volume is missing on at least one candle, so the volume pane is omitted."}
+          </p>
         </div>
       )}
     </section>

@@ -461,7 +461,8 @@ function testMobileLayoutHierarchy() {
   assert.doesNotMatch(page, /Pair Graph/);
   // Wave 2: page is a thin MarketWorkspace shell; chart / trades / Discovery copy live in the workspace.
   assert.match(page, /MarketWorkspace/);
-  assert.match(workspace, /DiscoveryMarketChart/);
+  assert.match(workspace, /MarketChartInvestigation/);
+  assert.match(readFileSync(resolve(ROOT, "components/terminal/market-chart-investigation.tsx"), "utf8"), /DiscoveryMarketChart/);
   assert.match(workspace, /No trades yet/);
   assert.match(workspace, /MarketPaneTabs/);
   assert.doesNotMatch(workspace, /retained indexed history|Latest 25 indexed/);

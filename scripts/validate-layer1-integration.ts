@@ -187,7 +187,8 @@ function main() {
     // Slot is mounted once inside MarketCommandCenter — workspace must not leave an empty duplicate landmark.
     assert.doesNotMatch(workspace, /from ["']@\/components\/terminal\/intelligence-slot["']/);
     assert.match(workspace, /MarketCommandCenter/);
-    assert.match(workspace, /DiscoveryMarketChart/);
+    assert.match(workspace, /MarketChartInvestigation/);
+    assert.match(read("components/terminal/market-chart-investigation.tsx"), /DiscoveryMarketChart/);
     assert.match(workspace, /marketLinks|discoveryMarketHref|marketRefFrom/);
     assert.match(workspace, /windows=\{windows\}/);
     assert.match(workspace, /freshness=\{freshness\}/);
