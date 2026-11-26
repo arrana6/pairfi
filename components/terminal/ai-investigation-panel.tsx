@@ -68,7 +68,6 @@ function useAiInvestigation({
   const active = useRef<AbortController | null>(null);
   const fetchRef = useRef(fetchImpl);
   fetchRef.current = fetchImpl;
-  const marketKey = `${chainId}:${venueId}:${poolId}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,7 +135,8 @@ function useAiInvestigation({
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
-    const idempotencyKey = `terminal-${marketKey}-${windowChoice.windowMs}-${crypto.randomUUID()}`;
+    // Server rejects keys longer than 80. A full pool address plus a UUID exceeds that.
+    const idempotencyKey = `terminal-${windowChoice.windowMs}-${crypto.randomUUID()}`;
     setPhase({ kind: "running", label: "Request started.", report: null });
     try {
       let report: IntelligenceReport | null = null;

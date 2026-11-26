@@ -8,8 +8,36 @@ function sessionCookieSecure(env: NodeJS.ProcessEnv = process.env) {
   return env.NODE_ENV === "production" || env.VERCEL === "1";
 }
 
+function loopbackHost(host: string) {
+  const name = host.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
+  return name === "localhost" || name === "127.0.0.1" || name === "::1";
+}
+
+/**
+ * Origin must match the request URL. `next dev -H 127.0.0.1` still reports that URL as
+ * localhost, so a loopback Host header that exactly matches Origin is the same browser.
+ * Forwarded-host headers are not consulted.
+ */
 function sameOrigin(req: Request) {
-  return req.headers.get("origin") === new URL(req.url).origin;
+  const originHeader = req.headers.get("origin");
+  if (!originHeader) return false;
+  let origin: URL;
+  let requestUrl: URL;
+  try {
+    origin = new URL(originHeader);
+    requestUrl = new URL(req.url);
+  } catch {
+    return false;
+  }
+  // Origin must be exactly an origin (no path, query, credentials, or fragment).
+  if (origin.origin !== originHeader) return false;
+  if (origin.origin === requestUrl.origin) return true;
+  const host = req.headers.get("host");
+  return host != null
+    && origin.host === host
+    && origin.protocol === requestUrl.protocol
+    && loopbackHost(requestUrl.host)
+    && loopbackHost(host);
 }
 
 export async function POST(req: Request) {

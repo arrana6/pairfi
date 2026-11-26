@@ -136,7 +136,8 @@ async function main() {
     const post = calls.find((call) => call.method === "POST");
     assert.ok(post);
     assert.equal(JSON.parse(post.body ?? "{}").windowMs, 5 * 60_000);
-    assert.ok(post.key);
+    assert.ok(post.key && post.key.length <= 80);
+    assert.equal(post.key.includes(pool), false);
     cleanup();
   }
 
