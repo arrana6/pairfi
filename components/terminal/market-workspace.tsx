@@ -321,6 +321,8 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
           <span className="font-mono tabular-nums text-pf-fg-3">
             {buys5.value}B / {sells5.value}S
           </span>
+        ) : trades1h.value == null && trades5.value == null && m.trades24h == null && m.tradeCount != null ? (
+          <span className="text-pf-fg-3">indexed</span>
         ) : null,
     },
   ];
@@ -342,7 +344,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             </h1>
           </div>
           <p className="pf-t-xs m-0 text-pf-fg-3">
-            {m.venueName} · {timeAgo(m.createdAt)}
+            Robinhood Chain {DISCOVERY_CHAIN_ID} · {m.venueName} · {timeAgo(m.createdAt)}
             {m.lastSwapAt ? ` · last trade ${timeAgo(m.lastSwapAt)}` : ""}
           </p>
           <p className="pf-t-xs m-0 font-mono text-pf-fg-3" title={ref.poolId}>

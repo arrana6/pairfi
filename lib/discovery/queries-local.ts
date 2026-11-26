@@ -12,7 +12,7 @@ import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import { readRollingMetrics } from "./rolling-metrics";
-import { percentChange } from "@/lib/home/change";
+import { isWindowAnchor, percentChange } from "@/lib/home/change";
 import { filterLargeTrades } from "./terminal-trades";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
 
@@ -234,8 +234,10 @@ export async function listDiscoveryMarkets(params: DiscoveryListFilter) {
   const markets = page.map((r) => asMarket(r)!);
   const { assets, venues } = await maps(chainId, markets);
   const now = new Date();
-  const vols = await volume24h(markets, assets, prisma, now);
-  const terminal = await terminalWindows(markets, assets, prisma, now);
+  const [vols, terminal] = await Promise.all([
+    volume24h(markets, assets, prisma, now),
+    terminalWindows(markets, assets, prisma, now),
+  ]);
   return {
     markets: markets.map((m) =>
       marketView(m, assets, venues, {
@@ -284,7 +286,7 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
     prisma.discoveredSwap.findFirst({
       where: { marketId: market.id, timestamp: { lte: since } },
       orderBy: { timestamp: "desc" },
-      select: { priceQuote: true },
+      select: { priceQuote: true, timestamp: true },
     }),
   ]);
   const view = marketView(market, assets, venues, {
@@ -297,7 +299,9 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
     sells24h: vols.get(market.id)?.sells ?? null,
     ...terminal.get(market.id),
   });
-  const change24hPct = percentChange(priceAnchor?.priceQuote.toFixed() ?? null, market.priceQuote);
+  const change24hPct = priceAnchor && isWindowAnchor(priceAnchor.timestamp.getTime(), now.getTime())
+    ? percentChange(priceAnchor.priceQuote.toFixed(), market.priceQuote)
+    : null;
   const swapPage = swaps.map((s) =>
     serializeSwap({
       id: s.id,
@@ -692,7 +696,7 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
     prisma.discoveredSwap.findFirst({
       where: { marketId: market.id, timestamp: { lte: since } },
       orderBy: { timestamp: "desc" },
-      select: { priceQuote: true },
+      select: { priceQuote: true, timestamp: true },
     }),
     Promise.resolve(assets.get(market.baseAssetId) ?? null),
   ]);
@@ -707,29 +711,34 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
     volumes: vols,
     uniqueTraders,
     candleCount,
-    price24hAgoQuote: priceAnchor ? priceAnchor.priceQuote.toFixed() : null,
+    price24hAgoQuote: priceAnchor && isWindowAnchor(priceAnchor.timestamp.getTime(), since.getTime() + 86_400_000)
+      ? priceAnchor.priceQuote.toFixed()
+      : null,
     pairFi,
   });
 }
 
 export async function discoveryStatus() {
   const chainId = discoveryChainId();
-  const [markets, assets, swaps, checkpoints, venueGroups, bounds] = await Promise.all([
-    prisma.discoveredMarket.count({ where: { chainId } }),
-    prisma.discoveredAsset.count({ where: { chainId } }),
-    prisma.discoveredSwap.count({ where: { market: { chainId } } }),
-    prisma.discoveryIndexerState.findMany({ where: { chainId } }),
-    prisma.discoveredMarket.groupBy({
+  // One connection for the whole status read. Six parallel counts were starving the
+  // two-slot pool and turning a healthy catalog into HTTP 503 checkout timeouts.
+  const [markets, assets, swaps, checkpoints, venueGroups, bounds] = await prisma.$transaction(async (tx) => {
+    const markets = await tx.discoveredMarket.count({ where: { chainId } });
+    const assets = await tx.discoveredAsset.count({ where: { chainId } });
+    const swaps = await tx.discoveredSwap.count({ where: { market: { chainId } } });
+    const checkpoints = await tx.discoveryIndexerState.findMany({ where: { chainId } });
+    const venueGroups = await tx.discoveredMarket.groupBy({
       by: ["venueId"],
       where: { chainId },
       _count: { id: true },
-    }),
-    prisma.discoveredMarket.aggregate({
+    });
+    const bounds = await tx.discoveredMarket.aggregate({
       where: { chainId },
       _min: { createdBlock: true },
       _max: { createdBlock: true },
-    }),
-  ]);
+    });
+    return [markets, assets, swaps, checkpoints, venueGroups, bounds] as const;
+  }, { maxWait: 3_000, timeout: 8_000 });
   const marketsByVenue = Object.fromEntries(venueGroups.map((g) => [g.venueId, g._count.id]));
   const target = checkpoints.find((c) => c.venueId === CATALOG_TARGET_VENUE);
   const v4History = checkpoints.find((c) => c.venueId === "uniswap-v4-history");

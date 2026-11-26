@@ -435,7 +435,7 @@ export const useDiscoveryMarkets = (params: DiscoveryMarketsParams = {}) => {
   return useApi<DiscoveryMarketsResponse>(
     ["discovery-markets", qs],
     `/api/discovery/markets?${qs}`,
-    { refetchInterval: 15_000 },
+    { refetchInterval: 45_000, retry: false },
   );
 };
 
@@ -480,7 +480,7 @@ export const useDiscoverySearch = (q: string) =>
   );
 
 export const useDiscoveryStatus = () =>
-  useApi<DiscoveryStatus>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000 });
+  useApi<DiscoveryStatus>(["discovery-status"], "/api/discovery/status", { staleTime: 30_000, retry: false });
 
 export type PairGraphApiResponse = {
   asset: { address: string; normalizedAddress: string; name: string | null; symbol: string | null; chainId: number };

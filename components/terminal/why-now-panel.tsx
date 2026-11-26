@@ -61,9 +61,21 @@ export function WhyNowPanel({
     <section id="why-now" className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="why-now-title" data-why-now={view?.status ?? "loading"} data-why-now-source={groundInTerminalWindows ? "terminal" : "report"}>
       <div>
         <h2 id="why-now-title" className="text-sm font-semibold tracking-tight">Why Now</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{groundInTerminalWindows ? "Observations from the same terminal windows this page shows. This panel does not recommend a trade." : "Observations from the intelligence report. This panel does not recommend a trade."}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {groundInTerminalWindows
+            ? view?.status === "partial"
+              ? "Window coverage only. Not a trade signal."
+              : "Observations from the same terminal windows this page shows. This panel does not recommend a trade."
+            : "Observations from the intelligence report. This panel does not recommend a trade."}
+        </p>
       </div>
-      {!view ? <p className="text-sm text-muted-foreground">Loading the latest report…</p> : <WhyNowBody model={view} />}
+      {!view ? (
+        <p className="text-sm text-muted-foreground">Loading the latest report…</p>
+      ) : groundInTerminalWindows && view.status === "partial" ? (
+        <p className="text-sm text-muted-foreground">{[...view.whatHappened, ...view.whyItMatters].join(" ")}</p>
+      ) : (
+        <WhyNowBody model={view} />
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Actions">
         <a className={actionClass} href="#market-watch" title="Pool Watcher is an agent. It is not the browser Watchlist.">Pool Watcher</a>
         {venueId && poolId ? <Link className={actionClass} href="/discovery/watchlist">Watchlist</Link> : null}

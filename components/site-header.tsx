@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, LineChart, Bot, ArrowLeftRight, Briefcase, BookOpen } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
@@ -38,19 +38,27 @@ function Banner({ tone, children }: { tone: "info" | "warn" | "alert" | "neutral
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
+  const [sourceReady, setSourceReady] = useState(false);
+  useEffect(() => {
+    setSourceReady(true);
+  }, []);
   const { data: config } = useConfig();
   const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
   const liveData = config?.dataMode === "live";
   const preview = previewKindFromConfig(config);
 
   // Banners follow the market source the page content actually belongs to (chains never mix on one surface).
-  const onDiscovery = activeMarketSource(pathname) === "terminal";
+  const onDiscovery = sourceReady && activeMarketSource(pathname) === "terminal";
   const closeMenu = () => setMenuOpen(false);
 
   return (
     <>
       <div className="pf-terminal pf-chrome">
-        {onDiscovery && <Banner tone="info">Robinhood Chain · 4663 · Discovery only</Banner>}
+        {onDiscovery && (
+          <Banner tone="info">
+            Robinhood Chain · 4663 · Discovery only{liveData ? " · Live" : ""}
+          </Banner>
+        )}
         {config?.nativeAvailable === false && !onDiscovery ? (
           <Banner tone="warn">
             {config.nativeUnavailableReason ?? "PairFi native 46630 data is not configured."}
@@ -59,7 +67,6 @@ export function SiteHeader() {
         {isTestnet && !onDiscovery && (
           <Banner tone="warn">PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
         )}
-        {liveData && onDiscovery && <Banner tone="info">Live · Robinhood Chain 4663</Banner>}
         {preview && (
           <Banner tone="neutral">
             <PreviewState kind={preview} />

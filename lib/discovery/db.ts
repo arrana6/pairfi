@@ -91,9 +91,9 @@ function createClient() {
   const connectionString = discoveryDatabaseUrl();
   const adapter = new PrismaPg({
     connectionString,
-    connectionTimeoutMillis: 1000,
+    connectionTimeoutMillis: 4000,
     idleTimeoutMillis: 10_000,
-    max: 2,
+    max: 4,
     options: "-c statement_timeout=3500 -c application_name=pairfi_discovery",
   });
   return new PrismaClient({ adapter });

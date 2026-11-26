@@ -991,6 +991,7 @@ function createFakePrisma() {
       if (query.text.includes("WITH recent AS")) return rollingRows(stringIds(query.values));
       throw new Error(`unexpected local SQL: ${query.text.slice(0, 80)}`);
     },
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(fake),
   };
   return { fake, calls, sql };
 }

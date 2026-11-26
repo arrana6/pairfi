@@ -15,10 +15,9 @@ export function HomeView() {
       <section className="space-y-4" aria-label="Terminal overview">
         <div>
           <p className="kicker text-primary">PairFi Terminal</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Agentic market intelligence</h1>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Robinhood Chain research</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Discover Robinhood Chain markets, run observe-only agents, and investigate evidence. The Native Launchpad
-            (token creation, bonding curves, graduation) is a separate product experience on chain 46630.
+            Discovery is chain 4663. Native Launchpad (create, curve, graduate) is chain 46630. They do not share a market board.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -41,10 +40,6 @@ export function HomeView() {
             Native Launchpad
           </Link>
         </div>
-        <p className="text-xs text-muted-foreground" role="note">
-          Discovery (4663) and Native (46630) never share one market board. Use the market source switch in the header
-          to move between them.
-        </p>
       </section>
       <TerminalAgents />
     </div>

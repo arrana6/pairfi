@@ -181,7 +181,7 @@ export function MarketCommandCenter({
   return (
     <section className="space-y-4" aria-label="Market command center">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Command center</h2>
+        <h2 className="text-sm font-semibold">Research</h2>
         {bound ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi</a> : null}
       </div>
       {market ? (
@@ -196,16 +196,20 @@ export function MarketCommandCenter({
           <DyorAgentPanel key={`${baseToken}:${quoteAsset}:${pairId}`} context={{ baseToken, quoteAsset, pairId, proposalId: null }} />
         </Section>
       ) : null}
-      <Section id="wallets" title="Wallets">
-        {wallets ?? <p className="text-sm text-muted-foreground">Wallet data unavailable.</p>}
-      </Section>
-      <Section id="social" title="Social">
-        {links.length && social ? <TokenSocialLinks fields={social} labeled /> : <p className="text-sm text-muted-foreground">Social data unavailable.</p>}
-      </Section>
-      <Section id="agents" title="Agents">
-        <RelevantSuggestions baseToken={baseToken} pairId={pairId} />
-      </Section>
-      <p className="text-sm text-muted-foreground">Pair Graph and Pair Passport are unavailable until their data services are connected.</p>
+      <details className="rounded-md border bg-card px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">Wallets, social, agents</summary>
+        <div className="mt-3 space-y-4">
+          <Section id="wallets" title="Wallets">
+            {wallets ?? <p className="text-sm text-muted-foreground">Wallet data unavailable.</p>}
+          </Section>
+          <Section id="social" title="Social">
+            {links.length && social ? <TokenSocialLinks fields={social} labeled /> : <p className="text-sm text-muted-foreground">Social data unavailable.</p>}
+          </Section>
+          <Section id="agents" title="Agents">
+            <RelevantSuggestions baseToken={baseToken} pairId={pairId} />
+          </Section>
+        </div>
+      </details>
     </section>
   );
 }

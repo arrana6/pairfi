@@ -622,6 +622,15 @@
     white-space: nowrap;
     cursor: pointer;
   }
+  /* Screener pair cells are two lines. A nowrap row link clips the venue line and the price column. */
+  .pf-screener .pf-dt {
+    --pf-row-h: 3.25rem;
+  }
+  .pf-screener .pf-dt-cell[role="rowheader"] .pf-dt-link {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
   /* Unavailable-value tooltips inside tables: open away from the edges they would be clipped at. */
   .pf-dt-cell[data-align="end"] .pf-na::after {
     left: auto;

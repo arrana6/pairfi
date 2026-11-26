@@ -72,15 +72,12 @@ export function marketSourceFor(pathname: string | null | undefined): MarketSour
 }
 
 /**
- * The source the page content belongs to RIGHT NOW. Identical to marketSourceFor() except for "/":
- * "/" is the terminal only once TERMINAL_HOME_HREF is "/" (flipped when the terminal becomes the home page).
- * Until then "/" still serves the native home, and the header must not label it as chain 4663 or show the
- * terminal banner on it: the two chains never mix on one surface.
+ * The source the page content belongs to right now.
+ * "/" renders the terminal overview (HomeView), so it is terminal even while
+ * TERMINAL_HOME_HREF still points at /discovery. Native markets stay on /markets.
  */
 export function activeMarketSource(pathname: string | null | undefined): MarketSource {
-  const source = marketSourceFor(pathname);
-  if (source === "terminal" && normalizePath(pathname) === "/" && TERMINAL_HOME_HREF !== "/") return "native";
-  return source;
+  return marketSourceFor(pathname);
 }
 
 export function marketSourceOption(id: MarketSource): MarketSourceOption {

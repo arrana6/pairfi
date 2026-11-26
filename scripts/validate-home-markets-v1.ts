@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { homeTrendingScore, parseHomeBoard, parseHomeVenue, clampHomeLimit } from "@/lib/home/ranking";
-import { percentChange } from "@/lib/home/change";
+import { isWindowAnchor, percentChange, WINDOW_ANCHOR_LOOKBACK_MS, WINDOW_ANCHOR_MS } from "@/lib/home/change";
 import {
   historyCheckpointVenueId,
   historyResumeFrom,
@@ -195,6 +195,25 @@ function testSearchAndRouting() {
   assert.match(svc, /discoveredMarkets/);
 }
 
+function testWindowAnchorIsNotAStalePrint() {
+  const now = 1_700_000_000_000;
+  const opened = now - WINDOW_ANCHOR_MS;
+  assert.equal(isWindowAnchor(opened, now), true);
+  assert.equal(isWindowAnchor(opened - WINDOW_ANCHOR_LOOKBACK_MS, now), true);
+  assert.equal(isWindowAnchor(opened - WINDOW_ANCHOR_LOOKBACK_MS - 1, now), false);
+  assert.equal(isWindowAnchor(opened + 1, now), false);
+  assert.equal(isWindowAnchor(null, now), false);
+  const queries = read("lib/discovery/queries-local.ts");
+  assert.match(queries, /isWindowAnchor\(priceAnchor\.timestamp\.getTime\(\), now\.getTime\(\)\)/);
+  assert.match(queries, /price24hAgoQuote: priceAnchor && isWindowAnchor/);
+  const screener = read("components/terminal/market-screener.tsx");
+  assert.match(screener, /className="pf-screener"/);
+  assert.match(screener, /width: "9rem"/);
+  assert.match(read("app/(public)/discovery/page.tsx"), /limit: "20"/);
+  assert.match(read("hooks/use-api.ts"), /refetchInterval: 45_000, retry: false/);
+  assert.match(read("hooks/use-api.ts"), /discovery-status[\s\S]{0,120}retry: false/);
+}
+
 function testApiAndIndexes() {
   assert.equal(existsSync(resolve(ROOT, "app/api/home/markets/route.ts")), true);
   assert.equal(existsSync(resolve(ROOT, "app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route.ts")), true);
@@ -214,6 +233,7 @@ function main() {
   testPublicV1Surfaces();
   testPairNameSearch();
   testSearchAndRouting();
+  testWindowAnchorIsNotAStalePrint();
   testApiAndIndexes();
   console.log("validate-home-markets-v1: ok");
 }

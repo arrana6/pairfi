@@ -4,12 +4,12 @@ import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
 export function SiteFooter() {
   return (
-    <footer className="pf-terminal pf-chrome mt-16 border-t border-pf-line pb-20 lg:pb-8">
-      <div className="mx-auto grid max-w-[var(--pf-shell-max)] gap-8 px-4 py-10 md:grid-cols-[2fr_1fr_1fr]">
+    <footer className="pf-terminal pf-chrome mt-8 border-t border-pf-line pb-20 lg:pb-6">
+      <div className="mx-auto grid max-w-[var(--pf-shell-max)] gap-6 px-4 py-6 md:grid-cols-[2fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="pf-t-sm mt-3 max-w-sm text-pf-fg-3">
-            Browse markets in Terminal. Launch, pair building, and PairFi trading stay in Markets.
+            Terminal is indexed Robinhood Chain. Launch and trading stay in Markets.
           </p>
         </div>
         <FooterCol title="Protocol" links={[["Terminal", TERMINAL_HOME_HREF], ["Agents", "/agents"], ["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
@@ -17,8 +17,7 @@ export function SiteFooter() {
       </div>
       <div className="pf-t-xs mx-auto max-w-[var(--pf-shell-max)] space-y-2 px-4 text-pf-fg-3">
         <p>
-          Terminal lists Robinhood Chain markets that PairFi has indexed. It is read-only and does not claim to cover the whole chain.
-          PairFi-native markets and launches are a separate product on a separate chain.
+          Indexed Robinhood Chain markets only. Read-only. PairFi does not claim to cover the whole chain. Native launches use a separate chain.
         </p>
         <p>
           Stock Tokens are issued by third parties and provide economic exposure to underlying securities; PairFi does not issue

@@ -186,6 +186,7 @@ export function MarketScreener({
         priority: 1,
         mobile: "primary",
         rowHeader: true,
+        width: "16rem",
         cell: (row) => <PairCell row={row} />,
       },
       {
@@ -195,6 +196,7 @@ export function MarketScreener({
         sortable: true,
         priority: 1,
         mobile: "value",
+        width: "9rem",
         cell: (row) => (
           <MetricValue
             value={row.priceUsd != null ? formatUsdPrice(row.priceUsd) : null}
@@ -211,6 +213,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = presentWindowChange(row.windows, "m5");
           return (
@@ -229,6 +232,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = presentWindowChange(row.windows, "h1");
           return (
@@ -247,6 +251,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = present24hChange(row);
           return (
@@ -264,6 +269,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "6.5rem",
         cell: (row) => {
           const present = presentLiquidityUsd(row);
           if (present.kind === "unavailable") {
@@ -287,6 +293,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "m5"));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -300,6 +307,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "h1"));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -313,6 +321,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(present24hVolumeUsd(row));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -326,6 +335,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentBuys(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" tone="up" />;
@@ -339,6 +349,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentSells(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" tone="down" />;
@@ -352,6 +363,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentTxns(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -366,6 +378,7 @@ export function MarketScreener({
         defaultSortDirection: "desc",
         priority: 3,
         mobile: "secondary",
+        width: "3.75rem",
         cell: (row) => <AgeCell createdAt={row.createdAt} />,
       },
       ...(onTogglePick || onToggleSaved
@@ -375,6 +388,7 @@ export function MarketScreener({
               header: "",
               label: "Watchlist and compare",
               priority: 2 as const,
+              width: "4.5rem",
               mobile: "secondary" as const,
               cell: (row: DiscoveryMarketRow) => (
                 <span
@@ -467,8 +481,9 @@ export function MarketScreener({
         }}
         loading={loading}
         loadingRows={8}
+        className="pf-screener"
         layout="scroll"
-        minWidth="72rem"
+        minWidth="84rem"
         density="compact"
         stickyHeader
         stickyFirstColumn

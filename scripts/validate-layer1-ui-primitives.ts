@@ -102,11 +102,10 @@ check("marketSourceFor: every native route family", () => {
   assert.equal(marketSourceFor("/discovery-old"), "native");
 });
 
-check("activeMarketSource follows marketSourceFor, except '/' until the terminal owns it", () => {
-  for (const p of ["/discovery", "/discovery/markets/4663/v/p"]) assert.equal(activeMarketSource(p), "terminal", p);
+check("activeMarketSource matches the page: / and /discovery are terminal, other routes are native", () => {
+  for (const p of ["/", "/discovery", "/discovery/markets/4663/v/p"]) assert.equal(activeMarketSource(p), "terminal", p);
   for (const p of ["/markets", "/launch", "/pairs/x", "/tokens/y", "/portfolio", "/agents", "/docs"]) assert.equal(activeMarketSource(p), "native", p);
-  assert.equal(activeMarketSource("/"), TERMINAL_HOME_HREF === "/" ? "terminal" : "native");
-  assert.equal(activeMarketSource(null), TERMINAL_HOME_HREF === "/" ? "terminal" : "native");
+  assert.equal(activeMarketSource(null), "terminal");
 });
 
 check("market sources: two chains, hrefs from one module, no trading verbs", () => {
@@ -140,7 +139,7 @@ check("MarketSourceSwitch renders two plain links, marks the active one, never m
   const compact = render(h(MarketSourceSwitch, { active: "terminal", chainIds: "wide" }));
   assert.match(compact, /data-chain-ids="wide"/);
   const bare = render(h(MarketSourceSwitch, {}));
-  assert.equal(count(bare, /aria-current="true"/g), 1, "derives an active source from the (missing) pathname");
+  assert.equal(count(bare, /aria-current="true"/g), 0, "a missing pathname does not claim a chain before mount");
 });
 
 // ---------------------------------------------------------------------------------------------------------------

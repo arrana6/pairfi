@@ -51,12 +51,19 @@ export function MarketExperience({
           <p className="pf-t-sm mt-2 m-0 text-pf-fg-3">No data available. This market has no asset address to research.</p>
         </section>
       )}
-      {isAssetAddress(asset) && isAssetAddress(quoteAsset) ? <div id="intelligence" className="min-w-0"><AskPanel market={{ chainId, venueId, poolId, marketKey: `${chainId}:${venueId}:${poolId.toLowerCase()}`, baseToken: asset, quoteToken: quoteAsset, asset, assetSide: "base", pairLabel, marketHref }} onCreateWatch={next => {
-        setWatchScope(next);
-        requestAnimationFrame(() => { const target = document.getElementById("market-watch"); target?.scrollIntoView({ block: "start" }); target?.focus(); });
-      }} /></div> : <p role="status" className="pf-t-sm text-pf-fg-3">Exact base and quote identity is required for Ask PairFi. Select a market in Terminal.</p>}
-      <MarketWatchPanel key={JSON.stringify(watchScope ?? scope)} scope={watchScope ?? scope} createHref={market ? poolWatcherCreateHref({ marketKey: market.marketKey, asset, quote: quoteAsset, pairLabel, window: (watchScope ?? scope)?.window ?? "24h" }) : null} />
-      {market ? <HunterPanels market={market} windows={windows} freshness={freshness} poolWatcher={{ asset, quoteAsset, pairLabel, window: scope?.window ?? "24h" }} /> : null}
+      <details className="border border-pf-line bg-pf-ink-1 px-3 py-2">
+        <summary className="cursor-pointer pf-t-sm font-medium text-pf-fg-1">Research and watches</summary>
+        <div className="mt-3 space-y-4">
+          {isAssetAddress(asset) && isAssetAddress(quoteAsset) ? <div id="intelligence" className="min-w-0"><AskPanel market={{ chainId, venueId, poolId, marketKey: `${chainId}:${venueId}:${poolId.toLowerCase()}`, baseToken: asset, quoteToken: quoteAsset, asset, assetSide: "base", pairLabel, marketHref }} onCreateWatch={next => {
+            setWatchScope(next);
+            const panel = document.getElementById("market-watch")?.closest("details");
+            if (panel instanceof HTMLDetailsElement) panel.open = true;
+            requestAnimationFrame(() => { const target = document.getElementById("market-watch"); target?.scrollIntoView({ block: "start" }); target?.focus(); });
+          }} /></div> : <p role="status" className="pf-t-sm text-pf-fg-3">Exact base and quote identity is required for Ask PairFi. Select a market in Terminal.</p>}
+          <MarketWatchPanel key={JSON.stringify(watchScope ?? scope)} scope={watchScope ?? scope} createHref={market ? poolWatcherCreateHref({ marketKey: market.marketKey, asset, quote: quoteAsset, pairLabel, window: (watchScope ?? scope)?.window ?? "24h" }) : null} />
+          {market ? <HunterPanels market={market} windows={windows} freshness={freshness} poolWatcher={{ asset, quoteAsset, pairLabel, window: scope?.window ?? "24h" }} /> : null}
+        </div>
+      </details>
     </div>
   );
 }

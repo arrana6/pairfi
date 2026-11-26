@@ -78,6 +78,7 @@ function DiscoveryWorkspace() {
   const watchlist = useDiscoveryWatchlist();
 
   const { data, isLoading, isError, isFetching, refetch } = useDiscoveryMarkets({
+    limit: "20",
     venue: venueId,
     base: sp.get("base") ?? undefined,
     quote: sp.get("quote") ?? undefined,
