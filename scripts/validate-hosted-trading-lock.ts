@@ -222,6 +222,40 @@ async function main() {
   assert.match(secondary, /if \(previewLocked \|\| !canSign/);
   console.log("PASS UI, config proxy, and signer share the hosted lock");
 
+  const savedDatabaseUrl = process.env.DATABASE_URL;
+  const savedNativeDatabaseUrl = process.env.PAIRFI_NATIVE_DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  delete process.env.PAIRFI_NATIVE_DATABASE_URL;
+  applyEnv({
+    VERCEL: undefined,
+    PAIRFI_NATIVE_API_URL: undefined,
+    PAIRFI_NATIVE_API_TOKEN: undefined,
+    PAIRFI_PREVIEW_LOCK_TRADING: undefined,
+    NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK: undefined,
+  });
+  try {
+    const missingNative = await GET(new Request("http://127.0.0.1:4186/api/config"));
+    const missingBody = (await missingNative.json()) as {
+      nativeAvailable?: boolean;
+      protocol?: unknown;
+      nativeUnavailableReason?: string;
+      previewLockTrading?: boolean;
+    };
+    assert.equal(missingNative.status, 200);
+    assert.equal(missingBody.nativeAvailable, false);
+    assert.equal(missingBody.protocol, null);
+    assert.match(missingBody.nativeUnavailableReason ?? "", /46630/);
+    assert.match(missingBody.nativeUnavailableReason ?? "", /4663/);
+    assert.equal(Object.hasOwn(missingBody, "previewLockTrading"), true);
+    assert.doesNotMatch(JSON.stringify(missingBody), /priceUsd|discoveredMarket/i);
+    console.log("PASS unconfigured Native /api/config is an unavailable state");
+  } finally {
+    if (savedDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = savedDatabaseUrl;
+    if (savedNativeDatabaseUrl === undefined) delete process.env.PAIRFI_NATIVE_DATABASE_URL;
+    else process.env.PAIRFI_NATIVE_DATABASE_URL = savedNativeDatabaseUrl;
+  }
+
   console.log("hosted trading lock proof passed");
 }
 

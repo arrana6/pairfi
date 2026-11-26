@@ -1,10 +1,15 @@
 import { prisma } from "@/lib/db";
 import { withNativeApi } from "@/lib/native-api";
+import { nativeDatabaseUrl } from "@/lib/native-database";
 import { activeChain, isLocalChain, isTestnet } from "@/lib/chain/config";
 import { loadDeployment, loadTestAssets, missingDeploymentMessage, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import { dataFlags } from "@/lib/data/service";
-import { json } from "@/lib/api/serialize";
+import { error, json } from "@/lib/api/serialize";
 import { stampHostedConfigResponse } from "@/lib/preview/hosted-trading-lock";
+
+/** Discovery-only processes have no 46630 database. Do not fill Native fields from Discovery. */
+export const NATIVE_UNCONFIGURED_MESSAGE =
+  "PairFi native 46630 data is not configured. Chain 4663 Discovery is unchanged and is not used in its place.";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +19,26 @@ function hasAddress(value: string | undefined): boolean {
   return Boolean(value && !ZERO.test(value));
 }
 
+function nativeDatabaseConfigured(): boolean {
+  try {
+    nativeDatabaseUrl();
+    return true;
+  } catch (err) {
+    if (err instanceof Error && err.message === "PairFi native database is not configured.") return false;
+    throw err;
+  }
+}
+
+function indexerStartBlock(): string | null {
+  try {
+    return resolveIndexerStartBlock(activeChain.id).toString();
+  } catch {
+    return null;
+  }
+}
+
 /** Runtime configuration for the client: chain, contract addresses, protocol state, test assets. */
 async function localGET() {
-  const [state, indexer] = await Promise.all([
-    prisma.protocolState.findUnique({ where: { id: 1 } }).catch(() => null),
-    prisma.indexerState.findUnique({ where: { id: 1 } }).catch(() => null),
-  ]);
   const flags = dataFlags();
   let addresses: Record<string, string> = {};
   let deploymentError: string | null = null;
@@ -32,22 +51,63 @@ async function localGET() {
   if (!protocolConfigured && !deploymentError) {
     deploymentError = missingDeploymentMessage(activeChain.id);
   }
-  return json({
-    chain: { id: activeChain.id, name: activeChain.name, testnet: isTestnet, local: isLocalChain, explorer: activeChain.blockExplorers?.default.url ?? null },
+  const chain = {
+    id: activeChain.id,
+    name: activeChain.name,
+    testnet: isTestnet,
+    local: isLocalChain,
+    explorer: activeChain.blockExplorers?.default.url ?? null,
+  };
+  const shared = {
+    chain,
     addresses,
     testAssets: isTestnet ? loadTestAssets(activeChain.id) : [],
-    protocol: state,
-    indexer: {
-      lastBlock: indexer?.lastBlock ?? null,
-      updatedAt: indexer?.updatedAt ?? null,
-      startBlock: resolveIndexerStartBlock(activeChain.id).toString(),
-      factory: addresses.factory ?? null,
-      chainId: indexer?.chainId ?? activeChain.id,
-    },
     protocolConfigured,
     deploymentError,
     ...flags,
-  });
+  };
+  if (!nativeDatabaseConfigured()) {
+    return json({
+      ...shared,
+      protocol: null,
+      indexer: {
+        lastBlock: null,
+        updatedAt: null,
+        startBlock: indexerStartBlock(),
+        factory: addresses.factory ?? null,
+        chainId: activeChain.id,
+      },
+      nativeAvailable: false,
+      nativeUnavailableReason: NATIVE_UNCONFIGURED_MESSAGE,
+    });
+  }
+  const startBlock = resolveIndexerStartBlock(activeChain.id).toString();
+  try {
+    const [state, indexer] = await Promise.all([
+      prisma.protocolState.findUnique({ where: { id: 1 } }),
+      prisma.indexerState.findUnique({ where: { id: 1 } }),
+    ]);
+    return json({
+      ...shared,
+      protocol: state,
+      indexer: {
+        lastBlock: indexer?.lastBlock ?? null,
+        updatedAt: indexer?.updatedAt ?? null,
+        startBlock,
+        factory: addresses.factory ?? null,
+        chainId: indexer?.chainId ?? activeChain.id,
+      },
+      nativeAvailable: true,
+    });
+  } catch {
+    // A configured Native database that cannot be read stays an error. Discovery rows are not a substitute.
+    return error(
+      "PairFi native data could not be read. Discovery data was not substituted.",
+      503,
+      undefined,
+      "NATIVE_DATABASE_UNAVAILABLE",
+    );
+  }
 }
 
 const proxiedGET = withNativeApi(localGET);

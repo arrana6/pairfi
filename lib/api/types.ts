@@ -203,6 +203,9 @@ export type AppConfig = {
   liveChainId: number;
   protocolConfigured?: boolean;
   deploymentError?: string | null;
+  /** False when this process has no Native 46630 database. Omitted by older responses. */
+  nativeAvailable?: boolean;
+  nativeUnavailableReason?: string | null;
 };
 
 export type Stats = {
