@@ -46,7 +46,7 @@ The answer repeats stored verified findings and their evidence ids. It does not 
 { "chainId": 4663, "venueId": "uniswap-v2", "poolId": "0x…", "kind": "indexer-not-healthy" }
 ```
 
-`kind` may also be `quote-volume-change-bps` with `thresholdBps`. `POST /api/intelligence/monitoring/:id/evaluate` with `{ "investigationId": "…" }` compares a stored report with a stored rule. Evaluation does not trade, sign, or schedule a new worker. A later Terminal change can ask the existing agents scheduler to call evaluate. This branch does not add a worker.
+`kind` may also be `quote-volume-change-bps` with `thresholdBps`. `POST /api/intelligence/monitoring/:id/evaluate` with `{ "investigationId": "…" }` compares one stored report with one stored rule for the same owner. Evaluation does not trade or sign. Automatic evaluation is not activated. `MarketMonitoringRule` stores the rule only: it has no lease, cursor, or last-run column, so two runners could evaluate the same rule together. Do not attach this route to the agents strategy scheduler. A future worker has to be a separate process, disabled by default, not started by Next.js, limited to a bounded batch, and coordinated by a new durable lease in `pairfi_evidence_dev` only. Until that lease exists, callers use the owner-scoped evaluate route. A quote-volume trigger counts only a `VERIFIED` finding. An indexer status other than `HEALTHY` is a freshness trigger, not a token-risk fact.
 
 ## Report fields the chart can render
 

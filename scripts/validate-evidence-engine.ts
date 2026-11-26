@@ -471,6 +471,18 @@ test("storage timeout fails closed and the same idempotency key retries one repo
   assert.match(migrationDoc, /does not run a migration/);
 });
 
+test("monitoring stays request scoped until a durable lease exists", () => {
+  const monitoring = readFileSync(new URL("../app/api/intelligence/monitoring/route.ts", import.meta.url), "utf8");
+  const evaluate = readFileSync(new URL("../app/api/intelligence/monitoring/[id]/evaluate/route.ts", import.meta.url), "utf8");
+  const schema = readFileSync(new URL("../prisma/schema.prisma", import.meta.url), "utf8");
+  const model = schema.slice(schema.indexOf("model MarketMonitoringRule"));
+  assert.equal(/setInterval|node-cron|strategy\/scheduler/.test(monitoring + evaluate), false);
+  assert.equal(/lease|lockedAt|nextRunAt/.test(model.slice(0, model.indexOf("\n}"))), false);
+  const doc = readFileSync(new URL("../docs/intelligence/terminal-integration.md", import.meta.url), "utf8");
+  assert.match(doc, /Automatic evaluation is not activated/);
+  assert.match(doc, /Do not attach this route to the agents strategy scheduler/);
+});
+
 test("sql reads always bind the owner id", async () => {
   const queries: string[] = [];
   const store = createSqlInvestigationStore({
