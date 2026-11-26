@@ -1393,7 +1393,8 @@ model AgentEmailDelivery {
 
 // ---------------------------------------------------------------------------
 // Read-only market investigations. Additive. Does not alter discovery rows,
-// agent execution, or protocol state. Apply only to the agents database.
+// agent execution, or protocol state. Apply only to pairfi_evidence_dev
+// (INTELLIGENCE_DATABASE_URL). Never Discovery, Native, Agents, or Preview.
 // ---------------------------------------------------------------------------
 
 model MarketInvestigation {
@@ -1436,4 +1437,31 @@ model MarketMonitoringRule {
   createdAt    DateTime @default(now())
   @@index([ownerId, createdAt])
   @@index([ownerId, chainId, venueId, poolId])
+}
+
+// Durable monitoring-worker coordination. Separate from MarketMonitoringRule.
+// Apply only to pairfi_evidence_dev. Worker stays disabled unless
+// PAIRFI_MONITORING_WORKER_ENABLED=1 and is never started by Next.js.
+model MarketMonitoringWorkerLease {
+  id           String   @id
+  workerId     String
+  leaseUntil   DateTime
+  batchSize    Int
+  updatedAt    DateTime @default(now())
+  @@index([leaseUntil])
+}
+
+model MarketMonitoringEvaluation {
+  id              String   @id
+  ownerId         String
+  ruleId          String
+  investigationId String
+  triggered       Boolean
+  reason          String
+  freshnessOk     Boolean
+  coverageOk      Boolean
+  createdAt       DateTime @default(now())
+  @@unique([ownerId, ruleId, investigationId])
+  @@index([ownerId, createdAt])
+  @@index([ruleId, createdAt])
 }
