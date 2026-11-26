@@ -11,12 +11,14 @@
  *  4. treating incomplete coverage as complete counts
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import type { DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "../lib/discovery/terminal-metrics";
 import { TERMINAL_WINDOW_REASONS } from "../lib/discovery/terminal-metrics";
 import { discoveryMarketHref, marketRefFrom } from "../lib/terminal/market-ref";
+import { passesIndexedActivity } from "../lib/home/ranking";
 import { isDiscoveryPoolOrAddressQuery } from "../lib/home/search";
 import {
   ChangeCell,
@@ -43,6 +45,8 @@ import {
   presentWindowVolumeUsd,
   parseScreenerBoard,
   rankableH1ChangePct,
+  RANKING_WITHHELD_NOTE,
+  activeFilterNote,
   rankingUnavailableCopy,
   screenerCoverageNote,
   screenerMarketHref,
@@ -424,6 +428,63 @@ check("screener badge: incomplete window and V3 null liquidity stay visible", ()
   assert.match(ranked, /role="columnheader"/);
   assert.doesNotMatch(ranked, /local Discovery database|database/i);
   assert.doesNotMatch(ranked, /Missing volume is not shown as zero/i);
+
+  const coverage = "24h metric coverage is incomplete, so this board is not ranked. Volume and trending stay unlabeled until a Discovery metric cursor covers the closed 24h window.";
+  const withheld = renderToStaticMarkup(h(MarketScreener, {
+    markets: [],
+    board: "volume",
+    rankingUnavailable: true,
+    rankingReason: coverage,
+  }));
+  assert.match(withheld, /Volume ranking unavailable/);
+  assert.match(withheld, new RegExp(RANKING_WITHHELD_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(withheld, /24h metric coverage is incomplete/);
+  assert.doesNotMatch(withheld, /Showing all markets/i);
+  assert.doesNotMatch(withheld, />No pools</);
+});
+
+check("inactive markets fail the indexed-swap activity filter", () => {
+  const now = new Date("2026-11-26T08:00:00.000Z");
+  assert.equal(passesIndexedActivity(null, now, "24h"), false);
+  assert.equal(passesIndexedActivity(undefined, now, "24h"), false);
+  assert.equal(passesIndexedActivity(new Date("2026-11-24T07:13:02.000Z"), now, "24h"), false);
+  assert.equal(passesIndexedActivity(new Date("2026-11-26T07:30:00.000Z"), now, "24h"), true);
+  assert.equal(passesIndexedActivity(new Date("2026-11-26T08:00:00.000Z"), now, "24h"), true);
+  assert.equal(passesIndexedActivity(new Date("2026-11-26T08:00:01.000Z"), now, "24h"), false);
+  assert.equal(passesIndexedActivity(new Date(now.getTime() - 3_600_000), now, "1h"), true);
+  assert.equal(passesIndexedActivity(new Date(now.getTime() - 3_600_001), now, "1h"), false);
+  const list = readFileSync(new URL("../lib/discovery/queries-local.ts", import.meta.url), "utf8");
+  assert.match(list, /indexedActivityRange/);
+  assert.match(list, /where\.lastSwapAt = \{ gte: range\.since, lte: range\.until \}/);
+  const page = readFileSync(new URL("../app/(public)/discovery/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /activeFilterNote\(activeWindow\)/);
+  assert.match(activeFilterNote("24h"), /last indexed swap/);
+  assert.match(activeFilterNote("24h"), /not a full activity count/);
+  const filtered = renderToStaticMarkup(h(MarketScreener, { markets: [], activityWindow: "24h" }));
+  assert.match(filtered, /No pools match/);
+  assert.match(filtered, /last indexed swap/);
+  assert.doesNotMatch(filtered, />No pools</);
+});
+
+check("ready screener rows replace the loading label", () => {
+  const ready = renderToStaticMarkup(h(MarketScreener, {
+    markets: [row({
+      venueId: "uniswap-v2",
+      poolId: "0xb88a633bf85889e8287a62f65619706f71f133d1",
+      pair: "SNP6900/WETH",
+      base: { address: "0x1111111111111111111111111111111111111111", symbol: "SNP6900", name: "SNP" },
+      quote: { address: "0x2222222222222222222222222222222222222222", symbol: "WETH", name: "Wrapped Ether" },
+    })],
+    loading: false,
+  }));
+  assert.match(ready, /data-layout="scroll"/);
+  assert.match(ready, /SNP6900/);
+  assert.match(ready, /WETH/);
+  assert.doesNotMatch(ready, /aria-busy="true"/);
+  assert.doesNotMatch(ready, /Loading Robinhood Chain pools/);
+  const waiting = renderToStaticMarkup(h(MarketScreener, { markets: undefined, loading: true }));
+  assert.match(waiting, /aria-busy="true"/);
+  assert.match(waiting, /Loading Robinhood Chain pools/);
 });
 
 check("PAIR cell prefers official symbols over hex pair fallback", () => {

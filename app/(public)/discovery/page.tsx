@@ -13,6 +13,7 @@ import {
   indexerCheckpointFreshness,
   indexingHistoryNote,
   isScreenerSortColumn,
+  activeFilterNote,
   parseScreenerBoard,
   rememberTerminalScreener,
   screenerVenueParam,
@@ -78,6 +79,7 @@ function DiscoveryWorkspace() {
   const watchlist = useDiscoveryWatchlist();
 
   const { data, isLoading, isError, isFetching, refetch } = useDiscoveryMarkets({
+    limit: "20",
     venue: venueId,
     base: sp.get("base") ?? undefined,
     quote: sp.get("quote") ?? undefined,
@@ -262,6 +264,12 @@ function DiscoveryWorkspace() {
             <p role="status" className="pf-t-sm m-0 text-pf-fg-2">That address or pool id is not valid.</p>
           ) : null}
 
+          {activeWindow === "1h" || activeWindow === "24h" || activeWindow === "7d" ? (
+            <p role="note" className="pf-t-xs m-0 text-pf-fg-3">
+              {activeFilterNote(activeWindow)}
+            </p>
+          ) : null}
+
           <PanelHeader
             title={boardMeta.label}
             description={isFetching && !isLoading ? "Refreshing…" : undefined}
@@ -291,6 +299,7 @@ function DiscoveryWorkspace() {
             rankingReason={data?.rankingReason}
             invalidQuery={data?.queryStatus === "invalid_address"}
             venueLabelActive={venueActiveLabel}
+            activityWindow={activeWindow === "1h" || activeWindow === "24h" || activeWindow === "7d" ? activeWindow : null}
             onRetry={() => {
               void refetch();
             }}

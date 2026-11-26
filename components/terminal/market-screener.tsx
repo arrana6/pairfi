@@ -28,6 +28,8 @@ import {
   presentTxns,
   presentWindowChange,
   presentWindowVolumeUsd,
+  RANKING_WITHHELD_NOTE,
+  activeFilterNote,
   rankingUnavailableCopy,
   screenerCoverageNote,
   screenerMarketHref,
@@ -63,6 +65,8 @@ export type MarketScreenerProps = {
   /** Search looked like an address or pool id but was not 20 or 32 bytes. */
   invalidQuery?: boolean;
   venueLabelActive?: string | null;
+  /** Last-indexed-swap window. Empty results must not read as an empty catalog. */
+  activityWindow?: "1h" | "24h" | "7d" | null;
   onRetry?: () => void;
   /** Clears search / bounds / venue and returns to All. */
   onClearFilters?: () => void;
@@ -162,6 +166,7 @@ export function MarketScreener({
   rankingReason,
   invalidQuery = false,
   venueLabelActive,
+  activityWindow = null,
   onRetry,
   onClearFilters,
   footer,
@@ -186,6 +191,7 @@ export function MarketScreener({
         priority: 1,
         mobile: "primary",
         rowHeader: true,
+        width: "16rem",
         cell: (row) => <PairCell row={row} />,
       },
       {
@@ -195,6 +201,7 @@ export function MarketScreener({
         sortable: true,
         priority: 1,
         mobile: "value",
+        width: "9rem",
         cell: (row) => (
           <MetricValue
             value={row.priceUsd != null ? formatUsdPrice(row.priceUsd) : null}
@@ -211,6 +218,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = presentWindowChange(row.windows, "m5");
           return (
@@ -229,6 +237,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = presentWindowChange(row.windows, "h1");
           return (
@@ -247,6 +256,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "4.75rem",
         cell: (row) => {
           const present = present24hChange(row);
           return (
@@ -264,6 +274,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "6.5rem",
         cell: (row) => {
           const present = presentLiquidityUsd(row);
           if (present.kind === "unavailable") {
@@ -287,6 +298,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "m5"));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -300,6 +312,7 @@ export function MarketScreener({
         sortable: true,
         priority: 3,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(presentWindowVolumeUsd(row.windows, "h1"));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -313,6 +326,7 @@ export function MarketScreener({
         sortable: true,
         priority: 2,
         mobile: "secondary",
+        width: "5.75rem",
         cell: (row) => {
           const { value, reason } = presentUsd(present24hVolumeUsd(row));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -326,6 +340,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentBuys(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" tone="up" />;
@@ -339,6 +354,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentSells(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" tone="down" />;
@@ -352,6 +368,7 @@ export function MarketScreener({
         sortable: true,
         priority: 4,
         mobile: "secondary",
+        width: "4.25rem",
         cell: (row) => {
           const { value, reason } = presentCount(presentTxns(row.windows));
           return <MetricValue value={value} reason={reason} size="sm" />;
@@ -366,6 +383,7 @@ export function MarketScreener({
         defaultSortDirection: "desc",
         priority: 3,
         mobile: "secondary",
+        width: "3.75rem",
         cell: (row) => <AgeCell createdAt={row.createdAt} />,
       },
       ...(onTogglePick || onToggleSaved
@@ -375,6 +393,7 @@ export function MarketScreener({
               header: "",
               label: "Watchlist and compare",
               priority: 2 as const,
+              width: "4.5rem",
               mobile: "secondary" as const,
               cell: (row: DiscoveryMarketRow) => (
                 <span
@@ -435,13 +454,15 @@ export function MarketScreener({
   }
 
   const rankingCopy = rankingUnavailable ? rankingUnavailableCopy(board, rankingReason) : null;
+  const rankingEmpty = Boolean(rankingCopy && rows.length === 0);
   const filteredEmpty = Boolean(
-    query || onlyNew || venueLabelActive || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
+    query || onlyNew || venueLabelActive || activityWindow || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
   );
   const emptyFilterHint = [
     invalidQuery ? "Invalid address or pool id." : null,
     !invalidQuery && query ? `No pools match “${query}”.` : null,
     venueLabelActive ? `Venue: ${venueLabelActive}.` : null,
+    activityWindow ? activeFilterNote(activityWindow) : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -450,7 +471,7 @@ export function MarketScreener({
     <div className={className}>
       {rankingCopy ? (
         <p role="status" className="pf-t-xs mb-2 m-0 text-pf-fg-3">
-          {rankingCopy.title} · {rankingCopy.badgeDetail}
+          {rankingEmpty ? `${rankingCopy.title}. ${RANKING_WITHHELD_NOTE}` : `${rankingCopy.title} · ${rankingCopy.badgeDetail}`}
         </p>
       ) : null}
       <DataTable
@@ -467,8 +488,9 @@ export function MarketScreener({
         }}
         loading={loading}
         loadingRows={8}
+        className="pf-screener"
         layout="scroll"
-        minWidth="72rem"
+        minWidth="84rem"
         density="compact"
         stickyHeader
         stickyFirstColumn
@@ -477,8 +499,8 @@ export function MarketScreener({
             <IndexingState scope="Robinhood Chain pools" description="No indexed pools yet." compact />
           ) : (
             <EmptyState
-              title={invalidQuery ? "Invalid address or pool id" : filteredEmpty ? "No pools match" : "No pools"}
-              description={emptyFilterHint || undefined}
+              title={invalidQuery ? "Invalid address or pool id" : rankingEmpty && rankingCopy ? rankingCopy.title : filteredEmpty ? "No pools match" : "No pools"}
+              description={(rankingEmpty && rankingCopy ? rankingCopy.description : emptyFilterHint) || undefined}
               compact
               action={
                 onClearFilters && filteredEmpty ? (

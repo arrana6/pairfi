@@ -161,7 +161,9 @@ async function main() {
     }
 
     const source = readFileSync("lib/discovery/db.ts", "utf8");
-    assert.match(source, /missing schema is a failed connection/);
+    assert.match(source, /max: 4/);
+    assert.match(source, /connectionTimeoutMillis: 4000/);
+    assert.match(readFileSync("lib/discovery/queries-local.ts", "utf8"), /discoveryStatus\(\)[\s\S]{0,400}\$transaction/);
     assert.doesNotMatch(source, /nativeDatabaseUrl|from ["']@\/lib\/db["']|env\.DATABASE_URL\s*\|\|/);
     assert.ok(source.indexOf('env.VERCEL === "1"') < source.indexOf("new PrismaPg"));
     const native = readFileSync("lib/db.ts", "utf8");

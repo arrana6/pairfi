@@ -2,7 +2,7 @@ import { pairRankRepresentativeSql } from "@/lib/discovery/pair-sql";
 import { metricCoverageSql, metricRecentSql } from "@/lib/discovery/rolling-metrics";
 import { nativeQuarantineSql } from "@/lib/indexer/public-quarantine";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { catalogBoundsActive, type CatalogBounds, type HomeBoard, type HomeVenue } from "./ranking";
+import { activityWindowMs, catalogBoundsActive, type CatalogBounds, type HomeBoard, type HomeVenue } from "./ranking";
 
 function boundWhere(bounds: CatalogBounds | undefined, now: Date): Prisma.Sql {
   if (!catalogBoundsActive(bounds) || !bounds) return Prisma.empty;
@@ -12,8 +12,7 @@ function boundWhere(bounds: CatalogBounds | undefined, now: Date): Prisma.Sql {
   if (bounds.minVol != null) parts.push(Prisma.sql`volume IS NOT NULL AND volume >= ${bounds.minVol}`);
   if (bounds.maxVol != null) parts.push(Prisma.sql`volume IS NOT NULL AND volume <= ${bounds.maxVol}`);
   if (bounds.active) {
-    const span = bounds.active === "1h" ? 3_600_000 : bounds.active === "24h" ? 86_400_000 : 7 * 86_400_000;
-    const sinceActive = new Date(now.getTime() - span);
+    const sinceActive = new Date(now.getTime() - activityWindowMs(bounds.active));
     parts.push(Prisma.sql`last IS NOT NULL AND last >= ${sinceActive} AND last <= ${now}`);
   }
   return Prisma.sql`WHERE ${Prisma.join(parts, " AND ")}`;

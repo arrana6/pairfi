@@ -77,6 +77,32 @@ export function parseHomeVenue(raw: string | null | undefined): HomeVenue {
 export const ACTIVITY_WINDOWS = ["1h", "24h", "7d"] as const;
 export type ActivityWindow = (typeof ACTIVITY_WINDOWS)[number];
 
+export function activityWindowMs(active: ActivityWindow): number {
+  return active === "1h" ? 3_600_000 : active === "24h" ? 86_400_000 : 7 * 86_400_000;
+}
+
+/** Inclusive indexed-swap window ending at `now`. A missing timestamp is outside it. */
+export function indexedActivityRange(now: Date, active: ActivityWindow): { since: Date; until: Date } {
+  return { since: new Date(now.getTime() - activityWindowMs(active)), until: now };
+}
+
+/**
+ * Active filters use the last indexed swap time, not the existence of a pool.
+ * Null, unparseable, future, and out-of-window timestamps fail. This does not
+ * prove every swap inside the window was indexed.
+ */
+export function passesIndexedActivity(
+  lastSwapAt: Date | null | undefined,
+  now: Date,
+  active: ActivityWindow,
+): boolean {
+  if (lastSwapAt == null) return false;
+  const last = lastSwapAt.getTime();
+  if (!Number.isFinite(last)) return false;
+  const { since, until } = indexedActivityRange(now, active);
+  return last >= since.getTime() && last <= until.getTime();
+}
+
 export type CatalogBounds = {
   minLiq: number | null;
   maxLiq: number | null;

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { MARKET_SOURCES, activeMarketSource, type MarketSource } from "./market-source";
@@ -26,7 +27,13 @@ export type MarketSourceSwitchProps = {
  */
 export function MarketSourceSwitch({ active, variant = "segmented", chainIds = "always", onNavigate, className }: MarketSourceSwitchProps) {
   const pathname = usePathname();
-  const current = active ?? activeMarketSource(pathname);
+  // Pathname can differ between the server shell and the first client render.
+  // Leave both links inactive until mount so aria-current cannot hydrate-mismatch.
+  const [sourceReady, setSourceReady] = useState(false);
+  useEffect(() => {
+    setSourceReady(true);
+  }, []);
+  const current = active ?? (sourceReady ? activeMarketSource(pathname) : null);
   const stacked = variant === "stacked";
 
   return (
