@@ -7,7 +7,7 @@ import type { PoolClient } from "pg";
 import { rows, sqlRows } from "./db";
 import { homePoolsQuery } from "./home-pools";
 import { homeCatalogQuery, type CatalogPage, type NativeRankRow } from "@/lib/home/catalog-query";
-import { clampHomeLimit, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
+import { clampHomeLimit, isDiscoveryScreenerVenue, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
 import { discoveryRow } from "@/lib/home/discovery-row";
 import { rollingMetricsQuery, metricWindow, type RollingMetrics } from "@/lib/discovery/rolling-metrics";
 import { marketView, poolAddressForms, serializeCandle, serializeSwap, searchDiscovery, wantsNewMarketsFilter } from "@/lib/discovery/view";
@@ -61,8 +61,8 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
 // The top K of a union is contained in the union of each partition's top K.
 // Select IDs using existing indexes BEFORE shared ranking SQL; never hydrate K rows.
 async function candidates(db:PoolClient, board:string, venue:string, k:number, now:Date):Promise<string[]|undefined> {
-  const venueSql=venue==='uniswap-v4'||venue==='uniswap-v2'?Prisma.sql`AND m."venueId"=${venue}`:Prisma.empty;
-  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:pairRankRepresentativeSql(venue)} ORDER BY ${order} LIMIT ${k}`);
+  const venueSql=isDiscoveryScreenerVenue(venue)?Prisma.sql`AND m."venueId"=${venue}`:Prisma.empty;
+  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${isDiscoveryScreenerVenue(venue)?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:pairRankRepresentativeSql(venue)} ORDER BY ${order} LIMIT ${k}`);
   if(board==='new')return (await select(Prisma.sql`AND m."createdAt">=${new Date(now.getTime()-7*86400000)}`,Prisma.sql`m."createdAt" DESC,m.id`)).map(r=>r.id);
   if(board==='liquidity') {
     const high=await select(Prisma.sql`AND m."liquidityUsd" IS NOT NULL`,Prisma.sql`m."liquidityUsd" DESC,m.id`);

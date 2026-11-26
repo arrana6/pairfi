@@ -1,10 +1,11 @@
 import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { getDiscoveryMarket } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
+async function publicGET(
   _req: Request,
   { params }: { params: Promise<{ chainId: string; venueId: string; poolId: string }> },
 ) {
@@ -20,3 +21,5 @@ export async function GET(
     return error(failure.message, failure.status);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

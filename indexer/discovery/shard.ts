@@ -74,7 +74,7 @@ async function main() {
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery shard only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
-  // Fail closed before RPC: writers must target pairfi_discovery only (see OPS-GATED.md).
+  // Fail closed before RPC: pairfi_discovery, or the explicit local pairfi opt-in (see lib/discovery/db.ts).
   discoveryDatabaseUrl();
   if (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true") {
     throw new Error(

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { listDiscoveryMarkets } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
 import { isTerminalBoard, parseNonNegativeDecimal, parsePositiveHours } from "@/lib/discovery/terminal-boards";
@@ -8,7 +9,7 @@ import { DISCOVERY_LIST_SORTS, isDiscoveryListSort, wantsNewMarketsFilter } from
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function publicGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   // `sort=new` is ordering only (newest first, the sole supported order). The seven-day "new markets"
   // filter is the explicit `new=1`; the two are independent.
@@ -55,3 +56,5 @@ export async function GET(req: NextRequest) {
     return error(failure.message, 503);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

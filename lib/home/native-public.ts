@@ -4,6 +4,7 @@ import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { CLASSIFICATION } from "@/lib/discovery/constants";
 import { prisma } from "@/lib/db";
 import { PUBLIC_COPY, publicMarketStatusLabel } from "@/lib/home/public-copy";
+import { isQuarantineStorageError, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 import { overviewLiquidityUsd } from "@/lib/markets/stats";
 
@@ -126,7 +127,7 @@ export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {
     if (!follows) {
       return finish(empty(PUBLIC_COPY.nativeUnavailable));
     }
-    const where = nativeMarketPredicate(filters);
+    const where = publicNativePairWhere(nativeMarketPredicate(filters));
     const [count, pairs] = await Promise.all([
       prisma.pair.count({ where }),
       prisma.pair.findMany({
@@ -201,7 +202,8 @@ export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {
       board: "pairfi",
       venue: "pairfi",
     });
-  } catch {
+  } catch (err) {
+    if (isQuarantineStorageError(err)) return finish(empty(QUARANTINE_PUBLIC_UNAVAILABLE));
     return finish(empty(PUBLIC_COPY.nativeUnavailable));
   }
 }

@@ -88,7 +88,7 @@ function main() {
   assert.match(indexer, /prisma\.\$disconnect/);
   assert.match(indexer, /const venues: LiveVenueId\[\] = \["uniswap-v4", "uniswap-v2"\]/);
   assert.equal(indexer.includes("uniswap-v3"), false);
-  assert.match(indexer, /complete: !catchUp && unknownBefore/);
+  assert.match(indexer, /liveWindowIsComplete/);
   assert.match(indexer, /skipCandles: catchUp/);
   assert.match(indexer, /skipSwaps: catchUp/);
   assert.doesNotMatch(indexer, /from "@\/lib\/db"/);
@@ -123,8 +123,31 @@ function main() {
 
   const db = read("lib/discovery/db.ts");
   assert.match(db, /const REQUIRED_DATABASE = "pairfi_discovery"/);
+  assert.match(db, /PAIRFI_LOCAL_DISCOVERY_CATALOG/);
+  assert.doesNotMatch(db, /isLoopbackCatalog/);
   assert.match(db, /env\.VERCEL === "1"/);
   assert.ok(db.indexOf('env.VERCEL === "1"') < db.indexOf("new PrismaPg"));
+  const localCatalog = "postgresql://pairfi_evidence_read:secret@127.0.0.1:5432/pairfi";
+  assert.throws(() => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog }), /Refusing pairfi/);
+  assert.equal(
+    discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, PAIRFI_LOCAL_DISCOVERY_CATALOG: "pairfi" }),
+    localCatalog,
+  );
+  assert.throws(
+    () => discoveryDatabaseUrl({
+      DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read:secret@10.0.0.8:5432/pairfi",
+      PAIRFI_LOCAL_DISCOVERY_CATALOG: "pairfi",
+    }),
+    /Refusing 10\.0\.0\.8/,
+  );
+  assert.throws(
+    () => discoveryDatabaseUrl({
+      DISCOVERY_DATABASE_URL: localCatalog,
+      PAIRFI_LOCAL_DISCOVERY_CATALOG: "pairfi",
+      NODE_ENV: "production",
+    }),
+    /production/,
+  );
 
   const loader = read("lib/intel/loader.ts");
   assert.match(loader, /import\("@\/lib\/discovery\/db"\)/);
@@ -164,6 +187,16 @@ function main() {
   }
   const live = discoveryDatabaseUrl();
   const name = databaseName(live);
+  if (name === "pairfi") {
+    const parsed = new URL(live);
+    assert.equal(parsed.hostname, "127.0.0.1");
+    assert.equal(parsed.port, "5432");
+    assert.equal(process.env.PAIRFI_LOCAL_DISCOVERY_CATALOG, "pairfi");
+    assert.notEqual(process.env.NODE_ENV, "production");
+    assert.notEqual(process.env.VERCEL, "1");
+    console.log("PASS configured DISCOVERY_DATABASE_URL name=pairfi host=127.0.0.1 port=5432 explicit local opt-in; no connection attempted");
+    return;
+  }
   assert.equal(name, "pairfi_discovery");
   const host = new URL(live).hostname;
   const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";

@@ -1,3 +1,5 @@
+import { hostedEnvironment } from "@/lib/server/hosted-environment";
+import { rollupHourlyCandles, sixHourOpenMs, type HourlyCandleInput } from "./chart-data";
 import * as local from "./queries-local";
 import { oracleConfigured, oracleRead } from "./remote";
 import {
@@ -14,7 +16,7 @@ export { asMarket, maps, volume24h, getPairGraph, getPairPassport, getMarketPass
 const query = (values:Record<string,unknown>) => new URLSearchParams(Object.entries(values).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[k,String(v)])).toString();
 const marketPath=(chainId:number,venueId:string,poolId:string)=>`markets/${chainId}/${encodeURIComponent(venueId)}/${encodeURIComponent(poolId)}`;
 function hostedDiscovery(): boolean {
-  return process.env.VERCEL === "1" || oracleConfigured();
+  return hostedEnvironment() || oracleConfigured();
 }
 
 /** Fail closed before Prisma/pg when local Discovery storage is unset. */
@@ -25,8 +27,7 @@ function requireLocalDiscoveryDatabaseUrl(): void {
 
 async function readDiscovery<T>(path: string, localRead: () => Promise<T>): Promise<T> {
   // Hosted Preview never opens Discovery Postgres. A missing oracle URL fails the HTTPS read.
-  if (process.env.VERCEL === "1") return oracleRead<T>(path);
-  if (oracleConfigured()) return oracleRead<T>(path);
+  if (hostedEnvironment() || oracleConfigured()) return oracleRead<T>(path);
   // Local path: refuse missing URL before Prisma adapter / socket work.
   requireLocalDiscoveryDatabaseUrl();
   return localRead();
@@ -77,7 +78,36 @@ export async function getDiscoverySwaps(...args:Parameters<typeof local.getDisco
   return readDiscovery(`${marketPath(args[0],args[1],args[2])}/swaps?${query({cursor:args[3],limit:args[4],minUsd:args[5]})}`, () => local.getDiscoverySwaps(...args));
 }
 export async function getDiscoveryCandles(...args:Parameters<typeof local.getDiscoveryCandles>):Promise<Awaited<ReturnType<typeof local.getDiscoveryCandles>>> {
+  // The hosted discovery API stores 1h, not 6h, and would otherwise coerce an unknown interval.
+  if (args[3] === "6h" && (hostedEnvironment() || oracleConfigured())) return remoteSixHourCandles(args[0], args[1], args[2], args[4]);
   return readDiscovery(`${marketPath(args[0],args[1],args[2])}/candles?${query({interval:args[3],limit:args[4]})}`, () => local.getDiscoveryCandles(...args));
+}
+
+async function remoteSixHourCandles(chainId: number, venueId: string, poolId: string, limit = 400): Promise<Awaited<ReturnType<typeof local.getDiscoveryCandles>>> {
+  const take = Math.min(Math.max(limit, 1), 1000);
+  const hourlyLimit = Math.min(1000, take * 6);
+  const hourly = await oracleRead<{
+    completeness?: "canonical" | "incomplete" | "unverified" | "expired";
+    history?: string;
+    retentionHours?: number | null;
+    candles?: HourlyCandleInput[];
+  }>(`${marketPath(chainId, venueId, poolId)}/candles?${query({ interval: "1h", limit: hourlyLimit })}`);
+  const rows = Array.isArray(hourly.candles) ? hourly.candles : [];
+  const oldest = rows.reduce<number | null>((min, candle) => {
+    const time = Date.parse(candle.t);
+    if (!Number.isFinite(time)) return min;
+    return min == null || time < min ? time : min;
+  }, null);
+  const omitBucket = rows.length >= hourlyLimit && oldest != null ? sixHourOpenMs(oldest) : null;
+  const candles = rollupHourlyCandles(rows, { omitBucket }).slice(-take);
+  return {
+    interval: "6h",
+    completeness: hourly.completeness === "canonical" || hourly.completeness === "incomplete" || hourly.completeness === "expired" ? hourly.completeness : "unverified",
+    firstOpenTime: candles[0]?.t ?? null,
+    lastOpenTime: candles.at(-1)?.t ?? null,
+    retentionHours: typeof hourly.retentionHours === "number" ? hourly.retentionHours : null,
+    candles,
+  };
 }
 export async function getDiscoveryAsset(...args:Parameters<typeof local.getDiscoveryAsset>):Promise<Awaited<ReturnType<typeof local.getDiscoveryAsset>>> {
   return readDiscovery(`assets/${encodeURIComponent(args[1])}`, () => local.getDiscoveryAsset(...args));

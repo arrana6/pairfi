@@ -118,6 +118,40 @@ export type ProtocolFeeEvent = Prisma.ProtocolFeeEventModel
  */
 export type IndexerState = Prisma.IndexerStateModel
 /**
+ * Model CanonicalBlock
+ * Block header for one indexed range. Scoped by projector so native and discovery chains stay separate.
+ * Not a transaction or event mirror.
+ */
+export type CanonicalBlock = Prisma.CanonicalBlockModel
+/**
+ * Model CanonicalRecovery
+ * Operator halt for a reorg the automatic 64-block search cannot finish.
+ * One open row per projector. Approval does not raise the automatic bound.
+ */
+export type CanonicalRecovery = Prisma.CanonicalRecoveryModel
+/**
+ * Model PairQuarantine
+ * Fork evidence for a PairFi launch that is no longer canonical. The Pair row stays.
+ */
+export type PairQuarantine = Prisma.PairQuarantineModel
+/**
+ * Model TokenQuarantine
+ * Fork evidence for a token created with an orphaned launch. The Token row stays.
+ */
+export type TokenQuarantine = Prisma.TokenQuarantineModel
+/**
+ * Model PriceHistoryGap
+ * Trade-derived candle bucket removed because it overlapped an orphaned trade.
+ * OracleSnapshot is a separate mark and is not stored here.
+ */
+export type PriceHistoryGap = Prisma.PriceHistoryGapModel
+/**
+ * Model NativeHolderDelta
+ * Signed holder delta for one native transfer leg. Identity is chain + transaction + log + wallet.
+ * Amounts stay here so a bounded reorg can reverse balances without a full event mirror.
+ */
+export type NativeHolderDelta = Prisma.NativeHolderDeltaModel
+/**
  * Model Narrative
  * 
  */
@@ -177,6 +211,17 @@ export type DiscoveredMarket = Prisma.DiscoveredMarketModel
  * 
  */
 export type DiscoveredSwap = Prisma.DiscoveredSwapModel
+/**
+ * Model DiscoverySwapReceipt
+ * Identity of a discovery swap whose trade counter was applied. Survives raw-swap retention.
+ * Not a swap mirror: no amounts or prices.
+ */
+export type DiscoverySwapReceipt = Prisma.DiscoverySwapReceiptModel
+/**
+ * Model DiscoveryHistoryGap
+ * Discovery candle or market-state range that must not be served as canonical.
+ */
+export type DiscoveryHistoryGap = Prisma.DiscoveryHistoryGapModel
 /**
  * Model LiquiditySnapshot
  * 
@@ -287,3 +332,18 @@ export type AgentNotificationPreference = Prisma.AgentNotificationPreferenceMode
  * 
  */
 export type AgentEmailDelivery = Prisma.AgentEmailDeliveryModel
+/**
+ * Model MarketInvestigation
+ * 
+ */
+export type MarketInvestigation = Prisma.MarketInvestigationModel
+/**
+ * Model MarketInvestigationEvidence
+ * 
+ */
+export type MarketInvestigationEvidence = Prisma.MarketInvestigationEvidenceModel
+/**
+ * Model MarketMonitoringRule
+ * 
+ */
+export type MarketMonitoringRule = Prisma.MarketMonitoringRuleModel

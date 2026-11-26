@@ -421,6 +421,10 @@ export async function getDiscoveryCandles(chainId: number, venueId: string, pool
   const rows = newest.reverse();
   return {
     interval,
+    completeness: undefined as undefined | "canonical" | "incomplete" | "unverified" | "expired",
+    firstOpenTime: rows[0]?.openTime.toISOString() ?? null,
+    lastOpenTime: rows.at(-1)?.openTime.toISOString() ?? null,
+    retentionHours: null as number | null,
     candles: rows.map((c) =>
       serializeCandle({
         marketId: c.marketId,

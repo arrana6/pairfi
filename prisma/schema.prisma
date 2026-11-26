@@ -140,9 +140,10 @@ model Token {
   txHash      String
   blockNumber BigInt
 
-  metadata TokenMetadata?
-  pairs    Pair[]
-  holders  Holder[]
+  metadata   TokenMetadata?
+  pairs      Pair[]
+  holders    Holder[]
+  quarantine TokenQuarantine?
 
   @@index([symbol])
   @@index([creator])
@@ -227,6 +228,8 @@ model Pair {
   riskAlerts    RiskAlert[]
   v4Graduation  PairV4Graduation?
   protocolFees  ProtocolFeeEvent[]
+  quarantine    PairQuarantine?
+  historyGaps   PriceHistoryGap[]
 
   @@unique([baseToken, quoteAsset])
   @@index([quoteAsset])
@@ -404,9 +407,12 @@ model FeeChange {
   current     String
   changedBy   String
   txHash      String
+  /// Log index of the FeeChanged event. Null only on rows written before canonical indexing.
+  logIndex    Int?
   blockNumber BigInt
   timestamp   DateTime
 
+  @@unique([txHash, logIndex])
   @@index([timestamp(sort: Desc)])
 }
 
@@ -454,7 +460,104 @@ model IndexerState {
   /// PairFiFactory being indexed. A factory change on the same chain clears protocol rows so
   /// historical deployments (e.g. legacy PFTL) cannot mix with a public-ready redeploy.
   factory       String   @default("")
+  /// Hash of lastBlock after that range committed. Null until the first canonical checkpoint.
+  lastBlockHash  String?
+  lastParentHash String?
   updatedAt     DateTime @updatedAt
+}
+
+/// Block header for one indexed range. Scoped by projector so native and discovery chains stay separate.
+/// Not a transaction or event mirror.
+model CanonicalBlock {
+  projector  String
+  chainId    Int
+  number     BigInt
+  hash       String
+  parentHash String
+
+  @@id([projector, chainId, number])
+  @@index([projector, chainId, hash])
+}
+
+/// Operator halt for a reorg the automatic 64-block search cannot finish.
+/// One open row per projector. Approval does not raise the automatic bound.
+model CanonicalRecovery {
+  id                   String    @id
+  projector            String
+  chainId              Int
+  status               String
+  checkpointNumber     BigInt
+  checkpointHash       String?
+  checkpointParentHash String?
+  affectedFrom         BigInt?
+  affectedTo           BigInt?
+  error                String
+  proposedNumber       BigInt?
+  proposedHash         String?
+  proposedParentHash   String?
+  evidenceJson         Json?
+  operatorNote         String?
+  recordedAt           DateTime  @default(now())
+  decidedAt            DateTime?
+
+  @@index([projector, chainId, status])
+}
+
+/// Fork evidence for a PairFi launch that is no longer canonical. The Pair row stays.
+model PairQuarantine {
+  pairId        String    @id
+  chainId       Int
+  blockNumber   BigInt
+  blockHash     String?
+  reason        String
+  evidenceJson  Json
+  quarantinedAt DateTime  @default(now())
+  releasedAt    DateTime?
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+}
+
+/// Fork evidence for a token created with an orphaned launch. The Token row stays.
+model TokenQuarantine {
+  tokenAddress  String    @id
+  chainId       Int
+  blockNumber   BigInt
+  blockHash     String?
+  reason        String
+  evidenceJson  Json
+  quarantinedAt DateTime  @default(now())
+  releasedAt    DateTime?
+
+  token Token @relation(fields: [tokenAddress], references: [address])
+}
+
+/// Trade-derived candle bucket removed because it overlapped an orphaned trade.
+/// OracleSnapshot is a separate mark and is not stored here.
+model PriceHistoryGap {
+  id       String   @id
+  pairId   String
+  bucket   String
+  openTime DateTime
+  reason   String
+
+  pair Pair @relation(fields: [pairId], references: [pairId])
+
+  @@unique([pairId, bucket, openTime])
+}
+
+/// Signed holder delta for one native transfer leg. Identity is chain + transaction + log + wallet.
+/// Amounts stay here so a bounded reorg can reverse balances without a full event mirror.
+model NativeHolderDelta {
+  chainId      Int
+  txHash       String
+  logIndex     Int
+  wallet       String
+  tokenAddress String
+  delta        Decimal @db.Decimal(78, 0)
+  blockNumber  BigInt
+
+  @@id([chainId, txHash, logIndex, wallet])
+  @@index([chainId, blockNumber])
 }
 
 // ---------------------------------------------------------------------------
@@ -655,9 +758,10 @@ model DiscoveredMarket {
   venue      MarketVenue         @relation(fields: [venueRowId], references: [id])
   baseAsset  DiscoveredAsset     @relation("DiscoveryMarketBase", fields: [baseAssetId], references: [id])
   quoteAsset DiscoveredAsset     @relation("DiscoveryMarketQuote", fields: [quoteAssetId], references: [id])
-  swaps      DiscoveredSwap[]
-  snapshots  LiquiditySnapshot[]
-  candles    DiscoveredCandle[]
+  swaps       DiscoveredSwap[]
+  snapshots   LiquiditySnapshot[]
+  candles     DiscoveredCandle[]
+  historyGaps DiscoveryHistoryGap[]
 
   @@unique([chainId, venueId, poolId])
   @@index([chainId, createdAt(sort: Desc)])
@@ -676,6 +780,8 @@ model DiscoveredMarket {
 model DiscoveredSwap {
   id           String   @id
   marketId     String
+  /// Chain of the parent market. Null only on rows written before canonical indexing.
+  chainId      Int?
   txHash       String
   logIndex     Int
   blockNumber  BigInt
@@ -694,9 +800,42 @@ model DiscoveredSwap {
 
   market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
 
-  @@unique([txHash, logIndex])
+  /// Final identity is chain-scoped. The live database keeps
+  /// DiscoveredSwap_txHash_logIndex_key until
+  /// prisma/operational/pairfi_discovery_swap_identity.sql proves the backfill
+  /// and drops it. Do not db push or migrate this model onto that database
+  /// before the script commits. This declaration does not drop the old index.
+  /// The generated client still lists the old unique until a later prisma generate.
+  @@unique([chainId, txHash, logIndex])
   @@index([marketId, timestamp])
   @@index([timestamp(sort: Desc)])
+}
+
+/// Identity of a discovery swap whose trade counter was applied. Survives raw-swap retention.
+/// Not a swap mirror: no amounts or prices.
+model DiscoverySwapReceipt {
+  chainId     Int
+  txHash      String
+  logIndex    Int
+  marketId    String
+  side        String
+  blockNumber BigInt
+
+  @@id([chainId, txHash, logIndex])
+  @@index([marketId, blockNumber])
+}
+
+/// Discovery candle or market-state range that must not be served as canonical.
+model DiscoveryHistoryGap {
+  id       String   @id
+  marketId String
+  interval String
+  openTime DateTime
+  reason   String
+
+  market DiscoveredMarket @relation(fields: [marketId], references: [id], onDelete: Restrict)
+
+  @@unique([marketId, interval, openTime])
 }
 
 model LiquiditySnapshot {
@@ -744,13 +883,15 @@ model DiscoveredCandle {
 }
 
 model DiscoveryIndexerState {
-  id         String   @id
-  chainId    Int
-  venueId    String
-  lastBlock  BigInt
-  safeBlock  BigInt
-  startBlock BigInt
-  updatedAt  DateTime @updatedAt
+  id             String   @id
+  chainId        Int
+  venueId        String
+  lastBlock      BigInt
+  safeBlock      BigInt
+  startBlock     BigInt
+  lastBlockHash  String?
+  lastParentHash String?
+  updatedAt      DateTime @updatedAt
 
   @@unique([chainId, venueId])
 }
@@ -1248,4 +1389,79 @@ model AgentEmailDelivery {
   lastError String?
   createdAt DateTime @default(now())
   @@index([status, nextAttemptAt])
+}
+
+// ---------------------------------------------------------------------------
+// Read-only market investigations. Additive. Does not alter discovery rows,
+// agent execution, or protocol state. Apply only to pairfi_evidence_dev
+// (INTELLIGENCE_DATABASE_URL). Never Discovery, Native, Agents, or Preview.
+// ---------------------------------------------------------------------------
+
+model MarketInvestigation {
+  id              String   @id
+  ownerId         String
+  idempotencyKey  String?
+  chainId         Int
+  venueId         String
+  poolId          String
+  status          String
+  windowStart     DateTime
+  windowEnd       DateTime
+  createdAt       DateTime @default(now())
+  completedAt     DateTime?
+  reportJson      Json
+  evidence        MarketInvestigationEvidence[]
+  @@unique([ownerId, idempotencyKey])
+  @@index([ownerId, createdAt])
+  @@index([chainId, venueId, poolId, createdAt])
+}
+
+model MarketInvestigationEvidence {
+  id              String @id
+  investigationId String
+  evidenceKey     String
+  category        String
+  recordJson      Json
+  investigation   MarketInvestigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  @@unique([investigationId, evidenceKey])
+}
+
+model MarketMonitoringRule {
+  id           String   @id
+  ownerId      String
+  chainId      Int
+  venueId      String
+  poolId       String
+  kind         String
+  thresholdBps Int?
+  createdAt    DateTime @default(now())
+  @@index([ownerId, createdAt])
+  @@index([ownerId, chainId, venueId, poolId])
+}
+
+// Durable monitoring-worker coordination. Separate from MarketMonitoringRule.
+// Apply only to pairfi_evidence_dev. Worker stays disabled unless
+// PAIRFI_MONITORING_WORKER_ENABLED=1 and is never started by Next.js.
+model MarketMonitoringWorkerLease {
+  id           String   @id
+  workerId     String
+  leaseUntil   DateTime
+  batchSize    Int
+  updatedAt    DateTime @default(now())
+  @@index([leaseUntil])
+}
+
+model MarketMonitoringEvaluation {
+  id              String   @id
+  ownerId         String
+  ruleId          String
+  investigationId String
+  triggered       Boolean
+  reason          String
+  freshnessOk     Boolean
+  coverageOk      Boolean
+  createdAt       DateTime @default(now())
+  @@unique([ownerId, ruleId, investigationId])
+  @@index([ownerId, createdAt])
+  @@index([ruleId, createdAt])
 }

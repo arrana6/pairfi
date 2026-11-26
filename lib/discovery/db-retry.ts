@@ -1,3 +1,5 @@
+import { isRecoveryStorageError } from "@/lib/indexer/recovery";
+import { isQuarantineStorageError } from "@/lib/indexer/public-quarantine";
 import { collectErrorText } from "./rpc";
 
 export type DbRetryOptions = {
@@ -12,6 +14,7 @@ export function isStorageFullError(err: unknown): boolean {
 }
 
 export function isTransientDbError(err: unknown): boolean {
+  if (isQuarantineStorageError(err) || isRecoveryStorageError(err)) return false;
   const code = (err as { code?: string })?.code;
   if (code === "P1001" || code === "P1017" || code === "P2024" || code === "53100") return true;
   const text = collectErrorText(err).toLowerCase();

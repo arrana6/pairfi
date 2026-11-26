@@ -322,6 +322,11 @@ export const WINDOW_COVERAGE_LABEL: Record<CoverageNote, string> = {
   unknown: "Coverage unknown",
 };
 
+/**
+ * Indexer certification (`freshness.metricsAsOf`) is the freshness anchor.
+ * Last swap is only a fallback when the venue cursor was not sent.
+ * The legacy top-level `metricsAsOf` is the 24h window end and must not mark a quiet or behind indexer as fresh.
+ */
 export function screenerRowFreshness(
   row: {
     freshness?: { lastSwapAt?: string | null; metricsAsOf?: string | null } | null;
@@ -330,13 +335,65 @@ export function screenerRowFreshness(
   },
   nowMs = Date.now(),
 ): { status: FreshnessStatus; ageSeconds: number | null } {
-  const anchor = row.freshness?.lastSwapAt ?? row.freshness?.metricsAsOf ?? row.lastSwapAt ?? row.metricsAsOf ?? null;
+  const anchor = row.freshness?.metricsAsOf ?? row.freshness?.lastSwapAt ?? row.lastSwapAt ?? null;
   if (!anchor) return { status: "unknown", ageSeconds: null };
   const parsed = Date.parse(anchor);
   if (!Number.isFinite(parsed)) return { status: "unknown", ageSeconds: null };
   const ageSeconds = Math.floor((nowMs - parsed) / 1000);
   if (!Number.isFinite(ageSeconds) || ageSeconds < 0) return { status: "unknown", ageSeconds: null };
   return { status: freshnessFromAge(ageSeconds, SCREENER_STALE_AFTER_SECONDS), ageSeconds };
+}
+
+/** Oldest readable checkpoint. One fresh venue does not make a stale venue fresh. */
+export function indexerCheckpointFreshness(
+  checkpoints: readonly { updatedAt?: string | null }[] | null | undefined,
+  nowMs = Date.now(),
+  staleAfterSeconds = SCREENER_STALE_AFTER_SECONDS,
+): { status: FreshnessStatus; ageSeconds: number | null } {
+  if (!checkpoints || checkpoints.length === 0) return { status: "unknown", ageSeconds: null };
+  let oldest: number | null = null;
+  for (const checkpoint of checkpoints) {
+    const parsed = Date.parse(checkpoint.updatedAt ?? "");
+    if (!Number.isFinite(parsed)) return { status: "unknown", ageSeconds: null };
+    if (oldest == null || parsed < oldest) oldest = parsed;
+  }
+  if (oldest == null) return { status: "unknown", ageSeconds: null };
+  const ageSeconds = Math.floor((nowMs - oldest) / 1000);
+  if (!Number.isFinite(ageSeconds) || ageSeconds < 0) return { status: "unknown", ageSeconds: null };
+  return { status: freshnessFromAge(ageSeconds, staleAfterSeconds), ageSeconds };
+}
+
+/** Honest catalog note. Complete flags describe PairFi's scan, not the whole chain. */
+export function indexingHistoryNote(
+  history: { v2Complete?: boolean; v4Complete?: boolean } | null | undefined,
+): string | null {
+  if (!history) return null;
+  const pending: string[] = [];
+  if (history.v2Complete === false) pending.push("Uniswap V2");
+  if (history.v4Complete === false) pending.push("Uniswap V4");
+  if (pending.length === 0) return null;
+  return `Historical indexing is still incomplete for ${pending.join(" and ")}. Listed pools are only the markets PairFi has indexed.`;
+}
+
+export const TERMINAL_SCREENER_RETURN_KEY = "pairfi.terminal.screener";
+
+/** Remember the screener URL so a market can return to the same board and filters. */
+export function rememberTerminalScreener(href: string): void {
+  if (typeof sessionStorage === "undefined") return;
+  if (!isTerminalScreenerHref(href)) return;
+  sessionStorage.setItem(TERMINAL_SCREENER_RETURN_KEY, href);
+}
+
+export function terminalScreenerReturnHref(fallback = "/discovery"): string {
+  if (typeof sessionStorage === "undefined") return fallback;
+  const raw = sessionStorage.getItem(TERMINAL_SCREENER_RETURN_KEY);
+  return raw && isTerminalScreenerHref(raw) ? raw : fallback;
+}
+
+function isTerminalScreenerHref(href: string): boolean {
+  if (!href.startsWith("/discovery") || href.startsWith("/discovery/markets")) return false;
+  if (href.includes("://") || href.includes("\\")) return false;
+  return true;
 }
 
 export function rankingUnavailableCopy(

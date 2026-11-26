@@ -47,6 +47,8 @@ export type DiscoveryIndexerStateMinAggregateOutputType = {
   lastBlock: bigint | null
   safeBlock: bigint | null
   startBlock: bigint | null
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date | null
 }
 
@@ -57,6 +59,8 @@ export type DiscoveryIndexerStateMaxAggregateOutputType = {
   lastBlock: bigint | null
   safeBlock: bigint | null
   startBlock: bigint | null
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date | null
 }
 
@@ -67,6 +71,8 @@ export type DiscoveryIndexerStateCountAggregateOutputType = {
   lastBlock: number
   safeBlock: number
   startBlock: number
+  lastBlockHash: number
+  lastParentHash: number
   updatedAt: number
   _all: number
 }
@@ -93,6 +99,8 @@ export type DiscoveryIndexerStateMinAggregateInputType = {
   lastBlock?: true
   safeBlock?: true
   startBlock?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
 }
 
@@ -103,6 +111,8 @@ export type DiscoveryIndexerStateMaxAggregateInputType = {
   lastBlock?: true
   safeBlock?: true
   startBlock?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
 }
 
@@ -113,6 +123,8 @@ export type DiscoveryIndexerStateCountAggregateInputType = {
   lastBlock?: true
   safeBlock?: true
   startBlock?: true
+  lastBlockHash?: true
+  lastParentHash?: true
   updatedAt?: true
   _all?: true
 }
@@ -210,6 +222,8 @@ export type DiscoveryIndexerStateGroupByOutputType = {
   lastBlock: bigint
   safeBlock: bigint
   startBlock: bigint
+  lastBlockHash: string | null
+  lastParentHash: string | null
   updatedAt: Date
   _count: DiscoveryIndexerStateCountAggregateOutputType | null
   _avg: DiscoveryIndexerStateAvgAggregateOutputType | null
@@ -243,6 +257,8 @@ export type DiscoveryIndexerStateWhereInput = {
   lastBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
   safeBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
   startBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
+  lastBlockHash?: Prisma.StringNullableFilter<"DiscoveryIndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableFilter<"DiscoveryIndexerState"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"DiscoveryIndexerState"> | Date | string
 }
 
@@ -253,6 +269,8 @@ export type DiscoveryIndexerStateOrderByWithRelationInput = {
   lastBlock?: Prisma.SortOrder
   safeBlock?: Prisma.SortOrder
   startBlock?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -267,6 +285,8 @@ export type DiscoveryIndexerStateWhereUniqueInput = Prisma.AtLeast<{
   lastBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
   safeBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
   startBlock?: Prisma.BigIntFilter<"DiscoveryIndexerState"> | bigint | number
+  lastBlockHash?: Prisma.StringNullableFilter<"DiscoveryIndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableFilter<"DiscoveryIndexerState"> | string | null
   updatedAt?: Prisma.DateTimeFilter<"DiscoveryIndexerState"> | Date | string
 }, "id" | "chainId_venueId">
 
@@ -277,6 +297,8 @@ export type DiscoveryIndexerStateOrderByWithAggregationInput = {
   lastBlock?: Prisma.SortOrder
   safeBlock?: Prisma.SortOrder
   startBlock?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.DiscoveryIndexerStateCountOrderByAggregateInput
   _avg?: Prisma.DiscoveryIndexerStateAvgOrderByAggregateInput
@@ -295,6 +317,8 @@ export type DiscoveryIndexerStateScalarWhereWithAggregatesInput = {
   lastBlock?: Prisma.BigIntWithAggregatesFilter<"DiscoveryIndexerState"> | bigint | number
   safeBlock?: Prisma.BigIntWithAggregatesFilter<"DiscoveryIndexerState"> | bigint | number
   startBlock?: Prisma.BigIntWithAggregatesFilter<"DiscoveryIndexerState"> | bigint | number
+  lastBlockHash?: Prisma.StringNullableWithAggregatesFilter<"DiscoveryIndexerState"> | string | null
+  lastParentHash?: Prisma.StringNullableWithAggregatesFilter<"DiscoveryIndexerState"> | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"DiscoveryIndexerState"> | Date | string
 }
 
@@ -305,6 +329,8 @@ export type DiscoveryIndexerStateCreateInput = {
   lastBlock: bigint | number
   safeBlock: bigint | number
   startBlock: bigint | number
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -315,6 +341,8 @@ export type DiscoveryIndexerStateUncheckedCreateInput = {
   lastBlock: bigint | number
   safeBlock: bigint | number
   startBlock: bigint | number
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -325,6 +353,8 @@ export type DiscoveryIndexerStateUpdateInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   safeBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   startBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -335,6 +365,8 @@ export type DiscoveryIndexerStateUncheckedUpdateInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   safeBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   startBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -345,6 +377,8 @@ export type DiscoveryIndexerStateCreateManyInput = {
   lastBlock: bigint | number
   safeBlock: bigint | number
   startBlock: bigint | number
+  lastBlockHash?: string | null
+  lastParentHash?: string | null
   updatedAt?: Date | string
 }
 
@@ -355,6 +389,8 @@ export type DiscoveryIndexerStateUpdateManyMutationInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   safeBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   startBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -365,6 +401,8 @@ export type DiscoveryIndexerStateUncheckedUpdateManyInput = {
   lastBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   safeBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   startBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  lastBlockHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastParentHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -380,6 +418,8 @@ export type DiscoveryIndexerStateCountOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   safeBlock?: Prisma.SortOrder
   startBlock?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -397,6 +437,8 @@ export type DiscoveryIndexerStateMaxOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   safeBlock?: Prisma.SortOrder
   startBlock?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -407,6 +449,8 @@ export type DiscoveryIndexerStateMinOrderByAggregateInput = {
   lastBlock?: Prisma.SortOrder
   safeBlock?: Prisma.SortOrder
   startBlock?: Prisma.SortOrder
+  lastBlockHash?: Prisma.SortOrder
+  lastParentHash?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -426,6 +470,8 @@ export type DiscoveryIndexerStateSelect<ExtArgs extends runtime.Types.Extensions
   lastBlock?: boolean
   safeBlock?: boolean
   startBlock?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["discoveryIndexerState"]>
 
@@ -436,6 +482,8 @@ export type DiscoveryIndexerStateSelectCreateManyAndReturn<ExtArgs extends runti
   lastBlock?: boolean
   safeBlock?: boolean
   startBlock?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["discoveryIndexerState"]>
 
@@ -446,6 +494,8 @@ export type DiscoveryIndexerStateSelectUpdateManyAndReturn<ExtArgs extends runti
   lastBlock?: boolean
   safeBlock?: boolean
   startBlock?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["discoveryIndexerState"]>
 
@@ -456,10 +506,12 @@ export type DiscoveryIndexerStateSelectScalar = {
   lastBlock?: boolean
   safeBlock?: boolean
   startBlock?: boolean
+  lastBlockHash?: boolean
+  lastParentHash?: boolean
   updatedAt?: boolean
 }
 
-export type DiscoveryIndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chainId" | "venueId" | "lastBlock" | "safeBlock" | "startBlock" | "updatedAt", ExtArgs["result"]["discoveryIndexerState"]>
+export type DiscoveryIndexerStateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "chainId" | "venueId" | "lastBlock" | "safeBlock" | "startBlock" | "lastBlockHash" | "lastParentHash" | "updatedAt", ExtArgs["result"]["discoveryIndexerState"]>
 
 export type $DiscoveryIndexerStatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "DiscoveryIndexerState"
@@ -471,6 +523,8 @@ export type $DiscoveryIndexerStatePayload<ExtArgs extends runtime.Types.Extensio
     lastBlock: bigint
     safeBlock: bigint
     startBlock: bigint
+    lastBlockHash: string | null
+    lastParentHash: string | null
     updatedAt: Date
   }, ExtArgs["result"]["discoveryIndexerState"]>
   composites: {}
@@ -901,6 +955,8 @@ export interface DiscoveryIndexerStateFieldRefs {
   readonly lastBlock: Prisma.FieldRef<"DiscoveryIndexerState", 'BigInt'>
   readonly safeBlock: Prisma.FieldRef<"DiscoveryIndexerState", 'BigInt'>
   readonly startBlock: Prisma.FieldRef<"DiscoveryIndexerState", 'BigInt'>
+  readonly lastBlockHash: Prisma.FieldRef<"DiscoveryIndexerState", 'String'>
+  readonly lastParentHash: Prisma.FieldRef<"DiscoveryIndexerState", 'String'>
   readonly updatedAt: Prisma.FieldRef<"DiscoveryIndexerState", 'DateTime'>
 }
     

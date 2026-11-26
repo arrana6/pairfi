@@ -502,6 +502,7 @@ export type DiscoveredMarketWhereInput = {
   swaps?: Prisma.DiscoveredSwapListRelationFilter
   snapshots?: Prisma.LiquiditySnapshotListRelationFilter
   candles?: Prisma.DiscoveredCandleListRelationFilter
+  historyGaps?: Prisma.DiscoveryHistoryGapListRelationFilter
 }
 
 export type DiscoveredMarketOrderByWithRelationInput = {
@@ -545,6 +546,7 @@ export type DiscoveredMarketOrderByWithRelationInput = {
   swaps?: Prisma.DiscoveredSwapOrderByRelationAggregateInput
   snapshots?: Prisma.LiquiditySnapshotOrderByRelationAggregateInput
   candles?: Prisma.DiscoveredCandleOrderByRelationAggregateInput
+  historyGaps?: Prisma.DiscoveryHistoryGapOrderByRelationAggregateInput
 }
 
 export type DiscoveredMarketWhereUniqueInput = Prisma.AtLeast<{
@@ -592,6 +594,7 @@ export type DiscoveredMarketWhereUniqueInput = Prisma.AtLeast<{
   swaps?: Prisma.DiscoveredSwapListRelationFilter
   snapshots?: Prisma.LiquiditySnapshotListRelationFilter
   candles?: Prisma.DiscoveredCandleListRelationFilter
+  historyGaps?: Prisma.DiscoveryHistoryGapListRelationFilter
 }, "id" | "marketKey" | "chainId_venueId_poolId">
 
 export type DiscoveredMarketOrderByWithAggregationInput = {
@@ -714,6 +717,7 @@ export type DiscoveredMarketCreateInput = {
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateInput = {
@@ -754,6 +758,7 @@ export type DiscoveredMarketUncheckedCreateInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUpdateInput = {
@@ -794,6 +799,7 @@ export type DiscoveredMarketUpdateInput = {
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateInput = {
@@ -834,6 +840,7 @@ export type DiscoveredMarketUncheckedUpdateInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketCreateManyInput = {
@@ -1234,14 +1241,6 @@ export type DiscoveredMarketUncheckedUpdateManyWithoutVenueNestedInput = {
   deleteMany?: Prisma.DiscoveredMarketScalarWhereInput | Prisma.DiscoveredMarketScalarWhereInput[]
 }
 
-export type NullableBigIntFieldUpdateOperationsInput = {
-  set?: bigint | number | null
-  increment?: bigint | number
-  decrement?: bigint | number
-  multiply?: bigint | number
-  divide?: bigint | number
-}
-
 export type DiscoveredMarketCreateNestedOneWithoutSwapsInput = {
   create?: Prisma.XOR<Prisma.DiscoveredMarketCreateWithoutSwapsInput, Prisma.DiscoveredMarketUncheckedCreateWithoutSwapsInput>
   connectOrCreate?: Prisma.DiscoveredMarketCreateOrConnectWithoutSwapsInput
@@ -1254,6 +1253,20 @@ export type DiscoveredMarketUpdateOneRequiredWithoutSwapsNestedInput = {
   upsert?: Prisma.DiscoveredMarketUpsertWithoutSwapsInput
   connect?: Prisma.DiscoveredMarketWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.DiscoveredMarketUpdateToOneWithWhereWithoutSwapsInput, Prisma.DiscoveredMarketUpdateWithoutSwapsInput>, Prisma.DiscoveredMarketUncheckedUpdateWithoutSwapsInput>
+}
+
+export type DiscoveredMarketCreateNestedOneWithoutHistoryGapsInput = {
+  create?: Prisma.XOR<Prisma.DiscoveredMarketCreateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedCreateWithoutHistoryGapsInput>
+  connectOrCreate?: Prisma.DiscoveredMarketCreateOrConnectWithoutHistoryGapsInput
+  connect?: Prisma.DiscoveredMarketWhereUniqueInput
+}
+
+export type DiscoveredMarketUpdateOneRequiredWithoutHistoryGapsNestedInput = {
+  create?: Prisma.XOR<Prisma.DiscoveredMarketCreateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedCreateWithoutHistoryGapsInput>
+  connectOrCreate?: Prisma.DiscoveredMarketCreateOrConnectWithoutHistoryGapsInput
+  upsert?: Prisma.DiscoveredMarketUpsertWithoutHistoryGapsInput
+  connect?: Prisma.DiscoveredMarketWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.DiscoveredMarketUpdateToOneWithWhereWithoutHistoryGapsInput, Prisma.DiscoveredMarketUpdateWithoutHistoryGapsInput>, Prisma.DiscoveredMarketUncheckedUpdateWithoutHistoryGapsInput>
 }
 
 export type DiscoveredMarketCreateNestedOneWithoutSnapshotsInput = {
@@ -1321,6 +1334,7 @@ export type DiscoveredMarketCreateWithoutBaseAssetInput = {
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutBaseAssetInput = {
@@ -1360,6 +1374,7 @@ export type DiscoveredMarketUncheckedCreateWithoutBaseAssetInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutBaseAssetInput = {
@@ -1409,6 +1424,7 @@ export type DiscoveredMarketCreateWithoutQuoteAssetInput = {
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutQuoteAssetInput = {
@@ -1448,6 +1464,7 @@ export type DiscoveredMarketUncheckedCreateWithoutQuoteAssetInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutQuoteAssetInput = {
@@ -1569,6 +1586,7 @@ export type DiscoveredMarketCreateWithoutVenueInput = {
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutVenueInput = {
@@ -1608,6 +1626,7 @@ export type DiscoveredMarketUncheckedCreateWithoutVenueInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutVenueInput = {
@@ -1673,6 +1692,7 @@ export type DiscoveredMarketCreateWithoutSwapsInput = {
   quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutSwapsInput = {
@@ -1712,6 +1732,7 @@ export type DiscoveredMarketUncheckedCreateWithoutSwapsInput = {
   updatedAt?: Date | string
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutSwapsInput = {
@@ -1767,6 +1788,7 @@ export type DiscoveredMarketUpdateWithoutSwapsInput = {
   quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutSwapsInput = {
@@ -1804,6 +1826,183 @@ export type DiscoveredMarketUncheckedUpdateWithoutSwapsInput = {
   createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
+  candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
+}
+
+export type DiscoveredMarketCreateWithoutHistoryGapsInput = {
+  id: string
+  chainId: number
+  marketKey: string
+  venueId: string
+  poolId: string
+  poolAddress?: string | null
+  currency0: string
+  currency1: string
+  feeTier?: number | null
+  hooks?: string | null
+  tickSpacing?: number | null
+  createdBlock: bigint | number
+  createdAt: Date | string
+  discoveredAt: Date | string
+  status: string
+  classification: string
+  sqrtPriceX96?: string | null
+  tick?: number | null
+  liquidity?: string | null
+  priceQuote?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  liquidityUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  tradeCount?: number
+  buyCount?: number
+  sellCount?: number
+  lastSwapAt?: Date | string | null
+  lastSwapBlock?: bigint | number | null
+  createdTxHash?: string | null
+  createdLogIndex?: number | null
+  metricsSince?: Date | string | null
+  updatedAt?: Date | string
+  venue: Prisma.MarketVenueCreateNestedOneWithoutMarketsInput
+  baseAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsBaseInput
+  quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
+  swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
+  snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
+  candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+}
+
+export type DiscoveredMarketUncheckedCreateWithoutHistoryGapsInput = {
+  id: string
+  chainId: number
+  marketKey: string
+  venueRowId: string
+  venueId: string
+  poolId: string
+  poolAddress?: string | null
+  baseAssetId: string
+  quoteAssetId: string
+  currency0: string
+  currency1: string
+  feeTier?: number | null
+  hooks?: string | null
+  tickSpacing?: number | null
+  createdBlock: bigint | number
+  createdAt: Date | string
+  discoveredAt: Date | string
+  status: string
+  classification: string
+  sqrtPriceX96?: string | null
+  tick?: number | null
+  liquidity?: string | null
+  priceQuote?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  liquidityUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  tradeCount?: number
+  buyCount?: number
+  sellCount?: number
+  lastSwapAt?: Date | string | null
+  lastSwapBlock?: bigint | number | null
+  createdTxHash?: string | null
+  createdLogIndex?: number | null
+  metricsSince?: Date | string | null
+  updatedAt?: Date | string
+  swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
+  snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
+  candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+}
+
+export type DiscoveredMarketCreateOrConnectWithoutHistoryGapsInput = {
+  where: Prisma.DiscoveredMarketWhereUniqueInput
+  create: Prisma.XOR<Prisma.DiscoveredMarketCreateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedCreateWithoutHistoryGapsInput>
+}
+
+export type DiscoveredMarketUpsertWithoutHistoryGapsInput = {
+  update: Prisma.XOR<Prisma.DiscoveredMarketUpdateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedUpdateWithoutHistoryGapsInput>
+  create: Prisma.XOR<Prisma.DiscoveredMarketCreateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedCreateWithoutHistoryGapsInput>
+  where?: Prisma.DiscoveredMarketWhereInput
+}
+
+export type DiscoveredMarketUpdateToOneWithWhereWithoutHistoryGapsInput = {
+  where?: Prisma.DiscoveredMarketWhereInput
+  data: Prisma.XOR<Prisma.DiscoveredMarketUpdateWithoutHistoryGapsInput, Prisma.DiscoveredMarketUncheckedUpdateWithoutHistoryGapsInput>
+}
+
+export type DiscoveredMarketUpdateWithoutHistoryGapsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  marketKey?: Prisma.StringFieldUpdateOperationsInput | string
+  venueId?: Prisma.StringFieldUpdateOperationsInput | string
+  poolId?: Prisma.StringFieldUpdateOperationsInput | string
+  poolAddress?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency0?: Prisma.StringFieldUpdateOperationsInput | string
+  currency1?: Prisma.StringFieldUpdateOperationsInput | string
+  feeTier?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  hooks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tickSpacing?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  createdBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  discoveredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  classification?: Prisma.StringFieldUpdateOperationsInput | string
+  sqrtPriceX96?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tick?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  liquidity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  priceQuote?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  liquidityUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  tradeCount?: Prisma.IntFieldUpdateOperationsInput | number
+  buyCount?: Prisma.IntFieldUpdateOperationsInput | number
+  sellCount?: Prisma.IntFieldUpdateOperationsInput | number
+  lastSwapAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  venue?: Prisma.MarketVenueUpdateOneRequiredWithoutMarketsNestedInput
+  baseAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsBaseNestedInput
+  quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
+  swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
+  snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
+  candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+}
+
+export type DiscoveredMarketUncheckedUpdateWithoutHistoryGapsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  chainId?: Prisma.IntFieldUpdateOperationsInput | number
+  marketKey?: Prisma.StringFieldUpdateOperationsInput | string
+  venueRowId?: Prisma.StringFieldUpdateOperationsInput | string
+  venueId?: Prisma.StringFieldUpdateOperationsInput | string
+  poolId?: Prisma.StringFieldUpdateOperationsInput | string
+  poolAddress?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  baseAssetId?: Prisma.StringFieldUpdateOperationsInput | string
+  quoteAssetId?: Prisma.StringFieldUpdateOperationsInput | string
+  currency0?: Prisma.StringFieldUpdateOperationsInput | string
+  currency1?: Prisma.StringFieldUpdateOperationsInput | string
+  feeTier?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  hooks?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tickSpacing?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  createdBlock?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  discoveredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  status?: Prisma.StringFieldUpdateOperationsInput | string
+  classification?: Prisma.StringFieldUpdateOperationsInput | string
+  sqrtPriceX96?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  tick?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  liquidity?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  priceQuote?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  liquidityUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  tradeCount?: Prisma.IntFieldUpdateOperationsInput | number
+  buyCount?: Prisma.IntFieldUpdateOperationsInput | number
+  sellCount?: Prisma.IntFieldUpdateOperationsInput | number
+  lastSwapAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastSwapBlock?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  createdTxHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdLogIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  metricsSince?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
 }
@@ -1845,6 +2044,7 @@ export type DiscoveredMarketCreateWithoutSnapshotsInput = {
   quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutSnapshotsInput = {
@@ -1884,6 +2084,7 @@ export type DiscoveredMarketUncheckedCreateWithoutSnapshotsInput = {
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   candles?: Prisma.DiscoveredCandleUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutSnapshotsInput = {
@@ -1939,6 +2140,7 @@ export type DiscoveredMarketUpdateWithoutSnapshotsInput = {
   quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutSnapshotsInput = {
@@ -1978,6 +2180,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutSnapshotsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketCreateWithoutCandlesInput = {
@@ -2017,6 +2220,7 @@ export type DiscoveredMarketCreateWithoutCandlesInput = {
   quoteAsset: Prisma.DiscoveredAssetCreateNestedOneWithoutMarketsAsQuoteInput
   swaps?: Prisma.DiscoveredSwapCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketUncheckedCreateWithoutCandlesInput = {
@@ -2056,6 +2260,7 @@ export type DiscoveredMarketUncheckedCreateWithoutCandlesInput = {
   updatedAt?: Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedCreateNestedManyWithoutMarketInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedCreateNestedManyWithoutMarketInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedCreateNestedManyWithoutMarketInput
 }
 
 export type DiscoveredMarketCreateOrConnectWithoutCandlesInput = {
@@ -2111,6 +2316,7 @@ export type DiscoveredMarketUpdateWithoutCandlesInput = {
   quoteAsset?: Prisma.DiscoveredAssetUpdateOneRequiredWithoutMarketsAsQuoteNestedInput
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutCandlesInput = {
@@ -2150,6 +2356,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutCandlesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketCreateManyBaseAssetInput = {
@@ -2261,6 +2468,7 @@ export type DiscoveredMarketUpdateWithoutBaseAssetInput = {
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutBaseAssetInput = {
@@ -2300,6 +2508,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutBaseAssetInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateManyWithoutBaseAssetInput = {
@@ -2375,6 +2584,7 @@ export type DiscoveredMarketUpdateWithoutQuoteAssetInput = {
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutQuoteAssetInput = {
@@ -2414,6 +2624,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutQuoteAssetInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateManyWithoutQuoteAssetInput = {
@@ -2525,6 +2736,7 @@ export type DiscoveredMarketUpdateWithoutVenueInput = {
   swaps?: Prisma.DiscoveredSwapUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateWithoutVenueInput = {
@@ -2564,6 +2776,7 @@ export type DiscoveredMarketUncheckedUpdateWithoutVenueInput = {
   swaps?: Prisma.DiscoveredSwapUncheckedUpdateManyWithoutMarketNestedInput
   snapshots?: Prisma.LiquiditySnapshotUncheckedUpdateManyWithoutMarketNestedInput
   candles?: Prisma.DiscoveredCandleUncheckedUpdateManyWithoutMarketNestedInput
+  historyGaps?: Prisma.DiscoveryHistoryGapUncheckedUpdateManyWithoutMarketNestedInput
 }
 
 export type DiscoveredMarketUncheckedUpdateManyWithoutVenueInput = {
@@ -2611,12 +2824,14 @@ export type DiscoveredMarketCountOutputType = {
   swaps: number
   snapshots: number
   candles: number
+  historyGaps: number
 }
 
 export type DiscoveredMarketCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   swaps?: boolean | DiscoveredMarketCountOutputTypeCountSwapsArgs
   snapshots?: boolean | DiscoveredMarketCountOutputTypeCountSnapshotsArgs
   candles?: boolean | DiscoveredMarketCountOutputTypeCountCandlesArgs
+  historyGaps?: boolean | DiscoveredMarketCountOutputTypeCountHistoryGapsArgs
 }
 
 /**
@@ -2648,6 +2863,13 @@ export type DiscoveredMarketCountOutputTypeCountSnapshotsArgs<ExtArgs extends ru
  */
 export type DiscoveredMarketCountOutputTypeCountCandlesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.DiscoveredCandleWhereInput
+}
+
+/**
+ * DiscoveredMarketCountOutputType without action
+ */
+export type DiscoveredMarketCountOutputTypeCountHistoryGapsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.DiscoveryHistoryGapWhereInput
 }
 
 
@@ -2692,6 +2914,7 @@ export type DiscoveredMarketSelect<ExtArgs extends runtime.Types.Extensions.Inte
   swaps?: boolean | Prisma.DiscoveredMarket$swapsArgs<ExtArgs>
   snapshots?: boolean | Prisma.DiscoveredMarket$snapshotsArgs<ExtArgs>
   candles?: boolean | Prisma.DiscoveredMarket$candlesArgs<ExtArgs>
+  historyGaps?: boolean | Prisma.DiscoveredMarket$historyGapsArgs<ExtArgs>
   _count?: boolean | Prisma.DiscoveredMarketCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["discoveredMarket"]>
 
@@ -2820,6 +3043,7 @@ export type DiscoveredMarketInclude<ExtArgs extends runtime.Types.Extensions.Int
   swaps?: boolean | Prisma.DiscoveredMarket$swapsArgs<ExtArgs>
   snapshots?: boolean | Prisma.DiscoveredMarket$snapshotsArgs<ExtArgs>
   candles?: boolean | Prisma.DiscoveredMarket$candlesArgs<ExtArgs>
+  historyGaps?: boolean | Prisma.DiscoveredMarket$historyGapsArgs<ExtArgs>
   _count?: boolean | Prisma.DiscoveredMarketCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type DiscoveredMarketIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2842,6 +3066,7 @@ export type $DiscoveredMarketPayload<ExtArgs extends runtime.Types.Extensions.In
     swaps: Prisma.$DiscoveredSwapPayload<ExtArgs>[]
     snapshots: Prisma.$LiquiditySnapshotPayload<ExtArgs>[]
     candles: Prisma.$DiscoveredCandlePayload<ExtArgs>[]
+    historyGaps: Prisma.$DiscoveryHistoryGapPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -3278,6 +3503,7 @@ export interface Prisma__DiscoveredMarketClient<T, Null = never, ExtArgs extends
   swaps<T extends Prisma.DiscoveredMarket$swapsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DiscoveredMarket$swapsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DiscoveredSwapPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   snapshots<T extends Prisma.DiscoveredMarket$snapshotsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DiscoveredMarket$snapshotsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LiquiditySnapshotPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   candles<T extends Prisma.DiscoveredMarket$candlesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DiscoveredMarket$candlesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DiscoveredCandlePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  historyGaps<T extends Prisma.DiscoveredMarket$historyGapsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.DiscoveredMarket$historyGapsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DiscoveryHistoryGapPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3811,6 +4037,30 @@ export type DiscoveredMarket$candlesArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.DiscoveredCandleScalarFieldEnum | Prisma.DiscoveredCandleScalarFieldEnum[]
+}
+
+/**
+ * DiscoveredMarket.historyGaps
+ */
+export type DiscoveredMarket$historyGapsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the DiscoveryHistoryGap
+   */
+  select?: Prisma.DiscoveryHistoryGapSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the DiscoveryHistoryGap
+   */
+  omit?: Prisma.DiscoveryHistoryGapOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.DiscoveryHistoryGapInclude<ExtArgs> | null
+  where?: Prisma.DiscoveryHistoryGapWhereInput
+  orderBy?: Prisma.DiscoveryHistoryGapOrderByWithRelationInput | Prisma.DiscoveryHistoryGapOrderByWithRelationInput[]
+  cursor?: Prisma.DiscoveryHistoryGapWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.DiscoveryHistoryGapScalarFieldEnum | Prisma.DiscoveryHistoryGapScalarFieldEnum[]
 }
 
 /**

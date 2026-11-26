@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
+import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
 import { ExplorerLink } from "@/components/explorer-link";
 import { ClientTime } from "@/components/client-time";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
@@ -50,6 +50,7 @@ import {
   V3_LIQUIDITY_USD_REASON,
   UNKNOWN_LIQUIDITY_USD_REASON,
   screenerRowFreshness,
+  terminalScreenerReturnHref,
 } from "@/components/terminal/market-screener-model";
 import { cn } from "@/lib/utils";
 
@@ -125,7 +126,7 @@ function liquidityLabel(m: DiscoveryMarketRow, baseSymbol: string, quoteSymbol: 
 }
 
 function priceLabel(m: DiscoveryMarketRow, quoteSymbol: string): string | null {
-  if (m.priceUsd != null) return formatUsd(m.priceUsd, false);
+  if (m.priceUsd != null) return formatUsdPrice(m.priceUsd);
   if (m.priceQuote != null) return formatQuotePrice(m.priceQuote, quoteSymbol);
   return null;
 }
@@ -192,9 +193,13 @@ function MarketPaneTabs({
 export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, className }: MarketWorkspaceProps) {
   const watchlist = useDiscoveryWatchlist();
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [backHref, setBackHref] = useState(TERMINAL_HOME_HREF);
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    setBackHref(terminalScreenerReturnHref(TERMINAL_HOME_HREF));
   }, []);
   const m = data.market;
   const ref = buildMarketRef(chainId, venueId, poolId, m.poolManager) ?? marketRefFrom({
@@ -244,7 +249,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const vol24 =
     m.volume24hUsd != null && String(m.volume24hUsd).trim() !== ""
       ? { value: formatUsd(m.volume24hUsd), reason: null as string | null }
-      : { value: null as string | null, reason: null as string | null };
+      : { value: null as string | null, reason: "24h USD volume was not reported for this pool." };
   const trades5 = formatWindowCount(windows?.m5?.trades, windows?.m5, "Trades");
   const buys5 = formatWindowCount(windows?.m5?.buys, windows?.m5, "Buys");
   const sells5 = formatWindowCount(windows?.m5?.sells, windows?.m5, "Sells");
@@ -260,37 +265,39 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
     trades5.value ??
     (m.trades24h != null ? formatCount(m.trades24h) : m.tradeCount != null ? formatCount(m.tradeCount) : null);
 
+  const shownPrice = price ?? (m.priceUsd != null ? formatUsdPrice(m.priceUsd) : null);
+  const shownVolume = vol24.value ?? vol1h.value ?? vol5.value;
   const stripItems: Stat[] = [
     {
       id: "price",
       label: "Price",
-      value: price ?? (m.priceUsd != null ? formatUsdPrice(m.priceUsd) : null),
-      reason: null,
+      value: shownPrice,
+      reason: shownPrice ? null : "No USD or quote price is indexed for this pool.",
       sub: windows?.m5?.priceChangePct != null ? <ChangeCell value={windows.m5.priceChangePct} /> : null,
     },
     {
       id: "chg1h",
       label: "1h",
       value: change1h != null ? <ChangeCell value={change1h} /> : null,
-      reason: null,
+      reason: change1h != null ? null : windows?.h1?.priceChangeReason ?? windows?.h1?.reason ?? "1h price change is unavailable.",
     },
     {
       id: "chg24h",
       label: "24h",
       value: change24h != null ? <ChangeCell value={change24h} /> : null,
-      reason: null,
+      reason: change24h != null ? null : "24h price change was not reported for this pool.",
     },
     {
       id: "liq",
       label: "Liquidity",
       value: liquidity.value,
-      reason: null,
+      reason: liquidity.value ? null : liquidity.reason,
     },
     {
       id: "vol",
       label: "Volume",
-      value: vol24.value ?? vol1h.value ?? vol5.value,
-      reason: null,
+      value: shownVolume,
+      reason: shownVolume ? null : vol24.reason ?? vol1h.reason ?? vol5.reason ?? "Volume was not reported for this pool.",
       sub:
         vol24.value != null ? (
           <span className="text-pf-fg-3">24h</span>
@@ -304,7 +311,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
       id: "txns",
       label: "Txns",
       value: txns,
-      reason: null,
+      reason: txns ? null : trades1h.reason ?? trades5.reason ?? "Transaction counts were not reported for a complete window.",
       sub:
         buys1h.value != null && sells1h.value != null ? (
           <span className="font-mono tabular-nums text-pf-fg-3">
@@ -321,7 +328,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   return (
     <TerminalSurface className={cn("flex min-w-0 flex-col gap-4", className)}>
       <nav className="pf-t-xs text-pf-fg-3">
-        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">
+        <Link href={backHref} className="text-pf-accent hover:underline">
           ← Terminal
         </Link>
       </nav>
@@ -373,7 +380,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
       <MarketPaneTabs
         chart={
           <Section title="Chart">
-            <DiscoveryMarketChart chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} />
+            <MarketChartInvestigation chainId={chainId} venueId={venueId} poolId={poolId} quoteSymbol={quoteSymbol} pairLabel={pairLabel} />
           </Section>
         }
         trades={
@@ -492,19 +499,19 @@ function WindowActivityTable({
                   {label}
                 </th>
                 <td className="px-2 py-2.5">
-                  <ChangeCell value={w.priceChangePct} />
+                  <ChangeCell value={w.priceChangePct} reason={w.priceChangePct == null ? w.priceChangeReason ?? w.reason : null} />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={vol.value} size="sm" />
+                  <MetricValue value={vol.value} reason={vol.reason} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? buys1h.value ?? buys.value : buys.value} size="sm" />
+                  <MetricValue value={key === "h1" ? buys1h.value ?? buys.value : buys.value} reason={key === "h1" ? buys1h.reason ?? buys.reason : buys.reason} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? sells1h.value ?? sells.value : sells.value} size="sm" />
+                  <MetricValue value={key === "h1" ? sells1h.value ?? sells.value : sells.value} reason={key === "h1" ? sells1h.reason ?? sells.reason : sells.reason} size="sm" />
                 </td>
                 <td className="px-2 py-2.5">
-                  <MetricValue value={key === "h1" ? trades1h.value ?? trades.value : trades.value} size="sm" />
+                  <MetricValue value={key === "h1" ? trades1h.value ?? trades.value : trades.value} reason={key === "h1" ? trades1h.reason ?? trades.reason : trades.reason} size="sm" />
                 </td>
               </tr>
             );
@@ -706,7 +713,7 @@ function TradesTable({
                   </td>
                   <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
-                    {s.priceUsd != null ? formatUsd(s.priceUsd, false) : formatQuotePrice(s.priceQuote, quoteSymbol)}
+                    {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
                   </td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
                     {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
@@ -827,7 +834,7 @@ function LargeTradesPanel({
                     </td>
                     <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
-                      {s.priceUsd != null ? formatUsd(s.priceUsd, false) : formatQuotePrice(s.priceQuote, quoteSymbol)}
+                      {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
                     </td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
                       {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}

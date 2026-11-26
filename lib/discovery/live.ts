@@ -28,13 +28,15 @@ import {
   LIVE_DEFAULT_RANGE,
   LIVE_MIN_RANGE,
 } from "./adaptive-logs";
-import { withRpcRetry } from "./rpc";
+import { canonicalHash, type CanonicalHeader } from "@/lib/indexer/canonical";
+import { noteRpcRateLimit, scheduledDiscoveryFetch, withRpcRetry } from "./rpc";
 import {
   discoveryBatchSize,
   discoveryChainId,
   discoveryConfirmations,
   discoveryLookbackBlocks,
   discoveryStartBlock,
+  robinhoodMainnetRpcUrl,
   robinhoodMainnetRpcUrls,
   robinhoodMainnetWsUrl,
   seedVenueRecords,
@@ -52,7 +54,12 @@ export function createDiscoveryClient(rpcUrl?: string): PublicClient {
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: list } },
   });
-  const transports: Transport[] = list.map((url) => http(url, { timeout: 45_000, batch: false }));
+  const transports: Transport[] = list.map((url) => http(url, {
+    timeout: 45_000,
+    batch: false,
+    retryCount: 0,
+    fetchFn: scheduledDiscoveryFetch,
+  }));
   return createPublicClient({
     chain,
     transport: transports.length === 1 ? transports[0] : fallback(transports),
@@ -260,9 +267,10 @@ export async function fetchV2RangeLogs(
     toBlock,
   });
   created.sort(compareLogs);
-  // Catch-up only needs PairCreated. Fan-out getLogs across every known V2 pair starves both venues.
+  // Live catalog uses one Swap+Sync scan, including catch-up. Skipping those logs would advance the
+  // checkpoint over trades and leave the market with no price. Per-pair fan-out stays near head only.
   let pairLogs: Log[] = [];
-  if (!catchUp && store instanceof LiveCatalogStore) {
+  if (store instanceof LiveCatalogStore) {
     const all = await getLogsSafe(client, { events: [V2_SWAP_EVENT, V2_SYNC_EVENT], fromBlock, toBlock, maxLogs: LIVE_CACHE_LIMITS.logs });
     pairLogs = await store.filterV2Logs(created, all);
     pairLogs.sort(compareLogs);
@@ -370,7 +378,8 @@ export async function ingestV2Range(
       });
       continue;
     }
-    if (catchUp) continue;
+    // Sync is the pool spot after the swap. Catch-up must apply it or the last
+    // execution price is left behind as if it were the reserve price.
     const sync = decodeV2Sync(log);
     if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
     else engine.stats.skippedMalformedLogs += 1;
@@ -528,6 +537,18 @@ export function liveCatchUpBatch(behind: bigint, failureStreak = 0, preferred = 
   return clampLiveRange(batch);
 }
 
+/**
+ * A catch-up range is not live coverage. A malformed log may have been a missed swap.
+ * Swaps for pools that are not in the catalog do not erase candles for pools that are.
+ */
+export function liveWindowIsComplete(input: {
+  catchUp: boolean;
+  malformedBefore: number;
+  malformedAfter: number;
+}): boolean {
+  return !input.catchUp && input.malformedAfter === input.malformedBefore;
+}
+
 export function liveIndexerHealth(input: {
   head: bigint;
   lastBlock: bigint;
@@ -562,6 +583,218 @@ function timestampFromLog(log: Log): Date | null {
 
 const blockTimestampCache = new BoundedLru<bigint, Date>(LIVE_CACHE_LIMITS.timestamps);
 
+/**
+ * Header identity from the same eth_getBlockByNumber response as the timestamp.
+ * A later canonical read reuses this instead of fetching the block again.
+ * The newest block of each verification is always read again.
+ */
+const HEADER_BATCH = 20;
+const observedBlockHeaders = new BoundedLru<bigint, ObservedBlockHeader>(8_192);
+
+export type ObservedBlockHeader = {
+  number: bigint;
+  hash: `0x${string}`;
+  parentHash: `0x${string}`;
+  timestamp: Date;
+};
+
+export type HeaderLoadStats = {
+  ms: number;
+  cacheHits: number;
+  batchBlocks: number;
+  singleBlocks: number;
+};
+
+export const discoveryRangeLoadStats = {
+  timestampBatchBlocks: 0,
+  timestampSingleBlocks: 0,
+  headerCacheHits: 0,
+  headerBatchBlocks: 0,
+  headerSingleBlocks: 0,
+};
+
+function batchUrlForClient(client: PublicClient): string | null {
+  const urls = client.chain?.rpcUrls?.default?.http ?? [];
+  const allowed = new Set(robinhoodMainnetRpcUrls());
+  for (const url of urls) {
+    if (allowed.has(url)) return url;
+  }
+  return null;
+}
+
+function rateLimitedError(message: string): Error {
+  const err = new Error(message) as Error & { status?: number };
+  err.status = 429;
+  return err;
+}
+
+function parseObservedHeader(block: bigint, result: unknown): ObservedBlockHeader | null {
+  if (!result || typeof result !== "object") return null;
+  const row = result as { number?: string | bigint; hash?: string | null; parentHash?: string | null; timestamp?: string | bigint };
+  if (row.hash == null || row.parentHash == null || row.timestamp == null || row.number == null) return null;
+  let number: bigint;
+  let sec: bigint;
+  try {
+    number = typeof row.number === "bigint" ? row.number : BigInt(row.number);
+    sec = typeof row.timestamp === "bigint" ? row.timestamp : BigInt(row.timestamp);
+  } catch {
+    return null;
+  }
+  if (number !== block || !canonicalHash(row.hash) || !canonicalHash(row.parentHash)) return null;
+  const ms = Number(sec) * 1000;
+  if (!Number.isFinite(ms) || sec <= 0n) return null;
+  return {
+    number,
+    hash: row.hash as `0x${string}`,
+    parentHash: row.parentHash as `0x${string}`,
+    timestamp: new Date(ms),
+  };
+}
+
+function rememberObservedHeader(header: ObservedBlockHeader) {
+  observedBlockHeaders.set(header.number, header);
+  rememberBlockTimestamp(header.number, header.timestamp);
+}
+
+export function dropObservedBlockHeaders(numbers: readonly bigint[]) {
+  for (const number of numbers) observedBlockHeaders.delete(number);
+}
+
+function takeObservedHeader(number: bigint): ObservedBlockHeader | undefined {
+  const hit = observedBlockHeaders.get(number);
+  if (!hit || hit.number !== number) return undefined;
+  if (!canonicalHash(hit.hash) || !canonicalHash(hit.parentHash)) return undefined;
+  return hit;
+}
+
+let headerBatchGate: Promise<void> = Promise.resolve();
+let nextHeaderBatchAt = 0;
+const HEADER_BATCH_GAP_MS = 800;
+
+/** One header batch at a time. Two venues each batching 40 blocks tripped HTTP 429. */
+function withHeaderBatchGate<T>(fn: () => Promise<T>): Promise<T> {
+  const previous = headerBatchGate;
+  let release: () => void = () => undefined;
+  headerBatchGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return previous.then(fn).finally(release);
+}
+
+async function fetchHeaderBatch(url: string, slice: bigint[]): Promise<{ headers: Map<bigint, ObservedBlockHeader> | null; rateLimited: boolean }> {
+  return withHeaderBatchGate(() => fetchHeaderBatchNow(url, slice));
+}
+
+async function fetchHeaderBatchNow(url: string, slice: bigint[]): Promise<{ headers: Map<bigint, ObservedBlockHeader> | null; rateLimited: boolean }> {
+  const wait = nextHeaderBatchAt - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  nextHeaderBatchAt = Date.now() + HEADER_BATCH_GAP_MS;
+  const response = await scheduledDiscoveryFetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(slice.map((block, id) => ({
+      jsonrpc: "2.0",
+      id,
+      method: "eth_getBlockByNumber",
+      params: [`0x${block.toString(16)}`, false],
+    }))),
+  }, { rateLimitPauseMs: 1_000 });
+  if (response.status === 429) return { headers: null, rateLimited: true };
+  if (!response.ok) return { headers: null, rateLimited: false };
+  const payload = await response.json() as unknown;
+  if (!Array.isArray(payload)) {
+    const code = (payload as { error?: { code?: number } } | null)?.error?.code;
+    if (code === 429) {
+      noteRpcRateLimit(1_000);
+      return { headers: null, rateLimited: true };
+    }
+    return { headers: null, rateLimited: false };
+  }
+  const headers = new Map<bigint, ObservedBlockHeader>();
+  for (const item of payload) {
+    const row = item as { id?: number; result?: unknown };
+    if (typeof row.id !== "number") return { headers: null, rateLimited: false };
+    const block = slice[row.id];
+    if (block == null) return { headers: null, rateLimited: false };
+    const header = parseObservedHeader(block, row.result);
+    if (!header) return { headers: null, rateLimited: false };
+    headers.set(block, header);
+  }
+  return headers.size === slice.length ? { headers, rateLimited: false } : { headers: null, rateLimited: false };
+}
+
+/** One batch of 20 at a time, 800ms apart. Faster bursts returned HTTP 429. */
+async function loadHeaderSlice(client: PublicClient, url: string | null, slice: bigint[], count: { batch: number; single: number }) {
+  if (url && slice.length >= 2) {
+    let loaded = await fetchHeaderBatch(url, slice);
+    for (let attempt = 0; !loaded.headers && loaded.rateLimited && attempt < 4; attempt += 1) {
+      loaded = await fetchHeaderBatch(url, slice);
+    }
+    if (loaded.headers) {
+      for (const header of loaded.headers.values()) rememberObservedHeader(header);
+      count.batch += slice.length;
+      return;
+    }
+    if (loaded.rateLimited) throw rateLimitedError("Discovery header batch was rate limited.");
+  }
+  for (const block of slice) {
+    const raw = await withRpcRetry(() => client.getBlock({ blockNumber: block }));
+    const header = parseObservedHeader(block, raw);
+    if (!header) throw new Error("RPC returned a malformed canonical header.");
+    rememberObservedHeader(header);
+    count.single += 1;
+  }
+}
+
+/**
+ * Canonical headers for a planned set. Cache hits keep the hash that was stored
+ * with the timestamp. The tip is dropped by the caller before a normal read so
+ * a reorg still changes the parent link. Pass fresh to ignore the cache.
+ */
+export async function readCanonicalHeaders(
+  client: PublicClient,
+  numbers: readonly bigint[],
+  opts: { fresh?: boolean } = {},
+): Promise<{ headers: CanonicalHeader[]; stats: HeaderLoadStats }> {
+  const started = Date.now();
+  const stats: HeaderLoadStats = { ms: 0, cacheHits: 0, batchBlocks: 0, singleBlocks: 0 };
+  if (numbers.length === 0) return { headers: [], stats };
+  if (opts.fresh) dropObservedBlockHeaders(numbers);
+  const missing: bigint[] = [];
+  for (const number of numbers) {
+    if (takeObservedHeader(number)) stats.cacheHits += 1;
+    else missing.push(number);
+  }
+  const url = batchUrlForClient(client);
+  const count = { batch: 0, single: 0 };
+  for (let offset = 0; offset < missing.length; offset += HEADER_BATCH) {
+    await loadHeaderSlice(client, url, missing.slice(offset, offset + HEADER_BATCH), count);
+  }
+  stats.batchBlocks = count.batch;
+  stats.singleBlocks = count.single;
+  discoveryRangeLoadStats.headerCacheHits += stats.cacheHits;
+  discoveryRangeLoadStats.headerBatchBlocks += stats.batchBlocks;
+  discoveryRangeLoadStats.headerSingleBlocks += stats.singleBlocks;
+  const headers: CanonicalHeader[] = [];
+  for (const number of numbers) {
+    const hit = takeObservedHeader(number);
+    if (!hit) throw new Error("RPC returned a malformed canonical header.");
+    headers.push({ number: hit.number, hash: hit.hash, parentHash: hit.parentHash });
+  }
+  stats.ms = Date.now() - started;
+  return { headers, stats };
+}
+
+/** Copy timestamps that belong to the verified header hash. Does not invent times. */
+export function applyVerifiedHeaderTimestamps(cache: Map<bigint, Date>, headers: readonly CanonicalHeader[]) {
+  for (const header of headers) {
+    const observed = takeObservedHeader(header.number);
+    if (!observed || observed.hash.toLowerCase() !== header.hash.toLowerCase()) continue;
+    cache.set(header.number, observed.timestamp);
+    rememberBlockTimestamp(header.number, observed.timestamp);
+  }
+}
+
 function rememberBlockTimestamp(block: bigint, ts: Date) {
   blockTimestampCache.set(block, ts);
 }
@@ -587,15 +820,49 @@ export async function prefetchBlockTimestamps(
       cache.set(block, global);
       continue;
     }
+    const observed = takeObservedHeader(block);
+    if (observed) {
+      cache.set(block, observed.timestamp);
+      rememberBlockTimestamp(block, observed.timestamp);
+      continue;
+    }
     missing.push(block);
   }
   if (missing.length === 0) return;
+  const url = batchUrlForClient(client);
+  const still: bigint[] = [];
+  if (url) {
+    for (let offset = 0; offset < missing.length; offset += HEADER_BATCH) {
+      const slice = missing.slice(offset, offset + HEADER_BATCH);
+      let loaded = await fetchHeaderBatch(url, slice);
+      for (let attempt = 0; !loaded.headers && loaded.rateLimited && attempt < 4; attempt += 1) {
+        loaded = await fetchHeaderBatch(url, slice);
+      }
+      if (loaded.rateLimited && !loaded.headers) throw rateLimitedError("Discovery header batch was rate limited.");
+      if (loaded.headers) {
+        for (const header of loaded.headers.values()) {
+          rememberObservedHeader(header);
+          cache.set(header.number, header.timestamp);
+        }
+        discoveryRangeLoadStats.timestampBatchBlocks += slice.length;
+        continue;
+      }
+      still.push(...slice);
+    }
+  } else {
+    still.push(...missing);
+  }
   let i = 0;
   async function worker() {
-    while (i < missing.length) {
+    while (i < still.length) {
       const idx = i;
       i += 1;
-      const block = missing[idx]!;
+      const block = still[idx]!;
+      const observed = takeObservedHeader(block);
+      if (observed) {
+        cache.set(block, observed.timestamp);
+        continue;
+      }
       const ts = await withRpcRetry(() => getBlockTimestamp(client, block), {
         retries: 8,
         baseDelayMs: 500,
@@ -603,9 +870,11 @@ export async function prefetchBlockTimestamps(
       });
       cache.set(block, ts);
       rememberBlockTimestamp(block, ts);
+      discoveryRangeLoadStats.timestampSingleBlocks += 1;
     }
   }
-  const n = Math.min(concurrency, missing.length);
+  if (still.length === 0) return;
+  const n = Math.min(concurrency, still.length);
   await Promise.all(Array.from({ length: n }, () => worker()));
 }
 
@@ -660,16 +929,14 @@ async function fillRangeTimestamps(
   catchUp: boolean,
 ) {
   await overlayLogTimestamps(cache, logs);
-  if (catchUp) {
-    await prefetchCatchUpTimestamps(client, cache, fromBlock, toBlock);
-    return;
-  }
   const missing: bigint[] = [];
   for (const log of logs) {
     if (log.blockNumber == null || cache.has(log.blockNumber)) continue;
     missing.push(log.blockNumber);
   }
+  // Candle buckets need the block time of each log. Interpolation is only for blocks with no log.
   await prefetchBlockTimestamps(client, cache, missing);
+  if (catchUp) await prefetchCatchUpTimestamps(client, cache, fromBlock, toBlock);
 }
 
 async function prefetchLogTimestamps(client: PublicClient, cache: Map<bigint, Date>, logs: Log[]) {
@@ -693,6 +960,12 @@ async function blockTime(client: PublicClient, cache: Map<bigint, Date>, block: 
   if (global) {
     cache.set(block, global);
     return global;
+  }
+  const observed = takeObservedHeader(block);
+  if (observed) {
+    cache.set(block, observed.timestamp);
+    rememberBlockTimestamp(block, observed.timestamp);
+    return observed.timestamp;
   }
   const ts = await withRpcRetry(() => getBlockTimestamp(client, block), {
     retries: 8,

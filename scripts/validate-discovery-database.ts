@@ -25,7 +25,9 @@ const accepted = "postgresql://pairfi:secret@127.0.0.1:1/pairfi_discovery";
 
 function clearDatabaseEnv() {
   for (const key of Object.keys(process.env)) {
-    if (key.includes("DATABASE") || key === "VERCEL") delete process.env[key];
+    if (key.includes("DATABASE") || key === "VERCEL" || key === "PAIRFI_LOCAL_DISCOVERY_CATALOG" || key === "PAIRFI_PUBLIC_WEB_RUNTIME" || key.startsWith("AWS_") || key.startsWith("ECS_") || key === "LAMBDA_TASK_ROOT") {
+      delete process.env[key];
+    }
   }
 }
 
@@ -63,6 +65,53 @@ async function main() {
     assert.equal(discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: "postgres://127.0.0.1:1/pairfi_discovery" }), "postgres://127.0.0.1:1/pairfi_discovery");
     assert.equal(opened.length, 0);
     console.log("PASS pairfi_discovery accepted");
+
+    const localCatalog = "postgresql://pairfi_evidence_read:secret@127.0.0.1:5432/pairfi";
+    const localOptIn = { PAIRFI_LOCAL_DISCOVERY_CATALOG: "pairfi" };
+    clearDatabaseEnv();
+    process.env.DISCOVERY_DATABASE_URL = localCatalog;
+    assert.throws(() => discoveryDatabaseUrl(), /Refusing pairfi/);
+    assert.throws(() => prisma.discoveredMarket.findFirst(), /Refusing pairfi/);
+    assert.equal(discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, ...localOptIn }), localCatalog);
+    process.env.PAIRFI_LOCAL_DISCOVERY_CATALOG = "pairfi";
+    assert.equal(discoveryDatabaseUrl(), localCatalog);
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read:secret@example.com:5432/pairfi", ...localOptIn }),
+      /Refusing example.com/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read:secret@localhost:5432/pairfi", ...localOptIn }),
+      /Refusing localhost/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read:secret@127.0.0.1:5433/pairfi", ...localOptIn }),
+      /Refusing 5433/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, ...localOptIn, NODE_ENV: "production" }),
+      /refused in production/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, ...localOptIn, VERCEL: "1" }),
+      /Hosted Preview cannot open DISCOVERY_DATABASE_URL/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, ...localOptIn, PAIRFI_PUBLIC_WEB_RUNTIME: "1" }),
+      /hosted runtimes/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({
+        DISCOVERY_DATABASE_URL: "postgresql://pairfi_evidence_read:secret@127.0.0.1:5432/pairfi_native_46630",
+        ...localOptIn,
+      }),
+      /Refusing pairfi_native_46630/,
+    );
+    assert.throws(
+      () => discoveryDatabaseUrl({ DISCOVERY_DATABASE_URL: localCatalog, DATABASE_URL: localCatalog, ...localOptIn }),
+      /separate from DATABASE_URL/,
+    );
+    assert.equal(opened.length, 0);
+    console.log("PASS local pairfi requires opt-in, loopback port 5432, and a non-production runtime");
 
     clearDatabaseEnv();
     process.env.DATABASE_URL = accepted;

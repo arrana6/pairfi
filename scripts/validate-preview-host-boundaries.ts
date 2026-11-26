@@ -75,15 +75,20 @@ async function assertUrlResolversRefuseHosted() {
   process.env.DATABASE_URL = "postgresql://fixture:fixture@127.0.0.1:1/pairfi_native_46630";
   process.env.PAIRFI_NATIVE_DATABASE_URL = process.env.DATABASE_URL;
 
+  process.env.INTELLIGENCE_DATABASE_URL = "postgresql://pairfi_evidence@127.0.0.1:1/pairfi_evidence_dev";
   const { discoveryDatabaseUrl } = await import("../lib/discovery/db");
   const { agentsDatabaseUrl } = await import("../lib/agents/db");
+  const { intelligenceDatabaseUrl } = await import("../lib/intelligence/evidence/database");
+  const { discoveryReadUrl } = await import("../lib/intelligence/evidence/discovery-read");
 
   const started = Date.now();
   assert.throws(() => discoveryDatabaseUrl(), /Hosted Preview cannot open DISCOVERY_DATABASE_URL/);
   assert.throws(() => agentsDatabaseUrl(), /Hosted Preview cannot open AGENTS_DATABASE_URL/);
+  assert.throws(() => intelligenceDatabaseUrl(), /Hosted Preview cannot open the investigation database/);
+  assert.throws(() => discoveryReadUrl(), /Hosted Preview cannot open the Discovery database/);
   assert.ok(Date.now() - started < 200, "VERCEL=1 URL resolvers waited on a database");
   assertNoSocket("VERCEL=1 URL resolvers");
-  console.log("PASS VERCEL=1 URL resolvers refuse Discovery/Agents DB before any socket");
+  console.log("PASS VERCEL=1 URL resolvers refuse Discovery, Agents, and Evidence DB before any socket");
 }
 
 function assertOwnedModulesNeverLoadDbUrls() {
@@ -188,7 +193,12 @@ async function main() {
   try {
     assertVercelGateBeforePrisma(read("lib/discovery/db.ts"), "lib/discovery/db.ts");
     assertVercelGateBeforePrisma(read("lib/agents/db.ts"), "lib/agents/db.ts");
+    const evidenceDb = read("lib/intelligence/evidence/database.ts");
+    const evidenceRead = read("lib/intelligence/evidence/discovery-read.ts");
+    assert.ok(evidenceDb.indexOf('env.VERCEL === "1"') < evidenceDb.indexOf("new pg.Pool"));
+    assert.ok(evidenceRead.indexOf('env.VERCEL === "1"') < evidenceRead.indexOf("new pg.Pool"));
     console.log("PASS source: Discovery/Agents DB modules refuse VERCEL=1 before PrismaPg");
+    console.log("PASS source: Evidence and Discovery-read pools stay behind the VERCEL=1 gate");
 
     await assertUrlResolversRefuseHosted();
     assertOwnedModulesNeverLoadDbUrls();

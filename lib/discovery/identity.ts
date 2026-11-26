@@ -59,7 +59,13 @@ export function parseMarketKey(key: string): { chainId: number; venueId: string;
   return { chainId, venueId, poolId };
 }
 
-export function swapId(txHash: string, logIndex: number): string {
+/** Chain-scoped raw swap id. Matches DiscoverySwapReceipt identity. */
+export function swapId(chainId: number, txHash: string, logIndex: number): string {
+  return `${chainId}:${txHash.toLowerCase()}:${logIndex}`;
+}
+
+/** Id written before chain-scoped identity. Lookup only. Do not create new rows with it. */
+export function legacySwapId(txHash: string, logIndex: number): string {
   return `${txHash.toLowerCase()}:${logIndex}`;
 }
 

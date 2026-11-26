@@ -247,6 +247,7 @@ export type TokenWhereInput = {
   metadata?: Prisma.XOR<Prisma.TokenMetadataNullableScalarRelationFilter, Prisma.TokenMetadataWhereInput> | null
   pairs?: Prisma.PairListRelationFilter
   holders?: Prisma.HolderListRelationFilter
+  quarantine?: Prisma.XOR<Prisma.TokenQuarantineNullableScalarRelationFilter, Prisma.TokenQuarantineWhereInput> | null
 }
 
 export type TokenOrderByWithRelationInput = {
@@ -261,6 +262,7 @@ export type TokenOrderByWithRelationInput = {
   metadata?: Prisma.TokenMetadataOrderByWithRelationInput
   pairs?: Prisma.PairOrderByRelationAggregateInput
   holders?: Prisma.HolderOrderByRelationAggregateInput
+  quarantine?: Prisma.TokenQuarantineOrderByWithRelationInput
 }
 
 export type TokenWhereUniqueInput = Prisma.AtLeast<{
@@ -278,6 +280,7 @@ export type TokenWhereUniqueInput = Prisma.AtLeast<{
   metadata?: Prisma.XOR<Prisma.TokenMetadataNullableScalarRelationFilter, Prisma.TokenMetadataWhereInput> | null
   pairs?: Prisma.PairListRelationFilter
   holders?: Prisma.HolderListRelationFilter
+  quarantine?: Prisma.XOR<Prisma.TokenQuarantineNullableScalarRelationFilter, Prisma.TokenQuarantineWhereInput> | null
 }, "address">
 
 export type TokenOrderByWithAggregationInput = {
@@ -322,6 +325,7 @@ export type TokenCreateInput = {
   metadata?: Prisma.TokenMetadataCreateNestedOneWithoutTokenInput
   pairs?: Prisma.PairCreateNestedManyWithoutBaseInput
   holders?: Prisma.HolderCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineCreateNestedOneWithoutTokenInput
 }
 
 export type TokenUncheckedCreateInput = {
@@ -336,6 +340,7 @@ export type TokenUncheckedCreateInput = {
   metadata?: Prisma.TokenMetadataUncheckedCreateNestedOneWithoutTokenInput
   pairs?: Prisma.PairUncheckedCreateNestedManyWithoutBaseInput
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineUncheckedCreateNestedOneWithoutTokenInput
 }
 
 export type TokenUpdateInput = {
@@ -350,6 +355,7 @@ export type TokenUpdateInput = {
   metadata?: Prisma.TokenMetadataUpdateOneWithoutTokenNestedInput
   pairs?: Prisma.PairUpdateManyWithoutBaseNestedInput
   holders?: Prisma.HolderUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenUncheckedUpdateInput = {
@@ -364,6 +370,7 @@ export type TokenUncheckedUpdateInput = {
   metadata?: Prisma.TokenMetadataUncheckedUpdateOneWithoutTokenNestedInput
   pairs?: Prisma.PairUncheckedUpdateManyWithoutBaseNestedInput
   holders?: Prisma.HolderUncheckedUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUncheckedUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenCreateManyInput = {
@@ -504,6 +511,20 @@ export type TokenUpdateOneRequiredWithoutHoldersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.TokenUpdateToOneWithWhereWithoutHoldersInput, Prisma.TokenUpdateWithoutHoldersInput>, Prisma.TokenUncheckedUpdateWithoutHoldersInput>
 }
 
+export type TokenCreateNestedOneWithoutQuarantineInput = {
+  create?: Prisma.XOR<Prisma.TokenCreateWithoutQuarantineInput, Prisma.TokenUncheckedCreateWithoutQuarantineInput>
+  connectOrCreate?: Prisma.TokenCreateOrConnectWithoutQuarantineInput
+  connect?: Prisma.TokenWhereUniqueInput
+}
+
+export type TokenUpdateOneRequiredWithoutQuarantineNestedInput = {
+  create?: Prisma.XOR<Prisma.TokenCreateWithoutQuarantineInput, Prisma.TokenUncheckedCreateWithoutQuarantineInput>
+  connectOrCreate?: Prisma.TokenCreateOrConnectWithoutQuarantineInput
+  upsert?: Prisma.TokenUpsertWithoutQuarantineInput
+  connect?: Prisma.TokenWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TokenUpdateToOneWithWhereWithoutQuarantineInput, Prisma.TokenUpdateWithoutQuarantineInput>, Prisma.TokenUncheckedUpdateWithoutQuarantineInput>
+}
+
 export type TokenCreateWithoutMetadataInput = {
   address: string
   name: string
@@ -515,6 +536,7 @@ export type TokenCreateWithoutMetadataInput = {
   blockNumber: bigint | number
   pairs?: Prisma.PairCreateNestedManyWithoutBaseInput
   holders?: Prisma.HolderCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineCreateNestedOneWithoutTokenInput
 }
 
 export type TokenUncheckedCreateWithoutMetadataInput = {
@@ -528,6 +550,7 @@ export type TokenUncheckedCreateWithoutMetadataInput = {
   blockNumber: bigint | number
   pairs?: Prisma.PairUncheckedCreateNestedManyWithoutBaseInput
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineUncheckedCreateNestedOneWithoutTokenInput
 }
 
 export type TokenCreateOrConnectWithoutMetadataInput = {
@@ -557,6 +580,7 @@ export type TokenUpdateWithoutMetadataInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   pairs?: Prisma.PairUpdateManyWithoutBaseNestedInput
   holders?: Prisma.HolderUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenUncheckedUpdateWithoutMetadataInput = {
@@ -570,6 +594,7 @@ export type TokenUncheckedUpdateWithoutMetadataInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   pairs?: Prisma.PairUncheckedUpdateManyWithoutBaseNestedInput
   holders?: Prisma.HolderUncheckedUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUncheckedUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenCreateWithoutPairsInput = {
@@ -583,6 +608,7 @@ export type TokenCreateWithoutPairsInput = {
   blockNumber: bigint | number
   metadata?: Prisma.TokenMetadataCreateNestedOneWithoutTokenInput
   holders?: Prisma.HolderCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineCreateNestedOneWithoutTokenInput
 }
 
 export type TokenUncheckedCreateWithoutPairsInput = {
@@ -596,6 +622,7 @@ export type TokenUncheckedCreateWithoutPairsInput = {
   blockNumber: bigint | number
   metadata?: Prisma.TokenMetadataUncheckedCreateNestedOneWithoutTokenInput
   holders?: Prisma.HolderUncheckedCreateNestedManyWithoutTokenInput
+  quarantine?: Prisma.TokenQuarantineUncheckedCreateNestedOneWithoutTokenInput
 }
 
 export type TokenCreateOrConnectWithoutPairsInput = {
@@ -625,6 +652,7 @@ export type TokenUpdateWithoutPairsInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   metadata?: Prisma.TokenMetadataUpdateOneWithoutTokenNestedInput
   holders?: Prisma.HolderUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenUncheckedUpdateWithoutPairsInput = {
@@ -638,6 +666,7 @@ export type TokenUncheckedUpdateWithoutPairsInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   metadata?: Prisma.TokenMetadataUncheckedUpdateOneWithoutTokenNestedInput
   holders?: Prisma.HolderUncheckedUpdateManyWithoutTokenNestedInput
+  quarantine?: Prisma.TokenQuarantineUncheckedUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenCreateWithoutHoldersInput = {
@@ -651,6 +680,7 @@ export type TokenCreateWithoutHoldersInput = {
   blockNumber: bigint | number
   metadata?: Prisma.TokenMetadataCreateNestedOneWithoutTokenInput
   pairs?: Prisma.PairCreateNestedManyWithoutBaseInput
+  quarantine?: Prisma.TokenQuarantineCreateNestedOneWithoutTokenInput
 }
 
 export type TokenUncheckedCreateWithoutHoldersInput = {
@@ -664,6 +694,7 @@ export type TokenUncheckedCreateWithoutHoldersInput = {
   blockNumber: bigint | number
   metadata?: Prisma.TokenMetadataUncheckedCreateNestedOneWithoutTokenInput
   pairs?: Prisma.PairUncheckedCreateNestedManyWithoutBaseInput
+  quarantine?: Prisma.TokenQuarantineUncheckedCreateNestedOneWithoutTokenInput
 }
 
 export type TokenCreateOrConnectWithoutHoldersInput = {
@@ -693,6 +724,7 @@ export type TokenUpdateWithoutHoldersInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   metadata?: Prisma.TokenMetadataUpdateOneWithoutTokenNestedInput
   pairs?: Prisma.PairUpdateManyWithoutBaseNestedInput
+  quarantine?: Prisma.TokenQuarantineUpdateOneWithoutTokenNestedInput
 }
 
 export type TokenUncheckedUpdateWithoutHoldersInput = {
@@ -706,6 +738,79 @@ export type TokenUncheckedUpdateWithoutHoldersInput = {
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   metadata?: Prisma.TokenMetadataUncheckedUpdateOneWithoutTokenNestedInput
   pairs?: Prisma.PairUncheckedUpdateManyWithoutBaseNestedInput
+  quarantine?: Prisma.TokenQuarantineUncheckedUpdateOneWithoutTokenNestedInput
+}
+
+export type TokenCreateWithoutQuarantineInput = {
+  address: string
+  name: string
+  symbol: string
+  totalSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creator: string
+  createdAt: Date | string
+  txHash: string
+  blockNumber: bigint | number
+  metadata?: Prisma.TokenMetadataCreateNestedOneWithoutTokenInput
+  pairs?: Prisma.PairCreateNestedManyWithoutBaseInput
+  holders?: Prisma.HolderCreateNestedManyWithoutTokenInput
+}
+
+export type TokenUncheckedCreateWithoutQuarantineInput = {
+  address: string
+  name: string
+  symbol: string
+  totalSupply: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creator: string
+  createdAt: Date | string
+  txHash: string
+  blockNumber: bigint | number
+  metadata?: Prisma.TokenMetadataUncheckedCreateNestedOneWithoutTokenInput
+  pairs?: Prisma.PairUncheckedCreateNestedManyWithoutBaseInput
+  holders?: Prisma.HolderUncheckedCreateNestedManyWithoutTokenInput
+}
+
+export type TokenCreateOrConnectWithoutQuarantineInput = {
+  where: Prisma.TokenWhereUniqueInput
+  create: Prisma.XOR<Prisma.TokenCreateWithoutQuarantineInput, Prisma.TokenUncheckedCreateWithoutQuarantineInput>
+}
+
+export type TokenUpsertWithoutQuarantineInput = {
+  update: Prisma.XOR<Prisma.TokenUpdateWithoutQuarantineInput, Prisma.TokenUncheckedUpdateWithoutQuarantineInput>
+  create: Prisma.XOR<Prisma.TokenCreateWithoutQuarantineInput, Prisma.TokenUncheckedCreateWithoutQuarantineInput>
+  where?: Prisma.TokenWhereInput
+}
+
+export type TokenUpdateToOneWithWhereWithoutQuarantineInput = {
+  where?: Prisma.TokenWhereInput
+  data: Prisma.XOR<Prisma.TokenUpdateWithoutQuarantineInput, Prisma.TokenUncheckedUpdateWithoutQuarantineInput>
+}
+
+export type TokenUpdateWithoutQuarantineInput = {
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  symbol?: Prisma.StringFieldUpdateOperationsInput | string
+  totalSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creator?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  metadata?: Prisma.TokenMetadataUpdateOneWithoutTokenNestedInput
+  pairs?: Prisma.PairUpdateManyWithoutBaseNestedInput
+  holders?: Prisma.HolderUpdateManyWithoutTokenNestedInput
+}
+
+export type TokenUncheckedUpdateWithoutQuarantineInput = {
+  address?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  symbol?: Prisma.StringFieldUpdateOperationsInput | string
+  totalSupply?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creator?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  metadata?: Prisma.TokenMetadataUncheckedUpdateOneWithoutTokenNestedInput
+  pairs?: Prisma.PairUncheckedUpdateManyWithoutBaseNestedInput
+  holders?: Prisma.HolderUncheckedUpdateManyWithoutTokenNestedInput
 }
 
 
@@ -760,6 +865,7 @@ export type TokenSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   metadata?: boolean | Prisma.Token$metadataArgs<ExtArgs>
   pairs?: boolean | Prisma.Token$pairsArgs<ExtArgs>
   holders?: boolean | Prisma.Token$holdersArgs<ExtArgs>
+  quarantine?: boolean | Prisma.Token$quarantineArgs<ExtArgs>
   _count?: boolean | Prisma.TokenCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["token"]>
 
@@ -801,6 +907,7 @@ export type TokenInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   metadata?: boolean | Prisma.Token$metadataArgs<ExtArgs>
   pairs?: boolean | Prisma.Token$pairsArgs<ExtArgs>
   holders?: boolean | Prisma.Token$holdersArgs<ExtArgs>
+  quarantine?: boolean | Prisma.Token$quarantineArgs<ExtArgs>
   _count?: boolean | Prisma.TokenCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type TokenIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -812,6 +919,7 @@ export type $TokenPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     metadata: Prisma.$TokenMetadataPayload<ExtArgs> | null
     pairs: Prisma.$PairPayload<ExtArgs>[]
     holders: Prisma.$HolderPayload<ExtArgs>[]
+    quarantine: Prisma.$TokenQuarantinePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     address: string
@@ -1219,6 +1327,7 @@ export interface Prisma__TokenClient<T, Null = never, ExtArgs extends runtime.Ty
   metadata<T extends Prisma.Token$metadataArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Token$metadataArgs<ExtArgs>>): Prisma.Prisma__TokenMetadataClient<runtime.Types.Result.GetResult<Prisma.$TokenMetadataPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   pairs<T extends Prisma.Token$pairsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Token$pairsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PairPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   holders<T extends Prisma.Token$holdersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Token$holdersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$HolderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  quarantine<T extends Prisma.Token$quarantineArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Token$quarantineArgs<ExtArgs>>): Prisma.Prisma__TokenQuarantineClient<runtime.Types.Result.GetResult<Prisma.$TokenQuarantinePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1713,6 +1822,25 @@ export type Token$holdersArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   distinct?: Prisma.HolderScalarFieldEnum | Prisma.HolderScalarFieldEnum[]
+}
+
+/**
+ * Token.quarantine
+ */
+export type Token$quarantineArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TokenQuarantine
+   */
+  select?: Prisma.TokenQuarantineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TokenQuarantine
+   */
+  omit?: Prisma.TokenQuarantineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TokenQuarantineInclude<ExtArgs> | null
+  where?: Prisma.TokenQuarantineWhereInput
 }
 
 /**

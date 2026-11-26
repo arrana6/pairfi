@@ -1,13 +1,38 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
+import { hostedPublicWebRuntime } from "@/lib/server/hosted-environment";
 
 const globalForDiscovery = globalThis as unknown as { discoveryPrisma?: PrismaClient };
 
 const REQUIRED_DATABASE = "pairfi_discovery";
+/**
+ * Colima development catalog. Not a name allowlist: accepted only with
+ * PAIRFI_LOCAL_DISCOVERY_CATALOG=pairfi on 127.0.0.1:5432, outside production.
+ */
+const LOCAL_CATALOG_DATABASE = "pairfi";
+const LOCAL_CATALOG_OPT_IN = "PAIRFI_LOCAL_DISCOVERY_CATALOG";
+const LOCAL_CATALOG_PORT = "5432";
 
 function sameDatabaseUrl(url: string, other: string | undefined): boolean {
   const value = other?.trim();
   return Boolean(value) && url === value;
+}
+
+/** Null when the local Colima exception applies. Otherwise the refusal reason. */
+function localCatalogRefusal(env: Record<string, string | undefined>, parsed: URL): string | null {
+  if (env[LOCAL_CATALOG_OPT_IN] !== LOCAL_CATALOG_DATABASE) {
+    return `set ${LOCAL_CATALOG_OPT_IN}=${LOCAL_CATALOG_DATABASE} for the local development catalog`;
+  }
+  if (parsed.hostname !== "127.0.0.1") {
+    return `local catalog requires a verified loopback host 127.0.0.1. Refusing ${parsed.hostname || "an empty host"}`;
+  }
+  if (parsed.port !== LOCAL_CATALOG_PORT) {
+    return `local catalog requires port ${LOCAL_CATALOG_PORT}. Refusing ${parsed.port || "an empty port"}`;
+  }
+  if (env.NODE_ENV === "production" || hostedPublicWebRuntime(env)) {
+    return "local catalog is refused in production and hosted runtimes";
+  }
+  return null;
 }
 
 /**
@@ -39,6 +64,13 @@ export function discoveryDatabaseUrl(env: Record<string, string | undefined> = p
     throw new Error("DISCOVERY_DATABASE_URL must be a PostgreSQL URL.");
   }
   const name = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+  if (name === LOCAL_CATALOG_DATABASE) {
+    const refusal = localCatalogRefusal(env, parsed);
+    if (refusal) {
+      throw new Error(`Discovery database must be ${REQUIRED_DATABASE}. Refusing ${name}: ${refusal}.`);
+    }
+    return url;
+  }
   if (name !== REQUIRED_DATABASE) {
     throw new Error(`Discovery database must be ${REQUIRED_DATABASE}. Refusing ${name || "an empty database name"}.`);
   }

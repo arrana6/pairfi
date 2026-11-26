@@ -27,10 +27,12 @@ export type AggregateFeeChange = {
 }
 
 export type FeeChangeAvgAggregateOutputType = {
+  logIndex: number | null
   blockNumber: number | null
 }
 
 export type FeeChangeSumAggregateOutputType = {
+  logIndex: number | null
   blockNumber: bigint | null
 }
 
@@ -41,6 +43,7 @@ export type FeeChangeMinAggregateOutputType = {
   current: string | null
   changedBy: string | null
   txHash: string | null
+  logIndex: number | null
   blockNumber: bigint | null
   timestamp: Date | null
 }
@@ -52,6 +55,7 @@ export type FeeChangeMaxAggregateOutputType = {
   current: string | null
   changedBy: string | null
   txHash: string | null
+  logIndex: number | null
   blockNumber: bigint | null
   timestamp: Date | null
 }
@@ -63,6 +67,7 @@ export type FeeChangeCountAggregateOutputType = {
   current: number
   changedBy: number
   txHash: number
+  logIndex: number
   blockNumber: number
   timestamp: number
   _all: number
@@ -70,10 +75,12 @@ export type FeeChangeCountAggregateOutputType = {
 
 
 export type FeeChangeAvgAggregateInputType = {
+  logIndex?: true
   blockNumber?: true
 }
 
 export type FeeChangeSumAggregateInputType = {
+  logIndex?: true
   blockNumber?: true
 }
 
@@ -84,6 +91,7 @@ export type FeeChangeMinAggregateInputType = {
   current?: true
   changedBy?: true
   txHash?: true
+  logIndex?: true
   blockNumber?: true
   timestamp?: true
 }
@@ -95,6 +103,7 @@ export type FeeChangeMaxAggregateInputType = {
   current?: true
   changedBy?: true
   txHash?: true
+  logIndex?: true
   blockNumber?: true
   timestamp?: true
 }
@@ -106,6 +115,7 @@ export type FeeChangeCountAggregateInputType = {
   current?: true
   changedBy?: true
   txHash?: true
+  logIndex?: true
   blockNumber?: true
   timestamp?: true
   _all?: true
@@ -204,6 +214,7 @@ export type FeeChangeGroupByOutputType = {
   current: string
   changedBy: string
   txHash: string
+  logIndex: number | null
   blockNumber: bigint
   timestamp: Date
   _count: FeeChangeCountAggregateOutputType | null
@@ -238,6 +249,7 @@ export type FeeChangeWhereInput = {
   current?: Prisma.StringFilter<"FeeChange"> | string
   changedBy?: Prisma.StringFilter<"FeeChange"> | string
   txHash?: Prisma.StringFilter<"FeeChange"> | string
+  logIndex?: Prisma.IntNullableFilter<"FeeChange"> | number | null
   blockNumber?: Prisma.BigIntFilter<"FeeChange"> | bigint | number
   timestamp?: Prisma.DateTimeFilter<"FeeChange"> | Date | string
 }
@@ -249,12 +261,14 @@ export type FeeChangeOrderByWithRelationInput = {
   current?: Prisma.SortOrder
   changedBy?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
+  logIndex?: Prisma.SortOrderInput | Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   timestamp?: Prisma.SortOrder
 }
 
 export type FeeChangeWhereUniqueInput = Prisma.AtLeast<{
   id?: string
+  txHash_logIndex?: Prisma.FeeChangeTxHashLogIndexCompoundUniqueInput
   AND?: Prisma.FeeChangeWhereInput | Prisma.FeeChangeWhereInput[]
   OR?: Prisma.FeeChangeWhereInput[]
   NOT?: Prisma.FeeChangeWhereInput | Prisma.FeeChangeWhereInput[]
@@ -263,9 +277,10 @@ export type FeeChangeWhereUniqueInput = Prisma.AtLeast<{
   current?: Prisma.StringFilter<"FeeChange"> | string
   changedBy?: Prisma.StringFilter<"FeeChange"> | string
   txHash?: Prisma.StringFilter<"FeeChange"> | string
+  logIndex?: Prisma.IntNullableFilter<"FeeChange"> | number | null
   blockNumber?: Prisma.BigIntFilter<"FeeChange"> | bigint | number
   timestamp?: Prisma.DateTimeFilter<"FeeChange"> | Date | string
-}, "id">
+}, "id" | "txHash_logIndex">
 
 export type FeeChangeOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -274,6 +289,7 @@ export type FeeChangeOrderByWithAggregationInput = {
   current?: Prisma.SortOrder
   changedBy?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
+  logIndex?: Prisma.SortOrderInput | Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   timestamp?: Prisma.SortOrder
   _count?: Prisma.FeeChangeCountOrderByAggregateInput
@@ -293,6 +309,7 @@ export type FeeChangeScalarWhereWithAggregatesInput = {
   current?: Prisma.StringWithAggregatesFilter<"FeeChange"> | string
   changedBy?: Prisma.StringWithAggregatesFilter<"FeeChange"> | string
   txHash?: Prisma.StringWithAggregatesFilter<"FeeChange"> | string
+  logIndex?: Prisma.IntNullableWithAggregatesFilter<"FeeChange"> | number | null
   blockNumber?: Prisma.BigIntWithAggregatesFilter<"FeeChange"> | bigint | number
   timestamp?: Prisma.DateTimeWithAggregatesFilter<"FeeChange"> | Date | string
 }
@@ -304,6 +321,7 @@ export type FeeChangeCreateInput = {
   current: string
   changedBy: string
   txHash: string
+  logIndex?: number | null
   blockNumber: bigint | number
   timestamp: Date | string
 }
@@ -315,6 +333,7 @@ export type FeeChangeUncheckedCreateInput = {
   current: string
   changedBy: string
   txHash: string
+  logIndex?: number | null
   blockNumber: bigint | number
   timestamp: Date | string
 }
@@ -326,6 +345,7 @@ export type FeeChangeUpdateInput = {
   current?: Prisma.StringFieldUpdateOperationsInput | string
   changedBy?: Prisma.StringFieldUpdateOperationsInput | string
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  logIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -337,6 +357,7 @@ export type FeeChangeUncheckedUpdateInput = {
   current?: Prisma.StringFieldUpdateOperationsInput | string
   changedBy?: Prisma.StringFieldUpdateOperationsInput | string
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  logIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -348,6 +369,7 @@ export type FeeChangeCreateManyInput = {
   current: string
   changedBy: string
   txHash: string
+  logIndex?: number | null
   blockNumber: bigint | number
   timestamp: Date | string
 }
@@ -359,6 +381,7 @@ export type FeeChangeUpdateManyMutationInput = {
   current?: Prisma.StringFieldUpdateOperationsInput | string
   changedBy?: Prisma.StringFieldUpdateOperationsInput | string
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  logIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -370,8 +393,14 @@ export type FeeChangeUncheckedUpdateManyInput = {
   current?: Prisma.StringFieldUpdateOperationsInput | string
   changedBy?: Prisma.StringFieldUpdateOperationsInput | string
   txHash?: Prisma.StringFieldUpdateOperationsInput | string
+  logIndex?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   blockNumber?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type FeeChangeTxHashLogIndexCompoundUniqueInput = {
+  txHash: string
+  logIndex: number
 }
 
 export type FeeChangeCountOrderByAggregateInput = {
@@ -381,11 +410,13 @@ export type FeeChangeCountOrderByAggregateInput = {
   current?: Prisma.SortOrder
   changedBy?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
+  logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   timestamp?: Prisma.SortOrder
 }
 
 export type FeeChangeAvgOrderByAggregateInput = {
+  logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
 }
 
@@ -396,6 +427,7 @@ export type FeeChangeMaxOrderByAggregateInput = {
   current?: Prisma.SortOrder
   changedBy?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
+  logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   timestamp?: Prisma.SortOrder
 }
@@ -407,11 +439,13 @@ export type FeeChangeMinOrderByAggregateInput = {
   current?: Prisma.SortOrder
   changedBy?: Prisma.SortOrder
   txHash?: Prisma.SortOrder
+  logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
   timestamp?: Prisma.SortOrder
 }
 
 export type FeeChangeSumOrderByAggregateInput = {
+  logIndex?: Prisma.SortOrder
   blockNumber?: Prisma.SortOrder
 }
 
@@ -424,6 +458,7 @@ export type FeeChangeSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   current?: boolean
   changedBy?: boolean
   txHash?: boolean
+  logIndex?: boolean
   blockNumber?: boolean
   timestamp?: boolean
 }, ExtArgs["result"]["feeChange"]>
@@ -435,6 +470,7 @@ export type FeeChangeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   current?: boolean
   changedBy?: boolean
   txHash?: boolean
+  logIndex?: boolean
   blockNumber?: boolean
   timestamp?: boolean
 }, ExtArgs["result"]["feeChange"]>
@@ -446,6 +482,7 @@ export type FeeChangeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   current?: boolean
   changedBy?: boolean
   txHash?: boolean
+  logIndex?: boolean
   blockNumber?: boolean
   timestamp?: boolean
 }, ExtArgs["result"]["feeChange"]>
@@ -457,11 +494,12 @@ export type FeeChangeSelectScalar = {
   current?: boolean
   changedBy?: boolean
   txHash?: boolean
+  logIndex?: boolean
   blockNumber?: boolean
   timestamp?: boolean
 }
 
-export type FeeChangeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "feeType" | "previous" | "current" | "changedBy" | "txHash" | "blockNumber" | "timestamp", ExtArgs["result"]["feeChange"]>
+export type FeeChangeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "feeType" | "previous" | "current" | "changedBy" | "txHash" | "logIndex" | "blockNumber" | "timestamp", ExtArgs["result"]["feeChange"]>
 
 export type $FeeChangePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "FeeChange"
@@ -473,6 +511,10 @@ export type $FeeChangePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     current: string
     changedBy: string
     txHash: string
+    /**
+     * Log index of the FeeChanged event. Null only on rows written before canonical indexing.
+     */
+    logIndex: number | null
     blockNumber: bigint
     timestamp: Date
   }, ExtArgs["result"]["feeChange"]>
@@ -904,6 +946,7 @@ export interface FeeChangeFieldRefs {
   readonly current: Prisma.FieldRef<"FeeChange", 'String'>
   readonly changedBy: Prisma.FieldRef<"FeeChange", 'String'>
   readonly txHash: Prisma.FieldRef<"FeeChange", 'String'>
+  readonly logIndex: Prisma.FieldRef<"FeeChange", 'Int'>
   readonly blockNumber: Prisma.FieldRef<"FeeChange", 'BigInt'>
   readonly timestamp: Prisma.FieldRef<"FeeChange", 'DateTime'>
 }

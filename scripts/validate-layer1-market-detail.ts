@@ -107,7 +107,8 @@ check("workspace shows identity + chart/trades dual pane without instructional e
   assert.doesNotMatch(src, /does not invent values|Window metrics show only when coverage/);
   assert.doesNotMatch(src, /RETAINED_HISTORY_LABEL|Partial indexed history/);
   assert.match(src, /StatStrip/);
-  assert.match(src, /DiscoveryMarketChart/);
+  assert.match(src, /MarketChartInvestigation/);
+  assert.match(read("components/terminal/market-chart-investigation.tsx"), /DiscoveryMarketChart/);
 });
 
 check("Discovery chart UI keeps 5m/1h primary; extras only via stored helpers", () => {

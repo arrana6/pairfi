@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { getDiscoveryCandles } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
 import {
@@ -10,7 +11,7 @@ import { TERMINAL_CHART_INTERVALS, isTerminalChartInterval } from "@/lib/discove
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
+async function publicGET(
   req: NextRequest,
   { params }: { params: Promise<{ chainId: string; venueId: string; poolId: string }> },
 ) {
@@ -34,3 +35,5 @@ export async function GET(
     return error(failure.message, failure.status);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

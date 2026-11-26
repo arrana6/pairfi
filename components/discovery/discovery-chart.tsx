@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CandleChart } from "@/components/candle-chart";
 import { useDiscoveryCandles } from "@/hooks/use-api";
@@ -25,6 +25,7 @@ export function DiscoveryMarketChart({
   quoteSymbol,
   className,
   lockedInterval,
+  toolbarEnd,
 }: {
   chainId: string;
   venueId: string;
@@ -35,6 +36,8 @@ export function DiscoveryMarketChart({
   className?: string;
   /** When set, the chart stays on one terminal interval and ignores the page `tf` param. */
   lockedInterval?: TerminalChartInterval;
+  /** Research actions that sit with the interval controls, such as Analyze with PairFi AI. */
+  toolbarEnd?: ReactNode;
 }) {
   const sp = useSearchParams();
   const router = useRouter();
@@ -42,7 +45,7 @@ export function DiscoveryMarketChart({
   const extraStored = useMemo(() => extraStoredChartIntervals(), []);
   const chartInterval = lockedInterval ?? coerceTerminalChartInterval(sp.get("tf"));
   const { data, isLoading, isError, refetch } = useDiscoveryCandles(chainId, venueId, poolId, chartInterval);
-  const { candles, hasUsd, hasVolume } = useMemo(
+  const { candles, hasUsd, hasVolume, emptyReason } = useMemo(
     () => mapDiscoveryCandlesToChart(data?.candles ?? []),
     [data],
   );
@@ -87,6 +90,7 @@ export function DiscoveryMarketChart({
         <h2 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">
           Price · {hasUsd ? "USD" : quoteSymbol}
         </h2>
+        <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Chart resolution">
           {TERMINAL_CHART_INTERVALS.map((bucket) => {
             if (lockedInterval && bucket !== lockedInterval) return null;
@@ -114,6 +118,8 @@ export function DiscoveryMarketChart({
               )
             : null}
         </div>
+        {toolbarEnd}
+        </div>
       </div>
 
       {isLoading ? (
@@ -129,18 +135,25 @@ export function DiscoveryMarketChart({
           }
         />
       ) : candles.length === 0 ? (
-        <EmptyState title="No chart data" compact />
+        <EmptyState title="No chart data" description={emptyReason ?? undefined} compact />
       ) : (
-        <div className="h-[280px] min-w-0 md:h-[380px]">
-          <CandleChart
-            key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
-            candles={candles}
-            unit={hasUsd ? "usd" : "quote"}
-            quoteSymbol={quoteSymbol}
-            volumeSymbol={quoteSymbol}
-            showVolume={hasVolume}
-            className="h-full"
-          />
+        <div className="min-w-0">
+          <div className="h-[280px] min-w-0 md:h-[380px]">
+            <CandleChart
+              key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
+              candles={candles}
+              unit={hasUsd ? "usd" : "quote"}
+              quoteSymbol={quoteSymbol}
+              volumeSymbol={quoteSymbol}
+              showVolume={hasVolume}
+              className="h-full"
+            />
+          </div>
+          <p className="pf-t-micro m-0 mt-2 text-pf-fg-3">
+            {hasVolume
+              ? "Indexed candles for this pool. Missing bars are omitted."
+              : "Indexed candles for this pool. Quote volume is missing on at least one candle, so the volume pane is omitted."}
+          </p>
         </div>
       )}
     </section>

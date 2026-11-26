@@ -15,7 +15,7 @@ import {
   type BarPrice,
 } from "lightweight-charts";
 import type { Candle } from "@/lib/api/types";
-import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { chartPriceMinMove, formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
 import { PRICE_SCALE_MARGINS, VOLUME_PANE_FRACTION, VOLUME_SCALE_MARGINS } from "@/lib/chart/config";
 import type { OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
@@ -111,35 +111,36 @@ export function CandleChart({
     onHoverRef.current = onHoverOhlc;
   }, [onHoverOhlc]);
 
-  const rows = useMemo(
-    () =>
-      candles.map((c) => {
-        const open = pick(c, unit, "o");
-        const high = pick(c, unit, "h");
-        const low = pick(c, unit, "l");
-        const close = pick(c, unit, "c");
-        const openN = chartNumber(open);
-        const closeN = chartNumber(close);
-        const up = closeN >= openN;
-        return {
-          time: Math.floor(new Date(c.t).getTime() / 1000) as UTCTimestamp,
-          iso: c.t,
-          open,
-          high,
-          low,
-          close,
-          volume: c.v,
-          trades: c.n,
-          openN,
-          highN: chartNumber(high),
-          lowN: chartNumber(low),
-          closeN,
-          volumeN: chartNumber(c.v),
-          up,
-        };
-      }),
-    [candles, unit],
-  );
+  const rows = useMemo(() => {
+    const byTime = new Map<number, ChartRow>();
+    for (const c of candles) {
+      const time = Math.floor(new Date(c.t).getTime() / 1000);
+      if (!Number.isFinite(time)) continue;
+      const open = pick(c, unit, "o");
+      const high = pick(c, unit, "h");
+      const low = pick(c, unit, "l");
+      const close = pick(c, unit, "c");
+      const openN = chartNumber(open);
+      const closeN = chartNumber(close);
+      byTime.set(time, {
+        time: time as UTCTimestamp,
+        iso: c.t,
+        open,
+        high,
+        low,
+        close,
+        volume: c.v,
+        trades: c.n,
+        openN,
+        highN: chartNumber(high),
+        lowN: chartNumber(low),
+        closeN,
+        volumeN: chartNumber(c.v),
+        up: closeN >= openN,
+      });
+    }
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }, [candles, unit]);
 
   const last = rows.at(-1);
   const summary = last
@@ -263,6 +264,13 @@ export function CandleChart({
     const chart = chartRef.current;
     byTimeRef.current = new Map(rows.map((r) => [r.time, r]));
     if (!candleSeries || !chart) return;
+    candleSeries.applyOptions({
+      priceFormat: {
+        type: "custom",
+        minMove: chartPriceMinMove(rows.flatMap((row) => [row.openN, row.highN, row.lowN, row.closeN])),
+        formatter: (price: number) => formatChartAxisPrice(price, unit, axisDigitsRef.current),
+      },
+    });
     const previous = priorRowsRef.current;
     const candleData = (r: ChartRow) => ({time:r.time,open:r.openN,high:r.highN,low:r.lowN,close:r.closeN});
     const volumeData = (r: ChartRow) => ({time:r.time,value:r.volumeN,color:r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)"});
@@ -281,7 +289,7 @@ export function CandleChart({
       chart.timeScale().fitContent();
       fittedRef.current = true;
     }
-  }, [rows]);
+  }, [rows, unit]);
 
   useEffect(() => {
     const series = candleSeriesRef.current;

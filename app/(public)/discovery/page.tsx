@@ -10,8 +10,11 @@ import { discoveryCompareHref, parseCompareKeys, toggleCompareKey } from "@/lib/
 import {
   SCREENER_BOARDS,
   SCREENER_VENUE_OPTIONS,
+  indexerCheckpointFreshness,
+  indexingHistoryNote,
   isScreenerSortColumn,
   parseScreenerBoard,
+  rememberTerminalScreener,
   screenerVenueParam,
   venueLabel,
   venueParam,
@@ -24,7 +27,6 @@ import {
   StatStrip,
   TerminalSurface,
   formatAge,
-  freshnessFromAge,
 } from "@/components/terminal-ui";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +65,10 @@ function DiscoveryWorkspace() {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    const qs = sp.toString();
+    rememberTerminalScreener(qs ? `${pathname}?${qs}` : pathname);
+  }, [pathname, sp]);
   const sortColumn = sp.get("sort");
   const sortDir = sp.get("dir");
   const activeSort: ActiveSort | null = isScreenerSortColumn(sortColumn) && (sortDir === "asc" || sortDir === "desc")
@@ -124,14 +130,13 @@ function DiscoveryWorkspace() {
     ? null
     : SCREENER_VENUE_OPTIONS.find((o) => o.venueId === venueId)?.label ?? venueLabel(venueId);
 
-  const checkpointAge = useMemo(() => {
-    const updated = counts?.checkpoints?.map((c) => Date.parse(c.updatedAt)).filter((n) => Number.isFinite(n)) ?? [];
-    if (!updated.length) return null;
-    const latest = Math.max(...updated);
-    return Math.max(0, Math.floor((nowMs - latest) / 1000));
-  }, [counts?.checkpoints, nowMs]);
-
-  const freshness = freshnessFromAge(checkpointAge, 15 * 60);
+  const checkpoint = useMemo(
+    () => indexerCheckpointFreshness(counts?.checkpoints, nowMs),
+    [counts?.checkpoints, nowMs],
+  );
+  const checkpointAge = checkpoint.ageSeconds;
+  const freshness = checkpoint.status;
+  const historyNote = indexingHistoryNote(counts?.history);
   const stripItems = [
     {
       id: "markets",
@@ -195,6 +200,11 @@ function DiscoveryWorkspace() {
       </header>
 
       <StatStrip label="Coverage" items={stripItems} columns={4} />
+      {historyNote ? (
+        <p role="status" className="pf-t-xs m-0 text-pf-fg-2">
+          {historyNote}
+        </p>
+      ) : null}
 
       <Section title="Screener">
         <div className="flex min-w-0 flex-col gap-3">

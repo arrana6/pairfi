@@ -6,6 +6,7 @@ import { prisma as discoveryPrisma } from "@/lib/discovery/db";
 import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { overviewLiquidityUsd } from "@/lib/markets/stats";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import { isQuarantineStorageError, nativeQuarantineSql, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
 import { discoveryChainId } from "@/lib/discovery/venues";
 import { asMarket, maps, volume24h } from "@/lib/discovery/queries";
 import { marketView } from "@/lib/discovery/view";
@@ -33,7 +34,10 @@ export type HomeMarketRow = {
   priceQuote: string | null;
   change24hPct: string | null;
   liquidityUsd: string | null;
+  /** Quote-denominated liquidity when USD is unavailable; null is not zero. */
+  liquidityQuote?: string | null;
   volume24hUsd: string | null;
+  volumeQuote?: string | null;
   trades: number | null;
   trades24h: number | null;
   metricsCoverage: "complete" | "incomplete";
@@ -149,7 +153,7 @@ async function nativeRankRows(): Promise<NativeRankRow[]> {
         greatest(0, least(36, a.decimals))), 18) * greatest(coalesce(a."priceUsd", 0), 0), 18)
       ELSE p."liquidityUsd" END)::text AS liquidity,
     p."createdAt" AS created, p."lastTradeAt" AS last, p."tradeCount" AS trades
-    FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset" WHERE NOT p.hidden`;
+    FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset" WHERE NOT p.hidden ${nativeQuarantineSql()}`;
   return rows.map((row) => ({
     id: row.id,
     volume: row.volume,
@@ -169,7 +173,7 @@ async function hydrateCatalogPage(
   const nativeIds = page.entries.filter((e) => e.source === "pairfi").map((e) => e.id);
   const discoveryIds = page.entries.filter((e) => e.source === "discovery").map((e) => e.id);
   const pairs = nativeIds.length
-    ? await nativeDb.pair.findMany({ where: { pairId: { in: nativeIds } }, include: { base: true, quote: true } }) : [];
+    ? await nativeDb.pair.findMany({ where: publicNativePairWhere({ pairId: { in: nativeIds } }), include: { base: true, quote: true } }) : [];
   const discovered = discoveryIds.length
     ? await discoveryDb.discoveredMarket.findMany({ where: { id: { in: discoveryIds } } }) : [];
     const markets = discovered.map((m) => asMarket(m)!).filter(Boolean);
@@ -307,10 +311,13 @@ export async function listHomeMarkets(params: {
             (greatest(p."realQuoteReserve",0)/power(10::numeric,a.decimals)*a."priceUsd")::text
             ELSE p."liquidityUsd"::text END AS liquidity,
           p."createdAt" AS created,p."lastTradeAt" AS last,p."tradeCount" AS trades
-          FROM "Pair" p JOIN "Asset" a ON a.address=p."quoteAsset" WHERE NOT p.hidden ORDER BY p."pairId" LIMIT 201`;
+          FROM "Pair" p JOIN "Asset" a ON a.address=p."quoteAsset" WHERE NOT p.hidden ${nativeQuarantineSql()} ORDER BY p."pairId" LIMIT 201`;
         nativeRanks=ranks.map(row=>({...row,created:row.created.toISOString(),last:row.last?.toISOString()??null}));
         if (nativeRanks.length > 200) throw new Error("Native federation limit exceeded");
-      } catch { nativeError="PairFi markets unavailable"; nativeRanks=[]; }
+      } catch (err) {
+        nativeError = isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
+        nativeRanks = [];
+      }
     }
     if (!wantDiscovery(board,venue)) {
       try {
@@ -324,8 +331,8 @@ export async function listHomeMarkets(params: {
       return withSourceHonesty(fallback, nativeError, "External discovery temporarily unavailable");
     }
     const nativeIds=result.markets.filter(row=>row.source==='pairfi').map(row=>row.id.slice('pairfi:'.length));
-    const nativePage=nativeIds.length ? await prisma.pair.findMany({where:{pairId:{in:nativeIds}},include:{base:true,quote:true}}).catch(()=>{
-      nativeError="PairFi markets unavailable";
+    const nativePage=nativeIds.length ? await prisma.pair.findMany({where:publicNativePairWhere({pairId:{in:nativeIds}}),include:{base:true,quote:true}}).catch((err)=>{
+      nativeError=isQuarantineStorageError(err)?QUARANTINE_PUBLIC_UNAVAILABLE:"PairFi markets unavailable";
       return [];
     }) : [];
     const nativeById=new Map(nativePage.map(pair=>{const row=pairFiRow(pair);return [row.id,row] as const;}));

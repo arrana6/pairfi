@@ -51,6 +51,11 @@ export function SiteHeader() {
     <>
       <div className="pf-terminal pf-chrome">
         {onDiscovery && <Banner tone="info">Robinhood Chain · 4663 · Discovery only</Banner>}
+        {config?.nativeAvailable === false && !onDiscovery ? (
+          <Banner tone="warn">
+            {config.nativeUnavailableReason ?? "PairFi native 46630 data is not configured."}
+          </Banner>
+        ) : null}
         {isTestnet && !onDiscovery && (
           <Banner tone="warn">PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
         )}

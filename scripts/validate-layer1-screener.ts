@@ -47,8 +47,11 @@ import {
   screenerCoverageNote,
   screenerMarketHref,
   screenerPairSymbols,
+  indexerCheckpointFreshness,
+  indexingHistoryNote,
   screenerRowFreshness,
   sortScreenerRows,
+  terminalScreenerReturnHref,
   venueParam,
 } from "../components/terminal/market-screener-model";
 
@@ -365,6 +368,27 @@ check("screener badge: incomplete window and V3 null liquidity stay visible", ()
   const unknown = screenerRowFreshness({ freshness: { lastSwapAt: null, metricsAsOf: null } }, now);
   assert.equal(unknown.status, "unknown");
   assert.equal(unknown.ageSeconds, null);
+  const certified = screenerRowFreshness({
+    freshness: { lastSwapAt: "2026-11-16T10:00:00.000Z", metricsAsOf: "2026-11-16T11:59:00.000Z" },
+    metricsAsOf: "2026-11-16T12:00:00.000Z",
+  }, now);
+  assert.equal(certified.status, "fresh");
+  const behind = screenerRowFreshness({
+    freshness: { lastSwapAt: "2026-11-16T11:59:00.000Z", metricsAsOf: "2026-11-16T10:00:00.000Z" },
+  }, now);
+  assert.equal(behind.status, "stale");
+  const legacyWindowEnd = screenerRowFreshness({ metricsAsOf: "2026-11-16T11:59:00.000Z" }, now);
+  assert.equal(legacyWindowEnd.status, "unknown");
+  const split = indexerCheckpointFreshness([
+    { updatedAt: "2026-11-16T11:59:30.000Z" },
+    { updatedAt: "2026-11-16T10:00:00.000Z" },
+  ], now);
+  assert.equal(split.status, "stale");
+  assert.equal(split.ageSeconds, 2 * 60 * 60);
+  assert.equal(indexerCheckpointFreshness([{ updatedAt: "not-a-date" }], now).status, "unknown");
+  assert.match(indexingHistoryNote({ v2Complete: false, v4Complete: false }) ?? "", /Uniswap V2 and Uniswap V4/);
+  assert.equal(indexingHistoryNote({ v2Complete: true, v4Complete: true }), null);
+  assert.equal(terminalScreenerReturnHref("/discovery"), "/discovery");
 
   const v3 = row({
     venueId: "uniswap-v3",

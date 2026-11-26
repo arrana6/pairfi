@@ -4,7 +4,7 @@ import { oracleRead } from "@/lib/discovery/remote";
 import { readNativeJson } from "@/lib/native-api";
 import type { NativeRankRow } from "./catalog-query";
 import type { HomeMarketRow, HomeMarketsResult } from "./markets";
-import type { HomeBoard, HomeVenue } from "./ranking";
+import { discoveryPoolAddressLength, type HomeBoard, type HomeVenue } from "./ranking";
 
 // The existing Discovery federation endpoint accepts at most 200 ranking rows.
 // Reject overflow or incomplete enumeration rather than presenting a partial catalog.
@@ -192,8 +192,8 @@ export async function listRemoteHomeMarkets(input: {
 }
 
 function validDiscoveryRow(row: HomeMarketRow): boolean {
-  const match = /^discovery:4663:(uniswap-v[24]):(0x[\da-fA-F]+)$/.exec(row.id);
-  return !!match && match[2].length === (match[1] === "uniswap-v2" ? 42 : 66) && row.chainId === 4663 &&
+  const match = /^discovery:4663:(uniswap-v[234]):(0x[\da-fA-F]+)$/.exec(row.id);
+  return !!match && match[2].length === discoveryPoolAddressLength(match[1]) && row.chainId === 4663 &&
     row.venueId === match[1] && row.native === false && row.tradingEnabled === false &&
     row.href === `/discovery/markets/4663/${match[1]}/${match[2]}`;
 }

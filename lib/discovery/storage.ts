@@ -5,8 +5,17 @@ import { isStorageFullError } from "./db-retry";
 
 type Db = typeof prisma;
 /** One short transaction, at most batch rows per derived table; never touches catalog/cursors. */
+let evidenceObserveLogged = false;
+
 export async function pruneDiscovery(db: Db = prisma, now = new Date(), policy = discoveryStoragePolicy()) {
   if (!policy.enabled) return 0;
+  if (policy.evidenceMode !== "apply") {
+    if (!evidenceObserveLogged) {
+      evidenceObserveLogged = true;
+      console.warn("[discovery] evidence retention observe: existing rows are not purged");
+    }
+    return 0;
+  }
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SET LOCAL lock_timeout = '200ms'`;
     await tx.$executeRaw`SET LOCAL statement_timeout = '1500ms'`;

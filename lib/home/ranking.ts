@@ -1,8 +1,32 @@
-export const HOME_BOARDS = ["all", "pairfi", "trending", "new", "volume", "liquidity"] as const;
+export const HOME_BOARDS = ["all", "pairfi", "trending", "new", "volume", "liquidity", "gainers", "losers"] as const;
 export type HomeBoard = (typeof HOME_BOARDS)[number];
 
 export const HOME_VENUES = ["all", "pairfi", "uniswap-v4", "uniswap-v3", "uniswap-v2"] as const;
 export type HomeVenue = (typeof HOME_VENUES)[number];
+
+/** Venues the terminal screener can query. Uniswap V3 stays in HOME_VENUES for parseHomeVenue, but it is not live-indexed. */
+export const TERMINAL_SCREENER_VENUES = ["all", "pairfi", "uniswap-v4", "uniswap-v2"] as const;
+
+export const DISCOVERY_SCREENER_VENUES = ["uniswap-v4", "uniswap-v3", "uniswap-v2"] as const;
+
+export function isDiscoveryScreenerVenue(venue: string): boolean {
+  return (DISCOVERY_SCREENER_VENUES as readonly string[]).includes(venue);
+}
+
+/** V4 pool ids are 32 bytes. V2 and V3 pool ids are contract addresses. */
+export function discoveryPoolAddressLength(venueId: string): 42 | 66 | null {
+  if (venueId === "uniswap-v4") return 66;
+  if (venueId === "uniswap-v2" || venueId === "uniswap-v3") return 42;
+  return null;
+}
+
+export function wantPairFi(board: HomeBoard, venue: HomeVenue): boolean {
+  // PairFi rows have no proven 24h price change. Do not place them on these boards.
+  if (board === "gainers" || board === "losers") return false;
+  if (isDiscoveryScreenerVenue(venue)) return false;
+  if (board === "pairfi") return true;
+  return venue === "all" || venue === "pairfi";
+}
 
 export const HOME_DEFAULT_LIMIT = 25;
 export const HOME_MAX_LIMIT = 50;
@@ -75,7 +99,6 @@ function boundNumber(value: string | null | undefined, name: string): { ok: true
   return { ok: true, value: parsed };
 }
 
-/** Null bounds stay null. A null liquidity, volume, or last-swap value fails the comparison. */
 export function parseCatalogBounds(raw: {
   minLiq?: string | null;
   maxLiq?: string | null;

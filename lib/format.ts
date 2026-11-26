@@ -98,13 +98,17 @@ function formatTinyThreshold(usd: boolean): string {
  * Shared USD formatter. Compact K/M/B only for large magnitudes. Tiny prices keep
  * significant digits and never collapse to `$0.00` or scientific notation.
  */
-export function formatUsd(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined, compact = true): string {
+function formatUsdAmount(
+  value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined,
+  compact: boolean,
+  floor: boolean,
+): string {
   if (value === null || value === undefined) return "—";
   const d = parsePlain(value);
   if (!d) return "—";
   if (isZero(d)) return "$0.00";
   const abs = { ...d, neg: false };
-  if (cmpAbs(abs, TINY_PLAIN) < 0) return formatTinyThreshold(true);
+  if (floor && cmpAbs(abs, TINY_PLAIN) < 0) return formatTinyThreshold(true);
 
   if (compact) {
     const trillion = parsePlain("1000000000000")!;
@@ -128,9 +132,14 @@ export function formatUsd(value: string | number | bigint | { toFixed?: (digits?
   return assertNoSci(`${d.neg ? "-" : ""}$${body}`);
 }
 
-/** USD price path: never compact to K/M/B. */
+/** Shared USD formatter. Compact K/M/B only for large magnitudes. Sub-pico amounts stay below the display floor. */
+export function formatUsd(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined, compact = true): string {
+  return formatUsdAmount(value, compact, true);
+}
+
+/** USD price path: never compact to K/M/B, and keep a stored sub-pico price instead of replacing it with a floor. */
 export function formatUsdPrice(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined): string {
-  return formatUsd(value, false);
+  return formatUsdAmount(value, false, false);
 }
 
 export function formatSignedUsd(value: string | number | bigint | { toFixed?: (digits?: number) => string; toString(): string } | null | undefined): string {
@@ -156,7 +165,8 @@ export function formatQuotePrice(
     return symbol ? `${zero} ${symbol}` : zero;
   }
   const abs = { ...d, neg: false };
-  if (cmpAbs(abs, TINY_PLAIN) < 0) {
+  const printable = parsePlain("0.000000000000000001");
+  if (printable && cmpAbs(abs, printable) < 0) {
     const t = formatTinyThreshold(false);
     return symbol ? `${t} ${symbol}` : t;
   }

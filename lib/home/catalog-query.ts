@@ -1,5 +1,6 @@
 import { pairRankRepresentativeSql } from "@/lib/discovery/pair-sql";
 import { metricCoverageSql, metricRecentSql } from "@/lib/discovery/rolling-metrics";
+import { nativeQuarantineSql } from "@/lib/indexer/public-quarantine";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { catalogBoundsActive, type CatalogBounds, type HomeBoard, type HomeVenue } from "./ranking";
 
@@ -88,7 +89,7 @@ export function homeCatalogQuery(input: {
         ELSE p."liquidityUsd" END AS liquidity,
       p."createdAt" AS created, p."lastTradeAt" AS last, p."tradeCount" AS trades, true AS complete, NULL::int AS buys, NULL::int AS sells
     FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset"
-    WHERE NOT p.hidden ${board === "new" ? Prisma.sql`AND p."createdAt" >= ${week}` : Prisma.empty}
+    WHERE NOT p.hidden ${nativeQuarantineSql()} ${board === "new" ? Prisma.sql`AND p."createdAt" >= ${week}` : Prisma.empty}
   ` : empty;
   const complete = metricCoverageSql(now);
   const discovery = input.discovery ? Prisma.sql`
