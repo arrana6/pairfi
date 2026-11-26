@@ -17,7 +17,7 @@ import { investigateChart } from "../lib/intelligence/evidence/chart";
 import { auditActivityCalculations } from "../lib/intelligence/evidence/analysis";
 import { detectContradictoryObservations, rejectUnsupportedClaims } from "../lib/intelligence/evidence/claims";
 import { sampleSafeHead } from "../lib/intelligence/evidence/safe-head";
-import { createSqlInvestigationStore, MemoryInvestigationStore } from "../lib/intelligence/evidence/store";
+import { createSqlInvestigationStore, MemoryInvestigationStore, type InvestigationStore } from "../lib/intelligence/evidence/store";
 import { parseInvestigationRequest, startInvestigation } from "../lib/intelligence/evidence/service";
 import { answerFollowUp, evaluateMonitoringRule } from "../lib/intelligence/evidence/follow-up";
 import { intelligenceCapabilities } from "../lib/intelligence/evidence/security";
@@ -419,6 +419,56 @@ test("coverage, receipt verification, and reorg conflicts are explicit", async (
   assert.equal(invalidated.status, "BLOCKED");
   assert.equal(invalidated.sections.priceAndVolume.some((finding) => finding.status === "VERIFIED"), false);
   assert.match(invalidated.summary, /canonical block hashes changed/);
+});
+
+test("storage timeout fails closed and the same idempotency key retries one report", async () => {
+  const inner = new MemoryInvestigationStore();
+  let lookups = 0;
+  let saves = 0;
+  const source = { async getBundle() { throw new Error("upstream unavailable"); } };
+  const store: InvestigationStore = {
+    kind: "memory",
+    async save(record) {
+      saves += 1;
+      await inner.save(record);
+      if (saves === 1) throw new Error("statement timeout");
+    },
+    get: (ownerId, id) => inner.get(ownerId, id),
+    list: (ownerId, limit) => inner.list(ownerId, limit),
+    countSince: (ownerId, sinceMs) => inner.countSince(ownerId, sinceMs),
+    async findIdempotent(ownerId, key) {
+      lookups += 1;
+      if (lookups === 1) throw new Error("connection timeout");
+      return inner.findIdempotent(ownerId, key);
+    },
+    saveRule: (rule) => inner.saveRule(rule),
+    listRules: (ownerId) => inner.listRules(ownerId),
+    getRule: (ownerId, id) => inner.getRule(ownerId, id),
+  };
+  const lookup = await startInvestigation({ ownerId: "owner-a", market, nowMs: now, idempotencyKey: "retry-key", source, store });
+  assert.equal(lookup.httpStatus, 503);
+  assert.equal(lookup.report, undefined);
+  assert.match(lookup.error ?? "", /Investigation storage is unavailable/);
+  assert.doesNotMatch(lookup.error ?? "", /timeout/);
+  const timedOutWrite = await startInvestigation({ ownerId: "owner-a", market, nowMs: now, idempotencyKey: "retry-key", source, store });
+  assert.equal(timedOutWrite.httpStatus, 503);
+  assert.equal(saves, 1);
+  const retried = await startInvestigation({ ownerId: "owner-a", market, nowMs: now, idempotencyKey: "retry-key", source, store });
+  assert.equal(retried.httpStatus, 200);
+  assert.equal(retried.report?.ownerId, "owner-a");
+  const rows = await inner.list("owner-a", 10);
+  assert.equal(rows.length, 1);
+  assert.equal(retried.report?.id, rows[0]?.id);
+  assert.equal(await inner.get("owner-b", rows[0]!.id), null);
+  assert.equal(saves, 1);
+  const evidenceRoute = readFileSync(new URL("../app/api/intelligence/investigations/[id]/evidence/route.ts", import.meta.url), "utf8");
+  const listRoute = readFileSync(new URL("../app/api/intelligence/investigations/route.ts", import.meta.url), "utf8");
+  assert.match(evidenceRoute, /readInvestigation\(ownerId/);
+  assert.match(listRoute, /listInvestigations[\s\S]*publicStorageError/);
+  const migrationDoc = readFileSync(new URL("../docs/intelligence/terminal-integration.md", import.meta.url), "utf8");
+  assert.match(migrationDoc, /pairfi_evidence_dev/);
+  assert.match(migrationDoc, /20261123130000_market_investigations/);
+  assert.match(migrationDoc, /does not run a migration/);
 });
 
 test("sql reads always bind the owner id", async () => {

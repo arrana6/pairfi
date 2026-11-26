@@ -57,14 +57,20 @@ export async function startInvestigation(input: {
   }
   if (!isValidMarket(input.market)) return { httpStatus: 400, error: "Unsupported market" };
   let resume: { id: string; createdAtMs: number; proofProgress: IntelligenceReport["proofProgress"] } | null = null;
-  if (input.idempotencyKey) {
-    const existing = await store.findIdempotent(input.ownerId, input.idempotencyKey);
-    if (existing?.report.proofProgress && existing.report.proofProgress.done === false) {
-      resume = { id: existing.id, createdAtMs: existing.createdAtMs, proofProgress: existing.report.proofProgress };
-    } else if (existing) return { httpStatus: 200, report: existing.report };
-  }
-  if (!resume && (await store.countSince(input.ownerId, input.nowMs - 60_000)) >= MAX_INVESTIGATIONS_PER_MINUTE) {
-    return { httpStatus: 429, error: "Investigation rate limit exceeded" };
+  try {
+    if (input.idempotencyKey) {
+      const existing = await store.findIdempotent(input.ownerId, input.idempotencyKey);
+      if (existing?.report.proofProgress && existing.report.proofProgress.done === false) {
+        resume = { id: existing.id, createdAtMs: existing.createdAtMs, proofProgress: existing.report.proofProgress };
+      } else if (existing) return { httpStatus: 200, report: existing.report };
+    }
+    if (!resume && (await store.countSince(input.ownerId, input.nowMs - 60_000)) >= MAX_INVESTIGATIONS_PER_MINUTE) {
+      return { httpStatus: 429, error: "Investigation rate limit exceeded" };
+    }
+  } catch (error) {
+    // A timed-out read is not retried here. The caller can repeat the same idempotency key.
+    if (error instanceof InvestigationStorageUnavailable) return { httpStatus: 503, error: publicStorageError(error) };
+    return { httpStatus: 503, error: "Investigation storage is unavailable." };
   }
   const report = await orchestrateInvestigation({
     id: resume?.id ?? crypto.randomUUID(),

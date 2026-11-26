@@ -21,8 +21,12 @@ export async function GET(req: Request) {
   const store = await requireStore();
   if (typeof store === "string") return error(store, 503);
   const limit = Number(new URL(req.url).searchParams.get("limit") ?? 20);
-  const records = await listInvestigations(ownerId, Number.isFinite(limit) ? limit : 20, store);
-  return json({ ownerId, investigations: records.map((record) => record.report) });
+  try {
+    const records = await listInvestigations(ownerId, Number.isFinite(limit) ? limit : 20, store);
+    return json({ ownerId, investigations: records.map((record) => record.report) });
+  } catch (cause) {
+    return error(publicStorageError(cause), 503);
+  }
 }
 
 export async function POST(req: Request) {
