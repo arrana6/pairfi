@@ -63,3 +63,9 @@ Authentication is the existing agent session. Requests without a session receive
 ## Evidence database migration
 
 Investigation tables belong only in the isolated Evidence database `pairfi_evidence_dev`, selected by `INTELLIGENCE_DATABASE_URL`. In this worktree that listener is `127.0.0.1:54329`. The table SQL is `prisma/migrations/20261123130000_market_investigations/migration.sql`. An older comment in that file mentions an agents database; that is not the target. Do not apply the file to Discovery (`pairfi` or `pairfi_discovery`), Agents, Native, Preview, or production. This note does not run a migration. Do not run `prisma migrate deploy`, `prisma db push`, or `pnpm db:migrate` against those databases to install investigation tables. A storage timeout on lookup, list, or save returns 503 and does not start a second write. The caller may repeat the same `Idempotency-Key`; a committed report is returned instead of being inserted again.
+
+## Hosted intelligence
+
+Preview and Production are not an intelligence deployment. `VERCEL=1` makes `intelligenceDatabaseUrl` and `discoveryReadUrl` throw before a pool or socket. The investigation routes then return 503. Vercel must not receive `INTELLIGENCE_DATABASE_URL`, `DISCOVERY_DATABASE_URL`, or `AGENTS_DATABASE_URL`. This note does not change hosted environment variables and does not claim those routes succeed on HTTPS.
+
+A later hosted path, not built here, would keep the browser on the app's HTTPS origin. The owner remains the verified session subject from `readAgentOwnerId`. A separate backend, not the Vercel function, would hold the database URLs and would authenticate the app with a different credential. Discovery reads would stay on the Discovery database with the SELECT-only role. Investigation rows would stay on `pairfi_evidence_dev`. Health would stay an explicit unavailable response. Trading and signing stay off.
