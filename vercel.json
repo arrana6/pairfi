@@ -5,7 +5,8 @@
       "integration/pairfi-v1-final": true,
       "integration/pairfi-terminal-next": false,
       "integration/pairfi-terminal-next-preview-rc": false,
-      "integration/pairfi-terminal-next-preview-rc2-assembly": false
+      "integration/pairfi-terminal-next-preview-rc2-assembly": false,
+      "integration/phase7-prep": false
     }
   }
 }
