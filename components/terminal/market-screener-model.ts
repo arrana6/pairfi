@@ -31,6 +31,14 @@ export const UNKNOWN_LIQUIDITY_USD_REASON =
 /** Visitor-facing copy must not blame a database, a host, or an operator setup. */
 const INFRA_BLAME = /database|postgres|prisma|localhost|local indexer|local db|hosted discovery api/i;
 
+/** Shown when a ranked board is empty because ranking itself is unavailable. */
+export const RANKING_WITHHELD_NOTE = "Unranked markets are not listed on this board.";
+
+/** Active filters follow the last indexed swap. They are not a complete activity census. */
+export function activeFilterNote(window: "1h" | "24h" | "7d"): string {
+  return `Active ${window} keeps pools whose last indexed swap is inside that window. Pools with no indexed swap are excluded. Incomplete indexing can omit swaps, so this is not a full activity count.`;
+}
+
 export type ScreenerVenueFilter = "all" | "uniswap-v2" | "uniswap-v3" | "uniswap-v4";
 export type ScreenerBoard = "all" | "new" | "volume" | "trending" | "gainers" | "losers";
 export type ScreenerWorkspace = ScreenerBoard;

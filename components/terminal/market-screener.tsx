@@ -28,6 +28,8 @@ import {
   presentTxns,
   presentWindowChange,
   presentWindowVolumeUsd,
+  RANKING_WITHHELD_NOTE,
+  activeFilterNote,
   rankingUnavailableCopy,
   screenerCoverageNote,
   screenerMarketHref,
@@ -63,6 +65,8 @@ export type MarketScreenerProps = {
   /** Search looked like an address or pool id but was not 20 or 32 bytes. */
   invalidQuery?: boolean;
   venueLabelActive?: string | null;
+  /** Last-indexed-swap window. Empty results must not read as an empty catalog. */
+  activityWindow?: "1h" | "24h" | "7d" | null;
   onRetry?: () => void;
   /** Clears search / bounds / venue and returns to All. */
   onClearFilters?: () => void;
@@ -162,6 +166,7 @@ export function MarketScreener({
   rankingReason,
   invalidQuery = false,
   venueLabelActive,
+  activityWindow = null,
   onRetry,
   onClearFilters,
   footer,
@@ -449,13 +454,15 @@ export function MarketScreener({
   }
 
   const rankingCopy = rankingUnavailable ? rankingUnavailableCopy(board, rankingReason) : null;
+  const rankingEmpty = Boolean(rankingCopy && rows.length === 0);
   const filteredEmpty = Boolean(
-    query || onlyNew || venueLabelActive || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
+    query || onlyNew || venueLabelActive || activityWindow || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
   );
   const emptyFilterHint = [
     invalidQuery ? "Invalid address or pool id." : null,
     !invalidQuery && query ? `No pools match “${query}”.` : null,
     venueLabelActive ? `Venue: ${venueLabelActive}.` : null,
+    activityWindow ? activeFilterNote(activityWindow) : null,
   ]
     .filter(Boolean)
     .join(" ");
@@ -464,7 +471,7 @@ export function MarketScreener({
     <div className={className}>
       {rankingCopy ? (
         <p role="status" className="pf-t-xs mb-2 m-0 text-pf-fg-3">
-          {rankingCopy.title} · {rankingCopy.badgeDetail}
+          {rankingEmpty ? `${rankingCopy.title}. ${RANKING_WITHHELD_NOTE}` : `${rankingCopy.title} · ${rankingCopy.badgeDetail}`}
         </p>
       ) : null}
       <DataTable
@@ -492,8 +499,8 @@ export function MarketScreener({
             <IndexingState scope="Robinhood Chain pools" description="No indexed pools yet." compact />
           ) : (
             <EmptyState
-              title={invalidQuery ? "Invalid address or pool id" : filteredEmpty ? "No pools match" : "No pools"}
-              description={emptyFilterHint || undefined}
+              title={invalidQuery ? "Invalid address or pool id" : rankingEmpty && rankingCopy ? rankingCopy.title : filteredEmpty ? "No pools match" : "No pools"}
+              description={(rankingEmpty && rankingCopy ? rankingCopy.description : emptyFilterHint) || undefined}
               compact
               action={
                 onClearFilters && filteredEmpty ? (
