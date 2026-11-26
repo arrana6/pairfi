@@ -73,6 +73,7 @@ assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next"], f
 assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next-preview-rc"], false);
 assert.equal(vercel.git.deploymentEnabled["integration/pairfi-terminal-next-preview-rc2-assembly"], false);
 assert.equal(vercel.git.deploymentEnabled["integration/phase7-prep"], false);
+assert.equal(vercel.git.deploymentEnabled["repair/trader-terminal-integrated"], false);
 assert.equal(vercel.git.deploymentEnabled["integration/pairfi-v1-final"], true);
 assert.equal(vercel.git.deploymentEnabled.main, undefined);
 assert.equal(vercel.git.deploymentEnabled.production, undefined);
