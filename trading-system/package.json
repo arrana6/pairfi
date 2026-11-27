@@ -14,6 +14,7 @@
     "demo": "node --experimental-strip-types src/cli.ts demo",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:e2e": "playwright test",
+    "build:swap": "npm ci --prefix testnet && npm run build --prefix testnet",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

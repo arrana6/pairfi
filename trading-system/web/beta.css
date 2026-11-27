@@ -1,0 +1,11 @@
+.beta-layout { width: min(1280px, calc(100% - 32px)); margin: 16px auto 40px; display: grid; grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr); gap: 16px; }
+.chat-log { min-height: 280px; display: grid; gap: 10px; margin: 12px 0; }
+.bubble { padding: 10px 12px; border-radius: 12px; background: var(--bg-sunken); white-space: pre-wrap; }
+.bubble.user { border: 1px solid var(--line); }
+.bubble.assistant { border: 1px solid color-mix(in oklab, var(--primary) 40%, var(--line)); }
+.chat-panel textarea { width: 100%; min-height: 84px; background: var(--bg-sunken); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.beta-link { color: var(--primary); }
+.rule { margin: 0 0 8px; }
+.swap-frame { width: 100%; min-height: 760px; border: 0; background: #0c1017; border-radius: 12px; }
+.source { font-size: 13px; color: var(--muted); margin-top: 6px; }
+@media (max-width: 900px) { .beta-layout { grid-template-columns: 1fr; } }

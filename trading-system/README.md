@@ -32,7 +32,8 @@ Copy `.env.example` to `.env` only if you want to override the defaults. The def
 | `npm start` | HTTP API and paper terminal on `127.0.0.1:4780` |
 | `npm run worker` | Background worker. Evaluates active agents after the API/browser is closed. Paused and revoked agents are blocked before submission |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run test:e2e` | Playwright browser proofs for manual, copilot, autonomous, and safety flows. Installs Chromium on first run via `npx playwright install chromium` |
+| `npm run test:e2e` | Playwright browser proofs for manual, copilot, autonomous, safety, the chat beta, and the swap page. Installs Chromium on first run via `npx playwright install chromium` |
+| `npm run build:swap` | Builds `testnet/dist` so `GET /swap/` can serve the wallet page | |
 
 Postgres DDL is in `migrations/postgres/001_init.sql` for a later driver. The runtime refuses `PAIRFI_TS_DATABASE=postgres` instead of pretending a daemon is available.
 
@@ -91,7 +92,7 @@ Entry in the sample strategy requires all chart and listing/KOL conditions. Exit
 | `PAIRFI_TS_PRODUCTION_ROUTE_VERIFIED` | `false` | Operator asserts the production router/route is verified |
 | `PAIRFI_TS_SCOPED_WALLET_DELEGATION_VERIFIED` | `false` | Operator asserts scoped wallet delegation is verified |
 
-`POST /v1/autonomous/live-attempt` returns **403** `LIVE_AUTONOMOUS_GATE_CLOSED` until every flag is explicitly true. If all four are forced on, the call returns **409** `LIVE_VENUE_UNAVAILABLE` and still does not paper-fill or broadcast. Milestone 1 has no production broadcaster.
+`POST /v1/autonomous/live-attempt` returns **403** `LIVE_AUTONOMOUS_GATE_CLOSED` until every flag is explicitly true. If all four are forced on and `PAIRFI_TS_DELEGATION_REGISTRY` is unset, the call returns **409** `DELEGATION_NOT_ONCHAIN` and does not paper-fill or broadcast. A registry that answers `isDelegated(address,bytes32)` still stops at **409** `LIVE_BROADCAST_UNAVAILABLE` because this process has no live signer. Mainnet is disabled.
 
 Other switches: `PAIRFI_TS_DISCOVERY_SOURCE` (`fixture` or `http`), `PAIRFI_TS_EVIDENCE_SOURCE` (`fixture` or `http`), `PAIRFI_TS_DATABASE_PATH`, `PAIRFI_TS_HTTP_PORT`, `PAIRFI_TS_WORKER_POLL_MS`.
 
@@ -108,7 +109,7 @@ Paper signatures use the well-known Anvil dev key (`0xf39f…2266`). It never le
 
 ## HTTP surface
 
-`GET /` paper terminal · `GET /health` · `GET /v1/flags` · `GET /v1/session` · `GET /v1/markets` · `GET /v1/markets/:pairId` · `GET /v1/markets/:pairId/chart` · `POST /v1/markets/:pairId/evidence` · `POST /v1/quotes` · `GET /v1/quotes/:id` · `POST /v1/quotes/:id/refresh` · `GET /v1/quotes/:id/intent` · `POST /v1/paper/sign` · `POST /v1/orders` · `GET /v1/orders` · `POST /v1/copilot/proposals` · `GET /v1/copilot/proposals/:id` · `POST /v1/copilot/proposals/:id/refresh` · `POST /v1/agents` · `GET /v1/agents` · `GET /v1/agents/:id` · `POST /v1/agents/:id/permissions` · `POST /v1/agents/:id/pause` · `POST /v1/agents/:id/resume` · `POST /v1/agents/:id/revoke` · `POST /v1/events` · `POST /v1/demo/replay` · `POST /v1/demo/quotes/:id/expire` · `POST /v1/autonomous/live-attempt` · `POST /v1/worker/tick` · `GET /v1/orders/:id` · `GET /v1/audit`
+`GET /` paper terminal · `GET /beta` chat workspace · `GET /swap/` wallet swap (after `npm run build:swap`) · `GET /health` · `GET /v1/flags` · `GET /v1/session` · `GET /v1/markets` · `GET /v1/markets/:pairId` · `GET /v1/markets/:pairId/chart` · `POST /v1/markets/:pairId/evidence` · `POST /v1/quotes` · `GET /v1/quotes/:id` · `POST /v1/quotes/:id/refresh` · `GET /v1/quotes/:id/intent` · `POST /v1/paper/sign` · `POST /v1/orders` · `GET /v1/orders` · `POST /v1/copilot/proposals` · `GET /v1/copilot/proposals/:id` · `POST /v1/copilot/proposals/:id/refresh` · `POST /v1/agents` · `GET /v1/agents` · `GET /v1/agents/:id` · `POST /v1/agents/:id/permissions` · `POST /v1/agents/:id/pause` · `POST /v1/agents/:id/resume` · `POST /v1/agents/:id/revoke` · `POST /v1/events` · `POST /v1/demo/replay` · `POST /v1/demo/quotes/:id/expire` · `POST /v1/autonomous/live-attempt` · `POST /v1/worker/tick` · `GET /v1/orders/:id` · `GET /v1/audit`
 
 `POST /v1/paper/sign` returns a paper signature and does not submit an order. It refuses when `PAIRFI_TS_EXECUTION_MODE=live`. `POST /v1/demo/replay` writes a labeled fixture event or discovery tick. `POST /v1/demo/quotes/:id/expire` only marks a quote expired so the terminal can ask for a fresh signature. Pause and revoke are enforced in the worker before `venue.submit`.
 

@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { approveDraft, handleChat, updateDraft } from "../chat/orchestrator.ts";
 import { liveAutonomousGate } from "../config.ts";
 import { TradingError } from "../domain/errors.ts";
-import { webDir } from "../paths.ts";
+import { rootDir, webDir } from "../paths.ts";
 import type { TradingSystem } from "../system.ts";
 
 export type RunningServer = {
@@ -16,7 +17,7 @@ export function startServer(system: TradingSystem, host: string, port: number): 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", `http://${host}`);
-      if ((req.method ?? "GET") === "GET" && serveStatic(url.pathname, res)) return;
+      if ((req.method ?? "GET") === "GET" && (serveStatic(url.pathname, res) || serveSwap(url.pathname, res))) return;
       const result = await route(system, req.method ?? "GET", url, await readBody(req));
       if ((req.method ?? "GET") !== "GET") {
         system.store.endTransaction();
@@ -72,6 +73,9 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
         liveExecution: "disabled",
         paperWallet: engine.paperIdentity(),
         gate,
+        llm: process.env.PAIRFI_TS_LLM_API_KEY?.trim() ? "configured" : "fallback",
+        mainnet: "disabled",
+        chainId: 46630,
       },
     };
   }
@@ -150,9 +154,12 @@ async function route(system: TradingSystem, method: string, url: URL, body: Reco
   if (method === "POST" && path === "/v1/agents") return { status: 201, body: { agent: engine.createAgent(body as never) } };
   if (method === "POST" && path === "/v1/events") return { status: 201, body: { event: engine.ingestEvent(body as never) } };
   if (method === "POST" && path === "/v1/autonomous/live-attempt") {
-    engine.attemptLiveAutonomous(String(body.agentId ?? ""));
+    await engine.attemptLiveAutonomous(String(body.agentId ?? ""));
   }
   if (method === "POST" && path === "/v1/worker/tick") return { status: 200, body: { results: await engine.tickAll() } };
+  if (method === "POST" && path === "/v1/chat") return { status: 200, body: await handleChat(system, body as never) };
+  if (method === "POST" && path === "/v1/chat/draft") return { status: 200, body: updateDraft(system, body as never) };
+  if (method === "POST" && path === "/v1/chat/approve") return { status: 201, body: approveDraft(system, body as never) };
 
   const agent = path.match(/^\/v1\/agents\/([^/]+)$/);
   if (method === "GET" && agent) return { status: 200, body: engine.agentDetail(decodeURIComponent(agent[1])) };
@@ -214,7 +221,35 @@ const STATIC_FILES = new Map<string, string>([
   ["/index.html", "index.html"],
   ["/app.js", "app.js"],
   ["/styles.css", "styles.css"],
+  ["/beta", "beta.html"],
+  ["/beta/", "beta.html"],
+  ["/beta.html", "beta.html"],
+  ["/beta.js", "beta.js"],
+  ["/beta.css", "beta.css"],
 ]);
+
+const swapRoot = path.join(rootDir, "testnet", "dist");
+
+function serveSwap(pathname: string, res: http.ServerResponse): boolean {
+  if (pathname !== "/swap" && !pathname.startsWith("/swap/")) return false;
+  const rel = pathname === "/swap" || pathname === "/swap/" ? "index.html" : decodeURIComponent(pathname.slice("/swap/".length));
+  if (!rel || rel.includes("\0") || rel.split("/").includes("..")) return false;
+  const file = path.resolve(swapRoot, rel);
+  const root = path.resolve(swapRoot);
+  if (file !== root && !file.startsWith(root + path.sep)) return false;
+  if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    const note = "<!doctype html><title>PairFi Swap</title><p>Build the swap page with <code>npm run build:swap</code> in trading-system.</p>";
+    res.writeHead(503, { "content-type": "text/html; charset=utf-8" });
+    res.end(note);
+    return true;
+  }
+  const ext = path.extname(file);
+  const type = ext === ".css" ? "text/css; charset=utf-8" : ext === ".js" ? "text/javascript; charset=utf-8" : ext === ".html" ? "text/html; charset=utf-8" : "application/octet-stream";
+  const payload = fs.readFileSync(file);
+  res.writeHead(200, { "content-type": type, "content-length": payload.length, "cache-control": "no-store" });
+  res.end(payload);
+  return true;
+}
 
 function serveStatic(pathname: string, res: http.ServerResponse): boolean {
   const name = STATIC_FILES.get(pathname);

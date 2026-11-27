@@ -69,7 +69,7 @@ Expected JSON:
 | Paper venue | `src/adapters/venue/paper.ts`. Label `venue.paper.robinhood-testnet.v1`. Fills use `txRef` `paper:46630:<uuid>`. Reserves and balances live in this system's SQLite file. |
 | Live venue | `src/adapters/venue/live.ts`. Reached only by `attemptLiveAutonomous`. No RPC broadcast, no wallet RPC, no router call. |
 
-The production route is **not verified**. `PAIRFI_TS_PRODUCTION_ROUTE_VERIFIED` defaults to false and is one of the four live-gate checks. Turning the flags on still returns `LIVE_VENUE_UNAVAILABLE` so a config mistake cannot settle a paper fill and call it live.
+The paper book is still fixture-backed. The wallet swap page verifies a separate Uniswap V3 venue on chain 46630 (`trading-system/testnet`). Turning the live flags on returns `DELEGATION_NOT_ONCHAIN` until `PAIRFI_TS_DELEGATION_REGISTRY` answers `isDelegated(address,bytes32)`, and even then returns `LIVE_BROADCAST_UNAVAILABLE` without a live signer. A config mistake cannot settle a paper fill and call it live.
 
 Later wiring should:
 
