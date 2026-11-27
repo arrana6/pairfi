@@ -21,6 +21,9 @@ export type DiscoveryMarket = {
   volume24hUsd: string | null;
   liquidityUsd: string | null;
   change24h: number | null;
+  volume15mUsd: string | null;
+  volumePrev15mUsd: string | null;
+  observedAt: string | null;
   status: string;
   dataSource: "indexer" | "live" | "fixture";
   dex: string | null;

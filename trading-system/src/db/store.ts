@@ -26,6 +26,8 @@ export type MarketRow = {
   volume24hUsdMicro: string;
   liquidityUsdMicro: string;
   change24hBps: number;
+  volume15mUsdMicro: string;
+  volumePrev15mUsdMicro: string;
   status: string;
   sourceLabel: string;
   fixtureLabel: string | null;
@@ -169,6 +171,26 @@ export type AuditRow = {
   entityType: string;
   entityId: string;
   detail: unknown;
+  createdAt: string;
+};
+
+export type ChatSessionRow = {
+  id: string;
+  mode: string;
+  pairId: string | null;
+  draftJson: string | null;
+  draftHash: string | null;
+  pendingJson: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ChatMessageRow = {
+  id: string;
+  sessionId: string;
+  role: string;
+  body: string;
+  payloadJson: string;
   createdAt: string;
 };
 
@@ -320,6 +342,16 @@ export class Store {
         `UPDATE markets SET reserve_base = ?, reserve_quote = ?, price_usd_micro = ?, liquidity_usd_micro = ?, updated_at = ? WHERE pair_id = ?`,
       )
       .run(reserveBase, reserveQuote, priceUsdMicro, liquidityUsdMicro, updatedAt, pairId);
+  }
+
+  setVolumeWindow(pairId: string, current: string, previous: string): void {
+    this.db
+      .prepare("UPDATE markets SET volume_15m_usd_micro = ?, volume_prev_15m_usd_micro = ? WHERE pair_id = ?")
+      .run(current, previous, pairId.toLowerCase());
+  }
+
+  markObserved(pairId: string, observedAt: string): void {
+    this.db.prepare("UPDATE markets SET updated_at = ? WHERE pair_id = ?").run(observedAt, pairId.toLowerCase());
   }
 
   updateMarketTick(
@@ -842,6 +874,54 @@ export class Store {
       .get(agentId) as SqlRow;
     return BigInt(text(row, "n"));
   }
+
+  reducePosition(id: string, quantity: string): void {
+    this.db.prepare("UPDATE positions SET quantity = ? WHERE id = ? AND status = 'open'").run(quantity, id);
+  }
+
+  createChatSession(row: ChatSessionRow): void {
+    this.db
+      .prepare(
+        `INSERT INTO chat_sessions (id, mode, pair_id, draft_json, draft_hash, pending_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(row.id, row.mode, row.pairId, row.draftJson, row.draftHash, row.pendingJson, row.createdAt, row.updatedAt);
+  }
+
+  getChatSession(id: string): ChatSessionRow | null {
+    const row = this.db.prepare("SELECT * FROM chat_sessions WHERE id = ?").get(id) as SqlRow | undefined;
+    return row ? mapChatSession(row) : null;
+  }
+
+  updateChatSession(id: string, patch: { mode?: string; pairId?: string | null; draftJson?: string | null; draftHash?: string | null; pendingJson?: string | null; updatedAt: string }): void {
+    const current = this.getChatSession(id);
+    if (!current) return;
+    this.db
+      .prepare(
+        `UPDATE chat_sessions
+         SET mode = ?, pair_id = ?, draft_json = ?, draft_hash = ?, pending_json = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        patch.mode ?? current.mode,
+        patch.pairId === undefined ? current.pairId : patch.pairId,
+        patch.draftJson === undefined ? current.draftJson : patch.draftJson,
+        patch.draftHash === undefined ? current.draftHash : patch.draftHash,
+        patch.pendingJson === undefined ? current.pendingJson : patch.pendingJson,
+        patch.updatedAt,
+        id,
+      );
+  }
+
+  insertChatMessage(row: ChatMessageRow): void {
+    this.db
+      .prepare("INSERT INTO chat_messages (id, session_id, role, body, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(row.id, row.sessionId, row.role, row.body, row.payloadJson, row.createdAt);
+  }
+
+  listChatMessages(sessionId: string): ChatMessageRow[] {
+    return (this.db.prepare("SELECT * FROM chat_messages WHERE session_id = ? ORDER BY created_at").all(sessionId) as SqlRow[]).map(mapChatMessage);
+  }
 }
 
 function mapMarket(row: SqlRow): MarketRow {
@@ -867,6 +947,8 @@ function mapMarket(row: SqlRow): MarketRow {
     volume24hUsdMicro: text(row, "volume_24h_usd_micro"),
     liquidityUsdMicro: text(row, "liquidity_usd_micro"),
     change24hBps: Number(row.change_24h_bps),
+    volume15mUsdMicro: row.volume_15m_usd_micro == null ? "0" : String(row.volume_15m_usd_micro),
+    volumePrev15mUsdMicro: row.volume_prev_15m_usd_micro == null ? "0" : String(row.volume_prev_15m_usd_micro),
     status: text(row, "status"),
     sourceLabel: text(row, "source_label"),
     fixtureLabel: nullable(row, "fixture_label"),
@@ -924,6 +1006,30 @@ function mapEvaluation(row: SqlRow): EvaluationRow {
     fingerprint: text(row, "fingerprint"),
     inputs: JSON.parse(text(row, "inputs_json")),
     orderId: nullable(row, "order_id"),
+    createdAt: text(row, "created_at"),
+  };
+}
+
+function mapChatSession(row: SqlRow): ChatSessionRow {
+  return {
+    id: text(row, "id"),
+    mode: text(row, "mode"),
+    pairId: nullable(row, "pair_id"),
+    draftJson: nullable(row, "draft_json"),
+    draftHash: nullable(row, "draft_hash"),
+    pendingJson: nullable(row, "pending_json"),
+    createdAt: text(row, "created_at"),
+    updatedAt: text(row, "updated_at"),
+  };
+}
+
+function mapChatMessage(row: SqlRow): ChatMessageRow {
+  return {
+    id: text(row, "id"),
+    sessionId: text(row, "session_id"),
+    role: text(row, "role"),
+    body: text(row, "body"),
+    payloadJson: text(row, "payload_json"),
     createdAt: text(row, "created_at"),
   };
 }

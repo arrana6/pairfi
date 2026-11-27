@@ -18,6 +18,8 @@ export type ExecutionFlags = {
   httpPort: number;
   workerPollMs: number;
   quoteTtlMs: number;
+  marketMaxAgeMs: number;
+  delegationRegistry: string | null;
   paperSignerKey: string;
 };
 
@@ -51,6 +53,8 @@ export function loadFlags(overrides: Partial<ExecutionFlags> = {}): ExecutionFla
     httpPort: Number(process.env.PAIRFI_TS_HTTP_PORT ?? 4780),
     workerPollMs: Number(process.env.PAIRFI_TS_WORKER_POLL_MS ?? 1000),
     quoteTtlMs: Number(process.env.PAIRFI_TS_QUOTE_TTL_MS ?? 60_000),
+    marketMaxAgeMs: Number(process.env.PAIRFI_TS_MARKET_MAX_AGE_MS ?? 30 * 60 * 1000),
+    delegationRegistry: process.env.PAIRFI_TS_DELEGATION_REGISTRY?.trim() || null,
     paperSignerKey: process.env.PAIRFI_TS_PAPER_SIGNER_KEY?.trim() || ANVIL_DEV_PRIVATE_KEY,
   };
   return { ...flags, ...overrides };

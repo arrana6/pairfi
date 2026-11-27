@@ -71,12 +71,15 @@ export function seedIfEmpty(store: Store, flags: ExecutionFlags, now = new Date(
         volume24hUsdMicro: parseUsd(market.volume24hUsd).toString(),
         liquidityUsdMicro: liquidity.toString(),
         change24hBps: market.change24hBps,
+        volume15mUsdMicro: parseUsd("125000").toString(),
+        volumePrev15mUsdMicro: parseUsd("100000").toString(),
         status: market.status,
         sourceLabel: book.sourceLabel,
         fixtureLabel: book.fixtureLabel,
         updatedAt: now.toISOString(),
       };
       store.insertMarket(row);
+      store.setVolumeWindow(pairId, parseUsd("125000").toString(), parseUsd("100000").toString());
     }
     if (store.countCandles(pairId) === 0) {
       market.candlesUsd.forEach((close, index) => {

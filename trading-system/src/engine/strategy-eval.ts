@@ -34,6 +34,18 @@ function evaluateCondition(condition: Condition, snapshot: MarketSnapshot): Fire
         detail: `${condition.metric} ${condition.op} ${condition.value}`,
       };
     }
+    case "volume_multiple": {
+      const previous = snapshot.volumePrev15mUsdMicro;
+      const current = snapshot.volume15mUsdMicro;
+      if (previous <= 0n || current <= 0n) return null;
+      const multiple = parseMultiple(condition.multiple);
+      if (current * 10_000n < previous * multiple) return null;
+      return {
+        type: condition.type,
+        key: `volume_multiple:15m:${condition.multiple}`,
+        detail: `15m volume ${formatMultiple(current, previous)}x the previous 15m bucket, threshold ${condition.multiple}x`,
+      };
+    }
     case "moving_average_breakout": {
       const closes = snapshot.closesUsdMicro;
       if (closes.length < condition.period) return null;
@@ -84,6 +96,18 @@ function matchesEvent(condition: Extract<Condition, { type: "verified_listing" |
     if (wallet !== condition.wallet.toLowerCase()) return false;
   }
   return true;
+}
+
+function parseMultiple(multiple: string): bigint {
+  if (!/^\d+(\.\d+)?$/.test(multiple)) throw new Error(`Invalid multiple "${multiple}"`);
+  const [whole, frac = ""] = multiple.split(".");
+  const fraction = (frac + "0000").slice(0, 4);
+  return BigInt(whole) * 10_000n + BigInt(fraction);
+}
+
+function formatMultiple(current: bigint, previous: bigint): string {
+  const scaled = (current * 100n) / previous;
+  return `${scaled / 100n}.${(scaled % 100n).toString().padStart(2, "0")}`;
 }
 
 function percentToBps(percent: string): bigint {

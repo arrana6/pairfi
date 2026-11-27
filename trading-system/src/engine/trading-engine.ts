@@ -103,6 +103,10 @@ export class TradingEngine {
     return this.clock().toISOString();
   }
 
+  clockMs(): number {
+    return this.clock().getTime();
+  }
+
   async listMarkets() {
     return this.discovery.listMarkets();
   }
@@ -465,7 +469,8 @@ export class TradingEngine {
   replayDemo(input: {
     pairId: string;
     event?: { kind: StrategyEvent["kind"]; payload?: Record<string, unknown>; verified?: boolean };
-    tick?: { priceUsd?: string; change24hPercent?: string; volume24hUsd?: string; liquidityUsd?: string };
+    tick?: { priceUsd?: string; change24hPercent?: string; volume24hUsd?: string; liquidityUsd?: string; volume15mUsd?: string; volumePrev15mUsd?: string };
+    stale?: boolean;
   }) {
     const market = this.requireBook(input.pairId);
     const allowed = new Set(["verified_listing", "kol_post", "confirmed_wallet_sale"]);
@@ -488,7 +493,13 @@ export class TradingEngine {
     if (input.tick && Object.values(input.tick).some((value) => value !== undefined && value !== "")) {
       tick = this.applyMarketTick(market.pairId, input.tick);
     }
-    if (!event && !tick) throw new TradingError("REPLAY_EMPTY", "Provide a demo event, a market tick, or both");
+    let staleAt: string | null = null;
+    if (input.stale) {
+      staleAt = new Date(this.clock().getTime() - this.flags.marketMaxAgeMs - 60_000).toISOString();
+      this.store.markObserved(market.pairId, staleAt);
+      this.audit("demo", "demo.market_stale", market.pairId, { demo: true, observedAt: staleAt, fixture: true });
+    }
+    if (!event && !tick && !input.stale) throw new TradingError("REPLAY_EMPTY", "Provide a demo event, a market tick, or both");
     return {
       demo: true,
       fixtureLabel: FIXTURE_DISCOVERY,
@@ -496,6 +507,7 @@ export class TradingEngine {
       note: "Demo replay writes labeled fixtures into the local book. It does not contact a live feed.",
       event,
       tick,
+      staleAt,
     };
   }
 
@@ -553,46 +565,90 @@ export class TradingEngine {
   async evaluateAgent(agentId: string): Promise<TickResult> {
     const agent = this.requireAgent(agentId);
     if (agent.status !== "active" && agent.status !== "paused") return { action: "idle", agentId, reason: agent.status };
+    const markets = agent.strategy.watch.markets.map((item) => item.toLowerCase());
+    for (const pairId of markets) {
+      const position = this.store.getOpenPosition(agent.id, pairId);
+      if (!position) continue;
+      const result = await this.evaluateMarket(agent, pairId, position);
+      if (result.action !== "hold") return result;
+    }
+    for (const pairId of markets) {
+      if (this.store.getOpenPosition(agent.id, pairId)) continue;
+      const result = await this.evaluateMarket(agent, pairId, null);
+      if (result.action !== "hold") return result;
+    }
+    return { action: "hold", agentId };
+  }
+
+  private async evaluateMarket(
+    agent: AgentRow,
+    pairId: string,
+    position: { id: string; quantity: string; avgEntryUsdMicro: string } | null,
+  ): Promise<TickResult> {
     const strategy = agent.strategy;
-    const pairId = strategy.watch.markets[0].toLowerCase();
     const discovered = await this.discovery.getMarket(pairId);
-    if (!discovered || !discovered.priceUsd) return { action: "hold", agentId, reason: "market_unavailable" };
+    const book = this.store.getMarket(pairId);
+    if (!discovered || !discovered.priceUsd || !book) return { action: "hold", agentId: agent.id, reason: "market_unavailable" };
+    if (book.chainId !== ROBINHOOD_TESTNET_CHAIN_ID) {
+      return this.blockData(agent, pairId, "MAINNET_DISABLED", "Mainnet execution is disabled. Robinhood testnet 46630 is the only chain.", "entry");
+    }
+    const observedAt = Date.parse(book.updatedAt);
+    if (!Number.isFinite(observedAt) || this.clock().getTime() - observedAt > this.flags.marketMaxAgeMs) {
+      return this.blockData(
+        agent,
+        pairId,
+        "STALE_MARKET_DATA",
+        `Market data observed at ${book.updatedAt} is older than ${this.flags.marketMaxAgeMs}ms. No new order was submitted.`,
+        position ? "exit" : "entry",
+      );
+    }
     const chart = await this.discovery.getChart(pairId);
-    const position = this.store.getOpenPosition(agent.id, pairId);
     const snapshot = {
       pairId,
       priceUsdMicro: parseUsd(discovered.priceUsd),
       change24hBps: Math.round((discovered.change24h ?? 0) * 100),
       volume24hUsdMicro: parseUsd(discovered.volume24hUsd ?? "0"),
       liquidityUsdMicro: parseUsd(discovered.liquidityUsd ?? "0"),
+      volume15mUsdMicro: BigInt(book.volume15mUsdMicro || "0"),
+      volumePrev15mUsdMicro: BigInt(book.volumePrev15mUsdMicro || "0"),
+      observedAt: book.updatedAt,
       closesUsdMicro: chart.map((candle) => parseUsd(candle.c || "0")),
       position: position
         ? { id: position.id, quantity: BigInt(position.quantity), avgEntryUsdMicro: BigInt(position.avgEntryUsdMicro) }
         : null,
       events: this.store.listEvents(pairId),
     };
-    const exitResult = evaluateGroup(strategy.exit.when, snapshot);
+    const legs = strategy.exits?.length
+      ? strategy.exits
+      : [{ id: "exit", when: strategy.exit.when, order: strategy.exit.order }];
     const entryResult = evaluateGroup(strategy.entry.when, snapshot);
+    const exitResult = evaluateGroup(strategy.exit.when, snapshot);
     const inputs = evaluationInputs(snapshot, discovered, entryResult, exitResult);
-    if (snapshot.position && exitResult.ok) {
-      if (agent.status === "paused") return this.blockPaused(agent, "exit", exitResult.fired, snapshot.position.quantity, inputs);
-      return this.executeAutonomous(agent, "exit", exitResult.fired, snapshot.position, inputs);
-    }
-    if (!snapshot.position && entryResult.ok) {
+    if (snapshot.position) {
+      for (const leg of legs) {
+        const legResult = evaluateGroup(leg.when, snapshot);
+        if (!legResult.ok) continue;
+        const existingKey = this.exitIdempotencyKey(agent, snapshot.position.id, leg.id, Boolean(strategy.exits?.length));
+        const existing = this.store.getOrderByIdempotency(existingKey);
+        if (existing && existing.status !== "SUBMITTING") continue;
+        if (agent.status === "paused") return this.blockPaused(agent, "exit", legResult.fired, snapshot.position.quantity, inputs);
+        return this.executeAutonomous(agent, "exit", pairId, legResult.fired, snapshot.position, inputs, leg);
+      }
+    } else if (entryResult.ok) {
       if (agent.status === "paused") return this.blockPaused(agent, "entry", entryResult.fired, null, inputs);
-      return this.executeAutonomous(agent, "entry", entryResult.fired, null, inputs);
+      return this.executeAutonomous(agent, "entry", pairId, entryResult.fired, null, inputs);
     }
-    const fingerprint = `hold:${snapshot.priceUsdMicro}:${snapshot.events.map((event) => event.id).join(",")}:${snapshot.position?.id ?? "flat"}`;
+    const fingerprint = `hold:${pairId}:${snapshot.priceUsdMicro}:${snapshot.volume15mUsdMicro}:${snapshot.events.map((event) => event.id).join(",")}:${snapshot.position?.id ?? "flat"}`;
     this.noteEvaluation({
-      agentId,
+      agentId: agent.id,
       decision: "hold",
-      reason: "conditions_not_met",
+      reason: snapshot.volumePrev15mUsdMicro <= 0n ? "conditions_not_met:15m_volume_missing" : "conditions_not_met",
       intent: snapshot.position ? "exit" : "entry",
       fingerprint,
       inputs,
       orderId: null,
     });
-    return { action: "hold", agentId };
+    return { action: "hold", agentId: agent.id };
   }
 
   async tickAll(): Promise<TickResult[]> {
@@ -611,18 +667,25 @@ export class TradingEngine {
     return results;
   }
 
-  attemptLiveAutonomous(agentId: string): never {
+  async attemptLiveAutonomous(agentId: string): Promise<never> {
     const gate = liveAutonomousGate(this.flags);
     if (!gate.ok) {
       this.audit("live-gate", "live_gate.rejected", agentId, { unmet: gate.unmet, code: gate.code });
       throw new TradingError(gate.code, `Live autonomous execution rejected: ${gate.unmet.join("; ")}`, 403, { unmet: gate.unmet });
     }
-    this.audit("live-gate", "live_gate.opened_but_unwired", agentId, {
-      note: "Flags passed. No Robinhood Chain transaction was broadcast.",
+    const { verifyScopedDelegation } = await import("../adapters/delegation/onchain.ts");
+    const verdict = await verifyScopedDelegation({
+      registry: this.flags.delegationRegistry,
+      owner: this.requireAgent(agentId).owner,
+      agentId,
     });
+    this.audit("live-gate", verdict.ok ? "live_gate.delegation_matched" : "live_gate.delegation_rejected", agentId, verdict);
+    if (!verdict.ok) {
+      throw new TradingError(verdict.code, `${verdict.message} No transaction was submitted.`, 409, { registry: this.flags.delegationRegistry });
+    }
     throw new TradingError(
-      "LIVE_VENUE_UNAVAILABLE",
-      "Live autonomous gates passed, but the production route broadcaster and scoped wallet delegation check are not wired in Milestone 1. No order was submitted.",
+      "LIVE_BROADCAST_UNAVAILABLE",
+      "On-chain scoped delegation matched, but this process has no live signer and will not broadcast. No transaction was submitted.",
       409,
     );
   }
@@ -640,25 +703,28 @@ export class TradingEngine {
   private executeAutonomous(
     agent: AgentRow,
     intent: "entry" | "exit",
+    pairId: string,
     fired: { key: string; type: string; detail: string }[],
     position: { id: string; quantity: bigint; avgEntryUsdMicro: bigint } | null,
     inputs: unknown,
+    leg?: { id: string; order: { side: "SELL"; size: "full" | "half" | "remainder"; slippageBps: number } },
   ): TickResult {
     const strategy = agent.strategy;
-    const spec = intent === "entry" ? strategy.entry.order : strategy.exit.order;
-    const pairId = strategy.watch.markets[0].toLowerCase();
+    const spec = intent === "entry" ? strategy.entry.order : (leg?.order ?? strategy.exit.order);
     const market = this.requireBook(pairId);
     const permission = this.store.getPermission(agent.id);
     const side = spec.side;
-    const amountIn = intent === "entry"
+    const size = intent === "exit" ? (leg?.order.size ?? strategy.exit.order.size) : "full";
+    let amountIn = intent === "entry"
       ? this.resolveAmountIn(market, "BUY", undefined, strategy.entry.order.notionalUsd)
       : position?.quantity ?? 0n;
+    if (intent === "exit" && size === "half") amountIn = amountIn / 2n;
     const notional = this.notional(market, side, amountIn);
     const revision = permission?.revision ?? 0;
     const fingerprint = signalFingerprint(fired);
     const key = intent === "entry"
-      ? `auto:${agent.id}:entry:c${agent.cycle}:r${revision}:${fingerprint}`
-      : `auto:${agent.id}:exit:pos:${position?.id ?? "none"}:r${revision}`;
+      ? `auto:${agent.id}:entry:${market.pairId}:c${agent.cycle}:r${revision}:${fingerprint}`
+      : this.exitIdempotencyKey(agent, position?.id ?? "none", leg?.id ?? "exit", Boolean(strategy.exits?.length));
     const existing = this.store.getOrderByIdempotency(key);
     if (existing) {
       const order = this.finishExisting(existing);
@@ -717,6 +783,25 @@ export class TradingEngine {
         orderId: order.id,
       });
       return { action: decision.disposition.toLowerCase(), agentId: agent.id, reason: decision.code, order };
+    }
+
+    if (intent === "exit" && amountIn <= 0n) {
+      const reason = "SIZE_TOO_SMALL: the exit size rounds to zero, so no order was submitted";
+      const order = this.terminalOrder({
+        agent,
+        market,
+        side,
+        amountIn,
+        minOut: 0n,
+        notional,
+        key,
+        status: "SKIPPED",
+        reason,
+        evidence: attachment,
+        slippageBps: spec.slippageBps,
+      });
+      this.noteEvaluation({ agentId: agent.id, decision: "skipped", reason, intent, fingerprint, inputs, orderId: order.id });
+      return { action: "skipped", agentId: agent.id, reason: "SIZE_TOO_SMALL", order };
     }
 
     const tokenIn = side === "BUY" ? market.quoteAddress : market.baseAddress;
@@ -913,9 +998,49 @@ export class TradingEngine {
     return { action: existing ? "duplicate" : "blocked", agentId: agent.id, reason: "AGENT_PAUSED", order };
   }
 
+  private blockData(agent: AgentRow, pairId: string, code: string, message: string, intent: "entry" | "exit"): TickResult {
+    const market = this.store.getMarket(pairId);
+    if (!market) return { action: "hold", agentId: agent.id, reason: "market_unavailable" };
+    const permission = this.store.getPermission(agent.id);
+    const key = `auto:${agent.id}:data:${code}:${pairId}:r${permission?.revision ?? 0}`;
+    const existing = this.store.getOrderByIdempotency(key);
+    const reason = `${code}: ${message}`;
+    const order = existing
+      ? this.viewOrder(existing, true)
+      : this.terminalOrder({
+          agent,
+          market,
+          side: intent === "exit" ? "SELL" : "BUY",
+          amountIn: 0n,
+          minOut: 0n,
+          notional: 0n,
+          key,
+          status: "BLOCKED",
+          reason,
+          evidence: { source: "market-data", code, observedAt: market.updatedAt, fixtureLabel: market.fixtureLabel, submitted: false },
+          slippageBps: 0,
+        });
+    this.noteEvaluation({
+      agentId: agent.id,
+      decision: "blocked",
+      reason,
+      intent,
+      fingerprint: `${code}:${market.updatedAt}`,
+      inputs: { pairId, observedAt: market.updatedAt, fixtureLabel: market.fixtureLabel, code },
+      orderId: order.id,
+    });
+    return { action: existing ? "duplicate" : "blocked", agentId: agent.id, reason: code, order };
+  }
+
+  private exitIdempotencyKey(agent: AgentRow, positionId: string, legId: string, multi: boolean): string {
+    const revision = this.store.getPermission(agent.id)?.revision ?? 0;
+    if (!multi) return `auto:${agent.id}:exit:pos:${positionId}:r${revision}`;
+    return `auto:${agent.id}:exit:${legId}:pos:${positionId}:r${revision}`;
+  }
+
   private applyMarketTick(
     pairId: string,
-    tick: { priceUsd?: string; change24hPercent?: string; volume24hUsd?: string; liquidityUsd?: string },
+    tick: { priceUsd?: string; change24hPercent?: string; volume24hUsd?: string; liquidityUsd?: string; volume15mUsd?: string; volumePrev15mUsd?: string },
   ): { fixtureLabel: string; priceUsd: string; change24hBps: number; volume24hUsd: string; liquidityUsd: string; updatedAt: string } {
     const market = this.requireBook(pairId);
     let priceUsdMicro = BigInt(market.priceUsdMicro);
@@ -943,11 +1068,19 @@ export class TradingEngine {
       change24hBps,
       updatedAt,
     });
+    if (tick.volume15mUsd || tick.volumePrev15mUsd) {
+      const fresh = this.requireBook(pairId);
+      this.store.setVolumeWindow(
+        pairId,
+        tick.volume15mUsd ? parseUsd(tick.volume15mUsd).toString() : fresh.volume15mUsdMicro,
+        tick.volumePrev15mUsd ? parseUsd(tick.volumePrev15mUsd).toString() : fresh.volumePrev15mUsdMicro,
+      );
+    }
     this.store.insertCandle({
       pairId: market.pairId,
       t: updatedAt,
       closeUsdMicro: priceUsdMicro.toString(),
-      volumeUsdMicro: volume.toString(),
+      volumeUsdMicro: tick.volume15mUsd ? parseUsd(tick.volume15mUsd).toString() : volume.toString(),
       liquidityUsdMicro: liquidity.toString(),
     });
     this.audit("demo", "demo.market_tick", market.pairId, {
@@ -1055,9 +1188,15 @@ export class TradingEngine {
           this.store.recordSpend(current.agentId, current.id, current.notionalUsdMicro, updatedAt);
         } else {
           const position = this.store.getOpenPosition(current.agentId, current.pairId);
-          if (position) this.store.closePosition(position.id, updatedAt);
-          if (agent?.strategy.run === "once") this.store.setAgentStatus(agent.id, "completed", updatedAt);
-          else if (agent) this.store.bumpCycle(agent.id, updatedAt);
+          if (position) {
+            const remaining = BigInt(position.quantity) - BigInt(fill.amountIn);
+            if (remaining > 0n) this.store.reducePosition(position.id, remaining.toString());
+            else {
+              this.store.closePosition(position.id, updatedAt);
+              if (agent?.strategy.run === "once") this.store.setAgentStatus(agent.id, "completed", updatedAt);
+              else if (agent) this.store.bumpCycle(agent.id, updatedAt);
+            }
+          }
         }
       }
       if (current.proposalId) this.store.markProposal(current.proposalId, "EXECUTED", current.id, updatedAt);
@@ -1353,6 +1492,9 @@ function evaluationInputs(
     change24hBps: number;
     volume24hUsdMicro: bigint;
     liquidityUsdMicro: bigint;
+    volume15mUsdMicro?: bigint;
+    volumePrev15mUsdMicro?: bigint;
+    observedAt?: string | null;
     position: { id: string } | null;
     events: { id: string; kind: string; verified: boolean; sourceLabel: string; payload: Record<string, unknown> }[];
   },
@@ -1366,6 +1508,9 @@ function evaluationInputs(
     priceUsd: formatUsd(snapshot.priceUsdMicro),
     change24hPercent: snapshot.change24hBps / 100,
     volume24hUsd: formatUsd(snapshot.volume24hUsdMicro),
+    volume15mUsd: formatUsd(snapshot.volume15mUsdMicro ?? 0n),
+    volumePrev15mUsd: formatUsd(snapshot.volumePrev15mUsdMicro ?? 0n),
+    observedAt: snapshot.observedAt ?? null,
     liquidityUsd: formatUsd(snapshot.liquidityUsdMicro),
     positionId: snapshot.position?.id ?? null,
     discoveryFixture: discovered.fixtureLabel ?? FIXTURE_DISCOVERY,

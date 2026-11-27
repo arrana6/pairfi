@@ -98,13 +98,13 @@ describe("limits, revocation, and the live gate", () => {
     }
   });
 
-  it("rejects live autonomous execution while readiness flags are off", () => {
+  it("rejects live autonomous execution while readiness flags are off", async () => {
     const ctx = tempSystem();
     try {
       const agentId = armAgent(ctx.system, ctx.wallet, ctx.key, { name: "live" });
       const orders = ctx.system.store.countOrders();
       const fills = ctx.system.store.countFills();
-      assert.throws(
+      await assert.rejects(
         () => ctx.system.engine.attemptLiveAutonomous(agentId),
         (error: unknown) => {
           if (!(error instanceof TradingError)) return false;
@@ -120,7 +120,7 @@ describe("limits, revocation, and the live gate", () => {
     }
   });
 
-  it("does not paper-fill when the live flags are forced open", () => {
+  it("does not paper-fill when the live flags are forced open", async () => {
     const ctx = tempSystem({
       executionMode: "live",
       liveAutonomousEnabled: true,
@@ -129,9 +129,9 @@ describe("limits, revocation, and the live gate", () => {
     });
     try {
       const agentId = armAgent(ctx.system, ctx.wallet, ctx.key, { name: "open-gate" });
-      assert.throws(
+      await assert.rejects(
         () => ctx.system.engine.attemptLiveAutonomous(agentId),
-        (error: unknown) => error instanceof TradingError && error.code === "LIVE_VENUE_UNAVAILABLE",
+        (error: unknown) => error instanceof TradingError && error.code === "DELEGATION_NOT_ONCHAIN",
       );
       assert.equal(ctx.system.venue.submissions, 0);
       assert.equal(ctx.system.store.countFills(), 0);

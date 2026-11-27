@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PairFi Trading AI Beta</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/beta.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">PF</span>
+        <div>
+          <strong>PAIRFI</strong>
+          <span>Trading AI beta</span>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge paper" data-testid="beta-paper">Paper agents</span>
+        <span class="badge fixture" data-testid="beta-llm">Rules parser</span>
+        <span class="badge danger" data-testid="beta-mainnet">Mainnet disabled</span>
+      </div>
+      <a class="beta-link" href="/">Paper terminal</a>
+    </header>
+    <nav class="modes" aria-label="Ways to act">
+      <button type="button" data-mode="swap" data-testid="mode-swap">Swap</button>
+      <button type="button" data-mode="copilot" data-testid="mode-copilot">Copilot</button>
+      <button type="button" data-mode="agents" class="active" data-testid="mode-agents">Agents</button>
+    </nav>
+    <div class="beta-layout">
+      <section class="panel block chat-panel">
+        <label class="field">Market
+          <select id="market" data-testid="beta-market"></select>
+        </label>
+        <div id="log" class="chat-log" data-testid="chat-log"></div>
+        <form id="composer">
+          <textarea id="chat-input" data-testid="chat-input" rows="3" placeholder="Ask about a market, prepare a trade, or describe an agent."></textarea>
+          <button class="btn primary" type="submit" data-testid="chat-send">Send</button>
+        </form>
+        <div id="sources" data-testid="sources"></div>
+      </section>
+      <section class="panel block" id="stage" data-testid="stage"></section>
+    </div>
+    <script src="/beta.js"></script>
+  </body>
+</html>

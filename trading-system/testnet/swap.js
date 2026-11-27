@@ -1,4 +1,5 @@
 import { createPublicClient, createWalletClient, custom, defineChain, erc20Abi, formatUnits, getAddress, parseAbi, parseUnits, zeroAddress, encodeFunctionData } from 'viem';
+import { minimumReceived, poolFee } from './quote-math.js';
 
 const rpc = 'https://rpc.testnet.chain.robinhood.com';
 const explorer = 'https://explorer.testnet.chain.robinhood.com';
@@ -39,7 +40,10 @@ function clearQuote() {
   review.hidden = true;
 }
 
-function show(message) { status.textContent = message; }
+function show(message, state = 'info') {
+  status.textContent = message;
+  status.dataset.state = state;
+}
 
 async function task(action) {
   if (busy) return;
@@ -116,18 +120,28 @@ async function requestQuote() {
     address: venue.quoter, abi: quoterAbi, functionName: 'quoteExactInputSingle',
     args: [{ tokenIn, tokenOut, amountIn, fee, sqrtPriceLimitX96: 0n }]
   });
-  const amountOutMinimum = amountOut * (10000n - slippage) / 10000n;
+  const amountOutMinimum = minimumReceived(amountOut, slippage);
   if (amountOutMinimum === 0n) throw new Error('The quoted output is too small.');
+  const [balance, allowance] = await Promise.all([
+    read(tokenIn, erc20Abi, 'balanceOf', [owner]),
+    read(tokenIn, erc20Abi, 'allowance', [owner, venue.router])
+  ]);
   if (revision !== currentRevision) return;
+  const feeAmount = poolFee(amountIn, fee);
   quote = { owner, tokenIn, tokenOut, fee, amountIn, amountOutMinimum, expires: Date.now() + 120000 };
   quoteFields.replaceChildren();
+  const route = `${inSymbol} → ${pool} (${fee / 10000}% pool) → ${outSymbol}`;
   for (const [label, value] of [
+    ['Route', route],
     ['You pay', formatUnits(amountIn, inDecimals) + ' ' + inSymbol],
-    ['Estimated output', formatUnits(amountOut, outDecimals) + ' ' + outSymbol],
+    ['Expected output', formatUnits(amountOut, outDecimals) + ' ' + outSymbol],
     ['Minimum received', formatUnits(amountOutMinimum, outDecimals) + ' ' + outSymbol],
+    ['Fee', formatUnits(feeAmount, inDecimals) + ' ' + inSymbol + ` (${fee / 10000}%)`],
+    ['Quote expiry', new Date(quote.expires).toLocaleTimeString()],
+    ['Wallet balance', formatUnits(balance, inDecimals) + ' ' + inSymbol],
+    ['Router allowance', formatUnits(allowance, inDecimals) + ' ' + inSymbol],
     ['V3 pool', pool],
-    ['Swap router', venue.router],
-    ['Quote valid until', new Date(quote.expires).toLocaleTimeString()]
+    ['Swap router', venue.router]
   ]) {
     const term = document.createElement('dt');
     const description = document.createElement('dd');
@@ -136,7 +150,7 @@ async function requestQuote() {
     quoteFields.append(term, description);
   }
   review.hidden = false;
-  show('Review the quote before confirming.');
+  show('Quote simulated on QuoterV2. Review the route, output, fee, and expiry before confirming.', 'quoted');
 }
 
 async function execute() {
@@ -151,12 +165,13 @@ async function execute() {
   if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote.');
   await ensureWallet(order.owner);
   if (allowance < order.amountIn) {
-    show('Approve the exact input amount in your wallet.');
+    show('Approval pending in your wallet.', 'approval-pending');
     const { request } = await publicClient.simulateContract({ account: order.owner, address: order.tokenIn, abi: erc20Abi, functionName: 'approve', args: [venue.router, order.amountIn] });
     if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote.');
     await ensureWallet(order.owner);
     const approval = await wallet.writeContract(request);
     const receipt = await publicClient.waitForTransactionReceipt({ hash: approval });
+    show(receipt.status === 'success' ? 'Approval confirmed.' : 'Approval reverted.', receipt.status === 'success' ? 'approval-confirmed' : 'reverted');
     if (receipt.status !== 'success') throw new Error('The approval failed.');
   }
   if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote before swapping.');
@@ -168,14 +183,14 @@ async function execute() {
   const { request } = await publicClient.simulateContract({ account: order.owner, address: venue.router, abi: routerAbi, functionName: 'multicall', args: [BigInt(Math.floor(order.expires / 1000)), [swap]] });
   if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote before swapping.');
   await ensureWallet(order.owner);
-  show('Confirm the swap transaction in your wallet.');
+  show('Swap simulated. Confirm the transaction in your wallet.', 'simulated');
   const hash = await wallet.writeContract(request);
   clearQuote();
   receiptLink.href = explorer + '/tx/' + hash;
   receiptLink.hidden = false;
-  show('Submitted. Waiting for confirmation.');
+  show('Swap pending. Waiting for confirmation.', 'pending');
   const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 90000 });
-  show(receipt.status === 'success' ? 'Swap confirmed on Robinhood Testnet.' : 'The swap reverted. Check the explorer receipt.');
+  show(receipt.status === 'success' ? 'Swap confirmed on Robinhood Testnet.' : 'The swap reverted. Check the explorer receipt.', receipt.status === 'success' ? 'confirmed' : 'reverted');
 }
 
 connect.addEventListener('click', () => task(connectWallet));
