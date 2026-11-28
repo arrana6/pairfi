@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AgentCapabilities } from "@/components/home/agent-capabilities";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
-import { useWalletSession } from "@/components/wallet/session";
 import { PersonalAccess } from "@/components/terminal/personal-access";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
 
@@ -21,11 +21,8 @@ type MyAgents = { ownerId: string | null; agents: MyAgentCard[] };
 export function TerminalAgents() {
   const [suggestions, setSuggestions] = useState<SuggestionFeed | null>(null);
   const [suggestionsFailed, setSuggestionsFailed] = useState(false);
-  const session = useWalletSession();
-  const ownerId = session?.authenticated ? session.ownerId : null;
-  const [personal, setPersonal] = useState<{ ownerId: string; data: MyAgents | null; failed: boolean } | null>(null);
-  const mine = personal?.ownerId === ownerId ? personal?.data : null;
-  const mineFailed = personal?.ownerId === ownerId && personal?.failed;
+  const [mine, setMine] = useState<MyAgents | null>(null);
+  const [mineFailed, setMineFailed] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -40,41 +37,41 @@ export function TerminalAgents() {
       .catch(() => {
         if (!cancel) setSuggestionsFailed(true);
       });
-    return () => { cancel = true; };
-  }, []);
-
-  useEffect(() => {
-    if (!ownerId) return;
-    let cancel = false;
-    fetch("/api/agents/my", { credentials: "include", cache: "no-store" })
+    fetch("/api/agents/my", { credentials: "include" })
       .then(async (response) => {
         if (!response.ok) throw new Error("unavailable");
         return (await response.json()) as MyAgents;
       })
       .then((body) => {
-        if (!cancel) setPersonal({ ownerId, data: body, failed: false });
+        if (!cancel) setMine(body);
       })
       .catch(() => {
-        if (!cancel) setPersonal({ ownerId, data: null, failed: true });
+        if (!cancel) setMineFailed(true);
       });
     return () => {
       cancel = true;
     };
-  }, [ownerId]);
+  }, []);
 
   return (
-    <section className="space-y-4" aria-label="Terminal agents">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">Agents</h2>
-          <p className="text-sm text-muted-foreground">Pair Scout suggestions and your agent activity. No new strategy is created from this board.</p>
+    <section id="agents" className="scroll-mt-20 space-y-2" aria-label="Terminal agents">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="text-sm font-semibold">Agents &amp; scanners</h2>
+          <p className="truncate text-[11px] text-muted-foreground">Saved scans read Discovery and flag matches to your inbox only when the agents worker is enabled. Never sign or trade.</p>
         </div>
-        <Link href="/agents" className="text-sm text-primary">Open Agents</Link>
+        <div className="flex items-center gap-1.5">
+          <Link href="/agents" className="inline-flex h-7 items-center rounded-md border px-2.5 text-xs hover:border-primary/40">All agents</Link>
+          <Link href="/agents/create" className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">Create agent</Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h3 className="text-sm font-medium">Pair Scout</h3>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <div className="lg:col-span-1">
+          <AgentCapabilities />
+        </div>
+        <div className="space-y-2">
+          <h3 className="kicker">Pair Scout · latest</h3>
           {suggestionsFailed || (suggestions && !suggestions.available) ? <p className="text-sm text-muted-foreground">No data available. Pair Scout is unavailable.</p> : null}
           {!suggestions && !suggestionsFailed ? <p className="text-sm text-muted-foreground">Loading Pair Scout suggestions…</p> : null}
           {suggestions?.available && suggestions.suggestions.length === 0 ? <p className="text-sm text-muted-foreground">Data scanned, no opportunity matched. Pair Scout will not invent a pair.</p> : null}
@@ -82,9 +79,9 @@ export function TerminalAgents() {
             <SuggestionCard key={suggestion.id} suggestion={suggestion} compact />
           )) : null}
         </div>
-        <div className="space-y-3">
-          <h3 className="text-sm font-medium">My Agents</h3>
-          <PersonalAccess ownerId={mine?.ownerId ?? ownerId} title="My Agents" body="Sign in to see agents saved for your account.">
+        <div className="space-y-2">
+          <h3 className="kicker">My agents</h3>
+          <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}
           {!mine && !mineFailed ? <p className="text-sm text-muted-foreground">Loading your agents…</p> : null}
           {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">Sign in to load agents for your account.</p> : null}

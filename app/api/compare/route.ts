@@ -1,21 +1,30 @@
-import { withNativeApi } from "@/lib/native-api";
+import { hostedNativeUnavailableResponse, nativeApiProxyConfigured } from "@/lib/native-api";
+import { hostedEnvironment } from "@/lib/server/hosted-environment";
 import type { NextRequest } from "next/server";
-import { serviceCompare } from "@/lib/data/service";
 import { error, json } from "@/lib/api/serialize";
+import { buildCompareResult, parseCompareQuery } from "@/lib/markets/integration";
+import { loadExternalComparison, loadNativeComparison } from "@/lib/markets/compare-load";
 
 export const dynamic = "force-dynamic";
 
-/** Compare up to four pairs: GET /api/compare?ids=0x..,0x.. */
+/** Compare up to four markets. `ids` are PairFi pair ids. `markets` are chain:venue:id keys. */
 async function localGET(req: NextRequest) {
-  const raw = req.nextUrl.searchParams.get("ids") ?? req.nextUrl.searchParams.get("a") ?? "";
-  const extra = req.nextUrl.searchParams.get("b");
-  const ids = [...raw.split(","), extra].filter((v): v is string => Boolean(v && v.trim()));
-  if (!ids.length) return error("Provide ids (comma-separated pair addresses)");
-  try {
-    return json(await serviceCompare(ids));
-  } catch {
-    return error("Compare is temporarily unavailable", 503);
-  }
+  const sp = req.nextUrl.searchParams;
+  const parsed = parseCompareQuery({
+    ids: sp.get("ids"),
+    a: sp.get("a"),
+    b: sp.get("b"),
+    markets: sp.get("markets"),
+  });
+  if (!parsed.ok) return error(parsed.message);
+  const body = await buildCompareResult(parsed.identities, {
+    native: (pairId) => loadNativeComparison(pairId, new URL(req.url).host),
+    external: loadExternalComparison,
+  });
+  return json(body);
 }
 
-export const GET = withNativeApi(localGET);
+export async function GET(req: NextRequest) {
+  if (hostedEnvironment() && !nativeApiProxyConfigured()) return hostedNativeUnavailableResponse();
+  return localGET(req);
+}

@@ -91,12 +91,20 @@ assert.match(discoveryPage, /active/);
 assert.match(discoveryPage, /invalid_address/);
 assert.match(discoveryPage, /href\(\{ q: draft\.trim\(\) \|\| undefined \}\)/);
 
+// Public /compare uses validated market keys (homepage Compare). Discovery-keyed
+// board compare remains on /discovery/compare via lib/terminal/compare helpers.
 const comparePage = readFileSync("app/(public)/compare/page.tsx", "utf8");
-assert.match(comparePage, /discoveryCompareHref\(parseCompareKeys\(markets\)\)/);
-assert.doesNotMatch(comparePage, /compare-load/);
+assert.match(comparePage, /useCompare/);
+assert.match(comparePage, /keyFromHref/);
+assert.match(comparePage, /discovery\/markets/);
+assert.match(comparePage, /lockedInterval="1h"/);
+assert.doesNotMatch(comparePage, /discoveryCompareHref\(parseCompareKeys\(markets\)\)/);
 const compareApi = readFileSync("app/api/compare/route.ts", "utf8");
-assert.match(compareApi, /withNativeApi/);
-assert.doesNotMatch(compareApi, /markets/);
+assert.match(compareApi, /parseCompareQuery|buildCompareResult|compare-load|loadExternalComparison/);
+assert.match(compareApi, /markets|ids/);
+const compareLoad = readFileSync("lib/markets/compare-load.ts", "utf8");
+assert.match(compareLoad, /getDiscoveryMarket/);
+assert.match(compareLoad, /loadNativeComparison|loadExternalComparison/);
 const compareUi = readFileSync("components/terminal/market-compare.tsx", "utf8");
 assert.match(compareUi, /Missing:/);
 assert.match(compareUi, /lockedInterval="1h"/);
@@ -119,8 +127,12 @@ const capped = parseCompareKeys([
 assert.equal(capped.length, 4);
 
 const markets = readFileSync("lib/home/markets.ts", "utf8");
-assert.match(markets, /uniswap-v3/);
+assert.match(markets, /uniswap-v2|uniswap-v4|pairfi/);
+const terminalMarketsApi = readFileSync("app/api/terminal/markets/route.ts", "utf8");
+assert.match(terminalMarketsApi, /uniswap-v3/);
+assert.match(terminalMarketsApi, /V3_NOT_INDEXED|not in the live Discovery indexer/);
 const globalSearch = readFileSync("components/global-search.tsx", "utf8");
 assert.match(globalSearch, /invalid_address/);
+assert.match(globalSearch, /terminalScope|scope.*terminal/);
 
 console.log("Terminal search, filters, charts, and comparison checks: PASS");

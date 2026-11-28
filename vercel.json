@@ -7,7 +7,8 @@
       "integration/pairfi-terminal-next-preview-rc": false,
       "integration/pairfi-terminal-next-preview-rc2-assembly": false,
       "integration/phase7-prep": false,
-      "repair/trader-terminal-integrated": false
+      "repair/trader-terminal-integrated": false,
+      "funding/demo-ui-integration": false
     }
   }
 }

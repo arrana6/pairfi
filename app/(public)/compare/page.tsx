@@ -1,17 +1,14 @@
 "use client";
 
-import { QueryStatus } from "@/components/public-query-state";
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useMarket, useMarkets } from "@/hooks/use-api";
-import { PairAvatar } from "@/components/token-avatar";
-import { MarketStatusBadge } from "@/components/status-badge";
-import { isV4Graduated } from "@/lib/product/graduation";
-import { formatPercent, formatUsd, trendClass } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import type { Market } from "@/lib/api/types";
-import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
+import { CandleChart } from "@/components/candle-chart";
+import { GlobalSearch } from "@/components/global-search";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useChart, useCompare } from "@/hooks/use-api";
+import { formatUsd } from "@/lib/format";
 
 export default function ComparePage() {
   return (
@@ -24,140 +21,121 @@ export default function ComparePage() {
 function CompareInner() {
   const sp = useSearchParams();
   const router = useRouter();
-  const markets = sp.get("markets");
-  const a = sp.get("a") ?? "";
-  const b = sp.get("b") ?? "";
-  const leftQuery = useMarket(markets == null ? a || undefined : undefined);
-  const rightQuery = useMarket(markets == null ? b || undefined : undefined);
-  const catalogQuery = useMarkets(markets == null ? { sort: "volume" } : undefined);
-  useEffect(() => {
-    if (markets == null) return;
-    // Discovery keys belong on /discovery/compare. Native pair compare stays on a/b.
-    router.replace(discoveryCompareHref(parseCompareKeys(markets)));
-  }, [markets, router]);
-  const left = leftQuery.data;
-  const right = rightQuery.data;
-  const catalog = catalogQuery.data;
-  const picks = catalog?.markets.slice(0, 12) ?? [];
-  if (markets != null) return null;
+  const pathname = usePathname();
+  const search = sp.toString();
+  const { data, isLoading, isError } = useCompare(search);
+  const keys = (sp.get("markets") ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+
+  const addKey = (href: string) => {
+    const key = keyFromHref(href);
+    if (!key || keys.includes(key) || keys.length >= 4) return;
+    const next = new URLSearchParams(sp.toString());
+    next.set("markets", [...keys, key].join(","));
+    const qs = next.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
+
+  const removeKey = (key: string) => {
+    const next = new URLSearchParams(sp.toString());
+    const remaining = keys.filter((item) => item !== key);
+    if (remaining.length) next.set("markets", remaining.join(","));
+    else next.delete("markets");
+    const qs = next.toString();
+    router.push(qs ? `${pathname}?${qs}` : pathname);
+  };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Compare pairs</h1>
-        <p className="text-sm text-muted-foreground">Side-by-side metrics from the same data layer as Markets. Missing values show as —.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Compare markets</h1>
+        <p className="text-sm text-muted-foreground">Up to four PairFi, V2, V3, or V4 markets. Each chart uses its own 1-hour series. Missing values stay blank.</p>
       </div>
-      <QueryStatus view={catalogQuery.view} label="Pair choices" retry={catalogQuery.retry} empty="No pair choices in this catalog." />
-      <div className="grid gap-3 md:grid-cols-2">
-        <Picker label="Pair A" current={a} options={picks} param="a" selected={b} />
-        <Picker label="Pair B" current={b} options={picks} param="b" selected={a} />
-      </div>
-      {a && b && (leftQuery.view.state !== "SUCCESS_DATA" || rightQuery.view.state !== "SUCCESS_DATA") ? <p role="status">Partial comparison: each side has independent availability and freshness.</p> : null}
-      <div className="grid gap-3 md:grid-cols-2">
-        {[[a, leftQuery, "A"], [b, rightQuery, "B"]].map(([id, item, label]) => {
-          const q = item as typeof leftQuery;
-          return <section key={String(label)} className="min-w-0 space-y-2">
-            {id ? <><p className="break-all text-xs">Selected pair {String(label)}: {String(id)}</p><QueryStatus view={q.view} label={`Pair ${String(label)} data`} retry={q.retry} /><Link className="text-sm text-primary" href={label === "A" ? `/compare?b=${encodeURIComponent(b)}` : `/compare?a=${encodeURIComponent(a)}`}>Clear / replace selection</Link>{q.data ? <Side market={q.data.market} empty="" /> : null}</> : <Side empty={`Select pair ${String(label)}.`} />}
-          </section>;
-        })}
-      </div>
-      {left?.market && right?.market && leftQuery.view.state === "SUCCESS_DATA" && rightQuery.view.state === "SUCCESS_DATA" ? <Delta left={left.market} right={right.market} /> : a && b ? <p>Difference (A − B): —. Both operands need current, complete data in the same window.</p> : null}
-
-    </div>
-  );
-}
-
-function Picker({ label, current, options, param, selected }: { label: string; current: string; options: Market[]; param: string; selected: string }) {
-  return (
-    <div className="rounded-md border bg-card p-3">
-      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {options.map((m) => {
-          const href = param === "a" ? `/compare?a=${m.pairId}${selected ? `&b=${selected}` : ""}` : `/compare?a=${selected}&b=${m.pairId}`;
-          return (
-            <Link key={m.pairId} href={href} className={cn("rounded border px-2 py-1 text-xs hover:bg-muted", current === m.pairId && "border-primary bg-primary/10")}>
-              {m.base.symbol}/{m.quote.symbol}
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function Side({ market: m, empty }: { market?: Market; empty: string }) {
-  if (!m) return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">{empty}</div>;
-  return (
-    <div className="rounded-md border bg-card p-4">
-      <Link href={`/pairs/${m.pairId}`} className="flex items-center gap-3 hover:underline">
-        <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={36} />
-        <div>
-          <h2 className="font-semibold">
-            {m.base.symbol} / {m.quote.symbol}
-          </h2>
-          <p className="text-xs text-muted-foreground">{m.base.name}</p>
+      <GlobalSearch onSelect={addKey} />
+      {keys.length >= 4 ? <p className="text-xs text-muted-foreground">Four markets is the maximum.</p> : null}
+      {!search ? <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Add at least two markets.</div> : null}
+      {isLoading ? <Skeleton className="h-64" /> : null}
+      {isError ? <p role="alert" className="text-sm text-muted-foreground">Comparison could not load.</p> : null}
+      {data?.missing?.length ? (
+        <div role="status" className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          Missing: {data.missing.join(", ")}
         </div>
-        <MarketStatusBadge market={m} />
-      </Link>
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <KV k="Price" v={formatUsd(m.priceUsd, false)} />
-        <KV k="24h" v={<span className={trendClass(m.change24h)}>{m.change24h === null ? "—" : formatPercent(m.change24h, 2)}</span>} />
-        <KV k="Relative 24h" v={<span className={trendClass(m.relative24h)}>{m.relative24h === null ? "—" : formatPercent(m.relative24h, 2)}</span>} />
-        <KV k="Volume 24h" v={formatUsd(m.volume24hUsd)} />
-        <KV k="Liquidity" v={formatUsd(m.liquidityUsd)} />
-        <KV k="FDV" v={formatUsd(m.marketCapUsd)} />
-        <KV k="Health" v={`${m.health}/100`} />
-        <KV k="Venue" v={isV4Graduated(m) ? "Uniswap V4" : m.dex ?? (m.dataSource === "live" ? "AMM" : "PairFi")} />
-      </dl>
+      ) : null}
+      <div className="grid gap-3 md:grid-cols-2">
+        {data?.comparisons.map((market) => (
+          <article key={market.identity.marketKey} className="rounded-md border bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <Link href={detailHref(market.identity)} className="font-semibold hover:underline">{market.pairLabel}</Link>
+                <p className="text-xs text-muted-foreground">{market.identity.venueLabel} · {market.identity.marketKey}</p>
+              </div>
+              {keys.includes(market.identity.marketKey) ? <button type="button" className="text-xs text-primary" onClick={() => removeKey(market.identity.marketKey)}>Remove</button> : null}
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+              <KV k="Price" v={dash(market.priceUsd)} />
+              <KV k="Volume 24h" v={market.coverage === "incomplete" && market.volume24hUsd == null ? "Partial" : dash(market.volume24hUsd)} />
+              <KV k="Liquidity" v={dash(market.liquidityUsd)} />
+              <KV k="Liquidity basis" v={basisLabel(market.liquidityBasis)} />
+              <KV k="Trades 24h" v={market.trades == null ? "—" : String(market.trades)} />
+              <KV k="All indexed trades" v={market.lifetimeTrades == null ? "—" : String(market.lifetimeTrades)} />
+              <KV k="Created" v={market.createdAt ? market.createdAt : "—"} />
+              <KV k="Coverage" v={market.coverage} />
+            </dl>
+            <div className="mt-4">
+              <CompareChart identity={market.identity} quote={market.pairLabel.split("/")[1]?.trim() || ""} />
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }
 
-function Delta({ left, right }: { left: Market; right: Market }) {
-  const rows = useMemo(
-    () => [
-      { k: "24h return", a: left.change24h, b: right.change24h, pct: true },
-      { k: "Relative 24h", a: left.relative24h, b: right.relative24h, pct: true },
-      { k: "Volume 24h", a: num(left.volume24hUsd), b: num(right.volume24hUsd), pct: false },
-      { k: "Liquidity", a: num(left.liquidityUsd), b: num(right.liquidityUsd), pct: false },
-    ],
-    [left, right],
-  );
-  return (
-    <div className="rounded-md border bg-card p-4">
-      <h3 className="text-sm font-semibold">Difference (A − B)</h3>
-      <ul className="mt-2 grid gap-2 text-sm md:grid-cols-4">
-        {rows.map((r) => {
-          if (r.a === null || r.b === null) return (
-            <li key={r.k}>
-              <p className="text-xs text-muted-foreground">{r.k}</p>
-              <p>—</p>
-            </li>
-          );
-          const d = r.a - r.b;
-          return (
-            <li key={r.k}>
-              <p className="text-xs text-muted-foreground">{r.k}</p>
-              <p className={cn("tabular font-medium", trendClass(d))}>{r.pct ? formatPercent(d, 2) : formatUsd(d)}</p>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
+function CompareChart({ identity, quote }: { identity: { kind: "native" | "external"; chainId: number; venueId: string; pairId: string | null; poolId: string | null }; quote: string }) {
+  if (identity.kind === "native" && identity.pairId) return <NativeHourChart pairId={identity.pairId} quote={quote} />;
+  if (identity.poolId) return <DiscoveryMarketChart chainId={String(identity.chainId)} venueId={identity.venueId} poolId={identity.poolId} quoteSymbol={quote || "quote"} lockedInterval="1h" />;
+  return <p className="text-sm text-muted-foreground">No indexed candles.</p>;
 }
 
-function num(v: string | null | undefined): number | null {
-  if (v === null || v === undefined) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
+function NativeHourChart({ pairId, quote }: { pairId: string; quote: string }) {
+  const { data, isLoading, isError } = useChart(pairId, "1h");
+  if (isLoading) return <Skeleton className="h-48" />;
+  if (isError) return <p className="text-sm text-muted-foreground">Chart could not load.</p>;
+  const candles = data?.tradeCandles ?? [];
+  if (!candles.length) return <p className="py-8 text-center text-sm text-muted-foreground">No indexed candles for 1h.</p>;
+  return <div className="h-48"><CandleChart candles={candles} unit="quote" quoteSymbol={quote} volumeSymbol={quote} className="h-full" /></div>;
 }
 
-function KV({ k, v }: { k: string; v: React.ReactNode }) {
+function keyFromHref(href: string): string | null {
+  const discovery = href.match(/^\/discovery\/markets\/(\d+)\/([^/]+)\/([^/?#]+)/);
+  if (discovery) return `${discovery[1]}:${decodeURIComponent(discovery[2])}:${decodeURIComponent(discovery[3]).toLowerCase()}`;
+  const pair = href.match(/^\/pairs\/(0x[0-9a-fA-F]{64})/);
+  if (pair) return `46630:pairfi-native:${pair[1].toLowerCase()}`;
+  return null;
+}
+
+function detailHref(identity: { kind: "native" | "external"; chainId: number; venueId: string; pairId: string | null; poolId: string | null }) {
+  if (identity.kind === "native" && identity.pairId) return `/pairs/${identity.pairId}`;
+  if (identity.poolId) return `/discovery/markets/${identity.chainId}/${identity.venueId}/${encodeURIComponent(identity.poolId)}`;
+  return "/compare";
+}
+
+function dash(value: string | null) {
+  return value == null || value === "" ? "—" : formatUsd(value, false);
+}
+
+function basisLabel(value: string | null) {
+  if (value === "pairfi-reserves") return "PairFi reserves";
+  if (value === "v2-reserves-usd") return "V2 reserve USD";
+  if (value === "v3-in-range-usd") return "V3 in-range USD";
+  if (value === "v4-liquidity-usd") return "V4 liquidity USD";
+  return "—";
+}
+
+function KV({ k, v }: { k: string; v: string }) {
   return (
     <div>
       <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{k}</dt>
-      <dd className="tabular mt-0.5">{v}</dd>
+      <dd className="tabular mt-0.5 break-all">{v}</dd>
     </div>
   );
 }

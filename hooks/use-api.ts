@@ -114,6 +114,32 @@ export const useMarket = (pairId: string | undefined) =>
 export const useTrades = (pairId: string | undefined, limit = 50) =>
   useApi<{ trades: Trade[] }>(["trades", pairId, limit], pairId ? `/api/pairs/${pairId}/trades?limit=${limit}` : null, { refetchInterval: 8_000 });
 
+export const useCompare = (search: string) =>
+  useApi<{
+    comparisons: {
+      identity: {
+        kind: "native" | "external";
+        chainId: number;
+        venueId: string;
+        venueLabel: string;
+        marketKey: string;
+        pairId: string | null;
+        poolId: string | null;
+      };
+      pairLabel: string;
+      priceUsd: string | null;
+      volume24hUsd: string | null;
+      liquidityUsd: string | null;
+      trades: number | null;
+      lifetimeTrades: number | null;
+      createdAt: string | null;
+      liquidityBasis: string | null;
+      coverage: string;
+      freshness: string;
+    }[];
+    missing: string[];
+  }>(["compare", search], search ? `/api/compare?${search}` : null, { retry: false });
+
 export const useChart = (pairId: string | undefined, bucket: string) =>
   useApi<{ bucket: string; candles: Candle[]; tradeCandles: Candle[]; history?: "empty" | "partial" | "complete" }>(
     ["chart", pairId, bucket],
@@ -226,7 +252,9 @@ export type HomeMarketRow = {
   priceQuote: string | null;
   change24hPct: string | null;
   liquidityUsd: string | null;
+  liquidityQuote?: string | null;
   volume24hUsd: string | null;
+  volumeQuote?: string | null;
   trades: number | null;
   trades24h: number | null;
   metricsCoverage: "complete" | "incomplete";
@@ -242,6 +270,29 @@ export type HomeMarketRow = {
   tradingEnabled: boolean;
   status?: string;
   statusLabel?: string;
+};
+
+export type TerminalIndexerFreshness = "fresh" | "stale" | "unknown" | "unavailable";
+
+export type TerminalMarketsResponse = {
+  markets: HomeMarketRow[];
+  count: number | null;
+  nextOffset: number | null;
+  pairFiCount: number | null;
+  discoveryCount: number | null;
+  discoveryError: string | null;
+  nativeError: string | null;
+  rankingError?: string | null;
+  board: string;
+  venue: string;
+  /** Indexer head status. Distinct from metricsCoverage, which only describes the 24h window. */
+  indexer?: {
+    freshness: TerminalIndexerFreshness;
+    venues?: { venueId: string; lastBlock?: string | number | null; updatedAt?: string | null }[];
+  } | null;
+  warning?: string | string[] | null;
+  warnings?: string[] | null;
+  meta?: { warnings?: string[] | null; freshness?: string | null; coverage?: string | null } | null;
 };
 
 export const useHomeMarkets = (params: Record<string, string | number | undefined> = {}, enabled = true) => {
@@ -269,18 +320,7 @@ export const useTerminalMarkets = (params: Record<string, string | number | unde
       .filter(([, v]) => v !== undefined && v !== "")
       .map(([k, v]) => [k, String(v)]),
   ).toString();
-  return useApi<{
-    markets: HomeMarketRow[];
-    count: number | null;
-    nextOffset: number | null;
-    pairFiCount: number | null;
-    discoveryCount: number | null;
-    discoveryError: string | null;
-    nativeError: string | null;
-    rankingError?: string | null;
-    board: string;
-    venue: string;
-  }>(["terminal-markets", qs], `/api/terminal/markets?${qs}`, {
+  return useApi<TerminalMarketsResponse>(["terminal-markets", qs], `/api/terminal/markets?${qs}`, {
     refetchInterval: 15_000, retry: false,
     queryFn: ({ signal }) => api(`/api/terminal/markets?${qs}`, { cache: "no-store", signal }),
   });

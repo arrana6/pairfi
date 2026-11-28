@@ -27,7 +27,20 @@ async function fetchSearch(q: string, terminalScope: boolean, signal?: AbortSign
  * on /discovery* the query uses scope=terminal so only Robinhood Chain (4663) Discovery hits appear.
  * Native PairFi (46630) never mixes onto the terminal surface.
  */
-export function GlobalSearch({ className, autoFocus = false, onNavigate, inline = false }: { className?: string; autoFocus?: boolean; onNavigate?: () => void; inline?: boolean }) {
+export function GlobalSearch({
+  className,
+  autoFocus = false,
+  onNavigate,
+  onSelect,
+  inline = false,
+}: {
+  className?: string;
+  autoFocus?: boolean;
+  onNavigate?: () => void;
+  /** When set, selection calls this instead of navigating (Compare picker). */
+  onSelect?: (href: string) => void;
+  inline?: boolean;
+}) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [debounced, setDebounced] = useState("");
@@ -77,7 +90,8 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate, inline 
     setQ("");
     setActive(0);
     onNavigate?.();
-    router.push(href);
+    if (onSelect) onSelect(href);
+    else router.push(href);
   };
 
   const rows = buildRows(data, debounced, go, terminalScope);

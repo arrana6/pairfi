@@ -1,24 +1,27 @@
 import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
+import { hostedEnvironment } from "@/lib/server/hosted-environment";
 import { metricWindow } from "@/lib/discovery/rolling-metrics";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { prisma as discoveryPrisma } from "@/lib/discovery/db";
 import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { overviewLiquidityUsd } from "@/lib/markets/stats";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
-import { isQuarantineStorageError, nativeQuarantineSql, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
 import { discoveryChainId } from "@/lib/discovery/venues";
 import { asMarket, maps, volume24h } from "@/lib/discovery/queries";
 import { marketView } from "@/lib/discovery/view";
 import { discoveryRow } from "./discovery-row";
+import { mulPrice } from "@/lib/discovery/pricing";
+import { tokenAmount } from "@/lib/discovery/terminal";
+import { parsePlain } from "@/lib/decimal-plain";
 import { percentChange } from "@/lib/home/change";
 import { homeCatalogQuery, nextCatalogOffset, type CatalogPage, type NativeRankRow } from "./catalog-query";
 import { readHomeSources } from "./feed-errors";
 import { CLASSIFICATION, USDG_ADDRESS } from "@/lib/discovery/constants";
 import { publicMarketStatusLabel } from "@/lib/home/public-copy";
-import { clampHomeLimit, parseHomeBoard, parseHomeVenue, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
+import { isQuarantineStorageError, nativeQuarantineSql, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
+import { clampHomeLimit, parseHomeBoard, parseHomeVenue, wantPairFi, type CatalogBounds, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
 
-export { HOME_BOARDS, HOME_VENUES, HOME_DEFAULT_LIMIT, HOME_MAX_LIMIT, clampHomeLimit, homeTrendingScore, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
+export { HOME_BOARDS, HOME_VENUES, TERMINAL_SCREENER_VENUES, HOME_DEFAULT_LIMIT, HOME_MAX_LIMIT, clampHomeLimit, homeTrendingScore, parseHomeBoard, parseHomeVenue, wantPairFi } from "@/lib/home/ranking";
 export type { HomeBoard, HomeVenue } from "@/lib/home/ranking";
 
 
@@ -34,9 +37,10 @@ export type HomeMarketRow = {
   priceQuote: string | null;
   change24hPct: string | null;
   liquidityUsd: string | null;
-  /** Quote-denominated liquidity when USD is unavailable; null is not zero. */
+  /** Quote-denominated pool liquidity. Null when reserves or pool token amounts are not stored. */
   liquidityQuote?: string | null;
   volume24hUsd: string | null;
+  /** Quote-denominated indexed trade volume. Not a USD figure and not zero-filled. */
   volumeQuote?: string | null;
   trades: number | null;
   trades24h: number | null;
@@ -59,6 +63,7 @@ export type HomeMarketsResult = {
   markets: HomeMarketRow[];
   count: number | null;
   nextOffset: number | null;
+  /** Null when Native catalog is unavailable (do not invent zero). */
   pairFiCount: number | null;
   discoveryCount: number | null;
   discoveryError: string | null;
@@ -67,12 +72,6 @@ export type HomeMarketsResult = {
   board: HomeBoard;
   venue: HomeVenue;
 };
-
-function wantPairFi(board: HomeBoard, venue: HomeVenue): boolean {
-  if (venue === "uniswap-v4" || venue === "uniswap-v3" || venue === "uniswap-v2") return false;
-  if (board === "pairfi") return true;
-  return venue === "all" || venue === "pairfi";
-}
 
 function wantDiscovery(board: HomeBoard, venue: HomeVenue): boolean {
   if (board === "pairfi" || venue === "pairfi") return false;
@@ -111,7 +110,9 @@ function pairFiRow(p: {
     priceQuote: p.priceQuote.toFixed(),
     change24hPct: null,
     liquidityUsd,
+    liquidityQuote: null,
     volume24hUsd: p.volume24hUsd.toFixed(),
+    volumeQuote: null,
     trades: p.tradeCount,
     trades24h: null,
     metricsCoverage: "complete",
@@ -131,63 +132,33 @@ function pairFiRow(p: {
 }
 
 
-type CatalogInput = Parameters<typeof homeCatalogQuery>[0];
-
-const catalogTransaction = {
-  isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-  timeout: 30_000,
-} as const;
-
-function emptyHomeMarkets(input: Pick<CatalogInput, "board" | "venue">): HomeMarketsResult {
-  return { markets: [], count: 0, nextOffset: null, pairFiCount: 0, discoveryCount: 0,
-    nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
-}
-
-/** Native ranking keys for a discovery-database union. Pair tables are not queried on pairfi_discovery. */
-async function nativeRankRows(): Promise<NativeRankRow[]> {
-  const rows = await prisma.$queryRaw<Array<{
-    id: string; volume: string; liquidity: string | null; created: Date; last: Date | null; trades: number;
-  }>>`SELECT p."pairId" AS id, p."volume24hUsd"::text AS volume,
-    (CASE WHEN p.status::text IN ('ACTIVE_CURVE', 'GRADUATING') THEN
-      trunc(trunc(greatest(p."realQuoteReserve", 0) / power(10::numeric,
-        greatest(0, least(36, a.decimals))), 18) * greatest(coalesce(a."priceUsd", 0), 0), 18)
-      ELSE p."liquidityUsd" END)::text AS liquidity,
-    p."createdAt" AS created, p."lastTradeAt" AS last, p."tradeCount" AS trades
-    FROM "Pair" p JOIN "Asset" a ON a.address = p."quoteAsset" WHERE NOT p.hidden ${nativeQuarantineSql()}`;
-  return rows.map((row) => ({
-    id: row.id,
-    volume: row.volume,
-    liquidity: row.liquidity,
-    created: row.created.toISOString(),
-    last: row.last?.toISOString() ?? null,
-    trades: row.trades,
-  }));
-}
-
-async function hydrateCatalogPage(
-  page: CatalogPage,
-  input: CatalogInput,
-  nativeDb: Prisma.TransactionClient | typeof prisma,
-  discoveryDb: Prisma.TransactionClient,
-): Promise<HomeMarketsResult> {
-  const nativeIds = page.entries.filter((e) => e.source === "pairfi").map((e) => e.id);
-  const discoveryIds = page.entries.filter((e) => e.source === "discovery").map((e) => e.id);
-  const pairs = nativeIds.length
-    ? await nativeDb.pair.findMany({ where: publicNativePairWhere({ pairId: { in: nativeIds } }), include: { base: true, quote: true } }) : [];
-  const discovered = discoveryIds.length
-    ? await discoveryDb.discoveredMarket.findMany({ where: { id: { in: discoveryIds } } }) : [];
+async function loadCatalogPage(input: Parameters<typeof homeCatalogQuery>[0]): Promise<HomeMarketsResult> {
+  if (!input.native && !input.discovery) {
+    return { markets: [], count: 0, nextOffset: null, pairFiCount: 0, discoveryCount: 0,
+      nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
+  }
+  // Hydration shares the ranking/count snapshot, so concurrent deletion cannot
+  // create holes within a response. Only this page's full records are fetched.
+  return prisma.$transaction(async (tx) => {
+    const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery(input));
+    const nativeIds = page.entries.filter((e) => e.source === "pairfi").map((e) => e.id);
+    const discoveryIds = page.entries.filter((e) => e.source === "discovery").map((e) => e.id);
+    const pairs = nativeIds.length
+      ? await tx.pair.findMany({ where: { pairId: { in: nativeIds } }, include: { base: true, quote: true } }) : [];
+    const discovered = discoveryIds.length
+      ? await tx.discoveredMarket.findMany({ where: { id: { in: discoveryIds } } }) : [];
     const markets = discovered.map((m) => asMarket(m)!).filter(Boolean);
     const { assets, venues } = markets.length
-      ? await maps(input.chainId, markets, discoveryDb)
+      ? await maps(input.chainId, markets, tx)
       : { assets: new Map(), venues: new Map() };
     const rankedMetrics = input.board === "volume" || input.board === "trending";
-    const vols = rankedMetrics ? null : await volume24h(markets, assets, discoveryDb, input.now);
-    const changes = await change24hForMarkets(discoveryIds, discoveryDb, input.now);
+    const vols = rankedMetrics ? null : await volume24h(markets, assets, tx, input.now);
+    const indexed = await indexedDiscoveryMetrics(markets, assets, tx, input.now);
     const byId = new Map(pairs.map((p) => [`pairfi:${p.pairId}`, pairFiRow(p)]));
     const entries = new Map(page.entries.filter((e) => e.source === "discovery").map((e) => [e.id, e]));
     for (const market of markets) {
       const metric = entries.get(market.id)!;
-      byId.set(`discovery:${market.id}`, discoveryRow(marketView(market, assets, venues, {
+      const listed = discoveryRow(marketView(market, assets, venues, {
         volume24hQuote: rankedMetrics ? metric.quoteVolume : vols?.get(market.id)?.quote ?? null,
         volume24hUsd: rankedMetrics ? metric.volume : vols?.get(market.id)?.usd ?? null,
         trades24h: rankedMetrics ? metric.trades24h : vols?.get(market.id)?.trades ?? null,
@@ -195,7 +166,14 @@ async function hydrateCatalogPage(
         metricsAsOf: metricWindow(input.now).end.toISOString(),
         buys24h: rankedMetrics ? metric.buys24h : vols?.get(market.id)?.buys ?? null,
         sells24h: rankedMetrics ? metric.sells24h : vols?.get(market.id)?.sells ?? null,
-      }), { change24hPct: changes.get(market.id) ?? null }));
+      }), {
+        change24hPct: indexed.change24hPct.get(market.id) ?? null,
+        volumeQuote: indexed.volumeQuote.get(market.id) ?? null,
+        liquidityQuote: indexed.liquidityQuote.get(market.id) ?? null,
+      });
+      // V4 market.liquidityUsd is not a proven reserve. Deltas stay null.
+      if (market.venueId === "uniswap-v4") listed.liquidityUsd = null;
+      byId.set(`discovery:${market.id}`, listed);
     }
     const rows = page.entries.map((entry) => {
       const row = byId.get(`${entry.source}:${entry.id}`);
@@ -207,62 +185,123 @@ async function hydrateCatalogPage(
       nextOffset: nextCatalogOffset(input.offset, page),
       pairFiCount: page.pairFiCount, discoveryCount: page.discoveryCount,
       nativeError: null, discoveryError: null, board: input.board, venue: input.venue };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 30_000 });
 }
 
-function withSourceHonesty(page: HomeMarketsResult, nativeError: string | null, discoveryError: string | null): HomeMarketsResult {
-  // A failed source is not an empty catalog. Zero is reserved for a read that succeeded and found nothing.
-  return {
-    ...page,
-    nativeError,
-    discoveryError,
-    pairFiCount: nativeError && page.pairFiCount === 0 ? null : page.pairFiCount,
-    discoveryCount: discoveryError ? null : page.discoveryCount,
-    count: nativeError || discoveryError ? null : page.count,
-  };
-}
+type IndexedDiscoveryMetrics = {
+  change24hPct: Map<string, string | null>;
+  volumeQuote: Map<string, string | null>;
+  liquidityQuote: Map<string, string | null>;
+};
 
-async function loadCatalogPage(input: CatalogInput): Promise<HomeMarketsResult> {
-  if (input.discovery && process.env.VERCEL === "1") {
-    throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
-  }
-  if (!input.native && !input.discovery) return emptyHomeMarkets(input);
-  // Pair and DiscoveredMarket live in different databases, so a combined page
-  // ranks native keys inside the discovery query instead of joining Pair there.
-  // A single-source page keeps one repeatable-read snapshot on that source's client.
-  if (input.native && input.discovery) {
-    const nativeRows = await nativeRankRows();
-    return discoveryPrisma.$transaction(async (tx) => {
-      const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery({ ...input, nativeRows }));
-      return hydrateCatalogPage(page, input, prisma, tx);
-    }, catalogTransaction);
-  }
-  const client = input.discovery ? discoveryPrisma : prisma;
-  return client.$transaction(async (tx) => {
-    const [page] = await tx.$queryRaw<CatalogPage[]>(homeCatalogQuery(input));
-    return hydrateCatalogPage(page, input, tx, tx);
-  }, catalogTransaction);
-}
-
-async function change24hForMarkets(marketIds: string[], db: Prisma.TransactionClient, now: Date): Promise<Map<string, string | null>> {
-  const out = new Map<string, string | null>();
-  if (marketIds.length === 0) return out;
+/** Quote price at or before the 24h mark, from retained swaps or candle closes. A shorter tape has no anchor. */
+async function indexedDiscoveryMetrics(
+  markets: { id: string; venueId: string; currency0: string; quoteAssetId: string; priceQuote: string | null; lastSwapAt: Date | null }[],
+  assets: Map<string, { decimals: number | null; normalizedAddress: string }>,
+  db: Prisma.TransactionClient,
+  now: Date,
+): Promise<IndexedDiscoveryMetrics> {
+  const change24hPct = new Map<string, string | null>();
+  const volumeQuote = new Map<string, string | null>();
+  const liquidityQuote = new Map<string, string | null>();
+  const marketIds = markets.map((market) => market.id);
+  if (marketIds.length === 0) return { change24hPct, volumeQuote, liquidityQuote };
   const since = new Date(now.getTime() - 86_400_000);
-  const anchors = await db.discoveredSwap.findMany({
-      where: { marketId: { in: marketIds }, timestamp: { lte: since } },
-      orderBy: { timestamp: "desc" },
-      distinct: ["marketId"],
-      select: { marketId: true, priceQuote: true },
-    });
-  const latest = await db.discoveredMarket.findMany({
-    where: { id: { in: marketIds } },
-    select: { id: true, priceQuote: true },
-  });
-  const nowPrice = new Map(latest.map((m) => [m.id, m.priceQuote?.toFixed() ?? null]));
-  const thenPrice = new Map(anchors.map((a) => [a.marketId, a.priceQuote.toFixed()]));
-  for (const id of marketIds) {
-    out.set(id, percentChange(thenPrice.get(id) ?? null, nowPrice.get(id) ?? null));
+  const ids = Prisma.join(marketIds);
+  const [anchors, volumes, reserves] = await Promise.all([
+    db.$queryRaw<{ marketId: string; price: string }[]>`
+      SELECT DISTINCT ON (id) id AS "marketId", price::text AS price
+      FROM (
+        SELECT s."marketId" AS id, s."priceQuote" AS price, s.timestamp AS ts
+        FROM "DiscoveredSwap" s
+        WHERE s."marketId" IN (${ids}) AND s.timestamp <= ${since} AND s."priceQuote" > 0
+        UNION ALL
+        SELECT c."marketId", c.close, c."openTime" + interval '5 minutes'
+        FROM "DiscoveredCandle" c
+        WHERE c."marketId" IN (${ids}) AND c.interval = '5m' AND c.close > 0
+          AND c."openTime" + interval '5 minutes' <= ${since}
+        UNION ALL
+        SELECT c."marketId", c.close, c."openTime" + interval '1 hour'
+        FROM "DiscoveredCandle" c
+        WHERE c."marketId" IN (${ids}) AND c.interval = '1h' AND c.close > 0
+          AND c."openTime" + interval '1 hour' <= ${since}
+      ) ends
+      ORDER BY id, ts DESC`,
+    db.$queryRaw<{ id: string; volumeQuote: string | null }[]>`
+      WITH candle AS (
+        SELECT c."marketId" AS id, sum(c."volumeQuote") AS quote, sum(c."txCount")::int AS txs
+        FROM "DiscoveredCandle" c
+        WHERE c.interval = '5m' AND c."marketId" IN (${ids})
+          AND c."openTime" >= ${since} AND c."openTime" <= ${now}
+        GROUP BY c."marketId"
+      ), raw AS (
+        SELECT s."marketId" AS id,
+          sum(abs(s."quoteAmount") / power(10::numeric, a.decimals)) AS quote,
+          count(*)::int AS txs
+        FROM "DiscoveredSwap" s
+        JOIN "DiscoveredMarket" m ON m.id = s."marketId"
+        JOIN "DiscoveredAsset" a ON a.id = m."quoteAssetId"
+        WHERE s."marketId" IN (${ids}) AND s.timestamp >= ${since} AND s.timestamp <= ${now}
+          AND a.decimals BETWEEN 0 AND 36
+        GROUP BY s."marketId"
+      )
+      SELECT m.id,
+        CASE
+          WHEN raw.txs IS NOT NULL AND raw.txs = m."tradeCount" AND raw.quote > 0 THEN raw.quote::text
+          WHEN candle.quote IS NOT NULL AND candle.quote > 0 THEN candle.quote::text
+          WHEN raw.quote IS NOT NULL AND raw.quote > 0 THEN raw.quote::text
+          ELSE NULL
+        END AS "volumeQuote"
+      FROM "DiscoveredMarket" m
+      LEFT JOIN candle ON candle.id = m.id
+      LEFT JOIN raw ON raw.id = m.id
+      WHERE m.id IN (${ids})`,
+    db.$queryRaw<{ id: string; source: string; reserveBase: string | null; reserveQuote: string | null; token0Amount: string | null; token1Amount: string | null }[]>`
+      SELECT DISTINCT ON (s."marketId") s."marketId" AS id, s.source,
+        s."reserveBase"::text AS "reserveBase", s."reserveQuote"::text AS "reserveQuote",
+        s."token0Amount"::text AS "token0Amount", s."token1Amount"::text AS "token1Amount"
+      FROM "LiquiditySnapshot" s
+      WHERE s."marketId" IN (${ids})
+      ORDER BY s."marketId", s."blockNumber" DESC`,
+  ]);
+  const thenPrice = new Map(anchors.map((row) => [row.marketId, row.price]));
+  for (const market of markets) {
+    const laterAt = market.lastSwapAt?.getTime() ?? 0;
+    const later = laterAt > since.getTime() ? market.priceQuote : null;
+    change24hPct.set(market.id, percentChange(thenPrice.get(market.id) ?? null, later));
+    const quote = assets.get(market.quoteAssetId);
+    liquidityQuote.set(market.id, quoteLiquidity(market, quote, reserves.find((row) => row.id === market.id)));
   }
-  return out;
+  for (const row of volumes) volumeQuote.set(row.id, positiveDecimal(row.volumeQuote));
+  return { change24hPct, volumeQuote, liquidityQuote };
+}
+
+function positiveDecimal(value: string | null | undefined): string | null {
+  const parsed = parsePlain(value);
+  if (!parsed || parsed.neg || parsed.unscaled === 0n) return null;
+  return String(value).trim();
+}
+
+/**
+ * V2 liquidity is both Sync reserves, counted in the quote asset (2 × quote reserve).
+ * V4 liquidity is the stored quote token amount only. Active L is not TVL.
+ */
+function quoteLiquidity(
+  market: { venueId: string; currency0: string },
+  quote: { decimals: number | null; normalizedAddress: string } | undefined,
+  snapshot: { source: string; reserveBase: string | null; reserveQuote: string | null; token0Amount: string | null; token1Amount: string | null } | undefined,
+): string | null {
+  if (!quote || quote.decimals == null || quote.decimals < 0 || quote.decimals > 36 || !snapshot) return null;
+  if (market.venueId === "uniswap-v2" && snapshot.source === "v2-sync") {
+    if (snapshot.reserveBase == null || snapshot.reserveQuote == null) return null;
+    const human = tokenAmount(snapshot.reserveQuote, quote.decimals);
+    return positiveDecimal(human ? mulPrice(human, "2") : null);
+  }
+  if (market.venueId !== "uniswap-v4") return null;
+  if (snapshot.token0Amount == null || snapshot.token1Amount == null) return null;
+  const quoteIs0 = market.currency0.toLowerCase() === quote.normalizedAddress.toLowerCase();
+  const raw = quoteIs0 ? snapshot.token0Amount : snapshot.token1Amount;
+  return positiveDecimal(tokenAmount(raw, quote.decimals));
 }
 
 
@@ -272,23 +311,30 @@ export async function listHomeMarkets(params: {
   offset?: number;
   limit?: number;
   previewHost?: string;
+  /** Omit or true keeps the board's native rows. False is the chain-4663 board. */
+  includeNative?: boolean;
+  /** Omit or true keeps external rows. False is the chain-46630 board. */
+  includeDiscovery?: boolean;
+  bounds?: CatalogBounds;
 }): Promise<HomeMarketsResult> {
   const board = parseHomeBoard(params.board);
   const venue = parseHomeVenue(params.venue);
   const limit = clampHomeLimit(params.limit);
   const rawOffset = Number(params.offset ?? 0);
   const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+  const requestNative = params.includeNative !== false && wantPairFi(board, venue);
+  const requestDiscovery = params.includeDiscovery !== false && wantDiscovery(board, venue);
 
   // Select the transport before the local indexer guard or any Prisma read.
   // Missing/invalid hosted configuration must never fall through to local DB.
-  if (process.env.VERCEL === "1" || process.env.PAIRFI_NATIVE_API_URL) {
+  if (hostedEnvironment() || process.env.PAIRFI_NATIVE_API_URL) {
     const { listRemoteHomeMarkets } = await import("./remote-markets");
     return listRemoteHomeMarkets({ board, venue, offset, limit, previewHost: params.previewHost ?? "",
-      native: wantPairFi(board, venue), discovery: wantDiscovery(board, venue) });
+      native: requestNative, discovery: requestDiscovery });
   }
 
   const now = new Date();
-  let native = wantPairFi(board, venue);
+  let native = requestNative;
   let nativeError: string | null = null;
   if (native) {
     try {
@@ -314,38 +360,33 @@ export async function listHomeMarkets(params: {
           FROM "Pair" p JOIN "Asset" a ON a.address=p."quoteAsset" WHERE NOT p.hidden ${nativeQuarantineSql()} ORDER BY p."pairId" LIMIT 201`;
         nativeRanks=ranks.map(row=>({...row,created:row.created.toISOString(),last:row.last?.toISOString()??null}));
         if (nativeRanks.length > 200) throw new Error("Native federation limit exceeded");
-      } catch (err) {
-        nativeError = isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
-        nativeRanks = [];
-      }
+      } catch (err) { nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable"; nativeRanks=[]; }
     }
-    if (!wantDiscovery(board,venue)) {
-      try {
-        return withSourceHonesty(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS}), nativeError, null);
-      }
-      catch { return withSourceHonesty(emptyHomeMarkets({board,venue}), "PairFi markets unavailable", null); }
+    if (!requestDiscovery) {
+      try { return {...(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS,bounds:params.bounds})),nativeError}; }
+      catch (err) { return {markets:[],count:null,nextOffset:null,pairFiCount:0,discoveryCount:0,nativeError:isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable",discoveryError:null,board,venue}; }
     }
     let result:HomeMarketsResult;
     try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRanks}); } catch {
-      const fallback=await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS});
-      return withSourceHonesty(fallback, nativeError, "External discovery temporarily unavailable");
+      const fallback=await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS,bounds:params.bounds});
+      return {...fallback,nativeError,discoveryError:"External discovery temporarily unavailable"};
     }
     const nativeIds=result.markets.filter(row=>row.source==='pairfi').map(row=>row.id.slice('pairfi:'.length));
     const nativePage=nativeIds.length ? await prisma.pair.findMany({where:publicNativePairWhere({pairId:{in:nativeIds}}),include:{base:true,quote:true}}).catch((err)=>{
-      nativeError=isQuarantineStorageError(err)?QUARANTINE_PUBLIC_UNAVAILABLE:"PairFi markets unavailable";
+      nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
       return [];
     }) : [];
     const nativeById=new Map(nativePage.map(pair=>{const row=pairFiRow(pair);return [row.id,row] as const;}));
     const markets=result.markets.flatMap(row=>{
-      if(row.source!=="pairfi")return row;
+      if(row.source!=="pairfi")return row.venueId==="uniswap-v4"&&row.liquidityUsd!=null?{...row,liquidityUsd:null}:row;
       const nativeRow=nativeById.get(row.id);
       if(!nativeRow){nativeError="PairFi markets unavailable";return [];}
       return nativeRow;
     });
-    return withSourceHonesty({ ...result, markets }, nativeError, result.discoveryError ?? null);
+    return {...result,nativeError,markets};
   }
-  const result = await readHomeSources(native, wantDiscovery(board, venue), (includeNative, includeDiscovery) =>
+  const result = await readHomeSources(native, requestDiscovery, (includeNative, includeDiscovery) =>
     loadCatalogPage({ board, venue, offset, limit, now, native: includeNative, discovery: includeDiscovery,
-      chainId: discoveryChainId(), usdQuote: USDG_ADDRESS }));
-  return withSourceHonesty(result.data, nativeError ?? result.nativeError, result.discoveryError);
+      chainId: discoveryChainId(), usdQuote: USDG_ADDRESS, bounds: params.bounds }));
+  return { ...result.data, nativeError: nativeError ?? result.nativeError, discoveryError: result.discoveryError };
 }
