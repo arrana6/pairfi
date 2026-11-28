@@ -79,9 +79,9 @@ function testVenueChips() {
 
 function testPublicV1Surfaces() {
   const home = read("components/home-view.tsx");
-  assert.match(home, /TERMINAL_HOME_HREF|Open Discovery Terminal/);
+  // Terminal-first homepage (5d68309 / eaab182): board + agents on /, not a CTA to leave home.
+  assert.match(home, /TerminalBoard/);
   assert.match(home, /TerminalAgents/);
-  assert.doesNotMatch(home, /TerminalBoard/);
   assert.match(read("app/(public)/markets/page.tsx"), /href: "\/launch"/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");
