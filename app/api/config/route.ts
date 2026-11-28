@@ -8,7 +8,8 @@ import { error, json } from "@/lib/api/serialize";
 import { stampHostedConfigResponse } from "@/lib/preview/hosted-trading-lock";
 
 /** Discovery-only processes have no 46630 database. Do not fill Native fields from Discovery. */
-export const NATIVE_UNCONFIGURED_MESSAGE =
+/** Local only — Next typed routes forbid non-handler exports from route modules. */
+const NATIVE_UNCONFIGURED_MESSAGE =
   "PairFi native 46630 data is not configured. Chain 4663 Discovery is unchanged and is not used in its place.";
 
 export const dynamic = "force-dynamic";
