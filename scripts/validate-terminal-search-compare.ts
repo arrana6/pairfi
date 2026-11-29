@@ -1,6 +1,6 @@
 /**
  * Offline checks for Discovery search, board filters, and the one compare surface.
- * No database, no second compare API, and no 1d terminal toggle.
+ * No database, no second compare API. Primary terminal toggles stay 5m/1h; stored 1d is an extra.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -79,9 +79,11 @@ assert.deepEqual([...TERMINAL_CHART_INTERVALS], ["5m", "1h"]);
 const chart = readFileSync("components/discovery/discovery-chart.tsx", "utf8");
 assert.match(chart, /TERMINAL_CHART_INTERVALS\.map/);
 assert.match(chart, /lockedInterval/);
+assert.match(chart, /extraStoredChartIntervals/);
 // Chart UI may use STORED_* / UNAVAILABLE_* helpers; bare DISCOVERY_CHART_INTERVALS is storage-policy only.
 assert.doesNotMatch(chart, /(?<!UNAVAILABLE_|STORED_)DISCOVERY_CHART_INTERVALS/);
-assert.doesNotMatch(chart, /"1d"/);
+// "1d" may appear in INTERVAL_MS / stored extras; it must not be promoted into the primary terminal list.
+assert.doesNotMatch(chart, /TERMINAL_CHART_INTERVALS\s*=\s*\[[^\]]*"1d"/);
 
 const discoveryPage = readFileSync("app/(public)/discovery/page.tsx", "utf8");
 assert.match(discoveryPage, /maxLiq/);
