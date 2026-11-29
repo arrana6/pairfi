@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 
 /**
@@ -11,6 +12,9 @@ export function MarketChartInvestigation({
   venueId,
   poolId,
   quoteSymbol,
+  usdLabel,
+  nowMs,
+  emptyDetail,
   className,
 }: {
   chainId: string;
@@ -18,6 +22,9 @@ export function MarketChartInvestigation({
   poolId: string;
   quoteSymbol: string;
   pairLabel: string;
+  usdLabel?: string;
+  nowMs?: number;
+  emptyDetail?: ReactNode;
   className?: string;
 }) {
   return (
@@ -26,6 +33,9 @@ export function MarketChartInvestigation({
       venueId={venueId}
       poolId={poolId}
       quoteSymbol={quoteSymbol}
+      usdLabel={usdLabel}
+      nowMs={nowMs}
+      emptyDetail={emptyDetail}
       className={className}
     />
   );

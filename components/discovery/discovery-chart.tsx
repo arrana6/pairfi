@@ -1,7 +1,8 @@
 "use client";
 
-import { Component, useMemo, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { CandleChart } from "@/components/candle-chart";
 import { useDiscoveryCandles, type DiscoveryCandleResponse } from "@/hooks/use-api";
 import { candleEmptyReason, type CandleEmptyCode } from "@/lib/discovery/candle-reason";
@@ -15,6 +16,9 @@ import {
   type DiscoveryChartSelectableInterval,
   type TerminalChartInterval,
 } from "@/lib/discovery/terminal-chart";
+import type { OhlcValues } from "@/lib/chart/ohlc-header";
+import { formatCompactPrice } from "@/lib/terminal/compact-price";
+import { formatDuration, formatPct } from "@/lib/terminal/token-metrics";
 import { EmptyState, UnavailableState } from "@/components/terminal-ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -29,6 +33,13 @@ const EMPTY_TITLE: Record<CandleEmptyCode, string> = {
   no_indexed_candles: "No chart data",
 };
 
+const INTERVAL_MS: Record<string, number> = { "5m": 300_000, "1h": 3_600_000, "6h": 21_600_000, "1d": 86_400_000 };
+
+function utcShort(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? `${new Date(t).toISOString().slice(5, 16).replace("T", " ")} UTC` : "—";
+}
+
 export function DiscoveryMarketChart({
   chainId,
   venueId,
@@ -37,6 +48,9 @@ export function DiscoveryMarketChart({
   className,
   lockedInterval,
   toolbarEnd,
+  usdLabel = "USD",
+  nowMs,
+  emptyDetail,
 }: {
   chainId: string;
   venueId: string;
@@ -49,15 +63,65 @@ export function DiscoveryMarketChart({
   lockedInterval?: TerminalChartInterval;
   /** Research actions that sit with the interval controls, such as Analyze with PairFi AI. */
   toolbarEnd?: ReactNode;
+  /** "USD" for a USD-stable quote, "USD est." when the conversion is an indexed estimate. */
+  usdLabel?: string;
+  /** Page clock for the last-bar age. Omit to hide the age. */
+  nowMs?: number;
+  /** Known facts shown inside the empty state (pool age, initialization price, …). */
+  emptyDetail?: ReactNode;
 }) {
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const sectionRef = useRef<HTMLElement>(null);
   const extraStored = useMemo(() => extraStoredChartIntervals(), []);
   const chartInterval = lockedInterval ?? coerceTerminalChartInterval(sp.get("tf"));
   const { data, isLoading, isError, refetch } = useDiscoveryCandles(chainId, venueId, poolId, chartInterval);
   const mapped = useMemo(() => mapDiscoveryCandlesToChart(data?.candles ?? []), [data]);
   const { candles, hasUsd, hasVolume, emptyReason } = mapped;
+  const unit: "usd" | "quote" = hasUsd && sp.get("px") !== "quote" ? "usd" : "quote";
+  const [logScale, setLogScale] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [hovered, setHovered] = useState<OhlcValues | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => {
+      const active = document.fullscreenElement === sectionRef.current;
+      setNativeFullscreen(active);
+      if (!active) setExpanded(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!expanded || nativeFullscreen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded, nativeFullscreen]);
+
+  const toggleFullscreen = () => {
+    const el = sectionRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+      return;
+    }
+    if (expanded) {
+      setExpanded(false);
+      return;
+    }
+    setExpanded(true);
+    if (typeof el.requestFullscreen === "function") {
+      el.requestFullscreen().catch(() => setNativeFullscreen(false));
+    }
+  };
+
   const numericChain = Number(chainId);
   const empty = !isLoading && !isError && candles.length === 0
     ? chartEmptyCopy({
@@ -70,12 +134,28 @@ export function DiscoveryMarketChart({
       })
     : null;
   const coverageNote = !isLoading && !isError && candles.length > 0 ? indexedCoverageNote(data) : null;
-  const selectInterval = (next: DiscoveryChartSelectableInterval) => {
+  const setParam = (key: string, value: string | null) => {
     const params = new URLSearchParams(sp.toString());
-    params.set("tf", next);
+    if (value == null) params.delete(key);
+    else params.set(key, value);
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
+  const selectInterval = (next: DiscoveryChartSelectableInterval) => setParam("tf", next);
+
+  const last = candles.at(-1);
+  const latest: OhlcValues | null = last
+    ? unit === "usd"
+      ? { o: last.oUsd ?? last.cUsd, h: last.hUsd ?? last.cUsd, l: last.lUsd ?? last.cUsd, c: last.cUsd }
+      : { o: last.o, h: last.h, l: last.l, c: last.c }
+    : null;
+  const legend = hovered ?? latest;
+  const legendChange = legend && Number(legend.o) > 0 ? formatPct(String((Number(legend.c) / Number(legend.o) - 1) * 100)) : null;
+  const legendUp = legend ? Number(legend.c) >= Number(legend.o) : true;
+  const fmt = (v: string) => formatCompactPrice(v, unit, unit === "quote" ? quoteSymbol : undefined);
+  const lastBarEnd = last ? Date.parse(last.t) + (INTERVAL_MS[chartInterval] ?? 0) : null;
+  const lastBarAge = last && nowMs != null && lastBarEnd != null ? formatDuration(Math.max(0, (nowMs - lastBarEnd) / 1000)) : null;
+  const fullscreen = expanded || nativeFullscreen;
 
   const intervalButton = (
     bucket: string,
@@ -93,7 +173,7 @@ export function DiscoveryMarketChart({
         opts.onSelect?.();
       }}
       className={cn(
-        "rounded-[var(--pf-radius)] px-3 py-1.5 pf-t-xs font-medium",
+        "h-7 shrink-0 rounded-[var(--pf-radius)] px-2.5 pf-t-xs font-medium",
         opts.disabled
           ? "cursor-not-allowed text-pf-fg-3/50 line-through decoration-pf-fg-3/40"
           : opts.active
@@ -105,14 +185,22 @@ export function DiscoveryMarketChart({
     </button>
   );
 
+  const toolButton = "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--pf-radius)] px-2 pf-t-xs font-medium text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-1";
+
   return (
-    <section className={cn("pf-terminal flex h-full min-h-0 min-w-0 flex-col border border-pf-line bg-pf-ink-1 p-3", className)} aria-label="Price chart">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">
-          Price · {hasUsd ? "USD" : quoteSymbol}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Chart resolution">
+    <section
+      ref={sectionRef}
+      className={cn(
+        "pf-terminal flex h-full min-h-0 min-w-0 flex-col border border-pf-line bg-pf-ink-1",
+        fullscreen && "fixed inset-0 z-[70] h-[100dvh] border-0",
+        className,
+      )}
+      aria-label="Price chart"
+      data-chart-fullscreen={fullscreen ? "true" : "false"}
+      data-chart-unit={unit}
+    >
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-pf-line px-2 py-1.5 [scrollbar-width:none]">
+        <div className="flex shrink-0 gap-0.5" role="group" aria-label="Chart resolution">
           {TERMINAL_CHART_INTERVALS.map((bucket) => {
             if (lockedInterval && bucket !== lockedInterval) return null;
             return intervalButton(bucket, {
@@ -139,49 +227,108 @@ export function DiscoveryMarketChart({
               )
             : null}
         </div>
-        {toolbarEnd}
+        <span className="mx-1 h-4 w-px shrink-0 bg-pf-line" aria-hidden />
+        <div className="flex shrink-0 gap-0.5" role="group" aria-label="Price unit">
+          {hasUsd ? (
+            <button
+              type="button"
+              aria-pressed={unit === "usd"}
+              onClick={() => setParam("px", null)}
+              className={cn(toolButton, unit === "usd" && "bg-pf-accent/15 text-pf-accent")}
+              title={usdLabel === "USD" ? "USD via a 1:1 stable quote" : "USD converted with an indexed WETH/USDG pool price. An estimate, not an oracle."}
+            >
+              {usdLabel}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-pressed={unit === "quote"}
+            onClick={() => setParam("px", hasUsd ? "quote" : null)}
+            className={cn(toolButton, unit === "quote" && "bg-pf-accent/15 text-pf-accent")}
+            title={`Native price in ${quoteSymbol}, as indexed from swaps`}
+          >
+            {quoteSymbol}
+          </button>
         </div>
+        <span className="mx-1 h-4 w-px shrink-0 bg-pf-line" aria-hidden />
+        <button type="button" aria-pressed={logScale} onClick={() => setLogScale((v) => !v)} className={cn(toolButton, logScale && "bg-pf-accent/15 text-pf-accent")} title="Logarithmic price scale">
+          Log
+        </button>
+        <button type="button" onClick={() => setResetSignal((n) => n + 1)} className={toolButton} aria-label="Reset chart view" title="Fit all indexed candles">
+          <RotateCcw className="size-3.5" aria-hidden />
+        </button>
+        <button type="button" onClick={toggleFullscreen} className={toolButton} aria-label={fullscreen ? "Exit fullscreen chart" : "Fullscreen chart"} aria-pressed={fullscreen}>
+          {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
+        </button>
+        {toolbarEnd ? <div className="ml-auto flex shrink-0 items-center gap-2">{toolbarEnd}</div> : null}
       </div>
 
-      <div className="flex min-h-[220px] min-w-0 flex-1 flex-col lg:min-h-[320px]">
-      {isLoading ? (
-        <Skeleton className="h-full min-h-[220px] w-full flex-1 rounded-[var(--pf-radius)] bg-pf-ink-3" />
-      ) : isError ? (
-        <UnavailableState
-          title="Chart request failed"
-          description="Indexed candles could not be loaded. PairFi did not substitute a price series."
-          compact
-          retry={
-            <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-              Retry
-            </button>
-          }
-        />
-      ) : empty ? (
-        <EmptyState title={empty.title} description={empty.description} compact />
-      ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="min-h-[220px] min-w-0 flex-1 lg:min-h-[320px]">
-            <ChartRenderBoundary key={`${chainId}:${venueId}:${poolId}:${chartInterval}:${candles.length}`}>
-              <CandleChart
-                key={`${chainId}:${venueId}:${poolId}:${chartInterval}`}
-                candles={candles}
-                unit={hasUsd ? "usd" : "quote"}
-                quoteSymbol={quoteSymbol}
-                volumeSymbol={quoteSymbol}
-                showVolume={hasVolume}
-                className="h-full"
-              />
-            </ChartRenderBoundary>
-          </div>
-          <p className="pf-t-micro m-0 mt-2 text-pf-fg-3">
-            {hasVolume
-              ? "Indexed candles for this pool. Missing bars are omitted."
-              : "Indexed candles for this pool. Quote volume is missing on at least one candle, so the volume pane is omitted."}
-            {coverageNote ? ` ${coverageNote}` : ""}
-          </p>
+      {legend ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 px-3 pt-2 font-mono pf-t-xs tabular-nums text-pf-fg-3" data-chart-legend={hovered ? "hover" : "latest"}>
+          <span className="font-sans font-medium text-pf-fg-2">{hovered ? "Hover" : "Last bar"} · {chartInterval}</span>
+          <span>O <span className="text-pf-fg-1">{fmt(legend.o)}</span></span>
+          <span>H <span className="text-pf-fg-1">{fmt(legend.h)}</span></span>
+          <span>L <span className="text-pf-fg-1">{fmt(legend.l)}</span></span>
+          <span>C <span className="text-pf-fg-1">{fmt(legend.c)}</span></span>
+          {legendChange ? <span className={legendUp ? "text-pf-up" : "text-pf-down"}>{legendChange}</span> : null}
+          {last ? (
+            <span className="ml-auto inline-flex items-center gap-1.5 font-sans text-pf-fg-3" data-chart-indexed="true">
+              <span className="inline-block size-1.5 rounded-full bg-pf-warn" aria-hidden />
+              Indexed, not live · last bar {utcShort(last.t)}
+              {lastBarAge ? ` · ${lastBarAge} ago` : ""}
+            </span>
+          ) : null}
         </div>
-      )}
+      ) : null}
+
+      <div className="flex min-h-[260px] min-w-0 flex-1 flex-col px-2 pb-2 pt-1">
+        {isLoading ? (
+          <Skeleton className="h-full min-h-[240px] w-full flex-1 rounded-[var(--pf-radius)] bg-pf-ink-3" />
+        ) : isError ? (
+          <UnavailableState
+            title="Chart request failed"
+            description="Indexed candles could not be loaded. PairFi did not substitute a price series."
+            compact
+            retry={
+              <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                Retry
+              </button>
+            }
+          />
+        ) : empty ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">
+            <EmptyState title={empty.title} description={empty.description} compact />
+            {emptyDetail ? <div className="w-full max-w-md">{emptyDetail}</div> : null}
+          </div>
+        ) : (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="min-h-[240px] min-w-0 flex-1">
+              <ChartRenderBoundary key={`${chainId}:${venueId}:${poolId}:${chartInterval}:${candles.length}`}>
+                <CandleChart
+                  key={`${chainId}:${venueId}:${poolId}:${chartInterval}:${unit}`}
+                  candles={candles}
+                  unit={unit}
+                  quoteSymbol={quoteSymbol}
+                  volumeSymbol={quoteSymbol}
+                  showVolume={hasVolume}
+                  compactPrices
+                  logScale={logScale}
+                  resetSignal={resetSignal}
+                  priceLineTitle="Last indexed"
+                  onHoverOhlc={setHovered}
+                  className="h-full"
+                />
+              </ChartRenderBoundary>
+            </div>
+            <p className="pf-t-micro m-0 mt-1 px-1 text-pf-fg-3">
+              {hasVolume
+                ? `Indexed candles for this pool. Missing bars are omitted. Volume in ${quoteSymbol}.`
+                : "Indexed candles for this pool. Quote volume is missing on at least one candle, so the volume pane is omitted."}
+              {unit === "usd" && usdLabel !== "USD" ? " USD prices are converted estimates." : ""}
+              {coverageNote ? ` ${coverageNote}` : ""}
+            </p>
+          </div>
+        )}
       </div>
     </section>
   );

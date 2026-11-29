@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
 import { IntelligenceSlot } from "@/components/terminal/intelligence-slot";
 import { MarketExperience } from "@/components/terminal/market-experience";
-import { TokenAgentWorkspace, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
+import { TokenAgentWorkspace, type AgentAvailability, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
+import type { BriefItem } from "@/lib/terminal/token-metrics";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
@@ -137,6 +138,9 @@ export function MarketCommandCenter({
   agentTab = "analyze",
   onAgentTab,
   largeTrades = null,
+  brief,
+  whales,
+  onCloseAgents,
   className,
 }: {
   baseToken: string | null;
@@ -154,6 +158,12 @@ export function MarketCommandCenter({
   agentTab?: TokenAgentTab;
   onAgentTab?: (tab: TokenAgentTab) => void;
   largeTrades?: ReactNode;
+  /** Rail only: evidence-grounded notes shown in the Analyze tab. */
+  brief?: BriefItem[];
+  /** Rail only: whether large-trade evidence exists for this pool. */
+  whales?: { state: AgentAvailability; note: string };
+  /** Rail only: closes the mobile agent sheet. */
+  onCloseAgents?: () => void;
   className?: string;
 }) {
   const links = social ? visibleTokenLinks(social) : [];
@@ -183,6 +193,9 @@ export function MarketCommandCenter({
           tab={agentTab}
           onTab={onAgentTab}
           largeTrades={largeTrades}
+          brief={brief}
+          whales={whales}
+          onClose={onCloseAgents}
         />
       </IntelligenceSlot>
     );

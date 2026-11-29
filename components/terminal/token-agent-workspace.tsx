@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import { X } from "lucide-react";
 import { AiInvestigationPanel } from "@/components/terminal/ai-investigation-panel";
 import { AskPanel } from "@/components/terminal/ask-panel";
 import { MarketWatchPanel } from "@/components/terminal/market-watch-panel";
@@ -12,16 +13,41 @@ import { coerceTerminalChartInterval } from "@/lib/discovery/terminal-chart";
 import { investigationWindowForChart } from "@/lib/terminal/ai-investigation";
 import { isAssetAddress, isScopeWindow, marketScope, type MarketScope } from "@/lib/terminal/market-scope";
 import type { AskMarket } from "@/lib/terminal/ask";
+import type { BriefItem } from "@/lib/terminal/token-metrics";
+import { shortAddress } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-export type TokenAgentTab = "analyze" | "ask" | "watch" | "research";
+export type TokenAgentTab = "analyze" | "ask" | "watch" | "research" | "whales" | "agents";
 
-const TABS: { id: TokenAgentTab; label: string }[] = [
-  { id: "analyze", label: "Analyze" },
-  { id: "ask", label: "Ask" },
-  { id: "watch", label: "Pool Watcher" },
-  { id: "research", label: "Research" },
+/** What a trader can do with an agent right now. Shown as text, not color alone. */
+export type AgentAvailability = "available" | "sign-in" | "config-only" | "limited" | "unavailable";
+
+const AVAILABILITY_LABEL: Record<AgentAvailability, string> = {
+  available: "Open",
+  "sign-in": "Sign in",
+  "config-only": "Config only",
+  limited: "Limited",
+  unavailable: "Unavailable",
+};
+
+const AVAILABILITY_DOT: Record<AgentAvailability, string> = {
+  available: "bg-pf-up",
+  "sign-in": "border border-pf-accent bg-transparent",
+  "config-only": "bg-pf-warn",
+  limited: "bg-pf-warn",
+  unavailable: "border border-pf-na bg-transparent",
+};
+
+const TABS: { id: TokenAgentTab; label: string; short: string; title: string }[] = [
+  { id: "analyze", label: "Analyze", short: "Analyze", title: "Analyze with PairFi AI" },
+  { id: "ask", label: "Ask", short: "Ask", title: "Ask PairFi" },
+  { id: "watch", label: "Watch", short: "Watch", title: "Pool Watcher" },
+  { id: "research", label: "DYOR", short: "DYOR", title: "Token Research / DYOR" },
+  { id: "whales", label: "Whales", short: "Whales", title: "Large transactions" },
+  { id: "agents", label: "My agents", short: "Mine", title: "Your saved agents for this market" },
 ];
+
+export type AgentStates = Record<TokenAgentTab, { state: AgentAvailability; note: string }>;
 
 type SavedAgentCard = {
   id: string;
@@ -34,6 +60,47 @@ type SavedAgentCard = {
   marketHref?: string | null;
   activityLabel?: string;
 };
+
+/** Per-agent availability for the open market. Never claims a worker is monitoring. */
+export function useAgentStates({
+  chainId,
+  hasAskMarket,
+  hasScope,
+  whales,
+}: {
+  chainId: number;
+  hasAskMarket: boolean;
+  hasScope: boolean;
+  whales: { state: AgentAvailability; note: string };
+}): AgentStates {
+  const session = useWalletSession();
+  const signedIn = Boolean(session?.ready && session.authenticated);
+  const onChain = chainId === DISCOVERY_CHAIN_ID;
+  return {
+    analyze: !onChain
+      ? { state: "unavailable", note: `PairFi AI investigates chain ${DISCOVERY_CHAIN_ID} pools only.` }
+      : signedIn
+        ? { state: "available", note: "Runs a saved, evidence-backed investigation of this pool." }
+        : { state: "sign-in", note: "The market brief is open to everyone. Sign in to run a PairFi AI investigation." },
+    ask: hasAskMarket
+      ? { state: "available", note: "Answers from indexed evidence for this exact pool." }
+      : { state: "unavailable", note: "Needs indexed base and quote contracts for this pool." },
+    watch: hasScope
+      ? { state: "config-only", note: signedIn ? "Saves a Pool Watcher configuration. Background monitoring is not running from this page." : "Sign in to save a Pool Watcher configuration. Background monitoring is not running from this page." }
+      : { state: "unavailable", note: "This market has no asset address to attach a watcher to." },
+    research: onChain
+      ? { state: "available", note: "Read-only DYOR of the indexed token contracts." }
+      : { state: "unavailable", note: `DYOR reads chain ${DISCOVERY_CHAIN_ID}.` },
+    whales: whales,
+    agents: signedIn
+      ? { state: "available", note: "Agents you saved for this exact pool." }
+      : { state: "sign-in", note: "Sign in to see agents you saved for this pool." },
+  };
+}
+
+function AvailabilityDot({ state }: { state: AgentAvailability }) {
+  return <span className={cn("inline-block size-1.5 shrink-0 rounded-full", AVAILABILITY_DOT[state])} aria-hidden />;
+}
 
 /**
  * Token-specific agents for the open Discovery market.
@@ -51,6 +118,9 @@ export function TokenAgentWorkspace({
   tab,
   onTab,
   largeTrades,
+  brief = [],
+  whales = { state: "limited", note: "Large-trade evidence depends on retained swaps with USD values." },
+  onClose,
 }: {
   chainId: number;
   venueId: string;
@@ -62,6 +132,10 @@ export function TokenAgentWorkspace({
   tab: TokenAgentTab;
   onTab: (tab: TokenAgentTab) => void;
   largeTrades: ReactNode;
+  brief?: BriefItem[];
+  whales?: { state: AgentAvailability; note: string };
+  /** Mobile sheet close. The panel stays mounted so agent state survives. */
+  onClose?: () => void;
 }) {
   const [watchScope, setWatchScope] = useState<MarketScope | null>(null);
   const timeframe = coerceTerminalChartInterval(useSearchParams().get("tf"));
@@ -93,11 +167,14 @@ export function TokenAgentWorkspace({
           marketHref,
         }
       : null;
+  const states = useAgentStates({ chainId, hasAskMarket: askMarket != null, hasScope: scope != null, whales });
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0]!;
+  const venueShort = venueId.replace(/^uniswap-v(\d)$/i, "Uni V$1");
 
   return (
     <section
       id="pairfi-agents"
-      className="flex min-h-0 flex-1 flex-col border border-pf-line bg-pf-ink-1"
+      className="flex h-full min-h-0 flex-1 flex-col border border-pf-line bg-pf-ink-1"
       aria-label="PairFi agents for this token"
       data-token-agents="true"
       data-chain-id={chainId}
@@ -105,20 +182,45 @@ export function TokenAgentWorkspace({
       data-pool-id={poolId}
       data-chart-timeframe={timeframe}
     >
-      <header className="border-b border-pf-line px-2.5 py-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">PairFi agents</h2>
-          <Link href="/agents" className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline">
-            Manage
-          </Link>
+      <header className="border-b border-pf-line px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="pf-t-sm m-0 flex items-center gap-2 font-semibold text-pf-fg-1">
+            <span className="inline-block size-2 rotate-45 bg-[linear-gradient(135deg,oklch(0.8_0.1_238),oklch(0.84_0.14_178))]" aria-hidden />
+            PairFi Intelligence
+          </h2>
+          <div className="flex items-center gap-3">
+            <Link href="/agents" className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline">
+              All agents
+            </Link>
+            {onClose ? (
+              <button type="button" onClick={onClose} className="inline-flex size-8 items-center justify-center text-pf-fg-2 lg:hidden" aria-label="Close PairFi Intelligence">
+                <X className="size-4" aria-hidden />
+              </button>
+            ) : null}
+          </div>
         </div>
-        <p className="pf-t-micro m-0 mt-1 break-all text-pf-fg-3">
-          Chain {chainId} · {venueId} · chart {timeframe}
+        <p className="pf-t-micro m-0 mt-1 flex min-w-0 flex-wrap gap-x-1.5 font-mono text-pf-fg-3" title={`Chain ${chainId} · ${venueId} · ${poolId} · chart ${timeframe}`} data-agent-context="true">
+          <span className="text-pf-fg-2">{pairLabel}</span>
+          <span>·</span>
+          <span>{venueShort}</span>
+          <span>·</span>
+          <span>{chainId}</span>
+          <span>·</span>
+          <span>{shortAddress(poolId, 6)}</span>
+          <span>·</span>
+          <span>tf {timeframe}</span>
         </p>
       </header>
-      <AgentTabList tab={tab} onTab={onTab} className="border-b border-pf-line" />
-      <div className="min-h-0 flex-1 overflow-auto p-2">
-        <div className={tab === "analyze" ? "min-w-0" : "hidden"} data-agent-panel="analyze">
+      <AgentTabList tab={tab} onTab={onTab} states={states} className="border-b border-pf-line" />
+      <p className="pf-t-micro m-0 flex items-start gap-1.5 border-b border-pf-line px-3 py-1.5 text-pf-fg-3" data-agent-state={states[active.id].state} role="status">
+        <AvailabilityDot state={states[active.id].state} />
+        <span>
+          <span className="font-medium text-pf-fg-2">{active.title} · {AVAILABILITY_LABEL[states[active.id].state]}.</span> {states[active.id].note}
+        </span>
+      </p>
+      <div className="min-h-0 flex-1 overflow-auto p-2.5">
+        <div className={tab === "analyze" ? "min-w-0 space-y-3" : "hidden"} data-agent-panel="analyze">
+          <MarketBrief items={brief} />
           {chainId === DISCOVERY_CHAIN_ID ? (
             <AiInvestigationPanel
               chainId={chainId}
@@ -152,13 +254,16 @@ export function TokenAgentWorkspace({
             baseToken={baseToken}
             quoteToken={quoteToken}
           />
-          <section aria-label="Large transactions" className="border border-pf-line p-2">
-            <h3 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Large transactions</h3>
-            <p className="pf-t-xs m-0 mt-1 text-pf-fg-3">
-              Indexed swaps for this pool. Whale Watcher monitoring is not running from this panel.
+        </div>
+        <div className={tab === "whales" ? "min-w-0" : "hidden"} data-agent-panel="whales">
+          <section aria-label="Large transactions">
+            <p className="pf-t-xs m-0 text-pf-fg-3">
+              Indexed swaps for this pool at or above a USD threshold. Whale Watcher monitoring is not running from this panel.
             </p>
             <div className="mt-2">{largeTrades}</div>
           </section>
+        </div>
+        <div className={tab === "agents" ? "min-w-0" : "hidden"} data-agent-panel="agents">
           <SavedMarketAgents marketHref={marketHref} />
         </div>
       </div>
@@ -169,16 +274,18 @@ export function TokenAgentWorkspace({
 export function AgentTabList({
   tab,
   onTab,
+  states,
   className,
   idPrefix = "agent-tab",
 }: {
   tab: TokenAgentTab;
   onTab: (tab: TokenAgentTab) => void;
+  states?: AgentStates;
   className?: string;
   idPrefix?: string;
 }) {
   return (
-    <div className={cn("flex", className)} role="tablist" aria-label="Token agents">
+    <div className={cn("grid grid-cols-3", className)} role="tablist" aria-label="Token agents">
       {TABS.map((item) => (
         <button
           key={item.id}
@@ -187,16 +294,74 @@ export function AgentTabList({
           id={`${idPrefix}-${item.id}`}
           aria-selected={tab === item.id}
           aria-controls="pairfi-agents"
+          title={states ? `${item.title}: ${AVAILABILITY_LABEL[states[item.id].state]}` : item.title}
           onClick={() => onTab(item.id)}
           className={cn(
-            "h-9 min-w-0 flex-1 px-1 pf-t-xs font-medium",
-            tab === item.id ? "border-b-2 border-pf-accent text-pf-fg-1" : "text-pf-fg-3",
+            "flex h-9 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 pf-t-xs font-medium",
+            tab === item.id ? "border-pf-accent bg-pf-ink-2 text-pf-fg-1" : "border-transparent text-pf-fg-3 hover:text-pf-fg-2",
           )}
         >
-          {item.label}
+          {states ? <AvailabilityDot state={states[item.id].state} /> : null}
+          <span className="truncate">{item.label}</span>
         </button>
       ))}
     </div>
+  );
+}
+
+/** Mobile dock: opens the agent sheet on a chosen tab without leaving the chart. */
+export function AgentDock({ tab, open, onOpen }: { tab: TokenAgentTab; open: boolean; onOpen: (tab: TokenAgentTab) => void }) {
+  const dock: TokenAgentTab[] = ["analyze", "ask", "watch", "research", "whales"];
+  return (
+    <nav className="grid grid-cols-5" aria-label="PairFi Intelligence">
+      {dock.map((id) => {
+        const item = TABS.find((t) => t.id === id)!;
+        const current = open && tab === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onOpen(id)}
+            aria-pressed={current}
+            aria-controls="pairfi-agents"
+            className={cn("flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 pf-t-micro font-medium", current ? "text-pf-accent" : "text-pf-fg-2")}
+          >
+            <span className={cn("h-0.5 w-5 rounded-full", current ? "bg-pf-accent" : "bg-transparent")} aria-hidden />
+            {item.short}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+const BRIEF_TONE: Record<BriefItem["tone"], { label: string; className: string }> = {
+  risk: { label: "Risk", className: "text-pf-down" },
+  limit: { label: "Data limit", className: "text-pf-warn" },
+  info: { label: "Note", className: "text-pf-accent" },
+};
+
+/** Deterministic notes from indexed data; visible without sign-in. */
+function MarketBrief({ items }: { items: BriefItem[] }) {
+  return (
+    <section className="border border-pf-line bg-pf-ink-0/40 p-2.5" aria-label="What PairFi knows about this pool" data-market-brief="true">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="pf-t-sm m-0 font-semibold text-pf-fg-1">What PairFi knows</h3>
+        <span className="pf-t-micro text-pf-fg-3">From indexed data · not AI, not advice</span>
+      </div>
+      {items.length === 0 ? (
+        <p className="pf-t-xs m-0 mt-1.5 text-pf-fg-3">No risk or data-limit notes for this pool.</p>
+      ) : (
+        <ul className="m-0 mt-1.5 list-none space-y-1.5 p-0">
+          {items.map((item) => (
+            <li key={item.id} className="flex gap-2 pf-t-xs text-pf-fg-2" data-brief={item.id}>
+              <span className={cn("w-16 shrink-0 pf-t-micro font-semibold uppercase tracking-[0.06em]", BRIEF_TONE[item.tone].className)}>{BRIEF_TONE[item.tone].label}</span>
+              <span className="min-w-0">{item.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -215,36 +380,35 @@ function SavedMarketAgents({ marketHref }: { marketHref: string }) {
   const session = useWalletSession();
   const ownerId = session?.authenticated ? session.ownerId : null;
   const [state, setState] = useState<
-    | { ownerId: string; status: "loading" }
-    | { ownerId: string; status: "error" }
-    | { ownerId: string; status: "ready"; agents: SavedAgentCard[] }
+    | { key: string; status: "error" }
+    | { key: string; status: "ready"; agents: SavedAgentCard[] }
     | null
   >(null);
+  const key = ownerId ? `${ownerId}|${marketHref}` : null;
 
   useEffect(() => {
-    if (!ownerId) return;
+    if (!key) return;
     const controller = new AbortController();
-    setState({ ownerId, status: "loading" });
     void (async () => {
       try {
         const response = await fetch("/api/agents/my", { credentials: "include", cache: "no-store", signal: controller.signal });
         if (response.status === 401) {
-          setState({ ownerId, status: "ready", agents: [] });
+          if (!controller.signal.aborted) setState({ key, status: "ready", agents: [] });
           return;
         }
         if (!response.ok) throw new Error("unavailable");
         const body = (await response.json()) as { agents?: unknown };
         if (!Array.isArray(body.agents)) throw new Error("unavailable");
         const agents = body.agents.filter(isSavedAgentCard).filter((agent) => sameMarket(agent.marketHref, marketHref));
-        if (!controller.signal.aborted) setState({ ownerId, status: "ready", agents });
+        if (!controller.signal.aborted) setState({ key, status: "ready", agents });
       } catch {
-        if (!controller.signal.aborted) setState({ ownerId, status: "error" });
+        if (!controller.signal.aborted) setState({ key, status: "error" });
       }
     })();
     return () => controller.abort();
-  }, [ownerId, marketHref]);
+  }, [key, marketHref]);
 
-  const mine = state?.ownerId === ownerId ? state : null;
+  const mine = !key ? null : state?.key === key ? state : ({ status: "loading" } as const);
   return (
     <section aria-label="Saved agents for this market">
       <h3 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Saved for this market</h3>
@@ -276,6 +440,9 @@ function SavedMarketAgents({ marketHref }: { marketHref: string }) {
           ))}
         </ul>
       ) : null}
+      <Link href="/agents/create" className="pf-t-xs mt-3 inline-block text-pf-accent underline-offset-2 hover:underline">
+        Create an agent →
+      </Link>
     </section>
   );
 }
@@ -353,7 +520,7 @@ function TokenDyor({
                 side === index ? "bg-pf-accent/15 text-pf-fg-1" : "text-pf-fg-3",
               )}
             >
-              {choice.side}
+              {choice.side} · <span className="font-mono">{shortAddress(choice.address)}</span>
             </button>
           ))}
         </div>

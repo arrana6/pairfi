@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
-import { AgentTabList, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
+import { AgentDock, type AgentAvailability, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
+import { MetricLedger, PriceText, TokenMetricRibbon } from "@/components/terminal/token-metric-ribbon";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
 import { ExplorerLink } from "@/components/explorer-link";
 import { ClientTime } from "@/components/client-time";
@@ -22,6 +24,7 @@ import {
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 import {
   fetchDiscoverySwaps,
+  useDiscoveryCandles,
   type DiscoveryMarketDetailResponse,
   type DiscoveryMarketRow,
   type DiscoverySwapRow,
@@ -36,7 +39,7 @@ import {
   filterLargeTrades,
   swapNotionalUsd,
 } from "@/lib/discovery/terminal-trades";
-import { formatCount, formatDecimalString, formatQuotePrice, formatUsd, formatUsdPrice, shortAddress, timeAgo } from "@/lib/format";
+import { formatCount, formatDecimalString, formatUsd, shortAddress } from "@/lib/format";
 import {
   DISCOVERY_CHAIN_ID,
   discoveryMarketHref,
@@ -46,6 +49,7 @@ import {
 } from "@/lib/terminal/market-ref";
 import { discoveryCompareHref } from "@/lib/terminal/compare";
 import { isAssetAddress } from "@/lib/terminal/market-scope";
+import { buildTokenMetrics, formatDuration, type CandleInput, type TokenMetricsModel } from "@/lib/terminal/token-metrics";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
 import {
   V3_LIQUIDITY_USD_LABEL,
@@ -127,17 +131,27 @@ function liquidityLabel(m: DiscoveryMarketRow, baseSymbol: string, quoteSymbol: 
   return { value: null, reason: UNKNOWN_LIQUIDITY_USD_REASON, note: null };
 }
 
-function priceLabel(m: DiscoveryMarketRow, quoteSymbol: string): string | null {
-  if (m.priceUsd != null) return formatUsdPrice(m.priceUsd);
-  if (m.priceQuote != null) return formatQuotePrice(m.priceQuote, quoteSymbol);
-  return null;
-}
-
 function buildMarketRef(chainId: string, venueId: string, poolId: string, poolManager?: string | null): MarketRef | null {
   return marketRefFrom({ chainId, venueId, poolId, poolManager });
 }
 
-type MarketPane = "trades" | "activity" | "large" | "token" | "notes";
+/** Desktop: the rail sits beside the chart. Below lg it becomes a bottom sheet that stays mounted. */
+function useIsDesktop(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(DESKTOP_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => true,
+  );
+}
+
+const DESKTOP_QUERY = "(min-width: 1024px)";
+const noSubscribe = () => () => {};
+
+type MarketPane = "trades" | "activity" | "large" | "token" | "notes" | "ledger";
 
 /** History and extended metadata sit below the chart and the agent rail. */
 function MarketPaneTabs({
@@ -146,24 +160,27 @@ function MarketPaneTabs({
   large,
   token,
   notes,
+  ledger,
 }: {
   trades: ReactNode;
   activity: ReactNode;
   large: ReactNode;
   token: ReactNode;
   notes: ReactNode;
+  ledger: ReactNode;
 }) {
   const [pane, setPane] = useState<MarketPane>("trades");
   const panes = [
     ["trades", "Trades", trades],
-    ["activity", "Activity", activity],
+    ["activity", "Buys & sells", activity],
     ["large", "Large trades", large],
-    ["token", "Token", token],
-    ["notes", "Notes", notes],
+    ["token", "Pool & token", token],
+    ["notes", "Evidence", notes],
+    ["ledger", "Data ledger", ledger],
   ] as const;
   return (
     <section className="min-w-0 border border-pf-line bg-pf-ink-1" aria-label="Market history">
-      <div className="flex overflow-x-auto border-b border-pf-line" role="tablist" aria-label="Market history">
+      <div className="flex overflow-x-auto border-b border-pf-line [scrollbar-width:none]" role="tablist" aria-label="Market history">
         {panes.map(([id, label]) => (
           <button
             key={id}
@@ -172,8 +189,8 @@ function MarketPaneTabs({
             aria-selected={pane === id}
             onClick={() => setPane(id)}
             className={cn(
-              "h-9 shrink-0 px-3 pf-t-xs font-medium",
-              pane === id ? "border-b-2 border-pf-accent text-pf-fg-1" : "text-pf-fg-3",
+              "h-10 shrink-0 border-b-2 px-3 pf-t-xs font-medium",
+              pane === id ? "border-pf-accent text-pf-fg-1" : "border-transparent text-pf-fg-3 hover:text-pf-fg-2",
             )}
           >
             {label}
@@ -185,20 +202,52 @@ function MarketPaneTabs({
   );
 }
 
+function whaleState(swaps: DiscoverySwapRow[], model: TokenMetricsModel): { state: AgentAvailability; note: string } {
+  if (swaps.length === 0) {
+    return model.candles?.tapeMissing
+      ? { state: "limited", note: "Raw swaps are not retained for this pool, so individual large trades cannot be listed." }
+      : { state: "limited", note: "No retained swaps for this pool, so there is no large-trade evidence." };
+  }
+  if (!swaps.some((s) => s.priceUsd != null)) {
+    return { state: "limited", note: "Retained swaps have no USD value, so a USD threshold cannot be applied." };
+  }
+  return { state: "available", note: `Screens the latest ${swaps.length} retained swaps against a USD threshold. Not a full-history whale scan.` };
+}
+
 /** Professional Discovery market detail workspace for one pool (chain 4663). */
 export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, className }: MarketWorkspaceProps) {
   const watchlist = useDiscoveryWatchlist();
+  const desktop = useIsDesktop();
   const [agentTab, setAgentTab] = useState<TokenAgentTab>("analyze");
+  const [sheetRequested, setSheetOpen] = useState(false);
+  const sheetOpen = sheetRequested && !desktop;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [backHref, setBackHref] = useState(TERMINAL_HOME_HREF);
+  const backHref = useSyncExternalStore(
+    noSubscribe,
+    () => terminalScreenerReturnHref(TERMINAL_HOME_HREF),
+    () => TERMINAL_HOME_HREF,
+  );
+  const candleQuery = useDiscoveryCandles(chainId, venueId, poolId, "5m");
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    setBackHref(terminalScreenerReturnHref(TERMINAL_HOME_HREF));
-  }, []);
+    if (!sheetOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetOpen]);
+
   const m = data.market;
+  const candleInput: CandleInput = candleQuery.isLoading
+    ? { state: "loading" }
+    : candleQuery.isError || !candleQuery.data
+      ? { state: "error" }
+      : { state: "ready", candles: candleQuery.data.candles };
+  const model = useMemo(() => buildTokenMetrics(m, candleInput, nowMs), [m, candleInput.state, candleQuery.data, nowMs]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = buildMarketRef(chainId, venueId, poolId, m.poolManager) ?? marketRefFrom({
     chainId: DISCOVERY_CHAIN_ID,
     venueId,
@@ -238,163 +287,131 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const related = data.relatedMarkets ?? [];
   const otherPools = related.filter((r) => pairIdentity(r) === pairIdentity(m));
   const liquidity = liquidityLabel(m, baseSymbol, quoteSymbol, venueId);
-  const price = priceLabel(m, quoteSymbol);
   const supply = tokenAmount(m.base.totalSupply, m.base.decimals);
   const fdv = supply != null && m.priceUsd != null ? mulPrice(supply, m.priceUsd) : null;
-  const vol5 = formatWindowVolume(windows?.m5, quoteSymbol);
-  const vol1h = formatWindowVolume(windows?.h1, quoteSymbol);
-  const vol24 =
-    m.volume24hUsd != null && String(m.volume24hUsd).trim() !== ""
-      ? { value: formatUsd(m.volume24hUsd), reason: null as string | null }
-      : { value: null as string | null, reason: "24h USD volume was not reported for this pool." };
-  const trades5 = formatWindowCount(windows?.m5?.trades, windows?.m5, "Trades");
-  const buys5 = formatWindowCount(windows?.m5?.buys, windows?.m5, "Buys");
-  const sells5 = formatWindowCount(windows?.m5?.sells, windows?.m5, "Sells");
   const trades1h = formatWindowCount(windows?.h1?.trades, windows?.h1, "Trades");
   const buys1h = formatWindowCount(windows?.h1?.buys, windows?.h1, "Buys");
   const sells1h = formatWindowCount(windows?.h1?.sells, windows?.h1, "Sells");
-  const change1h =
-    windows?.h1?.priceChangePct ??
-    (m.change1hPct != null && String(m.change1hPct).trim() !== "" ? m.change1hPct : null);
-  const change24h = m.change24hPct != null && String(m.change24hPct).trim() !== "" ? m.change24hPct : null;
-  const txns =
-    trades1h.value ??
-    trades5.value ??
-    (m.trades24h != null ? formatCount(m.trades24h) : m.tradeCount != null ? formatCount(m.tradeCount) : null);
-
-  const shownPrice = price ?? (m.priceUsd != null ? formatUsdPrice(m.priceUsd) : null);
-  const shownVolume = vol24.value ?? vol1h.value ?? vol5.value;
-  const stripItems: Stat[] = [
-    {
-      id: "price",
-      label: "Price",
-      value: shownPrice,
-      reason: shownPrice ? null : "No USD or quote price is indexed for this pool.",
-      sub: windows?.m5?.priceChangePct != null ? <ChangeCell value={windows.m5.priceChangePct} /> : null,
-    },
-    {
-      id: "chg1h",
-      label: "1h",
-      value: change1h != null ? <ChangeCell value={change1h} /> : null,
-      reason: change1h != null ? null : windows?.h1?.priceChangeReason ?? windows?.h1?.reason ?? "1h price change is unavailable.",
-    },
-    {
-      id: "chg24h",
-      label: "24h",
-      value: change24h != null ? <ChangeCell value={change24h} /> : null,
-      reason: change24h != null ? null : "24h price change was not reported for this pool.",
-    },
-    {
-      id: "liq",
-      label: "Liquidity",
-      value: liquidity.value,
-      reason: liquidity.value ? null : liquidity.reason,
-    },
-    {
-      id: "vol",
-      label: "Volume",
-      value: shownVolume,
-      reason: shownVolume ? null : vol24.reason ?? vol1h.reason ?? vol5.reason ?? "Volume was not reported for this pool.",
-      sub:
-        vol24.value != null ? (
-          <span className="text-pf-fg-3">24h</span>
-        ) : vol1h.value != null ? (
-          <span className="text-pf-fg-3">1h</span>
-        ) : vol5.value != null ? (
-          <span className="text-pf-fg-3">5m</span>
-        ) : null,
-    },
-    {
-      id: "txns",
-      label: "Txns",
-      value: txns,
-      reason: txns ? null : trades1h.reason ?? trades5.reason ?? "Transaction counts were not reported for a complete window.",
-      sub:
-        buys1h.value != null && sells1h.value != null ? (
-          <span className="font-mono tabular-nums text-pf-fg-3">
-            {buys1h.value}B / {sells1h.value}S
-          </span>
-        ) : buys5.value != null && sells5.value != null ? (
-          <span className="font-mono tabular-nums text-pf-fg-3">
-            {buys5.value}B / {sells5.value}S
-          </span>
-        ) : trades1h.value == null && trades5.value == null && m.trades24h == null && m.tradeCount != null ? (
-          <span className="text-pf-fg-3">indexed</span>
-        ) : null,
-    },
-  ];
+  const metadataResolved = (m.base as { metadataStatus?: string }).metadataStatus === "RESOLVED";
+  const usdLabel = model.quoteUsd.kind === "peg" ? "USD" : "USD est.";
+  const whales = whaleState(data.swaps, model);
+  const indexerDetail = model.indexer.certifiedThrough
+    ? `Discovery metrics for this venue are certified through ${new Date(model.indexer.certifiedThrough).toISOString().slice(0, 16).replace("T", " ")} UTC.`
+    : "Discovery has no certified metrics coverage for this venue.";
 
   const selectAgent = (next: TokenAgentTab) => {
     setAgentTab(next);
-    requestAnimationFrame(() => {
-      document.getElementById("pairfi-agents")?.scrollIntoView({ block: "nearest" });
-    });
+    if (!desktop) setSheetOpen(true);
   };
   const largeTrades = (key: string) => (
     <LargeTradesPanel key={key} swaps={data.swaps} m={m} chain={chain} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
   );
+  const lifetime: Stat[] = [
+    { id: "swaps", label: "Indexed swaps", value: m.tradeCount > 0 ? formatCount(m.tradeCount) : null, reason: model.candles?.tapeMissing ? "Raw swaps are not retained for this pool." : "No indexed swaps.", sub: <span className="text-pf-fg-3">all indexed</span> },
+    { id: "buys", label: "Buys", value: m.tradeCount > 0 && m.buyCount != null ? formatCount(m.buyCount) : null, reason: "Needs the raw swap tape.", tone: "up" },
+    { id: "sells", label: "Sells", value: m.tradeCount > 0 && m.sellCount != null ? formatCount(m.sellCount) : null, reason: "Needs the raw swap tape.", tone: "down" },
+    { id: "candle-trades", label: "Trades in candles", value: model.candles ? formatCount(model.candles.trades) : null, reason: "No indexed candles.", sub: model.candles ? <span className="text-pf-fg-3">{model.candles.count} 5m candles</span> : null },
+    { id: "volume", label: "Indexed volume", value: model.volume.status !== "unavailable" ? model.volume.value : null, reason: model.volume.basis, sub: model.volume.sub ? <span className="text-pf-fg-3">{model.volume.sub}</span> : null },
+    { id: "last", label: "Last trade", value: m.lastSwapAt ? `${formatDuration(model.observation.ageSeconds) ?? "—"} ago` : null, reason: "No indexed swap.", sub: m.lastSwapAt ? <ClientTime date={m.lastSwapAt} /> : null },
+  ];
 
   return (
-    <TerminalSurface className={cn("flex min-w-0 flex-col gap-2 pb-28 md:pb-0", className)}>
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-pf-line pb-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Link href={backHref} className="pf-t-xs shrink-0 text-pf-accent hover:underline">
-            Terminal
+    <TerminalSurface className={cn("flex min-w-0 flex-col gap-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0", className)}>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2" data-token-identity="true">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link href={backHref} className="inline-flex size-8 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1" aria-label="Back to Terminal">
+            <ArrowLeft className="size-4" aria-hidden />
           </Link>
-          <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={22} />
-          <h1 className="pf-t-lg m-0 min-w-0 truncate font-semibold tracking-tight text-pf-fg-1">
-            {baseSymbol}
-            <span className="text-pf-fg-3"> / </span>
-            {quoteSymbol}
-          </h1>
-          <p className="pf-t-xs m-0 hidden truncate text-pf-fg-3 sm:block">
-            Robinhood Chain {DISCOVERY_CHAIN_ID} · {m.venueName}
-            {m.lastSwapAt ? ` · ${timeAgo(m.lastSwapAt)}` : ""}
-          </p>
+          <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
+          <div className="min-w-0">
+            <h1 className="pf-t-lg m-0 flex min-w-0 items-baseline gap-1.5 font-semibold tracking-tight text-pf-fg-1">
+              <span className="truncate">{baseSymbol}</span>
+              <span className="text-pf-fg-3">/</span>
+              <span className="shrink-0 text-pf-fg-2">{quoteSymbol}</span>
+            </h1>
+            <p className="pf-t-xs m-0 flex min-w-0 items-center gap-1.5 text-pf-fg-3">
+              <span className="truncate" title={m.base.name ?? undefined}>{m.base.name || "Unnamed token"}</span>
+              {metadataResolved ? (
+                <span className="shrink-0 border border-pf-line px-1 text-[9px] uppercase tracking-[0.08em] text-pf-fg-3" title="Name, symbol and decimals were read from the token contract. This is not an endorsement or an audit.">
+                  On-chain metadata
+                </span>
+              ) : null}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} compact />
-          <Link href={discoveryCompareHref([ref.marketKey])} className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 pf-t-xs">
+          <span className="border border-pf-line px-2 py-1 text-pf-fg-2">Robinhood Chain {DISCOVERY_CHAIN_ID}</span>
+          <span className="border border-pf-line px-2 py-1 text-pf-fg-2">{m.venueName} · {feeLabel(m.feeTier, m.venueId)}</span>
+          <span className="inline-flex min-w-0 items-center gap-1 border border-pf-line px-2 py-1 text-pf-fg-3">
+            {v4 ? "Pool ID" : "Pool"}
+            {v4 ? (
+              <ExplorerLink value={m.poolId} kind="bytes32" chainId={chain} />
+            ) : (v3 ? v3PoolContract(m) : m.poolAddress) ? (
+              <ExplorerLink value={(v3 ? v3PoolContract(m) : m.poolAddress)!} kind="address" chainId={chain} />
+            ) : (
+              "—"
+            )}
+          </span>
+          <FreshnessPill
+            status={fresh.status}
+            ageSeconds={fresh.ageSeconds}
+            label={fresh.status === "fresh" ? "Indexer current" : fresh.status === "stale" ? "Indexer stale" : "Indexer unknown"}
+            detail={indexerDetail}
+          />
+          <Link href={discoveryCompareHref([ref.marketKey])} className="px-1.5 py-1 text-pf-fg-2 hover:text-pf-fg-1">
             Compare
           </Link>
           <button
             type="button"
             aria-pressed={saved}
             onClick={() => watchlist.toggle(ref.marketKey)}
-            className="pf-t-xs text-pf-fg-2 hover:text-pf-fg-1"
+            className="px-1.5 py-1 text-pf-fg-2 hover:text-pf-fg-1"
           >
             {saved ? "★ Saved" : "☆ Watch"}
           </button>
         </div>
       </header>
 
-      <StatStrip items={stripItems} label="Market stats" columns={6} />
+      <TokenMetricRibbon model={model} />
 
-      <div className="grid min-h-0 gap-2 md:h-[calc(100dvh-17.5rem)] md:grid-cols-[minmax(0,1.55fr)_minmax(18rem,24rem)] md:items-stretch">
-        <MarketChartInvestigation
-          chainId={chainId}
-          venueId={venueId}
-          poolId={poolId}
-          quoteSymbol={quoteSymbol}
-          pairLabel={pairLabel}
-          className="min-h-[240px] md:h-full"
-        />
-        <div className="flex min-h-[280px] min-w-0 flex-col gap-2 md:h-full md:min-h-0">
-          <CompactMarketFacts
-            m={m}
-            chain={chain}
-            v4={v4}
-            v3={v3}
-            baseSymbol={baseSymbol}
+      <div className="grid min-h-0 gap-2 lg:h-[clamp(32rem,calc(100dvh-17rem),50rem)] lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]">
+        <div className="flex min-h-0 min-w-0 flex-col gap-2">
+          <MarketChartInvestigation
+            chainId={chainId}
+            venueId={venueId}
+            poolId={poolId}
             quoteSymbol={quoteSymbol}
-            fee={feeLabel(m.feeTier, m.venueId)}
+            pairLabel={pairLabel}
+            usdLabel={usdLabel}
+            nowMs={nowMs}
+            emptyDetail={<EmptyChartFacts m={m} model={model} />}
+            className="h-[min(64dvh,28rem)] lg:h-auto lg:min-h-0 lg:flex-1"
           />
+          <PoolStrip m={m} chain={chain} v4={v4} v3={v3} baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} />
+        </div>
+
+        {sheetOpen ? (
+          <button type="button" className="fixed inset-0 z-[55] bg-black/55 lg:hidden" aria-label="Close PairFi Intelligence" onClick={() => setSheetOpen(false)} />
+        ) : null}
+        <aside
+          className={cn(
+            "min-h-0 min-w-0",
+            "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:h-[85dvh] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:shadow-[0_-12px_40px_rgba(0,0,0,0.5)] max-lg:transition-transform max-lg:duration-200",
+            sheetOpen ? "max-lg:translate-y-0" : "max-lg:pointer-events-none max-lg:translate-y-full",
+          )}
+          inert={!desktop && !sheetOpen ? true : undefined}
+          aria-label="PairFi Intelligence"
+          data-agent-sheet={desktop ? "rail" : sheetOpen ? "open" : "closed"}
+        >
           <MarketCommandCenter
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex h-full min-h-0 flex-col"
             placement="rail"
             agentTab={agentTab}
             onAgentTab={selectAgent}
+            onCloseAgents={() => setSheetOpen(false)}
             largeTrades={largeTrades("rail")}
+            brief={model.brief}
+            whales={whales}
             baseToken={m.base.address}
             quoteAsset={m.quote.address}
             pairId={null}
@@ -411,7 +428,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             windows={windows}
             freshness={freshness}
           />
-        </div>
+        </aside>
       </div>
 
       <MarketPaneTabs
@@ -426,10 +443,21 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             initialCursor={data.nextSwapCursor ?? null}
             baseSymbol={baseSymbol}
             quoteSymbol={quoteSymbol}
+            emptyMessage={
+              model.candles?.tapeMissing
+                ? `Raw swaps are not retained for this pool. ${formatCount(model.candles.trades)} trades are counted in its indexed candles.`
+                : "No indexed trades for this pool. That is not proof it never traded on-chain."
+            }
           />
         }
         activity={
-          <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
+          <div className="space-y-4">
+            <StatStrip items={lifetime} label="Indexed activity" columns={6} />
+            <div>
+              <h3 className="pf-t-sm m-0 mb-1 font-semibold text-pf-fg-1">Certified windows</h3>
+              <WindowActivityTable windows={windows} quoteSymbol={quoteSymbol} trades1h={trades1h} buys1h={buys1h} sells1h={sells1h} />
+            </div>
+          </div>
         }
         large={largeTrades("history")}
         token={
@@ -440,7 +468,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             </section>
             <section>
               <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Token</h2>
-              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} price={price} supply={supply} fdv={fdv} assetHref={links.researchHref} />
+              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} model={model} supply={supply} fdv={fdv} assetHref={links.researchHref} />
               <div className="mt-4">
                 <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Other pools</h2>
                 <OtherPools
@@ -471,23 +499,29 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             <p className="pf-t-sm m-0 text-pf-fg-3">This market has no asset address for a longer note.</p>
           )
         }
+        ledger={<MetricLedger model={model} />}
       />
 
-      <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-40 border-t border-pf-line bg-pf-ink-1 md:hidden">
-        <AgentTabList tab={agentTab} onTab={selectAgent} idPrefix="agent-tab-mobile" />
+      <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-40 border-t border-pf-line bg-pf-ink-1/95 backdrop-blur lg:hidden">
+        <div className="flex items-center gap-1 pl-2">
+          <Sparkles className="size-3.5 shrink-0 text-pf-accent" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <AgentDock tab={agentTab} open={sheetOpen} onOpen={selectAgent} />
+          </div>
+        </div>
       </div>
     </TerminalSurface>
   );
 }
 
-function CompactMarketFacts({
+/** Essential identifiers kept under the chart so the first viewport answers "which pool is this?". */
+function PoolStrip({
   m,
   chain,
   v4,
   v3,
   baseSymbol,
   quoteSymbol,
-  fee,
 }: {
   m: DiscoveryMarketRow;
   chain: number;
@@ -495,7 +529,6 @@ function CompactMarketFacts({
   v3: boolean;
   baseSymbol: string;
   quoteSymbol: string;
-  fee: string;
 }) {
   const pool = v4 ? (
     <ExplorerLink value={m.poolId} kind="bytes32" chainId={chain} />
@@ -507,25 +540,50 @@ function CompactMarketFacts({
     "—"
   );
   return (
-    <section className="shrink-0 border border-pf-line bg-pf-ink-1 px-2.5 py-2" aria-label="Token and pool">
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-        <CompactKV k="Chain" v={String(chain)} />
-        <CompactKV k="Venue" v={m.venueName} />
-        <CompactKV k="Fee" v={fee} />
-        <CompactKV k="Pair" v={`${baseSymbol}/${quoteSymbol}`} />
-        <CompactKV k="Token" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
-        <CompactKV k={v4 ? "Pool ID" : "Pool"} v={pool} />
+    <section className="shrink-0 border border-pf-line bg-pf-ink-1 px-3 py-2" aria-label="Token and pool">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 xl:grid-cols-6">
+        <StripKV k={baseSymbol} v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
+        <StripKV k={quoteSymbol} v={<ExplorerLink value={m.quote.address} kind="token" chainId={chain} />} />
+        <StripKV k={v4 ? "Pool ID" : "Pool"} v={pool} />
+        {v4 ? (
+          <StripKV k="PoolManager" v={m.poolManager ? <ExplorerLink value={m.poolManager} kind="address" chainId={chain} /> : "—"} />
+        ) : (
+          <StripKV k="Venue" v={m.venueName} />
+        )}
+        <StripKV k="Fee" v={feeLabel(m.feeTier, m.venueId)} />
+        <StripKV k="Created" v={<span className="font-mono">#{m.createdBlock ?? "—"}</span>} />
       </dl>
     </section>
   );
 }
 
-function CompactKV({ k, v }: { k: string; v: ReactNode }) {
+function StripKV({ k, v }: { k: string; v: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-2">
-      <dt className="pf-t-micro shrink-0 text-pf-fg-3">{k}</dt>
-      <dd className="pf-t-xs m-0 min-w-0 truncate text-right text-pf-fg-1">{v}</dd>
+    <div className="flex min-w-0 items-baseline justify-between gap-2 sm:justify-start">
+      <dt className="pf-t-micro max-w-[45%] shrink-0 truncate uppercase tracking-[0.06em] text-pf-fg-3">{k}</dt>
+      <dd className="pf-t-xs m-0 min-w-0 truncate text-pf-fg-1">{v}</dd>
     </div>
+  );
+}
+
+/** What is known when a pool has no indexed candles, so the chart area still answers questions. */
+function EmptyChartFacts({ m, model }: { m: DiscoveryMarketRow; model: TokenMetricsModel }) {
+  return (
+    <dl className="grid gap-1 border border-pf-line bg-pf-ink-0/40 p-3 pf-t-xs">
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Pool created</dt>
+        <dd className="m-0 text-right text-pf-fg-1">{model.poolAge.value ? `${model.poolAge.value} ago` : "—"} · block {m.createdBlock ?? "—"}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">{model.observation.source === "initialize" ? "Initialization price" : "Indexed price"}</dt>
+        <dd className="m-0 text-right text-pf-fg-1">{model.price.price ? <PriceText price={model.price.price} /> : "None indexed"}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Indexed swaps</dt>
+        <dd className="m-0 text-right text-pf-fg-1">{formatCount(m.tradeCount)}</dd>
+      </div>
+      <p className="m-0 mt-1 text-pf-fg-3">A missing candle history does not prove that the pool never traded. Discovery only records what it indexed.</p>
+    </dl>
   );
 }
 
@@ -543,7 +601,7 @@ function WindowActivityTable({
   sells1h: { value: string | null; reason: string | null };
 }) {
   if (!windows) {
-    return <p className="pf-t-sm m-0 py-4 text-center text-pf-fg-3">No activity yet</p>;
+    return <p className="pf-t-sm m-0 py-4 text-center text-pf-fg-3">Window metrics were not sent for this market.</p>;
   }
 
   const rows: { key: string; label: string; w: DiscoveryWindowMetrics }[] = [
@@ -556,7 +614,7 @@ function WindowActivityTable({
       <table className="w-full min-w-[24rem] border-collapse pf-t-sm">
         <thead>
           <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
-            {["Window", "Change", "Volume", "Buys", "Sells", "Txns"].map((h) => (
+            {["Window", "Change", "Volume", "Buys", "Sells", "Txns", "Coverage"].map((h) => (
               <th key={h} className="px-2 py-2 font-medium">
                 {h}
               </th>
@@ -588,6 +646,9 @@ function WindowActivityTable({
                 </td>
                 <td className="px-2 py-2.5">
                   <MetricValue value={key === "h1" ? trades1h.value ?? trades.value : trades.value} reason={key === "h1" ? trades1h.reason ?? trades.reason : trades.reason} size="sm" />
+                </td>
+                <td className="px-2 py-2.5 pf-t-xs text-pf-fg-3" title={w.reason ?? undefined}>
+                  {w.coverage}
                 </td>
               </tr>
             );
@@ -658,6 +719,7 @@ function PoolFacts({
       <KV k="Token 1" v={m.currency1 ? <ExplorerLink value={m.currency1} kind="token" chainId={chain} /> : "—"} />
       <KV k="Created" v={<ClientTime date={m.createdAt} />} />
       <KV k="Created block" v={m.createdBlock ?? "—"} />
+      <KV k="Discovered" v={<ClientTime date={m.discoveredAt} />} />
       <KV
         k="Liquidity"
         v={
@@ -679,7 +741,7 @@ function TokenFacts({
   m,
   chain,
   baseSymbol,
-  price,
+  model,
   supply,
   fdv,
   assetHref,
@@ -687,7 +749,7 @@ function TokenFacts({
   m: DiscoveryMarketRow;
   chain: number;
   baseSymbol: string;
-  price: string | null;
+  model: TokenMetricsModel;
   supply: string | null;
   fdv: string | null;
   assetHref: string;
@@ -700,14 +762,25 @@ function TokenFacts({
         <KV k="Contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
         <KV k="Decimals" v={m.base.decimals ?? "—"} />
         <KV k="Total supply" v={supply != null ? formatDecimalString(supply) : "—"} />
-        <KV k="Price" v={price ?? "—"} />
-        {fdv != null ? <KV k="FDV" v={formatUsd(fdv)} /> : null}
+        <KV k="Price" v={model.price.price ? <PriceText price={model.price.price} /> : "—"} />
+        {fdv != null ? <KV k="FDV (est.)" v={formatUsd(fdv)} /> : null}
       </dl>
       <Link href={assetHref} className="pf-t-xs text-pf-accent hover:underline">
         Other token markets →
       </Link>
     </div>
   );
+}
+
+function SideCell({ side }: { side: string }) {
+  const s = side.toUpperCase();
+  return <span className={cn("font-medium", s === "BUY" ? "text-pf-up" : s === "SELL" ? "text-pf-down" : "text-pf-fg-1")}>{s === "BUY" ? "Buy" : s === "SELL" ? "Sell" : side}</span>;
+}
+
+function swapPriceCell(s: DiscoverySwapRow, quoteSymbol: string) {
+  return s.priceUsd != null
+    ? <PriceText price={{ value: s.priceUsd, unit: "usd" }} />
+    : <PriceText price={{ value: s.priceQuote, unit: "quote", symbol: quoteSymbol }} />;
 }
 
 function TradesTable({
@@ -720,6 +793,7 @@ function TradesTable({
   initialCursor,
   baseSymbol,
   quoteSymbol,
+  emptyMessage,
 }: {
   swaps: DiscoverySwapRow[];
   m: DiscoveryMarketRow;
@@ -730,6 +804,7 @@ function TradesTable({
   initialCursor: string | null;
   baseSymbol: string;
   quoteSymbol: string;
+  emptyMessage: string;
 }) {
   const [swaps, setSwaps] = useState(initialSwaps);
   const [cursor, setCursor] = useState(initialCursor);
@@ -763,7 +838,7 @@ function TradesTable({
   }
 
   if (swaps.length === 0) {
-    return <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">No trades yet</p>;
+    return <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">{emptyMessage}</p>;
   }
 
   return (
@@ -787,10 +862,8 @@ function TradesTable({
                   <td className="px-2 py-2.5">
                     <ClientTime date={s.timestamp} />
                   </td>
-                  <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
-                  <td className="px-2 py-2.5 font-mono tabular-nums">
-                    {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
-                  </td>
+                  <td className="px-2 py-2.5"><SideCell side={s.side} /></td>
+                  <td className="px-2 py-2.5">{swapPriceCell(s, quoteSymbol)}</td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
                     {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
                   </td>
@@ -908,10 +981,8 @@ function LargeTradesPanel({
                     <td className="px-2 py-2.5">
                       <ClientTime date={s.timestamp} />
                     </td>
-                    <td className="px-2 py-2.5 font-medium text-pf-fg-1">{s.side}</td>
-                    <td className="px-2 py-2.5 font-mono tabular-nums">
-                      {s.priceUsd != null ? formatUsdPrice(s.priceUsd) : formatQuotePrice(s.priceQuote, quoteSymbol)}
-                    </td>
+                    <td className="px-2 py-2.5"><SideCell side={s.side} /></td>
+                    <td className="px-2 py-2.5">{swapPriceCell(s, quoteSymbol)}</td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
                       {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
                     </td>
