@@ -1009,6 +1009,10 @@ function createFakePool() {
     if (text.includes('FROM "MarketVenue" WHERE id = ANY($1::text[])')) return VENUES.filter((v) => (values[0] as string[]).includes(v.id));
     if (text.includes("CROSS JOIN (VALUES (5),(60),(360),(1440))")) return [];
     if (text.includes('"LiquiditySnapshot"')) return [];
+    // Added by the contract repair: the certified metrics cursor read and the last-swap provenance read. The fixture has
+    // neither (no certified timestamp -> metricsAsOf null, no swaps -> provenance reasons), and neither may run after the terminal read.
+    if (text.includes('FROM "DiscoveryMetricCursor" WHERE id=ANY($1::text[])')) return [];
+    if (text.includes('CROSS JOIN LATERAL (SELECT id,timestamp,"baseAmount"')) return [];
     if (text.includes('FROM "DiscoveredAsset" WHERE id=$1 LIMIT 40')) return ASSETS.filter((a) => a.id === values[0]);
     if (text.trim() === 'SELECT * FROM "DiscoveredAsset" WHERE id=$1') return ASSETS.filter((a) => a.id === values[0]);
     if (text.includes("SELECT count(*)::int FROM")) return [{ count: FIXTURE.length }];

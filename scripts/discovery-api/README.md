@@ -33,7 +33,7 @@ The generated bundle is ignored under `.local/discovery-api`. The bundle aliases
 
 These are installation templates, not automatic installers. Do not copy the Oracle x86_64 `ExecStart` Node path onto Mumbai. Full Mumbai sequence: `docs/market-terminal/AWS-16GB-RUNBOOK.md`.
 
-Oracle API limits (2 GB guest): 128 MiB RAM, no swap, 64 MiB Node old space, one PostgreSQL connection, read-only transactions, 3.5-second SQL timeout, 4.8-second request deadline, two admitted requests, 240 authenticated requests/minute, 64 KiB body limit and bounded query results. Cloudflared is separately capped at 80 MiB. Only the Discovery API / tunnel units may be stopped/restarted during Preview work. No worker or PostgreSQL restart is required.
+Oracle API limits (2 GB guest): 128 MiB RAM, no swap, 64 MiB Node old space, one PostgreSQL connection, read-only transactions, 3.5-second SQL timeout, 4.8-second request deadline, two running requests plus a bounded FIFO queue of four (each waits at most 1.5 s, and a client that disconnects leaves the queue; anything beyond that is 429 `temporarily_busy` with `Retry-After: 1`; the 4.8-second deadline includes the wait), 240 authenticated requests/minute, 64 KiB body limit and bounded query results. Cloudflared is separately capped at 80 MiB. Only the Discovery API / tunnel units may be stopped/restarted during Preview work. No worker or PostgreSQL restart is required.
 
 ## Read surface
 
@@ -98,3 +98,16 @@ Quick Tunnel hostnames change when the tunnel restarts. API restarts are deliber
 The 128 MiB preflight passed with approximately 58.4 MiB idle / 63.0 MiB peak RSS. Oracle-local reads in that run: homepage boards 14–217 ms, search 122–1000 ms, sampled V4/V2 details 8–103 ms. Separate HTTPS acceptance is recorded in the ignored audit directory. These are measurements, not latency guarantees.
 
 Inspect `journalctl -u pairfi-discovery-api` and `journalctl -u pairfi-discovery-tunnel`. During validation check live PID/restart count, checkpoint lag against the public head, memory availability, swap, CPU and database connections. Stop only these new Preview services if live lag persists above 2,000, memory becomes unsafe, swap grows materially or database health degrades. Do not alter historical workers.
+
+## Contract notes (repair of the 30 Nov 2026 audit, M1-M8)
+
+Tests: `node --import tsx --test scripts/validate-discovery-api-contract.ts` (offline: fake request/response, fake pool, fake node-postgres handle).
+
+- **`metricsAsOf`** is the venue's certified metrics watermark (`DiscoveryMetricCursor.through`) capped at the last closed 5-minute boundary, the same definition as `freshness.metricsAsOf`. It is never the request time. A venue with no cursor returns `null`. On a restored snapshot it is days old, by design.
+- **`/markets?chainId=`**: omitted means 4663. Anything else is a 400 before any SQL: `invalid_chain_id` (not exactly one canonical positive integer) or `unsupported_chain_id` (well formed, not 4663; body lists `supportedChainIds`). Native 46630 is never served here.
+- **Swaps `minUsd`** filters by USD notional (base amount x `priceUsd`) over a bounded wider scan (4 x limit, max 200), like the local read path; the response adds `minUsd` and `largeTradeUnavailableReason`. No `minUsd` leaves the response shape unchanged. `nextCursor` continues the scan.
+- **Candle `interval`**: `1m`, `5m`, `1h`, `1d`; absent means `5m`; anything else is `invalid_interval` (400). `6h` is rolled up by the client from `1h`.
+- **Other parameters**: malformed `limit` (not a positive integer), `cursor`, `venue`, `base`/`quote` (not a 20-byte address) and `/home` parameters or body are 400s (`invalid_limit`, `invalid_cursor`, `invalid_venue`, `invalid_address`, `invalid_request`). A `limit` above the endpoint maximum is still clamped. `venue=all` and empty `venue`/`base`/`quote`/`cursor` mean no filter.
+- **`/status`**: `history.targetEnd` and `v4CoveragePercent` are `null` (with `v4CoverageStatus`/`v2CoverageStatus` = `unavailable|partial|complete`) when the checkpoints needed to compute them are absent. `v4Complete`/`v2Complete` stay `false` unless proven.
+- **`priceProvenance`** (additive, per market): `basis`, `usdBasis`, `observedAt`, `lastSwapNotionalUsd`, `reliability` (`unavailable` | `unverified` | `unreliable`) and `reasons`. `unreliable` means the price comes from a dust-sized (< $1) last swap that jumped >= 10x from the previous swap. Raw `priceQuote`/`priceUsd`/`liquidityUsd` are never altered; the API never grades a price better than `unverified`.
+

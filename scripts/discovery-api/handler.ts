@@ -3,16 +3,33 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import type * as Queries from './queries';
+import { createAdmission } from './admission';
+import { parseCandlesQuery, parseMarketsQuery, parseSwapsQuery, RequestError } from './params';
 
 /**
- * The Discovery API request handler, extracted from server.ts so it can be driven in tests with fake
+ * The Discovery API request handler. It lives apart from server.ts so tests can drive it with fake
  * request/response objects, a fake pool and a fake query module: no socket, database or token file.
- * server.ts wires the real pool, the real queries and the real token. Behaviour is unchanged by the extraction.
+ * server.ts wires the real pool, queries and token.
  */
+export type DiscoveryLimits = {
+  /** Requests running at once. The pool still holds ONE database connection. */
+  maxActive: number;
+  /** Requests allowed to wait (FIFO) for a running slot; more than this is refused with 429. */
+  maxQueued: number;
+  /** Longest a queued request waits before it is refused with 429. */
+  maxQueueWaitMs: number;
+  /** Authenticated requests per rolling minute, global. */
+  perMinute: number;
+  /** Total deadline per request, queue wait included. */
+  deadlineMs: number;
+};
+export const DEFAULT_LIMITS: DiscoveryLimits = { maxActive: 2, maxQueued: 4, maxQueueWaitMs: 1500, perMinute: 240, deadlineMs: 4800 };
+
 export type DiscoveryHandlerDeps = {
   token: string;
   pool: { connect(): Promise<PoolClient> };
   query: typeof Queries;
+  limits?: Partial<DiscoveryLimits>;
   log?: (line: string) => void;
   logError?: (line: string) => void;
 };
@@ -20,9 +37,37 @@ export type DiscoveryHandlerDeps = {
 const native=z.object({id:z.string().max(200),volume:z.string().regex(/^\d+(\.\d+)?$/).max(100),liquidity:z.string().regex(/^\d+(\.\d+)?$/).max(100).nullable(),created:z.iso.datetime(),last:z.iso.datetime().nullable(),trades:z.number().int().nonnegative()});
 export const homeSchema=z.object({board:z.string().max(20).optional(),venue:z.string().max(30).optional(),offset:z.number().int().min(0).max(5000).optional(),limit:z.number().int().min(1).max(50).optional(),nativeRows:z.array(native).max(200).optional()}).strict();
 
-export function createDiscoveryHandler({token,pool,query,log=console.log,logError=console.error}:DiscoveryHandlerDeps) {
-  let busy=0, requests=0,windowStart=Date.now();
-  return async function handle(req:IncomingMessage,res:ServerResponse):Promise<void> {
+type Route =
+  | { kind: 'home'; get?: Queries.HomeInput }
+  | { kind: 'search'; q: string }
+  | { kind: 'status' }
+  | { kind: 'markets' }
+  | { kind: 'asset'; address: string }
+  | { kind: 'detail'; id: string }
+  | { kind: 'swaps'; id: string; cursor: string | null; limit: number; minUsd: number | null }
+  | { kind: 'candles'; id: string; interval: string; limit: number };
+
+/** Pure routing + parameter validation. Throws RequestError (400) for a malformed request; null for an unknown path. */
+function resolveRoute(url: URL): Route | null {
+  const p = url.pathname, sp = url.searchParams;
+  if (p === '/home') return { kind: 'home', get: homeSchema.parse({ board: sp.get('board') ?? undefined, venue: sp.get('venue') ?? undefined, offset: Number(sp.get('offset') ?? 0), limit: Number(sp.get('limit') ?? 25) }) };
+  if (p === '/search') return { kind: 'search', q: sp.get('q') ?? '' };
+  if (p === '/status') return { kind: 'status' };
+  if (p === '/markets') { parseMarketsQuery(sp); return { kind: 'markets' }; }
+  if (/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p)) return { kind: 'asset', address: p.split('/')[2] };
+  const market = p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
+  if (!market) return null;
+  const id = `${market[1]}:${market[2]}:${market[3].toLowerCase()}`;
+  if (market[4] === 'swaps') return { kind: 'swaps', id, ...parseSwapsQuery(sp) };
+  if (market[4] === 'candles') return { kind: 'candles', id, ...parseCandlesQuery(sp) };
+  return { kind: 'detail', id };
+}
+
+export function createDiscoveryHandler({ token, pool, query, limits: overrides, log = console.log, logError = console.error }: DiscoveryHandlerDeps) {
+  const limits: DiscoveryLimits = { ...DEFAULT_LIMITS, ...overrides };
+  const admission = createAdmission(limits);
+  let requests = 0, windowStart = Date.now();
+  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const start=performance.now();
   res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
   const send=(code:number,value:unknown)=>{if(!res.writableEnded){res.writeHead(code);res.end(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v));}};
@@ -35,11 +80,27 @@ export function createDiscoveryHandler({token,pool,query,log=console.log,logErro
   if(req.headers.origin)return send(403,{error:'origin_not_allowed'});
   if(req.method!=='GET'&&!(req.method==='POST'&&url.pathname==='/home'))return send(405,{error:'method_not_allowed'});
   if(Date.now()-windowStart>60000){requests=0;windowStart=Date.now();}
-  if(++requests>240||busy>=2){res.setHeader('Retry-After','1');return send(429,{error:'temporarily_busy'});}
-  busy++;
+  const busy=()=>{res.setHeader('Retry-After','1');return send(429,{error:'temporarily_busy'});};
+  if(++requests>limits.perMinute)return busy();
+  const finish=()=>log(JSON.stringify({path:url.pathname,status:res.statusCode,ms:Math.round(performance.now()-start),rssMiB:Math.round(process.memoryUsage().rss/1048576)}));
+  // Routing and parameter validation need no database and no slot: a malformed or unknown request is answered here.
+  let route:Route|null;
+  try { route=resolveRoute(url); }
+  catch(error){
+    if(error instanceof RequestError)send(error.status,{error:error.code,...error.extra});
+    else if(error instanceof z.ZodError)send(400,{error:'invalid_request'});
+    else {send(503,{error:'discovery_read_unavailable'});logError(JSON.stringify({path:url.pathname,error:'read_failed'}));}
+    return finish();
+  }
+  if(!route){send(404,{error:'not_found'});return finish();}
+  // Bounded wait for one of `maxActive` running slots; a client that disconnects while queued gives its place back.
+  const gone=new AbortController();
+  res.on('close',()=>gone.abort());
+  const slot=await admission.acquire(gone.signal);
+  if(!slot){if(!gone.signal.aborted)busy();return finish();}
   let client:PoolClient|undefined;
   let expired=false;
-  const timer=setTimeout(()=>{expired=true;send(504,{error:'discovery_timeout'});client?.release(true);client=undefined;},4800);
+  const timer=setTimeout(()=>{expired=true;send(504,{error:'discovery_timeout'});client?.release(true);client=undefined;},Math.max(1,limits.deadlineMs-slot.waitedMs));
   try {
     let input:unknown={};
     if(req.method==='POST'){
@@ -51,24 +112,25 @@ export function createDiscoveryHandler({token,pool,query,log=console.log,logErro
     client=await pool.connect();
     if(expired){client.release();client=undefined;return;}
     await client.query('BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ');
-    const p=url.pathname, sp=url.searchParams;
-    const market=p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
+    const sp=url.searchParams;
     let value:unknown;
-    if(p==='/home')value=await query.home(client,req.method==='POST'?input as Queries.HomeInput:homeSchema.parse({board:sp.get('board')??undefined,venue:sp.get('venue')??undefined,offset:Number(sp.get('offset')??0),limit:Number(sp.get('limit')??25)}));
-    else if(p==='/search')value=await query.search(client,sp.get('q')??'');
-    else if(p==='/status')value=await query.status(client);
-    else if(p==='/markets')value=await query.list(client,sp);
-    else if(/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p))value=await query.asset(client,p.split('/')[2]);
-    else if(market){const id=`${market[1]}:${market[2]}:${market[3].toLowerCase()}`;
-      value=market[4]==='swaps'?await query.swaps(client,id,sp.get('cursor'),Number(sp.get('limit')??25)):
-        market[4]==='candles'?await query.candles(client,id,['1m','5m','1h','1d'].includes(sp.get('interval')??'')?sp.get('interval')!:'5m',Number(sp.get('limit')??400)):await query.detail(client,id);
-    } else {await client.query('ROLLBACK');send(404,{error:'not_found'});return;}
+    switch(route.kind){
+      case 'home': value=await query.home(client,req.method==='POST'?input as Queries.HomeInput:route.get!);break;
+      case 'search': value=await query.search(client,route.q);break;
+      case 'status': value=await query.status(client);break;
+      case 'markets': value=await query.list(client,sp);break;
+      case 'asset': value=await query.asset(client,route.address);break;
+      case 'swaps': value=await query.swaps(client,route.id,route.cursor,route.limit,route.minUsd);break;
+      case 'candles': value=await query.candles(client,route.id,route.interval,route.limit);break;
+      case 'detail': value=await query.detail(client,route.id);break;
+    }
     if(expired)return;
     await client.query('COMMIT');send(value===null?404:200,value===null?{error:'not_found'}:value);
   }catch(error){
     if(client)await client.query('ROLLBACK').catch(()=>{});
-    send(error instanceof z.ZodError||error instanceof SyntaxError?400:503,{error:'discovery_read_unavailable'});
-    logError(JSON.stringify({path:url.pathname,error:'read_failed'}));
-  }finally{clearTimeout(timer);client?.release();busy--;log(JSON.stringify({path:url.pathname,status:res.statusCode,ms:Math.round(performance.now()-start),rssMiB:Math.round(process.memoryUsage().rss/1048576)}));}
+    if(error instanceof RequestError)send(error.status,{error:error.code,...error.extra});
+    else if(error instanceof z.ZodError||error instanceof SyntaxError)send(400,{error:'invalid_request'});
+    else {send(503,{error:'discovery_read_unavailable'});logError(JSON.stringify({path:url.pathname,error:'read_failed'}));}
+  }finally{clearTimeout(timer);client?.release();slot.release();finish();}
   };
 }
