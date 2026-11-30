@@ -135,8 +135,21 @@ async function candidates(db:PoolClient, board:string, venue:string, k:number, n
   return [...active,...traded,...empty].map(r=>r.id);
 }
 
+/**
+ * /home cannot rank by price change: the catalog SQL has no gainers/losers ordering, so those boards run the
+ * recency-ordered All SQL. They are therefore reported as 'all' (what the deployed API did) and the unavailable
+ * ranking is stated in `rankingError`, an existing optional HomeMarketsResult field the client passes through to
+ * its warnings. No percent change is computed or invented here.
+ */
+export const HOME_RANKING_UNAVAILABLE: Readonly<Record<string, string>> = {
+  gainers: 'Gainers ranking is not available from this endpoint; showing the recency-ordered All board.',
+  losers: 'Losers ranking is not available from this endpoint; showing the recency-ordered All board.',
+};
 export async function home(db: PoolClient, input: HomeInput) {
-  const board=parseHomeBoard(input.board), venue=parseHomeVenue(input.venue), limit=clampHomeLimit(input.limit);
+  const requested=parseHomeBoard(input.board);
+  const rankingError=HOME_RANKING_UNAVAILABLE[requested]??null;
+  const board=rankingError?'all' as const:requested;
+  const venue=parseHomeVenue(input.venue), limit=clampHomeLimit(input.limit);
   const offset=Math.max(0, Math.min(1000000, Math.floor(Number(input.offset)||0)));
   const nativeRows=(venue==='all'||venue==='pairfi') ? input.nativeRows??[] : [];
   const now=new Date();
@@ -153,7 +166,7 @@ export async function home(db: PoolClient, input: HomeInput) {
   const count=null;
   return {markets:page.entries.map(e=>e.source==='pairfi'?{id:`pairfi:${e.id}`,source:'pairfi'}:byId.get(e.id)),
     count,nextOffset:hasMore?offset+page.entries.length:null,
-    pairFiCount:page.pairFiCount,discoveryCount:null,nativeError:null,discoveryError:null,board,venue};
+    pairFiCount:page.pairFiCount,discoveryCount:null,nativeError:null,discoveryError:null,board,venue,...(rankingError?{rankingError}:{})};
 }
 
 export async function search(db: PoolClient, raw: string) {

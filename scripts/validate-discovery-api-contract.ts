@@ -506,3 +506,133 @@ describe("P4 price provenance (SNP6900 dust-swap price)", () => {
     assert.equal(row.poolId, POOL);
   });
 });
+
+/* ------------------------------------------------------------------ C1: /home gainers / losers are not reported as ranked */
+/**
+ * The catalog SQL has no gain/loss ordering, so board=gainers|losers runs the recency-ordered All SQL. The response must
+ * say 'all' (what the deployed 304b5c8 API said), keep that list untouched, and state the unavailable ranking in the
+ * existing optional `rankingError` field (lib/home/markets.ts HomeMarketsResult). No percentage is computed.
+ */
+function homeDb() {
+  const inner = hydrateDb();
+  const statements: Stmt[] = [];
+  const m = marketRow();
+  return {
+    statements,
+    query: async (text: string, values: unknown[] = []) => {
+      statements.push({ text, values });
+      if (/"pairFiCount"/.test(text)) return { rows: [{ entries: [{ id: m.id, source: "discovery" }], pairFiCount: 0 }] };
+      if (/"representativeId"/.test(text)) return { rows: [{ ...m, representativeId: m.id, poolCount: 1 }] };
+      if (/^SELECT m\.id FROM "DiscoveredMarket" m/.test(text.trim())) return { rows: [{ id: m.id }] };
+      return inner.query(text, values);
+    },
+    release: () => {},
+  };
+}
+const catalogSql = (db: { statements: Stmt[] }) => db.statements.find((s) => /"pairFiCount"/.test(s.text))!.text;
+const homeOf = async (board: string | undefined, extra: Record<string, unknown> = {}) => {
+  const db = homeDb();
+  const result = (await mods.queries.home(db as never, { board, limit: 5, ...extra } as never)) as unknown as Record<string, unknown> & { markets: Array<Record<string, unknown>> };
+  return { db, result };
+};
+const CLIENT_KEYS = ["markets", "count", "nextOffset", "pairFiCount", "discoveryCount", "discoveryError", "nativeError", "rankingError", "board", "venue"];
+
+describe("C1 /home gainers and losers are not reported as ranked boards", () => {
+  for (const requested of ["gainers", "losers"] as const) {
+    it(`board=${requested} is reported as 'all' with the ranking marked unavailable`, async () => {
+      const { result } = await homeOf(requested);
+      assert.equal(result.board, "all", "must not echo a ranking the SQL did not perform");
+      assert.equal(typeof result.rankingError, "string");
+      assert.match(result.rankingError as string, new RegExp(requested === "gainers" ? "Gainers" : "Losers"));
+      assert.match(result.rankingError as string, /recency-ordered All board/);
+      assert.equal(result.nativeError, null);
+      assert.equal(result.discoveryError, null);
+      assert.equal(result.markets.length, 1);
+    });
+    it(`board=${requested} returns exactly the All list: same SQL text, same markets, same paging; no invented change`, async () => {
+      const g = await homeOf(requested), a = await homeOf("all");
+      assert.equal(catalogSql(g.db), catalogSql(a.db), "same ordering SQL as All");
+      assert.deepEqual(g.db.statements.map((s) => s.text), a.db.statements.map((s) => s.text), "same statements, same order");
+      const { board: _b, rankingError: _r, ...gRest } = g.result;
+      const { board: _b2, ...aRest } = a.result;
+      assert.deepEqual(gRest, aRest);
+      for (const row of g.result.markets) assert.equal(row.change24hPct ?? null, null, "no percent change is invented for an unranked board");
+    });
+  }
+  it("board=all keeps its behaviour: board 'all', no rankingError key", async () => {
+    const { result } = await homeOf("all");
+    assert.equal(result.board, "all");
+    assert.equal("rankingError" in result, false);
+    assert.equal(result.venue, "all");
+  });
+  it("an absent or unknown board still means All, as before (no ranking claim, no rankingError)", async () => {
+    for (const board of [undefined, "bogus", "GAINERS", ""]) {
+      const { result } = await homeOf(board);
+      assert.equal(result.board, "all", String(board));
+      assert.equal("rankingError" in result, false, String(board));
+    }
+  });
+  it("the other supported boards are unchanged: echoed as requested, own ordering, no rankingError", async () => {
+    const allSql = catalogSql((await homeOf("all")).db);
+    const expectOrder: Record<string, RegExp | null> = { volume: /volume DESC NULLS LAST/, liquidity: /liquidity DESC NULLS LAST/, trending: /complete DESC/, new: /created DESC/, pairfi: /created DESC/ };
+    for (const [board, order] of Object.entries(expectOrder)) {
+      const { db, result } = await homeOf(board, board === "pairfi" ? { venue: "pairfi" } : {});
+      assert.equal(result.board, board);
+      assert.equal("rankingError" in result, false, board);
+      assert.ok(order!.test(catalogSql(db)) || board === "pairfi", `${board} keeps its ordering`);
+      if (board === "volume" || board === "liquidity" || board === "trending") assert.notEqual(catalogSql(db), allSql, `${board} still differs from All`);
+    }
+  });
+  it("a venue filter is preserved when a ranked board is downgraded", async () => {
+    const g = await homeOf("gainers", { venue: "uniswap-v2" }), a = await homeOf("all", { venue: "uniswap-v2" });
+    assert.equal(g.result.venue, "uniswap-v2");
+    assert.equal(catalogSql(g.db), catalogSql(a.db));
+    assert.ok(g.result.rankingError);
+  });
+  it("e780b0c client contract: only HomeMarketsResult keys, the page checks of listRemoteHomeMarkets pass, board is a HomeBoard", async () => {
+    const { HOME_BOARDS } = await import("../lib/home/ranking");
+    for (const requested of ["gainers", "losers", "all", "volume"]) {
+      const { result } = await homeOf(requested);
+      for (const key of Object.keys(result)) assert.ok(CLIENT_KEYS.includes(key), `unexpected response key ${key}`);
+      assert.ok((HOME_BOARDS as readonly string[]).includes(result.board as string));
+      // The predicate lib/home/remote-markets.ts applies to every API page (rows are discovery rows, no native rows requested).
+      const limit = 5;
+      const rejected = !Array.isArray(result.markets) || result.nativeError || result.discoveryError || result.markets.length > limit ||
+        result.markets.some((row) => !row || !["pairfi", "discovery"].includes(row.source as string)) ||
+        new Set(result.markets.map((row) => (row.id as string)?.toLowerCase())).size !== result.markets.length ||
+        (result.nextOffset !== null && result.nextOffset !== 0 + result.markets.length);
+      assert.equal(Boolean(rejected), false, requested);
+      assert.ok(result.rankingError === undefined || typeof result.rankingError === "string");
+    }
+  });
+  it("e780b0c types: rankingError is an existing optional HomeMarketsResult field and the terminal surfaces it as a warning", async () => {
+    const { readFileSync } = await import("node:fs");
+    const root = join(import.meta.dirname ?? ".", "..");
+    assert.match(readFileSync(join(root, "lib/home/markets.ts"), "utf8"), /rankingError\?: string \| null;/);
+    assert.match(readFileSync(join(root, "app/api/terminal/markets/route.ts"), "utf8"), /listed\.rankingError/);
+  });
+  it("through the HTTP handler with the real queries: gainers answers 200, board 'all', rankingError set; invalid input keeps its errors", async () => {
+    const db = homeDb();
+    const pool = { connect: async () => db };
+    const handler = mods.createDiscoveryHandler({ token: TOKEN, pool, query: mods.queries, log: () => {}, logError: () => {} });
+    const ok = await call(handler, "/home?board=gainers&limit=5");
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.board, "all");
+    assert.match(ok.json.rankingError as string, /Gainers/);
+    const post = await call(handler, "/home", { method: "POST", body: { board: "losers", venue: "all", offset: 0, limit: 5, nativeRows: [] } });
+    assert.equal(post.status, 200);
+    assert.equal(post.json.board, "all");
+    assert.match(post.json.rankingError as string, /Losers/);
+    const vol = await call(handler, "/home?board=volume&limit=5");
+    assert.equal(vol.json.board, "volume");
+    assert.equal("rankingError" in vol.json, false);
+    const bad = await call(handler, "/home?board=gainers&limit=abc");
+    assert.equal(bad.status, 400); assert.equal(bad.json.error, "invalid_request");
+    const longBoard = await call(handler, `/home?board=${"g".repeat(21)}`);
+    assert.equal(longBoard.status, 400); assert.equal(longBoard.json.error, "invalid_request");
+    const badPost = await call(handler, "/home", { method: "POST", body: { board: "gainers", limit: 5000, bogus: true } });
+    assert.equal(badPost.status, 400); assert.equal(badPost.json.error, "invalid_request");
+    assert.equal((await call(handler, "/home?board=gainers", { auth: false })).status, 401);
+    assert.equal((await call(handler, "/home?board=gainers", { headers: { origin: "https://x.example" } })).status, 403);
+  });
+});

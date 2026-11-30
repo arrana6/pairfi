@@ -39,6 +39,7 @@ Oracle API limits (2 GB guest): 128 MiB RAM, no swap, 64 MiB Node old space, one
 
 - `GET /health`: non-sensitive process health.
 - `GET /home`: external-only page.
+- `/home` boards: `all`, `pairfi`, `trending`, `new`, `volume`, `liquidity` are ranked as named. `gainers` and `losers` are accepted but this endpoint cannot rank by price change: they run the recency-ordered `all` SQL, the response says `board: "all"` and carries `rankingError` (an existing optional field the client surfaces as a warning). An unknown board also means `all`, without `rankingError`.
 - `POST /home`: **read-only federation query**. Vercel supplies bounded native ranking records; they are used as SQL parameters for this request and are never persisted. This POST avoids putting native row data into URLs and access logs. Oracle returns native IDs for Vercel to hydrate from its authoritative native source.
 - `GET /search?q=...`, `/markets`, `/markets/4663/:venue/:pool`, `.../swaps`, `.../candles`, `/assets/:address`, `/status`.
 
