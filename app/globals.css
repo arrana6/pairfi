@@ -216,7 +216,7 @@
     --pf-down: oklch(0.66 0.19 40);
     --pf-flat: oklch(0.76 0.02 250);
     --pf-na: oklch(0.66 0.02 250);
-    --pf-accent: oklch(0.8 0.1 238);
+    --pf-accent: oklch(0.745 0.145 234.5);
     --pf-on-accent: oklch(0.17 0.03 250);
     --pf-warn: oklch(0.82 0.15 85);
     --pf-focus: var(--pf-accent);

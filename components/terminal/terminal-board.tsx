@@ -389,7 +389,7 @@ function SearchBox({ q, onSubmit, onClear }: { q: string; onSubmit: (value: stri
       />
       <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {onClear ? <button type="button" onClick={onClear} className="rounded px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">Clear</button> : null}
-        <button type="submit" className="rounded-md bg-primary/15 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/25">Search</button>
+        <button type="submit" className="rounded-md bg-[oklch(0.745_0.145_234.5)] px-2 py-1 text-xs font-medium text-[oklch(0.17_0.03_250)] hover:brightness-110">Search</button>
       </span>
     </form>
   );

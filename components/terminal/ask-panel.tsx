@@ -94,7 +94,7 @@ function ResearchSession({ market, window, onCreateWatch }: { market: AskMarket;
         <div className="flex flex-wrap gap-2" aria-label="Example questions">
           {examples.map(example => <button type="button" key={example} className="min-h-9 rounded-md border px-2 py-1 text-left text-xs text-primary focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { setQuestion(example); field.current?.focus(); }}>{example}</button>)}
         </div>
-        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full bg-primary text-primary-foreground sm:w-auto`}>{loading ? "Loading evidence…" : "Ask DEXOMO"}</button>
+        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full bg-[oklch(0.745_0.145_234.5)] text-[oklch(0.17_0.03_250)] sm:w-auto`}>{loading ? "Loading evidence…" : "Ask DEXOMO"}</button>
       </form>
       {loading ? <p role="status" className="text-sm" aria-live="polite">{state.mode === "dyor" ? "Loading DYOR" : "Checking evidence"} for {market.pairLabel} · {market.assetSide} · {window}…</p> : null}
       <div ref={outcome} tabIndex={-1} className="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary" aria-busy={loading}>

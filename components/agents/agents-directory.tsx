@@ -52,7 +52,7 @@ export function AgentsDirectory({
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/agents/create"
-            className="inline-flex h-9 items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground"
+            className="inline-flex h-9 items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)]"
           >
             Create agent
           </Link>
@@ -140,7 +140,7 @@ function WatchersAndHunters() {
               <h3 className="text-base font-semibold tracking-tight">{poolWatcher ? "Pool Watcher" : launchFilter ? "New Launch Filter" : hunter.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{poolWatcher ? "Watch one Discovery market with the Momentum Scout engine. This is an agent, not the browser Watchlist." : launchFilter ? "Watch young Discovery markets with the New Launch Hunter engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue." : hunter.description}</p>
             </div>
-            <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-2.5 text-sm text-primary-foreground">
+            <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-2.5 text-sm text-[oklch(0.17_0.03_250)]">
               {poolWatcher ? "Create Pool Watcher" : launchFilter ? "Create New Launch Filter" : "Create agent"}
             </span>
           </Link>
@@ -236,7 +236,7 @@ function AgentCard({ agent }: { agent: Agent }) {
           "mt-auto inline-flex h-8 w-fit items-center rounded-lg px-2.5 text-sm",
           roadmap
             ? "border border-sky-400/30 bg-sky-400/10 text-sky-100"
-            : "bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] text-primary-foreground",
+            : "bg-[oklch(0.745_0.145_234.5)] text-[oklch(0.17_0.03_250)]",
         )}
       >
         {roadmap ? agent.statusLabel : "Open Agent"}

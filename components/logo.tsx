@@ -21,8 +21,8 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
       <img
         src="/dexomo-lockup.png"
         alt="Dexomo"
-        width={693}
-        height={147}
+        width={870}
+        height={192}
         className="h-7 w-auto object-contain sm:h-8"
       />
     </Link>

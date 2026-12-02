@@ -35,7 +35,7 @@ type FlowState = {
 };
 
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground disabled:opacity-50 sm:w-auto";
+  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)] disabled:opacity-50 sm:w-auto";
 const secondary = "inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm sm:w-auto";
 const fieldClass = "h-10 w-full rounded-lg border bg-transparent px-2.5 text-base md:text-sm";
 

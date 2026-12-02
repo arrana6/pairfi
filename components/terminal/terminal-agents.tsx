@@ -62,7 +62,7 @@ export function TerminalAgents() {
         </div>
         <div className="flex items-center gap-1.5">
           <Link href="/agents" className="inline-flex h-7 items-center rounded-md border px-2.5 text-xs hover:border-primary/40">All agents</Link>
-          <Link href="/agents/create" className="inline-flex h-7 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90">Create agent</Link>
+          <Link href="/agents/create" className="inline-flex h-7 items-center rounded-md bg-[oklch(0.745_0.145_234.5)] px-2.5 text-xs font-medium text-[oklch(0.17_0.03_250)] hover:brightness-110">Create agent</Link>
         </div>
       </div>
 

@@ -50,7 +50,7 @@ function LiveDetail({ agent, query }: { agent: LiveAgent; query: Record<string, 
       {agent.slug === "pair-builder" ? <PairBuilderPanel suggestionId={textQuery(query.suggestion)} proposalId={textQuery(query.proposal)} /> : null}
       <Link
         href={agent.continueTo.href}
-        className="inline-flex h-8 items-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground"
+        className="inline-flex h-8 items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)]"
       >
         {agent.continueTo.label}
       </Link>
