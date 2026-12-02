@@ -83,7 +83,7 @@ export function SiteHeader() {
       </div>
       <header className="pf-terminal pf-chrome sticky top-0 z-40 border-b border-pf-line bg-pf-ink-0/90 backdrop-blur">
         <div className="mx-auto flex h-[calc(var(--pf-header-h)-1px)] w-full max-w-[var(--pf-shell-max)] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4">
-          <Logo className="min-h-9 min-w-9 shrink-0 justify-center gap-2 sm:justify-start [&>img]:size-7 [&>span]:hidden [&>span]:text-[1.25rem] sm:[&>span]:inline" />
+          <Logo className="min-h-9 shrink-0" />
           <MarketSourceSwitch chainIds="wide" className="hidden shrink-0 sm:inline-flex" />
           <nav aria-label="Primary" className="hidden items-center lg:flex">
             {PRIMARY_NAV.map((n) => {

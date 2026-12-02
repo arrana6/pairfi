@@ -16,9 +16,15 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
 
 export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href={href} className={cn("flex items-center gap-2.5 font-semibold tracking-tight", className)}>
-      <BrandMark size={40} />
-      <span className="text-[1.25rem] font-semibold leading-none tracking-[0.14em]">DEXOMO</span>
+    <Link href={href} aria-label="Dexomo" className={cn("inline-flex items-center", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/dexomo-lockup.png"
+        alt="Dexomo"
+        width={693}
+        height={147}
+        className="h-7 w-auto object-contain sm:h-8"
+      />
     </Link>
   );
 }

@@ -12,14 +12,17 @@ export const metadata: Metadata = {
   description: BRAND_DESCRIPTION,
   applicationName: BRAND_NAME,
   icons: {
-    icon: [{ url: "/dexomo-icon.png", sizes: "512x512", type: "image/png" }],
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/dexomo-icon.png", sizes: "180x180", type: "image/png" },
+    ],
     apple: "/apple-touch-icon.png",
   },
   openGraph: {
     title: BRAND_TITLE,
     description: BRAND_DESCRIPTION,
     siteName: BRAND_NAME,
-    images: [{ url: "/dexomo-icon.png", width: 512, height: 512, alt: BRAND_NAME }],
+    images: [{ url: "/dexomo-icon.png", width: 180, height: 180, alt: BRAND_NAME }],
   },
   twitter: { card: "summary", title: BRAND_TITLE, description: BRAND_DESCRIPTION, images: ["/dexomo-icon.png"] },
 };

@@ -284,7 +284,7 @@ function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: stri
       <div className="flex h-12 items-center gap-2 border-b px-4">
         <BrandMark size={32} />
         <span className="text-sm font-semibold tracking-wide">
-          PAIRFI <span className="text-muted-foreground">ADMIN</span>
+          DEXOMO <span className="text-muted-foreground">ADMIN</span>
         </span>
       </div>
       <nav className="flex-1 space-y-0.5 p-2">

@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: BRAND_THEME_COLOR,
     theme_color: BRAND_THEME_COLOR,
     icons: [
-      { src: "/dexomo-icon.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/dexomo-icon.png", sizes: "180x180", type: "image/png", purpose: "any" },
       { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   };
