@@ -46,6 +46,7 @@ const errorMessages = {
   AMBIGUOUS_MARKET: "Select an exact market using venue and poolId or marketKey.", MARKET_NOT_FOUND: "The authoritative market was not found.",
   AGENTS_UNAVAILABLE: "Agents service is unavailable or unconfigured.", SOURCE_UNAVAILABLE: "The applicable market source is unavailable.",
   EVIDENCE_UNAVAILABLE: "No supported evidence is available for this question and window.", INVALID_REPORT: "The evidence service returned an incompatible or mismatched contract.",
+  RATE_LIMITED: "Too many research requests. Retry shortly.",
 } as const;
 export type ReportErrorCode = keyof typeof errorMessages;
 export class ReportError extends Error {
@@ -53,7 +54,9 @@ export class ReportError extends Error {
 }
 export function reportErrorResponse(error: unknown): Response {
   const safe = error instanceof ReportError ? error : new ReportError(503, "EVIDENCE_UNAVAILABLE");
-  return Response.json({ error: safe.message, code: safe.code }, { status: safe.status, headers: { "Cache-Control": "no-store" } });
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  if (safe.status === 429) headers["Retry-After"] = "30";
+  return Response.json({ error: safe.message, code: safe.code }, { status: safe.status, headers });
 }
 export function validateQuestion(value: string | null): string {
   const question = value?.trim();

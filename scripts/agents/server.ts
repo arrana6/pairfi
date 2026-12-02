@@ -14,9 +14,20 @@ import { verifyReviewerContext, type ReviewerContext } from "@/lib/agents/live/r
 import { handleReviewRequest, REVIEWER_OPERATIONS, reviewOperation } from "@/lib/agents/live/review/http";
 import { ReviewError } from "@/lib/agents/live/review/types";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
+import { isAllowedAgentsHost } from "@/lib/agents/live/allowed-hosts";
+import { createReportCache, reportCacheOptionsFromEnv, type ReportCache } from "@/lib/intel/report-cache";
 
 const HOST = "127.0.0.1";
-const PREVIEW_HOST = /^pairfi-[a-z0-9-]+-me-deb8\.vercel\.app$/;
+// Exact-host allowlist (lib/agents/live/allowed-hosts.ts) replaces the former team-scoped regex.
+
+let dyorCache: { signature: string; cache: ReportCache } | null = null;
+/** Process-local DYOR cache/limiter, rebuilt only when its env configuration changes. */
+function dyorReports(env: Record<string, string | undefined>): ReportCache {
+  const options = reportCacheOptionsFromEnv(env);
+  const signature = `${options.ttlMs}:${options.maxInflight}`;
+  if (!dyorCache || dyorCache.signature !== signature) dyorCache = { signature, cache: createReportCache(options) };
+  return dyorCache.cache;
+}
 
 export function agentsHealthBody(env: Record<string, string | undefined> = process.env) {
   return { ok: true, service: "pairfi-agents", database: agentsDatabaseName(env) };
@@ -35,11 +46,11 @@ export async function handleAgentsRequest(req: IncomingMessage, body: Buffer | u
   if (req.headers.origin) return { status: 403, body: { error: "browser_access_denied" } };
   const host = header(req, "x-pairfi-preview-host");
   const localTest = env.PAIRFI_AGENTS_LOCAL_TEST === "1" && /^127\.0\.0\.1:\d+$/.test(host);
-  if (!PREVIEW_HOST.test(host) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
+  if (!isAllowedAgentsHost(host, env) && !localTest) return { status: 403, body: { error: "preview_host_required" } };
   try {
     const review = await dispatchReview(req, url, body, env);
     if (review) return review;
-    return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-agent-owner"))));
+    return await agentRequestIdentity.run(isAuthenticatedOwnerId(header(req, "x-pairfi-agent-owner")) ? header(req, "x-pairfi-agent-owner") : null, () => agentsPreviewHost.run(host, () => dispatch(req.method ?? "GET", url, body, header(req, "x-pairfi-agent-owner"), env)));
   } catch (err) {
     if (err instanceof ReportError) return { status: err.status, body: { error: err.message, code: err.code } };
     if (err instanceof AgentFlowError) return { status: err.status, body: { error: err.message } };
@@ -84,7 +95,7 @@ async function dispatchReview(req: IncomingMessage, url: URL, body: Buffer | und
   });
 }
 
-async function dispatch(method: string, url: URL, body: Buffer | undefined, ownerId: string): Promise<{ status: number; body: unknown }> {
+async function dispatch(method: string, url: URL, body: Buffer | undefined, ownerId: string, env: Record<string, string | undefined>): Promise<{ status: number; body: unknown }> {
   const suggestion = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)$/);
   const suggestionAction = url.pathname.match(/^\/api\/agents\/suggestions\/([^/]+)\/(review)$/);
   const proposal = url.pathname.match(/^\/api\/agents\/pair-builder\/([^/]+)$/);
@@ -120,10 +131,12 @@ async function dispatch(method: string, url: URL, body: Buffer | undefined, owne
     if (!Number.isInteger(chainId) || chainId <= 0 || !token) return { status: 400, body: { error: "Invalid DYOR subject.", invented: false } };
     if (dyorFormat(url.searchParams) === "ask-v1") {
       const request = parseReportRequest(dyor[1], token, url.searchParams);
-      return { status: 200, body: await buildHostedDyorReport(request, agentsPreviewHost.getStore() ?? "") };
+      const previewHost = agentsPreviewHost.getStore() ?? "";
+      // Public, anonymous report: cache key never includes owner, wallet, question or host.
+      return { status: 200, body: await dyorReports(env).load(request, () => buildHostedDyorReport(request, previewHost)) };
     }
     const request = parseLegacyDyorRequest(dyor[1], token, url.searchParams);
-    return { status: 200, body: await buildAgentsDyorReport({ chainId, token, request }) };
+    return { status: 200, body: await dyorReports(env).limit(() => buildAgentsDyorReport({ chainId, token, request })) };
   }
   const application = await handleAgentApplication(method, url, body, ownerId);
   if (application) return application;

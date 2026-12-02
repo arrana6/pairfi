@@ -122,6 +122,7 @@ async function main() {
   for (const name of Object.keys(process.env)) if (name.includes("DATABASE_URL")) delete process.env[name];
   process.env.VERCEL = "1";
   process.env.PAIRFI_AGENTS_API_URL = "https://agents.fixture.invalid"; process.env.PAIRFI_AGENTS_API_TOKEN = token;
+  process.env.PAIRFI_AGENTS_ALLOWED_HOSTS = host; // exact-host allowlist (no team-wide pattern)
   process.env.PAIRFI_NATIVE_API_URL = "https://native.fixture.invalid"; process.env.PAIRFI_NATIVE_API_TOKEN = nativeToken;
   process.env.PAIRFI_DISCOVERY_API_URL = "https://discovery.fixture.invalid"; process.env.PAIRFI_DISCOVERY_API_TOKEN = discoveryToken;
   globalThis.fetch = fixtureFetch as typeof fetch;

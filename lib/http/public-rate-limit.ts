@@ -1,6 +1,6 @@
 import { trustedClientIdentity } from "@/lib/http/client-identity";
 
-export type PublicReadBucket = "markets" | "discovery" | "search" | "ask" | "dyor";
+export type PublicReadBucket = "markets" | "discovery" | "search" | "ask" | "dyor" | "research";
 
 const WINDOW_MS = 60_000;
 const LIMITS: Record<PublicReadBucket, number> = {
@@ -9,6 +9,8 @@ const LIMITS: Record<PublicReadBucket, number> = {
   search: 120,
   ask: 240,
   dyor: 240,
+  /** Research Passport: each request fans out to Discovery/Native and optional explorer reads. */
+  research: 30,
 };
 
 type Entry = { count: number; resetAt: number };

@@ -2,10 +2,13 @@ import { buildAskContext, composeAskDraft, detectAskWindow } from "@/lib/intel/a
 import { assertNoInvestmentAdvice } from "@/lib/intel/policy";
 import { parseReportRequest, ReportError, reportErrorResponse, validateQuestion } from "@/lib/intel/report-contract";
 import { readRemoteDyorReport } from "@/lib/intel/remote-report";
+import { takePublicRateLimit } from "@/lib/http/public-rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ chainId: string; address: string }> }) {
+  const limited = await takePublicRateLimit(req, "ask");
+  if (limited) return limited;
   try {
     const { chainId, address } = await params;
     const url = new URL(req.url);

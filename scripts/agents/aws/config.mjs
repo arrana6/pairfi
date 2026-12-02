@@ -10,7 +10,11 @@ const required = [
   'PAIRFI_AGENTS_PREVIEW_HOST', 'AGENTS_POLL_MS',
   'NEXT_PUBLIC_CHAIN_ID', 'NEXT_PUBLIC_RPC_URL',
 ];
-const allowed = new Set(required);
+// Optional DYOR Phase 1 keys: exact-host allowlist (lib/agents/live/allowed-hosts.ts) and the
+// process-local report cache / build cap (lib/intel/report-cache.ts). Absent keys keep safe defaults.
+const optional = ['PAIRFI_AGENTS_ALLOWED_HOSTS', 'PAIRFI_DYOR_CACHE_TTL_MS', 'PAIRFI_AGENTS_DYOR_MAX_INFLIGHT'];
+const allowed = new Set([...required, ...optional]);
+const EXACT_HOST = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const fail = () => { throw new Error('AWS runtime configuration refused; check the documented keys and isolation rules.'); };
 
 export function httpsEndpoint(raw) {
@@ -42,6 +46,12 @@ export function checkedConfig(config, bearer) {
   }
   if (!/^[a-f0-9]{64}$/.test(bearer) || [config.PAIRFI_NATIVE_API_TOKEN, config.PAIRFI_DISCOVERY_API_TOKEN].includes(bearer)) fail();
   if (config.PAIRFI_AGENTS_PREVIEW_HOST !== PREVIEW_HOST || config.AGENTS_POLL_MS !== '30000' || config.NEXT_PUBLIC_CHAIN_ID !== '46630') fail();
+  if (Object.hasOwn(config, 'PAIRFI_AGENTS_ALLOWED_HOSTS')) {
+    const hosts = config.PAIRFI_AGENTS_ALLOWED_HOSTS.split(',');
+    if (!hosts.length || hosts.length > 16 || hosts.some(h => !EXACT_HOST.test(h) || h === 'vercel.app')) fail();
+  }
+  if (Object.hasOwn(config, 'PAIRFI_DYOR_CACHE_TTL_MS') && (!/^\d{1,6}$/.test(config.PAIRFI_DYOR_CACHE_TTL_MS) || Number(config.PAIRFI_DYOR_CACHE_TTL_MS) > 300000)) fail();
+  if (Object.hasOwn(config, 'PAIRFI_AGENTS_DYOR_MAX_INFLIGHT') && (!/^\d{1,2}$/.test(config.PAIRFI_AGENTS_DYOR_MAX_INFLIGHT) || Number(config.PAIRFI_AGENTS_DYOR_MAX_INFLIGHT) < 1 || Number(config.PAIRFI_AGENTS_DYOR_MAX_INFLIGHT) > 32)) fail();
   const rpc = httpsEndpoint(config.NEXT_PUBLIC_RPC_URL);
   if (rpc.pathname !== '/') fail();
   return { ...config, PAIRFI_AGENTS_API_TOKEN: bearer, NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '4194' };

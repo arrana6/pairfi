@@ -41,6 +41,12 @@ for (const poll of ['0', '1', 'NaN', '-1', '1000']) assert.throws(() => checkedC
 for (const token of ['', 'short', 'n'.repeat(64), 'a'.repeat(63), 'A'.repeat(64)]) assert.throws(() => checkedConfig(fixture, token));
 assert.throws(() => checkedConfig({ ...fixture, NEXT_PUBLIC_CHAIN_ID: '31337' }, bearer));
 assert.throws(() => checkedConfig({ ...fixture, PAIRFI_AGENTS_PREVIEW_HOST: 'pairfi-git-v1-me-deb8.vercel.app' }, bearer));
+assert.doesNotThrow(() => checkedConfig({ ...fixture, PAIRFI_AGENTS_ALLOWED_HOSTS: 'pairfi-funding-demo.vercel.app' }, bearer));
+for (const hosts of ['*.vercel.app', 'vercel.app', 'https://pairfi-funding-demo.vercel.app', 'pairfi-funding-demo.vercel.app:443', 'Pairfi-Funding-Demo.vercel.app', 'pairfi-funding-demo.vercel.app,', ''])
+  assert.throws(() => checkedConfig({ ...fixture, PAIRFI_AGENTS_ALLOWED_HOSTS: hosts }, bearer), undefined, hosts);
+assert.doesNotThrow(() => checkedConfig({ ...fixture, PAIRFI_DYOR_CACHE_TTL_MS: '60000', PAIRFI_AGENTS_DYOR_MAX_INFLIGHT: '4' }, bearer));
+for (const [key, value] of [['PAIRFI_DYOR_CACHE_TTL_MS', '300001'], ['PAIRFI_DYOR_CACHE_TTL_MS', '-1'], ['PAIRFI_AGENTS_DYOR_MAX_INFLIGHT', '0'], ['PAIRFI_AGENTS_DYOR_MAX_INFLIGHT', '33'], ['PAIRFI_AGENTS_DYOR_MAX_INFLIGHT', 'x']])
+  assert.throws(() => checkedConfig({ ...fixture, [key]: value }, bearer), undefined, `${key}=${value}`);
 assert.equal(JSON.parse(fs.readFileSync('vercel.json', 'utf8')).git.deploymentEnabled['integration/pairfi-terminal-next'], false);
 console.log('PASS AWS config: required keys, V1/Oracle DB denial, HTTPS, bearer, poll, Preview context, no PEM/JWKS/runtime signer, Vercel branch safety');
 

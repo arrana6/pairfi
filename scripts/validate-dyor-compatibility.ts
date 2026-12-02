@@ -79,7 +79,8 @@ async function main() {
   for (const key of Object.keys(process.env)) if (/DATABASE_URL|REDIS_URL/.test(key)) delete process.env[key];
   Object.assign(process.env, { VERCEL: "1", PAIRFI_AGENTS_API_URL: "https://agents.compat.invalid", PAIRFI_AGENTS_API_TOKEN: bearer,
     PAIRFI_NATIVE_API_URL: "https://native.compat.invalid", PAIRFI_NATIVE_API_TOKEN: "n".repeat(40),
-    PAIRFI_DISCOVERY_API_URL: "https://discovery.compat.invalid", PAIRFI_DISCOVERY_API_TOKEN: "d".repeat(40) });
+    PAIRFI_DISCOVERY_API_URL: "https://discovery.compat.invalid", PAIRFI_DISCOVERY_API_TOKEN: "d".repeat(40),
+    PAIRFI_AGENTS_ALLOWED_HOSTS: host }); // exact-host allowlist (no team-wide pattern)
   globalThis.fetch = fixtureFetch;
   try {
     await test("Native legacy actual accepted shape and numeric behavior", async () => {
