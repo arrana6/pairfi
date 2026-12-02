@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   applicationName: BRAND_NAME,
   icons: {
     icon: [
-      { url: "/dexomo-favicon-mono.ico", sizes: "32x32" },
+      { url: "/favicon.ico", sizes: "32x32" },
       { url: "/dexomo-icon-mono.png", sizes: "180x180", type: "image/png" },
     ],
     apple: "/apple-touch-icon-mono.png",
