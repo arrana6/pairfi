@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 export type PreviewKind = "PREVIEW" | "COMING SOON" | "PRIVATE PREVIEW";
 
 const TONE: Record<PreviewKind, string> = {
-  PREVIEW: "border-sky-500/25 bg-sky-500/10 text-sky-200",
+  PREVIEW: "border-white/15 bg-white/[0.06] text-[#F8FAFC]",
   "COMING SOON": "border-white/15 bg-white/[0.04] text-muted-foreground",
   "PRIVATE PREVIEW": "border-amber-500/30 bg-amber-500/10 text-amber-200",
 };

@@ -4,7 +4,7 @@ import type { AgentStatus } from "@/lib/agents/catalog";
 
 const STATUS_CLASS: Record<AgentStatus, string> = {
   live: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
-  "coming-soon": "border-sky-400/35 bg-sky-400/10 text-sky-100",
+  "coming-soon": "border-white/15 bg-white/[0.06] text-[#F8FAFC]",
   "coming-later": "border-white/15 bg-white/5 text-foreground/80",
 };
 

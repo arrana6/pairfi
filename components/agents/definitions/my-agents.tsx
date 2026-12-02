@@ -29,7 +29,7 @@ export function MyAgentsSection({
           </Link>
           <Link
             href="/agents/create"
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)] sm:w-auto"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D] sm:w-auto"
           >
             Create agent
           </Link>

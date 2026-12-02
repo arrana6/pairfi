@@ -52,7 +52,7 @@ export function AgentsDirectory({
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/agents/create"
-            className="inline-flex h-9 items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)]"
+            className="inline-flex h-9 items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D]"
           >
             Create agent
           </Link>
@@ -140,7 +140,7 @@ function WatchersAndHunters() {
               <h3 className="text-base font-semibold tracking-tight">{poolWatcher ? "Pool Watcher" : launchFilter ? "New Launch Filter" : hunter.title}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{poolWatcher ? "Watch one Discovery market with the Momentum Scout engine. This is an agent, not the browser Watchlist." : launchFilter ? "Watch young Discovery markets with the New Launch Hunter engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue." : hunter.description}</p>
             </div>
-            <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-2.5 text-sm text-[oklch(0.17_0.03_250)]">
+            <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-2.5 text-sm text-[#07090D]">
               {poolWatcher ? "Create Pool Watcher" : launchFilter ? "Create New Launch Filter" : "Create agent"}
             </span>
           </Link>
@@ -152,7 +152,7 @@ function WatchersAndHunters() {
           className="flex h-full flex-col gap-3 rounded-md border border-white/10 bg-card p-4 transition-colors hover:border-primary/40"
         >
           <div className="flex items-start justify-between gap-3">
-            <span className="flex size-8 items-center justify-center rounded-md border border-white/10 bg-white/5 text-sky-100">
+            <span className="flex size-8 items-center justify-center rounded-md border border-white/10 bg-white/5 text-[#F8FAFC]">
               <Sparkles className="size-4" aria-hidden />
             </span>
             <span className="rounded-md border border-white/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -212,7 +212,7 @@ function AgentCard({ agent }: { agent: Agent }) {
       className={cn(
         "flex h-full flex-col gap-3 rounded-md border p-4 transition-colors",
         roadmap
-          ? "border-white/10 bg-[oklch(0.15_0.025_250)] hover:border-sky-400/30"
+          ? "border-white/15 bg-[#12151B] hover:border-white/25"
           : "border-primary/25 bg-card hover:border-primary/50",
       )}
     >
@@ -220,7 +220,7 @@ function AgentCard({ agent }: { agent: Agent }) {
         <span
           className={cn(
             "flex size-8 items-center justify-center rounded-md border",
-            roadmap ? "border-white/10 bg-white/5 text-sky-100" : "border-primary/30 bg-primary/10 text-primary",
+            roadmap ? "border-white/10 bg-white/5 text-[#F8FAFC]" : "border-primary/30 bg-primary/10 text-primary",
           )}
         >
           <Icon className="size-4" aria-hidden />
@@ -235,8 +235,8 @@ function AgentCard({ agent }: { agent: Agent }) {
         className={cn(
           "mt-auto inline-flex h-8 w-fit items-center rounded-lg px-2.5 text-sm",
           roadmap
-            ? "border border-sky-400/30 bg-sky-400/10 text-sky-100"
-            : "bg-[oklch(0.745_0.145_234.5)] text-[oklch(0.17_0.03_250)]",
+            ? "border border-white/15 bg-white/[0.06] text-[#F8FAFC]"
+            : "bg-white hover:bg-[#E7E9ED] text-[#07090D]",
         )}
       >
         {roadmap ? agent.statusLabel : "Open Agent"}

@@ -50,7 +50,7 @@ function LiveDetail({ agent, query }: { agent: LiveAgent; query: Record<string, 
       {agent.slug === "pair-builder" ? <PairBuilderPanel suggestionId={textQuery(query.suggestion)} proposalId={textQuery(query.proposal)} /> : null}
       <Link
         href={agent.continueTo.href}
-        className="inline-flex h-8 items-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)]"
+        className="inline-flex h-8 items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D]"
       >
         {agent.continueTo.label}
       </Link>
@@ -67,7 +67,7 @@ function TradeCopilotDetail({ agent }: { agent: TradeCopilotAgent }) {
   return (
     <div className="space-y-5">
       <p className="text-sm leading-relaxed text-foreground/90">{agent.explanation}</p>
-      <p className="rounded-md border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-sm text-sky-50">{agent.approvalStatement}</p>
+      <p className="rounded-md border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-[#F8FAFC]">{agent.approvalStatement}</p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <InfoList title="What it will do" items={agent.willDo} />
         <InfoList title="What stays in your control" items={agent.staysInControl} />
@@ -135,7 +135,7 @@ function Flow({ title, steps }: { title: string; steps: readonly string[] }) {
 function PreviewPanel({ agent }: { agent: TradeCopilotAgent }) {
   const preview = agent.preview;
   return (
-    <section className="rounded-md border border-dashed border-sky-400/30 bg-card p-4" aria-label="Example preview" data-preview="example">
+    <section className="rounded-md border border-dashed border-white/15 bg-card p-4" aria-label="Example preview" data-preview="example">
       <p className="kicker text-primary">{preview.label} · Example</p>
       <p className="mt-2 text-xs text-muted-foreground">{preview.disclaimer}</p>
       <p className="mt-4 text-sm font-medium">{preview.title}</p>
@@ -167,7 +167,7 @@ function RoadmapCta({ label }: { label: "Coming Soon" | "Coming Later" }) {
       type="button"
       disabled
       data-agent-cta={label === "Coming Soon" ? "coming-soon" : "coming-later"}
-      className="inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-sky-400/35 bg-sky-400/10 px-3 text-sm text-sky-50"
+      className="inline-flex h-9 cursor-not-allowed items-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-sm text-[#A0A6AF]"
     >
       {label}
     </button>

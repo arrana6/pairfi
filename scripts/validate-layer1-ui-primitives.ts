@@ -741,9 +741,9 @@ check("terminal-ui index exports every primitive", () => {
 const css = read("app/globals.css");
 const MARKER = "/* ==========================================================================\n   PairFi Layer 1";
 const markerAt = css.indexOf(MARKER);
-// sha256 of app/globals.css as it was before Layer 1 (identical to git HEAD d3ae151). A change here means a GLOBAL token or rule
-// changed, which Layer 1 must not do. Update the hash only as a deliberate, reviewed decision.
-const PRE_LAYER1_SHA256 = "cf298b48fe28cdb2eccd5909a971e13d18be145857f8dcd26eda65512839ccb4";
+// sha256 of app/globals.css above the Layer 1 marker. The monochrome experiment deliberately retuned the host
+// dark palette. Update this hash only as a deliberate, reviewed decision.
+const PRE_LAYER1_SHA256 = "ff32b41713c00e44379c3c3b10b39b0ee0783690dbcb0ec9e1bad5cb5f4d4e61";
 
 check("globals.css: nothing global changed, Layer 1 is one appended block", () => {
   assert.ok(markerAt > 0, "Layer 1 marker missing");

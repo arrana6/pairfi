@@ -238,7 +238,7 @@ export function PriceChart({
               <XAxis dataKey="t" tickFormatter={(v) => tickLabel(v, bucket)} stroke="rgba(255,255,255,0.3)" fontSize={10} minTickGap={40} />
               <YAxis orientation="right" tickFormatter={fmtAxis} stroke="rgba(255,255,255,0.3)" fontSize={10} width={88} />
               <Tooltip content={<ChartTooltip fmtTip={fmtTip} label="Volume" changePct={null} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-              <Bar dataKey="volume" fill="oklch(0.68 0.10 232)" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="volume" fill="oklch(0.85 0.008 260)" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : (

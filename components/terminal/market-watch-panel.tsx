@@ -156,7 +156,7 @@ function SignedInWatch({ scope }: { scope: MarketScope | null }) {
         {preview ? <Preview preview={preview} /> : <p className="text-xs text-muted-foreground">{supportedPhraseHint()}</p>}
         <button
           type="submit"
-          className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)] disabled:opacity-50 sm:w-auto"
+          className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D] disabled:opacity-50 sm:w-auto"
           disabled={pending || !preview?.ok}
         >
           {pendingId === "custom" ? "Saving…" : "Review supported signals"}

@@ -234,8 +234,8 @@ function TerminalBoardInner() {
 
         {q || !v3Notice || (!isLoading && listedRows.length === 0) ? null : <p role="status" className="border-t px-3 py-2 text-xs text-muted-foreground">{v3Notice}</p>}
         {unranked ? (
-          <p role="status" className="flex items-start gap-2 border-t bg-sky-400/[0.04] px-3 py-1.5 text-xs text-sky-100/90">
-            <Info className="mt-px size-3.5 shrink-0 text-sky-300" aria-hidden />
+          <p role="status" className="flex items-start gap-2 border-t bg-white/[0.03] px-3 py-1.5 text-xs text-[#C5C8CE]">
+            <Info className="mt-px size-3.5 shrink-0 text-[#F8FAFC]" aria-hidden />
             {BOARD_LABEL[board]} is not ranked yet: none of these markets report {RANK_METRIC_LABEL[board]}. Rows are shown in indexed order.
           </p>
         ) : null}
@@ -389,7 +389,7 @@ function SearchBox({ q, onSubmit, onClear }: { q: string; onSubmit: (value: stri
       />
       <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {onClear ? <button type="button" onClick={onClear} className="rounded px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">Clear</button> : null}
-        <button type="submit" className="rounded-md bg-[oklch(0.745_0.145_234.5)] px-2 py-1 text-xs font-medium text-[oklch(0.17_0.03_250)] hover:brightness-110">Search</button>
+        <button type="submit" className="rounded-md bg-white hover:bg-[#E7E9ED] px-2 py-1 text-xs font-medium text-[#07090D]">Search</button>
       </span>
     </form>
   );

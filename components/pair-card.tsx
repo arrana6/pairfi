@@ -28,7 +28,7 @@ export function PairCard({ market: m, showRelative = true, className }: { market
           <p className="kicker">Pair</p>
           <div className="flex flex-wrap items-center gap-2">
             <PairTicker base={m.base.symbol} quote={m.quote.symbol} size="md" />
-            <span className={cn("text-[10px] font-medium uppercase tracking-wider", m.isPrimary ? "text-sky-300" : "text-muted-foreground")}>
+            <span className={cn("text-[10px] font-medium uppercase tracking-wider", m.isPrimary ? "text-[#F8FAFC]" : "text-muted-foreground")}>
               {m.isPrimary ? "Primary" : "Secondary"}
             </span>
           </div>

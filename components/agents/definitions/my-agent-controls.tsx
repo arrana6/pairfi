@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-[oklch(0.745_0.145_234.5)] px-3 text-sm text-[oklch(0.17_0.03_250)] sm:w-auto";
+  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D] sm:w-auto";
 const secondary = "inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm disabled:opacity-50 sm:w-auto";
 
 export function MyAgentControlRow({

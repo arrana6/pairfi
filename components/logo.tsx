@@ -5,7 +5,7 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/dexomo-mark.png"
+      src="/dexomo-mark-mono.png"
       alt=""
       width={size}
       height={size}
@@ -19,7 +19,7 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
     <Link href={href} aria-label="Dexomo" className={cn("inline-flex items-center", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/dexomo-lockup.png"
+        src="/dexomo-lockup-mono.png"
         alt="Dexomo"
         width={870}
         height={192}

@@ -8,8 +8,8 @@ const TONES: Record<Tone, string> = {
   green: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
   amber: "bg-amber-500/10 text-amber-300 border-amber-500/20",
   red: "bg-rose-500/10 text-rose-300 border-rose-500/20",
-  blue: "bg-sky-500/10 text-sky-300 border-sky-500/20",
-  violet: "bg-violet-500/10 text-violet-300 border-violet-500/20",
+  blue: "bg-white/8 text-[#F8FAFC] border-white/20",
+  violet: "bg-white/5 text-[#A0A6AF] border-white/10",
 };
 
 const STATUS_TONE: Record<string, { tone: Tone; label: string }> = {

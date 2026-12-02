@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-transparent bg-[oklch(0.745_0.145_234.5)] text-[oklch(0.17_0.03_250)] shadow-none hover:brightness-110",
+          "border-transparent bg-white text-[#07090D] shadow-none hover:bg-[#E7E9ED] active:bg-[#D8DCE2]",
         outline:
           "border-primary/35 bg-background hover:border-primary/60 hover:bg-primary/10 hover:text-foreground aria-expanded:bg-primary/10 aria-expanded:text-foreground dark:border-primary/30 dark:bg-input/20 dark:hover:bg-primary/12",
         secondary:

@@ -16,9 +16,9 @@ const SCOPE_LABEL: Record<Scope, string> = {
 };
 
 const SCOPE_TONE: Record<Scope, string> = {
-  market: "border-violet-400/30 bg-violet-400/10 text-violet-200",
-  chain: "border-sky-400/30 bg-sky-400/10 text-sky-200",
-  both: "border-teal-400/30 bg-teal-400/10 text-teal-200",
+  market: "border-white/25 bg-white/10 text-[#F8FAFC]",
+  chain: "border-white/15 bg-white/[0.06] text-[#F8FAFC]",
+  both: "border-white/10 bg-white/[0.04] text-[#C5C8CE]",
   custom: "border-white/10 bg-white/[0.04] text-muted-foreground",
 };
 

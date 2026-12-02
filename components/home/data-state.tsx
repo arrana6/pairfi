@@ -16,7 +16,7 @@ const STATE_LABEL: Record<DataState, string> = {
 const STATE_TONE: Record<DataState, string> = {
   live: "border-emerald-400/30 bg-emerald-400/10 text-emerald-200",
   stale: "border-amber-400/30 bg-amber-400/10 text-amber-200",
-  incomplete: "border-sky-400/30 bg-sky-400/10 text-sky-200",
+  incomplete: "border-white/15 bg-white/[0.06] text-[#C5C8CE]",
   unavailable: "border-rose-400/30 bg-rose-400/10 text-rose-200",
   "not-indexed": "border-white/10 bg-white/[0.03] text-muted-foreground",
   unknown: "border-white/10 bg-white/[0.03] text-muted-foreground",
@@ -24,9 +24,9 @@ const STATE_TONE: Record<DataState, string> = {
 };
 
 const DOT_TONE: Record<DataState, string> = {
-  live: "bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400/60",
+  live: "bg-emerald-400",
   stale: "bg-amber-400",
-  incomplete: "bg-sky-400",
+  incomplete: "bg-[#C5C8CE]",
   unavailable: "bg-rose-400",
   "not-indexed": "bg-white/25",
   unknown: "bg-white/25",

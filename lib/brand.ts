@@ -14,8 +14,8 @@ export const BRAND_TAGLINE =
 export const BRAND_DESCRIPTION =
   "Discover onchain markets, analyze tokens with AI-powered research, and use contextual agents for market intelligence and monitoring.";
 
-/** Matches the existing terminal field. Not a new palette. */
-export const BRAND_THEME_COLOR = "#0a1220";
+/** Monochrome edition field. Matches --background, #07090D. */
+export const BRAND_THEME_COLOR = "#07090D";
 
 /**
  * Planned hostnames only. Do not use these as metadataBase, fetch origins,
