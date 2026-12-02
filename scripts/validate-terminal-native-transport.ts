@@ -20,7 +20,7 @@ function native(n: number, overrides: Partial<HomeMarketRow> = {}): HomeMarketRo
     priceUsd: "0.12345678901234567890123456789", priceQuote: "0.25", change24hPct: null,
     liquidityUsd: "100", volume24hUsd: "0", trades: 10, trades24h: null,
     metricsCoverage: "incomplete", metricsAsOf: null, createdAt: new Date(now - n * 1000).toISOString(), lastTradeAt: null,
-    venueId: "pairfi-native", venueLabel: "PairFi", classification: "PAIRFI_NATIVE", chainId: 46630,
+    venueId: "pairfi-native", venueLabel: "DEXOMO", classification: "PAIRFI_NATIVE", chainId: 46630,
     chainLabel: "Robinhood Chain Testnet · 46630", native: true, tradingEnabled: true, ...overrides };
 }
 const external = { ...native(99), id: `discovery:4663:uniswap-v2:${address(99)}`, source: "discovery" as const,

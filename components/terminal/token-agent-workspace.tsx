@@ -39,8 +39,8 @@ const AVAILABILITY_DOT: Record<AgentAvailability, string> = {
 };
 
 const TABS: { id: TokenAgentTab; label: string; short: string; title: string }[] = [
-  { id: "analyze", label: "Analyze", short: "Analyze", title: "Analyze with PairFi AI" },
-  { id: "ask", label: "Ask", short: "Ask", title: "Ask PairFi" },
+  { id: "analyze", label: "Analyze", short: "Analyze", title: "Analyze with DEXOMO AI" },
+  { id: "ask", label: "Ask", short: "Ask", title: "Ask DEXOMO" },
   { id: "watch", label: "Watch", short: "Watch", title: "Pool Watcher" },
   { id: "research", label: "DYOR", short: "DYOR", title: "Token Research / DYOR" },
   { id: "whales", label: "Whales", short: "Whales", title: "Large transactions" },
@@ -78,10 +78,10 @@ export function useAgentStates({
   const onChain = chainId === DISCOVERY_CHAIN_ID;
   return {
     analyze: !onChain
-      ? { state: "unavailable", note: `PairFi AI investigates chain ${DISCOVERY_CHAIN_ID} pools only.` }
+      ? { state: "unavailable", note: `DEXOMO AI investigates chain ${DISCOVERY_CHAIN_ID} pools only.` }
       : signedIn
         ? { state: "available", note: "Runs a saved, evidence-backed investigation of this pool." }
-        : { state: "sign-in", note: "The market brief is open to everyone. Sign in to run a PairFi AI investigation." },
+        : { state: "sign-in", note: "The market brief is open to everyone. Sign in to run a DEXOMO AI investigation." },
     ask: hasAskMarket
       ? { state: "available", note: "Answers from indexed evidence for this exact pool." }
       : { state: "unavailable", note: "Needs indexed base and quote contracts for this pool." },
@@ -175,7 +175,7 @@ export function TokenAgentWorkspace({
     <section
       id="pairfi-agents"
       className="flex h-full min-h-0 flex-1 flex-col border border-pf-line bg-pf-ink-1"
-      aria-label="PairFi agents for this token"
+      aria-label="DEXOMO agents for this token"
       data-token-agents="true"
       data-chain-id={chainId}
       data-venue-id={venueId}
@@ -186,14 +186,14 @@ export function TokenAgentWorkspace({
         <div className="flex items-center justify-between gap-2">
           <h2 className="pf-t-sm m-0 flex items-center gap-2 font-semibold text-pf-fg-1">
             <span className="inline-block size-2 rotate-45 bg-[linear-gradient(135deg,oklch(0.8_0.1_238),oklch(0.84_0.14_178))]" aria-hidden />
-            PairFi Intelligence
+            DEXOMO Intelligence
           </h2>
           <div className="flex items-center gap-3">
             <Link href="/agents" className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline">
               All agents
             </Link>
             {onClose ? (
-              <button type="button" onClick={onClose} className="inline-flex size-8 items-center justify-center text-pf-fg-2 lg:hidden" aria-label="Close PairFi Intelligence">
+              <button type="button" onClick={onClose} className="inline-flex size-8 items-center justify-center text-pf-fg-2 lg:hidden" aria-label="Close DEXOMO Intelligence">
                 <X className="size-4" aria-hidden />
               </button>
             ) : null}
@@ -230,7 +230,7 @@ export function TokenAgentWorkspace({
               windowChoice={windowChoice}
             />
           ) : (
-            <p className="pf-t-sm m-0 text-pf-fg-2">Analyze with PairFi AI is available for chain {DISCOVERY_CHAIN_ID}.</p>
+            <p className="pf-t-sm m-0 text-pf-fg-2">Analyze with DEXOMO AI is available for chain {DISCOVERY_CHAIN_ID}.</p>
           )}
         </div>
         <div className={tab === "ask" ? "min-w-0" : "hidden"} data-agent-panel="ask">
@@ -238,7 +238,7 @@ export function TokenAgentWorkspace({
             <AskPanel market={askMarket} onCreateWatch={(next) => { setWatchScope(next); onTab("watch"); }} />
           ) : (
             <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
-              Ask PairFi needs the indexed base and quote contracts for this pool on chain {DISCOVERY_CHAIN_ID}.
+              Ask DEXOMO needs the indexed base and quote contracts for this pool on chain {DISCOVERY_CHAIN_ID}.
             </p>
           )}
         </div>
@@ -313,7 +313,7 @@ export function AgentTabList({
 export function AgentDock({ tab, open, onOpen }: { tab: TokenAgentTab; open: boolean; onOpen: (tab: TokenAgentTab) => void }) {
   const dock: TokenAgentTab[] = ["analyze", "ask", "watch", "research", "whales"];
   return (
-    <nav className="grid grid-cols-5" aria-label="PairFi Intelligence">
+    <nav className="grid grid-cols-5" aria-label="DEXOMO Intelligence">
       {dock.map((id) => {
         const item = TABS.find((t) => t.id === id)!;
         const current = open && tab === id;
@@ -344,9 +344,9 @@ const BRIEF_TONE: Record<BriefItem["tone"], { label: string; className: string }
 /** Deterministic notes from indexed data; visible without sign-in. */
 function MarketBrief({ items }: { items: BriefItem[] }) {
   return (
-    <section className="border border-pf-line bg-pf-ink-0/40 p-2.5" aria-label="What PairFi knows about this pool" data-market-brief="true">
+    <section className="border border-pf-line bg-pf-ink-0/40 p-2.5" aria-label="What DEXOMO knows about this pool" data-market-brief="true">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="pf-t-sm m-0 font-semibold text-pf-fg-1">What PairFi knows</h3>
+        <h3 className="pf-t-sm m-0 font-semibold text-pf-fg-1">What DEXOMO knows</h3>
         <span className="pf-t-micro text-pf-fg-3">From indexed data · not AI, not advice</span>
       </div>
       {items.length === 0 ? (

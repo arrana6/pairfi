@@ -69,7 +69,7 @@ function discoveryMarketHitHref(m: {
 }
 
 /**
- * Merge Robinhood Discovery (4663) hits into a PairFi search payload.
+ * Merge Robinhood Discovery (4663) hits into a DEXOMO search payload.
  * Discovery rows use canonical `discoveryMarketHref` / `discoveryAssetHref` links.
  * Address and V4 PoolId queries match checksummed and lowercase forms via the Discovery search API.
  */
@@ -85,7 +85,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
   const pairFiMarkets: MarketHit[] = (base.markets ?? []).map((m) => ({
     ...m,
     href: m.href ?? `/pairs/${m.pairId}`,
-    venueLabel: m.venueLabel ?? "PairFi",
+    venueLabel: m.venueLabel ?? "DEXOMO",
     source: m.source ?? "pairfi",
   }));
   const exactPool = isDiscoveryPoolOrAddressQuery(q) && /^0x[0-9a-fA-F]{64}$/.test(q.trim())
@@ -164,7 +164,7 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
 
 /**
  * Discovery-only search payload for the 4663 terminal surface.
- * Never includes native PairFi (46630) rows.
+ * Never includes native DEXOMO (46630) rows.
  */
 export async function discoveryOnlySearch(q: string): Promise<SearchPayload> {
   const empty = {

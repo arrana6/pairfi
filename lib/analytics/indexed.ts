@@ -22,7 +22,7 @@ export type IndexedAggregate = {
 
 export const INDEXED_UNIVERSE = "All non-hidden markets in the current factory index";
 export function indexedScope(window: string, included: number, total = included, classification: MetricCoverage["classification"] = "GLOBAL", note?: string) {
-  return scope(classification, "PairFi indexer", INDEXED_UNIVERSE, window, included, total, note);
+  return scope(classification, "DEXOMO indexer", INDEXED_UNIVERSE, window, included, total, note);
 }
 
 export function indexedBoards(raw: IndexedAggregate): AnalyticsBoards {

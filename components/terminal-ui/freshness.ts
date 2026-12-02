@@ -5,7 +5,7 @@
 export type FreshnessStatus = "fresh" | "stale" | "unknown";
 
 /**
- * How complete the data is *within its stated scope* (what PairFi has indexed), never a claim about the whole chain.
+ * How complete the data is *within its stated scope* (what DEXOMO has indexed), never a claim about the whole chain.
  * "unknown" mirrors the public data contract (coverage may be undeclared).
  */
 export type CoverageNote = "complete" | "partial" | "unavailable" | "unknown";
@@ -17,9 +17,9 @@ export const FRESHNESS_LABEL: Record<FreshnessStatus, string> = {
 };
 
 export const FRESHNESS_DETAIL: Record<FreshnessStatus, string> = {
-  fresh: "Recently observed by PairFi.",
+  fresh: "Recently observed by DEXOMO.",
   stale: "Not refreshed recently. Values may be out of date.",
-  unknown: "PairFi cannot tell how recent this data is.",
+  unknown: "DEXOMO cannot tell how recent this data is.",
 };
 
 export const COVERAGE_LABEL: Record<CoverageNote, string> = {
@@ -30,9 +30,9 @@ export const COVERAGE_LABEL: Record<CoverageNote, string> = {
 };
 
 export const COVERAGE_DETAIL: Record<CoverageNote, string> = {
-  complete: "Everything PairFi has indexed for this scope is included. This is not a claim of full-chain coverage.",
+  complete: "Everything DEXOMO has indexed for this scope is included. This is not a claim of full-chain coverage.",
   partial: "Some pools or metrics in this scope are missing, so totals may be understated.",
-  unavailable: "PairFi cannot report how complete this data is.",
+  unavailable: "DEXOMO cannot report how complete this data is.",
   unknown: "The source did not state how complete this data is.",
 };
 

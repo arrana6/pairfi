@@ -35,7 +35,7 @@ export function classifyRead<T>(input: {
   if (meta?.coverage !== "complete") issues.push("Coverage is incomplete or unknown.");
   if (!asOf) issues.push("Source observation time is unavailable; receipt time does not establish freshness.");
   const usable = data !== undefined && facts && (facts.useful || (facts.empty && meta?.coverage === "complete")) && age <= MAX_SNAPSHOT_MS;
-  const base = { empty: Boolean(facts?.empty), issues: [...new Set(issues)], source: meta?.source ?? "PairFi Native", scope: meta?.scope ?? "Requested query", asOf, receivedAt, refreshing: fetching, retryable: failure?.retryable ?? true, retryAt: failure?.retryAt ?? 0, retryReady: now >= (failure?.retryAt ?? 0) };
+  const base = { empty: Boolean(facts?.empty), issues: [...new Set(issues)], source: meta?.source ?? "DEXOMO Native", scope: meta?.scope ?? "Requested query", asOf, receivedAt, refreshing: fetching, retryable: failure?.retryable ?? true, retryAt: failure?.retryAt ?? 0, retryReady: now >= (failure?.retryAt ?? 0) };
   // An endpoint 404 has no entity authority. Require the semantic code AND exact requested identity.
   if (failure?.status === 404 && failure.code === "ENTITY_NOT_FOUND" && failure.identity === input.identity && input.identity) {
     return { ...base, state: "NOT_FOUND", retryable: false };
@@ -56,7 +56,7 @@ export function readFacts(kind: string, value: unknown): ReadFacts {
   const warnings = Array.isArray(oldMeta.warnings) ? oldMeta.warnings.filter((x): x is string => typeof x === "string") : [];
   const meta: PublicMeta = {
     available: d.available !== false && raw.available !== false,
-    source: typeof raw.source === "string" ? raw.source : "PairFi Native",
+    source: typeof raw.source === "string" ? raw.source : "DEXOMO Native",
     asOf: typeof raw.asOf === "string" ? raw.asOf : null,
     coverage: raw.coverage === "complete" ? "complete" : raw.coverage === "partial" ? "partial" : "unknown",
     scope: typeof raw.scope === "string" ? raw.scope : kind,

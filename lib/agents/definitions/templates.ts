@@ -112,8 +112,8 @@ export const AGENT_TEMPLATES: readonly AgentTemplate[] = [
   {
     id: "pair-hunter",
     title: "Pair Hunter",
-    description: "Look for assets that still need a PairFi market.",
-    instructions: "Find Robinhood Chain assets with usable liquidity and volume that do not yet have a PairFi market.",
+    description: "Look for assets that still need a DEXOMO market.",
+    instructions: "Find Robinhood Chain assets with usable liquidity and volume that do not yet have a DEXOMO market.",
     schedulePreset: "every-6-hours",
     signalCategories: ["pair_availability", "pairfi_market", "liquidity", "volume", "confidence"],
     strategyConfig: filters({

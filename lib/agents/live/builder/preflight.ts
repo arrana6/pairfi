@@ -71,8 +71,8 @@ export type PreflightReport = {
 
 export function evaluatePreflight(snapshot: ChainSnapshot): PreflightReport {
   const checks: PreflightCheck[] = [
-    flag("pairfi-native", "Base token is PairFi-native", snapshot.pairFiNative, "Token factory records this creator token.", "Token is not PairFi-native.", "Token factory read is unavailable."),
-    flag("indexer-token", "Token exists in the PairFi indexer", snapshot.indexedToken, "Indexer has this token.", "Token is not in the PairFi indexer.", "Indexer token lookup is unavailable."),
+    flag("pairfi-native", "Base token is DEXOMO-native", snapshot.pairFiNative, "Token factory records this creator token.", "Token is not DEXOMO-native.", "Token factory read is unavailable."),
+    flag("indexer-token", "Token exists in the DEXOMO indexer", snapshot.indexedToken, "Indexer has this token.", "Token is not in the DEXOMO indexer.", "Indexer token lookup is unavailable."),
     primaryExists(snapshot),
     primaryStatus(snapshot),
     primaryGraduated(snapshot),
@@ -145,7 +145,7 @@ function primaryGraduated(snapshot: ChainSnapshot): PreflightCheck {
 function callerEligible(snapshot: ChainSnapshot): PreflightCheck {
   const allowed = snapshot.callerIsCreator === true || snapshot.callerIsAssetManager === true || snapshot.callerIsSuperAdmin === true;
   if (allowed) {
-    return { id: "caller-eligible", label: "Caller can sign", state: "pass", detail: "Caller is the token creator or an authorized PairFi admin." };
+    return { id: "caller-eligible", label: "Caller can sign", state: "pass", detail: "Caller is the token creator or an authorized DEXOMO admin." };
   }
   if (!snapshot.caller || snapshot.callerIsCreator == null || snapshot.callerIsAssetManager == null || snapshot.callerIsSuperAdmin == null) {
     return { id: "caller-eligible", label: "Caller can sign", state: "unavailable", detail: "Connect the creator or admin wallet so Pair Builder can check the signer." };
@@ -210,9 +210,9 @@ function chainCheck(snapshot: ChainSnapshot): PreflightCheck {
     return { id: "chain", label: "Correct chain", state: "unavailable", detail: "Chain id was not read." };
   }
   if (snapshot.chainId !== snapshot.expectedChainId) {
-    return { id: "chain", label: "Correct chain", state: "fail", detail: `Wrong network. Connected chain is ${snapshot.chainId}; PairFi expects ${snapshot.expectedChainId}.` };
+    return { id: "chain", label: "Correct chain", state: "fail", detail: `Wrong network. Connected chain is ${snapshot.chainId}; DEXOMO expects ${snapshot.expectedChainId}.` };
   }
-  return { id: "chain", label: "Correct chain", state: "pass", detail: `Chain ${snapshot.chainId} matches PairFi.` };
+  return { id: "chain", label: "Correct chain", state: "pass", detail: `Chain ${snapshot.chainId} matches DEXOMO.` };
 }
 
 function simulation(snapshot: ChainSnapshot): PreflightCheck {

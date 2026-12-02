@@ -1,5 +1,5 @@
 /**
- * Offline checks for PairFi public-ready testnet (46630) product posture.
+ * Offline checks for DEXOMO public-ready testnet (46630) product posture.
  * Does not send transactions or read private keys.
  */
 import assert from "node:assert/strict";
@@ -23,7 +23,7 @@ function testHostedNetworkIs46630() {
 
 function testNoPrivatePreviewOnTestnetBanner() {
   const header = read("components/site-header.tsx");
-  assert.match(header, /PAIRFI TESTNET BETA/);
+  assert.match(header, /DEXOMO TESTNET BETA/);
   assert.match(header, /Test assets only/);
   const bannerBlock = header.slice(header.indexOf("isTestnet"), header.indexOf("liveData"));
   assert.doesNotMatch(bannerBlock, /PRIVATE PREVIEW/);

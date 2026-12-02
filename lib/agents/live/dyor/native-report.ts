@@ -17,7 +17,7 @@ export async function buildAgentsDyorReport(input: { chainId: number; token: str
   }
   const pools = catalog?.pools ?? [];
   const native = request.chainId === 46630;
-  const label = native ? "PairFi native" : "Discovery";
+  const label = native ? "DEXOMO native" : "Discovery";
   const reason = catalog ? `No ${label} market was observed for this token.` : `${label} API is unavailable.`;
   const identity = pools.find(pool => pool.baseToken === request.token) ?? pools[0];
   const symbol = identity ? identity.baseToken === request.token ? identity.baseSymbol : identity.quoteSymbol : null;

@@ -156,7 +156,7 @@ test("source contracts keep browsers on app origin and refuse autonomous trading
   const healthRoute = readFileSync(new URL("../app/api/intelligence/health/route.ts", import.meta.url), "utf8");
   const currentState = readFileSync(new URL("../docs/intelligence/PHASE7_INTEGRATED_CURRENT_STATE.md", import.meta.url), "utf8");
   assert.match(client, /server-only/);
-  assert.match(proxy, /Browser stays on the PairFi app origin/);
+  assert.match(proxy, /Browser stays on the DEXOMO app origin/);
   assert.equal(/signTransaction|sendTransaction|privateKey|autonomousTrading\s*:\s*true/.test(client + proxy), false);
   assert.match(healthRoute, /probeIntelligenceHealth/);
   assert.match(currentState, /[Uu]nconfigured by default/);

@@ -25,7 +25,7 @@ function MarketResearch({ market, onCreateWatch }: { market: AskMarket; onCreate
     <section id="ask-pairfi" className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]" aria-labelledby="ask-title">
       <header>
         <p className="text-xs uppercase tracking-wider text-muted-foreground">Market intelligence</p>
-        <h2 id="ask-title" className="mt-1 text-lg font-semibold">Ask PairFi</h2>
+        <h2 id="ask-title" className="mt-1 text-lg font-semibold">Ask DEXOMO</h2>
         <p className="mt-1 text-sm text-muted-foreground">Investigate this market with cited observations. Public research · no sign-in needed.</p>
       </header>
       <div className="rounded-lg border bg-muted/30 p-3">
@@ -94,7 +94,7 @@ function ResearchSession({ market, window, onCreateWatch }: { market: AskMarket;
         <div className="flex flex-wrap gap-2" aria-label="Example questions">
           {examples.map(example => <button type="button" key={example} className="min-h-9 rounded-md border px-2 py-1 text-left text-xs text-primary focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { setQuestion(example); field.current?.focus(); }}>{example}</button>)}
         </div>
-        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full bg-primary text-primary-foreground sm:w-auto`}>{loading ? "Loading evidence…" : "Ask PairFi"}</button>
+        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full bg-primary text-primary-foreground sm:w-auto`}>{loading ? "Loading evidence…" : "Ask DEXOMO"}</button>
       </form>
       {loading ? <p role="status" className="text-sm" aria-live="polite">{state.mode === "dyor" ? "Loading DYOR" : "Checking evidence"} for {market.pairLabel} · {market.assetSide} · {window}…</p> : null}
       <div ref={outcome} tabIndex={-1} className="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary" aria-busy={loading}>

@@ -1,5 +1,5 @@
 /**
- * PairFi AI DYOR constants.
+ * DEXOMO AI DYOR constants.
  * Confidence is evidence quality only — never a safety or investment score.
  */
 
@@ -30,7 +30,7 @@ export const SOURCE_TYPE = {
 export type IntelSourceType = (typeof SOURCE_TYPE)[keyof typeof SOURCE_TYPE];
 
 export const SOURCE_NAME: Record<IntelSourceType, string> = {
-  PAIRFI_INDEX: "PairFi index",
+  PAIRFI_INDEX: "DEXOMO index",
   ROBINHOOD_RPC: "Robinhood RPC",
   BLOCKSCOUT: "Blockscout",
   COINGECKO: "CoinGecko",
@@ -78,7 +78,7 @@ export const EVIDENCE_QUALITY_NOTE =
 
 export const WALLET_LABEL_PREFIX = "wallet";
 export const DEPLOYER_ASSOCIATED = "deployer-associated address";
-export const PAIRFI_INDEXED_CREATOR = "PairFi-indexed creator address";
+export const PAIRFI_INDEXED_CREATOR = "DEXOMO-indexed creator address";
 
 export const LARGE_SWAP_MIN_SAMPLE = 8;
 export const LARGE_SWAP_PERCENTILE = 0.9;

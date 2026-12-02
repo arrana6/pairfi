@@ -13,14 +13,14 @@ export function SiteFooter() {
           </p>
         </div>
         <FooterCol title="Protocol" links={[["Terminal", TERMINAL_HOME_HREF], ["Agents", "/agents"], ["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
-        <FooterCol title="Learn" links={[["What is PairFi?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
+        <FooterCol title="Learn" links={[["What is DEXOMO?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
       </div>
       <div className="pf-t-xs mx-auto max-w-[var(--pf-shell-max)] space-y-2 px-4 text-pf-fg-3">
         <p>
-          Indexed Robinhood Chain markets only. Read-only. PairFi does not claim to cover the whole chain. Native launches use a separate chain.
+          Indexed Robinhood Chain markets only. Read-only. DEXOMO does not claim to cover the whole chain. Native launches use a separate chain.
         </p>
         <p>
-          Stock Tokens are issued by third parties and provide economic exposure to underlying securities; PairFi does not issue
+          Stock Tokens are issued by third parties and provide economic exposure to underlying securities; DEXOMO does not issue
           Stock Tokens or any quote asset. Availability and trading of certain assets may be restricted by jurisdiction. Quote
           asset prices and market conditions may change. Nothing on this site is financial advice or a promise of returns.
         </p>

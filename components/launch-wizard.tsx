@@ -183,7 +183,7 @@ export function LaunchWizard() {
     if (!quote || !address || !publicClient || launchFee == null || !launchConfig || !tradingFee || !preview.data) return;
     if (!protocolReady) {
       tx.reset();
-      alert(readyError ?? "PairFi contracts are not configured for this network.");
+      alert(readyError ?? "DEXOMO contracts are not configured for this network.");
       return;
     }
     if (!quoteValid) {
@@ -273,7 +273,7 @@ export function LaunchWizard() {
         )}
         {wrongChain && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. PairFi uses {activeChain.name} ({activeChain.id}).</p>
+            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. DEXOMO uses {activeChain.name} ({activeChain.id}).</p>
             <Button size="sm" variant="outline" onClick={() => { setNetworkError(null); void switchChainAsync({ chainId: activeChain.id }).catch((error) => setNetworkError(walletError(error))); }}>Switch to {activeChain.name}</Button>
           </div>
         )}
@@ -306,7 +306,7 @@ export function LaunchWizard() {
               <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <div>
-                  <p className="font-medium">{similar.length} token{similar.length > 1 ? "s" : ""} with the symbol {form.symbol} already exist on PairFi.</p>
+                  <p className="font-medium">{similar.length} token{similar.length > 1 ? "s" : ""} with the symbol {form.symbol} already exist on DEXOMO.</p>
                   <p>Symbols are not unique on-chain. Similar symbols may already exist. Verify the contract address before trading.</p>
                 </div>
               </div>
@@ -508,7 +508,7 @@ function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () =>
         <Row k="Creator" v={<ExplorerLink value={result.creator} kind="address" full />} />
         <Row k="Transaction" v={<ExplorerLink value={result.txHash} kind="tx" full />} />
         <Row k="Network" v={`${result.network} (${result.chainId})`} />
-        <Row k="Launch status" v={indexed ? "Confirmed on-chain · indexed" : "Confirmed on-chain · indexing into PairFi"} />
+        <Row k="Launch status" v={indexed ? "Confirmed on-chain · indexed" : "Confirmed on-chain · indexing into DEXOMO"} />
       </dl>
       {waiting && !indexed && <p className="text-sm text-amber-200">{INDEXING_WAIT_MESSAGE}</p>}
       <Button className="w-full" onClick={onOpen} disabled={!indexed}>

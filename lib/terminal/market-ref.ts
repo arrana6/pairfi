@@ -1,6 +1,6 @@
 /**
  * Layer 1 / Layer 2 seam: the stable identity of one Discovery market (a Uniswap V2 pair or V4 pool on
- * Robinhood Chain 4663 that PairFi has indexed).
+ * Robinhood Chain 4663 that DEXOMO has indexed).
  *
  * PURE: no React, no I/O, no database. Pages (Layer 1) build links and agent attachments from it; agents and
  * intelligence (Layer 2) accept it as their input and read market data through the Discovery API boundary

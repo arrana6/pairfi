@@ -14,7 +14,7 @@ export const SIGNAL_COPY: Record<SignalType, string> = {
   WHALE_DISTRIBUTION: "Whale distribution",
   BUY_SELL_IMBALANCE: "Buy/sell imbalance",
   MARKET_AGE: "Market age",
-  PAIR_MISSING_ON_PAIRFI: "Pair missing on PairFi",
+  PAIR_MISSING_ON_PAIRFI: "Pair missing on DEXOMO",
   WALLET_ACTIVITY_SPIKE: "Wallet activity",
   WALLET_CONVERGENCE: "Wallet convergence",
 };

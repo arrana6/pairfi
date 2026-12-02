@@ -1,8 +1,8 @@
 /**
- * Market sources: the two worlds PairFi keeps strictly apart on every surface.
+ * Market sources: the two worlds DEXOMO keeps strictly apart on every surface.
  *
- *  - "terminal": Robinhood Chain 4663. External, read-only market terminal, owned and indexed by PairFi ("Discovery").
- *  - "native":   PairFi native on chain 46630 (launchpad, PairFi markets, portfolio).
+ *  - "terminal": Robinhood Chain 4663. External, read-only market terminal, owned and indexed by DEXOMO ("Discovery").
+ *  - "native":   DEXOMO native on chain 46630 (launchpad, DEXOMO markets, portfolio).
  *
  * Chains never mix on one Layer 1 surface. The selector built on this module (MarketSourceSwitch) is NAVIGATION
  * ONLY: it never reads or writes wallet, wagmi or chain configuration, and it adds no trading affordance.
@@ -12,12 +12,12 @@
 
 /** Robinhood Chain (mainnet), external read-only market terminal. Same value as ROBINHOOD_CHAIN_ID in lib/chain/config. */
 export const TERMINAL_CHAIN_ID = 4663;
-/** PairFi native chain. Same value as ROBINHOOD_TESTNET_CHAIN_ID in lib/chain/config. */
+/** DEXOMO native chain. Same value as ROBINHOOD_TESTNET_CHAIN_ID in lib/chain/config. */
 export const NATIVE_CHAIN_ID = 46630;
 
 /** Home of the market terminal. The lead flips this to "/" at the end of the Layer 1 build. Typed `string` on purpose: it is a switch. */
 export const TERMINAL_HOME_HREF: string = "/discovery";
-/** Home of PairFi native markets. */
+/** Home of DEXOMO native markets. */
 export const NATIVE_HOME_HREF: string = "/markets";
 
 export type MarketSource = "terminal" | "native";
@@ -44,7 +44,7 @@ export const MARKET_SOURCES: readonly MarketSourceOption[] = [
     id: "native",
     chainId: NATIVE_CHAIN_ID,
     label: "Native",
-    description: "PairFi launchpad and PairFi-native markets",
+    description: "DEXOMO launchpad and DEXOMO-native markets",
     href: NATIVE_HOME_HREF,
   },
 ];

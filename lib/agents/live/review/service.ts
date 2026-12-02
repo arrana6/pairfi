@@ -215,7 +215,7 @@ function buildValidation(deps: ReviewDeps, rev: ProposalRevision, purpose: Valid
   const now = deps.now();
   const structural: ReviewCheck[] = market
     ? structuralChecks(rev.action, market, now, deps.deployment)
-    : [{ id: "facts", label: "Current PairFi market facts", state: "unavailable", detail: "Current eligibility checks are unavailable.", source: "chain" }];
+    : [{ id: "facts", label: "Current DEXOMO market facts", state: "unavailable", detail: "Current eligibility checks are unavailable.", source: "chain" }];
   const gate = deps.gate();
   const creatorList = creator && market
     ? creatorChecks({ revision: rev, structural, market, creator: creator.facts, verifiedCreator: creator.verified, gate, now })
@@ -606,7 +606,7 @@ function allowedActions(roles: Set<Role>, principal: ReviewPrincipal, rev: Propo
   const pending = rev.decision === "PENDING" && !terminalLifecycle(rev) && !expired && isCurrent;
   const approveBlock = !reviewer ? "Reviewer role required." : selfReview ? SELF_REVIEW_MESSAGE : !pending ? "Revision is not pending review." : rev.capability !== "SUPPORTED" ? UNSUPPORTED_LABEL : !latest || !latest.structuralPass ? "Fresh passing checks are required before approval." : now.getTime() - Date.parse(latest.checkedAt) > STRUCTURAL_MAX_AGE_MS ? "Checks are stale. Refresh checks." : null;
   const rejectBlock = !reviewer ? "Reviewer role required." : selfReview ? SELF_REVIEW_MESSAGE : !pending ? "Revision is not pending review." : null;
-  const openBlock = !roles.has("CREATOR") ? "Only the verified token creator can open the PairFi action." : rev.capability !== "SUPPORTED" ? UNSUPPORTED_LABEL : rev.decision !== "APPROVED" ? "Proposal is not approved." : expired ? "Revision expired." : !isCurrent ? "Revision was superseded." : terminalLifecycle(rev) ? "Revision is closed." : null;
+  const openBlock = !roles.has("CREATOR") ? "Only the verified token creator can open the DEXOMO action." : rev.capability !== "SUPPORTED" ? UNSUPPORTED_LABEL : rev.decision !== "APPROVED" ? "Proposal is not approved." : expired ? "Revision expired." : !isCurrent ? "Revision was superseded." : terminalLifecycle(rev) ? "Revision is closed." : null;
   return {
     refresh: { allowed: !expired && !terminalLifecycle(rev), reason: expired ? "Revision expired." : terminalLifecycle(rev) ? "Revision is closed." : null },
     approve: { allowed: approveBlock == null, reason: approveBlock },
@@ -790,7 +790,7 @@ export async function approveProposal(deps: ReviewDeps, principal: ReviewPrincip
   }
   const { rev } = await deps.store.read((tx) => authorize(deps, tx, principal, proposalId, revision, "approve"));
   gateDecision(principal, rev, body, deps.now());
-  if (rev.capability !== "SUPPORTED") throw new ReviewError(rev.capabilityReason ?? "PairFi cannot currently create this market.", 422, "UNSUPPORTED_CREATION_GATEWAY");
+  if (rev.capability !== "SUPPORTED") throw new ReviewError(rev.capabilityReason ?? "DEXOMO cannot currently create this market.", 422, "UNSUPPORTED_CREATION_GATEWAY");
   if (rev.evidenceDigest !== body.evidenceDigest) throw new ReviewError("Evidence changed since review. Reload the proposal.", 409, "EVIDENCE_CHANGED");
   const reviewed = await deps.store.read((tx) => tx.getValidation(String(body.validationId)));
   if (!reviewed || reviewed.proposalId !== proposalId || reviewed.revision !== revision || reviewed.actionDigest !== rev.actionDigest || !reviewed.structuralPass) {
@@ -1063,7 +1063,7 @@ export type HandoffParams = { revision?: number | null; chainId?: number | null;
 export type PlanStep = { id: string; kind: "ALLOWANCE" | "FACTORY"; token: string | null; spender: string | null; amountRaw: string | null; method: "approve" | typeof SECONDARY_PAIR_METHOD; args: Record<string, string> };
 
 /**
- * Exact PairFi action resolution, in the specified gate order. Query parameters are navigation
+ * Exact DEXOMO action resolution, in the specified gate order. Query parameters are navigation
  * context only; the server-resolved revision supplies identity. This never signs or submits.
  */
 export async function openHandoff(deps: ReviewDeps, principal: ReviewPrincipal, proposalId: string, params: HandoffParams) {
@@ -1080,7 +1080,7 @@ export async function openHandoff(deps: ReviewDeps, principal: ReviewPrincipal, 
   if (params.seedAmountRaw != null && params.seedAmountRaw !== rev.action.seedAmountRaw) mismatches.push("seed");
   const base = { proposalId, revision: rev.revision, actionDigest: rev.actionDigest, action: rev.action, detailHref: detailPath(proposalId, rev.revision), secondaryPairHref: rev.capability === "SUPPORTED" ? handoffPath(rev) : null };
   if (mismatches.length) return { ...base, kind: "MISMATCH" as const, canSign: false, message: LINK_MISMATCH_MESSAGE, mismatches, plan: null };
-  if (rev.capability !== "SUPPORTED") return { ...base, kind: "UNSUPPORTED" as const, canSign: false, message: `${UNSUPPORTED_LABEL}. PairFi cannot currently create this market.`, reason: "UNSUPPORTED_CREATION_GATEWAY", researchLinks: researchLinks(rev), plan: null };
+  if (rev.capability !== "SUPPORTED") return { ...base, kind: "UNSUPPORTED" as const, canSign: false, message: `${UNSUPPORTED_LABEL}. DEXOMO cannot currently create this market.`, reason: "UNSUPPORTED_CREATION_GATEWAY", researchLinks: researchLinks(rev), plan: null };
   const gate = deps.gate();
   if (gate.state !== "PERMITTED") {
     // Hosted lock first: no write executor, execution simulation, allowance preparation or signing flow.
@@ -1088,7 +1088,7 @@ export async function openHandoff(deps: ReviewDeps, principal: ReviewPrincipal, 
   }
   const now = deps.now();
   const blocked = (message: string) => ({ ...base, kind: "BLOCKED" as const, canSign: false, message, plan: null });
-  if (!roles.has("CREATOR")) return blocked("Only the verified token creator can open this PairFi action.");
+  if (!roles.has("CREATOR")) return blocked("Only the verified token creator can open this DEXOMO action.");
   if (rev.decision !== "APPROVED") return blocked(rev.decision === "REJECTED" ? "Proposal rejected." : "Proposal is awaiting human review.");
   if (isExpired(rev.expiresAt, now) || terminalLifecycle(rev)) return blocked(rev.lifecycle === "SUPERSEDED" ? "Revision was superseded." : "This approval is no longer usable.");
   const wallet = normalizeAddress(params.wallet);

@@ -32,9 +32,9 @@ export type MarketIdentity = {
   venueId: "pairfi-native" | "uniswap-v2" | "uniswap-v3" | "uniswap-v4";
   venueLabel: string;
   marketKey: string;
-  /** Set only for a PairFi pair. Never copied from an external pool id. */
+  /** Set only for a DEXOMO pair. Never copied from an external pool id. */
   pairId: string | null;
-  /** Set only for an external pool. Never copied from a PairFi pair id. */
+  /** Set only for an external pool. Never copied from a DEXOMO pair id. */
   poolId: string | null;
   protocol: "PAIRFI" | "UNISWAP_V2" | "UNISWAP_V3" | "UNISWAP_V4";
   execution: "pairfi-native" | "discovery-only";
@@ -139,7 +139,7 @@ function nativeIdentity(pairId: string, pairLabel: string | null = null): Market
     chainId: ROBINHOOD_TESTNET_CHAIN_ID,
     chainLabel: chainLabel(ROBINHOOD_TESTNET_CHAIN_ID),
     venueId: "pairfi-native",
-    venueLabel: "PairFi",
+    venueLabel: "DEXOMO",
     marketKey: `${ROBINHOOD_TESTNET_CHAIN_ID}:pairfi-native:${id}`,
     pairId: id,
     poolId: null,
@@ -177,23 +177,23 @@ export function parseMarketKey(raw: string): ParsedKey {
   const id = parts.slice(2).join(":").trim().toLowerCase();
   if (!Number.isInteger(chainId)) return { ok: false, message: "Market chain is not an integer." };
   if (NATIVE_VENUES.has(venue)) {
-    if (chainId !== ROBINHOOD_TESTNET_CHAIN_ID) return { ok: false, message: "A PairFi pairId belongs to chain 46630 and is not an external poolId." };
-    if (!PAIR_ID.test(id)) return { ok: false, message: "A PairFi market key requires a pairId. An external pool address is not a pairId." };
+    if (chainId !== ROBINHOOD_TESTNET_CHAIN_ID) return { ok: false, message: "A DEXOMO pairId belongs to chain 46630 and is not an external poolId." };
+    if (!PAIR_ID.test(id)) return { ok: false, message: "A DEXOMO market key requires a pairId. An external pool address is not a pairId." };
     return { ok: true, identity: nativeIdentity(id) };
   }
-  if (!EXTERNAL_VENUES.has(venue)) return { ok: false, message: "Venue is not a PairFi or enabled discovery venue." };
-  if (chainId !== ROBINHOOD_CHAIN_ID) return { ok: false, message: "An external poolId belongs to chain 4663 and is not a PairFi pairId." };
+  if (!EXTERNAL_VENUES.has(venue)) return { ok: false, message: "Venue is not a DEXOMO or enabled discovery venue." };
+  if (chainId !== ROBINHOOD_CHAIN_ID) return { ok: false, message: "An external poolId belongs to chain 4663 and is not a DEXOMO pairId." };
   const venueId = venue as "uniswap-v2" | "uniswap-v3" | "uniswap-v4";
-  if (venueId === "uniswap-v2" && !ADDRESS.test(id)) return { ok: false, message: "A Uniswap V2 poolId is the pool address, not a PairFi pairId." };
-  if (venueId === "uniswap-v3" && !ADDRESS.test(id)) return { ok: false, message: "A Uniswap V3 poolId is the pool address, not a PairFi pairId." };
-  if (venueId === "uniswap-v4" && !PAIR_ID.test(id)) return { ok: false, message: "A Uniswap V4 poolId is the pool id, not a PairFi pair address." };
+  if (venueId === "uniswap-v2" && !ADDRESS.test(id)) return { ok: false, message: "A Uniswap V2 poolId is the pool address, not a DEXOMO pairId." };
+  if (venueId === "uniswap-v3" && !ADDRESS.test(id)) return { ok: false, message: "A Uniswap V3 poolId is the pool address, not a DEXOMO pairId." };
+  if (venueId === "uniswap-v4" && !PAIR_ID.test(id)) return { ok: false, message: "A Uniswap V4 poolId is the pool id, not a DEXOMO pair address." };
   return { ok: true, identity: externalIdentity(chainId, venueId, id) };
 }
 
 export function parseNativePairId(raw: string): ParsedKey {
   const id = raw.trim().toLowerCase();
   if (ADDRESS.test(id)) return { ok: false, message: "A native pairId is 32 bytes. An external pool address is not a pairId." };
-  if (!PAIR_ID.test(id)) return { ok: false, message: "Invalid PairFi pairId." };
+  if (!PAIR_ID.test(id)) return { ok: false, message: "Invalid DEXOMO pairId." };
   return { ok: true, identity: nativeIdentity(id) };
 }
 
@@ -220,12 +220,12 @@ export function parseListFilter(input: {
   if (chainText) {
     chainId = Number(chainText);
     if (!Number.isInteger(chainId) || (chainId !== ROBINHOOD_CHAIN_ID && chainId !== ROBINHOOD_TESTNET_CHAIN_ID)) {
-      return { ok: false, message: "Chain filter is 46630 for PairFi or 4663 for discovery." };
+      return { ok: false, message: "Chain filter is 46630 for DEXOMO or 4663 for discovery." };
     }
   }
-  if (input.surface === "home" && chainId === ROBINHOOD_CHAIN_ID) return { ok: false, message: "Home markets are PairFi-native. Discovery stays on its own routes." };
-  if (input.surface === "home" && venue && EXTERNAL_VENUES.has(venue)) return { ok: false, message: "Home markets are PairFi-native. An external venue is not a pair filter." };
-  if (input.surface === "discovery" && chainId === ROBINHOOD_TESTNET_CHAIN_ID) return { ok: false, message: "Discovery markets are external. A PairFi pairId is not a poolId." };
+  if (input.surface === "home" && chainId === ROBINHOOD_CHAIN_ID) return { ok: false, message: "Home markets are DEXOMO-native. Discovery stays on its own routes." };
+  if (input.surface === "home" && venue && EXTERNAL_VENUES.has(venue)) return { ok: false, message: "Home markets are DEXOMO-native. An external venue is not a pair filter." };
+  if (input.surface === "discovery" && chainId === ROBINHOOD_TESTNET_CHAIN_ID) return { ok: false, message: "Discovery markets are external. A DEXOMO pairId is not a poolId." };
   if (input.surface === "discovery" && venue && NATIVE_VENUES.has(venue)) return { ok: false, message: "Discovery markets are external. Filter a Uniswap venue or omit venue." };
   if (poolId && (!chainId || !venue || venue === "all")) return { ok: false, message: "A pool filter needs a chain and a specific venue so a pairId is not read as a poolId." };
 
@@ -234,7 +234,7 @@ export function parseListFilter(input: {
     const parsed = parseMarketKey(`${chainId}:${venue}:${poolId}`);
     if (!parsed.ok) return parsed;
     exact = parsed.identity;
-    if (input.surface === "home" && exact.kind !== "native") return { ok: false, message: "Home markets are PairFi-native." };
+    if (input.surface === "home" && exact.kind !== "native") return { ok: false, message: "Home markets are DEXOMO-native." };
     if (input.surface === "discovery" && exact.kind !== "external") return { ok: false, message: "Discovery markets are external." };
   }
 
@@ -243,8 +243,8 @@ export function parseListFilter(input: {
   let warning: string | null = null;
   let queryVenue = venue;
   if (input.surface === "terminal" && chainId === ROBINHOOD_TESTNET_CHAIN_ID && (!venue || venue === "all")) queryVenue = "pairfi";
-  if (input.surface === "terminal" && chainId === ROBINHOOD_CHAIN_ID && venue && NATIVE_VENUES.has(venue)) warning = "PairFi is not an external venue on chain 4663.";
-  if (input.surface === "terminal" && chainId === ROBINHOOD_TESTNET_CHAIN_ID && venue && EXTERNAL_VENUES.has(venue)) warning = "Uniswap venues are not PairFi markets on chain 46630.";
+  if (input.surface === "terminal" && chainId === ROBINHOOD_CHAIN_ID && venue && NATIVE_VENUES.has(venue)) warning = "DEXOMO is not an external venue on chain 4663.";
+  if (input.surface === "terminal" && chainId === ROBINHOOD_TESTNET_CHAIN_ID && venue && EXTERNAL_VENUES.has(venue)) warning = "Uniswap venues are not DEXOMO markets on chain 46630.";
   return {
     ok: true,
     filter: {

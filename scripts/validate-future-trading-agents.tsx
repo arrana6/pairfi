@@ -83,7 +83,7 @@ assert.match(copilot, />Coming Soon</);
 
 assert.match(trader, /What it is designed for/);
 assert.match(trader, /Operate within permissions you define/);
-assert.match(trader, /Autonomous Trader is not enabled in PairFi V1/);
+assert.match(trader, /Autonomous Trader is not enabled in DEXOMO V1/);
 assert.match(trader, /never have unrestricted access to your wallet/);
 assert.match(trader, /Pause anytime/);
 assert.match(trader, /Revoke permissions/);

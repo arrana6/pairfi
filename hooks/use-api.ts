@@ -423,7 +423,7 @@ export type DiscoverySearchResponse = {
 };
 
 /**
- * `GET /api/discovery/status`. Counts, block numbers and "complete" flags describe what PairFi
+ * `GET /api/discovery/status`. Counts, block numbers and "complete" flags describe what DEXOMO
  * Discovery has indexed for the venues it supports; none is a claim that every market or swap on the
  * chain is covered. Typed from the local and hosted implementations, plus the two fields the route adds.
  */

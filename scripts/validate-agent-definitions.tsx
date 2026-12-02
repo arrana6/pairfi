@@ -209,7 +209,7 @@ assert.match(directory, /Build agents that watch Robinhood Chain for you/);
 assert.match(directory, /Discover markets\. Track wallets\. Create strategies/);
 assert.match(directory, /execute stays locked|Execution stays locked|Observe-only/i);
 assert.match(directory, /Trade Copilot and Autonomous Trader remain future roadmap items/);
-assert.doesNotMatch(directory, /From chain intelligence to PairFi execution/);
+assert.doesNotMatch(directory, /From chain intelligence to DEXOMO execution/);
 assert.doesNotMatch(directory, /Discover\. Research\. Create\. Trade\./);
 assert.match(directory, /My Agents/);
 assert.match(directory, /Coming Soon/);
@@ -225,7 +225,7 @@ const copilot = html(<AgentDetail agent={TRADE_COPILOT} />);
 const trader = html(<AgentDetail agent={AUTONOMOUS_TRADER} />);
 assert.match(copilot, /Trade Copilot will not trade without user approval/);
 assert.match(copilot, /Coming Soon/);
-assert.match(trader, /Autonomous Trader is not enabled in PairFi V1/);
+assert.match(trader, /Autonomous Trader is not enabled in DEXOMO V1/);
 assert.match(trader, /Coming Later/);
 
 const mine = await listMyAgentCards(store, ownerId);
@@ -278,7 +278,7 @@ const step3 = html(
     initial={{ templateId: "rwa-scout", name: "Early RWA Hunter", instructions, strategy: rwa.strategyConfig, schedulePreset: "hourly", enabled: true }}
   />,
 );
-for (const label of ["Asset category", "Minimum liquidity", "Minimum volume", "Volume growth", "Holder growth", "Wallet accumulation", "Age range", "Pair availability", "PairFi market existence", "Confidence threshold"]) {
+for (const label of ["Asset category", "Minimum liquidity", "Minimum volume", "Volume growth", "Holder growth", "Wallet accumulation", "Age range", "Pair availability", "DEXOMO market existence", "Confidence threshold"]) {
   assert.match(step3, new RegExp(label));
 }
 const step4 = html(

@@ -1,5 +1,5 @@
 /**
- * Shared PairFi price formatter — no scientific notation in ordinary UI.
+ * Shared DEXOMO price formatter — no scientific notation in ordinary UI.
  * Covers USD and quote-asset display used by pair detail, charts, and markets.
  */
 import assert from "node:assert/strict";

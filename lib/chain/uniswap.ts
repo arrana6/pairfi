@@ -3,8 +3,8 @@ import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 
 /**
  * Official Uniswap infrastructure on Robinhood Chain (4663).
- * These are Uniswap deployments, not PairFi contracts.
- * PairFi is not publicly deployed on 4663 yet.
+ * These are Uniswap deployments, not DEXOMO contracts.
+ * DEXOMO is not publicly deployed on 4663 yet.
  *
  * Sources (independently verified 2026-09-13):
  * - Uniswap/sdks universal-router-sdk CHAIN_CONFIGS[4663] V2_1_1

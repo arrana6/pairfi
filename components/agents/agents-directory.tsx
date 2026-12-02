@@ -38,7 +38,7 @@ export function AgentsDirectory({
         <p className="kicker text-primary">Agentic Terminal</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">Build agents that watch Robinhood Chain for you.</h1>
         <p className="mt-3 text-sm text-muted-foreground md:text-base">
-          The Agentic Terminal is PairFi’s home for opportunities, watches, and evidence-backed suggestions. Discover
+          The Agentic Terminal is DEXOMO’s home for opportunities, watches, and evidence-backed suggestions. Discover
           markets. Track wallets. Create strategies. Run them — execute stays locked in V1.
         </p>
         <p className="mt-2 text-sm text-muted-foreground md:text-base">
@@ -91,7 +91,7 @@ export function AgentsDirectory({
             Roadmap
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            These agents are not available in PairFi V1. Open a card to read the planned model. No trade can be submitted from here.
+            These agents are not available in DEXOMO V1. Open a card to read the planned model. No trade can be submitted from here.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2" data-agent-layout="stack-until-lg">
@@ -172,7 +172,7 @@ function WatchersAndHunters() {
 
 function AgentProgression() {
   return (
-    <nav aria-label="PairFi agent progression" className="rounded-lg border bg-card px-4 py-4">
+    <nav aria-label="DEXOMO agent progression" className="rounded-lg border bg-card px-4 py-4">
       <p className="kicker">Progression</p>
       <ol className="mt-3 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
         {AGENT_PROGRESSION.map((step, index) => {

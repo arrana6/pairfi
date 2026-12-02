@@ -23,7 +23,7 @@ export function getWagmiConfig(admin = false): Config {
           { groupName: "Recommended", wallets: [metaMaskWallet, rabbyWallet, injectedWallet] },
           { groupName: "More", wallets: [walletConnectWallet, coinbaseWallet] },
         ],
-        { appName: "PairFi", projectId },
+        { appName: "DEXOMO", projectId },
       )
     : [injected()];
   const connectors = enableDevWallet && !admin ? [devWallet({ chain: activeChain }), ...base] : base;

@@ -86,7 +86,7 @@ export type ProposalView = {
   report: PreflightReport;
   prepared: PreparedCreation;
   secondaryPairHref: string | null;
-  label: "Suggested by PairFi AI" | "Created from PairFi AI suggestion" | null;
+  label: "Suggested by DEXOMO AI" | "Created from DEXOMO AI suggestion" | null;
 };
 
 export function approvalPolicyFromEnv(env: Record<string, string | undefined> = process.env): Record<PairCategory, ApprovalMode> {
@@ -108,7 +108,7 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
     if (!catalog.available) {
       return {
         available: false,
-        reason: catalog.reason ?? "PairFi native API is unavailable.",
+        reason: catalog.reason ?? "DEXOMO native API is unavailable.",
         notes: [],
         external: { available: false, provider: externalProvider.id, reason: "External trend lookup was not run because native market data is unavailable." },
         suggestions: [],
@@ -145,7 +145,7 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
     if (!isStorageOrIndexerFailure(err)) throw err;
     return {
       available: false,
-      reason: "PairFi native indexer is unavailable.",
+      reason: "DEXOMO native indexer is unavailable.",
       notes: [],
       external: { available: false, provider: externalProvider.id, reason: "External trend lookup was not run because native indexer data is unavailable." },
       suggestions: [],
@@ -374,7 +374,7 @@ function presentProposal(
       status === "READY_TO_CREATE"
         ? secondaryPairPath({ baseToken: row.baseToken, quoteAsset: row.quoteAsset, proposalId: row.id })
         : null,
-    label: status === "CREATED" ? "Created from PairFi AI suggestion" : row.sourceAgent === "PAIR_SCOUT" ? "Suggested by PairFi AI" : null,
+    label: status === "CREATED" ? "Created from DEXOMO AI suggestion" : row.sourceAgent === "PAIR_SCOUT" ? "Suggested by DEXOMO AI" : null,
   };
 }
 

@@ -1,5 +1,5 @@
 /**
- * PairFi Layer 1 terminal UI primitives.
+ * DEXOMO Layer 1 terminal UI primitives.
  *
  * Presentational only: no data fetching, no page logic, no chain or wallet access. Every primitive carries the
  * `.pf-terminal` token scope on its own root, so it renders correctly anywhere; wrap a page root in

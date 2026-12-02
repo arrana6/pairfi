@@ -466,7 +466,7 @@ export const casesB: [string, string, () => Promise<void>][] = [
     const nn = await submitManual(nonNative);
     const nnd = await detailAs(nonNative, nonNative.reviewer(), nn.proposalId, 1);
     await expectReviewError(approveProposal(nonNative.deps, nonNative.reviewer(), nn.proposalId, { revision: 1, expectedVersion: nnd.stateVersion, evidenceDigest: nnd.evidenceDigest, validationId: nnd.latestValidation!.id, idempotencyKey: "nn" }), 422);
-    const closed = await rejectProposal(h.deps, h.reviewer(), external.proposalId, { revision: 1, expectedVersion: ext.stateVersion, idempotencyKey: "close", reasonCode: "UNSUPPORTED_CREATION_GATEWAY", reason: "No PairFi gateway for external pools." }) as { decision: string };
+    const closed = await rejectProposal(h.deps, h.reviewer(), external.proposalId, { revision: 1, expectedVersion: ext.stateVersion, idempotencyKey: "close", reasonCode: "UNSUPPORTED_CREATION_GATEWAY", reason: "No DEXOMO gateway for external pools." }) as { decision: string };
     assert.equal(closed.decision, "REJECTED");
     assert.ok((await detailAs(h, h.owner(OWNER_A), external.proposalId, 1)).evidence.rationale.length > 0, "evidence remains accessible");
   }],

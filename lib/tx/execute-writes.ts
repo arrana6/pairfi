@@ -195,7 +195,7 @@ export async function executeWriteSteps<TAbi extends Abi = Abi>(input: {
   }
   const notReady = protocolNotReadyReason(activeChain.id);
   if (notReady || !isProtocolConfigured) {
-    setState({ stage: "failed", error: notReady ?? protocolNotReadyReason(activeChain.id) ?? "PairFi contracts are not configured." });
+    setState({ stage: "failed", error: notReady ?? protocolNotReadyReason(activeChain.id) ?? "DEXOMO contracts are not configured." });
     return null;
   }
   for (const step of steps) {

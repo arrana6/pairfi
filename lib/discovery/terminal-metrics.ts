@@ -1,11 +1,11 @@
 /**
- * PairFi Discovery - Layer 1 terminal window metrics: the data contract.
+ * DEXOMO Discovery - Layer 1 terminal window metrics: the data contract.
  *
  * PURE and client-safe. No Prisma, no database, no node-only imports. The server-side readers
  * (`terminal-metrics-sql.ts`) fetch plain rows and hand them to the builders in this file, so the
  * local read path and the hosted Discovery API produce byte-identical `windows` / `freshness`.
  *
- * Scope. Every number here describes what PairFi Discovery has INDEXED for one market (a Uniswap
+ * Scope. Every number here describes what DEXOMO Discovery has INDEXED for one market (a Uniswap
  * V2 pair or V4 pool on Robinhood Chain 4663). Nothing in this contract is, or implies, a claim about
  * every market or every swap on the chain. Layer 3 (chain 46630) is never read or mixed in.
  *
@@ -166,7 +166,7 @@ export type DiscoveryWindowMetrics = {
 export type DiscoveryTerminalWindows = { m5: DiscoveryWindowMetrics; h1: DiscoveryWindowMetrics };
 
 export type DiscoveryFreshness = {
-  /** Latest swap PairFi Discovery has indexed for this market, or null if none. */
+  /** Latest swap DEXOMO Discovery has indexed for this market, or null if none. */
   lastSwapAt: string | null;
   /** How far the venue's metrics stream is certified, capped at the latest window end. */
   metricsAsOf: string | null;

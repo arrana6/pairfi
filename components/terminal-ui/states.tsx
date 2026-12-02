@@ -6,7 +6,7 @@ import { presentNode } from "./values";
 
 /**
  * Honest-state primitives. Rules baked into the copy:
- *  - never claim full-chain coverage ("nothing here" means "nothing PairFi has indexed", not "nothing exists");
+ *  - never claim full-chain coverage ("nothing here" means "nothing DEXOMO has indexed", not "nothing exists");
  *  - never blame a local database or an operator setup the visitor cannot act on;
  *  - never fill a gap with a made-up value: an unavailable state shows no numbers at all.
  */
@@ -76,7 +76,7 @@ export function EmptyState({ title, description, action, icon, compact, classNam
 }
 
 export type IndexingStateProps = {
-  /** What is being indexed ("Robinhood Chain pools"). Renders as "PairFi is still indexing <scope>". */
+  /** What is being indexed ("Robinhood Chain pools"). Renders as "DEXOMO is still indexing <scope>". */
   scope?: string;
   title?: ReactNode;
   description?: ReactNode;
@@ -96,7 +96,7 @@ export function IndexingState({ scope, title, description, detail, action, compa
     <StateShell
       role="status"
       tone="neutral"
-      title={title ?? (scope ? `PairFi is still indexing ${scope}` : "PairFi is still indexing")}
+      title={title ?? (scope ? `DEXOMO is still indexing ${scope}` : "DEXOMO is still indexing")}
       description={description ?? INDEXING_DESCRIPTION}
       detail={detail}
       action={action}
@@ -118,7 +118,7 @@ export type UnavailableStateProps = {
   className?: string;
 };
 
-const UNAVAILABLE_DESCRIPTION = "PairFi could not load this data right now. No numbers are shown instead of guessed ones.";
+const UNAVAILABLE_DESCRIPTION = "DEXOMO could not load this data right now. No numbers are shown instead of guessed ones.";
 
 /** The data could not be loaded. role="alert" so assistive tech announces it. Never renders values. */
 export function UnavailableState({ title = "Data unavailable", description, detail, retry, compact, className }: UnavailableStateProps) {

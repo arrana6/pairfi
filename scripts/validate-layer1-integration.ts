@@ -1,5 +1,5 @@
 /**
- * PairFi Layer 1 — Agent F integration / QA composition checks (Wave 2 surface).
+ * DEXOMO Layer 1 — Agent F integration / QA composition checks (Wave 2 surface).
  *
  * Static + light import glue only. No database, no network, no indexer, no homepage flip.
  * Composes C/D/E seams without rewriting product files.
@@ -99,7 +99,7 @@ function main() {
   check("homepage flip still NO-GO (TERMINAL_HOME_HREF=/discovery)", () => {
     assert.equal(TERMINAL_HOME_HREF, "/discovery");
     assert.notEqual(TERMINAL_HOME_HREF, "/");
-    // Native home is the PairFi native markets entry (currently /markets), not the terminal.
+    // Native home is the DEXOMO native markets entry (currently /markets), not the terminal.
     assert.notEqual(NATIVE_HOME_HREF, "/discovery");
     assert.ok(typeof NATIVE_HOME_HREF === "string" && NATIVE_HOME_HREF.startsWith("/"));
     const home = read("app/(public)/page.tsx");

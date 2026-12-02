@@ -90,8 +90,8 @@ function MarketActions({ m, onDone }: { m: Market; onDone: () => void }) {
             <p className="text-xs text-muted-foreground">
               {m.status === "GRADUATED"
                 ? isV4Graduated(m)
-                  ? "This market graduated to Uniswap V4. Pausing sets protocol status and discovery only. The V4 pool stays on-chain. Public PairFi V4 trading is not enabled."
-                  : "This market graduated to a legacy V2 pool. Pausing sets protocol status and discovery; the Uniswap V2 pool itself cannot be halted by PairFi."
+                  ? "This market graduated to Uniswap V4. Pausing sets protocol status and discovery only. The V4 pool stays on-chain. Public DEXOMO V4 trading is not enabled."
+                  : "This market graduated to a legacy V2 pool. Pausing sets protocol status and discovery; the Uniswap V2 pool itself cannot be halted by DEXOMO."
                 : "Halts buy and sell on the bonding curve. Pause does not trap graduation if the target is already reached. Users keep their tokens; nothing is moved."}
             </p>
             <Input placeholder="Reason (recorded on-chain)" value={reason} onChange={(e) => setReason(e.target.value)} />

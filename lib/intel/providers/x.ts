@@ -19,7 +19,7 @@ export type XAccountIntel = {
 };
 
 /**
- * Official X posts require authenticated API access. PairFi does not scrape X.
+ * Official X posts require authenticated API access. DEXOMO does not scrape X.
  */
 export function lookupXAccount(input: {
   officialUrl?: string | null;
@@ -29,7 +29,7 @@ export function lookupXAccount(input: {
   const officialUrl = input.officialUrl ?? null;
   if (!token) {
     return providerResult("x", PROVIDER_STATUS.AUTH_REQUIRED, AVAILABILITY.AUTH_REQUIRED, {
-      reason: `${X_ENV_VAR} is required for official X post lookup. PairFi does not scrape X.`,
+      reason: `${X_ENV_VAR} is required for official X post lookup. DEXOMO does not scrape X.`,
       url: officialUrl,
       provenance: input.provenance ?? null,
       data: {

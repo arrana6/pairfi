@@ -21,7 +21,7 @@ export function discoveryPoolAddressLength(venueId: string): 42 | 66 | null {
 }
 
 export function wantPairFi(board: HomeBoard, venue: HomeVenue): boolean {
-  // PairFi rows have no proven 24h price change. Do not place them on these boards.
+  // DEXOMO rows have no proven 24h price change. Do not place them on these boards.
   if (board === "gainers" || board === "losers") return false;
   if (isDiscoveryScreenerVenue(venue)) return false;
   if (board === "pairfi") return true;

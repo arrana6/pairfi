@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Edit Agent",
-  description: "Update a PairFi agent. Saving changes does not submit a transaction.",
+  description: "Update a DEXOMO agent. Saving changes does not submit a transaction.",
 };
 
 export default async function EditAgentPage({ params }: { params: Promise<{ id: string }> }) {

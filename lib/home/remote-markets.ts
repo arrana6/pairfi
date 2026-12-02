@@ -113,7 +113,7 @@ export async function listRemoteHomeMarkets(input: {
   const loadNative = async () => {
     if (!input.native) return [];
     try { return await inFlight(`native:${previewHost}`, () => nativeCatalog(previewHost)); }
-    catch { nativeError = "PairFi markets unavailable"; return []; }
+    catch { nativeError = "DEXOMO markets unavailable"; return []; }
   };
   const loadDiscovery = async (pageOffset: number, nativeRows: NativeRankRow[] = []) => {
     const body = { board, venue, offset: pageOffset, limit, nativeRows };

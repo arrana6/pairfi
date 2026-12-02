@@ -45,6 +45,6 @@ export async function proxyAgentsApi(req: Request, options: { adminWallet?: stri
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     });
   } catch {
-    return Response.json({ error: "PairFi Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" }, { status: 503 });
+    return Response.json({ error: "DEXOMO Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" }, { status: 503 });
   }
 }

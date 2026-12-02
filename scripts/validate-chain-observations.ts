@@ -416,7 +416,7 @@ const marketsPage = readFileSync(path.join(root, "app/(public)/markets/page.tsx"
 const homeRoute = readFileSync(path.join(root, "app/api/home/markets/route.ts"), "utf8");
 assert.match(marketsPage, /HomeMarkets/);
 assert.doesNotMatch(marketsPage, /observations|uniswap-v4|discovery/);
-assert.match(homeRoute, /PairFi-launched markets only/);
+assert.match(homeRoute, /DEXOMO-launched markets only/);
 assert.doesNotMatch(homeRoute, /loadObservationCatalog|agentObservations/);
 const changed = execSync("git diff --name-only && git ls-files --others --exclude-standard", { cwd: root, encoding: "utf8" });
 assert.doesNotMatch(changed, /^contracts\//m);

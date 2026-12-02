@@ -3,7 +3,7 @@ import type { DiscoveryFreshness, DiscoveryTerminalWindows } from "@/lib/discove
 import type { MarketRef } from "@/lib/terminal/market-ref";
 
 /**
- * The reserved region of a Layer 1 market page where Layer 2 (Ask PairFi, New Launch Hunter, Momentum Scout,
+ * The reserved region of a Layer 1 market page where Layer 2 (Ask DEXOMO, New Launch Hunter, Momentum Scout,
  * Whale Watcher, RWA Scout, Pair Hunter and custom agents) attaches. Layer 1 mounts it once, passes the market
  * identity plus the same `windows` / `freshness` the page itself shows, and never fills it with its own
  * analysis. Layer 2 reads any further data through the Discovery API boundary, never the Discovery database.
@@ -29,7 +29,7 @@ export type IntelligenceSlotProps = {
   /** Stream / cursor freshness exactly as the page shows it. Absent when the data service did not send it. */
   freshness?: DiscoveryFreshness;
   /**
-   * Layer 2 content (Ask PairFi, scout summaries, custom agent panels). Nothing is rendered inside the
+   * Layer 2 content (Ask DEXOMO, scout summaries, custom agent panels). Nothing is rendered inside the
    * landmark when this is empty — the slot still reserves the region and exposes data-* hooks.
    */
   children?: ReactNode;

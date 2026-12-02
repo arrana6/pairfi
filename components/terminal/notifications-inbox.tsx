@@ -54,11 +54,11 @@ export function NotificationsInbox({
       </header>
       {unavailable ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-notifications-empty="unavailable">
-          Notifications are unavailable. PairFi will not invent an alert.
+          Notifications are unavailable. DEXOMO will not invent an alert.
         </p>
       ) : rows.length === 0 ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-sm text-muted-foreground" data-notifications-empty="true">
-          No notifications. PairFi will not invent an alert when the notification service has none for this account.
+          No notifications. DEXOMO will not invent an alert when the notification service has none for this account.
         </p>
       ) : (
         <ul className="space-y-3">
@@ -111,7 +111,7 @@ export function NotificationsInbox({
         <p className="text-sm text-muted-foreground">
           {EMAIL_PROVIDER_CONFIGURED
             ? "Email delivery is configured for qualifying notifications."
-            : "Email delivery is prepared in the agent service. No email provider is configured, so PairFi does not send agent email."}
+            : "Email delivery is prepared in the agent service. No email provider is configured, so DEXOMO does not send agent email."}
         </p>
       </section>
     </div>

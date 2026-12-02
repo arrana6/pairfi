@@ -10,7 +10,7 @@ import { stampHostedConfigResponse } from "@/lib/preview/hosted-trading-lock";
 /** Discovery-only processes have no 46630 database. Do not fill Native fields from Discovery. */
 /** Local only — Next typed routes forbid non-handler exports from route modules. */
 const NATIVE_UNCONFIGURED_MESSAGE =
-  "PairFi native 46630 data is not configured. Chain 4663 Discovery is unchanged and is not used in its place.";
+  "DEXOMO native 46630 data is not configured. Chain 4663 Discovery is unchanged and is not used in its place.";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ function nativeDatabaseConfigured(): boolean {
     nativeDatabaseUrl();
     return true;
   } catch (err) {
-    if (err instanceof Error && err.message === "PairFi native database is not configured.") return false;
+    if (err instanceof Error && err.message === "DEXOMO native database is not configured.") return false;
     throw err;
   }
 }
@@ -103,7 +103,7 @@ async function localGET() {
   } catch {
     // A configured Native database that cannot be read stays an error. Discovery rows are not a substitute.
     return error(
-      "PairFi native data could not be read. Discovery data was not substituted.",
+      "DEXOMO native data could not be read. Discovery data was not substituted.",
       503,
       undefined,
       "NATIVE_DATABASE_UNAVAILABLE",

@@ -1,4 +1,4 @@
-/** Application-layer agent records. These are not PairFi protocol state. */
+/** Application-layer agent records. These are not DEXOMO protocol state. */
 
 export const SUGGESTION_STATUSES = [
   "SUGGESTED",

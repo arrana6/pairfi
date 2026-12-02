@@ -73,7 +73,7 @@ export default function AdminRoles() {
     <div className="space-y-5">
       <PageHeader
         title="On-chain roles"
-        description="PairFi administrators are wallet addresses with ProtocolAccessManager roles. The number of admin wallets is not fixed. Contracts remain the authority — this UI only submits grantRole / revokeRole."
+        description="DEXOMO administrators are wallet addresses with ProtocolAccessManager roles. The number of admin wallets is not fixed. Contracts remain the authority — this UI only submits grantRole / revokeRole."
       />
       {!isSuper && (
         <p className="rounded border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">

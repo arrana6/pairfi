@@ -18,10 +18,10 @@ type Capability = {
 const CAPABILITIES: readonly Capability[] = [
   { href: "#terminal", label: "Discover", detail: "Boards below", stateLabel: "Read-only", icon: ScanSearch },
   { href: "#terminal", label: "Analyze", detail: "Open any row for its workspace", stateLabel: "Workspace", icon: LayoutPanelTop },
-  { href: "/agents/dyor", label: "PairFi AI", detail: "DYOR · Ask PairFi in a workspace", stateLabel: "No sign-in", icon: Sparkles },
+  { href: "/agents/dyor", label: "DEXOMO AI", detail: "DYOR · Ask DEXOMO in a workspace", stateLabel: "No sign-in", icon: Sparkles },
   { href: "#agents", label: "Scanners", detail: "Saved scan setups · run when the agents worker is enabled", stateLabel: "Sign-in", icon: Bot },
   { href: "/compare", label: "Compare", detail: "Watchlists not available yet", stateLabel: "Compare only", icon: GitCompareArrows },
-  { href: "/markets", label: "Launchpad", detail: `PairFi Markets · testnet ${ROBINHOOD_TESTNET_CHAIN_ID}`, stateLabel: "Testnet", icon: Rocket },
+  { href: "/markets", label: "Launchpad", detail: `DEXOMO Markets · testnet ${ROBINHOOD_TESTNET_CHAIN_ID}`, stateLabel: "Testnet", icon: Rocket },
 ];
 
 export function TerminalHeader({ status, search }: { status: BoardStatus; search: ReactNode }) {
@@ -37,7 +37,7 @@ export function TerminalHeader({ status, search }: { status: BoardStatus; search
         <div className="min-w-0 flex-1">{search}</div>
         <IndexStatus status={status} />
       </div>
-      <nav aria-label="PairFi capabilities" className="flex gap-1 overflow-x-auto border-t px-1.5 py-1.5 [scrollbar-width:none]">
+      <nav aria-label="DEXOMO capabilities" className="flex gap-1 overflow-x-auto border-t px-1.5 py-1.5 [scrollbar-width:none]">
         {CAPABILITIES.map(({ href, label, detail, stateLabel, icon: Icon }) => (
           <Link
             key={label}

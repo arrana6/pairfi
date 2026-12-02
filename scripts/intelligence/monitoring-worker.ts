@@ -1,5 +1,5 @@
 /**
- * PairFi monitoring worker CLI.
+ * DEXOMO monitoring worker CLI.
  *
  * Disabled by default. Does not auto-start from Next.js.
  * Safe modes:

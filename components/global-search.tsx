@@ -25,7 +25,7 @@ async function fetchSearch(q: string, terminalScope: boolean, signal?: AbortSign
 /**
  * Global search. Terminal scope is derived from pathname inside this component (no header edit):
  * on /discovery* the query uses scope=terminal so only Robinhood Chain (4663) Discovery hits appear.
- * Native PairFi (46630) never mixes onto the terminal surface.
+ * Native DEXOMO (46630) never mixes onto the terminal surface.
  */
 export function GlobalSearch({
   className,
@@ -100,10 +100,10 @@ export function GlobalSearch({
   const looksLikePoolId = looksLikeV4PoolId(debounced);
   const placeholder = terminalScope
     ? "Search Robinhood markets"
-    : "Search PairFi or Robinhood markets";
+    : "Search DEXOMO or Robinhood markets";
   const idleHint = terminalScope
     ? "Search Uniswap V2 and V4 pools on Robinhood Chain (4663) by name, symbol, token address, pool address, or V4 PoolId. Trading is not enabled."
-    : "Search a PairFi token or a Robinhood Chain market by name, symbol, contract, or pool.";
+    : "Search a DEXOMO token or a Robinhood Chain market by name, symbol, contract, or pool.";
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -271,7 +271,7 @@ function buildRows(
       ),
     });
   }
-  // Quote assets / narratives / creators are PairFi-native — omit on the 4663 terminal surface.
+  // Quote assets / narratives / creators are DEXOMO-native — omit on the 4663 terminal surface.
   if (!terminalScope) {
     for (const a of data.assets) {
       rows.push({

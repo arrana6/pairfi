@@ -1,5 +1,5 @@
 /**
- * PairFi Layer 1 screener / search validators (Agent C).
+ * DEXOMO Layer 1 screener / search validators (Agent C).
  *
  * Pure + light SSR markup checks. No database, no network, no indexer.
  * Run: node --import tsx scripts/validate-layer1-screener.ts

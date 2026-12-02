@@ -21,7 +21,7 @@ export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Notifications",
-  description: "In-app notifications for PairFi agents. Email delivery is prepared and no provider is configured.",
+  description: "In-app notifications for DEXOMO agents. Email delivery is prepared and no provider is configured.",
 };
 
 export default async function NotificationsPage() {

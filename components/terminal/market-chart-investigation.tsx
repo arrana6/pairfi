@@ -5,7 +5,7 @@ import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 
 /**
  * Chart and timeframe controls only.
- * Analyze with PairFi AI lives in the token agent rail so a tab change does not remount the chart.
+ * Analyze with DEXOMO AI lives in the token agent rail so a tab change does not remount the chart.
  */
 export function MarketChartInvestigation({
   chainId,

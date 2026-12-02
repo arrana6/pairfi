@@ -55,12 +55,12 @@ export function normalizeAddress(value: unknown): string | null {
 /** Only an exactly identified native secondary pair on the configured deployment is supported. */
 export function classifyCapability(action: ActionIdentity, deployment: { chainId: number; factory: string | null }): { capability: Capability; reason: string | null } {
   const unsupported = (reason: string) => ({ capability: "UNSUPPORTED_CREATION_GATEWAY" as const, reason });
-  if (action.kind !== "PAIRFI_SECONDARY_PAIR") return unsupported(`No PairFi creation gateway exists for ${action.kind.toLowerCase().replace(/_/g, " ")} opportunities.`);
+  if (action.kind !== "PAIRFI_SECONDARY_PAIR") return unsupported(`No DEXOMO creation gateway exists for ${action.kind.toLowerCase().replace(/_/g, " ")} opportunities.`);
   if (action.external) return unsupported("External pool subjects are research only.");
-  if (action.chainId !== deployment.chainId) return unsupported(`Chain ${action.chainId} is not the configured PairFi deployment chain.`);
-  if (!action.factory) return unsupported("No PairFi factory is identified for this action.");
+  if (action.chainId !== deployment.chainId) return unsupported(`Chain ${action.chainId} is not the configured DEXOMO deployment chain.`);
+  if (!action.factory) return unsupported("No DEXOMO factory is identified for this action.");
   // A missing deployment configuration is an outage (structural check unavailable), not a capability verdict.
-  if (deployment.factory && action.factory.toLowerCase() !== deployment.factory.toLowerCase()) return unsupported("Factory is not the configured PairFi native factory.");
+  if (deployment.factory && action.factory.toLowerCase() !== deployment.factory.toLowerCase()) return unsupported("Factory is not the configured DEXOMO native factory.");
   if (action.method !== SECONDARY_PAIR_METHOD) return unsupported(`Only ${SECONDARY_PAIR_METHOD} is supported.`);
   const base = normalizeAddress(action.baseToken);
   const quote = normalizeAddress(action.quoteAsset);

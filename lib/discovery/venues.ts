@@ -166,7 +166,7 @@ export function venueSpecs(chainId = discoveryChainId()): DiscoveryVenueSpec[] {
     },
     {
       venueId: PAIRFI_NATIVE_VENUE_ID,
-      name: "PairFi",
+      name: "DEXOMO",
       protocol: "PAIRFI_NATIVE",
       version: "1",
       classification: "PAIRFI_NATIVE",
@@ -175,9 +175,9 @@ export function venueSpecs(chainId = discoveryChainId()): DiscoveryVenueSpec[] {
       poolCreationEvent: "PairCreated (PairFiFactory) — not present on 4663",
       swapEvent: "BondingCurve Trade + optional V4 Swap after graduation",
       liquidityEvent: "curve reserves / V4 sidecar",
-      quoteBaseMethod: "PairFi quote asset registry",
-      pricingMethod: "existing PairFi indexer (separate process)",
-      notes: "PairFi is not deployed on 4663. Do not invent a factory. 46630 stays on the existing indexer.",
+      quoteBaseMethod: "DEXOMO quote asset registry",
+      pricingMethod: "existing DEXOMO indexer (separate process)",
+      notes: "DEXOMO is not deployed on 4663. Do not invent a factory. 46630 stays on the existing indexer.",
     },
   ];
 }

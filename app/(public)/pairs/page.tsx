@@ -43,7 +43,7 @@ function PairsInner() {
         <h1 className="text-2xl font-semibold tracking-tight">Pairs</h1>
         <p className="text-sm text-muted-foreground">Every market is a TOKEN / QUOTE relationship. Pick a quote asset to see everything trading against it.</p>
         <nav aria-label="Related pages" className="mt-2 text-sm text-muted-foreground">
-          <Link href="/markets" className="underline-offset-2 hover:underline">PairFi markets</Link>
+          <Link href="/markets" className="underline-offset-2 hover:underline">DEXOMO markets</Link>
           <span className="px-1.5" aria-hidden="true">·</span>
           <Link href="/analytics" className="underline-offset-2 hover:underline">Analytics</Link>
           <span className="px-1.5" aria-hidden="true">·</span>

@@ -109,7 +109,7 @@ export function parseStrategyConfig(input: unknown): ValidationResult<StrategyCo
   }
   const assetCategory = member(record.assetCategory, ASSET_CATEGORIES, "asset category", issues);
   const pairAvailability = member(record.pairAvailability, PAIR_AVAILABILITY, "pair availability", issues);
-  const pairFiMarket = member(record.pairFiMarket, PAIRFI_MARKET, "PairFi market existence", issues);
+  const pairFiMarket = member(record.pairFiMarket, PAIRFI_MARKET, "DEXOMO market existence", issues);
   const minimumLiquidityUsd = readNullableNumber(record.minimumLiquidityUsd, "Minimum liquidity", issues, 1_000_000_000_000);
   const minimumVolumeUsd = readNullableNumber(record.minimumVolumeUsd, "Minimum volume", issues, 1_000_000_000_000);
   const volumeGrowthPercent = readNullableNumber(record.volumeGrowthPercent, "Volume growth", issues, 100_000);
@@ -185,7 +185,7 @@ export function describeStrategy(config: StrategyConfig): { label: string; value
     { label: "Wallet accumulation", value: config.walletAccumulation ? "On" : "Off" },
     { label: "Age range", value: formatAge(config.ageRange) },
     { label: "Pair availability", value: optionLabel(PAIR_AVAILABILITY_OPTIONS, config.pairAvailability) },
-    { label: "PairFi market existence", value: optionLabel(PAIRFI_MARKET_OPTIONS, config.pairFiMarket) },
+    { label: "DEXOMO market existence", value: optionLabel(PAIRFI_MARKET_OPTIONS, config.pairFiMarket) },
     { label: "Confidence threshold", value: String(config.confidenceThreshold) },
   ];
 }

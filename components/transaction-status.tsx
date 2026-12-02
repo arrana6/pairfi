@@ -77,7 +77,7 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
       {unknown && !failed && <p className="mt-2 text-amber-300">{state.message}</p>}
       {(indexingDelayed || indexingPending) && (
         <p className={cn("mt-2", indexingDelayed ? "text-amber-300" : "text-muted-foreground")}>
-          {indexingDelayed ? "Confirmed on-chain. PairFi is still indexing the result; history may update shortly." : "Confirmed on-chain. Updating PairFi…"}
+          {indexingDelayed ? "Confirmed on-chain. DEXOMO is still indexing the result; history may update shortly." : "Confirmed on-chain. Updating DEXOMO…"}
         </p>
       )}
       {confirmed && state.error && <p className="mt-2 text-amber-300">{state.error}</p>}

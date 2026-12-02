@@ -20,7 +20,7 @@ export function hostedNativeUnavailableResponse(): Response {
   return Response.json(
     {
       error:
-        "PairFi native 46630 API is not configured. Token details and creator data stay unavailable until PAIRFI_NATIVE_API_URL and PAIRFI_NATIVE_API_TOKEN are set.",
+        "DEXOMO native 46630 API is not configured. Token details and creator data stay unavailable until PAIRFI_NATIVE_API_URL and PAIRFI_NATIVE_API_TOKEN are set.",
       code: "NATIVE_API_NOT_CONFIGURED",
     },
     { status: 503 },
@@ -73,7 +73,7 @@ export function withNativeApi<R extends Request, A extends unknown[]>(handler: (
       if (retry) outputHeaders.set("retry-after", retry);
       return new Response(await response.arrayBuffer(), { status: response.status, headers: outputHeaders });
     } catch {
-      return Response.json({ error: "PairFi native service is temporarily unavailable", code: "NATIVE_API_UNAVAILABLE" }, { status: 503 });
+      return Response.json({ error: "DEXOMO native service is temporarily unavailable", code: "NATIVE_API_UNAVAILABLE" }, { status: 503 });
     }
   };
 }

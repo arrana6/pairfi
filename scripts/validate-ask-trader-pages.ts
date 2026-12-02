@@ -44,9 +44,9 @@ async function main() {
       });
       for (const [name, path, chain] of [["native", `/pairs/${id(100)}`, "46630"], ["v4", `/discovery/markets/4663/uniswap-v4/${id(101)}`, "4663"]]) {
         await page.goto(`http://127.0.0.1:${port}${path}`);
-        await page.getByRole("link", { name: "Ask PairFi about this market", exact: true }).click();
+        await page.getByRole("link", { name: "Ask DEXOMO about this market", exact: true }).click();
         await page.getByLabel("Question about this market").fill("overview");
-        await page.getByRole("button", { name: "Ask PairFi", exact: true }).click();
+        await page.getByRole("button", { name: "Ask DEXOMO", exact: true }).click();
         await page.locator('[data-ask-result="partial"]').waitFor();
         assert.match(requests.filter(p => p.startsWith("/api/intel/ask/")).at(-1)!, new RegExp(`/ask/${chain}/`));
         await page.locator("#ask-pairfi").screenshot({ path: `docs/market-terminal/evidence/ask-trader-ui/page-${name}.png` });

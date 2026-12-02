@@ -5,7 +5,7 @@
 export const FEEDBACK_RECORD = "owner-feedback";
 export const FEEDBACK_MARK_CAP = 100;
 export const FEEDBACK_PRIVACY_COPY =
-  "This only changes alerts on your account. PairFi does not use it to train shared models.";
+  "This only changes alerts on your account. DEXOMO does not use it to train shared models.";
 
 export const FEEDBACK_LOGIC_VERSIONS = ["pool-watcher.v1", "new-launch-filter.v1"] as const;
 export type FeedbackLogicVersion = (typeof FEEDBACK_LOGIC_VERSIONS)[number];

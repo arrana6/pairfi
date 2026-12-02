@@ -290,7 +290,7 @@ export function CreateAgentFlow({
           />
           <SelectField
             id="pairfi-market"
-            label="PairFi market existence"
+            label="DEXOMO market existence"
             value={state.strategy.pairFiMarket}
             options={PAIRFI_MARKET_OPTIONS}
             onChange={(pairFiMarket) => setState((current) => ({ ...current, strategy: { ...current.strategy, pairFiMarket } }))}

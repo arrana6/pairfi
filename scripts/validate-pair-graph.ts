@@ -125,7 +125,7 @@ const gold = asset(GOLD, "GOLD", "Gold");
 const venues = new Map<string, DiscoveryVenueRecord>([
   [venueRowId(CHAIN, "uniswap-v4"), venue("uniswap-v4", "Uniswap V4", "UNISWAP_V4")],
   [venueRowId(CHAIN, "uniswap-v2"), venue("uniswap-v2", "Uniswap V2", "UNISWAP_V2")],
-  [venueRowId(CHAIN, PAIRFI_NATIVE_VENUE_ID), venue(PAIRFI_NATIVE_VENUE_ID, "PairFi", "PAIRFI_NATIVE")],
+  [venueRowId(CHAIN, PAIRFI_NATIVE_VENUE_ID), venue(PAIRFI_NATIVE_VENUE_ID, "DEXOMO", "PAIRFI_NATIVE")],
 ]);
 const assets = new Map([abc, weth, usdg, tsla, gold].map((a) => [a.id, a]));
 

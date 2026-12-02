@@ -36,7 +36,7 @@ export function executionConfigIssues(config: StrategyConfig, attached: Attached
     issues.push("Minimum age cannot exceed maximum age.");
   }
   if (config.pairAvailability === "unpaired" && config.pairFiMarket === "exists") {
-    issues.push("Unpaired assets cannot require an existing PairFi market.");
+    issues.push("Unpaired assets cannot require an existing DEXOMO market.");
   }
   const window = attached.scope?.window ?? null;
   if (config.walletAccumulation && (window === "5m" || window === "15m")) {

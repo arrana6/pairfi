@@ -668,7 +668,7 @@ function explainSignal(row: StoredSignal): string | null {
     case "MARKET_AGE":
       return `market age ${metric}h`;
     case "PAIR_MISSING_ON_PAIRFI":
-      return row.value > 0 ? "pair missing on PairFi" : "pair already listed on PairFi";
+      return row.value > 0 ? "pair missing on DEXOMO" : "pair already listed on DEXOMO";
     case "WALLET_ACTIVITY_SPIKE":
       return row.value > 0 ? "wallet activity spike" : "wallet activity quiet";
     default:

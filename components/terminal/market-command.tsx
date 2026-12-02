@@ -176,7 +176,7 @@ export function MarketCommandCenter({
     if (!bound || !market || !onAgentTab) {
       return (
         <section className={className} data-token-agents="unavailable">
-          <p className="pf-t-sm m-0 text-pf-fg-2">This market identity cannot be attached to PairFi agents.</p>
+          <p className="pf-t-sm m-0 text-pf-fg-2">This market identity cannot be attached to DEXOMO agents.</p>
         </section>
       );
     }
@@ -233,7 +233,7 @@ export function MarketCommandCenter({
     <section className="space-y-4" aria-label="Market command center">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Research</h2>
-        {bound ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi</a> : null}
+        {bound ? <a href="#ask-pairfi" className="rounded-lg border px-3 py-2 text-sm text-primary">Ask DEXOMO</a> : null}
       </div>
       {market ? (
         <IntelligenceSlot market={market} windows={windows} freshness={freshness}>

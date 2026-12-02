@@ -34,12 +34,12 @@ export function ProposalDetailView({
     <article aria-labelledby="proposal-title" className="space-y-4">
       <h1 id="proposal-title" className="text-xl font-semibold">{detail.labels.baseSymbol}/{detail.labels.quoteSymbol} · revision {detail.revision}</h1>
       {detail.superseded ? <p role="alert">This revision was superseded. <Link href={detail.successorHref ?? "#"}>Open the current revision</Link>.</p> : null}
-      {detail.capabilityLabel ? <p role="note"><strong>{detail.capabilityLabel}</strong>: PairFi cannot currently create this market. {detail.capabilityReason}</p> : null}
+      {detail.capabilityLabel ? <p role="note"><strong>{detail.capabilityLabel}</strong>: DEXOMO cannot currently create this market. {detail.capabilityReason}</p> : null}
       {detail.migrationNotice ? <p role="note">{detail.migrationNotice}</p> : null}
       <p role="status" aria-live="polite">Decision: {decisionLabel(detail)} · State: {detail.state} · Readiness: {detail.readiness}{detail.readiness === "LOCKED" ? " (Trading is locked in this preview)" : ""}</p>
       {message ? <p role="status" aria-live="assertive">{message}</p> : null}
       <section aria-label="Action identity">
-        <h2 className="font-medium">Proposed PairFi action</h2>
+        <h2 className="font-medium">Proposed DEXOMO action</h2>
         <dl className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
           <div><dt>Action</dt><dd>{a.kind}{a.method ? ` · ${a.method}` : ""}</dd></div>
           <div><dt>Chain / deployment</dt><dd className="break-all">{a.chainId} · {a.deploymentId ?? "default"} · factory {a.factory ?? "unknown"}</dd></div>
@@ -83,7 +83,7 @@ export function ProposalDetailView({
             <button type="button" onClick={onOpenReject} disabled={busy || !detail.allowedActions.reject.allowed} aria-describedby="reject-reason">Reject proposal</button>
           </>
         ) : null}
-        {detail.viewer.includes("CREATOR") && detail.links.handoff ? <Link href={detail.links.handoff}>Open PairFi action</Link> : null}
+        {detail.viewer.includes("CREATOR") && detail.links.handoff ? <Link href={detail.links.handoff}>Open DEXOMO action</Link> : null}
       </div>
       <p id="refresh-reason" className="text-xs">{detail.allowedActions.refresh.reason ?? ""}</p>
       {detail.viewer.includes("REVIEWER") ? <p id="approve-reason" className="text-xs">{detail.allowedActions.approve.reason ?? detail.confirmation}</p> : null}

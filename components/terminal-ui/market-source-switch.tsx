@@ -19,7 +19,7 @@ export type MarketSourceSwitchProps = {
 };
 
 /**
- * Market source selector: Terminal (Robinhood Chain 4663, read-only) or Native (PairFi, 46630).
+ * Market source selector: Terminal (Robinhood Chain 4663, read-only) or Native (DEXOMO, 46630).
  *
  * NAVIGATION ONLY. It renders two plain links. It never touches wallet, wagmi or chain configuration, and it adds no
  * trading affordance. The two chains are never shown mixed: each segment names its own chain id.

@@ -83,7 +83,7 @@ export function composeAskDraft(context: AskContext): AskAiDraft {
 }
 
 function observedLanguage(text: string): string {
-  if (/^(Observed|PairFi found|Available data shows|No evidence was found|Data is unavailable)/i.test(text)) {
+  if (/^(Observed|(?:PairFi|DEXOMO) found|Available data shows|No evidence was found|Data is unavailable)/i.test(text)) {
     return text;
   }
   return `Available data shows: ${text}`;
@@ -163,7 +163,7 @@ function presenceFact(report: DyorReport, key: keyof DyorReport["externalPresenc
     topic: "external",
     claim: row.reason
       ? `Data is unavailable or limited for ${key}: ${row.reason}`
-      : `PairFi found ${key} status ${row.status}.`,
+      : `DEXOMO found ${key} status ${row.status}.`,
     evidenceIds: row.evidenceIds,
   };
 }
@@ -192,7 +192,7 @@ function collectUnknowns(report: DyorReport, intent: AskIntent): string[] {
   }
   if (intent === "external") {
     maybe(report.externalPresence.coinmarketcap.status === "AUTH_REQUIRED", "CoinMarketCap requires CMC_API_KEY.");
-    maybe(report.externalPresence.x.status === "AUTH_REQUIRED", "X posts require X_BEARER_TOKEN. PairFi does not scrape X.");
+    maybe(report.externalPresence.x.status === "AUTH_REQUIRED", "X posts require X_BEARER_TOKEN. DEXOMO does not scrape X.");
   }
   return out;
 }

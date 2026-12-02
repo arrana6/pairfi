@@ -154,7 +154,7 @@ export default function AdminFees() {
         </Panel>
       </div>
 
-      <Panel title="Secondary pair activation fee" description="USD-denominated (1e18 = $1), converted to the selected quote asset at activation. 100% goes to the PairFi treasury contract. First / primary pair remains free.">
+      <Panel title="Secondary pair activation fee" description="USD-denominated (1e18 = $1), converted to the selected quote asset at activation. 100% goes to the DEXOMO treasury contract. First / primary pair remains free.">
         <div className="space-y-1">
           <Label className="text-xs">Activation fee (USD)</Label>
           <Input value={activationUsd} onChange={(e) => setActivationUsd(e.target.value)} placeholder={oc ? formatUnits(BigInt(oc.secondaryPairActivationFeeUsd || "0"), 18) : ""} />

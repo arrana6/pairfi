@@ -38,7 +38,7 @@ export default function CategoriesPage() {
         <p className="kicker">Discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
         <p className="text-sm text-muted-foreground">
-          Browse PairFi by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
+          Browse DEXOMO by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
         </p>
       </div>
 

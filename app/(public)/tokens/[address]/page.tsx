@@ -79,7 +79,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
         <p className="mb-3 text-sm text-muted-foreground">
           One token contract can have multiple markets. Select a specific pair — no market is chosen automatically.
         </p>
-        {data.markets.length > 0 && <MarketTable markets={data.markets} emptyMessage="No PairFi markets indexed for this token." />}
+        {data.markets.length > 0 && <MarketTable markets={data.markets} emptyMessage="No DEXOMO markets indexed for this token." />}
         {(data.discoveredMarkets?.length ?? 0) > 0 && (
           <div className="mt-4 space-y-2">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Robinhood discovered markets</p>

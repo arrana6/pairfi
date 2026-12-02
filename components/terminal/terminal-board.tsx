@@ -27,7 +27,7 @@ const BOARDS = [
 
 const VENUES = [
   ["all", "All"],
-  ["pairfi", "PairFi"],
+  ["pairfi", "DEXOMO"],
   ["uniswap-v4", "Uniswap V4"],
   ["uniswap-v2", "Uniswap V2"],
 ] as const;
@@ -149,7 +149,7 @@ function TerminalBoardInner() {
         {q ? (
           <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground" role="status">
             <Search className="size-3.5" aria-hidden />
-            Search results for <span className="font-medium text-foreground">“{q}”</span> across PairFi and Robinhood Chain markets.
+            Search results for <span className="font-medium text-foreground">“{q}”</span> across DEXOMO and Robinhood Chain markets.
             <Link href={href({ q: undefined, offset: undefined })} className="ml-auto text-primary">Back to {BOARD_LABEL[board]}</Link>
           </div>
         ) : (
@@ -226,7 +226,7 @@ function TerminalBoardInner() {
               </label>
               <button type="submit" className="h-8 rounded-md border px-2.5 text-xs">Apply</button>
               <Link href={href({ minLiq: undefined, maxLiq: undefined, minVol: undefined, maxVol: undefined, active: undefined, offset: undefined })} className="text-xs text-primary">Reset</Link>
-              {sp.get("minVol") || sp.get("maxVol") ? <p className="basis-full text-xs text-muted-foreground">Discovery volume uses a complete USDG 24-hour window. PairFi volume is the stored 24-hour trade sum, not a cursor-certified window. Missing values stay out of these bounds.</p> : null}
+              {sp.get("minVol") || sp.get("maxVol") ? <p className="basis-full text-xs text-muted-foreground">Discovery volume uses a complete USDG 24-hour window. DEXOMO volume is the stored 24-hour trade sum, not a cursor-certified window. Missing values stay out of these bounds.</p> : null}
             </form>
             <BoardScanners board={board} boardLabel={BOARD_LABEL[board]} />
           </>
@@ -309,7 +309,7 @@ function TerminalBoardInner() {
           </div>
         ) : null}
       </div>
-      <p className="px-1 text-[11px] text-muted-foreground">— means the value is not reported for that market. PairFi never fills missing prices, liquidity, or volume with zeros.</p>
+      <p className="px-1 text-[11px] text-muted-foreground">— means the value is not reported for that market. DEXOMO never fills missing prices, liquidity, or volume with zeros.</p>
     </section>
   );
 }
@@ -450,7 +450,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
                     <span className="mono block text-[10px] text-muted-foreground">{market.baseAddress ? shortHex(market.baseAddress) : market.name}</span>
                   </Link>
                 </td>
-                <td className="px-3 text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "PairFi" : "—")}</td>
+                <td className="px-3 text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "DEXOMO" : "—")}</td>
                 <td className="whitespace-nowrap px-3 text-xs text-muted-foreground">{searchChain(market.source)}</td>
                 <td className="tabular px-3 text-right">{dash(market.priceUsd, (value) => formatUsd(value, false))}</td>
                 <td className="tabular px-3 text-right">{dash(market.liquidityUsd, (value) => formatUsd(value))}</td>
@@ -467,7 +467,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
             <Link href={searchHref(market)} className="flex items-center gap-3 px-3 py-2.5 active:bg-primary/[0.06]">
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate font-medium">{market.symbol}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "PairFi" : "—")} · {searchChain(market.source)}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "DEXOMO" : "—")} · {searchChain(market.source)}</span>
               </span>
               <span className="tabular shrink-0 text-right text-sm">{dash(market.priceUsd, (value) => formatUsd(value, false))}</span>
             </Link>
@@ -519,7 +519,7 @@ function BoardTable({ rows, loading, offset, sort, sortAsc, sortHref }: { rows?:
                       {row.base.symbol}<span className="text-muted-foreground">/{row.quote.symbol}</span>
                     </span>
                     <span className="block max-w-[220px] truncate text-[11px] text-muted-foreground">
-                      {row.native ? "PairFi-native" : row.base.name || row.pair}
+                      {row.native ? "DEXOMO-native" : row.base.name || row.pair}
                     </span>
                   </span>
                 </Link>
@@ -697,7 +697,7 @@ function freshnessLead(freshness: TerminalIndexerFreshness | string) {
 }
 
 function venueName(venueId: string | undefined) {
-  if (venueId === "pairfi" || venueId === "pairfi-native") return "PairFi";
+  if (venueId === "pairfi" || venueId === "pairfi-native") return "DEXOMO";
   if (venueId === "uniswap-v4") return "Uniswap V4";
   if (venueId === "uniswap-v2") return "Uniswap V2";
   if (venueId === "uniswap-v3") return "Uniswap V3";

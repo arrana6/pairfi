@@ -177,7 +177,7 @@ async function readOk(result: { status: number; body: unknown }): Promise<unknow
 
 function errorMessage(body: unknown): string {
   const error = record(body).error;
-  return typeof error === "string" && error.trim() ? error : "PairFi Agents service is temporarily unavailable.";
+  return typeof error === "string" && error.trim() ? error : "DEXOMO Agents service is temporarily unavailable.";
 }
 
 function record(value: unknown): Record<string, unknown> {

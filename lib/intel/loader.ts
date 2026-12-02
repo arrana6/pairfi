@@ -16,7 +16,7 @@ export async function loadDyorBundle(input: {
   const now = input.now ?? new Date();
   const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   // Hosted Preview never opens either database. Local Discovery rows use the
-  // discovery client; PairFi token, metadata, and holders stay on the native client.
+  // discovery client; DEXOMO token, metadata, and holders stay on the native client.
   if (process.env.VERCEL === "1") {
     throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
   }

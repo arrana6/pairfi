@@ -34,7 +34,7 @@ export type AdminSessionLookup =
 export async function createSession(wallet: string, meta: { ip?: string; userAgent?: string }, nonce: string) {
   const normalized = normalizeAdminWallet(wallet);
   const roles = await verifiedRoles(normalized as Address);
-  if (!hasAdminPermission(roles)) throw new AdminAuthError("Wallet has no PairFi admin role on chain 46630.", 403, "ADMIN_NOT_FOUND");
+  if (!hasAdminPermission(roles)) throw new AdminAuthError("Wallet has no DEXOMO admin role on chain 46630.", 403, "ADMIN_NOT_FOUND");
   const sid = newAdminSessionId();
   const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000);
   const token = await encodeAdminSessionCookieValue({ sid, wallet: normalized, expiresAt });

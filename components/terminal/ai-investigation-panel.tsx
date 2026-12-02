@@ -241,7 +241,7 @@ function AnalyzeButton({ running, onClick }: { running: boolean; onClick: () => 
         running ? "cursor-wait bg-pf-accent/10 text-pf-accent" : "bg-pf-accent/15 text-pf-accent hover:bg-pf-accent/25",
       )}
     >
-      {running ? "Analyzing…" : "Analyze with PairFi AI"}
+      {running ? "Analyzing…" : "Analyze with DEXOMO AI"}
     </button>
   );
 }
@@ -267,9 +267,9 @@ function InvestigationBody({
 }) {
   const shown = phase.kind === "report" ? phase.report : phase.kind === "running" ? phase.report : null;
   return (
-    <section className="min-w-0 border border-pf-line bg-pf-ink-1 p-3" aria-label="PairFi AI investigation" aria-busy={phase.kind === "running"}>
+    <section className="min-w-0 border border-pf-line bg-pf-ink-1 p-3" aria-label="DEXOMO AI investigation" aria-busy={phase.kind === "running"}>
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-pf-line pb-2">
-        <h3 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">PairFi AI</h3>
+        <h3 className="pf-t-sm m-0 font-semibold uppercase tracking-[0.08em] text-pf-fg-1">DEXOMO AI</h3>
         <p className="pf-t-xs m-0 min-w-0 break-words text-pf-fg-3">
           {pairLabel} · chain {chainId} · {venueId} · {windowChoice.label}
         </p>
@@ -289,7 +289,7 @@ function InvestigationBody({
       {phase.kind === "auth" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message} Sign in to investigate this market.</p> : null}
       {phase.kind === "unsupported" ? <p className="pf-t-sm m-0 mt-3 text-pf-fg-2">{phase.message}</p> : null}
       {phase.kind === "error" ? (
-        <p className="pf-t-sm m-0 mt-3 break-words text-pf-fg-2">{phase.message} Analyze with PairFi AI again to retry.</p>
+        <p className="pf-t-sm m-0 mt-3 break-words text-pf-fg-2">{phase.message} Analyze with DEXOMO AI again to retry.</p>
       ) : null}
       {phase.kind === "running" ? <p className="pf-t-sm m-0 mt-3 break-words text-pf-fg-2">Running · {phase.label}</p> : null}
       {shown ? (

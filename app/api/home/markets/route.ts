@@ -7,7 +7,7 @@ import { fillFromMarketSummaries } from "@/lib/home/native-display";
 
 export const dynamic = "force-dynamic";
 
-/** Public V1 lists PairFi-launched markets only. External discovery stays on its own routes. */
+/** Public V1 lists DEXOMO-launched markets only. External discovery stays on its own routes. */
 async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   try {

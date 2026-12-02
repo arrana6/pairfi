@@ -112,7 +112,7 @@ function empty(nativeError: string | null, count = 0): PublicNativeMarketsResult
 }
 
 /**
- * Public V1 market list. PairFi-launched rows only.
+ * Public V1 market list. DEXOMO-launched rows only.
  * Does not read the external discovery catalog or the discovery oracle.
  */
 export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {}): Promise<PublicNativeMarketsResult> {
@@ -120,7 +120,7 @@ export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {
   const { limit, offset } = filters;
   const finish = (result: PublicNativeMarketsResult): PublicNativeMarketsResult => ({
     ...result, filters,
-    publicData: { available: !result.nativeError, source: "PairFi Native · 46630", coverage: "complete", scope: `Native markets page · ${nativeFilterQuery(filters)}`, asOf: null },
+    publicData: { available: !result.nativeError, source: "DEXOMO Native · 46630", coverage: "complete", scope: `Native markets page · ${nativeFilterQuery(filters)}`, asOf: null },
   });
   try {
     const follows = await indexerFollowsLiveFactory({ throwOnError: true });
@@ -180,7 +180,7 @@ export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {
         createdAt: p.createdAt.toISOString(),
         lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
         venueId: "pairfi-native",
-        venueLabel: "PairFi",
+        venueLabel: "DEXOMO",
         classification: CLASSIFICATION.PAIRFI_NATIVE,
         chainId: ROBINHOOD_TESTNET_CHAIN_ID,
         chainLabel: "Robinhood Chain Testnet · 46630",

@@ -54,7 +54,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
     <div className="space-y-4">
       <QueryStatus view={view} label="Market data" retry={query.retry} />
       <PairHero market={m} />
-      <a href="#ask-pairfi" className="inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm text-primary">Ask PairFi about this market</a>
+      <a href="#ask-pairfi" className="inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm text-primary">Ask DEXOMO about this market</a>
       <PairMarketOverview market={m} />
 
       {m.status === "GRADUATED" && m.dataSource !== "live" && (
@@ -69,9 +69,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
           This market is paused by protocol risk controls.{" "}
           {isV4Graduated(m)
-            ? "The Uniswap V4 pool remains on-chain. Public PairFi V4 trading is not enabled. PairFi does not send paused markets back to the bonding curve."
+            ? "The Uniswap V4 pool remains on-chain. Public DEXOMO V4 trading is not enabled. DEXOMO does not send paused markets back to the bonding curve."
             : m.ammPool
-              ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
+              ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; DEXOMO does not route trades to paused markets."
               : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}
         </div>
       )}
@@ -154,7 +154,7 @@ function OverviewPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["dat
   const venue = tradingVenue(m);
   const lifecycle =
     m.status === "ACTIVE_CURVE"
-      ? "This pair is trading on the PairFi bonding curve."
+      ? "This pair is trading on the DEXOMO bonding curve."
       : m.status === "GRADUATING"
         ? "Graduation target reached. Curve buying is halted until graduation is finalized."
         : m.status === "GRADUATED" && isV4Graduated(m)
@@ -204,7 +204,7 @@ function QuoteAssetHealth({ m }: { m: NonNullable<ReturnType<typeof useMarket>["
       </div>
       <p className="mt-3 text-[11px] text-muted-foreground">
         Reference USD prices {m.dataSource === "live" ? "come from Robinhood DEX / CoinGecko market data" : "come from the Chainlink-style oracle configured in the Asset Registry"} and are used for valuation and analytics only — never as an execution price.
-        {m.quote.type === "STOCK_TOKEN" && " Stock Tokens are issued by a third party and provide economic exposure to the underlying security; corporate actions are handled by the issuer's on-chain multiplier, not by PairFi."}
+        {m.quote.type === "STOCK_TOKEN" && " Stock Tokens are issued by a third party and provide economic exposure to the underlying security; corporate actions are handled by the issuer's on-chain multiplier, not by DEXOMO."}
       </p>
     </div>
   );
@@ -329,7 +329,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
             <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2")} />
             <Row k={IDENTITY_LABELS.v2Pool} v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
             {m.dataSource === "live" ? (
-              <Row k="Liquidity lock" v="Not a PairFi-graduated pool — lock status is not claimed" />
+              <Row k="Liquidity lock" v="Not a DEXOMO-graduated pool — lock status is not claimed" />
             ) : (
               <>
                 <Row k="Liquidity lock" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
@@ -350,13 +350,13 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "Liquidity begins at graduation" : "Add / remove liquidity"}</h3>
         {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after PairFi&apos;s Robinhood 4663 deployment.
+            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after DEXOMO&apos;s Robinhood 4663 deployment.
           </p>
         ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
               {m.dataSource === "live"
-                ? "This pool lives on Robinhood Chain. PairFi does not custody or lock this liquidity."
+                ? "This pool lives on Robinhood Chain. DEXOMO does not custody or lock this liquidity."
                 : "The graduation liquidity is locked permanently and can never be removed by anyone — including the protocol. Additional LPs can add or remove their own liquidity directly on Uniswap."}
             </p>
             {isV2Graduated(m) && m.ammPool && (

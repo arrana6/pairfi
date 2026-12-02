@@ -13,7 +13,7 @@ import {
   type GraduationKind,
 } from "@/lib/graduation";
 
-/** Official Uniswap V4 PoolManager on Robinhood 4663. Not a PairFi contract. PairFi is not deployed there. */
+/** Official Uniswap V4 PoolManager on Robinhood 4663. Not a DEXOMO contract. DEXOMO is not deployed there. */
 export const OFFICIAL_UNISWAP_V4_POOL_MANAGER_4663 = "0x8366a39CC670B4001A1121B8F6A443A643e40951";
 
 export const IDENTITY_LABELS = {
@@ -25,7 +25,7 @@ export const IDENTITY_LABELS = {
   hook: "Graduation Hook",
 } as const;
 
-/** Demo fixtures only. Intentionally not local-fork PairFi addresses. */
+/** Demo fixtures only. Intentionally not local-fork DEXOMO addresses. */
 export const FRONTEND_STATE_FIXTURES = {
   ACTIVE_CURVE: {
     status: "ACTIVE_CURVE",

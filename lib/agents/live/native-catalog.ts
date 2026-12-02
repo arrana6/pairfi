@@ -40,7 +40,7 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
   if (catalogOverride) return catalogOverride();
   const base = nativeApiBase(env);
   if (!base) {
-    return { available: false, reason: "PairFi native API is not configured.", pairs: [], quotes: [] };
+    return { available: false, reason: "DEXOMO native API is not configured.", pairs: [], quotes: [] };
   }
   try {
     const [markets, assets] = await Promise.all([
@@ -48,11 +48,11 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
       nativeGet(base, "/api/assets?status=ACTIVE", previewHost, env),
     ]);
     const pairs = readPairs(markets);
-    if (!pairs) return { available: false, reason: "PairFi native API returned an unexpected market payload.", pairs: [], quotes: [] };
+    if (!pairs) return { available: false, reason: "DEXOMO native API returned an unexpected market payload.", pairs: [], quotes: [] };
     const quotes = readQuotes(assets, pairs);
     return { available: true, reason: null, pairs, quotes };
   } catch {
-    return { available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] };
+    return { available: false, reason: "DEXOMO native API is unavailable.", pairs: [], quotes: [] };
   }
 }
 

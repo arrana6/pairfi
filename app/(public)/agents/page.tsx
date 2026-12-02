@@ -13,7 +13,7 @@ export const maxDuration = 60;
 export const metadata: Metadata = {
   title: "Agentic Terminal",
   description:
-    "PairFi Agentic Terminal: Watchers & Hunters, Pair Scout, DYOR, and Pair Builder. Create agents that observe Discovery markets with evidence. Trade Copilot and Autonomous Trader are not available in V1. Execute stays locked.",
+    "DEXOMO Agentic Terminal: Watchers & Hunters, Pair Scout, DYOR, and Pair Builder. Create agents that observe Discovery markets with evidence. Trade Copilot and Autonomous Trader are not available in V1. Execute stays locked.",
 };
 
 export default async function AgentsPage() {

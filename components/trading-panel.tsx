@@ -246,7 +246,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     : liveDiscovery
       ? "Live Robinhood pools are discovery-only here"
     : !isProtocolConfigured
-      ? "PairFi contracts are not configured for this network"
+      ? "DEXOMO contracts are not configured for this network"
     : !isConnected
     ? PUBLIC_COPY.walletRequired
     : walletChainId != null && walletChainId !== activeChain.id
@@ -407,14 +407,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   if (onV4 && !showV4Trading) {
     const v4DisabledReason = !v4Enabled
-      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public PairFi V4 trading is not enabled. PairFi does not send this market back to the bonding curve or the V2 router."
+      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public DEXOMO V4 trading is not enabled. DEXOMO does not send this market back to the bonding curve or the V2 router."
       : !v4Gate.ok && v4Gate.code === "WRONG_CHAIN"
         ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. V4 trading is only available on Robinhood Chain."
         : !v4Gate.ok && v4Gate.code === "POOL_ID_MISMATCH"
           ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTE_MISMATCH}`
           : !v4Gate.ok && v4Gate.code === "METADATA_UNAVAILABLE"
             ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTING_METADATA_UNAVAILABLE}`
-            : "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not send this market back to the bonding curve or the V2 router.";
+            : "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. DEXOMO does not send this market back to the bonding curve or the V2 router.";
     return (
       <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
         <div className="flex items-center justify-between gap-2">
@@ -472,7 +472,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           <MarketStatusBadge market={m} />
         </div>
         <p className="text-xs text-muted-foreground">
-          This market has left the bonding curve. PairFi is not offering a trade route for it here.
+          This market has left the bonding curve. DEXOMO is not offering a trade route for it here.
         </p>
       </div>
     );
@@ -535,7 +535,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             label="Fee"
             hint={
               showV4Trading
-                ? "Uniswap V4 pool fee paid to liquidity providers. PairFi does not add a post-graduation trading fee."
+                ? "Uniswap V4 pool fee paid to liquidity providers. DEXOMO does not add a post-graduation trading fee."
                 : onAmm
                   ? "Legacy Uniswap V2 pool fee (0.30%) paid to liquidity providers."
                   : "Estimated fee deducted from this trade."

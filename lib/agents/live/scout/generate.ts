@@ -103,7 +103,7 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
 function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSummary: string | null, stale: boolean): string[] {
   const lines = [`Potential secondary pair for the existing ${primary.baseSymbol} token.`];
   if (primary.volume24hUsd != null && Number(primary.volume24hUsd) > 0) {
-    lines.push(`PairFi 24h volume is ${primary.volume24hUsd} USD.`);
+    lines.push(`DEXOMO 24h volume is ${primary.volume24hUsd} USD.`);
   }
   if (primary.tradeCount != null && primary.tradeCount > 0) lines.push(`${primary.tradeCount} indexed trades on the primary pair.`);
   if (primary.buyCount != null && primary.sellCount != null) {
@@ -113,7 +113,7 @@ function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSum
     lines.push(`Indexed price moved from the launch price ${primary.launchPriceUsd} to ${primary.priceUsd}.`);
   }
   if (trendSummary) lines.push(trendSummary);
-  lines.push(`${quote.symbol} is an active PairFi quote with a healthy oracle.`);
+  lines.push(`${quote.symbol} is an active DEXOMO quote with a healthy oracle.`);
   if (stale) lines.push("Latest indexed trade is older than 7 days.");
   return lines;
 }

@@ -1,6 +1,6 @@
 /**
  * Pair creation is strategy-specific.
- * Generic callers must not assume every pair has a bonding curve, a PairFi creator, or graduation.
+ * Generic callers must not assume every pair has a bonding curve, a DEXOMO creator, or graduation.
  * V1 only prepares PairFiSecondaryPairStrategy for the deployed launchSecondaryPair() call.
  */
 

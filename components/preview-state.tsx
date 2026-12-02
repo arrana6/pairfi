@@ -21,8 +21,8 @@ export function previewKindFromConfig(
 ): PreviewKind | null {
   if (!config) return null;
   if (config.previewLockTrading) return "PRIVATE PREVIEW";
-  // dataMode=demo means PairFi indexer discovery (31337 and 46630). Only the local Anvil
-  // catalog is a product preview — Robinhood Testnet is real indexed PairFi markets.
+  // dataMode=demo means DEXOMO indexer discovery (31337 and 46630). Only the local Anvil
+  // catalog is a product preview — Robinhood Testnet is real indexed DEXOMO markets.
   if (config.dataMode === "demo" && config.chain?.local) return "PREVIEW";
   return null;
 }

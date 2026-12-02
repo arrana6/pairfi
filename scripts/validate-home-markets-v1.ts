@@ -1,5 +1,5 @@
 /**
- * PairFi V1 home market explorer tests. Deterministic. No hosted DB. No 4663 writes.
+ * DEXOMO V1 home market explorer tests. Deterministic. No hosted DB. No 4663 writes.
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -72,7 +72,7 @@ function testPairFiFirstAndTrending() {
 }
 
 function testVenueChips() {
-  assert.equal(venueChipLabel({ classification: "PAIRFI_NATIVE" }), "PairFi");
+  assert.equal(venueChipLabel({ classification: "PAIRFI_NATIVE" }), "DEXOMO");
   assert.equal(venueChipLabel({ venueId: "uniswap-v4" }), "Uniswap V4");
   assert.equal(venueChipLabel({ venueId: "uniswap-v2" }), "Uniswap V2");
 }
@@ -85,10 +85,10 @@ function testPublicV1Surfaces() {
   assert.match(read("app/(public)/markets/page.tsx"), /href: "\/launch"/);
   assert.doesNotMatch(home, /<DiscoveryNav|<PairExamples|useMarkets/);
   const markets = read("components/home-markets.tsx");
-  assert.match(markets, /PAIRFI MARKETS/);
+  assert.match(markets, /DEXOMO MARKETS/);
   assert.doesNotMatch(markets, /Live Robinhood Markets|uniswap-v4/);
   assert.doesNotMatch(markets, /placeholder=\"Search/);
-  assert.match(markets, /PairFi-native/);
+  assert.match(markets, /DEXOMO-native/);
   const header = read("components/site-header.tsx");
   assert.match(header, /TERMINAL_HOME_HREF/);
   assert.match(header, /GlobalSearch/);
@@ -104,7 +104,7 @@ function testPublicV1Surfaces() {
   assert.match(workspace, /Robinhood Chain \{DISCOVERY_CHAIN_ID\}/);
   assert.doesNotMatch(market, /<TradingPanel/);
   assert.doesNotMatch(workspace, /<TradingPanel/);
-  assert.match(read("components/pair-hero.tsx"), /PairFi Native/);
+  assert.match(read("components/pair-hero.tsx"), /DEXOMO Native/);
   assert.equal(existsSync(resolve(ROOT, "components/discovery/pair-passport.tsx")), true);
   assert.equal(existsSync(resolve(ROOT, "app/(public)/discovery/assets/[address]/graph/page.tsx")), true);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/passport.ts")), true);

@@ -120,7 +120,7 @@ function pairFiRow(p: {
     createdAt: p.createdAt.toISOString(),
     lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
     venueId: "pairfi-native",
-    venueLabel: "PairFi",
+    venueLabel: "DEXOMO",
     classification: CLASSIFICATION.PAIRFI_NATIVE,
     chainId: ROBINHOOD_TESTNET_CHAIN_ID,
     chainLabel: "Robinhood Chain Testnet · 46630",
@@ -341,7 +341,7 @@ export async function listHomeMarkets(params: {
       native = await indexerFollowsLiveFactory({ throwOnError: true });
     } catch {
       native = false;
-      nativeError = "PairFi markets unavailable";
+      nativeError = "DEXOMO markets unavailable";
     }
   }
   if (oracleConfigured()) {
@@ -360,11 +360,11 @@ export async function listHomeMarkets(params: {
           FROM "Pair" p JOIN "Asset" a ON a.address=p."quoteAsset" WHERE NOT p.hidden ${nativeQuarantineSql()} ORDER BY p."pairId" LIMIT 201`;
         nativeRanks=ranks.map(row=>({...row,created:row.created.toISOString(),last:row.last?.toISOString()??null}));
         if (nativeRanks.length > 200) throw new Error("Native federation limit exceeded");
-      } catch (err) { nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable"; nativeRanks=[]; }
+      } catch (err) { nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "DEXOMO markets unavailable"; nativeRanks=[]; }
     }
     if (!requestDiscovery) {
       try { return {...(await loadCatalogPage({board,venue,offset,limit,now,native:native&&!nativeError,discovery:false,chainId:discoveryChainId(),usdQuote:USDG_ADDRESS,bounds:params.bounds})),nativeError}; }
-      catch (err) { return {markets:[],count:null,nextOffset:null,pairFiCount:0,discoveryCount:0,nativeError:isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable",discoveryError:null,board,venue}; }
+      catch (err) { return {markets:[],count:null,nextOffset:null,pairFiCount:0,discoveryCount:0,nativeError:isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "DEXOMO markets unavailable",discoveryError:null,board,venue}; }
     }
     let result:HomeMarketsResult;
     try { result=await oracleRead<HomeMarketsResult>("home",{board,venue,offset,limit,nativeRows:nativeRanks}); } catch {
@@ -373,14 +373,14 @@ export async function listHomeMarkets(params: {
     }
     const nativeIds=result.markets.filter(row=>row.source==='pairfi').map(row=>row.id.slice('pairfi:'.length));
     const nativePage=nativeIds.length ? await prisma.pair.findMany({where:publicNativePairWhere({pairId:{in:nativeIds}}),include:{base:true,quote:true}}).catch((err)=>{
-      nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
+      nativeError=isQuarantineStorageError(err) ? QUARANTINE_PUBLIC_UNAVAILABLE : "DEXOMO markets unavailable";
       return [];
     }) : [];
     const nativeById=new Map(nativePage.map(pair=>{const row=pairFiRow(pair);return [row.id,row] as const;}));
     const markets=result.markets.flatMap(row=>{
       if(row.source!=="pairfi")return row.venueId==="uniswap-v4"&&row.liquidityUsd!=null?{...row,liquidityUsd:null}:row;
       const nativeRow=nativeById.get(row.id);
-      if(!nativeRow){nativeError="PairFi markets unavailable";return [];}
+      if(!nativeRow){nativeError="DEXOMO markets unavailable";return [];}
       return nativeRow;
     });
     return {...result,nativeError,markets};

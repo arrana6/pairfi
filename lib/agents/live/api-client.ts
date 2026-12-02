@@ -91,6 +91,6 @@ async function performAgentsApi(input: AgentsApiInput, signal: AbortSignal): Pro
     try { return { status: response.status, body: JSON.parse(new TextDecoder().decode(bytes)) as unknown }; }
     catch { return { status: response.status >= 500 ? response.status : 502, body: null }; }
   } catch {
-    return { status: 503, body: { error: "PairFi Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" } };
+    return { status: 503, body: { error: "DEXOMO Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" } };
   }
 }

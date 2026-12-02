@@ -113,7 +113,7 @@ export function venueChipLabel(input: {
   venueId?: string | null;
 }): string {
   const raw = venueLabel(input);
-  if (raw === "PAIRFI") return "PairFi";
+  if (raw === "PAIRFI") return "DEXOMO";
   if (raw === "UNISWAP V4") return "Uniswap V4";
   if (raw === "UNISWAP V3") return "Uniswap V3";
   if (raw === "UNISWAP V2") return "Uniswap V2";

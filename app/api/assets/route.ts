@@ -7,7 +7,7 @@ import { error, json } from "@/lib/api/serialize";
 export const dynamic = "force-dynamic";
 
 /**
- * Quote assets from PairFi's on-chain Asset Registry (demo / testnet / source=registry|launch).
+ * Quote assets from DEXOMO's on-chain Asset Registry (demo / testnet / source=registry|launch).
  * Live DEX discovery is never used for Launch. source=registry always reads the registry.
  */
 async function localGET(req: NextRequest) {

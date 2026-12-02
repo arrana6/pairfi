@@ -17,7 +17,7 @@ export default function TokensPage() {
         <p className="kicker">Assets</p>
         <h1 className="text-2xl font-semibold tracking-tight">Tokens</h1>
         <p className="text-sm text-muted-foreground">
-          Each launched token has one contract address and can have multiple PairFi markets (for example ABC/WETH and ABC/USDG).
+          Each launched token has one contract address and can have multiple DEXOMO markets (for example ABC/WETH and ABC/USDG).
         </p>
       </div>
       {isLoading ? (

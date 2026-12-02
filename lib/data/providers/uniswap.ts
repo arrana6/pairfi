@@ -121,7 +121,7 @@ export async function uniswapRecentPools(limit = 40): Promise<LivePool[]> {
       const r0 = Number(m.reserves[0]) / 10 ** t0.decimals;
       const r1 = Number(m.reserves[1]) / 10 ** t1.decimals;
       const weth = WETH_ROBINHOOD.toLowerCase();
-      // Prefer WETH/USDG as quote when present so discovery matches PairFi's quote-asset model.
+      // Prefer WETH/USDG as quote when present so discovery matches DEXOMO's quote-asset model.
       const quoteIs0 =
         t0.address === weth ||
         t0.symbol.toUpperCase() === "USDG" ||

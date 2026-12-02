@@ -11,7 +11,7 @@ import {
 
 export type FreshnessPillProps = {
   status: FreshnessStatus;
-  /** Seconds since PairFi last observed the data. Ignored for status "unknown" (an unknown age is never shown as 0s). */
+  /** Seconds since DEXOMO last observed the data. Ignored for status "unknown" (an unknown age is never shown as 0s). */
   ageSeconds?: number | null;
   /** How complete the data is within its stated scope. Omit to hide the coverage segment. */
   coverage?: CoverageNote | null;
@@ -32,7 +32,7 @@ const DOT: Record<FreshnessStatus, string> = {
 
 /**
  * Compact pill: freshness (fresh | stale | unknown) with the age, plus an optional coverage note
- * (complete | partial | unavailable | unknown). Coverage always speaks about PairFi's indexed scope, never the whole chain.
+ * (complete | partial | unavailable | unknown). Coverage always speaks about DEXOMO's indexed scope, never the whole chain.
  * State is carried by text and the dot shape, not by color alone.
  */
 export function FreshnessPill({

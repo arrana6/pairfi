@@ -29,7 +29,7 @@ export type WhyNowModel = {
 const EMPTY: WhyNowModel = {
   status: "no-data",
   whatHappened: ["No data available."],
-  whyItMatters: ["PairFi is not treating this market as a setup, because no intelligence report was returned."],
+  whyItMatters: ["DEXOMO is not treating this market as a setup, because no intelligence report was returned."],
   evidence: [],
   evidenceNote: "No Why Now evidence records were returned.",
   confidence: "Confidence is not available. No intelligence report was returned.",
@@ -338,7 +338,7 @@ export function describeTerminalWhyNow(
     return {
       ...EMPTY,
       whatHappened: ["Terminal windows unavailable for this market."],
-      whyItMatters: ["PairFi is not describing momentum, because this page did not receive terminal windows."],
+      whyItMatters: ["DEXOMO is not describing momentum, because this page did not receive terminal windows."],
       evidenceNote: "Terminal windows unavailable. No momentum is inferred.",
       confidence: "Confidence is not available. Terminal windows were not sent.",
       risks: ["No risk observation is available without terminal windows."],
@@ -355,7 +355,7 @@ export function describeTerminalWhyNow(
     whatHappened: measured.length > 0 ? measured : coverage,
     whyItMatters: measured.length > 0
       ? ["These lines use the same terminal windows this page shows. They are not a trade instruction."]
-      : ["PairFi is not describing momentum, because the terminal windows are not complete."],
+      : ["DEXOMO is not describing momentum, because the terminal windows are not complete."],
     evidence: reads.map((read) => ({
       source: `Terminal windows · ${read.label}`,
       fact: read.measured.length > 0 ? read.measured.join(" ") : read.coverage,

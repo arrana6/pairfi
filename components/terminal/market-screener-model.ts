@@ -371,7 +371,7 @@ export function indexerCheckpointFreshness(
   return { status: freshnessFromAge(ageSeconds, staleAfterSeconds), ageSeconds };
 }
 
-/** Honest catalog note. Complete flags describe PairFi's scan, not the whole chain. */
+/** Honest catalog note. Complete flags describe DEXOMO's scan, not the whole chain. */
 export function indexingHistoryNote(
   history: { v2Complete?: boolean; v4Complete?: boolean } | null | undefined,
 ): string | null {
@@ -380,7 +380,7 @@ export function indexingHistoryNote(
   if (history.v2Complete === false) pending.push("Uniswap V2");
   if (history.v4Complete === false) pending.push("Uniswap V4");
   if (pending.length === 0) return null;
-  return `Historical indexing is still incomplete for ${pending.join(" and ")}. Listed pools are only the markets PairFi has indexed.`;
+  return `Historical indexing is still incomplete for ${pending.join(" and ")}. Listed pools are only the markets DEXOMO has indexed.`;
 }
 
 export const TERMINAL_SCREENER_RETURN_KEY = "pairfi.terminal.screener";

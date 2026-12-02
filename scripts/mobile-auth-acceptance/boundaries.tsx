@@ -63,7 +63,7 @@ export async function updateAgentAction(id: string, draft: any) { const result =
     return result; sessionStorage.setItem('fixtureCreatedAgent', JSON.stringify(result.agent)); location.assign('/agents/my/' + id); }
 export const ROBINHOOD_CHAIN_ID = 4663, ROBINHOOD_TESTNET_CHAIN_ID = 46630, LOCAL_CHAIN_ID = 31337;
 export const explorerUrl = (kind: string, value: string) => 'http://127.0.0.1:43991/explorer/' + kind + '/' + value;
-const nativeRow = { id: PAIR, pair: 'SYN/USDG', native: true, source: 'pairfi', href: '/pairs/' + PAIR, priceUsd: '1', priceQuote: '1', quote: { symbol: 'USDG' }, change24hPct: '2', liquidityUsd: '1000', volume24hUsd: '100', trades: 2, statusLabel: 'Bonding curve', classification: 'pairfi-native', venueId: 'pairfi-native', venueLabel: 'PairFi', chainId: 46630 };
+const nativeRow = { id: PAIR, pair: 'SYN/USDG', native: true, source: 'pairfi', href: '/pairs/' + PAIR, priceUsd: '1', priceQuote: '1', quote: { symbol: 'USDG' }, change24hPct: '2', liquidityUsd: '1000', volume24hUsd: '100', trades: 2, statusLabel: 'Bonding curve', classification: 'pairfi-native', venueId: 'pairfi-native', venueLabel: 'DEXOMO', chainId: 46630 };
 const externalRow = { ...nativeRow, id: 'external', native: false, source: 'discovery', chainId: 4663, chainLabel: 'Robinhood Chain', classification: 'uniswap-v4', venueId: 'uniswap-v4', venueLabel: 'Uniswap V4', href: '/discovery/markets/4663/uniswap-v4/' + PAIR };
 export function useHomeMarkets() { const s = useFixture(); return wrap({ markets: s.empty ? [] : [nativeRow], count: 1, nextOffset: null }, s.error); }
 export function useTerminalMarkets() { const s = useFixture(); return wrap({ markets: s.empty ? [] : [nativeRow, externalRow], count: 2, nextOffset: null }, s.error); }

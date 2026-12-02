@@ -10,7 +10,7 @@ for(const name of ['Compare','Categories','Narratives','Leaderboard','Analytics'
 assert.match(header,/WalletButton/);
 assert.match(read('app/(public)/markets/page.tsx'), /href: "\/launch"/);
 const home=read('components/home-view.tsx');assert.match(home,/TERMINAL_HOME_HREF|Open Discovery Terminal/);assert.match(home,/TerminalAgents/);assert.doesNotMatch(home,/TerminalBoard/);assert.doesNotMatch(home,/useMarkets|useStats|DiscoveryNav|PairExamples/);
-const table=read('components/home-markets.tsx');assert.match(table,/PAIRFI MARKETS/);assert.doesNotMatch(table,/Live Robinhood Markets|Uniswap V4|uniswap-v2/);assert.match(table,/limit:\s*25|limit = 25/);assert.match(table,/>Pair</);assert.match(table,/>Status</);
+const table=read('components/home-markets.tsx');assert.match(table,/DEXOMO MARKETS/);assert.doesNotMatch(table,/Live Robinhood Markets|Uniswap V4|uniswap-v2/);assert.match(table,/limit:\s*25|limit = 25/);assert.match(table,/>Pair</);assert.match(table,/>Status</);
 const token={address:'0x01'},quote={address:'0x02'};const a={marketKey:'a',chainId:4663,base:token,quote,liquidityUsd:null,volume24hUsd:null,trades24h:null};
 const b={...a,marketKey:'b',volume24hUsd:'10',trades24h:1};const c={...a,marketKey:'c',liquidityUsd:'1'};
 for(const input of [[a,b,c],[c,a,b],[b,c,a]])assert.equal(groupPools(input)[0].marketKey,'c');

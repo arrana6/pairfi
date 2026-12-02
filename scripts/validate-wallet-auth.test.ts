@@ -94,7 +94,7 @@ test("Buy, Sell, Launch and fee claims reach the selected EVM signing interface"
     const data = encodeFunctionData({ abi: call.abi as Abi, functionName: call.functionName, args: call.args });
     await signer.sendTransaction({ account: address, to: other, data, chain: chain(46630) });
   }
-  await signer.signMessage({ account: address, message: "PairFi local adapter test only" });
+  await signer.signMessage({ account: address, message: "DEXOMO local adapter test only" });
   const sent = requests.filter((request) => request.method === "eth_sendTransaction");
   assert.equal(sent.length, 4);
   for (const request of sent) {
@@ -160,7 +160,7 @@ test("embedded wallet sign out clears the embedded session without destroying it
   assert.equal(local.getItem("privy:token"), "keep-embedded-user");
   assert.deepEqual(rememberedWallets([{ address: embedded, embedded: true }], isPairFiSignedOut(local)), []);
 });
-test("mixed session sign out removes both wallets from PairFi", async () => {
+test("mixed session sign out removes both wallets from DEXOMO", async () => {
   const disconnected: string[] = [];
   const { local } = await signOut([
     { address: embedded, embedded: true, disconnect: () => { disconnected.push(embedded); } },

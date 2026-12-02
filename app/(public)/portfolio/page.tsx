@@ -23,7 +23,7 @@ export default function PortfolioPage() {
       <div id="account" className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
         <Wallet className="mx-auto size-8 text-muted-foreground" />
         <h1 className="mt-3 text-lg font-semibold">Sign in to your portfolio</h1>
-        <p className="mt-1 text-sm text-muted-foreground">View your token holdings, PairFi positions, launched tokens and recent activity.</p>
+        <p className="mt-1 text-sm text-muted-foreground">View your token holdings, DEXOMO positions, launched tokens and recent activity.</p>
         <div className="mt-4 flex justify-center">
           <WalletButton />
         </div>
@@ -38,7 +38,7 @@ export default function PortfolioPage() {
           <p className="kicker text-primary">Portfolio</p>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">
-            <ExplorerLink value={address} /> · PairFi holdings and activity for this wallet. Values reflect the latest available prices.
+            <ExplorerLink value={address} /> · DEXOMO holdings and activity for this wallet. Values reflect the latest available prices.
           </p>
         </div>
       </div>

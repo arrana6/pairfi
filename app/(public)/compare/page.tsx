@@ -48,7 +48,7 @@ function CompareInner() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Compare markets</h1>
-        <p className="text-sm text-muted-foreground">Up to four PairFi, V2, V3, or V4 markets. Each chart uses its own 1-hour series. Missing values stay blank.</p>
+        <p className="text-sm text-muted-foreground">Up to four DEXOMO, V2, V3, or V4 markets. Each chart uses its own 1-hour series. Missing values stay blank.</p>
       </div>
       <GlobalSearch onSelect={addKey} />
       {keys.length >= 4 ? <p className="text-xs text-muted-foreground">Four markets is the maximum.</p> : null}
@@ -124,7 +124,7 @@ function dash(value: string | null) {
 }
 
 function basisLabel(value: string | null) {
-  if (value === "pairfi-reserves") return "PairFi reserves";
+  if (value === "pairfi-reserves") return "DEXOMO reserves";
   if (value === "v2-reserves-usd") return "V2 reserve USD";
   if (value === "v3-in-range-usd") return "V3 in-range USD";
   if (value === "v4-liquidity-usd") return "V4 liquidity USD";

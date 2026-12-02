@@ -36,7 +36,7 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
   }, [initial]);
 
   if (failed) {
-    return <Notice>Pair Scout is unavailable. PairFi markets stay usable.</Notice>;
+    return <Notice>Pair Scout is unavailable. DEXOMO markets stay usable.</Notice>;
   }
   if (!feed) return <Notice>Loading Pair Scout suggestions…</Notice>;
   if (!feed.available) return <Notice>{`No data available. ${feed.reason ?? "Pair Scout is unavailable."}`}</Notice>;
@@ -44,7 +44,7 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
   return (
     <section className="space-y-3" aria-label="Pair Scout suggestions" data-agent-live="pair-scout">
       <p className="text-sm text-muted-foreground">
-        Suggestions come from indexed PairFi activity. Pair Scout does not create pairs or sign transactions.
+        Suggestions come from indexed DEXOMO activity. Pair Scout does not create pairs or sign transactions.
       </p>
       {feed.notes.map((note) => (
         <p key={note} className="text-xs text-amber-200">{note}</p>

@@ -16,7 +16,7 @@ export type ObservationLoader = (input: ObservationLoadInput) => Promise<Observa
 
 /**
  * Normalized observation queries.
- * Callers do not choose PairFi, discovery, or the transfer index.
+ * Callers do not choose DEXOMO, discovery, or the transfer index.
  */
 export function createObservationApi(loader: ObservationLoader, now = () => new Date(), historyLoader?: IntelligenceHistoryLoader) {
   return {

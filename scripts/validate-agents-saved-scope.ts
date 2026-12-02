@@ -206,7 +206,7 @@ async function main() {
   assert.equal(pairRun.suggestions.map((item) => item.baseSymbol).join(","), "PAIRED");
 
   const missingConfig: StrategyConfig = { ...momentum.strategyConfig, pairFiMarket: "missing" };
-  const missing = await save(momentum.instructions, missingConfig, "PairFi missing");
+  const missing = await save(momentum.instructions, missingConfig, "DEXOMO missing");
   assert.equal(strategyDefinitionFromRecord(missing).compiled.pairFiMarket, "missing");
   const marketRun = await run(missing, [
     observation({ id: "listed", subjectRef: ASSET_A, symbol: "LISTED", listedOnPairFi: true, volumeGrowthPct: 400, liquidityUsd: 900_000, buyCount: 90, sellCount: 1, transferVelocity: 95 }),
@@ -253,7 +253,7 @@ async function main() {
 
   const store = createMemoryAgentDefinitionStore();
   await assert.rejects(save(momentum.instructions, { ...momentum.strategyConfig, assetCategory: "stablecoin" }, "Stablecoin"), /Stablecoin/);
-  await assert.rejects(save(momentum.instructions, { ...momentum.strategyConfig, pairAvailability: "unpaired", pairFiMarket: "exists" }, "Contradiction"), /existing PairFi market/);
+  await assert.rejects(save(momentum.instructions, { ...momentum.strategyConfig, pairAvailability: "unpaired", pairFiMarket: "exists" }, "Contradiction"), /existing DEXOMO market/);
   await assert.rejects(save(momentum.instructions, { ...momentum.strategyConfig, assetCategory: "new_launch", ageRange: { minHours: null, maxHours: null } }, "Unbounded launch"), /maximum age/);
   const broken = `Attached market: chain 4663; asset ${ASSET_A}; venue uniswap-v2; market pool-a; pair pool-a/USD; window 2h; open /discovery/markets/4663/uniswap-v2/pool-a.`;
   await assert.rejects(save(`${broken}\n${momentum.instructions}`, momentum.strategyConfig, "Bad window"), /not executable/);

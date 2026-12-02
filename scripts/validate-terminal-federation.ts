@@ -15,7 +15,7 @@ function native(n: number): HomeMarketRow {
   return { id: `pairfi:${pool(n)}`, source: "pairfi", href: `/pairs/${pool(n)}`, pair: `N${n}/USDG`,
     base: { address: address(n), symbol: `N${n}`, name: null }, quote: { address: address(999), symbol: "USDG", name: null },
     chainId: 46630, chainLabel: "Robinhood Chain Testnet · 46630", native: true, tradingEnabled: true,
-    venueId: "pairfi-native", venueLabel: "PairFi", classification: "PAIRFI_NATIVE", priceUsd: "1", priceQuote: "1",
+    venueId: "pairfi-native", venueLabel: "DEXOMO", classification: "PAIRFI_NATIVE", priceUsd: "1", priceQuote: "1",
     volume24hUsd: "0", liquidityUsd: null, trades: 0, trades24h: null, change24hPct: null,
     metricsCoverage: "incomplete", metricsAsOf: null, createdAt: timestamp, lastTradeAt: null };
 }

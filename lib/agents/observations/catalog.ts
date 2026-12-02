@@ -13,7 +13,7 @@ import type { TokenTransferFact } from "@/lib/intel/types";
 const TRANSFER_LIMIT = 1_000;
 
 /**
- * Builds one catalog from PairFi native, Robinhood discovery, and the transfer index.
+ * Builds one catalog from DEXOMO native, Robinhood discovery, and the transfer index.
  * A missing source stays unavailable. This function does not send transactions.
  */
 export async function loadObservationCatalog(input: ObservationLoadInput = {}): Promise<ObservationCatalog> {

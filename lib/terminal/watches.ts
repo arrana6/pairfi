@@ -60,7 +60,7 @@ export const WATCH_PRESETS: readonly WatchPreset[] = [
     label: "Watch Social",
     detail: "Social and sentiment signals are not available.",
     supported: false,
-    unavailable: "Social and sentiment signals are not available. PairFi will not save a watch that pretends to read posts.",
+    unavailable: "Social and sentiment signals are not available. DEXOMO will not save a watch that pretends to read posts.",
   },
   {
     id: "custom",

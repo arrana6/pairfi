@@ -181,7 +181,7 @@ export function AddPairPanel({
       {previewLocked ? <p className="mt-2 text-xs text-amber-200">Secondary pair signing is locked in this preview.</p> : null}
       {!previewLocked && !canSign && signBlockedReason ? <p className="mt-2 text-xs text-amber-200">{signBlockedReason}</p> : null}
       <p className="mt-1 text-sm text-muted-foreground">
-        Same token contract. New quote asset. Seed with {tokenSymbol} you already hold — PairFi does not mint additional supply.
+        Same token contract. New quote asset. Seed with {tokenSymbol} you already hold — DEXOMO does not mint additional supply.
         {config?.protocol?.secondaryPairActivationFeeUsd && config.protocol.secondaryPairActivationFeeUsd !== "0"
           ? " A protocol activation fee (100% treasury) is charged in the selected quote."
           : " Activation fee is currently 0."}

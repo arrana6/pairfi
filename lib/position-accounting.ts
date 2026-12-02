@@ -298,11 +298,11 @@ export function presentPairPosition(args: {
   else kind = "open";
 
   let disclaimer: string | null = null;
-  if (kind === "indexing") disclaimer = "Waiting for PairFi trades to index.";
+  if (kind === "indexing") disclaimer = "Waiting for DEXOMO trades to index.";
   else if (kind === "mismatch" && onChain !== null && onChain > tracked) {
-    disclaimer = "Updating PairFi cost basis. Cost basis currently reflects indexed trades only.";
+    disclaimer = "Updating DEXOMO cost basis. Cost basis currently reflects indexed trades only.";
   } else if (kind === "mismatch") {
-    disclaimer = "Cost basis based on PairFi trades only. Part of this balance has untracked cost basis.";
+    disclaimer = "Cost basis based on DEXOMO trades only. Part of this balance has untracked cost basis.";
   }
 
   const pct = unrealU && costU ? pnlPct(unrealU, costU) : unrealQ ? pnlPct(unrealQ, costQ) : null;

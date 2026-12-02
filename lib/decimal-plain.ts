@@ -1,5 +1,5 @@
 /**
- * Client-safe decimal helpers. PairFi financial values arrive as bigint, decimal strings,
+ * Client-safe decimal helpers. DEXOMO financial values arrive as bigint, decimal strings,
  * or Prisma Decimal text — never rely on JS Number for tiny prices or cost basis.
  */
 
@@ -12,7 +12,7 @@ export type PlainDec = {
 
 export const PLAIN_ZERO: PlainDec = { neg: false, unscaled: 0n, scale: 0 };
 
-/** Display floor for ordinary PairFi UI. Smaller nonzero values render as a threshold, not e-notation. */
+/** Display floor for ordinary DEXOMO UI. Smaller nonzero values render as a threshold, not e-notation. */
 export const TINY_THRESHOLD = "0.000000000001";
 
 export function expandScientific(input: string): string {

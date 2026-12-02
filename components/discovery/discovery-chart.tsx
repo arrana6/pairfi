@@ -61,7 +61,7 @@ export function DiscoveryMarketChart({
   className?: string;
   /** When set, the chart stays on one terminal interval and ignores the page `tf` param. */
   lockedInterval?: TerminalChartInterval;
-  /** Research actions that sit with the interval controls, such as Analyze with PairFi AI. */
+  /** Research actions that sit with the interval controls, such as Analyze with DEXOMO AI. */
   toolbarEnd?: ReactNode;
   /** "USD" for a USD-stable quote, "USD est." when the conversion is an indexed estimate. */
   usdLabel?: string;
@@ -287,7 +287,7 @@ export function DiscoveryMarketChart({
         ) : isError ? (
           <UnavailableState
             title="Chart request failed"
-            description="Indexed candles could not be loaded. PairFi did not substitute a price series."
+            description="Indexed candles could not be loaded. DEXOMO did not substitute a price series."
             compact
             retry={
               <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">

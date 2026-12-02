@@ -1,7 +1,7 @@
 import type { Market, RelativePerformance } from "@/lib/api/types";
 
 /**
- * PairFi relative performance: token return − quote asset return.
+ * DEXOMO relative performance: token return − quote asset return.
  *
  * Keep this module the only place the frontend derives the third number.
  * Prefer API/indexer values (`relative24h`, `RelativePerformance.relativeReturn`)

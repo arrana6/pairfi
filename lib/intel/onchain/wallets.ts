@@ -18,7 +18,7 @@ export function buildWalletActivity(
   evidence: EvidenceBag,
   windowId: IntelWindowId,
 ): WalletActivity {
-  const note = "Anonymous wallets are identified only as wallet 0x…. PairFi does not assign real-world investor identity.";
+  const note = "Anonymous wallets are identified only as wallet 0x…. DEXOMO does not assign real-world investor identity.";
   const ms = windowMs(windowId);
   const windowSwaps = bundle.swaps.filter((s) => inWindow(s.timestamp, bundle.now, ms) && s.trader && s.side !== "UNKNOWN");
   if (windowSwaps.length === 0) {

@@ -10,7 +10,7 @@ import { json, error } from "@/lib/api/serialize";
 
 export const dynamic = "force-dynamic";
 
-/** Native PairFi search. Discovery hits are added afterwards and do not replace these rows. */
+/** Native DEXOMO search. Discovery hits are added afterwards and do not replace these rows. */
 async function localGET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);
   if (q.length < 1) return json({ markets: [], assets: [], tokens: [], narratives: [], creators: [] });
@@ -58,7 +58,7 @@ function nativePayload(value: unknown): { payload: SearchPayload; warning?: stri
 
 /**
  * Public search.
- * - default: PairFi native results + Robinhood Discovery (4663) via mergeDiscoverySearch
+ * - default: DEXOMO native results + Robinhood Discovery (4663) via mergeDiscoverySearch
  * - scope=terminal: Discovery-only (4663). Used by GlobalSearch on /discovery* paths so native 46630
  *   never mixes onto the terminal surface. Scope is derived by the client from pathname.
  */

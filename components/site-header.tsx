@@ -61,11 +61,11 @@ export function SiteHeader() {
         )}
         {config?.nativeAvailable === false && !onDiscovery ? (
           <Banner tone="warn">
-            {config.nativeUnavailableReason ?? "PairFi native 46630 data is not configured."}
+            {config.nativeUnavailableReason ?? "DEXOMO native 46630 data is not configured."}
           </Banner>
         ) : null}
         {isTestnet && !onDiscovery && (
-          <Banner tone="warn">PAIRFI TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
+          <Banner tone="warn">DEXOMO TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
         )}
         {preview && (
           <Banner tone="neutral">

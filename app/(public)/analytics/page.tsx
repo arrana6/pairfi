@@ -36,7 +36,7 @@ export default function AnalyticsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
         <p className="text-sm text-muted-foreground">Coverage is shown for every metric. GLOBAL means all records in the stated indexed universe, not all on-chain activity. Relative performance is token return minus quote return.</p>
         <nav aria-label="Related pages" className="mt-2 text-sm text-muted-foreground">
-          <Link href="/markets" className="underline-offset-2 hover:underline">PairFi markets</Link>
+          <Link href="/markets" className="underline-offset-2 hover:underline">DEXOMO markets</Link>
           <span className="px-1.5" aria-hidden="true">·</span>
           <Link href="/pairs" className="underline-offset-2 hover:underline">Pairs</Link>
           <span className="px-1.5" aria-hidden="true">·</span>

@@ -1,7 +1,7 @@
 import { isQuarantineStorageError, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
 
 function nativeFailure(error: unknown): string {
-  return isQuarantineStorageError(error) ? QUARANTINE_PUBLIC_UNAVAILABLE : "PairFi markets unavailable";
+  return isQuarantineStorageError(error) ? QUARANTINE_PUBLIC_UNAVAILABLE : "DEXOMO markets unavailable";
 }
 
 /** Keep an unavailable source distinct from a valid empty catalog. Recovery only

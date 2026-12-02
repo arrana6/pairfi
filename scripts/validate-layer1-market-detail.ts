@@ -89,8 +89,8 @@ check("market-workspace mounts MarketCommandCenter with Discovery hrefs; Intelli
   const command = read("components/terminal/market-command.tsx");
   assert.match(command, /IntelligenceSlot/);
   assert.match(command, /HunterPanels|windows=\{windows\}/);
-  // Does not rewrite Ask PairFi / command internals.
-  assert.doesNotMatch(src, /Ask PairFi about this market/);
+  // Does not rewrite Ask DEXOMO / command internals.
+  assert.doesNotMatch(src, /Ask DEXOMO about this market/);
   assert.doesNotMatch(src, /from ["']@\/components\/terminal\/market-command["'][\s\S]*function MarketCommand/);
 });
 

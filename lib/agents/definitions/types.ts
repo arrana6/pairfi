@@ -44,7 +44,7 @@ export const SIGNAL_LABELS: Record<SignalCategory, string> = {
   rwa: "RWA",
   tokenized_stock: "Tokenized stock",
   pair_availability: "Pair availability",
-  pairfi_market: "PairFi market",
+  pairfi_market: "DEXOMO market",
   age: "Age",
   confidence: "Confidence",
 };

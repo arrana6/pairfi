@@ -1,5 +1,5 @@
 /**
- * UI contract for Analyze with PairFi AI. Fetch is local and refuses every URL the panel does not call.
+ * UI contract for Analyze with DEXOMO AI. Fetch is local and refuses every URL the panel does not call.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import type { IntelligenceReport } from "../lib/intelligence/evidence/types";
 
 const panelSource = readFileSync(new URL("../components/terminal/ai-investigation-panel.tsx", import.meta.url), "utf8");
 assert.doesNotMatch(panelSource, /buy signal|sell signal|risk score|forecast/i);
-assert.match(panelSource, /Analyze with PairFi AI/);
+assert.match(panelSource, /Analyze with DEXOMO AI/);
 assert.match(panelSource, /\/api\/intelligence\/investigations/);
 assert.match(panelSource, /globalThis\.fetch\(input, init\)/);
 assert.doesNotMatch(panelSource, /fetchImpl = globalThis\.fetch,/);
@@ -101,7 +101,7 @@ async function main() {
     await act(async () => {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Sign in required/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /Sign in required/);
     cleanup();
     assert.deepEqual(calls, ["GET /api/intelligence/investigations?limit=20"]);
   }
@@ -123,9 +123,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    const text = screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "";
     assert.match(text, /BLOCKED/);
     assert.match(text, /incomplete evidence coverage, not a confirmed token-risk finding/);
     assert.match(text, /No confirmed token-risk finding/);
@@ -158,9 +158,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} venueId="uniswap-v3" fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Unsupported market/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /Unsupported market/);
     cleanup();
   }
 
@@ -173,9 +173,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /socket hang up/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /socket hang up/);
     cleanup();
   }
 
@@ -195,8 +195,8 @@ async function main() {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Saved blocker/);
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /saved report/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /Saved blocker/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /saved report/);
     cleanup();
   }
 
@@ -229,7 +229,7 @@ async function main() {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
     });
-    const region = screen.getByRole("region", { name: "PairFi AI investigation" });
+    const region = screen.getByRole("region", { name: "DEXOMO AI investigation" });
     const text = region.textContent ?? "";
     assert.match(text, /Indexer checkpoint used for freshness/);
     assert.match(text, /DiscoveryIndexerState\.lastBlock/);
@@ -262,9 +262,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    const text = screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "";
     assert.match(text, /BLOCKED/);
     assert.match(text, /No confirmed token-risk finding/);
     assert.match(text, /Freshness HEALTHY/);
@@ -289,9 +289,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    const text = screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "";
     assert.match(text, /FAILED/);
     assert.match(text, /evidence-provider failure, not a confirmed token-risk finding/);
     assert.match(text, /collect-observations · failed · timeout/);
@@ -337,9 +337,9 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    const text = screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "";
+    const text = screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "";
     assert.match(text, /COMPLETED/);
     assert.match(text, /Owner can change the fee/);
     assert.doesNotMatch(text, /No confirmed token-risk finding/);
@@ -375,7 +375,7 @@ async function main() {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Reopen saved BLOCKED/ }));
     });
-    const region = screen.getByRole("region", { name: "PairFi AI investigation" });
+    const region = screen.getByRole("region", { name: "DEXOMO AI investigation" });
     const text = region.textContent ?? "";
     assert.match(text, /not-a-hash/);
     assert.match(text, /block 11/);
@@ -396,14 +396,14 @@ async function main() {
       render(<AiInvestigationPanel {...props} fetchImpl={fetchImpl} />);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /socket hang up/);
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Analyze with PairFi AI again to retry/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /socket hang up/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /Analyze with DEXOMO AI again to retry/);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Analyze with PairFi AI" }));
+      fireEvent.click(screen.getByRole("button", { name: "Analyze with DEXOMO AI" }));
     });
-    assert.match(screen.getByRole("region", { name: "PairFi AI investigation" }).textContent ?? "", /Recovered after retry/);
+    assert.match(screen.getByRole("region", { name: "DEXOMO AI investigation" }).textContent ?? "", /Recovered after retry/);
     assert.equal(posts, 2);
     cleanup();
   }

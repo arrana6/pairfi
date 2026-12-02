@@ -1,5 +1,5 @@
 /**
- * PairFi Agents catalog.
+ * DEXOMO Agents catalog.
  * Roadmap agents are explanatory UI only: they must not prepare or send transactions.
  */
 
@@ -75,9 +75,9 @@ export const LIVE_AGENTS = [
     section: "live",
     summary: "Find pair opportunities.",
     explanation:
-      "Pair Scout reads indexed PairFi volume and trades, then suggests another active quote. It does not invent a pair when that data is missing, and it does not sign.",
+      "Pair Scout reads indexed DEXOMO volume and trades, then suggests another active quote. It does not invent a pair when that data is missing, and it does not sign.",
     points: [
-      "Use PairFi volume, trade count, and buy/sell activity",
+      "Use DEXOMO volume, trade count, and buy/sell activity",
       "Show an external stock trend only when that provider responds",
       "Mark the idea not eligible until the primary market is graduated",
     ],
@@ -93,9 +93,9 @@ export const LIVE_AGENTS = [
     section: "live",
     summary: "Research tokens, pairs and market activity.",
     explanation:
-      "DYOR Agent reuses PairFi's evidence-backed research report. It is read-only, and it leaves a section blank when the underlying data is missing.",
+      "DYOR Agent reuses DEXOMO's evidence-backed research report. It is read-only, and it leaves a section blank when the underlying data is missing.",
     points: [
-      "Research a PairFi token, pair, or Pair Scout suggestion",
+      "Research a DEXOMO token, pair, or Pair Scout suggestion",
       "Show the existing DYOR facts for markets, trades, liquidity, and the creator",
       "This agent does not sign or create a pair",
     ],
@@ -109,9 +109,9 @@ export const LIVE_AGENTS = [
     status: "live",
     statusLabel: "Live",
     section: "live",
-    summary: "Check eligibility and prepare new PairFi markets.",
+    summary: "Check eligibility and prepare new DEXOMO markets.",
     explanation:
-      "Pair Builder checks whether a PairFi token and quote can use the existing secondary-pair flow. It does not sign, hold seed tokens, or submit a transaction.",
+      "Pair Builder checks whether a DEXOMO token and quote can use the existing secondary-pair flow. It does not sign, hold seed tokens, or submit a transaction.",
     points: [
       "Read graduation, quote, seed, fee, and balance requirements from the chain",
       "Send eligible proposals through admin review before the creator signs",
@@ -132,10 +132,10 @@ export const TRADE_COPILOT = {
   summary: "AI trade suggestions with approval before every transaction.",
   description: "Get AI-generated trade suggestions with explicit approval before every trade.",
   explanation:
-    "Trade Copilot will analyze PairFi markets and prepare suggested trades, but the user remains in control. Every trade will require explicit user review and approval before anything is submitted.",
+    "Trade Copilot will analyze DEXOMO markets and prepare suggested trades, but the user remains in control. Every trade will require explicit user review and approval before anything is submitted.",
   approvalStatement: "Trade Copilot will not trade without user approval.",
   willDo: [
-    "Monitor PairFi market opportunities",
+    "Monitor DEXOMO market opportunities",
     "Suggest potential Buy/Sell actions",
     "Explain why a trade is suggested",
     "Show estimated transaction information",
@@ -146,7 +146,7 @@ export const TRADE_COPILOT = {
   preview: {
     label: "Preview",
     disclaimer: "Example only. This is not a live recommendation, and nothing here can be submitted.",
-    title: "PairFi Trade Copilot",
+    title: "DEXOMO Trade Copilot",
     suggestionLabel: "Suggested trade",
     suggestion: "Buy $250 of TOKEN",
     why: [
@@ -180,10 +180,10 @@ export const AUTONOMOUS_TRADER = {
   summary: "Automated trading within strict permissions you define.",
   description: "Automated trading within strict permissions and limits defined by the user.",
   explanation:
-    "Autonomous Trader is intended for a later PairFi release after Trade Copilot has matured. Users will explicitly define what the agent is allowed to do.",
+    "Autonomous Trader is intended for a later DEXOMO release after Trade Copilot has matured. Users will explicitly define what the agent is allowed to do.",
   designedFor: "Automated strategy execution within permissions chosen by the user.",
   permissionStatement: "Operate within permissions you define.",
-  notEnabledStatement: "Autonomous Trader is not enabled in PairFi V1.",
+  notEnabledStatement: "Autonomous Trader is not enabled in DEXOMO V1.",
   accessStatement: "Autonomous Trader will never have unrestricted access to your wallet.",
   safeguards: [
     "Maximum trade size",

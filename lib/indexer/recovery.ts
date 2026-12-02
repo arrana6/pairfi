@@ -1,4 +1,4 @@
-/** Operator recovery for reorgs outside the automatic 64-block bound, and for orphaned PairFi launches.
+/** Operator recovery for reorgs outside the automatic 64-block bound, and for orphaned DEXOMO launches.
  *
  * Automatic search stays at CANONICAL_REORG_BOUND. This module never raises that bound and never
  * selects an ancestor the caller did not supply.

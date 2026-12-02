@@ -22,9 +22,9 @@ const STATUS_CLASS: Record<MetricStatus, string> = {
 
 export const STATUS_DESCRIPTION: Record<MetricStatus, string> = {
   verified: "Read directly from indexed on-chain data.",
-  derived: "Calculated by PairFi from indexed data, with the method shown.",
+  derived: "Calculated by DEXOMO from indexed data, with the method shown.",
   estimate: "Uses a conversion that is not independently verified.",
-  unavailable: "Cannot be verified from the data PairFi holds.",
+  unavailable: "Cannot be verified from the data DEXOMO holds.",
 };
 
 /** Price with subscript zeros for tiny values: 0.0₁₅4263. The full value stays in the title. */

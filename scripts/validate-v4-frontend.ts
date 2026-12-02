@@ -231,7 +231,7 @@ function testTradingPanelSourceHasNoV4Execution() {
   assert.match(src, /if \(onV4 && !showV4Trading\)/);
   assert.match(src, /canExecuteTrade\(venue, previewLocked, m\.status, \{ v4TradingEnabled: v4Enabled \}\)/);
   assert.match(src, /tradeExecutionSpender\(venue, curve, router, permit2\)/);
-  assert.match(src, /Public PairFi V4 trading is not enabled/);
+  assert.match(src, /Public DEXOMO V4 trading is not enabled/);
   assert.match(src, /from "@\/lib\/trading\/v4"/);
   assert.match(src, /buildExactInputSwap/);
   assert.doesNotMatch(src, /Approve router/i);
@@ -274,7 +274,7 @@ function testNoLocalForkPairFiAddresses() {
     if (!existsSync(dir)) continue;
     for (const file of collectSourceFiles(dir)) {
       const text = readFileSync(file, "utf8");
-      assert.equal(text.toLowerCase().includes(FORK_PAIRFI.toLowerCase()), false, `fork PairFi address leaked in ${file}`);
+      assert.equal(text.toLowerCase().includes(FORK_PAIRFI.toLowerCase()), false, `fork DEXOMO address leaked in ${file}`);
     }
   }
 }

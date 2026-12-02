@@ -1,5 +1,5 @@
 /**
- * PairFi Layer 1 UI primitives (components/terminal-ui), the revised site header and footer, and the additive
+ * DEXOMO Layer 1 UI primitives (components/terminal-ui), the revised site header and footer, and the additive
  * design tokens in app/globals.css.
  *
  * Server render only (react-dom/server): no browser, no network, no database, no wallet. Pure fixtures live inline.
@@ -330,7 +330,7 @@ check("FreshnessPill: fresh, stale, unknown and coverage variants", () => {
     assertClean(html, `FreshnessPill ${note}`);
   }
   const complete = render(h(FreshnessPill, { status: "fresh", coverage: "complete" }));
-  assert.match(complete, /not a claim of full-chain coverage/, "'complete' is always scoped to what PairFi indexed");
+  assert.match(complete, /not a claim of full-chain coverage/, "'complete' is always scoped to what DEXOMO indexed");
   assert.doesNotMatch(textOf(render(h(FreshnessPill, { status: "fresh" }))), /coverage/i, "no coverage segment unless asked");
   assert.equal(textOf(render(h(FreshnessPill, { status: "stale", label: "Delayed" }))), "Delayed");
   const custom = render(h(FreshnessPill, { status: "unknown", coverage: "unavailable", label: "Not ranked", detail: "Missing volume is not zero." }));
@@ -353,9 +353,9 @@ check("EmptyState, IndexingState, UnavailableState and LoadingRows: roles and ho
 
   const indexing = render(h(IndexingState, {}));
   assert.match(indexing, /role="status"/);
-  assert.ok(textOf(indexing).startsWith("PairFi is still indexing"), textOf(indexing));
+  assert.ok(textOf(indexing).startsWith("DEXOMO is still indexing"), textOf(indexing));
   const scoped = render(h(IndexingState, { scope: "Robinhood Chain pools", detail: "Last indexed 40s ago" }));
-  assert.ok(scoped.includes("PairFi is still indexing Robinhood Chain pools"));
+  assert.ok(scoped.includes("DEXOMO is still indexing Robinhood Chain pools"));
   assert.ok(scoped.includes("Last indexed 40s ago"));
   assert.match(indexing, /not indexed yet, not that none exist/);
 
@@ -669,7 +669,7 @@ check("site header keeps every constraint the existing validators assert", () =>
   for (const entry of ['href: "/markets", label: "Markets"', 'href: "/agents", label: "Agents"', 'href: "/portfolio", label: "Portfolio"', 'href: "/docs", label: "Docs"']) {
     assert.ok(header.includes(entry), entry);
   }
-  for (const required of ["WalletButton", "GlobalSearch", "PAIRFI TESTNET BETA", "Test assets only", "Robinhood Chain · 4663 · Discovery only", "{activeChain.id}", "PRIVATE PREVIEW"]) {
+  for (const required of ["WalletButton", "GlobalSearch", "DEXOMO TESTNET BETA", "Test assets only", "Robinhood Chain · 4663 · Discovery only", "{activeChain.id}", "PRIVATE PREVIEW"]) {
     assert.ok(header.includes(required), `header lost "${required}"`);
   }
   assert.doesNotMatch(header, /label: "(Compare|Categories|Narratives|Leaderboard|Analytics|Pair Passport|Pair Graph|AI DYOR|Creator)"/);

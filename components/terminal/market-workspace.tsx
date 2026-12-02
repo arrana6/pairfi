@@ -391,7 +391,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
         </div>
 
         {sheetOpen ? (
-          <button type="button" className="fixed inset-0 z-[55] bg-black/55 lg:hidden" aria-label="Close PairFi Intelligence" onClick={() => setSheetOpen(false)} />
+          <button type="button" className="fixed inset-0 z-[55] bg-black/55 lg:hidden" aria-label="Close DEXOMO Intelligence" onClick={() => setSheetOpen(false)} />
         ) : null}
         <aside
           className={cn(
@@ -400,7 +400,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             sheetOpen ? "max-lg:translate-y-0" : "max-lg:pointer-events-none max-lg:translate-y-full",
           )}
           inert={!desktop && !sheetOpen ? true : undefined}
-          aria-label="PairFi Intelligence"
+          aria-label="DEXOMO Intelligence"
           data-agent-sheet={desktop ? "rail" : sheetOpen ? "open" : "closed"}
         >
           <MarketCommandCenter

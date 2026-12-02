@@ -1,5 +1,5 @@
 /**
- * PairFi AI DYOR foundation tests.
+ * DEXOMO AI DYOR foundation tests.
  * Deterministic fixtures. No hosted Neon/Vercel/Railway. No invented scores.
  */
 import "dotenv/config";

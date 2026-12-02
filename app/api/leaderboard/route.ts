@@ -27,8 +27,8 @@ async function localGET(req: NextRequest) {
       topCreators: [],
       topRelative: [],
       methodology: {
-        roi: "Wallet ROI is not available in live Robinhood discovery mode — it requires PairFi indexer positions (PAIRFI_DATA_MODE=demo).",
-        relative: "Wallet-level relative boards require indexed PairFi positions. Use Markets → Relative performance for live pool rankings.",
+        roi: "Wallet ROI is not available in live Robinhood discovery mode — it requires DEXOMO indexer positions (PAIRFI_DATA_MODE=demo).",
+        relative: "Wallet-level relative boards require indexed DEXOMO positions. Use Markets → Relative performance for live pool rankings.",
       },
     });
   }

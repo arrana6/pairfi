@@ -19,7 +19,7 @@ export function buildDeveloperActivity(
   if (!address) {
     return {
       availability: AVAILABILITY.NOT_AVAILABLE,
-      unavailableReason: "No deployer or PairFi-indexed creator address was identified.",
+      unavailableReason: "No deployer or DEXOMO-indexed creator address was identified.",
       address: null,
       label: null,
       relationship: null,

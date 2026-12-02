@@ -58,7 +58,7 @@ export const casesUi: [string, string, () => Promise<void>][] = [
 
     const unsupportedHtml = html(<ProposalDetailView detail={await detailAs(h, h.creator(), unsupported.proposalId, 1)} />);
     assert.match(unsupportedHtml, new RegExp(UNSUPPORTED_LABEL));
-    assert.doesNotMatch(unsupportedHtml, /Open PairFi action|Approve proposal/);
+    assert.doesNotMatch(unsupportedHtml, /Open DEXOMO action|Approve proposal/);
 
     const dialog = html(<RejectDialog open code="" text="" onCode={noop} onText={noop} onSubmit={noop} onClose={noop} error="Decision status unknown—checking" />);
     assert.match(dialog, /role="dialog"/);

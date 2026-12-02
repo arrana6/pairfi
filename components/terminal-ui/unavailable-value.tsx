@@ -11,7 +11,7 @@ export type UnavailableValueProps = {
 };
 
 /**
- * A muted dash with a dotted underline and a reason tooltip, for a value PairFi does not have.
+ * A muted dash with a dotted underline and a reason tooltip, for a value DEXOMO does not have.
  * Accessible name is "unavailable"; the reason is the accessible description. It is never "0".
  */
 export function UnavailableValue({ reason, focusable = false, className }: UnavailableValueProps) {

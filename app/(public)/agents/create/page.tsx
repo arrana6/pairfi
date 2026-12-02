@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Create Agent",
-  description: "Create a PairFi agent from a template, instructions, filters, and a schedule preset. This does not submit a transaction.",
+  description: "Create a DEXOMO agent from a template, instructions, filters, and a schedule preset. This does not submit a transaction.",
 };
 
 function templateFromQuery(value: string | string[] | undefined) {

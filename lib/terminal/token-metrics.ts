@@ -449,7 +449,7 @@ export function buildTokenMetrics(m: MarketInputRow, candleInput: CandleInput, n
   } else if (cov && cov.trades > 0) {
     txns = metric({ id: "txns", label: "Txns", value: formatCount(cov.trades), sub: "in candles", status: "derived", stale: observation.stale, basis: "Counted in indexed candles. Raw swaps are not retained for this pool, so buys and sells cannot be split." });
   } else if (candleInput.state === "ready") {
-    txns = metric({ id: "txns", label: "Txns", value: "None indexed", status: "derived", basis: "PairFi has no indexed swap or candle for this pool. That is not proof that no trade happened on-chain." });
+    txns = metric({ id: "txns", label: "Txns", value: "None indexed", status: "derived", basis: "DEXOMO has no indexed swap or candle for this pool. That is not proof that no trade happened on-chain." });
   } else {
     txns = unavailable("txns", "Txns", candleInput.state === "loading" ? "Loading indexed candles." : "Candles could not be loaded.");
   }

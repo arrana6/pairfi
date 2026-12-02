@@ -226,7 +226,7 @@ async function main() {
     assert.ok(r.includes("c5:unverified"), r.join());
     assert.ok(!r.includes("c6:confirmed"), r.join());
     const text = container.textContent ?? "";
-    for (const label of ["Confirmed", "Reverted", "Status unknown", "Pending", "Saved, not yet verified", "PairFi indexing is delayed"]) assert.ok(text.includes(label), label);
+    for (const label of ["Confirmed", "Reverted", "Status unknown", "Pending", "Saved, not yet verified", "DEXOMO indexing is delayed"]) assert.ok(text.includes(label), label);
     assert.equal(container.querySelector("[data-testid=tx-history]")?.getAttribute("data-status"), "partial");
     assert.equal(actionButtons(container).length, 0, "page passes no indexing callback, so no retry control");
   });

@@ -3,7 +3,7 @@ import { intelligenceBackendMode, intelligenceUnavailableMessage, INTELLIGENCE_A
 import { assertIntelligenceHostedSurface, sanitizeIntelligenceProxyBody } from "./security";
 
 /**
- * Browser stays on the PairFi app origin. This BFF forwards owner-scoped research
+ * Browser stays on the DEXOMO app origin. This BFF forwards owner-scoped research
  * requests to a separately hosted intelligence backend when configured.
  * No DB URLs are read here. Trading/signing stay off.
  */

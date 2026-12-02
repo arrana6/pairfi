@@ -1,7 +1,7 @@
 /** Native protocol state and admin session storage share this path; discovery has its own client. */
 export function nativeDatabaseUrl(env: Record<string, string | undefined> = process.env): string {
   const url = env.PAIRFI_NATIVE_DATABASE_URL || env.DATABASE_URL;
-  if (!url) throw new Error("PairFi native database is not configured.");
+  if (!url) throw new Error("DEXOMO native database is not configured.");
   if (url === env.DISCOVERY_DATABASE_URL) throw new Error("Native database must be separate from discovery storage.");
   const parsed = new URL(url);
   if (decodeURIComponent(parsed.pathname) === "/pairfi_discovery") throw new Error("Native database must be separate from discovery storage.");

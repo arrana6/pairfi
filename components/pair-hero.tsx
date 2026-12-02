@@ -18,7 +18,7 @@ export function PairHero({ market: m }: { market: Market }) {
             {m.base.symbol} / {m.quote.symbol}
           </h1>
           <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="md" showKicker={false} />
-          <Pill tone="green">PairFi Native</Pill>
+          <Pill tone="green">DEXOMO Native</Pill>
           <MarketStatusBadge market={m} />
           {isTestnet && <TestOracleBadge status={m.quote.oracleStatus} />}
           {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}
@@ -44,7 +44,7 @@ function TestOracleBadge({ status }: { status: string }) {
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-64 text-xs text-background">
-        Quote USD uses PairFi testnet oracle infrastructure ({status.toLowerCase()}). This is not a production price feed.
+        Quote USD uses DEXOMO testnet oracle infrastructure ({status.toLowerCase()}). This is not a production price feed.
       </TooltipContent>
     </Tooltip>
   );

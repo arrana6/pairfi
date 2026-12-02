@@ -1,4 +1,4 @@
-/** PairFi's own wallet session. Admin connector storage and Privy embedded-wallet keys stay untouched. */
+/** DEXOMO's own wallet session. Admin connector storage and Privy embedded-wallet keys stay untouched. */
 
 export const PAIRFI_SIGNED_OUT_KEY = "pairfi.wallet.signed-out";
 
@@ -81,7 +81,7 @@ export function embeddedAddressFromAccounts(
 }
 
 /**
- * Full PairFi logout. Embedded wallets are left for Privy to restore on the next Google/email login.
+ * Full DEXOMO logout. Embedded wallets are left for Privy to restore on the next Google/email login.
  * External connectors are disconnected only from this app.
  */
 export async function signOutPairFi(input: {

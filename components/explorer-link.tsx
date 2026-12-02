@@ -21,7 +21,7 @@ export function ExplorerLink({
   label?: string;
   className?: string;
   full?: boolean;
-  /** When set, use that chain's explorer instead of the active PairFi execution chain. */
+  /** When set, use that chain's explorer instead of the active DEXOMO execution chain. */
   chainId?: number;
 }) {
   const [copied, setCopied] = useState(false);

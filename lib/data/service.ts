@@ -619,7 +619,7 @@ function filterAssets(assets: Asset[], status?: string | null, type?: string | n
 }
 
 /**
- * PairFi quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
+ * DEXOMO quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
  * Used for Launch and for demo/testnet `/api/assets`. Never invents ticker cards.
  */
 async function serviceRegistryAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
@@ -1159,7 +1159,7 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
         href: `/pairs/${m.pairId}`,
-        venueLabel: "PairFi",
+        venueLabel: "DEXOMO",
         source: "pairfi" as const,
         baseAddress: m.base.address,
         quoteAddress: m.quote.address,

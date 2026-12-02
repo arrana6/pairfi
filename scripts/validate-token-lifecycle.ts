@@ -60,7 +60,7 @@ function testSourceDiscoveryAndAdmin() {
 
   // C. Admin Assets lists launched tokens
   assert.match(adminAssets, /launchedTokens/);
-  assert.match(adminPage, /Launched PairFi tokens/);
+  assert.match(adminPage, /Launched DEXOMO tokens/);
 
   // D. Launch Market can resolve standalone token address
   assert.match(launchApi, /serviceLaunchToken/);

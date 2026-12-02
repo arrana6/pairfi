@@ -1,5 +1,5 @@
 /**
- * Offline PairFi V4 swap-indexing checks.
+ * Offline DEXOMO V4 swap-indexing checks.
  * Imports production normalizers. Does not connect to a user database or send transactions.
  */
 import { testV4Ingestion } from "./gate/v4-ingestion";

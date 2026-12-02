@@ -81,9 +81,9 @@ export type Market = {
   health: number;
   trendingScore: number;
   narratives: string[];
-  /** True for the first PairFi market created for this base token. */
+  /** True for the first DEXOMO market created for this base token. */
   isPrimary: boolean;
-  /** indexer = PairFi Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
+  /** indexer = DEXOMO Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
   dataSource?: "indexer" | "live";
   dex?: string | null;
 };
@@ -134,7 +134,7 @@ export type Trade = {
   timestamp: string;
   wallet: string;
   side: "BUY" | "SELL";
-  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = PairFi PoolManager Swap. */
+  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = DEXOMO PoolManager Swap. */
   venue: "CURVE" | "AMM" | "V4";
   amountIn: string;
   amountOut: string;

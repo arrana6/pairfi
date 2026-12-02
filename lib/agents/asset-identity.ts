@@ -3,7 +3,7 @@ import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 
 type AssetIdentity = { chainId: number; address: string | null | undefined };
 
-/** PairFi identity: chain + lowercase EVM address. Native ETH is the zero
+/** DEXOMO identity: chain + lowercase EVM address. Native ETH is the zero
  * address; WETH remains its own ERC20. Symbols never establish identity. */
 export function isSameAsset(left: AssetIdentity, right: AssetIdentity): boolean {
   if (!Number.isSafeInteger(left.chainId) || left.chainId <= 0 || left.chainId !== right.chainId) return false;

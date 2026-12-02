@@ -108,6 +108,6 @@ async function performIntelligenceApi(input: IntelligenceApiInput, signal: Abort
       return { status: response.status >= 500 ? response.status : 502, body: null };
     }
   } catch {
-    return { status: 503, body: { error: "PairFi intelligence service is temporarily unavailable", code: "INTELLIGENCE_API_UNAVAILABLE" } };
+    return { status: 503, body: { error: "DEXOMO intelligence service is temporarily unavailable", code: "INTELLIGENCE_API_UNAVAILABLE" } };
   }
 }

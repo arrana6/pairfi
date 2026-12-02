@@ -122,7 +122,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <h2 className="mt-5 text-base font-semibold tracking-tight">Admin session locked</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -158,7 +158,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <h2 className="mt-5 text-base font-semibold tracking-tight">Wallet mismatch</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -196,7 +196,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Protocol control center. Sign in with an authorized admin wallet. Every on-chain action still requires the corresponding role in the ProtocolAccessManager contract — the portal never bypasses it.

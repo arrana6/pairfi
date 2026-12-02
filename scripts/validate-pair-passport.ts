@@ -106,7 +106,7 @@ function testVerificationWording() {
 }
 
 function testVenueLabels() {
-  assert.equal(venueClassificationLabel(CLASSIFICATION.PAIRFI_NATIVE), "PairFi");
+  assert.equal(venueClassificationLabel(CLASSIFICATION.PAIRFI_NATIVE), "DEXOMO");
   assert.equal(venueClassificationLabel(CLASSIFICATION.UNISWAP_V4), "Uniswap V4");
   assert.equal(venueClassificationLabel(CLASSIFICATION.OTHER_SUPPORTED_DEX, "Uniswap V2"), "Uniswap V2");
   assert.equal(launchedByPairFi(CLASSIFICATION.UNISWAP_V4), false);
@@ -261,7 +261,7 @@ async function testPairFiNativePassport() {
     },
   });
   assert.equal(passport.identity.classification, CLASSIFICATION.PAIRFI_NATIVE);
-  assert.equal(passport.identity.classificationLabel, "PairFi");
+  assert.equal(passport.identity.classificationLabel, "DEXOMO");
   assert.equal(passport.identity.launchedByPairFi, true);
   assert.ok(passport.pairFi?.applicable);
   assert.equal(passport.pairFi?.creator, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");

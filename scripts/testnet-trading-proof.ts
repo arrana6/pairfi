@@ -134,7 +134,7 @@ function refuseEnvironment(): { rpc: string; pk: Hex } {
   if (!rpcLooksSafe(rpc)) fail(`Refusing RPC ${rpc || "(empty)"}. Official 46630 RPC required.`);
   const db = process.env.DATABASE_URL ?? "";
   if (!dbLooksIsolated(db)) fail(`Refusing DATABASE_URL (need isolated 46630 Postgres on :5433), got host/port from ${db.replace(/:[^:@]+@/, ":***@")}`);
-  if (dataMode() !== "demo") fail(`PAIRFI_DATA_MODE must be demo for PairFi-native 46630 markets, got ${dataMode()}`);
+  if (dataMode() !== "demo") fail(`PAIRFI_DATA_MODE must be demo for DEXOMO-native 46630 markets, got ${dataMode()}`);
   if (previewLockTrading()) fail("PAIRFI_PREVIEW_LOCK_TRADING is enabled. Trading proof requires it off.");
   const pk = process.env.PRIVATE_KEY;
   if (!pk) fail("PRIVATE_KEY is required (do not commit it).");
@@ -270,7 +270,7 @@ async function verifyEnvironment(ctx: Clients): Promise<{ ok: boolean; checks: C
   note("WETH oracle status is HEALTHY", oracleName === "HEALTHY" && healthy, `${oracleName} healthy=${healthy} price=${price} updated=${updatedAt}`);
 
   note("preview trading lock disabled", !previewLockTrading(), `PAIRFI_PREVIEW_LOCK_TRADING=${process.env.PAIRFI_PREVIEW_LOCK_TRADING ?? ""}`);
-  note("PairFi-native market data is indexer/demo", dataMode() === "demo", `PAIRFI_DATA_MODE=${dataMode()}`);
+  note("DEXOMO-native market data is indexer/demo", dataMode() === "demo", `PAIRFI_DATA_MODE=${dataMode()}`);
 
   const indexer = await prisma.indexerState.findUnique({ where: { id: 1 } });
   const latest = await ctx.publicClient.getBlockNumber();
@@ -767,7 +767,7 @@ async function negativeTests(ctx: Clients) {
 
 async function main() {
   const verifyOnly = process.argv.includes("--verify-only");
-  console.log(`PairFi testnet trading proof  chain=${TESTNET}  verifyOnly=${verifyOnly}`);
+  console.log(`DEXOMO testnet trading proof  chain=${TESTNET}  verifyOnly=${verifyOnly}`);
   const ctx = await setupClients();
   console.log(`wallet ${ctx.account.address}`);
   console.log(`rpc    ${process.env.INDEXER_RPC_URL}`);

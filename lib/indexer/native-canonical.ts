@@ -132,7 +132,7 @@ export async function rewindNativeCanonical(input: {
     const createdPairs = await prisma.pair.count({ where: { blockNumber: { gt: input.ancestor.number } } });
     const createdTokens = await prisma.token.count({ where: { blockNumber: { gt: input.ancestor.number } } });
     if ((createdPairs || createdTokens) && !input.operatorApproved) {
-      throw new CanonicalRecoveryHalt("native", "Reorg orphaned a PairFi market creation. Refusing to delete markets or change isPrimary.");
+      throw new CanonicalRecoveryHalt("native", "Reorg orphaned a DEXOMO market creation. Refusing to delete markets or change isPrimary.");
     }
     await eraseNativeForkFacts(prisma as Prisma.TransactionClient, input);
     await prisma.indexerState.update({

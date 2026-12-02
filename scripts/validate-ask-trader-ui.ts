@@ -114,9 +114,9 @@ await page.route("**/*", async (route: { request: () => { url: () => string; met
     await route.fulfill({ status: status || 200, contentType: "application/json", body: status ? JSON.stringify({ error: "upstream detail must not appear" }) : payload }).catch(() => undefined);
     return;
   }
-  await route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en" class="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>PairFi Ask fixture</title><link rel="stylesheet" href="/app.css"></head><body style="font-family:Arial,sans-serif"><div id="root"></div><script src="/app.js"></script></body></html>' });
+  await route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en" class="dark"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>DEXOMO Ask fixture</title><link rel="stylesheet" href="/app.css"></head><body style="font-family:Arial,sans-serif"><div id="root"></div><script src="/app.js"></script></body></html>' });
 });
-async function ask(text = "overview") { await page.getByLabel("Question about this market").fill(text); await page.getByRole("button", { name: "Ask PairFi", exact: true }).click(); }
+async function ask(text = "overview") { await page.getByLabel("Question about this market").fill(text); await page.getByRole("button", { name: "Ask DEXOMO", exact: true }).click(); }
 async function ready() { await page.locator('[data-ask-result="partial"]').waitFor(); }
 async function reset() { failure = 0; mode = "partial"; delay = 0; malformed = false; await page.goto(origin); }
 try {
@@ -183,7 +183,7 @@ try {
   malformed = true; await ask(); await page.getByRole("heading", { name: "Evidence contract failure (502)" }).waitFor(); malformed = false; passed("Malformed response cannot render as answer");
   await reset(); await page.getByLabel("Question about this market").fill("overview"); await page.getByLabel("Question about this market").press("Enter"); await ready();
   assert.equal(await page.locator('[data-ask-result]').evaluate((el: HTMLElement) => el.parentElement === document.activeElement), true);
-  assert.equal(await page.getByRole("button", { name: "Ask PairFi", exact: true }).getAttribute("type"), "submit");
+  assert.equal(await page.getByRole("button", { name: "Ask DEXOMO", exact: true }).getAttribute("type"), "submit");
   passed("Keyboard submit, input label, loading status, and outcome focus");
   await page.getByLabel("Analyze asset side").selectOption("quote"); await page.getByLabel("Research window").selectOption("6h");
   await page.getByRole("button", { name: "Create Watch", exact: true }).click(); await page.locator('[data-watch-handoff]').waitFor();

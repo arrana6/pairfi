@@ -249,16 +249,16 @@ function main() {
     };
     const freshness = { lastSwapAt: null, metricsAsOf: null, generatedAt: "2026-01-01T01:00:00.000Z" };
     const filled = renderToStaticMarkup(
-      h(IntelligenceSlot, { market: ref, windows, freshness }, h("p", null, "Ask PairFi")),
+      h(IntelligenceSlot, { market: ref, windows, freshness }, h("p", null, "Ask DEXOMO")),
     );
     assert.match(filled, /data-windows="present"/);
     assert.match(filled, /data-freshness="present"/);
-    assert.match(filled, /Ask PairFi/);
+    assert.match(filled, /Ask DEXOMO/);
   });
 
   check("extension points doc exists and names required agents", () => {
     const doc = read("docs/market-terminal/LAYER2_EXTENSION_POINTS.md");
-    for (const name of ["Ask PairFi", "New Launch Hunter", "Momentum Scout", "Whale Watcher", "RWA Scout", "Pair Hunter", "Custom agents"]) {
+    for (const name of ["Ask DEXOMO", "New Launch Hunter", "Momentum Scout", "Whale Watcher", "RWA Scout", "Pair Hunter", "Custom agents"]) {
       assert.match(doc, new RegExp(name));
     }
     assert.match(doc, /IntelligenceSlot/);

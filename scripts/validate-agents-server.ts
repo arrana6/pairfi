@@ -428,7 +428,7 @@ try {
   }
   setReviewDepsForTests(null);
 
-  setNativeCatalogForTests(async () => ({ available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] }));
+  setNativeCatalogForTests(async () => ({ available: false, reason: "DEXOMO native API is unavailable.", pairs: [], quotes: [] }));
   const unavailable = await listSuggestions({ now });
   assert.equal(unavailable.available, false);
   assert.equal(unavailable.suggestions.length, 0);

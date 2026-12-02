@@ -91,7 +91,7 @@ export default function AssetPage({ params }: { params: Promise<{ address: strin
           </div>
           <div className="rounded-md border bg-card p-4 text-[11px] text-muted-foreground">
             {a.type === "STOCK_TOKEN"
-              ? `${a.symbol} Stock Token is issued by a third party and provides economic exposure to the underlying security. PairFi composes with the canonical token contract and never issues or mints it. Corporate actions such as splits are reflected through the issuer's on-chain multiplier. Availability and trading may be restricted by jurisdiction.`
+              ? `${a.symbol} Stock Token is issued by a third party and provides economic exposure to the underlying security. DEXOMO composes with the canonical token contract and never issues or mints it. Corporate actions such as splits are reflected through the issuer's on-chain multiplier. Availability and trading may be restricted by jurisdiction.`
               : "Quote assets are curated by the protocol Asset Registry. Reference prices come from the configured oracle and are used for valuation and analytics, not execution."}
           </div>
           <Button asChild className="w-full">

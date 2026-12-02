@@ -27,8 +27,8 @@ export function HomeMarkets() {
     <section id="pairfi-markets" className="space-y-4">
       <div>
         <p className="kicker text-primary">Markets</p>
-        <h2 className="mt-1 text-xl font-semibold tracking-tight">PAIRFI MARKETS</h2>
-        <p className="mt-1 text-sm text-muted-foreground">PairFi-native markets launched on PairFi. Bonding curve, graduation, and the same token after the pool opens.</p>
+        <h2 className="mt-1 text-xl font-semibold tracking-tight">DEXOMO MARKETS</h2>
+        <p className="mt-1 text-sm text-muted-foreground">DEXOMO-native markets launched on DEXOMO. Bonding curve, graduation, and the same token after the pool opens.</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -41,7 +41,7 @@ export function HomeMarkets() {
       {filters.type ? <button type="button" className="rounded border p-2 text-sm" onClick={() => change("type")}>Category: {filters.type} · Remove</button> : null}
       {filters.creator ? <div className="break-all text-sm" title={filters.creator}>Creator: {filters.creator} <button type="button" className="min-h-10 text-primary" onClick={() => change("creator")}>Remove creator</button></div> : null}
       {problem ? <div role="alert" className="rounded border p-3">{problem.message}: {problem.field}. <button type="button" className="min-h-10 text-primary" onClick={() => change(problem.field)}>Remove filter</button></div> : <>
-        <QueryStatus view={view} label="PairFi markets" retry={query.retry} empty={data?.count == null ? "Matching total unavailable." : data.count ? "No markets on this page." : "No PairFi markets match these filters."} />
+        <QueryStatus view={view} label="DEXOMO markets" retry={query.retry} empty={data?.count == null ? "Matching total unavailable." : data.count ? "No markets on this page." : "No DEXOMO markets match these filters."} />
         {view.state === "LOADING" ? <HomeMarketList loading /> : data && rows.length ? <HomeMarketList rows={rows} /> : null}
         {data && view.empty && data.count != null && data.count > 0 ? <button type="button" onClick={() => change("offset", "0")}>First page</button> : null}
         {(filters.type || filters.creator) ? <button type="button" className="min-h-10 text-primary" onClick={clear}>Clear filters</button> : null}
@@ -81,7 +81,7 @@ function HomeMarketList({ rows, loading }: { rows?: HomeMarketRow[]; loading?: b
                 <td className="px-3 py-2.5">
                   <Link href={m.href} className="leading-tight">
                     <p className="font-medium">{m.pair}</p>
-                    <p className="text-[11px] text-muted-foreground">PairFi-native</p>
+                    <p className="text-[11px] text-muted-foreground">DEXOMO-native</p>
                   </Link>
                 </td>
                 <td className="tabular px-3 text-right">{priceCell(m)}</td>

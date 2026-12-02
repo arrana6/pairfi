@@ -10,7 +10,7 @@ export const maxDuration = 60;
 
 export const metadata: Metadata = {
   title: "Agent",
-  description: "Review a PairFi agent, its instructions, schedule, and recorded activity.",
+  description: "Review a DEXOMO agent, its instructions, schedule, and recorded activity.",
 };
 
 export default async function MyAgentPage({

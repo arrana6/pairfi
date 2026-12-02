@@ -44,7 +44,7 @@ export function templateDefaults(template: AgentTemplate): string {
   if (config.minimumVolumeUsd != null) parts.push(`vol ≥ ${formatUsd(config.minimumVolumeUsd)}`);
   if (config.volumeGrowthPercent != null) parts.push(`vol +${config.volumeGrowthPercent}%`);
   if (config.walletAccumulation) parts.push("wallet accumulation");
-  if (config.pairFiMarket === "missing") parts.push("no PairFi market");
+  if (config.pairFiMarket === "missing") parts.push("no DEXOMO market");
   const schedule = SCHEDULE_PRESETS.find((preset) => preset.id === template.schedulePreset)?.label;
   if (schedule) parts.push(`default ${schedule}`);
   return parts.join(" · ");

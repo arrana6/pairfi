@@ -1,7 +1,7 @@
 import { divPlain, formatPlain, isZero, mulPlain, parsePlain } from "@/lib/decimal-plain";
 
 /**
- * Market-overview metric sources (indexer-backed PairFi markets):
+ * Market-overview metric sources (indexer-backed DEXOMO markets):
  *
  * FDV (`marketCapUsd`): last indexed USD price × token totalSupply.
  * 24h Volume (`volume24hUsd`): summed indexed Trade.valueUsd over the last 24 hours.

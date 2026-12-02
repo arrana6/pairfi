@@ -55,7 +55,7 @@ export type UnavailableDiscoveryChartInterval = (typeof UNAVAILABLE_DISCOVERY_CH
 /** Any interval the Discovery chart may select when backed by stored candles. */
 export type DiscoveryChartSelectableInterval = StoredDiscoveryChartInterval;
 
-const EMPTY_NO_ROWS = "No indexed candles for this interval in retained PairFi history.";
+const EMPTY_NO_ROWS = "No indexed candles for this interval in retained DEXOMO history.";
 const EMPTY_INVALID = "Indexed candle rows were present but none had a usable OHLC for this chart.";
 
 function presentVolume(row: { volumeQuote?: string | null; v?: string | null }): string | null {
@@ -100,7 +100,7 @@ export function isDiscoveryTerminalChartInterval(value: unknown): value is Termi
 }
 
 export function chartIntervalUnavailableReason(interval: string): string {
-  return `${interval} candles are not stored by the PairFi Discovery candle pipeline. PairFi does not invent this series.`;
+  return `${interval} candles are not stored by the DEXOMO Discovery candle pipeline. DEXOMO does not invent this series.`;
 }
 
 /**
@@ -161,7 +161,7 @@ export function mapDiscoveryCandlesToChart(rows: readonly DiscoveryCandleApiRow[
  * Indexed + retained trades only; partial by design.
  */
 export const RETAINED_HISTORY_LABEL =
-  "Partial indexed history · PairFi retained trades only. Not full-chain coverage.";
+  "Partial indexed history · DEXOMO retained trades only. Not full-chain coverage.";
 
 function bucketLabel(interval: DiscoveryChartSelectableInterval): string {
   if (interval === "1h") return "1-hour";
@@ -177,11 +177,11 @@ export function retainedHistoryCopy(
   const volume = hasVolume
     ? `Volume in ${quoteSymbol}. `
     : "Quote volume is missing on at least one candle, so the volume pane is omitted rather than drawn as zero. ";
-  return `Partial ${bucketLabel(interval)} chart history · PairFi indexing and retained trades only. ${volume}Not full-chain coverage.`;
+  return `Partial ${bucketLabel(interval)} chart history · DEXOMO indexing and retained trades only. ${volume}Not full-chain coverage.`;
 }
 
 export function chartUnavailableReason(kind: "error" | "empty" | "loading"): string {
-  if (kind === "error") return "Chart could not load. PairFi does not invent candles when the request fails.";
+  if (kind === "error") return "Chart could not load. DEXOMO does not invent candles when the request fails.";
   if (kind === "loading") return "Loading indexed candles…";
   return EMPTY_NO_ROWS;
 }

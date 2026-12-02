@@ -16,7 +16,7 @@ const LABEL: Record<TxHistoryEntry["display"], string> = {
 
 function indexingNote(e: TxHistoryEntry): string {
   if (e.display !== "confirmed" || e.indexing === "indexed") return "";
-  return e.indexing === "delayed" ? " (PairFi indexing is delayed)" : " (PairFi is still indexing the result)";
+  return e.indexing === "delayed" ? " (DEXOMO indexing is delayed)" : " (DEXOMO is still indexing the result)";
 }
 
 /**

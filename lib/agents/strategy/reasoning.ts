@@ -9,7 +9,7 @@ const MISSING_LABEL: Record<SignalType, string> = {
   WHALE_DISTRIBUTION: "wallet distribution unavailable",
   BUY_SELL_IMBALANCE: "buy/sell counts unavailable",
   MARKET_AGE: "market age unavailable",
-  PAIR_MISSING_ON_PAIRFI: "PairFi listing unavailable",
+  PAIR_MISSING_ON_PAIRFI: "DEXOMO listing unavailable",
   WALLET_CONVERGENCE: "wallet convergence unavailable",
   WALLET_ACTIVITY_SPIKE: "wallet activity unavailable",
 };
@@ -72,7 +72,7 @@ function reasonLine(signal: AgentSignal): string | null {
     case "MARKET_AGE":
       return `market age ${metric}h`;
     case "PAIR_MISSING_ON_PAIRFI":
-      return signal.value > 0 ? "pair missing on PairFi" : "pair already listed on PairFi";
+      return signal.value > 0 ? "pair missing on DEXOMO" : "pair already listed on DEXOMO";
     case "WALLET_CONVERGENCE":
       return `${metric} observed addresses with positive net inflow into the same asset; common ownership is unknown.`;
     case "WALLET_ACTIVITY_SPIKE":

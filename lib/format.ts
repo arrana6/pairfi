@@ -14,7 +14,7 @@ import {
 
 /**
  * All financial math stays in BigInt / decimal strings. These helpers only format for display.
- * Ordinary PairFi price UI must never emit JavaScript scientific notation (`e-` / `e+`).
+ * Ordinary DEXOMO price UI must never emit JavaScript scientific notation (`e-` / `e+`).
  */
 
 export function shortAddress(address: string, chars = 4): string {

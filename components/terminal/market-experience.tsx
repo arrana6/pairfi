@@ -59,7 +59,7 @@ export function MarketExperience({
             const panel = document.getElementById("market-watch")?.closest("details");
             if (panel instanceof HTMLDetailsElement) panel.open = true;
             requestAnimationFrame(() => { const target = document.getElementById("market-watch"); target?.scrollIntoView({ block: "start" }); target?.focus(); });
-          }} /></div> : <p role="status" className="pf-t-sm text-pf-fg-3">Exact base and quote identity is required for Ask PairFi. Select a market in Terminal.</p>}
+          }} /></div> : <p role="status" className="pf-t-sm text-pf-fg-3">Exact base and quote identity is required for Ask DEXOMO. Select a market in Terminal.</p>}
           <MarketWatchPanel key={JSON.stringify(watchScope ?? scope)} scope={watchScope ?? scope} createHref={market ? poolWatcherCreateHref({ marketKey: market.marketKey, asset, quote: quoteAsset, pairLabel, window: (watchScope ?? scope)?.window ?? "24h" }) : null} />
           {market ? <HunterPanels market={market} windows={windows} freshness={freshness} poolWatcher={{ asset, quoteAsset, pairLabel, window: scope?.window ?? "24h" }} /> : null}
         </div>

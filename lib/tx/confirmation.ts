@@ -7,7 +7,7 @@
 export type ChainStatus = "pending" | "confirmed" | "reverted" | "replaced" | "unknown";
 export type IndexingStatus = "pending" | "indexed" | "delayed";
 
-export const INDEXING_DELAY_MESSAGE = "Transaction confirmed. PairFi is still indexing the result.";
+export const INDEXING_DELAY_MESSAGE = "Transaction confirmed. DEXOMO is still indexing the result.";
 export const UNKNOWN_CONFIRMATION_MESSAGE = "Confirmation status is unknown right now. Do not submit again; check the explorer or recheck shortly.";
 export const TX_RECORD_PREFIX = "pairfi:tx:";
 

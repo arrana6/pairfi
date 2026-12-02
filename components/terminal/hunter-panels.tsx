@@ -21,7 +21,7 @@ const HUNTER_HINT: Record<(typeof HUNTER_IDS)[number], string> = {
   "whale-watcher": "Attach a watch for unusual wallet flow around this market’s base asset.",
   "momentum-scout": "Pool Watcher uses the Momentum Scout engine on this market. It is not the browser Watchlist.",
   "rwa-scout": "Classify and monitor RWA/tokenized-stock signals for this Discovery market.",
-  "pair-hunter": "Check whether this asset still needs a PairFi-native market (propose only — execute locked).",
+  "pair-hunter": "Check whether this asset still needs a DEXOMO-native market (propose only — execute locked).",
 };
 
 function windowLine(windows: DiscoveryTerminalWindows | undefined): string {

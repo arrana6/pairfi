@@ -22,10 +22,10 @@ function testDiscoveryParked() {
   assert.doesNotMatch(header, /href: "\/(compare|categories|narratives|leaderboard|analytics|discovery)"/);
   assert.match(header, /label: "Markets"/);
   const home = read("components/home-markets.tsx");
-  assert.match(home, /PAIRFI MARKETS/);
+  assert.match(home, /DEXOMO MARKETS/);
   assert.doesNotMatch(home, /Live Robinhood Markets|discoveryError|Uniswap V4/);
-  assert.match(home, /<QueryStatus view=\{view\} label="PairFi markets"/);
-  assert.match(home, /No PairFi markets match these filters\./);
+  assert.match(home, /<QueryStatus view=\{view\} label="DEXOMO markets"/);
+  assert.match(home, /No DEXOMO markets match these filters\./);
   const search = read("app/api/search/route.ts");
   assert.match(search, /nativeOnly: true/);
   assert.match(search, /mergeDiscoverySearch/);

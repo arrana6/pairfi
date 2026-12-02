@@ -74,7 +74,7 @@ function nativeFromUnknown(pairId: string, body: unknown): NativeLoad | null {
     chainId: 46630,
     chainLabel: "Robinhood Chain Testnet · 46630",
     venueId: "pairfi-native",
-    venueLabel: "PairFi",
+    venueLabel: "DEXOMO",
     marketKey: `46630:pairfi-native:${pairId.toLowerCase()}`,
     pairId: pairId.toLowerCase(),
     poolId: null,

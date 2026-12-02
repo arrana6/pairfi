@@ -221,7 +221,7 @@ export function PriceChart({
         ) : !data ? null : empty ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
             <p>{emptyChartMessage({ metric: type, observations: Math.max(data.candles.length, data.tradeCandles.length), points: points.length, tradeCandles: tradeCandles.length, candles: showCandles, stale: view.state === "STALE" })}</p>
-            <p className="text-xs">PairFi does not invent candles.</p>
+            <p className="text-xs">DEXOMO does not invent candles.</p>
           </div>
         ) : showCandles ? (
           <CandleChart

@@ -30,7 +30,7 @@ export default function DiscoveryMarketPage({
       <TerminalSurface className="min-w-0">
         <UnavailableState
           title="Market could not load"
-          description="PairFi could not load this Discovery market. No numbers are shown instead of guessed ones."
+          description="DEXOMO could not load this Discovery market. No numbers are shown instead of guessed ones."
           retry={
             <button
               type="button"

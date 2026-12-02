@@ -7,7 +7,7 @@ import { loadExternalComparison, loadNativeComparison } from "@/lib/markets/comp
 
 export const dynamic = "force-dynamic";
 
-/** Compare up to four markets. `ids` are PairFi pair ids. `markets` are chain:venue:id keys. */
+/** Compare up to four markets. `ids` are DEXOMO pair ids. `markets` are chain:venue:id keys. */
 async function localGET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const parsed = parseCompareQuery({

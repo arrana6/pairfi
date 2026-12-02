@@ -18,7 +18,7 @@ export type AskMarket = {
 };
 export const ASK_TIMEOUT_MS = 15_000;
 export const askMarketKey = (m: AskMarket) => JSON.stringify([m.chainId, m.venueId, m.poolId, m.marketKey, m.baseToken, m.quoteToken, m.asset, m.assetSide]);
-export const venueLabel = (venue: string) => ({ "pairfi-native": "PairFi Native", "uniswap-v2": "Uniswap V2", "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4" })[venue] ?? venue;
+export const venueLabel = (venue: string) => ({ "pairfi-native": "DEXOMO Native", "uniswap-v2": "Uniswap V2", "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4" })[venue] ?? venue;
 export const chainLabel = (chain: number) => chain === 46630 ? "Robinhood Chain Testnet · Native 46630" : chain === 4663 ? "Robinhood Chain · Discovery 4663" : `Unsupported chain ${chain}`;
 
 export function askRequest(m: AskMarket, window: string): ReportRequest {
@@ -89,8 +89,8 @@ export class AskUiError extends Error {
 const failures: Record<number, [string, string]> = {
   400: ["Invalid request", "Check the asset, exact pool, question, and supported window (1h, 6h, 24h, 7d)."],
   404: ["Market absent", "The selected market was not found in its authoritative source. Reopen a market from Terminal."],
-  409: ["Market selection required", "More than one market may match. Open an exact pool from Terminal before asking again; PairFi has not chosen one for you."],
-  422: ["Unsupported chain or venue", "Ask supports PairFi Native on 46630 and Uniswap V2, V3, and V4 on Discovery 4663. No chain substitution was made."],
+  409: ["Market selection required", "More than one market may match. Open an exact pool from Terminal before asking again; DEXOMO has not chosen one for you."],
+  422: ["Unsupported chain or venue", "Ask supports DEXOMO Native on 46630 and Uniswap V2, V3, and V4 on Discovery 4663. No chain substitution was made."],
   502: ["Evidence contract failure", "The response did not match the selected market or evidence contract. It cannot be shown as an answer."],
   503: ["Evidence unavailable", "The source is unavailable or cannot support this question and window. The cause and missing metrics remain unknown. Retry or open DYOR to inspect available coverage."],
 };
