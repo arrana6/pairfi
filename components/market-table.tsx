@@ -13,7 +13,7 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full min-w-[980px] text-sm">
-        <thead className="bg-white/[0.03] text-[11px] uppercase tracking-wider text-muted-foreground">
+        <thead className="bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF]">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
             <th>Pair</th>
             <th className="!text-right">Price</th>
@@ -46,14 +46,14 @@ export function MarketTable({ markets, loading, emptyMessage = "No markets match
             </tr>
           )}
           {markets?.map((m) => (
-            <tr key={m.pairId} className="border-t hover:bg-white/[0.02]">
+            <tr key={m.pairId} className="border-t border-[#282D35] transition-colors duration-150 hover:bg-white/[0.045] motion-reduce:transition-none">
               <td className="px-3 py-2">
                 <Link href={`/pairs/${m.pairId}`} className="flex items-center gap-3">
                   <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={28} />
                   <div className="leading-tight">
                     <p className="font-medium">
                       {m.base.symbol} <span className="text-muted-foreground">/</span> {m.quote.symbol}{" "}
-                      {m.isPrimary ? <span className="text-[10px] font-normal uppercase tracking-wider text-[#F8FAFC]">Primary</span> : <span className="text-[10px] font-normal uppercase tracking-wider text-muted-foreground">Secondary</span>}
+                      {m.isPrimary ? <span className="text-[11px] font-normal text-[#F8FAFC]">Primary</span> : <span className="text-[11px] font-normal text-[#A0A6AF]">Secondary</span>}
                     </p>
                     <p className="text-[11px] text-muted-foreground">{m.base.name}</p>
                   </div>

@@ -28,7 +28,7 @@ export function PairCard({ market: m, showRelative = true, className }: { market
           <p className="kicker">Pair</p>
           <div className="flex flex-wrap items-center gap-2">
             <PairTicker base={m.base.symbol} quote={m.quote.symbol} size="md" />
-            <span className={cn("text-[10px] font-medium uppercase tracking-wider", m.isPrimary ? "text-[#F8FAFC]" : "text-muted-foreground")}>
+            <span className={cn("text-[11px] font-medium", m.isPrimary ? "text-[#F8FAFC]" : "text-[#A0A6AF]")}>
               {m.isPrimary ? "Primary" : "Secondary"}
             </span>
           </div>
@@ -72,7 +72,7 @@ export function PairCard({ market: m, showRelative = true, className }: { market
 function Stat({ label, value, valueClass }: { label: string; value: React.ReactNode; valueClass?: string }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-[11px] text-[#A0A6AF]">{label}</p>
       <p className={cn("tabular font-medium", valueClass)}>{value}</p>
     </div>
   );
@@ -81,7 +81,7 @@ function Stat({ label, value, valueClass }: { label: string; value: React.ReactN
 function MiniStat({ label, value, valueClass, highlight }: { label: string; value: string; valueClass?: string; highlight?: boolean }) {
   return (
     <div className={cn("rounded border px-1.5 py-1.5", highlight && "border-primary/35 bg-primary/10")}>
-      <p className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="truncate text-[11px] text-[#A0A6AF]">{label}</p>
       <p className={cn("tabular font-semibold", valueClass)}>{value}</p>
     </div>
   );

@@ -109,7 +109,7 @@ export function SiteHeader() {
                 <div className="flex flex-col gap-5 px-4 pb-6 pt-14">
                   <GlobalSearch inline className="md:hidden" onNavigate={closeMenu} />
                   <div>
-                    <p className="pf-t-micro mb-2 font-medium uppercase tracking-[0.1em] text-pf-fg-3">Market source</p>
+                    <p className="pf-t-xs mb-2 font-medium text-pf-fg-3">Market source</p>
                     <MarketSourceSwitch variant="stacked" onNavigate={closeMenu} />
                   </div>
                   <nav aria-label="Menu" className="flex flex-col border-t border-pf-line">

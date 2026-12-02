@@ -297,7 +297,7 @@ export function AgentTabList({
           title={states ? `${item.title}: ${AVAILABILITY_LABEL[states[item.id].state]}` : item.title}
           onClick={() => onTab(item.id)}
           className={cn(
-            "flex h-9 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 pf-t-xs font-medium",
+            "flex h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 pf-t-xs font-medium transition-colors duration-150 motion-reduce:transition-none sm:h-9",
             tab === item.id ? "border-pf-accent bg-pf-ink-2 text-pf-fg-1" : "border-transparent text-pf-fg-3 hover:text-pf-fg-2",
           )}
         >

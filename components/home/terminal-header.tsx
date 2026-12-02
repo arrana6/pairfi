@@ -61,7 +61,7 @@ function IndexStatus({ status }: { status: BoardStatus }) {
     <dl className="-mx-2.5 flex shrink-0 items-center gap-1.5 overflow-x-auto px-2.5 text-[11px] text-muted-foreground [scrollbar-width:none] lg:mx-0 lg:px-0" aria-label="Index status">
       <Stat label="Index" title={status.asOf ? undefined : "Last checkpoint not reported"}>
         <StatePill state={status.freshness} />
-        {status.asOf ? <ClientTime date={status.asOf} className="tabular" /> : null}
+        {status.asOf ? <span className="tabular">As of <ClientTime date={status.asOf} /></span> : null}
       </Stat>
       {status.venues.map((venue) => (
         <Stat key={venue.venueId} label={venue.label.replace("Uniswap ", "")} title={`${venue.label}: ${venue.lastBlock ? `last indexed block ${venue.lastBlock}` : "block not reported"}`}>
@@ -80,7 +80,7 @@ function IndexStatus({ status }: { status: BoardStatus }) {
 
 function Stat({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
   return (
-    <div className="flex shrink-0 items-center gap-1 rounded-md border border-white/5 bg-background/40 px-1.5 py-1" title={title}>
+    <div className="flex shrink-0 items-center gap-1 rounded-md border border-[#282D35] bg-[#0D1015] px-1.5 py-1" title={title}>
       <dt>{label}</dt>
       <dd className="flex items-center gap-1 text-foreground/85">{children}</dd>
     </div>

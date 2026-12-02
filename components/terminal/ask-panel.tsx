@@ -9,7 +9,8 @@ import { askMarketKey, chainLabel, fetchResearch, safeEvidenceUrl, uiFailure, ve
 import type { MarketScope } from "@/lib/terminal/market-scope";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
-const button = "inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50";
+const button = "inline-flex min-h-10 items-center justify-center rounded-lg border border-[#282D35] px-3 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:transition-none";
+const secondary = `${button} bg-[#20242B] text-[#F8FAFC] hover:bg-[#1B1F26]`;
 const input = "mt-1 w-full min-w-0 rounded-lg border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary md:text-sm";
 
 export function AskPanel({ market, onCreateWatch }: { market: AskMarket; onCreateWatch: (scope: MarketScope) => void }) {
@@ -94,22 +95,22 @@ function ResearchSession({ market, window, onCreateWatch }: { market: AskMarket;
         <div className="flex flex-wrap gap-2" aria-label="Example questions">
           {examples.map(example => <button type="button" key={example} className="min-h-9 rounded-md border px-2 py-1 text-left text-xs text-primary focus-visible:outline-2 focus-visible:outline-primary" onClick={() => { setQuestion(example); field.current?.focus(); }}>{example}</button>)}
         </div>
-        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full bg-white hover:bg-[#E7E9ED] text-[#07090D] sm:w-auto`}>{loading ? "Loading evidence…" : "Ask DEXOMO"}</button>
+        <button type="submit" disabled={loading || !question.trim()} className={`${button} w-full border-transparent bg-white text-[#07090D] hover:bg-[#E7E9ED] active:bg-[#D8DCE2] sm:w-auto`}>{loading ? "Loading evidence…" : "Ask DEXOMO"}</button>
       </form>
       {loading ? <p role="status" className="text-sm" aria-live="polite">{state.mode === "dyor" ? "Loading DYOR" : "Checking evidence"} for {market.pairLabel} · {market.assetSide} · {window}…</p> : null}
       <div ref={outcome} tabIndex={-1} className="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary" aria-busy={loading}>
         {state.kind === "error" ? <div role="alert" className="space-y-2 rounded-lg border border-amber-500/50 p-3" data-ask-error={state.error.code}>
           <h3 className="font-medium">{state.error.title}{state.error.status ? ` (${state.error.status})` : ""}</h3>
           <p className="text-sm">{state.error.message}</p>
-          {state.error.status === 409 || state.error.status === 404 ? <Link href={TERMINAL_HOME_HREF} className={button}>Select a market in Terminal</Link> : null}
+          {state.error.status === 409 || state.error.status === 404 ? <Link href={TERMINAL_HOME_HREF} className={secondary}>Select a market in Terminal</Link> : null}
         </div> : null}
         {state.kind === "ready" ? <ResearchAnswer result={state.result} /> : null}
       </div>
       <nav className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label="Research next actions">
-        {lastRequest && !loading ? <button type="button" className={button} onClick={() => void submit(lastRequest.question)}>Retry {lastRequest.question === undefined ? "DYOR" : "question"}</button> : null}
-        <button type="button" className={button} disabled={loading} onClick={() => void submit()}>Open DYOR</button>
-        <a className={button} href={market.marketHref}>View market</a>
-        <button type="button" className={button} onClick={() => { try { onCreateWatch(watchFromAsk(market, window)); } catch (error) { setState({ kind: "error", error: uiFailure(error) }); } }}>Create Watch</button>
+        {lastRequest && !loading ? <button type="button" className={secondary} onClick={() => void submit(lastRequest.question)}>Retry {lastRequest.question === undefined ? "DYOR" : "question"}</button> : null}
+        <button type="button" className={secondary} disabled={loading} onClick={() => void submit()}>Open DYOR</button>
+        <a className={secondary} href={market.marketHref}>View market</a>
+        <button type="button" className={secondary} onClick={() => { try { onCreateWatch(watchFromAsk(market, window)); } catch (error) { setState({ kind: "error", error: uiFailure(error) }); } }}>Create Watch</button>
       </nav>
       <p className="text-xs text-muted-foreground">Create Watch opens the existing rule review. Nothing is saved until you choose Save. Research windows do not change the Watch engine’s supported rules.</p>
     </div>

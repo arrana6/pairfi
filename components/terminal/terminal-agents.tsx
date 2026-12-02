@@ -57,12 +57,12 @@ export function TerminalAgents() {
     <section id="agents" className="scroll-mt-20 space-y-2" aria-label="Terminal agents">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="text-sm font-semibold">Agents &amp; scanners</h2>
+          <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">Agents &amp; scanners</h2>
           <p className="truncate text-[11px] text-muted-foreground">Saved scans read Discovery and flag matches to your inbox only when the agents worker is enabled. Never sign or trade.</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Link href="/agents" className="inline-flex h-7 items-center rounded-md border px-2.5 text-xs hover:border-primary/40">All agents</Link>
-          <Link href="/agents/create" className="inline-flex h-7 items-center rounded-md bg-white hover:bg-[#E7E9ED] px-2.5 text-xs font-medium text-[#07090D]">Create agent</Link>
+          <Link href="/agents" className="inline-flex min-h-9 items-center rounded-md border border-[#282D35] bg-[#20242B] px-2.5 text-xs text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">All agents</Link>
+          <Link href="/agents/create" className="inline-flex min-h-9 items-center rounded-md bg-white px-2.5 text-xs font-medium text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none">Create agent</Link>
         </div>
       </div>
 
@@ -71,7 +71,7 @@ export function TerminalAgents() {
           <AgentCapabilities />
         </div>
         <div className="space-y-2">
-          <h3 className="kicker">Pair Scout · latest</h3>
+          <h3 className="text-xs font-medium text-[#A0A6AF]">Pair Scout · latest</h3>
           {suggestionsFailed || (suggestions && !suggestions.available) ? <p className="text-sm text-muted-foreground">No data available. Pair Scout is unavailable.</p> : null}
           {!suggestions && !suggestionsFailed ? <p className="text-sm text-muted-foreground">Loading Pair Scout suggestions…</p> : null}
           {suggestions?.available && suggestions.suggestions.length === 0 ? <p className="text-sm text-muted-foreground">Data scanned, no opportunity matched. Pair Scout will not invent a pair.</p> : null}
@@ -80,7 +80,7 @@ export function TerminalAgents() {
           )) : null}
         </div>
         <div className="space-y-2">
-          <h3 className="kicker">My agents</h3>
+          <h3 className="text-xs font-medium text-[#A0A6AF]">My agents</h3>
           <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}
           {!mine && !mineFailed ? <p className="text-sm text-muted-foreground">Loading your agents…</p> : null}

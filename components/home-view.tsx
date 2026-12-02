@@ -8,8 +8,8 @@ export function HomeView() {
   return (
     <div className="-mt-2 space-y-4 pb-16 lg:pb-0">
       <header className="px-0.5">
-        <h1 className="text-base font-semibold leading-tight tracking-tight sm:text-lg">{BRAND_HEADLINE}</h1>
-        <p className="mt-0.5 max-w-3xl text-xs leading-snug text-muted-foreground">{BRAND_TAGLINE}</p>
+        <h1 className="text-base font-semibold leading-snug tracking-tight text-[#F8FAFC] sm:text-lg">{BRAND_HEADLINE}</h1>
+        <p className="mt-1 max-w-3xl text-[13px] leading-snug text-[#A0A6AF]">{BRAND_TAGLINE}</p>
       </header>
       <TerminalBoard />
       <TerminalAgents />

@@ -50,9 +50,9 @@ export function PriceText({ price, className }: { price: TokenMetricPrice; class
 export function MetricStatusBadge({ status, stale }: { status: MetricStatus; stale?: boolean }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
-      <span className={cn("text-[9px] font-semibold uppercase leading-none tracking-[0.08em]", STATUS_CLASS[status])}>{STATUS_LABEL[status]}</span>
+      <span className={cn("text-[11px] font-medium leading-none", STATUS_CLASS[status])}>{STATUS_LABEL[status]}</span>
       {stale && status !== "unavailable" ? (
-        <span className="text-[9px] font-semibold uppercase leading-none tracking-[0.08em] text-pf-warn">Stale</span>
+        <span className="text-[11px] font-medium leading-none text-pf-warn">Stale</span>
       ) : null}
     </span>
   );
@@ -69,7 +69,7 @@ function Tile({ metric, children, className }: { metric: TokenMetric; children?:
       data-metric-stale={metric.stale ? "true" : "false"}
     >
       <div className="flex min-w-0 items-center justify-between gap-1">
-        <span className="pf-t-micro truncate uppercase tracking-[0.08em] text-pf-fg-3">{metric.label}</span>
+        <span className="pf-t-micro truncate text-pf-fg-3">{metric.label}</span>
         <MetricStatusBadge status={metric.status} stale={metric.stale} />
       </div>
       {missing ? (
@@ -97,7 +97,7 @@ function ChangeCellMini({ metric }: { metric: TokenMetric }) {
   const missing = metric.status === "unavailable";
   return (
     <div className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-2" title={metric.basis} data-metric={metric.id} data-metric-status={metric.status}>
-      <span className="pf-t-micro uppercase tracking-[0.08em] text-pf-fg-3">{metric.label}</span>
+      <span className="pf-t-micro text-pf-fg-3">{metric.label}</span>
       <span
         className={cn(
           "max-w-full truncate font-mono pf-t-sm font-medium tabular-nums",
@@ -151,7 +151,7 @@ export function TokenMetricRibbon({ model, className }: { model: TokenMetricsMod
     >
       <div className="flex min-w-0 flex-col justify-center gap-1 border-b border-pf-line px-3 py-2.5 lg:border-b-0 lg:border-r" data-metric="price" data-metric-status={model.price.status} title={model.price.basis}>
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="pf-t-micro uppercase tracking-[0.08em] text-pf-fg-3">Indexed price</span>
+          <span className="pf-t-micro text-pf-fg-3">Indexed price</span>
           <MetricStatusBadge status={model.price.status} stale={model.price.stale} />
         </div>
         {model.price.price ? (
@@ -218,7 +218,7 @@ export function MetricLedger({ model }: { model: TokenMetricsModel }) {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[36rem] border-collapse pf-t-xs">
           <thead>
-            <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
+            <tr className="border-b border-pf-line text-left pf-t-micro text-pf-fg-3">
               <th className="px-2 py-2 font-medium">Metric</th>
               <th className="px-2 py-2 font-medium">Value</th>
               <th className="px-2 py-2 font-medium">Status</th>

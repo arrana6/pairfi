@@ -84,7 +84,7 @@ function CapabilityRow({ icon: Icon, title, scope, detail, description, href, ct
         </div>
         <p className="truncate text-[11px] text-muted-foreground">{detail}</p>
       </div>
-      <Link href={href} className="shrink-0 rounded border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20">{cta}</Link>
+      <Link href={href} className="inline-flex min-h-8 shrink-0 items-center rounded border border-[#282D35] bg-[#20242B] px-2 text-[11px] font-medium text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">{cta}</Link>
     </li>
   );
 }

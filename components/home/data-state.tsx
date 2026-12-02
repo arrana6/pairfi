@@ -30,7 +30,7 @@ const DOT_TONE: Record<DataState, string> = {
   unavailable: "bg-rose-400",
   "not-indexed": "bg-white/25",
   unknown: "bg-white/25",
-  loading: "bg-white/25 animate-pulse",
+  loading: "bg-white/25 animate-pulse motion-reduce:animate-none",
 };
 
 export function StatePill({ state, label, className }: { state: DataState; label?: string; className?: string }) {

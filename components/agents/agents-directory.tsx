@@ -52,17 +52,17 @@ export function AgentsDirectory({
         <div className="mt-4 flex flex-wrap gap-2">
           <Link
             href="/agents/create"
-            className="inline-flex h-9 items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D]"
+            className="inline-flex h-9 items-center rounded-lg bg-white px-3 text-sm text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none"
           >
             Create agent
           </Link>
-          <Link href="/agents/my" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+          <Link href="/agents/my" className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
             My Agents
           </Link>
-          <Link href="/agents/notifications" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+          <Link href="/agents/notifications" className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
             Alerts
           </Link>
-          <Link href="/discovery" className="inline-flex h-9 items-center rounded-lg border px-3 text-sm">
+          <Link href="/discovery" className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
             Open Terminal
           </Link>
         </div>

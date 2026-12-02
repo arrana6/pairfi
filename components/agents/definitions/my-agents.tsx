@@ -23,13 +23,13 @@ export function MyAgentsSection({
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Link
             href="/agents/notifications"
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm sm:w-auto"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none sm:w-auto"
           >
             Notifications
           </Link>
           <Link
             href="/agents/create"
-            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D] sm:w-auto"
+            className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-white px-3 text-sm text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none sm:w-auto"
           >
             Create agent
           </Link>

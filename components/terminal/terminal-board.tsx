@@ -166,13 +166,13 @@ function TerminalBoardInner() {
                   Uniswap V3
                 </Link>
               </div>
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="flex w-full items-center justify-end gap-1.5 sm:ml-auto sm:w-auto">
                 <label className="flex items-center gap-1 text-[11px] text-muted-foreground" title="Sorts the rows on this page only. Missing values stay last.">
                   Sort
                   <select
                     value={sort ?? ""}
                     onChange={(event) => router.push(href({ sort: event.target.value || undefined, dir: undefined }))}
-                    className="h-7 rounded-md border bg-background/60 px-1.5 text-xs text-foreground"
+                    className="h-9 rounded-md border border-[#282D35] bg-[#0D1015] px-1.5 text-xs text-[#F8FAFC]"
                     aria-label="Sort this page"
                   >
                     {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -183,7 +183,7 @@ function TerminalBoardInner() {
                   onClick={() => setFiltersOpen((open) => !open)}
                   aria-expanded={showFilters}
                   aria-controls="terminal-filters"
-                  className={cn("flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs hover:text-foreground", showFilters ? "border-primary/40 text-foreground" : "text-muted-foreground")}
+                  className={cn("flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors duration-150 motion-reduce:transition-none", showFilters ? "border-white/30 bg-white/10 text-[#F8FAFC]" : "border-[#282D35] text-[#A0A6AF] hover:text-[#F8FAFC]")}
                 >
                   <SlidersHorizontal className="size-3.5" aria-hidden />
                   Filters{activeFilters ? <span className="rounded bg-primary/20 px-1 text-[10px] text-primary">{activeFilters}</span> : null}
@@ -224,7 +224,7 @@ function TerminalBoardInner() {
                   <option value="7d">7d</option>
                 </select>
               </label>
-              <button type="submit" className="h-8 rounded-md border px-2.5 text-xs">Apply</button>
+              <button type="submit" className="min-h-9 rounded-md border border-[#282D35] bg-[#20242B] px-2.5 text-xs text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">Apply</button>
               <Link href={href({ minLiq: undefined, maxLiq: undefined, minVol: undefined, maxVol: undefined, active: undefined, offset: undefined })} className="text-xs text-primary">Reset</Link>
               {sp.get("minVol") || sp.get("maxVol") ? <p className="basis-full text-xs text-muted-foreground">Discovery volume uses a complete USDG 24-hour window. DEXOMO volume is the stored 24-hour trade sum, not a cursor-certified window. Missing values stay out of these bounds.</p> : null}
             </form>
@@ -385,11 +385,11 @@ function SearchBox({ q, onSubmit, onClear }: { q: string; onSubmit: (value: stri
         placeholder="Search token, symbol, contract or pool address"
         aria-label="Search markets"
         enterKeyHint="search"
-        className="h-10 w-full rounded-lg border bg-background/70 pl-9 pr-20 text-base placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none sm:text-sm"
+        className="h-11 w-full rounded-lg border border-[#282D35] bg-[#0D1015] pl-9 pr-24 text-base text-[#F8FAFC] placeholder:text-[#868686] transition-colors duration-150 focus:border-white/40 focus:outline-none motion-reduce:transition-none sm:text-sm"
       />
       <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {onClear ? <button type="button" onClick={onClear} className="rounded px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">Clear</button> : null}
-        <button type="submit" className="rounded-md bg-white hover:bg-[#E7E9ED] px-2 py-1 text-xs font-medium text-[#07090D]">Search</button>
+        <button type="submit" className="min-h-8 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none">Search</button>
       </span>
     </form>
   );
@@ -430,7 +430,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
     <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] text-sm">
-          <thead className="bg-white/[0.03] text-[10px] uppercase tracking-wider text-muted-foreground">
+          <thead className="bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF]">
             <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
               <th className="text-left">Pair</th>
               <th className="text-left">Venue</th>
@@ -441,9 +441,9 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
               <th className="text-right"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="[&>tr]:border-t [&>tr]:border-white/5">
+          <tbody className="[&>tr]:border-t [&>tr]:border-[#282D35]">
             {markets.map((market) => (
-              <tr key={`${market.source ?? "market"}:${market.pairId}`} className="group hover:bg-primary/[0.04]">
+              <tr key={`${market.source ?? "market"}:${market.pairId}`} className="group transition-colors duration-150 hover:bg-white/[0.045] motion-reduce:transition-none">
                 <td className="px-3 py-2">
                   <Link href={searchHref(market)} className="block leading-tight">
                     <span className="block font-medium group-hover:text-primary">{market.symbol}</span>
@@ -464,7 +464,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
       <ul className="divide-y divide-white/5 md:hidden" aria-label="Search results">
         {markets.map((market) => (
           <li key={`${market.source ?? "market"}:${market.pairId}`}>
-            <Link href={searchHref(market)} className="flex items-center gap-3 px-3 py-2.5 active:bg-primary/[0.06]">
+            <Link href={searchHref(market)} className="flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 active:bg-white/[0.06] motion-reduce:transition-none">
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate font-medium">{market.symbol}</span>
                 <span className="block truncate text-[11px] text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "DEXOMO" : "—")} · {searchChain(market.source)}</span>
@@ -490,7 +490,7 @@ function BoardTable({ rows, loading, offset, sort, sortAsc, sortHref }: { rows?:
   return (
     <div className="hidden max-h-[72vh] overflow-auto md:block">
       <table className="w-full min-w-[980px] text-sm">
-        <thead className="sticky top-0 z-10 bg-card text-[10px] uppercase tracking-wider text-muted-foreground shadow-[inset_0_-1px_0] shadow-border">
+        <thead className="sticky top-0 z-10 bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF] shadow-[inset_0_-1px_0] shadow-[#282D35]">
           <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
             <th className="w-10 text-right">#</th>
             <th className="text-left">Pair</th>
@@ -504,12 +504,12 @@ function BoardTable({ rows, loading, offset, sort, sortAsc, sortHref }: { rows?:
             <th className="text-right"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-t [&>tr]:border-white/5">
+        <tbody className="[&>tr]:border-t [&>tr]:border-[#282D35]">
           {loading && Array.from({ length: 8 }).map((_, index) => (
             <tr key={index}><td colSpan={10} className="px-3 py-2"><Skeleton className="h-7 w-full" /></td></tr>
           ))}
           {rows?.map((row, index) => (
-            <tr key={row.id} className="group hover:bg-primary/[0.04]" data-market-source={row.source}>
+            <tr key={row.id} className="group transition-colors duration-150 hover:bg-white/[0.045] motion-reduce:transition-none" data-market-source={row.source}>
               <td className="tabular w-10 px-3 text-right text-[11px] text-muted-foreground">{sort ? index + 1 : offset + index + 1}</td>
               <td className="px-3 py-1.5">
                 <Link href={row.href} className="flex items-center gap-2.5 leading-tight" data-market-href={row.href}>
@@ -554,7 +554,7 @@ function BoardCards({ rows, loading }: { rows?: HomeMarketRow[]; loading?: boole
       {loading && Array.from({ length: 6 }).map((_, index) => <li key={index} className="p-3"><Skeleton className="h-10 w-full" /></li>)}
       {rows?.map((row) => (
         <li key={row.id} data-market-source={row.source}>
-          <Link href={row.href} className="flex items-center gap-3 px-3 py-2.5 active:bg-primary/[0.06]" data-market-href={row.href}>
+          <Link href={row.href} className="flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 active:bg-white/[0.06] motion-reduce:transition-none" data-market-href={row.href}>
             <PairGlyph row={row} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex items-center gap-1.5">
@@ -627,11 +627,11 @@ function searchHref(market: NonNullable<ReturnType<typeof useSearch>["data"]>["m
 }
 
 function chip(active: boolean) {
-  return cn("shrink-0 rounded-md border px-2 py-1 text-[11px] transition-colors", active ? "border-primary/40 bg-primary/10 text-foreground" : "border-transparent text-muted-foreground hover:border-white/10 hover:text-foreground");
+  return cn("inline-flex min-h-9 shrink-0 items-center rounded-md border px-2.5 text-xs transition-colors duration-150 motion-reduce:transition-none", active ? "border-white/30 bg-white/10 text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:bg-white/[0.04] hover:text-[#F8FAFC]");
 }
 
 function tab(active: boolean) {
-  return cn("shrink-0 border-b-2 px-3 py-1.5 text-sm font-medium transition-colors", active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground");
+  return cn("inline-flex min-h-10 shrink-0 items-center border-b-2 px-3 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none", active ? "border-white text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:text-[#F8FAFC]");
 }
 
 function dash(value: string | number | null | undefined, format?: (value: string | number) => string) {
