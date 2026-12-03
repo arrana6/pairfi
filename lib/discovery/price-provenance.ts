@@ -23,7 +23,7 @@ export type PriceProvenanceSummary = {
   detail: string;
   observedAt: string | null;
   reasons: string[];
-  /** FDV multiplies the price by supply; only a price the API has not flagged supports it. */
+  /** FDV multiplies the price by supply; only a verified, timestamped price supports it (see decideFdv). */
   fdvSupported: boolean;
 };
 
@@ -41,11 +41,64 @@ const REASON_TEXT: Record<string, string> = {
 export const BOARD_PRICE_PROVENANCE_WARNING =
   "Board USD prices are indexer-derived and are not individually verified; this list carries no per-market price provenance. Open a market to see its price evidence.";
 
-export const FDV_SUPPRESSED_REASON: Record<Exclude<PriceProvenanceGrade, "verified" | "unverified">, string> = {
-  unreliable: "FDV is not shown: Discovery flags this price as unreliable.",
-  unavailable: "FDV is not shown: Discovery has no USD price for this market.",
-  missing: "FDV is not shown: this response does not report price provenance.",
+/** Why numeric FDV is suppressed for each non-verified price grade. */
+export const FDV_SUPPRESSED_REASON: Record<Exclude<PriceProvenanceGrade, "verified">, string> = {
+  unverified: "FDV unavailable — price not verified.",
+  unreliable: "FDV unavailable — price flagged unreliable.",
+  unavailable: "FDV unavailable — no USD price.",
+  missing: "FDV unavailable — price provenance not reported.",
 };
+
+/** Why numeric FDV is suppressed when the price grade alone would allow it. */
+export const FDV_UNAVAILABLE = {
+  untimestamped: "FDV unavailable — price evidence has no timestamp.",
+  noPrice: "FDV unavailable — no USD price.",
+  noUsdRate: "FDV unavailable — no trusted USD rate for the quote token.",
+  supplyMissing: "FDV unavailable — total supply not reported.",
+  supplyUnsupported: "FDV unavailable — total supply or decimals not supported.",
+} as const;
+
+export type FdvDecision =
+  | { show: true; supplyRaw: string; decimals: number; priceUsd: string; observedAt: string }
+  | { show: false; reason: string };
+
+/** Raw on-chain totalSupply: a positive base-10 integer of at most 78 digits (uint256). */
+const SUPPLY_RAW = /^\d{1,78}$/;
+const PLAIN_DECIMAL = /^\d+(?:\.\d+)?$/;
+const nonZero = (value: string) => /[1-9]/.test(value);
+
+/**
+ * Numeric FDV gate. FDV is shown only when BOTH the USD price is verified by the API with an
+ * evidence timestamp AND the raw total supply and decimals are reported and well-formed.
+ * Anything else (unverified, unreliable, unavailable, missing provenance, untimestamped evidence,
+ * missing or malformed supply) suppresses it with a plain reason. Never substitutes a fallback
+ * price or an assumed supply.
+ */
+export function decideFdv(input: {
+  provenance: PriceProvenanceSummary;
+  priceUsd: string | null | undefined;
+  totalSupply: string | null | undefined;
+  decimals: number | null | undefined;
+}): FdvDecision {
+  const { provenance } = input;
+  if (provenance.grade !== "verified") return { show: false, reason: FDV_SUPPRESSED_REASON[provenance.grade] };
+  if (!provenance.observedAt) return { show: false, reason: FDV_UNAVAILABLE.untimestamped };
+  const priceUsd = typeof input.priceUsd === "string" ? input.priceUsd.trim() : "";
+  if (!PLAIN_DECIMAL.test(priceUsd) || !nonZero(priceUsd)) return { show: false, reason: FDV_UNAVAILABLE.noPrice };
+  const supplyRaw = typeof input.totalSupply === "string" ? input.totalSupply.trim() : "";
+  if (!supplyRaw) return { show: false, reason: FDV_UNAVAILABLE.supplyMissing };
+  const decimals = input.decimals;
+  if (!SUPPLY_RAW.test(supplyRaw) || !nonZero(supplyRaw) || decimals == null || !Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    return { show: false, reason: FDV_UNAVAILABLE.supplyUnsupported };
+  }
+  return { show: true, supplyRaw, decimals, priceUsd, observedAt: provenance.observedAt };
+}
+
+/** "YYYY-MM-DD HH:MM UTC" for an evidence timestamp; never the current time. */
+export function utcMinuteLabel(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC` : "unknown time";
+}
 
 function isoOrNull(value: unknown): string | null {
   if (typeof value !== "string" || !value) return null;
@@ -65,9 +118,9 @@ export function readPriceProvenance(raw: unknown): PriceProvenanceSummary {
   const evidence = observedAt ? ` Price evidence from ${observedAt.slice(0, 16).replace("T", " ")} UTC.` : " No evidence timestamp reported.";
   switch (grade) {
     case "verified":
-      return { grade, label: "Price verified", detail: `Discovery certified this USD price.${evidence}`, observedAt, reasons, fdvSupported: true };
+      return { grade, label: "Price verified", detail: `Discovery certified this USD price.${evidence}`, observedAt, reasons, fdvSupported: observedAt != null };
     case "unverified":
-      return { grade, label: "Price unverified", detail: `Indexer-derived USD price; Discovery has not certified it.${why ? ` Notes: ${why}.` : ""}${evidence}`, observedAt, reasons, fdvSupported: true };
+      return { grade, label: "Price unverified", detail: `Indexer-derived USD price; Discovery has not certified it.${why ? ` Notes: ${why}.` : ""}${evidence}`, observedAt, reasons, fdvSupported: false };
     case "unreliable":
       return { grade, label: "Price unreliable", detail: `Discovery flags this USD price as unreliable${why ? `: ${why}` : ""}.${evidence}`, observedAt, reasons, fdvSupported: false };
     case "unavailable":

@@ -290,8 +290,6 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const liquidity = liquidityLabel(m, baseSymbol, quoteSymbol, venueId);
   const supply = tokenAmount(m.base.totalSupply, m.base.decimals);
   const priceProvenance = readPriceProvenance(m.priceProvenance);
-  // FDV only when Discovery has not flagged the price (and it reported provenance at all).
-  const fdv = priceProvenance.fdvSupported && supply != null && m.priceUsd != null ? mulPrice(supply, m.priceUsd) : null;
   const trades1h = formatWindowCount(windows?.h1?.trades, windows?.h1, "Trades");
   const buys1h = formatWindowCount(windows?.h1?.buys, windows?.h1, "Buys");
   const sells1h = formatWindowCount(windows?.h1?.sells, windows?.h1, "Sells");
@@ -478,7 +476,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             </section>
             <section>
               <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Token</h2>
-              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} model={model} supply={supply} fdv={fdv} priceProvenance={priceProvenance} assetHref={links.researchHref} />
+              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} model={model} supply={supply} priceProvenance={priceProvenance} assetHref={links.researchHref} />
               <div className="mt-4">
                 <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Other pools</h2>
                 <OtherPools
@@ -753,7 +751,6 @@ function TokenFacts({
   baseSymbol,
   model,
   supply,
-  fdv,
   priceProvenance,
   assetHref,
 }: {
@@ -762,7 +759,6 @@ function TokenFacts({
   baseSymbol: string;
   model: TokenMetricsModel;
   supply: string | null;
-  fdv: string | null;
   priceProvenance: PriceProvenanceSummary;
   assetHref: string;
 }) {
@@ -777,7 +773,12 @@ function TokenFacts({
         <KV k="Price" v={model.price.price ? <PriceText price={model.price.price} /> : "—"} />
         <KV k="Price provenance" v={<span data-price-provenance={priceProvenance.grade} title={priceProvenance.detail}>{priceProvenance.label}</span>} />
         <KV k="Price evidence" v={priceProvenance.observedAt ? <ClientTime date={priceProvenance.observedAt} /> : "—"} />
-        {fdv != null ? <KV k="FDV (est.)" v={formatUsd(fdv)} /> : null}
+        {/* One FDV source: the metric model's gate (verified, timestamped price + supported supply). */}
+        {model.fdv.status !== "unavailable" && model.fdv.value ? (
+          <KV k="FDV (est.)" v={<span data-fdv="shown" title={model.fdv.basis}>{model.fdv.value}{model.fdv.sub ? <span className="text-pf-fg-3"> · {model.fdv.sub.replace(/^est\. · /, "")}</span> : null}</span>} />
+        ) : (
+          <KV k="FDV" v={<span data-fdv="suppressed" className="text-pf-na">{model.fdv.basis}</span>} />
+        )}
       </dl>
       <Link href={assetHref} className="pf-t-xs text-pf-accent hover:underline">
         Other token markets →

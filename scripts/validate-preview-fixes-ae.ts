@@ -208,13 +208,15 @@ async function main() {
       }
       assert.equal(readPriceProvenance({ reliability: "verified" }).grade, "verified", "verified only when the API says so");
     });
-    await test("10 FDV suppression for unreliable, unavailable and missing provenance; kept for unverified", async () => {
-      assert.equal(fdvOf({ reliability: "unverified", reasons: [] }).status, "estimate");
+    await test("10 FDV suppression for unverified, unreliable, unavailable and missing provenance (t191u)", async () => {
+      assert.equal(fdvOf({ reliability: "unverified", reasons: [] }).status, "unavailable");
+      assert.equal(fdvOf({ reliability: "unverified", reasons: [] }).basis, FDV_SUPPRESSED_REASON.unverified);
+      assert.equal(fdvOf({ reliability: "verified", observedAt: iso(60_000) }).status, "estimate", "positive control: verified + timestamped");
       assert.deepEqual([fdvOf({ reliability: "unreliable", reasons: ["dust_last_swap"] }).status, fdvOf({ reliability: "unavailable", reasons: [] }).status, fdvOf(undefined).status], ["unavailable", "unavailable", "unavailable"]);
       assert.equal(fdvOf({ reliability: "unreliable", reasons: [] }).basis, FDV_SUPPRESSED_REASON.unreliable);
       assert.equal(fdvOf(undefined).basis, FDV_SUPPRESSED_REASON.missing);
       const workspace = src("components/terminal/market-workspace.tsx");
-      assert.match(workspace, /priceProvenance\.fdvSupported && supply != null/);
+      assert.match(workspace, /model\.fdv\.status !== "unavailable" && model\.fdv\.value \?/);
       assert.match(workspace, /data-price-provenance=\{priceProvenance\.grade\}/);
       const board = src("components/terminal/terminal-board.tsx");
       assert.match(board, /BOARD_PRICE_PROVENANCE_WARNING/); assert.match(BOARD_PRICE_PROVENANCE_WARNING, /not individually verified/);

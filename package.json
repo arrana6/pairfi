@@ -28,6 +28,7 @@
     "validate:terminal-native-transport": "node --import tsx scripts/validate-terminal-native-transport.ts",
     "validate:terminal-federation": "node --import tsx scripts/validate-terminal-federation.ts",
     "validate:preview-fixes-ae": "node --import tsx scripts/validate-preview-fixes-ae.ts",
+    "validate:fdv-gate": "node --import tsx scripts/validate-fdv-gate.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",

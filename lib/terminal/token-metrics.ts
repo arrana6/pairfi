@@ -15,7 +15,7 @@ import { addPlain, divPlain, formatPlain, mulPlain, parsePlain, type PlainDec } 
 import { percentChange } from "@/lib/home/change";
 import { isEthQuote, isUsdPegQuote } from "@/lib/discovery/pricing";
 import { feeLabel } from "@/lib/discovery/terminal";
-import { FDV_SUPPRESSED_REASON, readPriceProvenance, type DiscoveryPriceProvenance } from "@/lib/discovery/price-provenance";
+import { FDV_UNAVAILABLE, decideFdv, readPriceProvenance, utcMinuteLabel, type DiscoveryPriceProvenance } from "@/lib/discovery/price-provenance";
 import type { DiscoveryFreshness, DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
 import { formatCount, formatDecimalString, formatUsd } from "@/lib/format";
 
@@ -464,20 +464,37 @@ export function buildTokenMetrics(m: MarketInputRow, candleInput: CandleInput, n
       ? metric({ id: "poolAge", label: "Pool age", value: formatDuration(age), sub: m.createdBlock ? `block ${m.createdBlock}` : null, status: "verified", basis: `On-chain creation time ${utc(m.createdAt)}.` })
       : unavailable("poolAge", "Pool age", "Pool creation time is not readable.");
 
-  // FDV
-  const supply = m.base.totalSupply != null && m.base.decimals != null ? parsePlain(m.base.totalSupply) : null;
-  const usd = parsePlain(m.priceUsd);
-  const priceGrade = readPriceProvenance(m.priceProvenance).grade;
-  let fdv = unavailable("fdv", "FDV", "Needs total supply, decimals and a USD price.");
-  if (priceGrade !== "verified" && priceGrade !== "unverified") {
-    // An unreliable, absent or unreported price cannot support supply × price.
-    fdv = unavailable("fdv", "FDV", FDV_SUPPRESSED_REASON[priceGrade]);
-  } else if (supply && usd && quoteUsd.kind && m.base.decimals != null && m.base.decimals >= 0 && m.base.decimals <= 36) {
-    const human = { ...supply, scale: supply.scale + m.base.decimals };
-    const value = plain(mulPlain(human, usd), 6);
-    if (value) {
-      fdv = metric({ id: "fdv", label: "FDV", value: formatUsd(value), sub: "est.", status: "estimate", stale: observation.stale, basis: `Total supply × last indexed USD price. ${quoteUsd.basis}` });
-    }
+  // FDV: numeric only for a verified, timestamped USD price and a supported total supply (decideFdv).
+  const fdvDecision = decideFdv({
+    provenance: readPriceProvenance(m.priceProvenance),
+    priceUsd: m.priceUsd,
+    totalSupply: m.base.totalSupply,
+    decimals: m.base.decimals,
+  });
+  let fdv: TokenMetric;
+  if (!fdvDecision.show) {
+    fdv = unavailable("fdv", "FDV", fdvDecision.reason);
+  } else if (!quoteUsd.kind) {
+    fdv = unavailable("fdv", "FDV", FDV_UNAVAILABLE.noUsdRate);
+  } else {
+    const supply = parsePlain(fdvDecision.supplyRaw);
+    const usd = parsePlain(fdvDecision.priceUsd);
+    const value = supply && usd ? plain(mulPlain({ ...supply, scale: supply.scale + fdvDecision.decimals }, usd), 6) : null;
+    const evidenceAgeSeconds = (nowMs - Date.parse(fdvDecision.observedAt)) / 1000;
+    // Old evidence is labelled historical, never presented as current.
+    const evidenceStale = !(evidenceAgeSeconds <= TOKEN_STALE_AFTER_SECONDS);
+    const at = utcMinuteLabel(fdvDecision.observedAt);
+    fdv = value
+      ? metric({
+          id: "fdv",
+          label: "FDV",
+          value: formatUsd(value),
+          sub: `est. · price ${at}`,
+          status: "estimate",
+          stale: observation.stale || evidenceStale,
+          basis: `Total supply × verified USD price (evidence ${at}${evidenceStale ? ", historical, not live" : ""}). ${quoteUsd.basis}`,
+        })
+      : unavailable("fdv", "FDV", FDV_UNAVAILABLE.supplyUnsupported);
   }
 
   const fee = m.feeTier != null
