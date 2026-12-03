@@ -34,7 +34,7 @@
       "availability": "available",
       "claims": [
         {
-          "text": "PairFi native markets list NATIVE."
+          "text": "DEXOMO native markets list NATIVE."
         }
       ]
     },
@@ -42,7 +42,7 @@
       "availability": "available",
       "claims": [
         {
-          "text": "1 PairFi native market observed."
+          "text": "1 DEXOMO native market observed."
         }
       ],
       "marketCount": 1
@@ -62,7 +62,7 @@
     },
     "developerActivity": {
       "availability": "unavailable",
-      "unavailableReason": "Developer activity is not available from PairFi native observations.",
+      "unavailableReason": "Developer activity is not available from DEXOMO native observations.",
       "claims": []
     },
     "dataAvailability": {
