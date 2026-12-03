@@ -8,6 +8,16 @@ The default pair is WETH/tUSDG (`0xEef96f5d57F414b2fD73505fE777Af73137Ec7b1`) at
 
 A funded round trip reads `PAIRFI_TESTNET_PRIVATE_KEY` from the environment and runs `npm run swap:roundtrip`. The script prints the address to fund and does not write the key.
 
+## Fork evidence
+
+`npm run test:fork` runs Playwright against an Anvil fork of `https://rpc.testnet.chain.robinhood.com` with chain id 46630. Those transactions are local fork evidence, not Robinhood testnet receipts. Start Anvil first:
+
+```bash
+anvil --fork-url https://rpc.testnet.chain.robinhood.com --chain-id 46630 --port 8545 --host 127.0.0.1
+```
+
+A buy from a wallet that only has native ETH wraps that ETH into WETH, then approves and swaps. The quote says so before confirm. If the wallet cannot cover the wrap plus 0.001 ETH of gas, the page tells the user to deposit ETH into the venue WETH.
+
 ## Deploy and fund
 
 From this directory, with a Vercel token for a project that is not the main PairFi app:

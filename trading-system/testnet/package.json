@@ -2,8 +2,8 @@
   "name": "pairfi-swap-testnet",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "vite", "build": "vite build", "test": "node --test", "verify:venue": "node verify-venue.mjs", "swap:roundtrip": "node roundtrip.mjs"},
+  "scripts": {"dev": "vite", "build": "vite build", "test": "node --test", "test:fork": "playwright test", "verify:venue": "node verify-venue.mjs", "swap:roundtrip": "node roundtrip.mjs"},
   "dependencies": {"viem": "2.58.6"},
-  "devDependencies": {"vite": "7.3.1"},
+  "devDependencies": {"@playwright/test": "1.56.1", "vite": "7.3.1"},
   "engines": {"node": "22.x"}
 }
