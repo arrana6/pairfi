@@ -18,6 +18,8 @@ const routerAbi = parseAbi([
   'function exactInputSingle((address tokenIn,address tokenOut,uint24 fee,address recipient,uint256 amountIn,uint256 amountOutMinimum,uint160 sqrtPriceLimitX96) params) payable returns (uint256 amountOut)',
   'function multicall(uint256 deadline,bytes[] data) payable returns (bytes[] results)'
 ]);
+const wethAbi = parseAbi(['function deposit() payable']);
+const gasReserve = 1_000_000_000_000_000n;
 
 const provider = window.ethereum;
 const form = document.querySelector('#swap');
@@ -67,6 +69,9 @@ async function connectWallet() {
     catch (error) {
       if (error.code !== 4902) throw error;
       await provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId, chainName: chain.name, nativeCurrency: chain.nativeCurrency, rpcUrls: [rpc], blockExplorerUrls: [explorer] }] });
+    }
+    if (Number(await provider.request({ method: 'eth_chainId' })) !== chain.id) {
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId }] });
     }
   }
   account = getAddress(selected);
@@ -122,12 +127,14 @@ async function requestQuote() {
   });
   const amountOutMinimum = minimumReceived(amountOut, slippage);
   if (amountOutMinimum === 0n) throw new Error('The quoted output is too small.');
-  const [balance, allowance] = await Promise.all([
+  const [balance, allowance, native] = await Promise.all([
     read(tokenIn, erc20Abi, 'balanceOf', [owner]),
-    read(tokenIn, erc20Abi, 'allowance', [owner, venue.router])
+    read(tokenIn, erc20Abi, 'allowance', [owner, venue.router]),
+    publicClient.getBalance({ address: owner })
   ]);
   if (revision !== currentRevision) return;
   const feeAmount = poolFee(amountIn, fee);
+  const funding = fundingNote({ sell, balance, native, amountIn, inDecimals, inSymbol });
   quote = { owner, tokenIn, tokenOut, fee, amountIn, amountOutMinimum, expires: Date.now() + 120000 };
   quoteFields.replaceChildren();
   const route = `${inSymbol} → ${pool} (${fee / 10000}% pool) → ${outSymbol}`;
@@ -139,7 +146,9 @@ async function requestQuote() {
     ['Fee', formatUnits(feeAmount, inDecimals) + ' ' + inSymbol + ` (${fee / 10000}%)`],
     ['Quote expiry', new Date(quote.expires).toLocaleTimeString()],
     ['Wallet balance', formatUnits(balance, inDecimals) + ' ' + inSymbol],
+    ['Native ETH', formatUnits(native, 18) + ' ETH'],
     ['Router allowance', formatUnits(allowance, inDecimals) + ' ' + inSymbol],
+    ['Funding', funding],
     ['V3 pool', pool],
     ['Swap router', venue.router]
   ]) {
@@ -157,11 +166,28 @@ async function execute() {
   const order = quote;
   if (!order || Date.now() >= order.expires) { clearQuote(); throw new Error('Request a fresh quote.'); }
   await ensureWallet(order.owner);
-  const [balance, allowance] = await Promise.all([
-    read(order.tokenIn, erc20Abi, 'balanceOf', [order.owner]),
-    read(order.tokenIn, erc20Abi, 'allowance', [order.owner, venue.router])
-  ]);
-  if (balance < order.amountIn) throw new Error('Insufficient input tokens in this test wallet.');
+  let balance = await read(order.tokenIn, erc20Abi, 'balanceOf', [order.owner]);
+  const allowance = await read(order.tokenIn, erc20Abi, 'allowance', [order.owner, venue.router]);
+  if (order.tokenIn === venue.weth && balance < order.amountIn) {
+    const native = await publicClient.getBalance({ address: order.owner });
+    const shortfall = order.amountIn - balance;
+    if (native < shortfall + gasReserve) {
+      throw new Error(`Need WETH. This wallet has ${formatUnits(balance, 18)} WETH and ${formatUnits(native, 18)} ETH. Deposit ETH into WETH ${venue.weth}, and keep at least ${formatUnits(gasReserve, 18)} ETH for gas.`);
+    }
+    show(`Wrapping ${formatUnits(shortfall, 18)} ETH into WETH. Confirm in your wallet.`, 'wrap-pending');
+    const { request } = await publicClient.simulateContract({ account: order.owner, address: venue.weth, abi: wethAbi, functionName: 'deposit', value: shortfall });
+    if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote.');
+    await ensureWallet(order.owner);
+    const wrapped = await wallet.writeContract(request);
+    const wrapReceipt = await publicClient.waitForTransactionReceipt({ hash: wrapped });
+    show(wrapReceipt.status === 'success' ? 'ETH wrapped into WETH.' : 'Wrap reverted. Check the explorer receipt.', wrapReceipt.status === 'success' ? 'wrap-confirmed' : 'reverted');
+    if (wrapReceipt.status !== 'success') throw new Error('Wrapping ETH into WETH failed.');
+    balance = await read(order.tokenIn, erc20Abi, 'balanceOf', [order.owner]);
+  }
+  if (balance < order.amountIn) {
+    const symbol = order.tokenIn === venue.weth ? 'WETH' : 'the input token';
+    throw new Error(`Need more ${symbol}. Balance is ${balance.toString()} and this swap needs ${order.amountIn.toString()}. Buy it here or transfer it in.`);
+  }
   if (quote !== order || Date.now() >= order.expires) throw new Error('Request a fresh quote.');
   await ensureWallet(order.owner);
   if (allowance < order.amountIn) {
@@ -191,6 +217,16 @@ async function execute() {
   show('Swap pending. Waiting for confirmation.', 'pending');
   const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 90000 });
   show(receipt.status === 'success' ? 'Swap confirmed on Robinhood Testnet.' : 'The swap reverted. Check the explorer receipt.', receipt.status === 'success' ? 'confirmed' : 'reverted');
+}
+
+function fundingNote({ sell, balance, native, amountIn, inDecimals, inSymbol }) {
+  if (balance >= amountIn) return 'Balance covers this swap. Approval is requested only if the router allowance is short.';
+  if (!sell) {
+    const shortfall = amountIn - balance;
+    if (native >= shortfall + gasReserve) return `Confirm wraps ${formatUnits(shortfall, 18)} ETH into WETH at ${venue.weth}, then swaps. ${formatUnits(gasReserve, 18)} ETH stays for gas.`;
+    return `Need WETH. Deposit ETH into ${venue.weth} or transfer WETH in. Keep ${formatUnits(gasReserve, 18)} ETH for gas. Native balance is ${formatUnits(native, 18)} ETH.`;
+  }
+  return `Need ${formatUnits(amountIn - balance, inDecimals)} more ${inSymbol}. Buy it on this page or transfer it in.`;
 }
 
 connect.addEventListener('click', () => task(connectWallet));
