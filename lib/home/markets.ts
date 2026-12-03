@@ -19,7 +19,8 @@ import { readHomeSources } from "./feed-errors";
 import { CLASSIFICATION, USDG_ADDRESS } from "@/lib/discovery/constants";
 import { publicMarketStatusLabel } from "@/lib/home/public-copy";
 import { isQuarantineStorageError, nativeQuarantineSql, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
-import { clampHomeLimit, parseHomeBoard, parseHomeVenue, wantPairFi, type CatalogBounds, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
+import { catalogBoundsActive, clampHomeLimit, parseHomeBoard, parseHomeVenue, wantPairFi, type CatalogBounds, type HomeBoard, type HomeVenue } from "@/lib/home/ranking";
+import { TERMINAL_FILTER_HOSTED_REASON } from "@/lib/discovery/terminal-boards";
 
 export { HOME_BOARDS, HOME_VENUES, TERMINAL_SCREENER_VENUES, HOME_DEFAULT_LIMIT, HOME_MAX_LIMIT, clampHomeLimit, homeTrendingScore, parseHomeBoard, parseHomeVenue, wantPairFi } from "@/lib/home/ranking";
 export type { HomeBoard, HomeVenue } from "@/lib/home/ranking";
@@ -69,6 +70,8 @@ export type HomeMarketsResult = {
   discoveryError: string | null;
   nativeError: string | null;
   rankingError?: string | null;
+  /** Requested filters the source cannot apply. Markets is then empty: unfiltered rows are never returned as matches. */
+  filterError?: string | null;
   board: HomeBoard;
   venue: HomeVenue;
 };
@@ -305,6 +308,11 @@ function quoteLiquidity(
 }
 
 
+function unsupportedFilterPage(board: HomeBoard, venue: HomeVenue): HomeMarketsResult {
+  return { markets: [], count: null, nextOffset: null, pairFiCount: null, discoveryCount: null,
+    nativeError: null, discoveryError: null, filterError: TERMINAL_FILTER_HOSTED_REASON, board, venue };
+}
+
 export async function listHomeMarkets(params: {
   board?: string | null;
   venue?: string | null;
@@ -325,9 +333,17 @@ export async function listHomeMarkets(params: {
   const requestNative = params.includeNative !== false && wantPairFi(board, venue);
   const requestDiscovery = params.includeDiscovery !== false && wantDiscovery(board, venue);
 
+  // The remote transports (hosted Discovery /home and the native API page) cannot apply
+  // liquidity, volume or activity bounds. Return an explicit unsupported page instead of
+  // unfiltered rows presented as matches; missing liquidity/volume is never treated as zero.
+  const remoteTransport = hostedEnvironment() || Boolean(process.env.PAIRFI_NATIVE_API_URL);
+  if (catalogBoundsActive(params.bounds) && (remoteTransport || (requestDiscovery && oracleConfigured()))) {
+    return unsupportedFilterPage(board, venue);
+  }
+
   // Select the transport before the local indexer guard or any Prisma read.
   // Missing/invalid hosted configuration must never fall through to local DB.
-  if (hostedEnvironment() || process.env.PAIRFI_NATIVE_API_URL) {
+  if (remoteTransport) {
     const { listRemoteHomeMarkets } = await import("./remote-markets");
     return listRemoteHomeMarkets({ board, venue, offset, limit, previewHost: params.previewHost ?? "",
       native: requestNative, discovery: requestDiscovery });

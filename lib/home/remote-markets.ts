@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { oracleRead } from "@/lib/discovery/remote";
-import { readNativeJson } from "@/lib/native-api";
+import { nativeApiProxyConfigured, readNativeJson } from "@/lib/native-api";
 import type { NativeRankRow } from "./catalog-query";
 import type { HomeMarketRow, HomeMarketsResult } from "./markets";
-import { discoveryPoolAddressLength, type HomeBoard, type HomeVenue } from "./ranking";
+import { discoveryPoolAddressLength, parseHomeBoard, type HomeBoard, type HomeVenue } from "./ranking";
 
 // The existing Discovery federation endpoint accepts at most 200 ranking rows.
 // Reject overflow or incomplete enumeration rather than presenting a partial catalog.
 const FEDERATION_LIMIT = 200;
 export const NATIVE_CATALOG_TIMEOUT_MS = 4500;
+/** Shown when this deployment has no native 46630 API. Discovery 4663 rows are never substituted. */
+export const NATIVE_46630_UNAVAILABLE = "Native chain 46630 markets are not connected in this Preview.";
+const COMBINED_RANKING_UNAVAILABLE = "Combined ranking unavailable; showing available markets from each source.";
 
 // Share only pending public reads in this server instance. Settled successes and
 // failures are removed immediately: a reload always gets a new source snapshot.
@@ -112,6 +115,7 @@ export async function listRemoteHomeMarkets(input: {
   let discoveryError: string | null = null;
   const loadNative = async () => {
     if (!input.native) return [];
+    if (!nativeApiProxyConfigured()) { nativeError = NATIVE_46630_UNAVAILABLE; return []; }
     try { return await inFlight(`native:${previewHost}`, () => nativeCatalog(previewHost)); }
     catch { nativeError = "DEXOMO markets unavailable"; return []; }
   };
@@ -167,7 +171,7 @@ export async function listRemoteHomeMarkets(input: {
       // Without a comparable rank the page is explicitly unranked. Retain both
       // source pages and disable global continuation until ranking recovers.
       if (!rankable) return { ...result, markets: [...page.rows, ...result.markets], count: null, nextOffset: null,
-        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
+        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: result.rankingError ?? COMBINED_RANKING_UNAVAILABLE, board: rankedBoard(result, board), venue };
       let hydrationMissing = false;
       const markets = result.markets.map(row => {
         if (row.source === "discovery") return row;
@@ -176,8 +180,8 @@ export async function listRemoteHomeMarkets(input: {
         return native;
       }).filter((row): row is HomeMarketRow => Boolean(row));
       if (hydrationMissing) return { ...result, markets: [...page.rows, ...markets.filter(row => row.source === "discovery")], count: null, nextOffset: null,
-        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: "Combined ranking unavailable; showing available markets from each source.", board, venue };
-      return { ...result, count: nativeError ? null : result.count, pairFiCount: nativeError && result.pairFiCount === 0 ? null : result.pairFiCount, board, venue, nativeError, markets };
+        pairFiCount: nativeError && page.count === 0 ? null : page.count, nativeError, discoveryError, rankingError: result.rankingError ?? COMBINED_RANKING_UNAVAILABLE, board: rankedBoard(result, board), venue };
+      return { ...result, count: nativeError ? null : result.count, pairFiCount: nativeError && result.pairFiCount === 0 ? null : result.pairFiCount, board: rankedBoard(result, board), venue, nativeError, markets };
     }
   }
   return {
@@ -189,6 +193,15 @@ export async function listRemoteHomeMarkets(input: {
     pairFiCount: nativeError && page.count === 0 ? null : page.count, discoveryCount: discoveryError ? null : 0,
     nativeError, discoveryError, board, venue,
   };
+}
+
+/**
+ * When Discovery reports that it could not rank the requested board, it returns its fallback board
+ * (for Gainers/Losers: the recency-ordered "all" board) with rankingError. Keep that label so the
+ * client never presents recency rows as a performance ranking.
+ */
+function rankedBoard(result: HomeMarketsResult, requested: HomeBoard): HomeBoard {
+  return result.rankingError ? parseHomeBoard(result.board) : requested;
 }
 
 function validDiscoveryRow(row: HomeMarketRow): boolean {

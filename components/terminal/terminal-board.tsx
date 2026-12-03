@@ -12,6 +12,7 @@ import { TerminalHeader } from "@/components/home/terminal-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSearch, useTerminalMarkets, type HomeMarketRow, type TerminalIndexerFreshness, type TerminalMarketsResponse } from "@/hooks/use-api";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
+import { BOARD_PRICE_PROVENANCE_WARNING } from "@/lib/discovery/price-provenance";
 import { formatCount, formatPercent, formatQuotePrice, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -95,6 +96,12 @@ function TerminalBoardInner() {
   const freshness = indexerStatus(data?.indexer);
   const unavailable = !v3DeepLink && ((isError && !data) || (listedRows.length === 0 && Boolean(data?.nativeError || data?.discoveryError)));
   const rankedBoardPending = Boolean(data?.board && (board === "gainers" || board === "losers") && data.board !== board);
+  // The source could not apply the requested filters: no rows are presented as matches.
+  const filterError = data?.filterError ?? null;
+  // /home rows carry no per-market price provenance, so the board says so once instead of per row.
+  const boardPriceWarning = listedRows.some((row) => row.source === "discovery" && (row.priceUsd != null || row.priceQuote != null))
+    ? BOARD_PRICE_PROVENANCE_WARNING
+    : null;
 
   const href = (next: Record<string, string | undefined>) => {
     const params = new URLSearchParams(sp.toString());
@@ -115,6 +122,7 @@ function TerminalBoardInner() {
   const notes = q ? [] : [
     ...warnings.filter((warning) => warning !== v3Notice),
     freshness,
+    boardPriceWarning,
     data?.nativeError,
     data?.discoveryError,
     data?.rankingError,
@@ -264,6 +272,13 @@ function TerminalBoardInner() {
             <SearchResults query={q} data={search.data} loading={search.isFetching && !search.data} error={search.isError} />
           ) : v3DeepLink && !isLoading && listedRows.length === 0 ? (
             <EmptyState state="not-indexed" title="Uniswap V3 is not indexed" body={v3Notice ?? V3_ABSENT} />
+          ) : filterError ? (
+            <EmptyState
+              state="unavailable"
+              title="Filters not available for this board"
+              body={`${filterError} No unfiltered rows are shown as matches.`}
+              actions={[{ href: href({ minLiq: undefined, maxLiq: undefined, minVol: undefined, maxVol: undefined, active: undefined, offset: undefined }), label: "Clear filters" }]}
+            />
           ) : rankedBoardPending ? (
             <EmptyState state="incomplete" title={`${board === "gainers" ? "Gainers" : "Losers"} ranking not available`} body={`${board === "gainers" ? "Gainers" : "Losers"} includes only markets with a recorded 24h change. This response is the ${data?.board} board, so that ranking is not shown.`} />
           ) : fallback ? (

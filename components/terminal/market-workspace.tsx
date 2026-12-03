@@ -30,6 +30,7 @@ import {
   type DiscoverySwapRow,
 } from "@/hooks/use-api";
 import { mulPrice } from "@/lib/discovery/pricing";
+import { readPriceProvenance, type PriceProvenanceSummary } from "@/lib/discovery/price-provenance";
 import { feeLabel, pairIdentity, tokenAmount } from "@/lib/discovery/terminal";
 import type { DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
 import {
@@ -288,7 +289,9 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const otherPools = related.filter((r) => pairIdentity(r) === pairIdentity(m));
   const liquidity = liquidityLabel(m, baseSymbol, quoteSymbol, venueId);
   const supply = tokenAmount(m.base.totalSupply, m.base.decimals);
-  const fdv = supply != null && m.priceUsd != null ? mulPrice(supply, m.priceUsd) : null;
+  const priceProvenance = readPriceProvenance(m.priceProvenance);
+  // FDV only when Discovery has not flagged the price (and it reported provenance at all).
+  const fdv = priceProvenance.fdvSupported && supply != null && m.priceUsd != null ? mulPrice(supply, m.priceUsd) : null;
   const trades1h = formatWindowCount(windows?.h1?.trades, windows?.h1, "Trades");
   const buys1h = formatWindowCount(windows?.h1?.buys, windows?.h1, "Buys");
   const sells1h = formatWindowCount(windows?.h1?.sells, windows?.h1, "Sells");
@@ -351,6 +354,13 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             ) : (
               "—"
             )}
+          </span>
+          <span
+            className="border border-pf-line px-2 py-1 text-pf-fg-2"
+            data-price-provenance={priceProvenance.grade}
+            title={priceProvenance.detail}
+          >
+            {priceProvenance.label}
           </span>
           <FreshnessPill
             status={fresh.status}
@@ -468,7 +478,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             </section>
             <section>
               <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Token</h2>
-              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} model={model} supply={supply} fdv={fdv} assetHref={links.researchHref} />
+              <TokenFacts m={m} chain={chain} baseSymbol={baseSymbol} model={model} supply={supply} fdv={fdv} priceProvenance={priceProvenance} assetHref={links.researchHref} />
               <div className="mt-4">
                 <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Other pools</h2>
                 <OtherPools
@@ -744,6 +754,7 @@ function TokenFacts({
   model,
   supply,
   fdv,
+  priceProvenance,
   assetHref,
 }: {
   m: DiscoveryMarketRow;
@@ -752,6 +763,7 @@ function TokenFacts({
   model: TokenMetricsModel;
   supply: string | null;
   fdv: string | null;
+  priceProvenance: PriceProvenanceSummary;
   assetHref: string;
 }) {
   return (
@@ -763,6 +775,8 @@ function TokenFacts({
         <KV k="Decimals" v={m.base.decimals ?? "—"} />
         <KV k="Total supply" v={supply != null ? formatDecimalString(supply) : "—"} />
         <KV k="Price" v={model.price.price ? <PriceText price={model.price.price} /> : "—"} />
+        <KV k="Price provenance" v={<span data-price-provenance={priceProvenance.grade} title={priceProvenance.detail}>{priceProvenance.label}</span>} />
+        <KV k="Price evidence" v={priceProvenance.observedAt ? <ClientTime date={priceProvenance.observedAt} /> : "—"} />
         {fdv != null ? <KV k="FDV (est.)" v={formatUsd(fdv)} /> : null}
       </dl>
       <Link href={assetHref} className="pf-t-xs text-pf-accent hover:underline">

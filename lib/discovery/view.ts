@@ -3,6 +3,7 @@ import { displayName, displaySymbol } from "./metadata";
 import { checksumOrRaw, normalizeDiscoveryAddress, parseMarketKey } from "./identity";
 import { sourceVerificationWording } from "./passport";
 import type { DiscoveryFreshness, DiscoveryTerminalWindows } from "./terminal-metrics";
+import type { DiscoveryPriceProvenance } from "./price-provenance";
 import type {
   DiscoveryAssetRecord,
   DiscoveryCandleRecord,
@@ -51,6 +52,8 @@ export type DiscoveryMarketView = {
   buyCount: number;
   sellCount: number;
   lastSwapAt: string | null;
+  /** Discovery price provenance (list, search and detail rows; absent from /home rows and older APIs). Missing is never upgraded. */
+  priceProvenance?: DiscoveryPriceProvenance | null;
   /**
    * Honest 5-minute and 1-hour metrics over closed, 5-minute-aligned windows (contract and coverage
    * rules: lib/discovery/terminal-metrics.ts). Present on the markets list, search results and the

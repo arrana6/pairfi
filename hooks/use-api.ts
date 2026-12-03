@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { classifyRead, readFacts } from "@/lib/public-data/query-state";
 import { publicJson } from "@/lib/public-data/transport";
 import type { DataMeta, MarketDetailResult } from "@/lib/data/types";
+import type { DiscoveryPriceProvenance } from "@/lib/discovery/price-provenance";
 
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import type {
@@ -283,6 +284,8 @@ export type TerminalMarketsResponse = {
   discoveryError: string | null;
   nativeError: string | null;
   rankingError?: string | null;
+  /** Set when the source cannot apply the requested liquidity/volume/activity filters; markets is then empty. */
+  filterError?: string | null;
   board: string;
   venue: string;
   /** Indexer head status. Distinct from metricsCoverage, which only describes the 24h window. */
@@ -655,6 +658,8 @@ export type DiscoveryMarketRow = {
   buyCount?: number;
   sellCount?: number;
   lastSwapAt?: string | null;
+  /** Discovery price provenance (list, search and detail rows; absent from /home rows and older APIs). Missing is never upgraded. */
+  priceProvenance?: DiscoveryPriceProvenance | null;
   /**
    * Honest 5-minute and 1-hour metrics over closed, 5-minute-aligned windows, with coverage and
    * reasons (contract: lib/discovery/terminal-metrics.ts). Sent by the markets list, search and market

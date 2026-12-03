@@ -4,11 +4,11 @@ import { error, json } from "@/lib/api/serialize";
 import { listHomeMarkets } from "@/lib/home/markets";
 import { parseCatalogBounds, parseHomeBoard } from "@/lib/home/ranking";
 import { getDiscoveryMarket } from "@/lib/discovery/queries";
-import { oracleConfigured } from "@/lib/discovery/remote";
+import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
 import { prisma } from "@/lib/db";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { hostedEnvironment } from "@/lib/server/hosted-environment";
-import { discoveryPriceCoverage } from "@/lib/discovery/health";
+import { classifyDiscoveryFreshness, discoveryPriceCoverage } from "@/lib/discovery/health";
 import { readDiscoveryHeadBlock } from "@/lib/discovery/indexer-freshness";
 import { identityFromHomeRow, matchesChain, parseListFilter, provenance, type Freshness, type Provenance } from "@/lib/markets/integration";
 
@@ -20,6 +20,8 @@ export const maxDuration = 15;
 const headers = { "Cache-Control": "no-store" };
 const V3_NOT_INDEXED = "Uniswap V3 is not in the live Discovery indexer.";
 const LIVE_INDEXER_VENUES = ["uniswap-v2", "uniswap-v4"] as const;
+/** Discovery's own record of the chain head it last read. Evidence only while its checkpoint is fresh. */
+const DISCOVERY_HEAD_CHECKPOINT = "chain-head";
 
 type IndexerVenueStatus = {
   lastBlock: string | null;
@@ -27,26 +29,102 @@ type IndexerVenueStatus = {
   freshness: Freshness;
 };
 
+/**
+ * Where the checkpoints came from. "connected" means the Discovery API answered /status; it says
+ * nothing about freshness, which is judged only from the returned checkpoint timestamps.
+ */
+type IndexerConnection = "local" | "connected" | "unconfigured" | "unreachable" | "not-requested";
+
 type TerminalIndexerStatus = {
   chainId: number;
   readOnly: true;
   tradingEnabled: false;
+  source: "discovery-api" | "local-checkpoints";
+  connection: IndexerConnection;
   venues: Record<(typeof LIVE_INDEXER_VENUES)[number], IndexerVenueStatus>;
 };
 
-function unavailableIndexer(): TerminalIndexerStatus {
+function unavailableIndexer(
+  source: TerminalIndexerStatus["source"] = "local-checkpoints",
+  connection: IndexerConnection = "local",
+): TerminalIndexerStatus {
   const venue = { lastBlock: null, updatedAt: null, freshness: "unavailable" as const };
   return {
     chainId: ROBINHOOD_CHAIN_ID,
     readOnly: true,
     tradingEnabled: false,
+    source,
+    connection,
     venues: { "uniswap-v2": { ...venue }, "uniswap-v4": { ...venue } },
   };
 }
 
+function checkpointBlock(value: unknown): bigint | null {
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return BigInt(value);
+  if (typeof value === "string" && /^\d{1,30}$/.test(value)) return BigInt(value);
+  return null;
+}
+
+function checkpointTime(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/**
+ * Hosted index status from the authenticated Discovery /status read (server-side client only).
+ * HTTP 200 is not "live": each venue is fresh only when its checkpoint is inside the freshness
+ * window AND Discovery's own chain-head checkpoint is fresh AND the venue is within the live lag of
+ * that head. Old checkpoints are stale (historical); missing ones are unknown.
+ */
+async function readRemoteIndexerStatus(): Promise<TerminalIndexerStatus> {
+  if (!oracleConfigured() || !process.env.PAIRFI_DISCOVERY_API_TOKEN) return unavailableIndexer("discovery-api", "unconfigured");
+  let raw: unknown;
+  try {
+    raw = await oracleRead<unknown>("status");
+  } catch {
+    return unavailableIndexer("discovery-api", "unreachable");
+  }
+  const body = raw && typeof raw === "object" ? (raw as { chainId?: unknown; checkpoints?: unknown }) : null;
+  // A malformed or foreign-chain body is not usable evidence for chain 4663.
+  if (!body || body.chainId !== ROBINHOOD_CHAIN_ID || !Array.isArray(body.checkpoints)) {
+    return unavailableIndexer("discovery-api", "unreachable");
+  }
+  const checkpoints = new Map<string, { lastBlock: bigint | null; updatedAt: string | null }>();
+  for (const item of body.checkpoints) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as { venueId?: unknown; lastBlock?: unknown; updatedAt?: unknown };
+    if (typeof row.venueId !== "string") continue;
+    checkpoints.set(row.venueId, { lastBlock: checkpointBlock(row.lastBlock), updatedAt: checkpointTime(row.updatedAt) });
+  }
+  const now = Date.now();
+  const head = checkpoints.get(DISCOVERY_HEAD_CHECKPOINT);
+  const headFresh = head?.updatedAt != null &&
+    classifyDiscoveryFreshness({ databaseOpened: true, updatedAt: [head.updatedAt], nowMs: now }) === "fresh";
+  const headBlock = headFresh ? head?.lastBlock ?? null : null;
+  const venues = {} as TerminalIndexerStatus["venues"];
+  for (const venueId of LIVE_INDEXER_VENUES) {
+    const row = checkpoints.get(venueId);
+    if (!row || row.updatedAt == null || row.lastBlock == null) {
+      venues[venueId] = { lastBlock: row?.lastBlock?.toString() ?? null, updatedAt: row?.updatedAt ?? null, freshness: "unknown" };
+      continue;
+    }
+    venues[venueId] = {
+      lastBlock: row.lastBlock.toString(),
+      updatedAt: row.updatedAt,
+      freshness: discoveryPriceCoverage({ databaseOpened: true, updatedAt: row.updatedAt, lastBlock: row.lastBlock, headBlock, nowMs: now }).freshness,
+    };
+  }
+  return { chainId: ROBINHOOD_CHAIN_ID, readOnly: true, tradingEnabled: false, source: "discovery-api", connection: "connected", venues };
+}
+
 /** Checkpoint read only. No chain RPC. A failed or skipped read is never fresh. */
-async function readTerminalIndexerStatus(): Promise<TerminalIndexerStatus> {
-  if (hostedEnvironment() || process.env.PAIRFI_NATIVE_API_URL || oracleConfigured()) return unavailableIndexer();
+async function readTerminalIndexerStatus(includeDiscovery = true): Promise<TerminalIndexerStatus> {
+  // Hosted runtimes never open a local database: their status comes from the Discovery API,
+  // read only when the board includes Discovery rows (a 46630-only board spends no request).
+  if (hostedEnvironment() || process.env.PAIRFI_NATIVE_API_URL || oracleConfigured()) {
+    return includeDiscovery ? readRemoteIndexerStatus() : unavailableIndexer("discovery-api", "not-requested");
+  }
   try {
     const rows = await prisma.discoveryIndexerState.findMany({
       where: { chainId: ROBINHOOD_CHAIN_ID, venueId: { in: [...LIVE_INDEXER_VENUES] } },
@@ -75,7 +153,7 @@ async function readTerminalIndexerStatus(): Promise<TerminalIndexerStatus> {
         }).freshness,
       };
     }
-    return { chainId: ROBINHOOD_CHAIN_ID, readOnly: true, tradingEnabled: false, venues };
+    return { chainId: ROBINHOOD_CHAIN_ID, readOnly: true, tradingEnabled: false, source: "local-checkpoints", connection: "local", venues };
   } catch {
     return unavailableIndexer();
   }
@@ -97,6 +175,23 @@ function indexerAsOf(indexer: TerminalIndexerStatus, venue: string | null): stri
     ? [indexer.venues[venue]]
     : [indexer.venues["uniswap-v2"], indexer.venues["uniswap-v4"]];
   return rows.map((row) => row.updatedAt).filter((item): item is string => Boolean(item)).sort()[0] ?? null;
+}
+
+const utcMinute = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
+
+/** One honest status line for Discovery-API index evidence. Local checkpoint reads keep their existing notes. */
+function indexerWarning(indexer: TerminalIndexerStatus, freshness: Freshness, includeDiscovery: boolean, venue: string | null): string | null {
+  if (!includeDiscovery || indexer.source !== "discovery-api") return null;
+  if (indexer.connection === "unconfigured") return "Discovery index is not configured in this environment, so index status is unavailable.";
+  if (indexer.connection === "unreachable") return "Discovery index status could not be read, so index freshness is unavailable.";
+  if (freshness === "stale") {
+    const asOf = indexerAsOf(indexer, venue);
+    return asOf
+      ? `Historical Discovery snapshot: indexer checkpoints last updated ${utcMinute(asOf)}. Prices, liquidity and volume are not live.`
+      : "Historical Discovery snapshot: prices, liquidity and volume are not live.";
+  }
+  if (freshness === "unknown") return "Discovery checkpoints are missing or incomplete, so index freshness cannot be certified.";
+  return null;
 }
 
 /** Chainwide Terminal board. Reuses the existing native + discovery ranking. */
@@ -156,6 +251,9 @@ async function publicGET(req: NextRequest) {
         venueLabel: filter.exact.venueLabel,
         pair: view.pair ?? "",
       }) : null;
+      const exactIndexer = await readTerminalIndexerStatus();
+      const exactVenue = filter.exact.venueId;
+      const exactNote = indexerWarning(exactIndexer, indexerFreshness(exactIndexer, true, exactVenue), true, exactVenue);
       return json({
         markets: identity ? [{ ...view, identity }] : [],
         count: identity ? 1 : 0,
@@ -167,11 +265,11 @@ async function publicGET(req: NextRequest) {
         board: sp.get("board") ?? "all",
         venue: filter.venue,
         chainId: filter.chainId,
-        indexer: await readTerminalIndexerStatus(),
+        indexer: exactIndexer,
         meta: listProvenance({
           chainId: filter.chainId,
           sources: ["discovery-index"],
-          warnings: market ? [] : [`Missing market ${filter.exact.marketKey}`],
+          warnings: [market ? null : `Missing market ${filter.exact.marketKey}`, exactNote].filter((item): item is string => Boolean(item)),
           available: Boolean(market),
           asOf: null,
         }),
@@ -187,20 +285,22 @@ async function publicGET(req: NextRequest) {
       includeDiscovery: filter.includeDiscovery,
       bounds: bounds.bounds,
     });
-    const warnings = [filter.warning, listed.nativeError, listed.discoveryError, listed.rankingError].filter((item): item is string => Boolean(item));
+    const warnings = [filter.warning, listed.nativeError, listed.discoveryError, listed.rankingError, listed.filterError].filter((item): item is string => Boolean(item));
     const markets = listed.markets.filter((row) => matchesChain(row.chainId, filter)).map((row) => {
       const identity = identityFromHomeRow(row);
       if (!identity) warnings.push(`Market ${row.id} has no validated chain, venue, and pool identity.`);
       const liquidityUsd = row.venueId === "uniswap-v4" ? null : row.liquidityUsd;
       return { ...row, identity, liquidityUsd };
     });
-    const indexer = await readTerminalIndexerStatus();
+    const indexer = await readTerminalIndexerStatus(filter.includeDiscovery);
     const freshness = indexerFreshness(indexer, filter.includeDiscovery, filter.venue);
+    const indexNote = indexerWarning(indexer, freshness, filter.includeDiscovery, filter.venue);
+    if (indexNote) warnings.unshift(indexNote);
     const listedMeta = listProvenance({
       chainId: filter.chainId,
       sources: sourcesFor(listed.pairFiCount, listed.discoveryCount),
       warnings,
-      available: !(markets.length === 0 && (listed.nativeError || listed.discoveryError)),
+      available: !listed.filterError && !(markets.length === 0 && (listed.nativeError || listed.discoveryError)),
       incomplete: markets.some((row) => row.metricsCoverage === "incomplete"),
       asOf: null,
     });

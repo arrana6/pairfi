@@ -15,6 +15,7 @@ import { addPlain, divPlain, formatPlain, mulPlain, parsePlain, type PlainDec } 
 import { percentChange } from "@/lib/home/change";
 import { isEthQuote, isUsdPegQuote } from "@/lib/discovery/pricing";
 import { feeLabel } from "@/lib/discovery/terminal";
+import { FDV_SUPPRESSED_REASON, readPriceProvenance, type DiscoveryPriceProvenance } from "@/lib/discovery/price-provenance";
 import type { DiscoveryFreshness, DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
 import { formatCount, formatDecimalString, formatUsd } from "@/lib/format";
 
@@ -72,6 +73,8 @@ export type MarketInputRow = {
   base: { address: string; symbol: string | null; decimals?: number | null; totalSupply?: string | null };
   quote: { address: string; symbol: string | null };
   windows?: DiscoveryTerminalWindows;
+  /** Discovery price provenance (list, search and detail rows; absent from /home rows and older APIs). Missing is never upgraded. */
+  priceProvenance?: DiscoveryPriceProvenance | null;
   /** Older payloads sent a bare status string here; only the object form is read. */
   freshness?: DiscoveryFreshness | string | null;
 };
@@ -464,8 +467,12 @@ export function buildTokenMetrics(m: MarketInputRow, candleInput: CandleInput, n
   // FDV
   const supply = m.base.totalSupply != null && m.base.decimals != null ? parsePlain(m.base.totalSupply) : null;
   const usd = parsePlain(m.priceUsd);
+  const priceGrade = readPriceProvenance(m.priceProvenance).grade;
   let fdv = unavailable("fdv", "FDV", "Needs total supply, decimals and a USD price.");
-  if (supply && usd && quoteUsd.kind && m.base.decimals != null && m.base.decimals >= 0 && m.base.decimals <= 36) {
+  if (priceGrade !== "verified" && priceGrade !== "unverified") {
+    // An unreliable, absent or unreported price cannot support supply × price.
+    fdv = unavailable("fdv", "FDV", FDV_SUPPRESSED_REASON[priceGrade]);
+  } else if (supply && usd && quoteUsd.kind && m.base.decimals != null && m.base.decimals >= 0 && m.base.decimals <= 36) {
     const human = { ...supply, scale: supply.scale + m.base.decimals };
     const value = plain(mulPlain(human, usd), 6);
     if (value) {
