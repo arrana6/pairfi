@@ -11,6 +11,7 @@ import { hostedEnvironment } from "@/lib/server/hosted-environment";
 import { classifyDiscoveryFreshness, discoveryPriceCoverage } from "@/lib/discovery/health";
 import { readDiscoveryHeadBlock } from "@/lib/discovery/indexer-freshness";
 import { identityFromHomeRow, matchesChain, parseListFilter, provenance, type Freshness, type Provenance } from "@/lib/markets/integration";
+import { visualFixtureEnabled, visualFixtureTerminal } from "@/lib/dev/visual-fixture";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -196,6 +197,7 @@ function indexerWarning(indexer: TerminalIndexerStatus, freshness: Freshness, in
 
 /** Chainwide Terminal board. Reuses the existing native + discovery ranking. */
 async function publicGET(req: NextRequest) {
+  if (visualFixtureEnabled()) return json(visualFixtureTerminal(req.nextUrl.searchParams), { headers });
   const sp = req.nextUrl.searchParams;
   const parsed = parseListFilter({
     surface: "terminal",

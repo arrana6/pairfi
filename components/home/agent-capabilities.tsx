@@ -38,7 +38,7 @@ export function AgentCapabilities() {
   });
   return (
     <div className="space-y-1.5">
-      <ul className="divide-y divide-white/5 overflow-hidden rounded-lg border bg-card/40" aria-label="Agent scanners">
+      <ul className="w-full min-w-0 max-w-full divide-y divide-white/5 rounded-lg border bg-card/40" aria-label="Agent scanners">
         <CapabilityRow
           icon={Binoculars}
           title="Pool Watcher"
@@ -75,14 +75,14 @@ function CapabilityRow({ icon: Icon, title, scope, detail, description, href, ct
   cta: string;
 }) {
   return (
-    <li className="flex items-center gap-2.5 px-3 py-2" data-agent-capability={title} title={description}>
+    <li className="flex w-full min-w-0 items-center gap-2.5 px-3 py-2" data-agent-capability={title} title={description}>
       <Icon className="size-4 shrink-0 text-primary" aria-hidden />
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="min-w-0 truncate text-[13px] font-medium" title={title}>{title}</h3>
           <span className={cn("shrink-0 rounded-full border px-1.5 py-px text-[10px]", SCOPE_TONE[scope])}>{SCOPE_LABEL[scope]}</span>
         </div>
-        <p className="truncate text-[11px] text-muted-foreground">{detail}</p>
+        <p className="min-w-0 truncate text-[11px] text-muted-foreground" title={detail}>{detail}</p>
       </div>
       <Link href={href} className="inline-flex min-h-8 shrink-0 items-center rounded border border-[#282D35] bg-[#20242B] px-2 text-[11px] font-medium text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">{cta}</Link>
     </li>

@@ -312,6 +312,9 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
 
   return (
     <TerminalSurface className={cn("flex min-w-0 flex-col gap-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0", className)}>
+      {data.fixtureNotice ? (
+        <p role="note" className="m-0 border border-pf-warn/40 bg-pf-warn/10 px-2 py-1 pf-t-xs text-pf-warn" data-fixture-notice="true">{data.fixtureNotice}</p>
+      ) : null}
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2" data-token-identity="true">
         <div className="flex min-w-0 items-center gap-2.5">
           <Link href={backHref} className="inline-flex size-8 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1" aria-label="Back to Terminal">

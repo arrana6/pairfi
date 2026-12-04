@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSearch, useTerminalMarkets, type HomeMarketRow, type TerminalIndexerFreshness, type TerminalMarketsResponse } from "@/hooks/use-api";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
 import { BOARD_PRICE_PROVENANCE_WARNING } from "@/lib/discovery/price-provenance";
+import { unavailableBoardActions } from "@/components/terminal/board-empty-actions";
 import { formatCount, formatPercent, formatQuotePrice, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +88,8 @@ function TerminalBoardInner() {
     maxVol: sp.get("maxVol") || undefined,
     active: sp.get("active") || undefined,
   };
-  const { data, isLoading, isError } = useTerminalMarkets({ board, venue, offset, limit, ...filterParams });
+  const fixtureCase = sp.get("fixtureCase") === "unavailable" ? "unavailable" : undefined;
+  const { data, isLoading, isError } = useTerminalMarkets({ board, venue, offset, limit, ...filterParams, fixtureCase });
   const search = useSearch(q);
   const rows = data?.markets ?? [];
   const listedRows = v3DeepLink ? rows.filter((row) => row.venueId === V3_VENUE) : rows;
@@ -303,7 +305,11 @@ function TerminalBoardInner() {
               state="unavailable"
               title={`${BOARD_LABEL[board]} board unavailable`}
               body={data?.discoveryError || data?.nativeError ? `${[data?.discoveryError, data?.nativeError].filter(Boolean).join(" · ")}. No placeholder rows are shown.` : "The market source did not respond. No placeholder rows are shown."}
-              actions={BOARDS.filter(([id]) => id !== board && id !== "all").slice(0, 3).map(([id, label]) => ({ href: href({ board: id, offset: undefined }), label: `Try ${label}` }))}
+              actions={unavailableBoardActions(
+                board,
+                BOARDS.filter(([id]) => id !== board && id !== "all").slice(0, 3).map(([id, label]) => ({ href: href({ board: id, offset: undefined }), label: `Try ${label}` })),
+                href({ board: undefined, offset: undefined }),
+              )}
             />
           ) : !isLoading && listedRows.length === 0 ? (
             <EmptyState

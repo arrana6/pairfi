@@ -2,6 +2,7 @@ import { error, json } from "@/lib/api/serialize";
 import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { getDiscoveryMarket } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
+import { visualFixtureDetail, visualFixtureEnabled } from "@/lib/dev/visual-fixture";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,11 @@ async function publicGET(
   const { chainId, venueId, poolId } = await params;
   const chain = Number(chainId);
   if (!Number.isInteger(chain)) return error("Invalid chainId");
+  if (visualFixtureEnabled()) {
+    const fixture = visualFixtureDetail(chain, venueId, poolId);
+    if (!fixture) return error("Market not found", 404);
+    return json(fixture);
+  }
   try {
     const result = await getDiscoveryMarket(chain, venueId, poolId);
     if (!result) return error("Market not found", 404);

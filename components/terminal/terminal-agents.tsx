@@ -54,7 +54,7 @@ export function TerminalAgents() {
   }, []);
 
   return (
-    <section id="agents" className="scroll-mt-20 space-y-2" aria-label="Terminal agents">
+    <section id="agents" className="min-w-0 scroll-mt-20 space-y-2" aria-label="Terminal agents">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">Agents &amp; scanners</h2>
@@ -66,11 +66,11 @@ export function TerminalAgents() {
         </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="lg:col-span-1">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-1">
           <AgentCapabilities />
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h3 className="text-xs font-medium text-[#A0A6AF]">Pair Scout · latest</h3>
           {suggestionsFailed || (suggestions && !suggestions.available) ? <p className="text-sm text-muted-foreground">No data available. Pair Scout is unavailable.</p> : null}
           {!suggestions && !suggestionsFailed ? <p className="text-sm text-muted-foreground">Loading Pair Scout suggestions…</p> : null}
@@ -79,7 +79,7 @@ export function TerminalAgents() {
             <SuggestionCard key={suggestion.id} suggestion={suggestion} compact />
           )) : null}
         </div>
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <h3 className="text-xs font-medium text-[#A0A6AF]">My agents</h3>
           <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}

@@ -8,6 +8,7 @@ import {
   isStoredDiscoveryChartInterval,
 } from "@/lib/discovery/terminal-chart";
 import { TERMINAL_CHART_INTERVALS, isTerminalChartInterval } from "@/lib/discovery/terminal-metrics";
+import { visualFixtureCandles, visualFixtureEnabled } from "@/lib/dev/visual-fixture";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ async function publicGET(
       `Unsupported interval. Supported: ${[...new Set([...TERMINAL_CHART_INTERVALS, ...STORED_DISCOVERY_CHART_INTERVALS])].join(", ")}`,
     );
   }
+  if (visualFixtureEnabled()) return json(visualFixtureCandles(interval));
   try {
     return json(
       await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400)),

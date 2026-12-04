@@ -414,6 +414,8 @@ export type DiscoveryMarketDetailResponse = {
   nextSwapCursor?: string | null;
   analyticsOnly?: boolean;
   chainLabel?: string;
+  /** Present only on the local TEST ONLY visual fixture. Production responses omit it. */
+  fixtureNotice?: string;
 };
 
 export type DiscoverySearchResponse = {
