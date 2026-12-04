@@ -55,7 +55,7 @@ export function BoardScanners({ board, boardLabel }: { board: string; boardLabel
   const templates = ids.flatMap((id) => AGENT_TEMPLATES.filter((template) => template.id === id));
   return (
     <div className="border-t bg-primary/[0.025]" aria-label={`Scanners for the ${boardLabel} board`} data-board-scanners={board}>
-      <div className="flex items-center gap-2 overflow-x-auto px-2 py-1.5 [scrollbar-width:none]">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 px-2 py-1.5 sm:flex-nowrap sm:overflow-x-auto sm:[scrollbar-width:thin]">
         <span className="kicker shrink-0 pl-1 text-primary/90">Scan {boardLabel}</span>
         {templates.map((template) => {
           const Icon = TEMPLATE_ICON[template.id] ?? Compass;
@@ -69,7 +69,7 @@ export function BoardScanners({ board, boardLabel }: { board: string; boardLabel
               <Icon className="size-3.5 text-primary" aria-hidden />
               <span className="leading-tight">
                 <span className="block text-xs font-medium">{template.title}</span>
-                <span className="hidden max-w-[220px] truncate text-[10px] text-muted-foreground sm:block">{templateDefaults(template)}</span>
+                <span className="block max-w-[9rem] truncate text-[10px] text-muted-foreground sm:max-w-[220px]">{templateDefaults(template)}</span>
               </span>
               <Link
                 href={configureHref(template.id)}

@@ -96,6 +96,8 @@ function TerminalBoardInner() {
   const freshness = indexerStatus(data?.indexer);
   const unavailable = !v3DeepLink && ((isError && !data) || (listedRows.length === 0 && Boolean(data?.nativeError || data?.discoveryError)));
   const rankedBoardPending = Boolean(data?.board && (board === "gainers" || board === "losers") && data.board !== board);
+  // A ranking error still withholds rows when the response keeps the requested gainers/losers label.
+  const moversUnranked = rankedBoardPending || Boolean((board === "gainers" || board === "losers") && data?.rankingError);
   // The source could not apply the requested filters: no rows are presented as matches.
   const filterError = data?.filterError ?? null;
   // /home rows carry no per-market price provenance, so the board says so once instead of per row.
@@ -130,7 +132,7 @@ function TerminalBoardInner() {
   ].filter((note, index, all): note is string => Boolean(note) && all.indexOf(note) === index);
 
   return (
-    <section id="terminal" className="scroll-mt-20 space-y-2" aria-label="Terminal markets">
+    <section id="terminal" className="min-w-0 scroll-mt-20 space-y-2" aria-label="Terminal markets">
       <TerminalHeader
         status={status}
         search={<SearchBox key={q} q={q} onSubmit={(next) => router.push(href({ q: next || undefined, offset: undefined }))} onClear={q ? () => router.push(href({ q: undefined, offset: undefined })) : undefined} />}
@@ -138,7 +140,7 @@ function TerminalBoardInner() {
 
       <div className="rounded-lg border bg-card/40">
         <div className="flex items-center gap-2 border-b px-2 pt-1.5">
-          <nav className="-mb-px flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]" aria-label="Market boards">
+          <nav className="-mb-px flex min-w-0 max-w-full flex-1 flex-wrap gap-0.5" aria-label="Market boards">
             {BOARDS.map(([id, label]) => (
               <Link key={id} href={href({ board: id === "all" ? undefined : id, offset: undefined, q: undefined })} className={tab(board === id && !q)} aria-current={board === id && !q ? "page" : undefined}>
                 {label}
@@ -155,7 +157,7 @@ function TerminalBoardInner() {
         </div>
 
         {q ? (
-          <div className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground" role="status">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground" role="status">
             <Search className="size-3.5" aria-hidden />
             Search results for <span className="font-medium text-foreground">“{q}”</span> across DEXOMO and Robinhood Chain markets.
             <Link href={href({ q: undefined, offset: undefined })} className="ml-auto text-primary">Back to {BOARD_LABEL[board]}</Link>
@@ -163,7 +165,7 @@ function TerminalBoardInner() {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2 py-1.5">
-              <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Venues">
+              <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-1" aria-label="Venues">
                 <span className="mr-0.5 shrink-0 text-[11px] text-muted-foreground">DEX</span>
                 {VENUES.map(([id, label]) => (
                   <Link key={id} href={href({ venue: id === "all" ? undefined : id, offset: undefined })} className={chip(!v3DeepLink && venue === id)} aria-current={!v3DeepLink && venue === id ? "page" : undefined}>
@@ -279,8 +281,13 @@ function TerminalBoardInner() {
               body={`${filterError} No unfiltered rows are shown as matches.`}
               actions={[{ href: href({ minLiq: undefined, maxLiq: undefined, minVol: undefined, maxVol: undefined, active: undefined, offset: undefined }), label: "Clear filters" }]}
             />
-          ) : rankedBoardPending ? (
-            <EmptyState state="incomplete" title={`${board === "gainers" ? "Gainers" : "Losers"} ranking not available`} body={`${board === "gainers" ? "Gainers" : "Losers"} includes only markets with a recorded 24h change. This response is the ${data?.board} board, so that ranking is not shown.`} />
+          ) : moversUnranked ? (
+            <EmptyState
+              state="incomplete"
+              title={`${board === "gainers" ? "Gainers" : "Losers"} ranking not available`}
+              body={`${board === "gainers" ? "Gainers" : "Losers"} includes only markets with a recorded 24h change. ${data?.rankingError ?? "This response is not that ranking."} Recency-sorted rows are not shown as a ranking.`}
+              actions={[{ href: href({ board: undefined, offset: undefined }), label: "View all markets" }]}
+            />
           ) : fallback ? (
             <FallbackBoard
               reason={[data?.discoveryError, data?.nativeError].filter(Boolean).join(" · ") || "The market source did not respond"}
@@ -303,14 +310,14 @@ function TerminalBoardInner() {
               state="unknown"
               title={emptyBoardCopy(board, offset)}
               body={board === "gainers" || board === "losers" ? "A 24h change needs a full day of indexed prices for a market." : "Only indexed on-chain markets appear here."}
-              actions={board === "gainers" || board === "losers" ? [{ href: href({ board: "new", offset: undefined }), label: "Try New" }, { href: href({ board: "volume", offset: undefined }), label: "Try Volume" }] : []}
+              actions={board === "gainers" || board === "losers" ? [{ href: href({ board: undefined, offset: undefined }), label: "View all markets" }, { href: href({ board: "new", offset: undefined }), label: "Try New" }, { href: href({ board: "volume", offset: undefined }), label: "Try Volume" }] : []}
             />
           ) : (
             <Rows rows={isLoading && !data ? undefined : sortRows(listedRows, sort, sortAsc)} loading={isLoading && !data} offset={offset} sort={sort} sortAsc={sortAsc} sortHref={sortHref} />
           )}
         </div>
 
-        {!q && !v3DeepLink && !rankedBoardPending && data && (offset > 0 || (!unavailable && data.nextOffset != null)) ? (
+        {!q && !v3DeepLink && !moversUnranked && data && (offset > 0 || (!unavailable && data.nextOffset != null)) ? (
           <div className="flex items-center justify-between border-t px-3 py-2 text-sm">
             <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className={offset === 0 ? "pointer-events-none text-muted-foreground" : "text-primary"} aria-disabled={offset === 0}>
               Previous
@@ -530,7 +537,7 @@ function BoardTable({ rows, loading, offset, sort, sortAsc, sortHref }: { rows?:
                 <Link href={row.href} className="flex items-center gap-2.5 leading-tight" data-market-href={row.href}>
                   <PairGlyph row={row} />
                   <span className="min-w-0">
-                    <span className="block font-medium group-hover:text-primary">
+                    <span className="block min-w-0 max-w-[220px] truncate font-medium group-hover:text-primary" title={`${row.base.symbol}/${row.quote.symbol}`}>
                       {row.base.symbol}<span className="text-muted-foreground">/{row.quote.symbol}</span>
                     </span>
                     <span className="block max-w-[220px] truncate text-[11px] text-muted-foreground">
@@ -572,8 +579,8 @@ function BoardCards({ rows, loading }: { rows?: HomeMarketRow[]; loading?: boole
           <Link href={row.href} className="flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 active:bg-white/[0.06] motion-reduce:transition-none" data-market-href={row.href}>
             <PairGlyph row={row} />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate font-medium">{row.base.symbol}<span className="text-muted-foreground">/{row.quote.symbol}</span></span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate font-medium" title={`${row.base.symbol}/${row.quote.symbol}`}>{row.base.symbol}<span className="text-muted-foreground">/{row.quote.symbol}</span></span>
                 <span className="shrink-0 whitespace-nowrap"><VenueBadge classification={row.classification} venueName={row.venueLabel} venueId={row.venueId} /></span>
               </span>
               <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">

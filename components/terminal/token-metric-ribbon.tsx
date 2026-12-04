@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { compactPriceParts, formatCompactPrice } from "@/lib/terminal/compact-price";
-import { formatDuration, type MetricStatus, type TokenMetric, type TokenMetricPrice, type TokenMetricsModel } from "@/lib/terminal/token-metrics";
+import { displayedPriceStatus, formatDuration, type MetricStatus, type TokenMetric, type TokenMetricPrice, type TokenMetricsModel } from "@/lib/terminal/token-metrics";
 import { formatCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -152,7 +152,7 @@ export function TokenMetricRibbon({ model, className }: { model: TokenMetricsMod
       <div className="flex min-w-0 flex-col justify-center gap-1 border-b border-pf-line px-3 py-2.5 lg:border-b-0 lg:border-r" data-metric="price" data-metric-status={model.price.status} title={model.price.basis}>
         <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="pf-t-micro text-pf-fg-3">Indexed price</span>
-          <MetricStatusBadge status={model.price.status} stale={model.price.stale} />
+          <MetricStatusBadge status={displayedPriceStatus(model.price.status, model.usdReliability, "quote")} stale={model.price.stale} />
         </div>
         {model.price.price ? (
           <PriceText price={model.price.price} className="pf-t-xl block min-w-0 truncate font-semibold text-pf-fg-1" />
@@ -164,7 +164,7 @@ export function TokenMetricRibbon({ model, className }: { model: TokenMetricsMod
             <>
               <span className="text-pf-fg-3">≈</span>
               <PriceText price={model.priceUsd.price} />
-              <MetricStatusBadge status={model.priceUsd.status} />
+              <MetricStatusBadge status={displayedPriceStatus(model.priceUsd.status, model.usdReliability, "usd")} />
             </>
           ) : (
             <span className="text-pf-fg-3">USD unavailable</span>

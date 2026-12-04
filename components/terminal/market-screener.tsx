@@ -70,6 +70,8 @@ export type MarketScreenerProps = {
   onRetry?: () => void;
   /** Clears search / bounds / venue and returns to All. */
   onClearFilters?: () => void;
+  /** All-board href shown when Gainers or Losers cannot be ranked. */
+  viewAllHref?: string;
   /** Optional footer under the table (e.g. Load more). */
   footer?: ReactNode;
   className?: string;
@@ -169,6 +171,7 @@ export function MarketScreener({
   activityWindow = null,
   onRetry,
   onClearFilters,
+  viewAllHref,
   footer,
   className,
 }: MarketScreenerProps) {
@@ -176,10 +179,12 @@ export function MarketScreener({
   const sort = onSortChange ? (controlledSort ?? null) : localSort;
   const setSort = onSortChange ?? setLocalSort;
 
+  const withholdUnrankedMovers = rankingUnavailable && (board === "gainers" || board === "losers");
   const rows = useMemo(() => {
+    if (withholdUnrankedMovers) return [];
     const allowed = filterScreenerMarkets(markets ?? []);
     return sortScreenerRows(allowed, sort);
-  }, [markets, sort]);
+  }, [markets, sort, withholdUnrankedMovers]);
 
   const columns = useMemo<DataTableColumn<DiscoveryMarketRow>[]>(
     () => [
@@ -503,7 +508,11 @@ export function MarketScreener({
               description={(rankingEmpty && rankingCopy ? rankingCopy.description : emptyFilterHint) || undefined}
               compact
               action={
-                onClearFilters && filteredEmpty ? (
+                withholdUnrankedMovers && viewAllHref ? (
+                  <a href={viewAllHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                    View all markets
+                  </a>
+                ) : onClearFilters && filteredEmpty ? (
                   <button
                     type="button"
                     onClick={onClearFilters}
@@ -517,7 +526,7 @@ export function MarketScreener({
           )
         }
       />
-      {footer}
+      {withholdUnrankedMovers ? null : footer}
     </div>
   );
 }

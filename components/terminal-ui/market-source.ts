@@ -15,8 +15,8 @@ export const TERMINAL_CHAIN_ID = 4663;
 /** DEXOMO native chain. Same value as ROBINHOOD_TESTNET_CHAIN_ID in lib/chain/config. */
 export const NATIVE_CHAIN_ID = 46630;
 
-/** Home of the market terminal. The lead flips this to "/" at the end of the Layer 1 build. Typed `string` on purpose: it is a switch. */
-export const TERMINAL_HOME_HREF: string = "/discovery";
+/** Home of the market terminal: the original homepage. The legacy screener stays at /discovery. Typed `string` on purpose: it is a switch. */
+export const TERMINAL_HOME_HREF: string = "/";
 /** Home of DEXOMO native markets. */
 export const NATIVE_HOME_HREF: string = "/markets";
 
@@ -73,8 +73,8 @@ export function marketSourceFor(pathname: string | null | undefined): MarketSour
 
 /**
  * The source the page content belongs to right now.
- * "/" renders the terminal overview (HomeView), so it is terminal even while
- * TERMINAL_HOME_HREF still points at /discovery. Native markets stay on /markets.
+ * "/" renders the terminal overview (HomeView) and is TERMINAL_HOME_HREF.
+ * "/discovery" remains the legacy screener. Native markets stay on /markets.
  */
 export function activeMarketSource(pathname: string | null | undefined): MarketSource {
   return marketSourceFor(pathname);

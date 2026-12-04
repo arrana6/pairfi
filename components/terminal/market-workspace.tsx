@@ -57,7 +57,6 @@ import {
   V3_LIQUIDITY_USD_REASON,
   UNKNOWN_LIQUIDITY_USD_REASON,
   screenerRowFreshness,
-  terminalScreenerReturnHref,
 } from "@/components/terminal/market-screener-model";
 import { cn } from "@/lib/utils";
 
@@ -150,7 +149,6 @@ function useIsDesktop(): boolean {
 }
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
-const noSubscribe = () => () => {};
 
 type MarketPane = "trades" | "activity" | "large" | "token" | "notes" | "ledger";
 
@@ -223,11 +221,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const [sheetRequested, setSheetOpen] = useState(false);
   const sheetOpen = sheetRequested && !desktop;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const backHref = useSyncExternalStore(
-    noSubscribe,
-    () => terminalScreenerReturnHref(TERMINAL_HOME_HREF),
-    () => TERMINAL_HOME_HREF,
-  );
+  const backHref = TERMINAL_HOME_HREF;
   const candleQuery = useDiscoveryCandles(chainId, venueId, poolId, "5m");
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);

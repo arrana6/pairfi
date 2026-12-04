@@ -15,7 +15,7 @@ import { addPlain, divPlain, formatPlain, mulPlain, parsePlain, type PlainDec } 
 import { percentChange } from "@/lib/home/change";
 import { isEthQuote, isUsdPegQuote } from "@/lib/discovery/pricing";
 import { feeLabel } from "@/lib/discovery/terminal";
-import { FDV_UNAVAILABLE, decideFdv, readPriceProvenance, utcMinuteLabel, type DiscoveryPriceProvenance } from "@/lib/discovery/price-provenance";
+import { FDV_UNAVAILABLE, decideFdv, readPriceProvenance, utcMinuteLabel, type DiscoveryPriceProvenance, type PriceProvenanceGrade } from "@/lib/discovery/price-provenance";
 import type { DiscoveryFreshness, DiscoveryTerminalWindows, DiscoveryWindowMetrics } from "@/lib/discovery/terminal-metrics";
 import { formatCount, formatDecimalString, formatUsd } from "@/lib/format";
 
@@ -26,6 +26,18 @@ export const CANDLE_PAGE_LIMIT = 400;
 const FIVE_MINUTES_MS = 300_000;
 
 export type MetricStatus = "verified" | "derived" | "estimate" | "unavailable";
+
+/**
+ * Visible price badge. "Verified" is reserved for an API-certified USD price.
+ * An indexed quote observation can stay `verified` on the metric itself, but the
+ * badge must not say Verified while provenance is anything else.
+ */
+export function displayedPriceStatus(status: MetricStatus, grade: PriceProvenanceGrade, kind: "quote" | "usd"): MetricStatus {
+  if (status === "unavailable") return "unavailable";
+  if (grade === "verified") return kind === "usd" ? "verified" : status;
+  if (status === "verified") return "estimate";
+  return status;
+}
 
 export type TokenMetricPrice = { value: string; unit: "usd" | "quote"; symbol?: string };
 
@@ -117,6 +129,8 @@ export type TokenMetricsModel = {
   observation: PriceObservation;
   indexer: { certifiedThrough: string | null; ageSeconds: number | null; stale: boolean };
   quoteUsd: { rate: string | null; kind: "peg" | "implied" | null; basis: string };
+  /** API price-provenance grade. Never upgraded from a missing or unverified payload. */
+  usdReliability: PriceProvenanceGrade;
   candles: CandleCoverage | null;
   price: TokenMetric;
   priceUsd: TokenMetric;
@@ -465,8 +479,9 @@ export function buildTokenMetrics(m: MarketInputRow, candleInput: CandleInput, n
       : unavailable("poolAge", "Pool age", "Pool creation time is not readable.");
 
   // FDV: numeric only for a verified, timestamped USD price and a supported total supply (decideFdv).
+  const provenance = readPriceProvenance(m.priceProvenance);
   const fdvDecision = decideFdv({
-    provenance: readPriceProvenance(m.priceProvenance),
+    provenance,
     priceUsd: m.priceUsd,
     totalSupply: m.base.totalSupply,
     decimals: m.base.decimals,
@@ -506,6 +521,7 @@ export function buildTokenMetrics(m: MarketInputRow, candleInput: CandleInput, n
     observation,
     indexer,
     quoteUsd,
+    usdReliability: provenance.grade,
     candles: cov,
     price,
     priceUsd,

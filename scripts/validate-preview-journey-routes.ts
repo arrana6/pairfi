@@ -49,7 +49,7 @@ if (homeHref) {
   requireIncludes(
     "components/terminal-ui/market-source.ts",
     homeHref,
-    'export const TERMINAL_HOME_HREF: string = "/discovery"',
+    'export const TERMINAL_HOME_HREF: string = "/"',
   );
 }
 

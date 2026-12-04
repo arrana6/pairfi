@@ -78,9 +78,9 @@ function CapabilityRow({ icon: Icon, title, scope, detail, description, href, ct
     <li className="flex items-center gap-2.5 px-3 py-2" data-agent-capability={title} title={description}>
       <Icon className="size-4 shrink-0 text-primary" aria-hidden />
       <div className="min-w-0 flex-1 leading-tight">
-        <div className="flex items-center gap-2">
-          <h3 className="text-[13px] font-medium">{title}</h3>
-          <span className={cn("rounded-full border px-1.5 py-px text-[10px]", SCOPE_TONE[scope])}>{SCOPE_LABEL[scope]}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="min-w-0 truncate text-[13px] font-medium" title={title}>{title}</h3>
+          <span className={cn("shrink-0 rounded-full border px-1.5 py-px text-[10px]", SCOPE_TONE[scope])}>{SCOPE_LABEL[scope]}</span>
         </div>
         <p className="truncate text-[11px] text-muted-foreground">{detail}</p>
       </div>

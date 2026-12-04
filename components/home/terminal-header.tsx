@@ -37,7 +37,7 @@ export function TerminalHeader({ status, search }: { status: BoardStatus; search
         <div className="min-w-0 flex-1">{search}</div>
         <IndexStatus status={status} />
       </div>
-      <nav aria-label="DEXOMO capabilities" className="flex gap-1 overflow-x-auto border-t px-1.5 py-1.5 [scrollbar-width:none]">
+      <nav aria-label="DEXOMO capabilities" className="flex min-w-0 max-w-full flex-wrap gap-1 border-t px-1.5 py-1.5 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:thin]">
         {CAPABILITIES.map(({ href, label, detail, stateLabel, icon: Icon }) => (
           <Link
             key={label}
@@ -58,7 +58,7 @@ export function TerminalHeader({ status, search }: { status: BoardStatus; search
 
 function IndexStatus({ status }: { status: BoardStatus }) {
   return (
-    <dl className="-mx-2.5 flex shrink-0 items-center gap-1.5 overflow-x-auto px-2.5 text-[11px] text-muted-foreground [scrollbar-width:none] lg:mx-0 lg:px-0" aria-label="Index status">
+    <dl className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-1.5 px-0.5 text-[11px] text-muted-foreground lg:w-auto" aria-label="Index status">
       <Stat label="Index" title={status.asOf ? undefined : "Last checkpoint not reported"}>
         <StatePill state={status.freshness} />
         {status.asOf ? <span className="tabular">As of <ClientTime date={status.asOf} /></span> : null}

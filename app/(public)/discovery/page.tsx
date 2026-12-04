@@ -306,6 +306,7 @@ function DiscoveryWorkspace() {
               void refetch();
             }}
             onClearFilters={() => router.push(clearFiltersHref)}
+            viewAllHref={href({ board: undefined, new: undefined })}
             footer={
               nextHref ? (
                 <div className="mt-3 flex justify-center border-t border-pf-line pt-3">

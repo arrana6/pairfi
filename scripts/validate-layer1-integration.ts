@@ -1,7 +1,7 @@
 /**
  * DEXOMO Layer 1 — Agent F integration / QA composition checks (Wave 2 surface).
  *
- * Static + light import glue only. No database, no network, no indexer, no homepage flip.
+ * Static + light import glue only. No database, no network, no indexer.
  * Composes C/D/E seams without rewriting product files.
  *
  * Run: node --import tsx scripts/validate-layer1-integration.ts
@@ -11,7 +11,7 @@
  *  - Market workspace mounts IntelligenceSlot; chart intervals TERMINAL 5m/1h only
  *  - private-results Discovery handoff never `/pairs/` for 4663 Discovery keys
  *  - 4663 vs 46630 not mixed on Discovery screener/search paths
- *  - Native routes present; TERMINAL_HOME_HREF stays `/discovery`; freeze-sensitive paths untouched in source shape
+ *  - Native routes present; TERMINAL_HOME_HREF is `/`; the legacy `/discovery` screener stays; freeze-sensitive paths untouched in source shape
  *  - No accidental second MarketScreener / DiscoveryMarketChart definitions
  *  - Responsive layout intent (390 / 768 / 1280) via source class contracts
  */
@@ -96,9 +96,9 @@ function walkTsFiles(dir: string, out: string[] = []): string[] {
 }
 
 function main() {
-  check("homepage flip still NO-GO (TERMINAL_HOME_HREF=/discovery)", () => {
-    assert.equal(TERMINAL_HOME_HREF, "/discovery");
-    assert.notEqual(TERMINAL_HOME_HREF, "/");
+  check("terminal home is the original homepage (TERMINAL_HOME_HREF=/)", () => {
+    assert.equal(TERMINAL_HOME_HREF, "/");
+    assert.notEqual(TERMINAL_HOME_HREF, "/discovery");
     // Native home is the DEXOMO native markets entry (currently /markets), not the terminal.
     assert.notEqual(NATIVE_HOME_HREF, "/discovery");
     assert.ok(typeof NATIVE_HOME_HREF === "string" && NATIVE_HOME_HREF.startsWith("/"));
@@ -106,7 +106,8 @@ function main() {
     assert.match(home, /HomeView/);
     assert.doesNotMatch(home, /MarketScreener|MarketWorkspace|DiscoveryWorkspace/);
     const source = read("components/terminal-ui/market-source.ts");
-    assert.match(source, /TERMINAL_HOME_HREF:\s*string\s*=\s*["']\/discovery["']/);
+    assert.match(source, /TERMINAL_HOME_HREF:\s*string\s*=\s*["']\/["']/);
+    assert.equal(exists("app/(public)/discovery/page.tsx"), true);
   });
 
   check("native pair + launch routes still present", () => {
