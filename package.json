@@ -9,6 +9,7 @@
     "start": "next start -H 0.0.0.0 -p 4173",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test lib/dexomo/*.test.ts",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",

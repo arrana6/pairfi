@@ -12,7 +12,7 @@ export function SiteFooter() {
             verified quote asset, the protocol creates the market, and the pair becomes discoverable and analyzable.
           </p>
         </div>
-        <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Launch", "/launch"], ["Quote assets", "/pairs"], ["Analytics", "/analytics"]]} />
+        <FooterCol title="Protocol" links={[["Markets", "/markets"], ["Manual trading", "/markets"], ["Trading Agent", "/trading-agent"], ["Auto Pilot", "/auto-pilot"], ["Launch", "/launch"], ["Quote assets", "/pairs"], ["Analytics", "/analytics"]]} />
         <FooterCol title="Learn" links={[["What is PairFi?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
         <FooterCol title="Developers" links={[["Smart contracts", "/docs#contracts"], ["API", "/docs#api"], ["Fees", "/docs#fees"]]} />
       </div>
@@ -33,7 +33,7 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</p>
       <ul className="mt-3 space-y-2 text-sm">
         {links.map(([label, href]) => (
-          <li key={href}>
+          <li key={label}>
             <Link href={href} className="text-foreground/80 hover:text-foreground">
               {label}
             </Link>

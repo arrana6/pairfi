@@ -158,6 +158,17 @@ export type AppConfig = {
   previewLockTrading: boolean;
   liveExplorer: string | null;
   liveChainId: number;
+  trading: {
+    product: string;
+    branding: string;
+    mode: "paper";
+    paperOnly: true;
+    liveTradingRequested: boolean;
+    autopilotLiveRequested: boolean;
+    liveExecutionAvailable: false;
+    autopilotLiveExecutionAvailable: false;
+    phase: 1;
+  };
 };
 
 export type Stats = {

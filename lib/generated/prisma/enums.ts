@@ -122,3 +122,66 @@ export const AdminRole = {
 } as const
 
 export type AdminRole = (typeof AdminRole)[keyof typeof AdminRole]
+
+
+export const TradingExperience = {
+  MANUAL: 'MANUAL',
+  AGENT: 'AGENT',
+  AUTOPILOT: 'AUTOPILOT'
+} as const
+
+export type TradingExperience = (typeof TradingExperience)[keyof typeof TradingExperience]
+
+
+export const StrategyRunStatus = {
+  ACTIVE: 'ACTIVE',
+  PAUSED: 'PAUSED',
+  STOPPED: 'STOPPED',
+  HALTED: 'HALTED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type StrategyRunStatus = (typeof StrategyRunStatus)[keyof typeof StrategyRunStatus]
+
+
+export const TradeIntentStatus = {
+  SIMULATED: 'SIMULATED',
+  REJECTED: 'REJECTED'
+} as const
+
+export type TradeIntentStatus = (typeof TradeIntentStatus)[keyof typeof TradeIntentStatus]
+
+
+export const TradeIntentSide = {
+  BUY: 'BUY',
+  SELL: 'SELL'
+} as const
+
+export type TradeIntentSide = (typeof TradeIntentSide)[keyof typeof TradeIntentSide]
+
+
+export const SettlementKind = {
+  PAPER_SIMULATION: 'PAPER_SIMULATION'
+} as const
+
+export type SettlementKind = (typeof SettlementKind)[keyof typeof SettlementKind]
+
+
+export const EligibilityVerdict = {
+  ELIGIBLE: 'ELIGIBLE',
+  INELIGIBLE: 'INELIGIBLE',
+  UNKNOWN: 'UNKNOWN',
+  STALE: 'STALE'
+} as const
+
+export type EligibilityVerdict = (typeof EligibilityVerdict)[keyof typeof EligibilityVerdict]
+
+
+export const AgentProposalStatus = {
+  PROPOSED: 'PROPOSED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type AgentProposalStatus = (typeof AgentProposalStatus)[keyof typeof AgentProposalStatus]

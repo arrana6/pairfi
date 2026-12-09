@@ -130,7 +130,9 @@ Deploying to Robinhood Chain testnet: set `UNISWAP_V2_ROUTER` to the Uniswap V2 
 
 ## Application map
 
-Public: `/` home · `/markets` table · `/pairs` discovery by quote asset · `/pairs/[pairId]` chart, trade panel (curve or Uniswap), trades, holders, liquidity, analytics, relative performance, health score · `/compare` pair comparison · `/categories` quote-asset types · `/launch` 4-step wizard · `/assets/[address]` quote asset page · `/narratives` · `/analytics` · `/leaderboard` · `/portfolio` · `/docs`.
+Public: `/` home · `/markets` table · `/pairs` discovery by quote asset · `/pairs/[pairId]` chart, trade panel (curve or Uniswap), trades, holders, liquidity, analytics, relative performance, health score · `/compare` pair comparison · `/categories` quote-asset types · `/launch` 4-step wizard · `/assets/[address]` quote asset page · `/narratives` · `/analytics` · `/leaderboard` · `/portfolio` · `/trading-agent` paper proposals · `/auto-pilot` paper strategy dashboard · `/docs`.
+
+Manual Buy/Sell on a pair page is unchanged: the connected wallet signs each transaction. Trading Agent and Auto Pilot are paper simulations. `DEXOMO_LIVE_TRADING_ENABLED` and `DEXOMO_AUTOPILOT_LIVE_ENABLED` default off, and Phase 1 still refuses live execution when they are on because no broadcaster is wired.
 
 Admin (`/admin`, not linked from public navigation): SIWE login → Overview, Markets (pause / unpause / deprecate on-chain; hide / flag off-chain), Assets (validate → add → approve → pause → oracle), Fees (validated edit → decoded transaction → execute or multisig proposal → indexed history), Liquidity, Treasury (live balances, withdrawals via multisig proposal, sweep protocol fees), Risk (alerts + market risk matrix), Oracles, Contracts, Users & permission matrix, Governance (proposal tracking), Audit Logs, Emergency (pause launches / trading / registry / global), Settings.
 
@@ -162,7 +164,7 @@ Admin (cookie session, role-checked): `/api/admin/auth/*` · `dashboard` · `mar
 | `pnpm db:generate` / `pnpm db:push` / `pnpm db:migrate` | Prisma |
 | `pnpm abi:sync` | Copy Foundry ABIs into `lib/abis` |
 | `pnpm contracts:test` | `forge test` |
-| `pnpm lint` / `pnpm typecheck` | ESLint / `tsc --noEmit` |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | ESLint / `tsc --noEmit` / paper-trading engine tests |
 
 ## Status and roadmap
 

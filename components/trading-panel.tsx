@@ -220,8 +220,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   return (
     <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
-      <div className="flex items-center justify-between">
-        <div className="grid grid-cols-2 rounded-md border p-0.5 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="grid grid-cols-2 rounded-md border p-0.5 text-sm">
           {(["buy", "sell"] as Mode[]).map((mm) => (
             <button
               key={mm}
@@ -238,6 +238,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         </div>
         <StatusBadge status={onAmm ? "AMM" : "CURVE"} label={onAmm ? "Uniswap pool" : "Bonding curve"} />
       </div>
+      <p className="text-[11px] text-muted-foreground">Manual trading · you approve and sign every transaction in your wallet.</p>
 
       <Field
         label="You pay"

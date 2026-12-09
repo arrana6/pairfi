@@ -486,3 +486,213 @@ model MultisigProposal {
 
   @@index([status, createdAt(sort: Desc)])
 }
+
+// ---------------------------------------------------------------------------
+// DEXOMO foundations (additive). Paper / demo only.
+// These tables do not replace indexed trades, positions, or admin sessions.
+// Integer money is stored as decimal strings so settlement never uses floats.
+// ---------------------------------------------------------------------------
+
+enum TradingExperience {
+  MANUAL
+  AGENT
+  AUTOPILOT
+}
+
+enum StrategyRunStatus {
+  ACTIVE
+  PAUSED
+  STOPPED
+  HALTED
+  EXPIRED
+}
+
+enum TradeIntentStatus {
+  SIMULATED
+  REJECTED
+}
+
+enum TradeIntentSide {
+  BUY
+  SELL
+}
+
+enum SettlementKind {
+  PAPER_SIMULATION
+}
+
+enum EligibilityVerdict {
+  ELIGIBLE
+  INELIGIBLE
+  UNKNOWN
+  STALE
+}
+
+enum AgentProposalStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+/// SIWE nonce for a paper-trading session. Separate from admin nonces.
+model TradingNonce {
+  nonce     String    @id
+  wallet    String?
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+}
+
+/// Server session proving a wallet signed a paper-trading SIWE message.
+/// This is not an admin session and cannot sign transactions.
+model TradingSession {
+  id        String   @id
+  wallet    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+  ip        String?
+
+  @@index([wallet])
+}
+
+model ConsentRecord {
+  id               String   @id
+  wallet           String
+  sessionId        String
+  bundleVersion    String
+  documents        Json
+  acknowledgements Json
+  acceptedAt       DateTime @default(now())
+  ip               String?
+  userAgent        String?
+
+  @@index([wallet, acceptedAt])
+}
+
+model StrategyAuthorization {
+  id                     String            @id
+  wallet                 String
+  strategyId             String
+  strategyVersion        Int
+  experience             TradingExperience
+  policyVersion          String
+  status                 StrategyRunStatus
+  policy                 Json
+  allocatedUsdMicro      String
+  expiresAt              DateTime
+  consentRecordId        String
+  haltCode               String?
+  protectiveExitIntentId String?
+  pausedAt               DateTime?
+  stoppedAt              DateTime?
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+  version                Int               @default(0)
+
+  paperAccount PaperAccount?
+
+  @@index([wallet, status])
+  @@index([wallet, strategyId])
+}
+
+model PaperAccount {
+  id                  String    @id
+  wallet              String
+  authorizationId     String    @unique
+  cashUsdMicro        String
+  allocatedUsdMicro   String
+  highWaterUsdMicro   String
+  dayStartUsdMicro    String
+  dayStartDate        String
+  realizedPnlUsdMicro String
+  lastEntryAt         DateTime?
+  version             Int       @default(0)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  authorization StrategyAuthorization @relation(fields: [authorizationId], references: [id])
+  positions     PaperPosition[]
+
+  @@index([wallet])
+}
+
+model PaperPosition {
+  id            String   @id
+  accountId     String
+  pairId        String
+  quantityRaw   String
+  costUsdMicro  String
+  markPrice1e18 String
+  baseDecimals  Int
+  updatedAt     DateTime @updatedAt
+
+  account PaperAccount @relation(fields: [accountId], references: [id])
+
+  @@unique([accountId, pairId])
+}
+
+model TradeIntent {
+  id                 String              @id
+  wallet             String
+  idempotencyKey     String
+  authorizationId    String?
+  experience         TradingExperience
+  strategyId         String?
+  strategyVersion    Int?
+  pairId             String
+  side               TradeIntentSide
+  status             TradeIntentStatus
+  settlementKind     SettlementKind      @default(PAPER_SIMULATION)
+  executionRequested String
+  notionalUsdMicro   String?
+  quantityRaw        String?
+  amountOutRaw       String?
+  proceedsUsdMicro   String?
+  rejectionCode      String?
+  rejectionReason    String?
+  eligibilityVersion String?
+  eligibilityVerdict EligibilityVerdict?
+  eligibilityReasons String[]
+  simulatedFillRef   String?
+  createdAt          DateTime            @default(now())
+
+  @@unique([wallet, idempotencyKey])
+  @@index([wallet, createdAt])
+  @@index([authorizationId, createdAt])
+}
+
+model ActivityEvent {
+  id              String   @id
+  wallet          String
+  authorizationId String?
+  intentId        String?
+  kind            String
+  message         String
+  createdAt       DateTime @default(now())
+
+  @@index([wallet, createdAt])
+  @@index([authorizationId, createdAt])
+}
+
+model AgentProposal {
+  id                 String              @id
+  wallet             String
+  authorizationId    String
+  pairId             String
+  side               TradeIntentSide
+  notionalUsdMicro   String?
+  quantityRaw        String?
+  fullPosition       Boolean             @default(false)
+  rationale          String
+  eligibilityVerdict EligibilityVerdict
+  eligibilityReasons String[]
+  status             AgentProposalStatus
+  expiresAt          DateTime
+  intentId           String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@index([wallet, createdAt])
+  @@index([authorizationId])
+}
