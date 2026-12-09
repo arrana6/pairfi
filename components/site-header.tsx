@@ -17,6 +17,8 @@ const NAV = [
   { href: "/markets", label: "Markets" },
   { href: "/launch", label: "Launch" },
   { href: "/pairs", label: "Pairs" },
+  { href: "/trading-agent", label: "Trading Agent" },
+  { href: "/auto-pilot", label: "Auto Pilot" },
   { href: "/narratives", label: "Narratives" },
   { href: "/analytics", label: "Analytics" },
   { href: "/categories", label: "Categories" },
@@ -54,18 +56,18 @@ export function SiteHeader() {
       )}
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4">
         <Logo />
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex">
           {NAV.map((n) => {
             const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
             return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={cn(
-                  "rounded px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground",
-                  active && "bg-white/5 text-foreground",
-                )}
-              >
+          <Link
+            key={n.href}
+            href={n.href}
+            className={cn(
+              "shrink-0 rounded px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground",
+              active && "bg-white/5 text-foreground",
+            )}
+          >
                 {n.label}
               </Link>
             );

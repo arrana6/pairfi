@@ -80,6 +80,15 @@ const SECTIONS = [
     ],
   },
   {
+    id: "trading-modes",
+    title: "Trading modes",
+    body: [
+      "Manual trading is the Buy / Sell panel on a pair page. You approve and sign every transaction in your wallet. Trading Agent and Auto Pilot, under DEXOMO foundations, are paper simulations in this release. They share risk checks and a virtual ledger. They do not broadcast transactions.",
+      "Auto Pilot can only be pointed at a predefined strategy. It does not snipe new launches, borrow, or use leverage. Live autonomous trading flags default off and the server refuses live execution even if a flag is turned on, because no broadcaster is wired.",
+      "Paper activity is labeled as a simulation. A paper: reference is not a transaction hash. Consent placeholders are not final legal terms. A checkbox is stored only after a verified paper-trading session submits it.",
+    ],
+  },
+  {
     id: "risks",
     title: "Risks",
     body: [
@@ -100,7 +109,7 @@ const SECTIONS = [
     id: "api",
     title: "API",
     body: [
-      "GET /api/markets · /api/markets/:pairId · /api/pairs/:id/trades · /api/pairs/:id/chart?bucket=1h · /api/pairs/:id/relative-performance?period=24h · /api/pairs/:id/holders · /api/assets · /api/assets/:address · /api/narratives · /api/categories · /api/compare · /api/leaderboard · /api/portfolio/:wallet · /api/search?q= · /api/stats · /api/config · /api/data/status",
+      "GET /api/markets · /api/markets/:pairId · /api/pairs/:id/trades · /api/pairs/:id/chart?bucket=1h · /api/pairs/:id/relative-performance?period=24h · /api/pairs/:id/holders · /api/assets · /api/assets/:address · /api/narratives · /api/categories · /api/compare · /api/leaderboard · /api/portfolio/:wallet · /api/search?q= · /api/stats · /api/config · /api/data/status · /api/trading/bootstrap · /api/trading/eligibility",
       "PAIRFI_DATA_MODE=demo uses the PairFi indexer. PAIRFI_DATA_MODE=live uses Robinhood Chain DEX APIs on the server (never in the browser). Missing live metrics are omitted, not invented.",
       "All amounts are returned as decimal strings at full precision. The database is a read-optimized mirror of chain events; when the two disagree, the chain wins.",
     ],

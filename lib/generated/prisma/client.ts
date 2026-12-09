@@ -146,3 +146,49 @@ export type RiskAlert = Prisma.RiskAlertModel
  * 
  */
 export type MultisigProposal = Prisma.MultisigProposalModel
+/**
+ * Model TradingNonce
+ * SIWE nonce for a paper-trading session. Separate from admin nonces.
+ */
+export type TradingNonce = Prisma.TradingNonceModel
+/**
+ * Model TradingSession
+ * Server session proving a wallet signed a paper-trading SIWE message.
+ * This is not an admin session and cannot sign transactions.
+ */
+export type TradingSession = Prisma.TradingSessionModel
+/**
+ * Model ConsentRecord
+ * 
+ */
+export type ConsentRecord = Prisma.ConsentRecordModel
+/**
+ * Model StrategyAuthorization
+ * 
+ */
+export type StrategyAuthorization = Prisma.StrategyAuthorizationModel
+/**
+ * Model PaperAccount
+ * 
+ */
+export type PaperAccount = Prisma.PaperAccountModel
+/**
+ * Model PaperPosition
+ * 
+ */
+export type PaperPosition = Prisma.PaperPositionModel
+/**
+ * Model TradeIntent
+ * 
+ */
+export type TradeIntent = Prisma.TradeIntentModel
+/**
+ * Model ActivityEvent
+ * 
+ */
+export type ActivityEvent = Prisma.ActivityEventModel
+/**
+ * Model AgentProposal
+ * 
+ */
+export type AgentProposal = Prisma.AgentProposalModel

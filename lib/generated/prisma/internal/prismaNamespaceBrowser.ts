@@ -71,7 +71,16 @@ export const ModelName = {
   AdminNonce: 'AdminNonce',
   AdminAction: 'AdminAction',
   RiskAlert: 'RiskAlert',
-  MultisigProposal: 'MultisigProposal'
+  MultisigProposal: 'MultisigProposal',
+  TradingNonce: 'TradingNonce',
+  TradingSession: 'TradingSession',
+  ConsentRecord: 'ConsentRecord',
+  StrategyAuthorization: 'StrategyAuthorization',
+  PaperAccount: 'PaperAccount',
+  PaperPosition: 'PaperPosition',
+  TradeIntent: 'TradeIntent',
+  ActivityEvent: 'ActivityEvent',
+  AgentProposal: 'AgentProposal'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -426,6 +435,164 @@ export const MultisigProposalScalarFieldEnum = {
 export type MultisigProposalScalarFieldEnum = (typeof MultisigProposalScalarFieldEnum)[keyof typeof MultisigProposalScalarFieldEnum]
 
 
+export const TradingNonceScalarFieldEnum = {
+  nonce: 'nonce',
+  wallet: 'wallet',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type TradingNonceScalarFieldEnum = (typeof TradingNonceScalarFieldEnum)[keyof typeof TradingNonceScalarFieldEnum]
+
+
+export const TradingSessionScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  userAgent: 'userAgent',
+  ip: 'ip'
+} as const
+
+export type TradingSessionScalarFieldEnum = (typeof TradingSessionScalarFieldEnum)[keyof typeof TradingSessionScalarFieldEnum]
+
+
+export const ConsentRecordScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  sessionId: 'sessionId',
+  bundleVersion: 'bundleVersion',
+  documents: 'documents',
+  acknowledgements: 'acknowledgements',
+  acceptedAt: 'acceptedAt',
+  ip: 'ip',
+  userAgent: 'userAgent'
+} as const
+
+export type ConsentRecordScalarFieldEnum = (typeof ConsentRecordScalarFieldEnum)[keyof typeof ConsentRecordScalarFieldEnum]
+
+
+export const StrategyAuthorizationScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  strategyId: 'strategyId',
+  strategyVersion: 'strategyVersion',
+  experience: 'experience',
+  policyVersion: 'policyVersion',
+  status: 'status',
+  policy: 'policy',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  expiresAt: 'expiresAt',
+  consentRecordId: 'consentRecordId',
+  haltCode: 'haltCode',
+  protectiveExitIntentId: 'protectiveExitIntentId',
+  pausedAt: 'pausedAt',
+  stoppedAt: 'stoppedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  version: 'version'
+} as const
+
+export type StrategyAuthorizationScalarFieldEnum = (typeof StrategyAuthorizationScalarFieldEnum)[keyof typeof StrategyAuthorizationScalarFieldEnum]
+
+
+export const PaperAccountScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  authorizationId: 'authorizationId',
+  cashUsdMicro: 'cashUsdMicro',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  highWaterUsdMicro: 'highWaterUsdMicro',
+  dayStartUsdMicro: 'dayStartUsdMicro',
+  dayStartDate: 'dayStartDate',
+  realizedPnlUsdMicro: 'realizedPnlUsdMicro',
+  lastEntryAt: 'lastEntryAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PaperAccountScalarFieldEnum = (typeof PaperAccountScalarFieldEnum)[keyof typeof PaperAccountScalarFieldEnum]
+
+
+export const PaperPositionScalarFieldEnum = {
+  id: 'id',
+  accountId: 'accountId',
+  pairId: 'pairId',
+  quantityRaw: 'quantityRaw',
+  costUsdMicro: 'costUsdMicro',
+  markPrice1e18: 'markPrice1e18',
+  baseDecimals: 'baseDecimals',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PaperPositionScalarFieldEnum = (typeof PaperPositionScalarFieldEnum)[keyof typeof PaperPositionScalarFieldEnum]
+
+
+export const TradeIntentScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  idempotencyKey: 'idempotencyKey',
+  authorizationId: 'authorizationId',
+  experience: 'experience',
+  strategyId: 'strategyId',
+  strategyVersion: 'strategyVersion',
+  pairId: 'pairId',
+  side: 'side',
+  status: 'status',
+  settlementKind: 'settlementKind',
+  executionRequested: 'executionRequested',
+  notionalUsdMicro: 'notionalUsdMicro',
+  quantityRaw: 'quantityRaw',
+  amountOutRaw: 'amountOutRaw',
+  proceedsUsdMicro: 'proceedsUsdMicro',
+  rejectionCode: 'rejectionCode',
+  rejectionReason: 'rejectionReason',
+  eligibilityVersion: 'eligibilityVersion',
+  eligibilityVerdict: 'eligibilityVerdict',
+  eligibilityReasons: 'eligibilityReasons',
+  simulatedFillRef: 'simulatedFillRef',
+  createdAt: 'createdAt'
+} as const
+
+export type TradeIntentScalarFieldEnum = (typeof TradeIntentScalarFieldEnum)[keyof typeof TradeIntentScalarFieldEnum]
+
+
+export const ActivityEventScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  authorizationId: 'authorizationId',
+  intentId: 'intentId',
+  kind: 'kind',
+  message: 'message',
+  createdAt: 'createdAt'
+} as const
+
+export type ActivityEventScalarFieldEnum = (typeof ActivityEventScalarFieldEnum)[keyof typeof ActivityEventScalarFieldEnum]
+
+
+export const AgentProposalScalarFieldEnum = {
+  id: 'id',
+  wallet: 'wallet',
+  authorizationId: 'authorizationId',
+  pairId: 'pairId',
+  side: 'side',
+  notionalUsdMicro: 'notionalUsdMicro',
+  quantityRaw: 'quantityRaw',
+  fullPosition: 'fullPosition',
+  rationale: 'rationale',
+  eligibilityVerdict: 'eligibilityVerdict',
+  eligibilityReasons: 'eligibilityReasons',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  intentId: 'intentId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentProposalScalarFieldEnum = (typeof AgentProposalScalarFieldEnum)[keyof typeof AgentProposalScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -440,6 +607,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
