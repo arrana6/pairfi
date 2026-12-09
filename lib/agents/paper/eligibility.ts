@@ -3,7 +3,11 @@ import { parsePrice1e18, parseUsdMicro } from "@/lib/agents/paper/units";
 export const ELIGIBILITY_VERSION = "liquidity-eligibility.v1";
 export const MAX_EVIDENCE_AGE_MS = 15 * 60 * 1000;
 
+/** Only trusted-server evidence can become Eligible. Fixture and client input cannot. */
+export type EvidenceTrust = "trusted-server" | "fixture" | "client";
+
 export type PoolEvidence = {
+  trust: EvidenceTrust;
   poolId: string | null;
   tokenAddress: string | null;
   chainId: number | null;
@@ -30,6 +34,9 @@ export type EligibilityResult = {
  * Missing or stale liquidity evidence blocks Auto Pilot entries.
  */
 export function classifyPool(evidence: PoolEvidence, now: Date): EligibilityResult {
+  if (evidence.trust !== "trusted-server") {
+    return { version: ELIGIBILITY_VERSION, verdict: "UNKNOWN", reasons: ["EVIDENCE_NOT_TRUSTED"], price1e18: null, baseDecimals: null };
+  }
   const reasons: { code: string; cls: "ineligible" | "unknown" | "stale" }[] = [];
   const price = evidence.priceUsd ? parsePrice1e18(evidence.priceUsd) : null;
   const liquidity = evidence.liquidityUsd ? parseUsdMicro(evidence.liquidityUsd) : null;
@@ -84,6 +91,7 @@ function stamp(reasons: { code: string; cls: "ineligible" | "unknown" | "stale" 
 
 export function indexedMarket(poolId: string): PoolEvidence {
   return {
+    trust: "client",
     poolId,
     tokenAddress: null,
     chainId: null,

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { ensureAgentOwnerId } from "@/lib/agents/definitions/owner";
-import { approveCopilotProposal, createAuthorization, prepareCopilotProposal, recordConsent, setRunStatus, simulateAutopilot, type EngineCtx, type PaperStore } from "@/lib/agents/paper/engine";
+import { approveCopilotProposal, createAuthorization, prepareCopilotProposal, recordConsent, rejectCopilotProposal, setRunStatus, simulateAutopilot, type EngineCtx, type PaperStore } from "@/lib/agents/paper/engine";
+import { discardClientEvidence, FixtureEvidenceProvider } from "@/lib/agents/paper/evidence";
 import { MemoryPaperStore } from "@/lib/agents/paper/memory-store";
-import type { PoolEvidence } from "@/lib/agents/paper/eligibility";
 
 const globalStore = globalThis as unknown as { dexomoPaper?: MemoryPaperStore };
 function store(): PaperStore {
@@ -42,36 +42,40 @@ export async function postAuthorization(body: { slug?: string; allocatedUsd?: st
   return NextResponse.json(result, { status: result.ok ? 200 : 400 });
 }
 
-export async function postCopilotProposal(body: { authorizationId?: string; poolId?: string; tokenAddress?: string; notionalUsd?: string; evidence?: PoolEvidence }) {
+export async function postCopilotProposal(body: { authorizationId?: string; poolId?: string; tokenAddress?: string; notionalUsd?: string; evidence?: unknown }) {
   const gate = await paperOwner();
   if ("response" in gate) return gate.response;
-  if (!body.authorizationId || !body.poolId || !body.tokenAddress || !body.notionalUsd || !body.evidence) {
-    return NextResponse.json({ ok: false, code: "VALIDATION", message: "Proposal fields are required." }, { status: 400 });
+  discardClientEvidence();
+  if (!body.authorizationId || !body.poolId || !body.tokenAddress || !body.notionalUsd) {
+    return NextResponse.json({ ok: false, code: "VALIDATION", message: "A proposal needs a strategy, a pool, a token, and an amount." }, { status: 400 });
   }
-  const result = await prepareCopilotProposal(store(), ctx(), { ownerId: gate.ownerId, authorizationId: body.authorizationId, poolId: body.poolId, tokenAddress: body.tokenAddress, notionalUsd: body.notionalUsd, evidence: body.evidence, now: new Date() });
+  const evidence = new FixtureEvidenceProvider().load(body.poolId, body.tokenAddress);
+  const result = await prepareCopilotProposal(store(), ctx(), { ownerId: gate.ownerId, authorizationId: body.authorizationId, poolId: body.poolId, tokenAddress: body.tokenAddress, notionalUsd: body.notionalUsd, evidence, now: new Date() });
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });
 }
 
-export async function postCopilotDecision(id: string, action: "approve" | "reject", evidence?: PoolEvidence) {
+export async function postCopilotDecision(id: string, action: "approve" | "reject") {
   const gate = await paperOwner();
   if ("response" in gate) return gate.response;
+  discardClientEvidence();
   if (action === "reject") {
-    const proposal = await store().getProposal(id);
-    if (!proposal || proposal.ownerId !== gate.ownerId) return NextResponse.json({ ok: false, code: "FORBIDDEN", message: "Proposal is not yours." }, { status: 403 });
-    await store().saveProposal({ ...proposal, status: "REJECTED" });
-    return NextResponse.json({ ok: true });
+    const result = await rejectCopilotProposal(store(), { ownerId: gate.ownerId, proposalId: id, now: new Date() });
+    return NextResponse.json(result, { status: result.ok ? 200 : 422 });
   }
-  if (!evidence) return NextResponse.json({ ok: false, code: "VALIDATION", message: "Evidence is required." }, { status: 400 });
+  const proposal = await store().getProposal(id);
+  const evidence = new FixtureEvidenceProvider().load(proposal?.poolId ?? "", proposal?.tokenAddress ?? "");
   const result = await approveCopilotProposal(store(), ctx(), { ownerId: gate.ownerId, proposalId: id, evidence, now: new Date() });
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });
 }
 
-export async function postAutopilotIntent(body: { authorizationId?: string; poolId?: string; tokenAddress?: string; notionalUsd?: string; idempotencyKey?: string; execution?: "paper" | "live"; evidence?: PoolEvidence }) {
+export async function postAutopilotIntent(body: { authorizationId?: string; poolId?: string; tokenAddress?: string; notionalUsd?: string; idempotencyKey?: string; execution?: "paper" | "live"; evidence?: unknown }) {
   const gate = await paperOwner();
   if ("response" in gate) return gate.response;
-  if (!body.authorizationId || !body.poolId || !body.tokenAddress || !body.notionalUsd || !body.idempotencyKey || !body.evidence) {
-    return NextResponse.json({ ok: false, code: "VALIDATION", message: "Intent fields are required." }, { status: 400 });
+  discardClientEvidence();
+  if (!body.authorizationId || !body.poolId || !body.tokenAddress || !body.notionalUsd || !body.idempotencyKey) {
+    return NextResponse.json({ ok: false, code: "VALIDATION", message: "A paper cycle needs a strategy, a pool, a token, an amount, and an idempotency key." }, { status: 400 });
   }
+  const evidence = new FixtureEvidenceProvider().load(body.poolId, body.tokenAddress);
   const result = await simulateAutopilot(store(), ctx(), {
     ownerId: gate.ownerId,
     authorizationId: body.authorizationId,
@@ -80,7 +84,7 @@ export async function postAutopilotIntent(body: { authorizationId?: string; pool
     notionalUsd: body.notionalUsd,
     idempotencyKey: body.idempotencyKey,
     execution: body.execution === "live" ? "live" : "paper",
-    evidence: body.evidence,
+    evidence,
     now: new Date(),
   });
   return NextResponse.json(result, { status: result.ok ? 200 : 422 });

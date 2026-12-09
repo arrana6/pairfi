@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { AUTONOMOUS_TRADER, TRADE_COPILOT, AGENTS } from "@/lib/agents/catalog";
 import { reviewExecutionGate } from "@/lib/agents/live/review/execution-gate";
 import { classifyPool, indexedMarket } from "@/lib/agents/paper/eligibility";
+import { FixtureEvidenceProvider } from "@/lib/agents/paper/evidence";
 import { approveCopilotProposal, createAuthorization, prepareCopilotProposal, recordConsent, setRunStatus, simulateAutopilot } from "@/lib/agents/paper/engine";
 import { MemoryPaperStore } from "@/lib/agents/paper/memory-store";
 import { permissionExpanded, resolvePolicy } from "@/lib/agents/paper/policy";
@@ -28,6 +29,7 @@ function acks() {
 }
 function evidence(patch: Partial<PoolEvidence> = {}): PoolEvidence {
   return {
+    trust: "trusted-server",
     poolId: POOL,
     tokenAddress: TOKEN,
     chainId: 4663,
@@ -76,14 +78,25 @@ describe("catalog and execution gate", () => {
 
 describe("eligibility", () => {
   it("does not treat an indexed market as eligible", () => {
-    const result = classifyPool(indexedMarket(POOL), NOW);
-    assert.equal(result.verdict, "UNKNOWN");
-    assert.ok(result.reasons.includes("NOT_EXPLICITLY_ELIGIBLE"));
+    const client = classifyPool(indexedMarket(POOL), NOW);
+    assert.equal(client.verdict, "UNKNOWN");
+    assert.ok(client.reasons.includes("EVIDENCE_NOT_TRUSTED"));
+    const indexed = classifyPool(evidence({ indexedOnly: true, status: null, liquidityUsd: null, liquidityObservedAt: null, priceUsd: null, priceObservedAt: null }), NOW);
+    assert.equal(indexed.verdict, "UNKNOWN");
+    assert.ok(indexed.reasons.includes("NOT_EXPLICITLY_ELIGIBLE"));
   });
   it("blocks stale and unknown liquidity", () => {
     assert.equal(classifyPool(evidence({ liquidityObservedAt: null }), NOW).verdict, "UNKNOWN");
     assert.equal(classifyPool(evidence({ liquidityObservedAt: STALE, priceObservedAt: STALE }), NOW).verdict, "STALE");
     assert.equal(classifyPool(evidence(), NOW).verdict, "ELIGIBLE");
+  });
+  it("refuses client and fixture evidence even when every other field is fresh", () => {
+    const complete = evidence();
+    assert.equal(classifyPool({ ...complete, trust: "client" }, NOW).verdict, "UNKNOWN");
+    assert.equal(classifyPool({ ...complete, trust: "fixture" }, NOW).reasons.includes("EVIDENCE_NOT_TRUSTED"), true);
+    const fixture = new FixtureEvidenceProvider().load(POOL, TOKEN);
+    assert.equal(fixture.trust, "fixture");
+    assert.equal(classifyPool(fixture, NOW).verdict, "UNKNOWN");
   });
 });
 
@@ -219,6 +232,93 @@ describe("paper engine", () => {
     const resumed = await setRunStatus(auto, { ownerId: OWNER, authorizationId: again.created.authorization.id, action: "resume", now: NOW });
     assert.equal(resumed.ok, false);
     if (!resumed.ok) assert.equal(resumed.code, "TERMINAL");
+  });
+
+  it("serializes duplicate intents, double approval, and a stop racing an approval", async () => {
+    const store = new MemoryPaperStore();
+    const { ctx, created } = await opened(store, "autonomous-trader", { slippageBps: 0 });
+    const id = created.authorization.id;
+    const [first, second] = await Promise.all([
+      simulateAutopilot(store, ctx, cycle(id, "10", "same-key-race")),
+      simulateAutopilot(store, ctx, cycle(id, "10", "same-key-race")),
+    ]);
+    assert.equal([first, second].filter((item) => item.ok && item.duplicate).length, 1);
+    assert.equal([...store.intents.values()].filter((row) => row.status === "SIMULATED").length, 1);
+    assert.equal(store.accounts.get(id)?.cashUsdMicro, "990000000");
+
+    const spend = new MemoryPaperStore();
+    const spent = await opened(spend, "autonomous-trader", { slippageBps: 0 });
+    const spendId = spent.created.authorization.id;
+    const [left, right] = await Promise.all([
+      simulateAutopilot(spend, spent.ctx, cycle(spendId, "10", "left-spend-001")),
+      simulateAutopilot(spend, spent.ctx, cycle(spendId, "10", "right-spend-01")),
+    ]);
+    assert.equal([left, right].filter((item) => item.ok).length, 1);
+    assert.equal(spend.accounts.get(spendId)?.cashUsdMicro, "990000000");
+    const account = spend.accounts.get(spendId)!;
+    assert.equal(await spend.saveAccount({ ...account, cashUsdMicro: "-1", version: account.version + 1 }), "conflict");
+    assert.equal(spend.accounts.get(spendId)?.cashUsdMicro, "990000000");
+
+    const copilot = new MemoryPaperStore();
+    const desk = await opened(copilot, "trade-copilot", { slippageBps: 0 });
+    const prepared = await prepareCopilotProposal(copilot, desk.ctx, {
+      ownerId: OWNER,
+      authorizationId: desk.created.authorization.id,
+      poolId: POOL,
+      tokenAddress: TOKEN,
+      notionalUsd: "10",
+      evidence: evidence(),
+      now: NOW,
+    });
+    assert.equal(prepared.ok, true);
+    if (!prepared.ok) return;
+    const [approved, stopped] = await Promise.all([
+      approveCopilotProposal(copilot, desk.ctx, { ownerId: OWNER, proposalId: prepared.proposal.id, evidence: evidence(), now: NOW }),
+      setRunStatus(copilot, { ownerId: OWNER, authorizationId: desk.created.authorization.id, action: "stop", now: NOW }),
+    ]);
+    assert.equal(approved.ok || stopped.ok, true);
+    assert.ok(BigInt(copilot.accounts.get(desk.created.authorization.id)?.cashUsdMicro ?? "0") >= 0n);
+    const simulated = [...copilot.intents.values()].filter((row) => row.status === "SIMULATED");
+    assert.ok(simulated.length <= 1);
+
+    const expired = new MemoryPaperStore();
+    const late = await opened(expired, "trade-copilot", { slippageBps: 0 });
+    const old = await prepareCopilotProposal(expired, late.ctx, {
+      ownerId: OWNER,
+      authorizationId: late.created.authorization.id,
+      poolId: POOL,
+      tokenAddress: TOKEN,
+      notionalUsd: "10",
+      evidence: evidence(),
+      now: new Date("2026-12-01T00:00:00.000Z"),
+    });
+    assert.equal(old.ok, true);
+    if (!old.ok) return;
+    expired.proposals.get(old.proposal.id)!.expiresAt = "2026-12-01T00:00:00.000Z";
+    const tooLate = await approveCopilotProposal(expired, late.ctx, { ownerId: OWNER, proposalId: old.proposal.id, evidence: evidence(), now: NOW });
+    assert.equal(tooLate.ok, false);
+    if (!tooLate.ok) assert.equal(tooLate.code, "PROPOSAL_EXPIRED");
+
+    const twice = new MemoryPaperStore();
+    const desk2 = await opened(twice, "trade-copilot", { slippageBps: 0 });
+    const open = await prepareCopilotProposal(twice, desk2.ctx, {
+      ownerId: OWNER,
+      authorizationId: desk2.created.authorization.id,
+      poolId: POOL,
+      tokenAddress: TOKEN,
+      notionalUsd: "10",
+      evidence: evidence(),
+      now: NOW,
+    });
+    assert.equal(open.ok, true);
+    if (!open.ok) return;
+    const [once, again] = await Promise.all([
+      approveCopilotProposal(twice, desk2.ctx, { ownerId: OWNER, proposalId: open.proposal.id, evidence: evidence(), now: NOW }),
+      approveCopilotProposal(twice, desk2.ctx, { ownerId: OWNER, proposalId: open.proposal.id, evidence: evidence(), now: NOW }),
+    ]);
+    assert.equal([once, again].filter((item) => item.ok).length, 2);
+    assert.equal([once, again].filter((item) => item.ok && item.duplicate).length, 1);
+    assert.equal(twice.accounts.get(desk2.created.authorization.id)?.cashUsdMicro, "990000000");
   });
 });
 

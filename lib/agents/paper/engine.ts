@@ -1,5 +1,5 @@
 import { classifyPool, type PoolEvidence } from "@/lib/agents/paper/eligibility";
-import { LEGAL_BUNDLE_VERSION, consentErrors } from "@/lib/agents/paper/legal";
+import { LEGAL_BUNDLE_VERSION, consentErrors, eligibilityPlain } from "@/lib/agents/paper/legal";
 import { applyBuy, buyCap, haltReason, poolCost, tokenCost } from "@/lib/agents/paper/ledger";
 import { resolvePolicy } from "@/lib/agents/paper/policy";
 import type { EngineResult, PaperAccount, PaperAuthorization, PaperIntent, PaperPosition, PaperProposal, RiskPolicy } from "@/lib/agents/paper/types";
@@ -11,9 +11,10 @@ export type PaperStore = {
   listAuthorizations(ownerId: string): Promise<PaperAuthorization[]>;
   getAuthorization(id: string): Promise<PaperAuthorization | null>;
   insertAuthorization(row: PaperAuthorization, account: PaperAccount): Promise<void>;
-  replaceAuthorization(row: PaperAuthorization): Promise<void>;
+  replaceAuthorization(row: PaperAuthorization, expectedStatus?: PaperAuthorization["status"]): Promise<"ok" | "conflict">;
   getAccount(authorizationId: string): Promise<PaperAccount | null>;
-  saveAccount(row: PaperAccount): Promise<void>;
+  saveAccount(row: PaperAccount): Promise<"ok" | "conflict">;
+  transaction<T>(fn: () => Promise<T>): Promise<T>;
   listPositions(accountId: string): Promise<PaperPosition[]>;
   savePosition(row: PaperPosition): Promise<void>;
   findIntent(ownerId: string, key: string): Promise<PaperIntent | null>;
@@ -28,6 +29,10 @@ export type EngineCtx = { newId: () => string };
 const SLUGS = new Set(["trade-copilot", "autonomous-trader"]);
 
 export async function recordConsent(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; acknowledgements: Record<string, boolean>; now: Date }): Promise<EngineResult<{ consentId: string }>> {
+  return store.transaction(() => recordConsentUnlocked(store, ctx, input));
+}
+
+async function recordConsentUnlocked(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; acknowledgements: Record<string, boolean>; now: Date }): Promise<EngineResult<{ consentId: string }>> {
   if (!OWNER_ID.test(input.ownerId)) return fail("VALIDATION", "Owner id is not a Privy owner id.");
   const errors = consentErrors(input.acknowledgements);
   if (errors.length) return fail("VALIDATION", errors.join(" "));
@@ -37,6 +42,10 @@ export async function recordConsent(store: PaperStore, ctx: EngineCtx, input: { 
 }
 
 export async function createAuthorization(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; slug: string; allocatedUsd: string; policy: unknown; approvedPoolIds: string[]; approvedTokenAddresses: string[]; now: Date }): Promise<EngineResult<{ authorization: PaperAuthorization }>> {
+  return store.transaction(() => createAuthorizationUnlocked(store, ctx, input));
+}
+
+async function createAuthorizationUnlocked(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; slug: string; allocatedUsd: string; policy: unknown; approvedPoolIds: string[]; approvedTokenAddresses: string[]; now: Date }): Promise<EngineResult<{ authorization: PaperAuthorization }>> {
   if (!OWNER_ID.test(input.ownerId)) return fail("VALIDATION", "Owner id is not a Privy owner id.");
   if (!SLUGS.has(input.slug)) return fail("VALIDATION", "Strategy must be trade-copilot or autonomous-trader.");
   const consent = await store.getConsent(input.ownerId);
@@ -46,7 +55,8 @@ export async function createAuthorization(store: PaperStore, ctx: EngineCtx, inp
   if (!resolved.ok) return fail("VALIDATION", resolved.message);
   const previous = (await store.listAuthorizations(input.ownerId)).filter((row) => row.slug === input.slug && row.status !== "SUPERSEDED").sort((a, b) => b.version - a.version)[0];
   if (previous && previous.status === "ACTIVE") {
-    await store.replaceAuthorization({ ...previous, status: "SUPERSEDED" });
+    const swapped = await store.replaceAuthorization({ ...previous, status: "SUPERSEDED" }, "ACTIVE");
+    if (swapped === "conflict") return fail("CONFLICT", "Another change updated this strategy. Review it and try again.");
   }
   const authorization: PaperAuthorization = {
     id: ctx.newId(),
@@ -81,19 +91,25 @@ export async function createAuthorization(store: PaperStore, ctx: EngineCtx, inp
 }
 
 export async function setRunStatus(store: PaperStore, input: { ownerId: string; authorizationId: string; action: "pause" | "resume" | "stop"; now: Date }): Promise<EngineResult<{ authorization: PaperAuthorization }>> {
+  return store.transaction(() => setRunStatusUnlocked(store, input));
+}
+
+async function setRunStatusUnlocked(store: PaperStore, input: { ownerId: string; authorizationId: string; action: "pause" | "resume" | "stop"; now: Date }): Promise<EngineResult<{ authorization: PaperAuthorization }>> {
   const row = await store.getAuthorization(input.authorizationId);
   if (!row) return fail("NOT_FOUND", "Authorization was not found.");
   if (row.ownerId !== input.ownerId) return fail("FORBIDDEN", "That authorization belongs to another owner.");
   if (row.status === "STOPPED" || row.status === "SUPERSEDED") return fail("TERMINAL", "This authorization cannot change.");
   if (input.action === "stop") {
     const next = { ...row, status: "STOPPED" as const };
-    await store.replaceAuthorization(next);
+    const swapped = await store.replaceAuthorization(next, row.status);
+    if (swapped === "conflict") return fail("CONFLICT", "Another change updated this strategy. Review it and try again.");
     return { ok: true, authorization: next };
   }
   if (input.action === "pause") {
     if (row.status === "PAUSED") return { ok: true, authorization: row };
     const next = { ...row, status: "PAUSED" as const };
-    await store.replaceAuthorization(next);
+    const swapped = await store.replaceAuthorization(next, row.status);
+    if (swapped === "conflict") return fail("CONFLICT", "Another change updated this strategy. Review it and try again.");
     return { ok: true, authorization: next };
   }
   const consent = await store.getConsent(input.ownerId);
@@ -104,11 +120,16 @@ export async function setRunStatus(store: PaperStore, input: { ownerId: string; 
   const halt = haltReason(account, await store.listPositions(account.id), row.policy);
   if (halt) return fail("HALT_STILL_ACTIVE", halt.message);
   const next = { ...row, status: "ACTIVE" as const, haltCode: null };
-  await store.replaceAuthorization(next);
+  const swapped = await store.replaceAuthorization(next, row.status);
+  if (swapped === "conflict") return fail("CONFLICT", "Another change updated this strategy. Review it and try again.");
   return { ok: true, authorization: next };
 }
 
 export async function prepareCopilotProposal(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; authorizationId: string; poolId: string; tokenAddress: string; notionalUsd: string; evidence: PoolEvidence; now: Date }): Promise<EngineResult<{ proposal: PaperProposal }>> {
+  return store.transaction(() => prepareCopilotProposalUnlocked(store, ctx, input));
+}
+
+async function prepareCopilotProposalUnlocked(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; authorizationId: string; poolId: string; tokenAddress: string; notionalUsd: string; evidence: PoolEvidence; now: Date }): Promise<EngineResult<{ proposal: PaperProposal }>> {
   const loaded = await ownedActive(store, input.ownerId, input.authorizationId, "trade-copilot", input.now);
   if (!loaded.ok) return loaded;
   const eligibility = classifyPool(input.evidence, input.now);
@@ -121,7 +142,9 @@ export async function prepareCopilotProposal(store: PaperStore, ctx: EngineCtx, 
     tokenAddress: input.tokenAddress.toLowerCase(),
     side: "BUY",
     notionalUsdMicro: notional.toString(),
-    rationale: `Eligibility ${eligibility.version} ${eligibility.verdict}. ${eligibility.reasons.join(", ") || "checklist passed"}. Not a prediction and not permission to use real funds.`,
+    rationale: eligibility.verdict === "ELIGIBLE"
+      ? "The server checklist passed for this paper proposal. This is not a prediction and not permission to use real funds."
+      : "The server does not have fresh trusted liquidity evidence for this paper proposal. This is not a prediction and not permission to use real funds.",
     status: "PROPOSED",
     expiresAt: new Date(input.now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
     intentId: null,
@@ -131,6 +154,21 @@ export async function prepareCopilotProposal(store: PaperStore, ctx: EngineCtx, 
 }
 
 export async function approveCopilotProposal(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; proposalId: string; evidence: PoolEvidence; now: Date }): Promise<EngineResult<{ intent: PaperIntent; duplicate: boolean }>> {
+  return store.transaction(() => approveCopilotProposalUnlocked(store, ctx, input));
+}
+
+export async function rejectCopilotProposal(store: PaperStore, input: { ownerId: string; proposalId: string; now: Date }): Promise<EngineResult<{ proposalId: string }>> {
+  return store.transaction(async () => {
+    const proposal = await store.getProposal(input.proposalId);
+    if (!proposal) return fail("NOT_FOUND", "That paper proposal was not found.");
+    if (proposal.ownerId !== input.ownerId) return fail("FORBIDDEN", "That paper proposal belongs to another person.");
+    if (proposal.status !== "PROPOSED") return fail("TERMINAL", "This paper proposal is no longer waiting for approval.");
+    await store.saveProposal({ ...proposal, status: "REJECTED" });
+    return { ok: true, proposalId: proposal.id };
+  });
+}
+
+async function approveCopilotProposalUnlocked(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; proposalId: string; evidence: PoolEvidence; now: Date }): Promise<EngineResult<{ intent: PaperIntent; duplicate: boolean }>> {
   const proposal = await store.getProposal(input.proposalId);
   if (!proposal) return fail("NOT_FOUND", "Proposal was not found.");
   if (proposal.ownerId !== input.ownerId) return fail("FORBIDDEN", "That proposal belongs to another owner.");
@@ -148,9 +186,11 @@ export async function approveCopilotProposal(store: PaperStore, ctx: EngineCtx, 
 }
 
 export async function simulateAutopilot(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; authorizationId: string; poolId: string; tokenAddress: string; notionalUsd: string; idempotencyKey: string; execution: "paper" | "live"; evidence: PoolEvidence; now: Date }): Promise<EngineResult<{ intent: PaperIntent; duplicate: boolean }>> {
-  const notional = parseUsdMicro(input.notionalUsd);
-  if (notional === null || notional <= 0n) return fail("VALIDATION", "Notional must be a positive USD decimal.");
-  return settle(store, ctx, { ...input, notionalUsdMicro: notional.toString(), slug: "autonomous-trader", viaApproval: false });
+  return store.transaction(async () => {
+    const notional = parseUsdMicro(input.notionalUsd);
+    if (notional === null || notional <= 0n) return fail("VALIDATION", "Notional must be a positive USD decimal.");
+    return settle(store, ctx, { ...input, notionalUsdMicro: notional.toString(), slug: "autonomous-trader", viaApproval: false });
+  });
 }
 
 async function settle(store: PaperStore, ctx: EngineCtx, input: { ownerId: string; authorizationId: string; poolId: string; tokenAddress: string; notionalUsdMicro: string; idempotencyKey: string; execution: "paper" | "live"; evidence: PoolEvidence; now: Date; slug: "trade-copilot" | "autonomous-trader"; viaApproval: boolean }): Promise<EngineResult<{ intent: PaperIntent; duplicate: boolean }>> {
@@ -173,13 +213,14 @@ async function settle(store: PaperStore, ctx: EngineCtx, input: { ownerId: strin
   const token = input.tokenAddress.toLowerCase();
   if (!auth.policy.approvedPoolIds.includes(poolId)) return reject(store, ctx, input, auth, "POOL_NOT_AUTHORIZED", "Pool is not on the owner allowlist.");
   if (!auth.policy.approvedTokenAddresses.includes(token)) return reject(store, ctx, input, auth, "TOKEN_NOT_AUTHORIZED", "Token is not on the owner allowlist. Indexing a token does not authorize it.");
-  if (eligibility.verdict !== "ELIGIBLE") return reject(store, ctx, input, auth, `ELIGIBILITY_${eligibility.verdict}`, `Entry blocked (${eligibility.verdict}). ${eligibility.reasons.join(", ")}`, eligibility);
+  if (eligibility.verdict !== "ELIGIBLE") return reject(store, ctx, input, auth, `ELIGIBILITY_${eligibility.verdict}`, eligibilityPlain(eligibility.verdict), eligibility);
   const account = await store.getAccount(auth.id);
   if (!account) return fail("NOT_FOUND", "Paper account is missing.");
   const positions = await store.listPositions(account.id);
   const halt = haltReason(account, positions, auth.policy);
   if (halt) {
-    await store.replaceAuthorization({ ...auth, status: "HALTED", haltCode: halt.code });
+    const halted = await store.replaceAuthorization({ ...auth, status: "HALTED", haltCode: halt.code }, auth.status);
+    if (halted === "conflict") return fail("CONFLICT", "Another change updated this strategy. Review it and try again.");
     return reject(store, ctx, input, auth, halt.code, halt.message, eligibility);
   }
   const notional = BigInt(input.notionalUsdMicro);
@@ -213,7 +254,8 @@ async function settle(store: PaperStore, ctx: EngineCtx, input: { ownerId: strin
     if (!winner) return { ok: false, code: "REJECTED", message: "Duplicate intent was not readable.", duplicate: true };
     return winner.status === "SIMULATED" ? { ok: true, intent: winner, duplicate: true } : { ok: false, code: winner.rejectionCode ?? "REJECTED", message: winner.rejectionReason ?? "Rejected.", intent: winner, duplicate: true };
   }
-  await store.saveAccount(fill.account);
+  const saved = await store.saveAccount(fill.account);
+  if (saved === "conflict") return fail("CONFLICT", "The paper balance changed before this entry was saved. Nothing else was applied.");
   await store.savePosition(fill.position);
   return { ok: true, intent, duplicate: false };
 }

@@ -113,7 +113,7 @@ for (const markup of [copilot, trader]) {
   assert.ok(buttons.every((control) => control.disabled));
   assert.ok(buttons.every((control) => control.text === "Coming Soon" || control.text === "Coming Later"));
   assert.match(markup, /data-paper-workspace/);
-  assert.match(markup, /Paper \/ demo fixture/);
+  assert.match(markup, /Non-persistent demo/);
 }
 
 assert.equal(directory.includes("<button"), false);

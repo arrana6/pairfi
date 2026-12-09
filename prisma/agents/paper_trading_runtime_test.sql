@@ -135,3 +135,9 @@ CREATE TABLE IF NOT EXISTS "PaperActivity" (
   CONSTRAINT "PaperActivity_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "PaperActivity_ownerId_createdAt_idx" ON "PaperActivity"("ownerId", "createdAt");
+
+-- One live authorization per owner and strategy. The memory store enforces the
+-- same rule in process. PostgreSQL still needs this constraint.
+CREATE UNIQUE INDEX IF NOT EXISTS "PaperStrategyAuthorization_one_active"
+  ON "PaperStrategyAuthorization"("ownerId", "slug")
+  WHERE "status" = 'ACTIVE';
