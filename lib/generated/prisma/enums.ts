@@ -242,3 +242,26 @@ export const AgentActivityKind = {
 } as const
 
 export type AgentActivityKind = (typeof AgentActivityKind)[keyof typeof AgentActivityKind]
+
+
+export const PaperTradeStatus = {
+  PROPOSED: 'PROPOSED',
+  SIMULATED: 'SIMULATED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type PaperTradeStatus = (typeof PaperTradeStatus)[keyof typeof PaperTradeStatus]
+
+
+export const PaperAuthorizationStatus = {
+  ACTIVE: 'ACTIVE',
+  PAUSED: 'PAUSED',
+  STOPPED: 'STOPPED',
+  HALTED: 'HALTED',
+  EXPIRED: 'EXPIRED',
+  SUPERSEDED: 'SUPERSEDED'
+} as const
+
+export type PaperAuthorizationStatus = (typeof PaperAuthorizationStatus)[keyof typeof PaperAuthorizationStatus]

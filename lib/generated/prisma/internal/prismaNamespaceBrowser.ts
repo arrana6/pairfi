@@ -110,7 +110,16 @@ export const ModelName = {
   AgentEmailDelivery: 'AgentEmailDelivery',
   MarketInvestigation: 'MarketInvestigation',
   MarketInvestigationEvidence: 'MarketInvestigationEvidence',
-  MarketMonitoringRule: 'MarketMonitoringRule'
+  MarketMonitoringRule: 'MarketMonitoringRule',
+  MarketMonitoringWorkerLease: 'MarketMonitoringWorkerLease',
+  MarketMonitoringEvaluation: 'MarketMonitoringEvaluation',
+  PaperConsent: 'PaperConsent',
+  PaperStrategyAuthorization: 'PaperStrategyAuthorization',
+  PaperAccount: 'PaperAccount',
+  PaperPosition: 'PaperPosition',
+  PaperCopilotProposal: 'PaperCopilotProposal',
+  PaperTradeIntent: 'PaperTradeIntent',
+  PaperActivity: 'PaperActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1175,6 +1184,150 @@ export const MarketMonitoringRuleScalarFieldEnum = {
 } as const
 
 export type MarketMonitoringRuleScalarFieldEnum = (typeof MarketMonitoringRuleScalarFieldEnum)[keyof typeof MarketMonitoringRuleScalarFieldEnum]
+
+
+export const MarketMonitoringWorkerLeaseScalarFieldEnum = {
+  id: 'id',
+  workerId: 'workerId',
+  leaseUntil: 'leaseUntil',
+  batchSize: 'batchSize',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MarketMonitoringWorkerLeaseScalarFieldEnum = (typeof MarketMonitoringWorkerLeaseScalarFieldEnum)[keyof typeof MarketMonitoringWorkerLeaseScalarFieldEnum]
+
+
+export const MarketMonitoringEvaluationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  ruleId: 'ruleId',
+  investigationId: 'investigationId',
+  triggered: 'triggered',
+  reason: 'reason',
+  freshnessOk: 'freshnessOk',
+  coverageOk: 'coverageOk',
+  createdAt: 'createdAt'
+} as const
+
+export type MarketMonitoringEvaluationScalarFieldEnum = (typeof MarketMonitoringEvaluationScalarFieldEnum)[keyof typeof MarketMonitoringEvaluationScalarFieldEnum]
+
+
+export const PaperConsentScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  bundleVersion: 'bundleVersion',
+  documents: 'documents',
+  acknowledgements: 'acknowledgements',
+  acceptedAt: 'acceptedAt'
+} as const
+
+export type PaperConsentScalarFieldEnum = (typeof PaperConsentScalarFieldEnum)[keyof typeof PaperConsentScalarFieldEnum]
+
+
+export const PaperStrategyAuthorizationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  slug: 'slug',
+  strategyVersion: 'strategyVersion',
+  policyVersion: 'policyVersion',
+  version: 'version',
+  status: 'status',
+  policy: 'policy',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  expiresAt: 'expiresAt',
+  consentId: 'consentId',
+  haltCode: 'haltCode',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperStrategyAuthorizationScalarFieldEnum = (typeof PaperStrategyAuthorizationScalarFieldEnum)[keyof typeof PaperStrategyAuthorizationScalarFieldEnum]
+
+
+export const PaperAccountScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  authorizationId: 'authorizationId',
+  cashUsdMicro: 'cashUsdMicro',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  highWaterUsdMicro: 'highWaterUsdMicro',
+  dayStartUsdMicro: 'dayStartUsdMicro',
+  dayStartDate: 'dayStartDate',
+  realizedPnlUsdMicro: 'realizedPnlUsdMicro',
+  lastEntryAt: 'lastEntryAt',
+  version: 'version',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperAccountScalarFieldEnum = (typeof PaperAccountScalarFieldEnum)[keyof typeof PaperAccountScalarFieldEnum]
+
+
+export const PaperPositionScalarFieldEnum = {
+  id: 'id',
+  accountId: 'accountId',
+  tokenAddress: 'tokenAddress',
+  poolId: 'poolId',
+  quantityRaw: 'quantityRaw',
+  costUsdMicro: 'costUsdMicro',
+  markPrice1e18: 'markPrice1e18',
+  baseDecimals: 'baseDecimals'
+} as const
+
+export type PaperPositionScalarFieldEnum = (typeof PaperPositionScalarFieldEnum)[keyof typeof PaperPositionScalarFieldEnum]
+
+
+export const PaperCopilotProposalScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  poolId: 'poolId',
+  tokenAddress: 'tokenAddress',
+  side: 'side',
+  notionalUsdMicro: 'notionalUsdMicro',
+  rationale: 'rationale',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  intentId: 'intentId',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperCopilotProposalScalarFieldEnum = (typeof PaperCopilotProposalScalarFieldEnum)[keyof typeof PaperCopilotProposalScalarFieldEnum]
+
+
+export const PaperTradeIntentScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  idempotencyKey: 'idempotencyKey',
+  authorizationId: 'authorizationId',
+  slug: 'slug',
+  poolId: 'poolId',
+  tokenAddress: 'tokenAddress',
+  side: 'side',
+  status: 'status',
+  settlementKind: 'settlementKind',
+  executionRequested: 'executionRequested',
+  notionalUsdMicro: 'notionalUsdMicro',
+  amountOutRaw: 'amountOutRaw',
+  rejectionCode: 'rejectionCode',
+  rejectionReason: 'rejectionReason',
+  eligibilityVerdict: 'eligibilityVerdict',
+  eligibilityReasons: 'eligibilityReasons',
+  simulatedFillRef: 'simulatedFillRef',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperTradeIntentScalarFieldEnum = (typeof PaperTradeIntentScalarFieldEnum)[keyof typeof PaperTradeIntentScalarFieldEnum]
+
+
+export const PaperActivityScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  authorizationId: 'authorizationId',
+  intentId: 'intentId',
+  kind: 'kind',
+  message: 'message',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperActivityScalarFieldEnum = (typeof PaperActivityScalarFieldEnum)[keyof typeof PaperActivityScalarFieldEnum]
 
 
 export const SortOrder = {

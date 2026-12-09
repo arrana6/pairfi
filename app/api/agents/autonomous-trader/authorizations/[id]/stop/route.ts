@@ -1,0 +1,8 @@
+import { postRunStatus } from "@/app/api/agents/paper/session";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  return postRunStatus(id, "stop");
+}

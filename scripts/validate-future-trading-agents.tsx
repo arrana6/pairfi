@@ -93,10 +93,14 @@ assert.match(trader, /data-agent-cta="coming-later"[^>]*disabled|disabled[^>]*da
 assert.match(trader, />Coming Later</);
 assert.doesNotMatch(trader, /data-preview="example"/);
 
+function outsidePaper(markup: string) {
+  return markup.replace(/<div\b[^>]*\bdata-paper-workspace\b[\s\S]*$/, "");
+}
+
 for (const markup of [directory, copilot, trader]) {
   assert.deepEqual(enabledTradingCtas(markup), []);
   assert.doesNotMatch(markup, /Give AI your wallet|AI controls your funds|seed phrase|private key/i);
-  assert.doesNotMatch(markup, /<form\b|<input\b|<textarea\b/);
+  assert.doesNotMatch(outsidePaper(markup), /<form\b|<input\b|<textarea\b/);
 }
 for (const markup of livePages) {
   assert.deepEqual(enabledTradingCtas(markup), []);
@@ -104,10 +108,12 @@ for (const markup of livePages) {
 }
 
 for (const markup of [copilot, trader]) {
-  const buttons = interactiveControls(markup).filter((control) => control.tag === "button");
+  const buttons = interactiveControls(outsidePaper(markup)).filter((control) => control.tag === "button");
   assert.ok(buttons.length > 0);
   assert.ok(buttons.every((control) => control.disabled));
   assert.ok(buttons.every((control) => control.text === "Coming Soon" || control.text === "Coming Later"));
+  assert.match(markup, /data-paper-workspace/);
+  assert.match(markup, /Paper \/ demo fixture/);
 }
 
 assert.equal(directory.includes("<button"), false);
