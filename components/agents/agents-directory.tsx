@@ -46,8 +46,8 @@ export function AgentsDirectory({
           pages host Ask / Why / Watch and hunter panels inside IntelligenceSlot.
         </p>
         <p className="mt-3 text-sm text-muted-foreground md:text-base">
-          Trade Copilot and Autonomous Trader remain future roadmap items (deferred this sprint). They cannot trade,
-          sign, simulate fills, or move funds. Observe-only agents stay locked to monitoring, analysis, and alerts.
+          Trade Copilot and Autonomous Trader remain roadmap agents. Their pages can record a paper fixture only.
+          They cannot sign or move funds. Chain execution stays locked.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link

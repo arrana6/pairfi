@@ -4,6 +4,7 @@ import { DyorAgentPanel } from "@/components/agents/live/dyor-panel";
 import { PairBuilderPanel } from "@/components/agents/live/pair-builder-panel";
 import { PairScoutPanel } from "@/components/agents/live/pair-scout-panel";
 import type { Agent, AutonomousTraderAgent, LiveAgent, TradeCopilotAgent } from "@/lib/agents/catalog";
+import { PaperWorkspace } from "@/components/agents/paper/paper-workspace";
 import { dyorContextFromQuery } from "@/lib/agents/live/dyor/context";
 
 export function AgentDetail({
@@ -76,7 +77,8 @@ function TradeCopilotDetail({ agent }: { agent: TradeCopilotAgent }) {
       <PreviewPanel agent={agent} />
       <p className="text-sm text-muted-foreground">{agent.preview.futureControlsNote}</p>
       <RoadmapCta label={agent.statusLabel} />
-      <p className="text-xs text-muted-foreground">This page does not collect funds or request wallet permissions.</p>
+      <PaperWorkspace mode="copilot" />
+      <p className="text-xs text-muted-foreground">This page does not collect funds or request wallet permissions. The paper panel is a fixture and cannot sign.</p>
     </div>
   );
 }
@@ -98,7 +100,8 @@ function AutonomousTraderDetail({ agent }: { agent: AutonomousTraderAgent }) {
         You will be able to pause or revoke access at any time, including an emergency kill switch. None of those controls are active in V1.
       </p>
       <RoadmapCta label={agent.statusLabel} />
-      <p className="text-xs text-muted-foreground">This page does not collect funds, create wallet permissions, or request a key.</p>
+      <PaperWorkspace mode="autopilot" />
+      <p className="text-xs text-muted-foreground">This page does not collect funds, create wallet permissions, or request a key. The paper panel is a fixture and cannot sign.</p>
     </div>
   );
 }

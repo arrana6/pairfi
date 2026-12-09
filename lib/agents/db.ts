@@ -58,6 +58,13 @@ export type AgentsDatabase = Pick<
   | "agentNotification"
   | "agentNotificationPreference"
   | "agentEmailDelivery"
+  | "paperConsent"
+  | "paperStrategyAuthorization"
+  | "paperAccount"
+  | "paperPosition"
+  | "paperCopilotProposal"
+  | "paperTradeIntent"
+  | "paperActivity"
 >;
 
 let testDatabase: AgentsDatabase | null = null;
@@ -94,6 +101,13 @@ function expose(client: AgentsDatabase): AgentsDatabase {
     agentNotification: client.agentNotification,
     agentNotificationPreference: client.agentNotificationPreference,
     agentEmailDelivery: client.agentEmailDelivery,
+    paperConsent: client.paperConsent,
+    paperStrategyAuthorization: client.paperStrategyAuthorization,
+    paperAccount: client.paperAccount,
+    paperPosition: client.paperPosition,
+    paperCopilotProposal: client.paperCopilotProposal,
+    paperTradeIntent: client.paperTradeIntent,
+    paperActivity: client.paperActivity,
   };
 }
 

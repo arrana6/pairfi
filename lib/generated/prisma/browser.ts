@@ -323,3 +323,48 @@ export type MarketInvestigationEvidence = Prisma.MarketInvestigationEvidenceMode
  * 
  */
 export type MarketMonitoringRule = Prisma.MarketMonitoringRuleModel
+/**
+ * Model MarketMonitoringWorkerLease
+ * 
+ */
+export type MarketMonitoringWorkerLease = Prisma.MarketMonitoringWorkerLeaseModel
+/**
+ * Model MarketMonitoringEvaluation
+ * 
+ */
+export type MarketMonitoringEvaluation = Prisma.MarketMonitoringEvaluationModel
+/**
+ * Model PaperConsent
+ * 
+ */
+export type PaperConsent = Prisma.PaperConsentModel
+/**
+ * Model PaperStrategyAuthorization
+ * 
+ */
+export type PaperStrategyAuthorization = Prisma.PaperStrategyAuthorizationModel
+/**
+ * Model PaperAccount
+ * 
+ */
+export type PaperAccount = Prisma.PaperAccountModel
+/**
+ * Model PaperPosition
+ * 
+ */
+export type PaperPosition = Prisma.PaperPositionModel
+/**
+ * Model PaperCopilotProposal
+ * 
+ */
+export type PaperCopilotProposal = Prisma.PaperCopilotProposalModel
+/**
+ * Model PaperTradeIntent
+ * 
+ */
+export type PaperTradeIntent = Prisma.PaperTradeIntentModel
+/**
+ * Model PaperActivity
+ * 
+ */
+export type PaperActivity = Prisma.PaperActivityModel

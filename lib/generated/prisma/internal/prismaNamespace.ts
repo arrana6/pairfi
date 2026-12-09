@@ -456,7 +456,16 @@ export const ModelName = {
   AgentEmailDelivery: 'AgentEmailDelivery',
   MarketInvestigation: 'MarketInvestigation',
   MarketInvestigationEvidence: 'MarketInvestigationEvidence',
-  MarketMonitoringRule: 'MarketMonitoringRule'
+  MarketMonitoringRule: 'MarketMonitoringRule',
+  MarketMonitoringWorkerLease: 'MarketMonitoringWorkerLease',
+  MarketMonitoringEvaluation: 'MarketMonitoringEvaluation',
+  PaperConsent: 'PaperConsent',
+  PaperStrategyAuthorization: 'PaperStrategyAuthorization',
+  PaperAccount: 'PaperAccount',
+  PaperPosition: 'PaperPosition',
+  PaperCopilotProposal: 'PaperCopilotProposal',
+  PaperTradeIntent: 'PaperTradeIntent',
+  PaperActivity: 'PaperActivity'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -472,7 +481,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "canonicalBlock" | "canonicalRecovery" | "pairQuarantine" | "tokenQuarantine" | "priceHistoryGap" | "nativeHolderDelta" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "discoverySwapReceipt" | "discoveryHistoryGap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation" | "agentOwnerRuntime" | "agentNotification" | "agentNotificationPreference" | "agentEmailDelivery" | "marketInvestigation" | "marketInvestigationEvidence" | "marketMonitoringRule"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "canonicalBlock" | "canonicalRecovery" | "pairQuarantine" | "tokenQuarantine" | "priceHistoryGap" | "nativeHolderDelta" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "discoverySwapReceipt" | "discoveryHistoryGap" | "liquiditySnapshot" | "discoveredCandle" | "discoveryIndexerState" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation" | "agentOwnerRuntime" | "agentNotification" | "agentNotificationPreference" | "agentEmailDelivery" | "marketInvestigation" | "marketInvestigationEvidence" | "marketMonitoringRule" | "marketMonitoringWorkerLease" | "marketMonitoringEvaluation" | "paperConsent" | "paperStrategyAuthorization" | "paperAccount" | "paperPosition" | "paperCopilotProposal" | "paperTradeIntent" | "paperActivity"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -4916,6 +4925,672 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    MarketMonitoringWorkerLease: {
+      payload: Prisma.$MarketMonitoringWorkerLeasePayload<ExtArgs>
+      fields: Prisma.MarketMonitoringWorkerLeaseFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MarketMonitoringWorkerLeaseFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MarketMonitoringWorkerLeaseFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        findFirst: {
+          args: Prisma.MarketMonitoringWorkerLeaseFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MarketMonitoringWorkerLeaseFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        findMany: {
+          args: Prisma.MarketMonitoringWorkerLeaseFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>[]
+        }
+        create: {
+          args: Prisma.MarketMonitoringWorkerLeaseCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        createMany: {
+          args: Prisma.MarketMonitoringWorkerLeaseCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MarketMonitoringWorkerLeaseCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>[]
+        }
+        delete: {
+          args: Prisma.MarketMonitoringWorkerLeaseDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        update: {
+          args: Prisma.MarketMonitoringWorkerLeaseUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        deleteMany: {
+          args: Prisma.MarketMonitoringWorkerLeaseDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MarketMonitoringWorkerLeaseUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MarketMonitoringWorkerLeaseUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>[]
+        }
+        upsert: {
+          args: Prisma.MarketMonitoringWorkerLeaseUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringWorkerLeasePayload>
+        }
+        aggregate: {
+          args: Prisma.MarketMonitoringWorkerLeaseAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMarketMonitoringWorkerLease>
+        }
+        groupBy: {
+          args: Prisma.MarketMonitoringWorkerLeaseGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringWorkerLeaseGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MarketMonitoringWorkerLeaseCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringWorkerLeaseCountAggregateOutputType> | number
+        }
+      }
+    }
+    MarketMonitoringEvaluation: {
+      payload: Prisma.$MarketMonitoringEvaluationPayload<ExtArgs>
+      fields: Prisma.MarketMonitoringEvaluationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MarketMonitoringEvaluationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MarketMonitoringEvaluationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        findFirst: {
+          args: Prisma.MarketMonitoringEvaluationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MarketMonitoringEvaluationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        findMany: {
+          args: Prisma.MarketMonitoringEvaluationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>[]
+        }
+        create: {
+          args: Prisma.MarketMonitoringEvaluationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        createMany: {
+          args: Prisma.MarketMonitoringEvaluationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MarketMonitoringEvaluationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>[]
+        }
+        delete: {
+          args: Prisma.MarketMonitoringEvaluationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        update: {
+          args: Prisma.MarketMonitoringEvaluationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        deleteMany: {
+          args: Prisma.MarketMonitoringEvaluationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MarketMonitoringEvaluationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MarketMonitoringEvaluationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>[]
+        }
+        upsert: {
+          args: Prisma.MarketMonitoringEvaluationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MarketMonitoringEvaluationPayload>
+        }
+        aggregate: {
+          args: Prisma.MarketMonitoringEvaluationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMarketMonitoringEvaluation>
+        }
+        groupBy: {
+          args: Prisma.MarketMonitoringEvaluationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringEvaluationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MarketMonitoringEvaluationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MarketMonitoringEvaluationCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperConsent: {
+      payload: Prisma.$PaperConsentPayload<ExtArgs>
+      fields: Prisma.PaperConsentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperConsentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperConsentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperConsentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperConsentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        findMany: {
+          args: Prisma.PaperConsentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>[]
+        }
+        create: {
+          args: Prisma.PaperConsentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        createMany: {
+          args: Prisma.PaperConsentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperConsentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperConsentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        update: {
+          args: Prisma.PaperConsentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperConsentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperConsentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperConsentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperConsentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperConsentPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperConsentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperConsent>
+        }
+        groupBy: {
+          args: Prisma.PaperConsentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperConsentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperConsentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperConsentCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperStrategyAuthorization: {
+      payload: Prisma.$PaperStrategyAuthorizationPayload<ExtArgs>
+      fields: Prisma.PaperStrategyAuthorizationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperStrategyAuthorizationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperStrategyAuthorizationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperStrategyAuthorizationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperStrategyAuthorizationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        findMany: {
+          args: Prisma.PaperStrategyAuthorizationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>[]
+        }
+        create: {
+          args: Prisma.PaperStrategyAuthorizationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        createMany: {
+          args: Prisma.PaperStrategyAuthorizationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperStrategyAuthorizationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperStrategyAuthorizationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        update: {
+          args: Prisma.PaperStrategyAuthorizationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperStrategyAuthorizationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperStrategyAuthorizationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperStrategyAuthorizationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperStrategyAuthorizationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperStrategyAuthorizationPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperStrategyAuthorizationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperStrategyAuthorization>
+        }
+        groupBy: {
+          args: Prisma.PaperStrategyAuthorizationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperStrategyAuthorizationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperStrategyAuthorizationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperStrategyAuthorizationCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperAccount: {
+      payload: Prisma.$PaperAccountPayload<ExtArgs>
+      fields: Prisma.PaperAccountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperAccountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperAccountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperAccountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperAccountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        findMany: {
+          args: Prisma.PaperAccountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>[]
+        }
+        create: {
+          args: Prisma.PaperAccountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        createMany: {
+          args: Prisma.PaperAccountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperAccountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperAccountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        update: {
+          args: Prisma.PaperAccountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperAccountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperAccountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperAccountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperAccountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperAccountPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperAccountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperAccount>
+        }
+        groupBy: {
+          args: Prisma.PaperAccountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperAccountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperAccountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperAccountCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperPosition: {
+      payload: Prisma.$PaperPositionPayload<ExtArgs>
+      fields: Prisma.PaperPositionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperPositionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperPositionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperPositionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperPositionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        findMany: {
+          args: Prisma.PaperPositionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>[]
+        }
+        create: {
+          args: Prisma.PaperPositionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        createMany: {
+          args: Prisma.PaperPositionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperPositionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperPositionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        update: {
+          args: Prisma.PaperPositionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperPositionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperPositionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperPositionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperPositionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperPositionPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperPositionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperPosition>
+        }
+        groupBy: {
+          args: Prisma.PaperPositionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperPositionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperPositionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperPositionCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperCopilotProposal: {
+      payload: Prisma.$PaperCopilotProposalPayload<ExtArgs>
+      fields: Prisma.PaperCopilotProposalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperCopilotProposalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperCopilotProposalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperCopilotProposalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperCopilotProposalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        findMany: {
+          args: Prisma.PaperCopilotProposalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>[]
+        }
+        create: {
+          args: Prisma.PaperCopilotProposalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        createMany: {
+          args: Prisma.PaperCopilotProposalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperCopilotProposalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperCopilotProposalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        update: {
+          args: Prisma.PaperCopilotProposalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperCopilotProposalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperCopilotProposalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperCopilotProposalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperCopilotProposalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperCopilotProposalPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperCopilotProposalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperCopilotProposal>
+        }
+        groupBy: {
+          args: Prisma.PaperCopilotProposalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperCopilotProposalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperCopilotProposalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperCopilotProposalCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperTradeIntent: {
+      payload: Prisma.$PaperTradeIntentPayload<ExtArgs>
+      fields: Prisma.PaperTradeIntentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperTradeIntentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperTradeIntentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperTradeIntentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperTradeIntentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        findMany: {
+          args: Prisma.PaperTradeIntentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>[]
+        }
+        create: {
+          args: Prisma.PaperTradeIntentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        createMany: {
+          args: Prisma.PaperTradeIntentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperTradeIntentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperTradeIntentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        update: {
+          args: Prisma.PaperTradeIntentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperTradeIntentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperTradeIntentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperTradeIntentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperTradeIntentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperTradeIntentPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperTradeIntentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperTradeIntent>
+        }
+        groupBy: {
+          args: Prisma.PaperTradeIntentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperTradeIntentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperTradeIntentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperTradeIntentCountAggregateOutputType> | number
+        }
+      }
+    }
+    PaperActivity: {
+      payload: Prisma.$PaperActivityPayload<ExtArgs>
+      fields: Prisma.PaperActivityFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaperActivityFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaperActivityFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        findFirst: {
+          args: Prisma.PaperActivityFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaperActivityFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        findMany: {
+          args: Prisma.PaperActivityFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>[]
+        }
+        create: {
+          args: Prisma.PaperActivityCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        createMany: {
+          args: Prisma.PaperActivityCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaperActivityCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>[]
+        }
+        delete: {
+          args: Prisma.PaperActivityDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        update: {
+          args: Prisma.PaperActivityUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaperActivityDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaperActivityUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaperActivityUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaperActivityUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaperActivityPayload>
+        }
+        aggregate: {
+          args: Prisma.PaperActivityAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaperActivity>
+        }
+        groupBy: {
+          args: Prisma.PaperActivityGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperActivityGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaperActivityCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaperActivityCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -6003,6 +6678,150 @@ export const MarketMonitoringRuleScalarFieldEnum = {
 export type MarketMonitoringRuleScalarFieldEnum = (typeof MarketMonitoringRuleScalarFieldEnum)[keyof typeof MarketMonitoringRuleScalarFieldEnum]
 
 
+export const MarketMonitoringWorkerLeaseScalarFieldEnum = {
+  id: 'id',
+  workerId: 'workerId',
+  leaseUntil: 'leaseUntil',
+  batchSize: 'batchSize',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MarketMonitoringWorkerLeaseScalarFieldEnum = (typeof MarketMonitoringWorkerLeaseScalarFieldEnum)[keyof typeof MarketMonitoringWorkerLeaseScalarFieldEnum]
+
+
+export const MarketMonitoringEvaluationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  ruleId: 'ruleId',
+  investigationId: 'investigationId',
+  triggered: 'triggered',
+  reason: 'reason',
+  freshnessOk: 'freshnessOk',
+  coverageOk: 'coverageOk',
+  createdAt: 'createdAt'
+} as const
+
+export type MarketMonitoringEvaluationScalarFieldEnum = (typeof MarketMonitoringEvaluationScalarFieldEnum)[keyof typeof MarketMonitoringEvaluationScalarFieldEnum]
+
+
+export const PaperConsentScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  bundleVersion: 'bundleVersion',
+  documents: 'documents',
+  acknowledgements: 'acknowledgements',
+  acceptedAt: 'acceptedAt'
+} as const
+
+export type PaperConsentScalarFieldEnum = (typeof PaperConsentScalarFieldEnum)[keyof typeof PaperConsentScalarFieldEnum]
+
+
+export const PaperStrategyAuthorizationScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  slug: 'slug',
+  strategyVersion: 'strategyVersion',
+  policyVersion: 'policyVersion',
+  version: 'version',
+  status: 'status',
+  policy: 'policy',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  expiresAt: 'expiresAt',
+  consentId: 'consentId',
+  haltCode: 'haltCode',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperStrategyAuthorizationScalarFieldEnum = (typeof PaperStrategyAuthorizationScalarFieldEnum)[keyof typeof PaperStrategyAuthorizationScalarFieldEnum]
+
+
+export const PaperAccountScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  authorizationId: 'authorizationId',
+  cashUsdMicro: 'cashUsdMicro',
+  allocatedUsdMicro: 'allocatedUsdMicro',
+  highWaterUsdMicro: 'highWaterUsdMicro',
+  dayStartUsdMicro: 'dayStartUsdMicro',
+  dayStartDate: 'dayStartDate',
+  realizedPnlUsdMicro: 'realizedPnlUsdMicro',
+  lastEntryAt: 'lastEntryAt',
+  version: 'version',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperAccountScalarFieldEnum = (typeof PaperAccountScalarFieldEnum)[keyof typeof PaperAccountScalarFieldEnum]
+
+
+export const PaperPositionScalarFieldEnum = {
+  id: 'id',
+  accountId: 'accountId',
+  tokenAddress: 'tokenAddress',
+  poolId: 'poolId',
+  quantityRaw: 'quantityRaw',
+  costUsdMicro: 'costUsdMicro',
+  markPrice1e18: 'markPrice1e18',
+  baseDecimals: 'baseDecimals'
+} as const
+
+export type PaperPositionScalarFieldEnum = (typeof PaperPositionScalarFieldEnum)[keyof typeof PaperPositionScalarFieldEnum]
+
+
+export const PaperCopilotProposalScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  poolId: 'poolId',
+  tokenAddress: 'tokenAddress',
+  side: 'side',
+  notionalUsdMicro: 'notionalUsdMicro',
+  rationale: 'rationale',
+  status: 'status',
+  expiresAt: 'expiresAt',
+  intentId: 'intentId',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperCopilotProposalScalarFieldEnum = (typeof PaperCopilotProposalScalarFieldEnum)[keyof typeof PaperCopilotProposalScalarFieldEnum]
+
+
+export const PaperTradeIntentScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  idempotencyKey: 'idempotencyKey',
+  authorizationId: 'authorizationId',
+  slug: 'slug',
+  poolId: 'poolId',
+  tokenAddress: 'tokenAddress',
+  side: 'side',
+  status: 'status',
+  settlementKind: 'settlementKind',
+  executionRequested: 'executionRequested',
+  notionalUsdMicro: 'notionalUsdMicro',
+  amountOutRaw: 'amountOutRaw',
+  rejectionCode: 'rejectionCode',
+  rejectionReason: 'rejectionReason',
+  eligibilityVerdict: 'eligibilityVerdict',
+  eligibilityReasons: 'eligibilityReasons',
+  simulatedFillRef: 'simulatedFillRef',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperTradeIntentScalarFieldEnum = (typeof PaperTradeIntentScalarFieldEnum)[keyof typeof PaperTradeIntentScalarFieldEnum]
+
+
+export const PaperActivityScalarFieldEnum = {
+  id: 'id',
+  ownerId: 'ownerId',
+  authorizationId: 'authorizationId',
+  intentId: 'intentId',
+  kind: 'kind',
+  message: 'message',
+  createdAt: 'createdAt'
+} as const
+
+export type PaperActivityScalarFieldEnum = (typeof PaperActivityScalarFieldEnum)[keyof typeof PaperActivityScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -6455,6 +7274,34 @@ export type EnumAgentActivityKindFieldRefInput<$PrismaModel> = FieldRefInputType
 export type ListEnumAgentActivityKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentActivityKind[]'>
     
 
+
+/**
+ * Reference to a field of type 'PaperAuthorizationStatus'
+ */
+export type EnumPaperAuthorizationStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaperAuthorizationStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'PaperAuthorizationStatus[]'
+ */
+export type ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaperAuthorizationStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaperTradeStatus'
+ */
+export type EnumPaperTradeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaperTradeStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'PaperTradeStatus[]'
+ */
+export type ListEnumPaperTradeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaperTradeStatus[]'>
+    
+
 /**
  * Batch Payload for updateMany & deleteMany & createMany
  */
@@ -6666,6 +7513,15 @@ export type GlobalOmitConfig = {
   marketInvestigation?: Prisma.MarketInvestigationOmit
   marketInvestigationEvidence?: Prisma.MarketInvestigationEvidenceOmit
   marketMonitoringRule?: Prisma.MarketMonitoringRuleOmit
+  marketMonitoringWorkerLease?: Prisma.MarketMonitoringWorkerLeaseOmit
+  marketMonitoringEvaluation?: Prisma.MarketMonitoringEvaluationOmit
+  paperConsent?: Prisma.PaperConsentOmit
+  paperStrategyAuthorization?: Prisma.PaperStrategyAuthorizationOmit
+  paperAccount?: Prisma.PaperAccountOmit
+  paperPosition?: Prisma.PaperPositionOmit
+  paperCopilotProposal?: Prisma.PaperCopilotProposalOmit
+  paperTradeIntent?: Prisma.PaperTradeIntentOmit
+  paperActivity?: Prisma.PaperActivityOmit
 }
 
 /* Types for Logging */

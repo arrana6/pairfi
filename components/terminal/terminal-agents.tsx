@@ -69,6 +69,10 @@ export function TerminalAgents() {
       <div className="grid min-w-0 gap-3 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-1">
           <AgentCapabilities />
+          <div className="mt-2 flex flex-col gap-1 text-sm">
+            <Link href="/agents/trade-copilot" className="text-primary">Paper copilot</Link>
+            <Link href="/agents/autonomous-trader" className="text-primary">Paper auto pilot</Link>
+          </div>
         </div>
         <div className="min-w-0 space-y-2">
           <h3 className="text-xs font-medium text-[#A0A6AF]">Pair Scout · latest</h3>

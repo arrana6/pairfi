@@ -779,6 +779,40 @@ export type EnumAgentActivityKindWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
 }
 
+export type EnumPaperAuthorizationStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperAuthorizationStatus | Prisma.EnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel> | $Enums.PaperAuthorizationStatus
+}
+
+export type EnumPaperAuthorizationStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperAuthorizationStatus | Prisma.EnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperAuthorizationStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaperAuthorizationStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel>
+}
+
+export type EnumPaperTradeStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperTradeStatus | Prisma.EnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel> | $Enums.PaperTradeStatus
+}
+
+export type EnumPaperTradeStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperTradeStatus | Prisma.EnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperTradeStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaperTradeStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -1490,6 +1524,40 @@ export type NestedEnumAgentActivityKindWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentActivityKindFilter<$PrismaModel>
+}
+
+export type NestedEnumPaperAuthorizationStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperAuthorizationStatus | Prisma.EnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel> | $Enums.PaperAuthorizationStatus
+}
+
+export type NestedEnumPaperAuthorizationStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperAuthorizationStatus | Prisma.EnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperAuthorizationStatus[] | Prisma.ListEnumPaperAuthorizationStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperAuthorizationStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaperAuthorizationStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaperAuthorizationStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumPaperTradeStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperTradeStatus | Prisma.EnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel> | $Enums.PaperTradeStatus
+}
+
+export type NestedEnumPaperTradeStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.PaperTradeStatus | Prisma.EnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.PaperTradeStatus[] | Prisma.ListEnumPaperTradeStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumPaperTradeStatusWithAggregatesFilter<$PrismaModel> | $Enums.PaperTradeStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumPaperTradeStatusFilter<$PrismaModel>
 }
 
 

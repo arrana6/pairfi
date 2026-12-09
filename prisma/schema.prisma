@@ -1465,3 +1465,136 @@ model MarketMonitoringEvaluation {
   @@index([ownerId, createdAt])
   @@index([ruleId, createdAt])
 }
+
+// Paper trading for trade-copilot and autonomous-trader.
+// Additive. Not AgentProposalStatus. Apply only to pairfi_agents_runtime_test
+// until a separate approval adds pairfi_agents. Never Discovery or native.
+enum PaperTradeStatus {
+  PROPOSED
+  SIMULATED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaperAuthorizationStatus {
+  ACTIVE
+  PAUSED
+  STOPPED
+  HALTED
+  EXPIRED
+  SUPERSEDED
+}
+
+model PaperConsent {
+  id               String   @id
+  ownerId          String
+  bundleVersion    String
+  documents        Json
+  acknowledgements Json
+  acceptedAt       DateTime @default(now())
+
+  @@index([ownerId, acceptedAt])
+}
+
+model PaperStrategyAuthorization {
+  id                String                   @id
+  ownerId           String
+  slug              String
+  strategyVersion   Int
+  policyVersion     String
+  version           Int
+  status            PaperAuthorizationStatus
+  policy            Json
+  allocatedUsdMicro String
+  expiresAt         DateTime
+  consentId         String
+  haltCode          String?
+  createdAt         DateTime                 @default(now())
+
+  @@index([ownerId, slug, status])
+}
+
+model PaperAccount {
+  id                  String    @id
+  ownerId             String
+  authorizationId     String    @unique
+  cashUsdMicro        String
+  allocatedUsdMicro   String
+  highWaterUsdMicro   String
+  dayStartUsdMicro    String
+  dayStartDate        String
+  realizedPnlUsdMicro String
+  lastEntryAt         DateTime?
+  version             Int       @default(0)
+  createdAt           DateTime  @default(now())
+
+  @@index([ownerId])
+}
+
+model PaperPosition {
+  id            String @id
+  accountId     String
+  tokenAddress  String
+  poolId        String
+  quantityRaw   String
+  costUsdMicro  String
+  markPrice1e18 String
+  baseDecimals  Int
+
+  @@unique([accountId, poolId])
+  @@index([accountId, tokenAddress])
+}
+
+model PaperCopilotProposal {
+  id               String           @id
+  ownerId          String
+  poolId           String
+  tokenAddress     String
+  side             String
+  notionalUsdMicro String?
+  rationale        String
+  status           PaperTradeStatus
+  expiresAt        DateTime
+  intentId         String?
+  createdAt        DateTime         @default(now())
+
+  @@index([ownerId, createdAt])
+}
+
+model PaperTradeIntent {
+  id                  String           @id
+  ownerId             String
+  idempotencyKey      String
+  authorizationId     String?
+  slug                String
+  poolId              String
+  tokenAddress        String
+  side                String
+  status              PaperTradeStatus
+  settlementKind      String
+  executionRequested  String
+  notionalUsdMicro    String?
+  amountOutRaw        String?
+  rejectionCode       String?
+  rejectionReason     String?
+  eligibilityVerdict  String?
+  eligibilityReasons  String[]
+  simulatedFillRef    String?
+  createdAt           DateTime         @default(now())
+
+  @@unique([ownerId, idempotencyKey])
+  @@index([ownerId, createdAt])
+}
+
+model PaperActivity {
+  id              String   @id
+  ownerId         String
+  authorizationId String?
+  intentId        String?
+  kind            String
+  message         String
+  createdAt       DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+}
