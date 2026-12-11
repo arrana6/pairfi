@@ -4,6 +4,7 @@
  * Does not touch live venue cursors or the sequential *-history prefix.
  */
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { writeFileSync } from "node:fs";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
@@ -13,6 +14,9 @@ import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "@/lib/discovery/live";
 import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
+import { WriterFenceStale } from "@/lib/discovery/writer-fence";
+import { WriterLockLost } from "@/lib/discovery/writer-lock";
+import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
 import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import {
   shardCheckpoint,
@@ -68,16 +72,31 @@ function writeStatus(shard: CatalogShard, extra: Record<string, unknown>) {
   writeFileSync(statusPath(shard), `${JSON.stringify(body, null, 2)}\n`);
 }
 
-async function main() {
-  const chainId = discoveryChainId();
-  if (chainId !== ROBINHOOD_CHAIN_ID) {
-    throw new Error(`Discovery shard only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
-  }
-  const shard = shardFromEnv();
-  let lastCheckpoint: string | null = null;
-  writeStatus(shard, { checkpoint: lastCheckpoint, status: "starting", pid: process.pid });
-  const backfillRpc = robinhoodBackfillRpcUrl();
-  const client = createDiscoveryClient(backfillRpc ?? undefined);
+export async function startDiscoveryShard(hooks: {
+  createClient?: (rpcUrl?: string) => ReturnType<typeof createDiscoveryClient>;
+  connect?: DiscoveryWriterConnect;
+} = {}) {
+  return bootDiscoveryWriter(async (lock) => {
+    const chainId = discoveryChainId();
+    if (chainId !== ROBINHOOD_CHAIN_ID) {
+      throw new Error(`Discovery shard only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
+    }
+    const shard = shardFromEnv();
+    let lastCheckpoint: string | null = null;
+    writeStatus(shard, { checkpoint: lastCheckpoint, status: "starting", pid: process.pid });
+    const backfillRpc = robinhoodBackfillRpcUrl();
+    const client = (hooks.createClient ?? createDiscoveryClient)(backfillRpc ?? undefined);
+    return runShard(chainId, shard, client, () => lock.assertHeld(), lastCheckpoint);
+  }, { connect: hooks.connect });
+}
+
+async function runShard(
+  chainId: number,
+  shard: CatalogShard,
+  client: ReturnType<typeof createDiscoveryClient>,
+  assertWriterLock: () => Promise<void>,
+  lastCheckpoint: string | null,
+) {
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`RPC returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
@@ -90,6 +109,7 @@ async function main() {
   const range = new AdaptiveRange(historyInitialRange());
   let consecutiveFailures = 0;
 
+  const backfillRpc = robinhoodBackfillRpcUrl();
   const started = JSON.stringify({
     source: "discovery-shard",
     pid: process.pid,
@@ -106,6 +126,7 @@ async function main() {
 
   for (;;) {
     try {
+      await assertWriterLock();
       const cp = await loadCheckpoint(chainId, shard.checkpointVenueId);
       if (shardComplete(shard, cp)) {
         writeStatus(shard, { checkpoint: cp?.lastBlock.toString() ?? shard.end.toString(), status: "complete" });
@@ -142,6 +163,7 @@ async function main() {
         `[shard] ${shard.venueId} s${shard.shardId} ${window.from}-${window.to}/${shard.end}: ${logs} logs markets=${engine.stats.marketsCreated} assets=${engine.stats.assetsCreated} skipped=${engine.stats.skippedMalformedLogs} window=${range.preferred} checkpoint=${next.lastBlock} pid=${process.pid} rpcRetries=${rpcRuntimeStats.retries}`,
       );
     } catch (err) {
+      if (err instanceof WriterLockLost || err instanceof WriterFenceStale) throw err;
       consecutiveFailures += 1;
       const retryable = isRetryableRpcError(err) || isTransientDbError(err);
       writeStatus(shard, {
@@ -158,11 +180,17 @@ async function main() {
   }
 }
 
+async function main() {
+  await startDiscoveryShard();
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

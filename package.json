@@ -50,6 +50,7 @@
     "validate:pair-passport": "tsx scripts/validate-pair-passport.ts",
     "validate:discovery-venues": "tsx scripts/verify-discovery-venues.ts",
     "discovery:indexer": "tsx indexer/discovery/index.ts",
+    "validate:discovery-writer-startup": "tsx scripts/validate-discovery-writer-startup.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
     "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",

@@ -26,9 +26,13 @@ import {
 } from "@/lib/discovery/live";
 import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
 import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
+import { WriterFenceStale } from "@/lib/discovery/writer-fence";
+import { WriterLockLost } from "@/lib/discovery/writer-lock";
+import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
+import { pathToFileURL } from "node:url";
 import type { PublicClient } from "viem";
 
 import { startLiveStores, type LiveCatalogStore } from "@/lib/discovery/live-catalog";
@@ -43,12 +47,20 @@ function watchPrefetch(p: Promise<PrefetchedRange>): Promise<PrefetchedRange> {
   return p;
 }
 
-async function main() {
+export async function startDiscoveryIndexer(hooks: {
+  createClient?: () => PublicClient;
+  connect?: DiscoveryWriterConnect;
+} = {}) {
+  return bootDiscoveryWriter(async (lock) => runIndexer((hooks.createClient ?? createDiscoveryClient)(), () => lock.assertHeld()), {
+    connect: hooks.connect,
+  });
+}
+
+async function runIndexer(client: PublicClient, assertWriterLock: () => Promise<void>) {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery indexer only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
   }
-  const client = createDiscoveryClient();
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
@@ -94,9 +106,14 @@ async function main() {
         origin,
         startedAt,
         progressAt,
+        assertWriterLock,
       }),
     ),
   );
+}
+
+async function main() {
+  await startDiscoveryIndexer();
 }
 
 async function runVenue(input: {
@@ -111,6 +128,7 @@ async function runVenue(input: {
   origin: { head: bigint | null; last: Record<LiveVenueId, bigint | null> };
   startedAt: number;
   progressAt: Record<LiveVenueId, number>;
+  assertWriterLock: () => Promise<void>;
 }): Promise<void> {
   let memoryRangeCap: bigint | null = null;
   let attemptedSpan = 0n;
@@ -123,6 +141,7 @@ async function runVenue(input: {
   for (;;) {
     let behindHead = 0n;
     try {
+      await input.assertWriterLock();
       const head = await withRpcRetry(() => input.client.getBlockNumber());
       const cap = discoveryEndBlock();
       const confirmed = head > discoveryConfirmations() ? head - discoveryConfirmations() : 0n;
@@ -251,6 +270,7 @@ async function runVenue(input: {
         );
       }
     } catch (err) {
+      if (err instanceof WriterLockLost || err instanceof WriterFenceStale) throw err;
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;
@@ -282,7 +302,9 @@ process.on("unhandledRejection", (err) => {
   console.error(`[discovery] unhandledRejection ${formatRpcError(err)}`);
 });
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

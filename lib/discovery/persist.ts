@@ -1,5 +1,11 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/discovery/db";
+import {
+  assertDiscoveryFencePresent,
+  currentWriterFence,
+  guardWriterFence,
+} from "@/lib/discovery/writer-fence";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
 import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
@@ -14,6 +20,23 @@ import type {
   DiscoverySwapRecord,
   DiscoveryVenueRecord,
 } from "./types";
+
+const writeClient = new AsyncLocalStorage<Prisma.TransactionClient>();
+
+function writes(): Prisma.TransactionClient {
+  return writeClient.getStore() ?? (prisma as unknown as Prisma.TransactionClient);
+}
+
+/** Catalog and checkpoint writes share the fence row lock inside this transaction. */
+async function protect<T>(fn: () => Promise<T>): Promise<T> {
+  assertDiscoveryFencePresent();
+  const fence = currentWriterFence();
+  if (!fence || writeClient.getStore()) return fn();
+  return prisma.$transaction(async (tx) => {
+    await guardWriterFence(tx, fence);
+    return writeClient.run(tx, fn);
+  });
+}
 
 function d(value: string | null | undefined, precision = 60, scale = 30): Prisma.Decimal | null {
   const fitted = fitSqlDecimal(value, precision, scale);
@@ -61,11 +84,12 @@ export async function persistEngine(
   engine: DiscoveryEngine,
   opts: PersistOptions = {},
 ): Promise<void> {
-  const writes = derivedWrites(await discoveryStorage.tick());
+  assertDiscoveryFencePresent();
+  const mode = derivedWrites(await discoveryStorage.tick());
   try {
     // Manual/history replay may supply bounded raw trades, never additive rollups/candles.
-    await withDbRetry(() => persistEngineOnce(engine, { ...opts, skipSwaps: opts.skipSwaps || !writes.swaps,
-      skipCandles: true, skipSnapshots: true }));
+    await withDbRetry(() => protect(() => persistEngineOnce(engine, { ...opts, skipSwaps: opts.skipSwaps || !mode.swaps,
+      skipCandles: true, skipSnapshots: true })));
   } catch (error) {
     if (isStorageFullError(error)) { discoveryStorage.storageFull(); await discoveryStorage.tick(); }
     throw error;
@@ -94,12 +118,12 @@ async function persistEngineOnce(
   const cutoff = Date.now() - retention.rawHours * 3_600_000;
   const swaps = retention.rawHours > 0 ? [...store.swaps.values()].filter(s => s.timestamp.getTime() >= cutoff) : [];
   if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
-  if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpointRow(cp);
+  if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpoint(cp);
   if (!opts.deferClear) store.clearDirty();
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {
-  await prisma.marketVenue.upsert({
+  await writes().marketVenue.upsert({
     where: { id: row.id },
     create: row,
     update: { name: row.name, protocol: row.protocol, factory: row.factory, version: row.version, enabled: row.enabled },
@@ -107,11 +131,11 @@ export async function persistVenue(row: DiscoveryVenueRecord) {
 }
 
 export async function persistAsset(row: DiscoveryAssetRecord) {
-  const existing = await prisma.discoveredAsset.findUnique({ where: { id: row.id } });
+  const existing = await writes().discoveredAsset.findUnique({ where: { id: row.id } });
   if (existing && existing.address === row.address && existing.name === row.name && existing.symbol === row.symbol &&
       existing.decimals === row.decimals && (existing.totalSupply?.toFixed() ?? null) === row.totalSupply &&
       existing.metadataStatus === row.metadataStatus && existing.metadataError === row.metadataError && existing.source === row.source) return;
-  await prisma.discoveredAsset.upsert({
+  await writes().discoveredAsset.upsert({
     where: { id: row.id },
     create: {
       ...row,
@@ -131,7 +155,7 @@ export async function persistAsset(row: DiscoveryAssetRecord) {
 }
 
 export async function persistMarket(row: DiscoveryMarketRecord) {
-  await prisma.discoveredMarket.upsert({
+  await writes().discoveredMarket.upsert({
     where: { id: row.id },
     create: decimalMarket(row),
     update: {
@@ -157,7 +181,7 @@ export async function persistMarket(row: DiscoveryMarketRecord) {
 
 /** Current-state enrich. Does not clobber live trade counts. */
 export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
-  await prisma.discoveredMarket.update({
+  await writes().discoveredMarket.update({
     where: { id: row.id },
     data: {
       sqrtPriceX96: row.sqrtPriceX96,
@@ -172,10 +196,10 @@ export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
 
 /** Identity upsert for catalog discovery. Does not clobber live trade/price stats. */
 export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
-  const existing = await prisma.discoveredMarket.findUnique({ where: { id: row.id } });
+  const existing = await writes().discoveredMarket.findUnique({ where: { id: row.id } });
   if (existing && existing.feeTier === row.feeTier && existing.hooks === row.hooks && existing.tickSpacing === row.tickSpacing &&
       existing.poolAddress === row.poolAddress && existing.classification === row.classification && existing.status === row.status) return;
-  await prisma.discoveredMarket.upsert({
+  await writes().discoveredMarket.upsert({
     where: { id: row.id },
     create: decimalMarket(row),
     update: {
@@ -202,7 +226,7 @@ function swapCreateData(row: DiscoverySwapRecord) {
 }
 
 export async function persistSwap(row: DiscoverySwapRecord) {
-  await prisma.discoveredSwap.upsert({
+  await writes().discoveredSwap.upsert({
     where: { id: row.id },
     create: swapCreateData(row),
     update: {},
@@ -215,7 +239,7 @@ export async function persistSwaps(rows: DiscoverySwapRecord[]) {
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
     try {
-      await prisma.discoveredSwap.createMany({
+      await writes().discoveredSwap.createMany({
         data: chunk.map(swapCreateData),
         skipDuplicates: true,
       });
@@ -227,7 +251,7 @@ export async function persistSwaps(rows: DiscoverySwapRecord[]) {
 }
 
 async function persistCheckpointRow(row: DiscoveryCheckpoint) {
-  await prisma.discoveryIndexerState.upsert({
+  await writes().discoveryIndexerState.upsert({
     where: { id: row.id },
     create: row,
     update: {
@@ -239,7 +263,7 @@ async function persistCheckpointRow(row: DiscoveryCheckpoint) {
 }
 
 export async function persistCheckpoint(row: DiscoveryCheckpoint) {
-  await withDbRetry(() => persistCheckpointRow(row));
+  await protect(() => withDbRetry(() => persistCheckpointRow(row)));
 }
 
 /**
@@ -253,9 +277,10 @@ export async function persistEngineThenCheckpoint(
 ): Promise<void> {
   try {
     if (opts.liveWindow) {
+      assertDiscoveryFencePresent();
       const mode = await discoveryStorage.tick();
-      await withDbRetry(() => persistEngineOnce(engine, { ...opts, deferClear: true,
-        skipSwaps: true, skipCandles: true, skipSnapshots: true }));
+      await withDbRetry(() => protect(() => persistEngineOnce(engine, { ...opts, deferClear: true,
+        skipSwaps: true, skipCandles: true, skipSnapshots: true })));
       await commitLiveWindow(store, next, opts.liveWindow, mode);
       store.upsertCheckpoint(next);
       store.clearDirty();
@@ -275,7 +300,7 @@ export async function persistEngineThenCheckpoint(
 
 export async function loadCheckpoint(chainId: number, venueId: string): Promise<DiscoveryCheckpoint | undefined> {
   return withDbRetry(async () => {
-    const row = await prisma.discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venueId) } });
+    const row = await writes().discoveryIndexerState.findUnique({ where: { id: checkpointId(chainId, venueId) } });
     if (!row) return undefined;
     return {
       id: row.id,
@@ -293,7 +318,7 @@ export async function hydrateStore(store: MemoryDiscoveryStore, chainId: number,
 }
 
 async function hydrateStoreOnce(store: MemoryDiscoveryStore, chainId: number, opts: { swaps?: boolean } = {}) {
-  const venues = await prisma.marketVenue.findMany({ where: { chainId } });
+  const venues = await writes().marketVenue.findMany({ where: { chainId } });
   for (const v of venues) {
     store.upsertVenue({
       id: v.id,
@@ -306,7 +331,7 @@ async function hydrateStoreOnce(store: MemoryDiscoveryStore, chainId: number, op
       enabled: v.enabled,
     });
   }
-  const assets = await prisma.discoveredAsset.findMany({ where: { chainId } });
+  const assets = await writes().discoveredAsset.findMany({ where: { chainId } });
   for (const a of assets) {
     store.upsertAsset({
       id: a.id,
@@ -324,7 +349,7 @@ async function hydrateStoreOnce(store: MemoryDiscoveryStore, chainId: number, op
       metadataError: a.metadataError,
     });
   }
-  const markets = await prisma.discoveredMarket.findMany({ where: { chainId } });
+  const markets = await writes().discoveredMarket.findMany({ where: { chainId } });
   for (const m of markets) {
     store.upsertMarket({
       id: m.id,
@@ -365,7 +390,7 @@ async function hydrateStoreOnce(store: MemoryDiscoveryStore, chainId: number, op
     store.clearDirty();
     return;
   }
-  const swaps = await prisma.discoveredSwap.findMany({
+  const swaps = await writes().discoveredSwap.findMany({
     where: { market: { chainId } },
     take: 20_000,
     orderBy: { timestamp: "desc" },

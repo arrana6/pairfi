@@ -3,6 +3,7 @@
  * Does not move live or history DiscoveryIndexerState cursors.
  */
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { getLogsSafe, LIVE_MAX_RANGE } from "@/lib/discovery/adaptive-logs";
@@ -19,7 +20,10 @@ import {
   type PrefetchedRange,
 } from "@/lib/discovery/live";
 import { isStorageFullError, isTransientDbError } from "@/lib/discovery/db-retry";
+import { discoveryDatabaseUrl } from "@/lib/discovery/db";
 import { hydrateStore, persistEngine } from "@/lib/discovery/persist";
+import { bootDiscoveryWriter } from "@/lib/discovery/writer-startup";
+import type { SessionLockHandle } from "@/lib/discovery/writer-lock";
 import { formatRpcError, isRetryableRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { discoveryChainId } from "@/lib/discovery/venues";
 
@@ -59,6 +63,10 @@ async function fetchV2ReconcileLogs(
 }
 
 async function main() {
+  await bootDiscoveryWriter((lock) => runReconcile(lock));
+}
+
+async function runReconcile(lock: SessionLockHandle) {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`reconcile only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}`);
@@ -67,7 +75,7 @@ async function main() {
   const head = await withRpcRetry(() => client.getBlockNumber());
   const span = BLOCKS_PER_HOUR * BigInt(Math.max(1, Math.floor(HOURS)));
   const start = head > span ? head - span + 1n : 1n;
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const pool = new Pool({ connectionString: discoveryDatabaseUrl(), max: 1 });
   const store = new MemoryDiscoveryStore();
   console.log(`[reconcile] hydrate start head=${head} range=${start}-${head}`);
   const hydrateStarted = Date.now();
@@ -106,6 +114,7 @@ async function main() {
         }
         const beforeSwaps = store.swaps.size;
         const beforeCandles = store.candles.size;
+        await lock.assertHeld();
         await persistEngine(engine, { skipSnapshots: true, mergeCandles: true });
         store.clearDirty();
         store.clearVolatile();
@@ -147,7 +156,9 @@ async function main() {
   await pool.end();
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

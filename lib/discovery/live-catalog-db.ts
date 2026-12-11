@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { prisma } from "@/lib/discovery/db";
 import { catalogAsset, catalogMarket } from "./catalog-records";
 import { NATIVE_ETH_ADDRESS, USDG_ADDRESS, WETH_ADDRESS } from "./constants";
 import { withDbRetry } from "./db-retry";

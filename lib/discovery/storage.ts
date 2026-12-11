@@ -1,4 +1,6 @@
-import { prisma, Prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/discovery/db";
+import { assertDiscoveryFencePresent, currentWriterFence, guardWriterFence } from "@/lib/discovery/writer-fence";
 import { discoveryStoragePolicy, modeForBytes, type StorageMode, type StoragePolicy } from "./storage-policy";
 import { isStorageFullError } from "./db-retry";
 
@@ -6,7 +8,10 @@ type Db = typeof prisma;
 /** One short transaction, at most batch rows per derived table; never touches catalog/cursors. */
 export async function pruneDiscovery(db: Db = prisma, now = new Date(), policy = discoveryStoragePolicy()) {
   if (!policy.enabled) return 0;
+  assertDiscoveryFencePresent();
+  const fence = currentWriterFence();
   return db.$transaction(async (tx) => {
+    if (fence) await guardWriterFence(tx, fence);
     await tx.$executeRaw`SET LOCAL lock_timeout = '200ms'`;
     await tx.$executeRaw`SET LOCAL statement_timeout = '1500ms'`;
     const [lock] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(4663, 512) AS locked`;

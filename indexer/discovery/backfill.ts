@@ -7,6 +7,7 @@
  * Phase D: recent swap window for charts — not full historical swaps.
  */
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { AdaptiveRange, catalogScanImpractical, historyInitialRange } from "@/lib/discovery/adaptive-logs";
@@ -31,6 +32,9 @@ import {
   seedVenues,
 } from "@/lib/discovery/live";
 import { hydrateStore, loadCheckpoint, persistCheckpoint, persistEngine } from "@/lib/discovery/persist";
+import { WriterFenceStale } from "@/lib/discovery/writer-fence";
+import { WriterLockLost } from "@/lib/discovery/writer-lock";
+import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
 import { ingestRecentV2Swaps, ingestRecentV4Swaps, recentFromBlock, recentWindowBlocks } from "@/lib/discovery/recent";
 import { formatRpcError, isRetryableRpcError, rpcRuntimeStats, resetRpcRuntimeStats, withRpcRetry } from "@/lib/discovery/rpc";
 import { provenVenueStartBlock, V2_FACTORY_START, V4_POOL_MANAGER_START } from "@/lib/discovery/start-blocks";
@@ -38,12 +42,20 @@ import { discoveryChainId, discoveryPollMs } from "@/lib/discovery/venues";
 
 const VENUES: HistoryVenueId[] = ["uniswap-v4", "uniswap-v2"];
 
-async function main() {
-  const chainId = discoveryChainId();
-  if (chainId !== ROBINHOOD_CHAIN_ID) {
-    throw new Error(`Discovery backfill only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
-  }
-  const client = createDiscoveryClient();
+export async function startDiscoveryBackfill(hooks: {
+  createClient?: () => ReturnType<typeof createDiscoveryClient>;
+  connect?: DiscoveryWriterConnect;
+} = {}) {
+  return bootDiscoveryWriter(async (lock) => {
+    const chainId = discoveryChainId();
+    if (chainId !== ROBINHOOD_CHAIN_ID) {
+      throw new Error(`Discovery backfill only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
+    }
+    return runBackfill(chainId, (hooks.createClient ?? createDiscoveryClient)(), () => lock.assertHeld());
+  }, { connect: hooks.connect });
+}
+
+async function runBackfill(chainId: number, client: ReturnType<typeof createDiscoveryClient>, assertWriterLock: () => Promise<void>) {
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
@@ -103,6 +115,7 @@ async function main() {
   for (;;) {
     let pending = false;
     try {
+      await assertWriterLock();
       for (const venueId of VENUES) {
         const range = await nextHistoryRange({
           chainId,
@@ -136,6 +149,7 @@ async function main() {
       }
       if (once && !pending) break;
     } catch (err) {
+      if (err instanceof WriterLockLost || err instanceof WriterFenceStale) throw err;
       consecutiveFailures += 1;
       const retryable = isRetryableRpcError(err) || isTransientDbError(err);
       console.error(
@@ -225,11 +239,17 @@ async function main() {
   );
 }
 
+async function main() {
+  await startDiscoveryBackfill();
+}
+
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

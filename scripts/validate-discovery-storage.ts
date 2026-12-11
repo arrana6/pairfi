@@ -6,6 +6,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import type { Log, PublicClient } from "viem";
 import type { DiscoveryCheckpoint, DiscoveryMarketRecord, DiscoverySwapRecord } from "@/lib/discovery/types";
+import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
 
 async function main() {
   const url = new URL(process.env.PAIRFI_TEST_DATABASE_URL ?? "http://invalid");
@@ -21,6 +22,7 @@ async function main() {
     for (const name of readdirSync("prisma/migrations", { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()) {
       await sql.query(readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8"));
     }
+    setDiscoveryDatabaseForTests(db);
     const { MemoryDiscoveryStore } = await import("@/lib/discovery/engine");
     const { commitLiveWindow } = await import("@/lib/discovery/live-storage");
     const { readRollingMetrics } = await import("@/lib/discovery/rolling-metrics");

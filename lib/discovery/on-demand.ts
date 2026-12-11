@@ -1,10 +1,15 @@
-import { prisma } from "@/lib/db";
+import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
+import { prisma } from "@/lib/discovery/db";
 import { MemoryDiscoveryStore } from "./engine";
 import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "./live";
 import { persistEngine } from "./persist";
 import { ingestRecentSwapsForMarket, recentFromBlock, recentWindowBlocks } from "./recent";
 import { withRpcRetry } from "./rpc";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "./types";
+import { WRITER_FENCING_MIGRATION_APPLIED } from "./writer-fence";
+import { tryDiscoveryOwnership } from "./writer-session";
+import { assertDiscoveryWriterMayStart } from "./writer-startup";
+import { assertWriterChainEnv } from "./writer-controls";
 
 function asAsset(row: {
   id: string;
@@ -81,6 +86,17 @@ function asMarket(row: NonNullable<Awaited<ReturnType<typeof prisma.discoveredMa
  */
 export async function fillRecentSwapsIfEmpty(chainId: number, venueId: string, poolId: string): Promise<number> {
   if (process.env.DISCOVERY_ON_DEMAND_SWAPS === "0") return 0;
+  if (chainId !== ROBINHOOD_CHAIN_ID) {
+    throw new Error(`On-demand discovery refuses chain ${chainId}.`);
+  }
+  assertWriterChainEnv(process.env);
+  if (!WRITER_FENCING_MIGRATION_APPLIED) return 0;
+  assertDiscoveryWriterMayStart();
+  const owned = await tryDiscoveryOwnership(() => fillRecentSwapsOwned(chainId, venueId, poolId));
+  return owned.status === "owned" ? owned.value : 0;
+}
+
+async function fillRecentSwapsOwned(chainId: number, venueId: string, poolId: string): Promise<number> {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   const existing = await prisma.discoveredSwap.count({ where: { marketId: key } });
   if (existing > 0) return 0;

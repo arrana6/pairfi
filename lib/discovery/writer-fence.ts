@@ -1,0 +1,251 @@
+/**
+ * Discovery writer fence.
+ *
+ * The session advisory lock and the Prisma write connection are different
+ * sessions. A replacement writer can acquire the lock while an old Prisma
+ * transaction is still open. This fence closes that hole only after its table
+ * exists: the ownership change and every protected write take the same row
+ * lock. A write transaction cannot commit after the replacement claim commits,
+ * because the claim waits for that row lock, and a later write sees the new
+ * epoch and aborts.
+ *
+ * WRITER_FENCING_MIGRATION_APPLIED is false. This module does not connect and
+ * does not create the table.
+ */
+import { readFileSync } from "node:fs";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Prisma } from "@/lib/generated/prisma/client";
+
+import { DISCOVERY_WRITER_CHAIN_ID } from "./writer-controls";
+
+export const DISCOVERY_FENCE_ROLE = "discovery-4663";
+export const WRITER_FENCE_MIGRATION_VERSION = "discovery_writer_fence_v1";
+export const WRITER_FENCING_MIGRATION_APPLIED = false;
+
+export const WRITER_FENCE_CLAIM_SQL =
+  "INSERT INTO discovery_writer_fence (chain_id, role, epoch, owner_pid) VALUES ($1::integer, $2::text, 1, $3::integer) " +
+  "ON CONFLICT (chain_id, role) DO UPDATE SET epoch = discovery_writer_fence.epoch + 1, owner_pid = EXCLUDED.owner_pid, claimed_at = now() " +
+  "RETURNING epoch";
+
+export const DISCOVERY_FENCE_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS discovery_writer_fence (
+  chain_id integer NOT NULL,
+  role text NOT NULL,
+  epoch bigint NOT NULL,
+  owner_pid integer NOT NULL,
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (chain_id, role)
+);
+INSERT INTO discovery_writer_fence (chain_id, role, epoch, owner_pid)
+VALUES (${DISCOVERY_WRITER_CHAIN_ID}, '${DISCOVERY_FENCE_ROLE}', 0, 0)
+ON CONFLICT (chain_id, role) DO NOTHING;
+`.trim();
+
+/** Fixture DDL for a disposable database that starts without the table. The v1 migration does not run this. */
+export const DISCOVERY_COVERAGE_SPAN_SQL = `
+CREATE TABLE IF NOT EXISTS "DiscoveryCoverageSpan" (
+  "chainId" integer NOT NULL,
+  "venueId" text NOT NULL,
+  "fromBlock" bigint NOT NULL,
+  "toBlock" bigint NOT NULL,
+  "fromTime" timestamp,
+  "toTime" timestamp,
+  status text NOT NULL,
+  swaps integer NOT NULL DEFAULT 0,
+  "gapFree" boolean NOT NULL DEFAULT false,
+  reason text,
+  "checkedAt" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("chainId", "venueId", "fromBlock")
+);
+`.trim();
+
+/** Operator artifact. Loaded from disk so the checksummed file and this constant stay the same bytes. */
+export const WRITER_FENCE_MIGRATION_SQL = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
+  "utf8",
+);
+
+type MigrationQuery = (sql: string, params?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>;
+
+/**
+ * Disposable-proof helper. Sets the target GUC only after the session is already
+ * on expectedDatabase. Refuses pairfi_discovery so a script cannot apply the live migration.
+ */
+export async function executeWriterFenceMigration(query: MigrationQuery, expectedDatabase: string): Promise<void> {
+  const identity = await query("SELECT current_database() AS name");
+  const name = String(identity.rows[0]?.name ?? "");
+  if (name !== expectedDatabase) {
+    throw new Error(`Refusing writer fence migration on ${name || "an unnamed database"}.`);
+  }
+  if (name === "pairfi_discovery" || expectedDatabase === "pairfi_discovery") {
+    throw new Error("Refusing writer fence migration on pairfi_discovery.");
+  }
+  await query("SELECT set_config('dexomo.fence_migration_target', $1, false)", [expectedDatabase]);
+  await query(WRITER_FENCE_MIGRATION_SQL);
+}
+
+/**
+ * Live indexing, historical backfill, and catalog shards write the same
+ * discovery tables. They share one advisory lock and this one fence role.
+ * History cursors stay on their *-history ids. The fence does not change
+ * checkpoint meaning. Two of these processes cannot hold the fence at once.
+ */
+export const DISCOVERY_WRITE_RULES = [
+  "live indexing, backfill, and catalog shards share advisory lock (4663, 910001) and fence role discovery-4663",
+  "the second process fails closed while the first session holds the lock",
+  "a protected write locks the fence row in the same transaction as its commit",
+  "a write whose epoch is not the current row aborts and does not commit",
+  "an ownership claim waits for an in-flight protected transaction before its epoch becomes visible",
+  "history venue ids stay *-history; the fence is not a checkpoint",
+  "on-demand writes only after it claims this fence, and it skips the write when the lock is busy",
+  "reconcile takes this fence for its whole run or it does not persist",
+  "pruneDiscovery deletes only inside a transaction that locks the current fence epoch",
+  "DiscoveryCoverageSpan already exists; the writer migration checks it and does not create, rewrite, or drop it",
+] as const;
+
+export class WriterFenceStale extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WriterFenceStale";
+  }
+}
+
+export class WriterFenceRequired extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WriterFenceRequired";
+  }
+}
+
+export type WriterFence = {
+  chainId: typeof DISCOVERY_WRITER_CHAIN_ID;
+  role: typeof DISCOVERY_FENCE_ROLE;
+  epoch: bigint;
+  ownerPid: number;
+};
+
+const active = new AsyncLocalStorage<WriterFence>();
+let required = false;
+
+export function requireDiscoveryFence(): void {
+  required = true;
+}
+
+export function discoveryFenceIsRequired(): boolean {
+  return required;
+}
+
+export function resetDiscoveryFenceForTests(): void {
+  required = false;
+}
+
+export function currentWriterFence(): WriterFence | null {
+  return active.getStore() ?? null;
+}
+
+export function bindWriterFence<T>(fence: WriterFence, fn: () => Promise<T>): Promise<T> {
+  return active.run(fence, fn);
+}
+
+export function assertDiscoveryFencePresent(): void {
+  if (required && !currentWriterFence()) {
+    throw new WriterFenceRequired("Discovery writes require the current writer fence. Refusing to persist.");
+  }
+}
+
+export function writerFenceFromClaim(chainId: number, ownerPid: number, epoch: bigint): WriterFence {
+  if (chainId !== DISCOVERY_WRITER_CHAIN_ID) {
+    throw new WriterFenceRequired(`Discovery fence refuses chain ${chainId}.`);
+  }
+  if (!Number.isInteger(ownerPid) || ownerPid <= 0) {
+    throw new WriterFenceRequired("Discovery fence claim did not return a backend pid.");
+  }
+  if (epoch <= 0n) throw new WriterFenceRequired("Discovery fence epoch must advance past 0.");
+  return { chainId: DISCOVERY_WRITER_CHAIN_ID, role: DISCOVERY_FENCE_ROLE, epoch, ownerPid };
+}
+
+export function parseFenceEpoch(value: unknown): bigint {
+  if (typeof value === "bigint") return value;
+  if (typeof value === "number" && Number.isInteger(value)) return BigInt(value);
+  if (typeof value === "string" && /^[0-9]+$/.test(value)) return BigInt(value);
+  throw new WriterFenceStale("Discovery fence returned a malformed epoch.");
+}
+
+export async function guardWriterFence(tx: Prisma.TransactionClient, fence: WriterFence): Promise<void> {
+  const rows = await tx.$queryRaw<Array<{ epoch: bigint | number | string }>>`
+    SELECT epoch FROM discovery_writer_fence
+    WHERE chain_id = ${fence.chainId} AND role = ${fence.role}
+    FOR UPDATE`;
+  const seen = rows[0] ? parseFenceEpoch(rows[0].epoch) : null;
+  if (seen == null || seen !== fence.epoch) {
+    throw new WriterFenceStale(
+      `Discovery fence epoch ${seen?.toString() ?? "missing"} is not the claimed ${fence.epoch.toString()}. Refusing the commit.`,
+    );
+  }
+}
+
+/**
+ * In-process model of one row lock. It is not PostgreSQL.
+ * claim() and begin() take the row exclusively. A claim that starts while a
+ * protected transaction holds the row cannot publish its epoch until that
+ * transaction commits or aborts.
+ */
+export class MemoryFenceTable {
+  epoch = 0n;
+  owner = "";
+  private holder: string | null = null;
+  private waiters: Array<() => void> = [];
+
+  private async lock(id: string): Promise<void> {
+    if (this.holder == null) {
+      this.holder = id;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      this.waiters.push(() => {
+        this.holder = id;
+        resolve();
+      });
+    });
+  }
+
+  private unlock(id: string): void {
+    if (this.holder !== id) throw new Error(`fence row is not held by ${id}`);
+    const next = this.waiters.shift();
+    if (next) next();
+    else this.holder = null;
+  }
+
+  async claim(owner: string): Promise<bigint> {
+    const id = `claim:${owner}:${this.epoch.toString()}`;
+    await this.lock(id);
+    this.epoch += 1n;
+    this.owner = owner;
+    const claimed = this.epoch;
+    this.unlock(id);
+    return claimed;
+  }
+
+  async begin(owner: string, expected: bigint): Promise<{ commit: () => Promise<void> } | "stale"> {
+    const id = `write:${owner}:${expected.toString()}`;
+    await this.lock(id);
+    if (this.epoch !== expected) {
+      this.unlock(id);
+      return "stale";
+    }
+    let settled = false;
+    return {
+      commit: async () => {
+        if (settled) return;
+        settled = true;
+        if (this.epoch !== expected) {
+          this.unlock(id);
+          throw new WriterFenceStale("Discovery fence changed before commit.");
+        }
+        this.unlock(id);
+      },
+    };
+  }
+}

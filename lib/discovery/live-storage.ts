@@ -1,4 +1,6 @@
-import { prisma, Prisma } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/discovery/db";
+import { assertDiscoveryFencePresent, currentWriterFence, guardWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
 import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
@@ -14,10 +16,13 @@ type Cursor = { lastBlock: bigint; since: Date | null; through: Date };
 export async function commitLiveWindow(store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
   window: LiveStorageWindow, mode: StorageMode, db = prisma, now = new Date()) {
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
+  assertDiscoveryFencePresent();
+  const fence = currentWriterFence();
   const policy = discoveryStoragePolicy();
   const writes = derivedWrites(mode);
   const id = next.id;
   await db.$transaction(async (tx) => {
+    if (fence) await guardWriterFence(tx, fence);
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
     const [cursor] = await tx.$queryRaw<Cursor[]>`SELECT "lastBlock", since, through FROM "DiscoveryMetricCursor" WHERE id=${id} FOR UPDATE`;
     // Never regress a cursor or resurrect old raw rows after retention.
