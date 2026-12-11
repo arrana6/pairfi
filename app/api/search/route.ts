@@ -59,8 +59,8 @@ function nativePayload(value: unknown): { payload: SearchPayload; warning?: stri
 /**
  * Public search.
  * - default: DEXOMO native results + Robinhood Discovery (4663) via mergeDiscoverySearch
- * - scope=terminal: Discovery-only (4663). Used by GlobalSearch on /discovery* paths so native 46630
- *   never mixes onto the terminal surface. Scope is derived by the client from pathname.
+ * - scope=terminal: Discovery-only (4663). Used by GlobalSearch on / and /discovery*, and by the
+ *   terminal board, so native 46630 never mixes onto the terminal surface.
  */
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);

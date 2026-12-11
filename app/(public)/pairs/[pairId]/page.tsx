@@ -31,6 +31,7 @@ import { relativeFromMarket } from "@/lib/product/relative";
 import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
+import { tradeLiquidityEvidence, tradingEligibility } from "@/lib/product/trade-eligibility";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
@@ -90,7 +91,10 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           />
         </div>
         <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <TradingPanel market={m} className="w-full min-w-0" />
+          <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">{tradingEligibility(tradeLiquidityEvidence({ liquidityUsd: m.liquidityUsd, dataSource: m.dataSource })).reason}</p>
+          <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+            <TradingPanel market={m} className="w-full min-w-0" />
+          </fieldset>
           <YourPosition market={m} className="w-full min-w-0" />
           <CreatorFees m={m} />
         </div>

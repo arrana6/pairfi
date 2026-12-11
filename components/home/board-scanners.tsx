@@ -55,21 +55,21 @@ export function BoardScanners({ board, boardLabel }: { board: string; boardLabel
   const templates = ids.flatMap((id) => AGENT_TEMPLATES.filter((template) => template.id === id));
   return (
     <div className="border-t bg-primary/[0.025]" aria-label={`Scanners for the ${boardLabel} board`} data-board-scanners={board}>
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 px-2 py-1.5 sm:flex-nowrap sm:overflow-x-auto sm:[scrollbar-width:thin]">
+      <div className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 overflow-x-auto px-2 py-1.5 [scrollbar-width:thin]">
         <span className="kicker shrink-0 pl-1 text-primary/90">Scan {boardLabel}</span>
         {templates.map((template) => {
           const Icon = TEMPLATE_ICON[template.id] ?? Compass;
           return (
             <div
               key={template.id}
-              className="group flex shrink-0 items-center gap-2 rounded-md border border-white/10 bg-background/50 py-1 pl-2 pr-1"
+              className="group flex min-w-0 max-w-full basis-full items-start gap-2 rounded-md border border-white/10 bg-background/50 py-1 pl-2 pr-1 sm:basis-[calc(50%-0.25rem)] xl:basis-[calc(33.333%-0.34rem)]"
               title={`${template.description} Defaults: ${templateDefaults(template)}.`}
               data-scanner={template.id}
             >
               <Icon className="size-3.5 text-primary" aria-hidden />
               <span className="leading-tight">
                 <span className="block text-xs font-medium">{template.title}</span>
-                <span className="block max-w-[9rem] truncate text-[10px] text-muted-foreground sm:max-w-[220px]">{templateDefaults(template)}</span>
+                <span className="block whitespace-normal text-[10px] leading-snug text-muted-foreground">{templateDefaults(template)}</span>
               </span>
               <Link
                 href={configureHref(template.id)}

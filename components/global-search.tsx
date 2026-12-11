@@ -8,6 +8,7 @@ import type { SearchResult } from "@/hooks/use-api";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
+import { classifySearchEvidence, searchEvidenceMessage } from "@/lib/product/search-evidence";
 import { activeMarketSource } from "@/components/terminal-ui";
 import { cn } from "@/lib/utils";
 
@@ -153,15 +154,26 @@ export function GlobalSearch({
           {!isError && !data ? (
             <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Searching indexed markets…</p>
           ) : null}
-          {!hasResults && !isError && data?.queryStatus === "invalid_address" && (
-            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">That address or pool id is not valid.</p>
-          )}
-          {!hasResults && !isError && data && data.queryStatus !== "invalid_address" && (
-            <p className="px-3 py-4 text-sm text-muted-foreground">
-              No results for “{debounced}”.
-              {terminalScope ? " Only indexed Uniswap V2, V3, and V4 pools on chain 4663 are searched here." : null}
+          {!hasResults && !isError && data ? (
+            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
+              {searchEvidenceMessage(
+                data.queryStatus === "invalid_address"
+                  ? "invalid"
+                  : classifySearchEvidence({
+                      query: debounced,
+                      loading: false,
+                      error: false,
+                      indexedHit: false,
+                    }),
+                terminalScope ? "terminal" : "markets",
+              )}
             </p>
-          )}
+          ) : null}
+          {hasResults && data ? (
+            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+              {searchEvidenceMessage("indexed", terminalScope ? "terminal" : "markets")}
+            </p>
+          ) : null}
           {group(rows, "token").length ? (
             <Section title="Tokens">
               {group(rows, "token").map((row) => (
