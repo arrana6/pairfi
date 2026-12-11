@@ -375,6 +375,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             {saved ? "★ Saved" : "☆ Watch"}
           </button>
         </div>
+        <p className="pf-t-xs m-0 text-pf-fg-3">Indexed Robinhood Chain {DISCOVERY_CHAIN_ID} history. This is not a Robinhood Chain Testnet 46630 market, and this page does not submit a swap.</p>
       </header>
 
       <TokenMetricRibbon model={model} />

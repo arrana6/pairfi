@@ -2,7 +2,8 @@
 
 import { Suspense, use } from "react";
 import Link from "next/link";
-import { useToken } from "@/hooks/use-api";
+import { ApiError, useToken } from "@/hooks/use-api";
+import { tokenIndexMessage, tokenIndexView } from "@/lib/product/token-index-state";
 import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { TokenAvatar } from "@/components/token-avatar";
 import { MarketTable } from "@/components/market-table";
@@ -14,21 +15,31 @@ import { SecondaryPairHandoff } from "@/components/secondary-pair-handoff";
 import { TokenSocialLinks } from "@/components/token-socials";
 import { descriptionText, sanitizeLogoUrl } from "@/lib/token-links";
 import { formatCount, formatUsd, timeAgo } from "@/lib/format";
-import { INDEXING_WAIT_MESSAGE } from "@/lib/indexer/token-lookup";
+import { INDEXING_WAIT_MESSAGE, resolveTokenIndexingGate } from "@/lib/indexer/token-lookup";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
-  const { data, isLoading, isError, refetch } = useToken(address);
+  const { data, isLoading, isError, error, refetch } = useToken(address);
   const { address: wallet, isConnected } = useTransactionWallet();
 
   if (isLoading) return <Skeleton className="h-96" />;
-  if (isError || !data) {
+  const lookup = tokenIndexView({
+    addressShape: /^0x[0-9a-fA-F]{40}$/.test(address),
+    error: isError,
+    errorCode: error instanceof ApiError ? error.code : null,
+    hasRecord: Boolean(data?.token),
+  });
+  if (lookup !== "ready" || !data) {
+    const gate = resolveTokenIndexingGate({ loading: false, tokenFound: lookup === "ready", knownOnchain: false });
     return (
-      <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        <p>Token not found.</p>
-        <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p>
+      <div role="status" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <p>{tokenIndexMessage(lookup === "ready" ? "unavailable" : lookup)}</p>
+        {gate === "INDEXING" ? <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p> : null}
+        {isError && lookup === "unavailable" ? (
+          <button type="button" className="mt-3 underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+        ) : null}
       </div>
     );
   }
@@ -46,6 +57,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
             <Pill tone="neutral">Asset</Pill>
           </div>
           <p className="text-sm text-muted-foreground">{t.name}</p>
+          <p className="mt-1 max-w-2xl text-xs text-muted-foreground">DEXOMO token record. Robinhood discovered markets, when listed below, are chain 4663 and stay separate from native 46630 markets.</p>
           <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
             <span>
               Token CA <ExplorerLink value={t.address} kind="token" />

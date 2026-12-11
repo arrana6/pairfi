@@ -31,6 +31,8 @@ import { relativeFromMarket } from "@/lib/product/relative";
 import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
+import { pairSurfaceMayWrite } from "@/lib/product/pair-execution";
+import { tradeLiquidityEvidence, tradingEligibility } from "@/lib/product/trade-eligibility";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
@@ -90,7 +92,10 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           />
         </div>
         <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <TradingPanel market={m} className="w-full min-w-0" />
+          <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">{tradingEligibility(tradeLiquidityEvidence({ liquidityUsd: m.liquidityUsd, dataSource: m.dataSource })).reason}</p>
+          <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+            <TradingPanel market={m} className="w-full min-w-0" writeSurface="pair-page" />
+          </fieldset>
           <YourPosition market={m} className="w-full min-w-0" />
           <CreatorFees m={m} />
         </div>
@@ -571,6 +576,7 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
   });
   if (!isCreator) return null;
   const claim = async () => {
+    if (!pairSurfaceMayWrite("pair-page")) return;
     const hash = await tx.run([{ label: "Claim creator fees", address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "claimCreatorFees", args: [] }] as never);
     if (hash) refetch();
   };
@@ -581,7 +587,7 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
         <Row k="Claimable" v={`${accrued !== undefined ? formatTokenAmount(accrued, m.quote.decimals, 6) : "—"} ${m.quote.symbol}`} />
         <Row k="Claimed to date" v={`${claimed !== undefined ? formatTokenAmount(claimed, m.quote.decimals, 6) : "—"} ${m.quote.symbol}`} />
       </dl>
-      <Button size="sm" className="mt-3 w-full" variant="outline" disabled={!accrued || accrued === 0n || tx.busy} onClick={claim}>
+      <Button size="sm" className="mt-3 w-full" variant="outline" disabled={!pairSurfaceMayWrite("pair-page") || !accrued || accrued === 0n || tx.busy} onClick={claim}>
         Claim fees
       </Button>
       <TransactionStatus state={tx.state} onDismiss={tx.reset} className="mt-2" />

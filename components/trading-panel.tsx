@@ -47,6 +47,7 @@ import {
   unpackPermit2Allowance,
   validateV4Execution,
 } from "@/lib/trading/v4";
+import { pairSurfaceMayWrite, type TradeWriteSurface } from "@/lib/product/pair-execution";
 import { cn } from "@/lib/utils";
 
 type Mode = "buy" | "sell";
@@ -58,7 +59,16 @@ function unixNowSeconds(): bigint {
   return BigInt(Math.floor(Date.now() / 1000));
 }
 
-export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
+export function TradingPanel({
+  market: m,
+  className,
+  writeSurface = "protocol",
+}: {
+  market: Market;
+  className?: string;
+  writeSurface?: TradeWriteSurface;
+}) {
+  const writesLocked = !pairSurfaceMayWrite(writeSurface);
   const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
   const { switchChainAsync } = useSwitchChain();
   const queryClient = useQueryClient();
@@ -241,7 +251,9 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     return isQuote ? n * quoteUsd : n * Number(m.priceUsd);
   };
 
-  const disabledReason = previewLocked
+  const disabledReason = writesLocked
+    ? "Trading stays off on this page."
+    : previewLocked
     ? "Trading is locked in this preview"
     : liveDiscovery
       ? "Live Robinhood pools are discovery-only here"
@@ -282,6 +294,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const submit = async () => {
+    if (writesLocked) return;
     if (!canExecuteTrade(venue, previewLocked, m.status, { v4TradingEnabled: v4Enabled })) return;
     if (!spender) return;
     if (!amountIn || !quoteResult || !address) return;
@@ -367,12 +380,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const graduate = async () => {
+    if (writesLocked) return;
     if (previewLocked || !isProtocolConfigured) return;
     const hash = await tx.run([{ label: "Finalize graduation", address: curve, abi: BondingCurveAbi, functionName: "graduate", args: [] }] as never);
     if (hash) await refreshAll();
   };
 
   const faucet = async () => {
+    if (writesLocked) return;
     const hash = await tx.run([{ label: `Claim test ${m.quote.symbol}`, address: quote, abi: MockERC20Abi, functionName: "faucet", args: [] }] as never);
     if (hash) await refetchBalIn();
   };
@@ -606,7 +621,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       </div>
 
       {wrongNetwork && (
-        <Button className="w-full" variant="destructive" onClick={() => void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined)}>
+        <Button className="w-full" variant="destructive" disabled={writesLocked} onClick={() => { if (writesLocked) return; void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined); }}>
           Switch to {activeChain.name}
         </Button>
       )}
@@ -617,14 +632,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           <p className="text-xs text-amber-200/80">
             Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to external liquidity with permanently locked principal.
           </p>
-          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
+          <Button className="w-full" onClick={graduate} disabled={writesLocked || tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
             {previewLocked ? "Graduation locked in this preview" : "Finalize graduation"}
           </Button>
         </div>
       ) : (
         <Button
           className={cn("h-11 w-full text-base font-semibold", mode === "buy" ? "bg-emerald-500 text-black hover:bg-emerald-400" : "bg-rose-500 text-black hover:bg-rose-400")}
-          disabled={Boolean(disabledReason) || tx.busy}
+          disabled={writesLocked || Boolean(disabledReason) || tx.busy}
           onClick={submit}
         >
           {tx.busy || tx.state.stage === "confirmed" ? busyLabel : disabledReason ?? submitLabel}
@@ -632,7 +647,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       )}
 
       {isMockFaucetAsset && mode === "buy" && (
-        <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
+        <Button variant="outline" size="sm" onClick={faucet} disabled={writesLocked || tx.busy || !isConnected}>
           <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
         </Button>
       )}

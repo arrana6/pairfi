@@ -329,7 +329,12 @@ export const useTerminalMarkets = (params: Record<string, string | number | unde
   });
 };
 
-export const useSearch = (q: string) => useApi<SearchResult>(["search", q], q.length ? `/api/search?q=${encodeURIComponent(q)}` : null, { staleTime: 10_000 });
+export const useSearch = (q: string, scope?: "terminal") =>
+  useApi<SearchResult>(
+    ["search", q, scope ?? "all"],
+    q.length ? `/api/search?q=${encodeURIComponent(q)}${scope === "terminal" ? "&scope=terminal" : ""}` : null,
+    { staleTime: 10_000 },
+  );
 
 export const useToken = (address: string | undefined) =>
   useApi<{

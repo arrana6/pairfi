@@ -12,6 +12,7 @@ import { TerminalHeader } from "@/components/home/terminal-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSearch, useTerminalMarkets, type HomeMarketRow, type TerminalIndexerFreshness, type TerminalMarketsResponse } from "@/hooks/use-api";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
+import { classifySearchEvidence, searchEvidenceMessage } from "@/lib/product/search-evidence";
 import { BOARD_PRICE_PROVENANCE_WARNING } from "@/lib/discovery/price-provenance";
 import { unavailableBoardActions } from "@/components/terminal/board-empty-actions";
 import { formatCount, formatPercent, formatQuotePrice, formatUsd } from "@/lib/format";
@@ -90,7 +91,7 @@ function TerminalBoardInner() {
   };
   const fixtureCase = sp.get("fixtureCase") === "unavailable" ? "unavailable" : undefined;
   const { data, isLoading, isError } = useTerminalMarkets({ board, venue, offset, limit, ...filterParams, fixtureCase });
-  const search = useSearch(q);
+  const search = useSearch(q, "terminal");
   const rows = data?.markets ?? [];
   const listedRows = v3DeepLink ? rows.filter((row) => row.venueId === V3_VENUE) : rows;
   const warnings = terminalWarnings(data);
@@ -161,7 +162,7 @@ function TerminalBoardInner() {
         {q ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground" role="status">
             <Search className="size-3.5" aria-hidden />
-            Search results for <span className="font-medium text-foreground">“{q}”</span> across DEXOMO and Robinhood Chain markets.
+            Search results for <span className="font-medium text-foreground">“{q}”</span> on Robinhood Chain 4663 Discovery. Robinhood Chain Testnet 46630 is not included.
             <Link href={href({ q: undefined, offset: undefined })} className="ml-auto text-primary">Back to {BOARD_LABEL[board]}</Link>
           </div>
         ) : (
@@ -442,20 +443,23 @@ function Bound({ name, label, defaultValue }: { name: string; label: string; def
 
 function SearchResults({ query, data, loading, error }: { query: string; data: ReturnType<typeof useSearch>["data"]; loading: boolean; error: boolean }) {
   const markets = data?.markets ?? [];
-  if (data?.queryStatus === "invalid_address") {
-    return <div className="p-8 text-center text-sm text-muted-foreground">That address or pool id is not valid.</div>;
-  }
-  if (error && !data) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</div>;
-  }
-  if (loading) {
+  if (loading && !data) {
     return <div className="p-4"><Skeleton className="h-40 w-full" /></div>;
   }
-  if (!markets.length) {
-    return <div className="p-8 text-center text-sm text-muted-foreground">No results for “{query}”.</div>;
+  const evidence = data?.queryStatus === "invalid_address"
+    ? "invalid"
+    : classifySearchEvidence({
+        query,
+        loading: false,
+        error: error && !data,
+        indexedHit: markets.length > 0,
+      });
+  if (evidence !== "indexed") {
+    return <div role="status" className="p-8 text-center text-sm text-muted-foreground">{searchEvidenceMessage(evidence, "terminal")}</div>;
   }
   return (
     <>
+      <p role="status" className="px-3 pt-3 text-xs text-muted-foreground">{searchEvidenceMessage("indexed", "terminal")}</p>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF]">
@@ -470,37 +474,46 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
             </tr>
           </thead>
           <tbody className="[&>tr]:border-t [&>tr]:border-[#282D35]">
-            {markets.map((market) => (
+            {markets.map((market) => {
+              const href = searchHref(market);
+              return (
               <tr key={`${market.source ?? "market"}:${market.pairId}`} className="group transition-colors duration-150 hover:bg-white/[0.045] motion-reduce:transition-none">
                 <td className="px-3 py-2">
-                  <Link href={searchHref(market)} className="block leading-tight">
+                  {href ? <Link href={href} className="block leading-tight">
                     <span className="block font-medium group-hover:text-primary">{market.symbol}</span>
                     <span className="mono block text-[10px] text-muted-foreground">{market.baseAddress ? shortHex(market.baseAddress) : market.name}</span>
-                  </Link>
+                  </Link> : <span className="block leading-tight"><span className="block font-medium">{market.symbol}</span><span className="mono block text-[10px] text-muted-foreground">{market.baseAddress ? shortHex(market.baseAddress) : market.name}</span></span>}
                 </td>
                 <td className="px-3 text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "DEXOMO" : "—")}</td>
                 <td className="whitespace-nowrap px-3 text-xs text-muted-foreground">{searchChain(market.source)}</td>
                 <td className="tabular px-3 text-right">{dash(market.priceUsd, (value) => formatUsd(value, false))}</td>
                 <td className="tabular px-3 text-right">{dash(market.liquidityUsd, (value) => formatUsd(value))}</td>
                 <td className="tabular px-3 text-right">{dash(market.volume24hUsd, (value) => formatUsd(value))}</td>
-                <td className="px-3 text-right text-[11px]"><Link href={searchHref(market)} className="inline-flex items-center gap-0.5 font-medium text-primary">Open<ChevronRight className="size-3" aria-hidden /></Link></td>
+                <td className="px-3 text-right text-[11px]">{href ? <Link href={href} className="inline-flex items-center gap-0.5 font-medium text-primary">Open<ChevronRight className="size-3" aria-hidden /></Link> : <span className="text-muted-foreground">No detail route</span>}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>
       <ul className="divide-y divide-white/5 md:hidden" aria-label="Search results">
-        {markets.map((market) => (
-          <li key={`${market.source ?? "market"}:${market.pairId}`}>
-            <Link href={searchHref(market)} className="flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 active:bg-white/[0.06] motion-reduce:transition-none">
+        {markets.map((market) => {
+          const href = searchHref(market);
+          const body = (
+            <>
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate font-medium">{market.symbol}</span>
                 <span className="block truncate text-[11px] text-muted-foreground">{market.venueLabel ?? (market.source === "pairfi" ? "DEXOMO" : "—")} · {searchChain(market.source)}</span>
               </span>
               <span className="tabular shrink-0 text-right text-sm">{dash(market.priceUsd, (value) => formatUsd(value, false))}</span>
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={`${market.source ?? "market"}:${market.pairId}`}>
+              {href ? <Link href={href} className="flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 active:bg-white/[0.06] motion-reduce:transition-none">{body}</Link> : <div className="flex min-h-14 items-center gap-3 px-3 py-3">{body}</div>}
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -651,7 +664,9 @@ function shortHex(value: string) {
 }
 
 function searchHref(market: NonNullable<ReturnType<typeof useSearch>["data"]>["markets"][number]) {
-  return market.href ?? (market.source === "discovery" ? "#" : `/pairs/${market.pairId}`);
+  if (market.href) return market.href;
+  if (market.source === "discovery") return null;
+  return `/pairs/${market.pairId}`;
 }
 
 function chip(active: boolean) {

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { HomeMarkets } from "@/components/home-markets";
+import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 
 const ACTIONS = [
   { href: "/launchpad", title: "Launchpad", body: "UI preview only. This shell does not deploy a token or add liquidity." },
@@ -22,6 +23,21 @@ export default function MarketsPage() {
           The preserved launch form remains at <Link href="/launch">/launch</Link>. Buy, sell, the bonding curve, and graduation stay on the pair page and are not enabled from this directory.
         </p>
       </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <section className="rounded-md border bg-card p-4">
+          <h2 className="text-sm font-medium">Robinhood Chain · {ROBINHOOD_CHAIN_ID}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Discovery pools. Historical indexed data. Open them from Terminal. They are not native DEXOMO markets.</p>
+          <Link href="/" className="mt-2 inline-flex text-sm underline-offset-2 hover:underline">Open Terminal</Link>
+        </section>
+        <section className="rounded-md border bg-card p-4">
+          <h2 className="text-sm font-medium">Robinhood Chain Testnet · {ROBINHOOD_TESTNET_CHAIN_ID}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">DEXOMO-native records in the directory below. A row here is not a 4663 Discovery pool.</p>
+          <Link href="/agents" className="mt-2 inline-flex text-sm underline-offset-2 hover:underline">Research in Agents</Link>
+          <span className="px-1.5 text-muted-foreground" aria-hidden="true">·</span>
+          <Link href="/portfolio" className="inline-flex text-sm underline-offset-2 hover:underline">Portfolio</Link>
+        </section>
+      </div>
+      <p className="max-w-3xl text-sm text-muted-foreground">Risk: indexed prices and liquidity can be stale or missing. A missing figure stays missing. This directory does not check live reserves and does not submit a swap.</p>
       <div className="grid gap-3 md:grid-cols-3">
         {ACTIONS.map((action) => (
           <Link key={action.href} href={action.href} className="rounded-md border bg-card p-4 hover:border-primary/40">
