@@ -81,7 +81,13 @@ export async function ingestRecentV2Swaps(
         continue;
       }
       const sync = decodeV2Sync(log);
-      if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
+      if (sync) {
+        engine.ingestV2Sync(chainId, log.address, sync, {
+          timestamp: ts,
+          blockNumber: log.blockNumber,
+          logIndex: log.logIndex,
+        });
+      }
     }
   }
   return logs;
@@ -181,7 +187,13 @@ async function ingestV2MarketSwaps(
       continue;
     }
     const sync = decodeV2Sync(log);
-    if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
+    if (sync) {
+      engine.ingestV2Sync(chainId, log.address, sync, {
+        timestamp: ts,
+        blockNumber: log.blockNumber,
+        logIndex: log.logIndex,
+      });
+    }
   }
   return logs.length;
 }

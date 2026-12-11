@@ -15,6 +15,7 @@ import { applySwapToCandle, discoveryIntervals } from "./candles";
 import { assetId, checksumOrRaw, classificationForVenue, marketKey, swapId, venueRowId } from "./identity";
 import { decideBaseQuote, isNativeAsset, normalizeDiscoveryAddress } from "./identity";
 import { resolveTokenMetadata } from "./metadata";
+import { v2ReserveLiquidityUsd, v2SyncSnapshotSource } from "./liquidity-evidence";
 import {
   canonicalQuoteUsd,
   humanAmount,
@@ -397,6 +398,7 @@ export class DiscoveryEngine {
     const market = this.store.getMarketByPool(chainId, "uniswap-v4", event.poolId);
     if (!market) return;
     this.stats.snapshots += 1;
+    // In-memory delta only. Persistence drops this source; it is not absolute liquidity.
     this.store.upsertSnapshot({
       marketId: market.id,
       blockNumber: ctx.blockNumber,
@@ -494,7 +496,12 @@ export class DiscoveryEngine {
     });
   }
 
-  ingestV2Sync(chainId: number, pair: string, event: V2SyncDecoded, ctx: DiscoveryLogContext & { blockNumber: bigint }): void {
+  ingestV2Sync(
+    chainId: number,
+    pair: string,
+    event: V2SyncDecoded,
+    ctx: DiscoveryLogContext & { blockNumber: bigint; logIndex: number },
+  ): void {
     const market = this.store.getMarketByPool(chainId, "uniswap-v2", pair);
     if (!market) return;
     const baseIs0 = market.baseAssetId.endsWith(market.currency0);
@@ -502,6 +509,7 @@ export class DiscoveryEngine {
     const reserveQuote = (baseIs0 ? event.reserve1 : event.reserve0).toString();
     const base = this.store.getAsset(market.baseAssetId);
     const quote = this.store.getAsset(market.quoteAssetId);
+    const quoteUsd = canonicalQuoteUsd(quote?.normalizedAddress ?? "", this.ethUsdPrice());
     const priceQuote =
       base && quote && base.decimals != null && quote.decimals != null
         ? quotePerBaseFromAmounts({
@@ -511,7 +519,7 @@ export class DiscoveryEngine {
             quoteDecimals: quote.decimals,
           })
         : null;
-    const priceUsd = usdFromQuotePrice(priceQuote, canonicalQuoteUsd(quote?.normalizedAddress ?? "", this.ethUsdPrice()));
+    const priceUsd = usdFromQuotePrice(priceQuote, quoteUsd);
     this.store.upsertMarket({
       ...market,
       priceQuote: priceQuote ?? market.priceQuote,
@@ -527,9 +535,13 @@ export class DiscoveryEngine {
       reserveQuote,
       token0Amount: event.reserve0.toString(),
       token1Amount: event.reserve1.toString(),
-      liquidityUsd: null,
+      liquidityUsd: v2ReserveLiquidityUsd({
+        reserveQuoteRaw: reserveQuote,
+        quoteDecimals: quote?.decimals ?? null,
+        quoteUsd,
+      }),
       sqrtPriceX96: null,
-      source: "v2-sync",
+      source: v2SyncSnapshotSource(ctx.logIndex),
     });
   }
 

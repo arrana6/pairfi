@@ -5,6 +5,7 @@ import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
 import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
+import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { humanAmount, isUsdPegQuote } from "./pricing";
 
 export type LiveStorageWindow = { from: bigint; fromTime: Date; toTime: Date; complete: boolean };
@@ -18,51 +19,62 @@ export async function commitLiveWindow(store: MemoryDiscoveryStore, next: Discov
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   assertDiscoveryFencePresent();
   const fence = currentWriterFence();
+  await db.$transaction(async (tx) => {
+    if (fence) await guardWriterFence(tx, fence);
+    await applyLiveWindow(tx, store, next, window, mode, now);
+  }, {timeout:30_000,maxWait:5000});
+}
+
+/** Caller owns the transaction. Snapshot rows are written before the checkpoint upsert. */
+export async function applyLiveWindow(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
+  window: LiveStorageWindow, mode: StorageMode, now = new Date()) {
+  if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   const policy = discoveryStoragePolicy();
   const writes = derivedWrites(mode);
   const id = next.id;
-  await db.$transaction(async (tx) => {
-    if (fence) await guardWriterFence(tx, fence);
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
-    const [cursor] = await tx.$queryRaw<Cursor[]>`SELECT "lastBlock", since, through FROM "DiscoveryMetricCursor" WHERE id=${id} FOR UPDATE`;
-    // Never regress a cursor or resurrect old raw rows after retention.
-    if (cursor && next.lastBlock <= cursor.lastBlock) return;
-    const fresh = [...store.swaps.values()]
-      .filter(s => s.marketId.startsWith(id + ":") && s.blockNumber >= window.from && s.blockNumber <= next.lastBlock && (!cursor || s.blockNumber > cursor.lastBlock))
-      .sort((a,b) => a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : a.logIndex-b.logIndex);
-    const complete = writes.metrics && window.complete;
-    const contiguous = cursor && window.from <= cursor.lastBlock + 1n && window.toTime >= cursor.through;
-    const since = complete ? (contiguous && cursor.since ? cursor.since : window.fromTime) : null;
-    if (complete) {
-      const eligible = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.metricHours*3_600_000);
-      if (eligible.length) {
-        const json = JSON.stringify(eligible.map(s => ({ marketId:s.marketId, timestamp:s.timestamp.toISOString(), quote:s.quoteAmount, side:s.side })));
-        await tx.$executeRaw`INSERT INTO "DiscoveryMetricBucket" ("marketId","openTime","quoteAmount",trades,buys,sells)
-          SELECT x."marketId", date_bin(interval '5 minutes', x.timestamp, timestamp '1970-01-01'),sum(x.quote),count(*)::int,
-            count(*) FILTER (WHERE x.side='BUY')::int,count(*) FILTER (WHERE x.side='SELL')::int
-          FROM jsonb_to_recordset(${json}::jsonb) AS x("marketId" text,timestamp timestamp,quote numeric,side text)
-          GROUP BY 1,2 ON CONFLICT ("marketId","openTime") DO UPDATE SET
-            "quoteAmount"="DiscoveryMetricBucket"."quoteAmount"+excluded."quoteAmount",
-            trades="DiscoveryMetricBucket".trades+excluded.trades,
-            buys="DiscoveryMetricBucket".buys+excluded.buys,sells="DiscoveryMetricBucket".sells+excluded.sells`;
-      }
-      const known = [...store.dirtyMarkets].filter(m => m.startsWith(id + ":"));
-      // First proven live observation, never backdate coverage from historical replay.
-      if (known.length) await tx.$executeRaw`UPDATE "DiscoveredMarket" SET "metricsSince"=${window.fromTime}
-        WHERE id IN (${Prisma.join(known)}) AND "metricsSince" IS NULL`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${id}))`;
+  const [cursor] = await tx.$queryRaw<Cursor[]>`SELECT "lastBlock", since, through FROM "DiscoveryMetricCursor" WHERE id=${id} FOR UPDATE`;
+  // Never regress a cursor or resurrect old raw rows after retention.
+  if (cursor && next.lastBlock <= cursor.lastBlock) return;
+  const fresh = [...store.swaps.values()]
+    .filter(s => s.marketId.startsWith(id + ":") && s.blockNumber >= window.from && s.blockNumber <= next.lastBlock && (!cursor || s.blockNumber > cursor.lastBlock))
+    .sort((a,b) => a.blockNumber < b.blockNumber ? -1 : a.blockNumber > b.blockNumber ? 1 : a.logIndex-b.logIndex);
+  const complete = writes.metrics && window.complete;
+  const contiguous = cursor && window.from <= cursor.lastBlock + 1n && window.toTime >= cursor.through;
+  const since = complete ? (contiguous && cursor.since ? cursor.since : window.fromTime) : null;
+  if (complete) {
+    const eligible = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.metricHours*3_600_000);
+    if (eligible.length) {
+      const json = JSON.stringify(eligible.map(s => ({ marketId:s.marketId, timestamp:s.timestamp.toISOString(), quote:s.quoteAmount, side:s.side })));
+      await tx.$executeRaw`INSERT INTO "DiscoveryMetricBucket" ("marketId","openTime","quoteAmount",trades,buys,sells)
+        SELECT x."marketId", date_bin(interval '5 minutes', x.timestamp, timestamp '1970-01-01'),sum(x.quote),count(*)::int,
+          count(*) FILTER (WHERE x.side='BUY')::int,count(*) FILTER (WHERE x.side='SELL')::int
+        FROM jsonb_to_recordset(${json}::jsonb) AS x("marketId" text,timestamp timestamp,quote numeric,side text)
+        GROUP BY 1,2 ON CONFLICT ("marketId","openTime") DO UPDATE SET
+          "quoteAmount"="DiscoveryMetricBucket"."quoteAmount"+excluded."quoteAmount",
+          trades="DiscoveryMetricBucket".trades+excluded.trades,
+          buys="DiscoveryMetricBucket".buys+excluded.buys,sells="DiscoveryMetricBucket".sells+excluded.sells`;
     }
-    if (writes.swaps) {
-      const rows = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.rawHours*3_600_000);
-      if (policy.rawHours > 0) for (let offset = 0; offset < rows.length; offset += 500) {
-        await tx.discoveredSwap.createMany({ data: rows.slice(offset, offset + 500), skipDuplicates: true });
-      }
+    const known = [...store.dirtyMarkets].filter(m => m.startsWith(id + ":"));
+    // First proven live observation, never backdate coverage from historical replay.
+    if (known.length) await tx.$executeRaw`UPDATE "DiscoveredMarket" SET "metricsSince"=${window.fromTime}
+      WHERE id IN (${Prisma.join(known)}) AND "metricsSince" IS NULL`;
+  }
+  if (writes.swaps) {
+    const rows = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.rawHours*3_600_000);
+    if (policy.rawHours > 0) for (let offset = 0; offset < rows.length; offset += 500) {
+      await tx.discoveredSwap.createMany({ data: rows.slice(offset, offset + 500), skipDuplicates: true });
     }
-    if (writes.candles && window.complete) await writeCandles(tx,store,fresh,now);
-    await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
-      VALUES (${id},${next.lastBlock},${since},${window.toTime}) ON CONFLICT (id) DO UPDATE SET
-      "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
-    await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock}});
-  }, {timeout:30_000,maxWait:5000});
+  }
+  if (writes.candles && window.complete) await writeCandles(tx,store,fresh,now);
+  const snapshots = [...store.snapshots].filter((row) =>
+    row.marketId.startsWith(id + ":") && row.blockNumber >= window.from && row.blockNumber <= next.lastBlock
+    && (!cursor || row.blockNumber > cursor.lastBlock));
+  await persistV2LiquiditySnapshots(tx, snapshots);
+  await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
+    VALUES (${id},${next.lastBlock},${since},${window.toTime}) ON CONFLICT (id) DO UPDATE SET
+    "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
+  await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock}});
 }
 
 async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, rows: DiscoverySwapRecord[], now: Date) {

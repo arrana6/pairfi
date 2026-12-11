@@ -370,10 +370,17 @@ export async function ingestV2Range(
       });
       continue;
     }
-    if (catchUp) continue;
     const sync = decodeV2Sync(log);
-    if (sync) engine.ingestV2Sync(chainId, log.address, sync, { timestamp: ts, blockNumber: log.blockNumber });
-    else engine.stats.skippedMalformedLogs += 1;
+    if (sync) {
+      engine.ingestV2Sync(chainId, log.address, sync, {
+        timestamp: ts,
+        blockNumber: log.blockNumber,
+        logIndex: log.logIndex,
+      });
+      continue;
+    }
+    if (catchUp) continue;
+    engine.stats.skippedMalformedLogs += 1;
   }
   if (opts.timings) {
     opts.timings.getLogsMs = fetched.getLogsMs;

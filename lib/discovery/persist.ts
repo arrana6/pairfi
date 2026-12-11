@@ -11,7 +11,8 @@ import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { discoveryStorage } from "./storage";
 import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
-import { commitLiveWindow, type LiveStorageWindow } from "./live-storage";
+import { applyLiveWindow, type LiveStorageWindow } from "./live-storage";
+import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
 import type {
   DiscoveryAssetRecord,
@@ -89,7 +90,7 @@ export async function persistEngine(
   try {
     // Manual/history replay may supply bounded raw trades, never additive rollups/candles.
     await withDbRetry(() => protect(() => persistEngineOnce(engine, { ...opts, skipSwaps: opts.skipSwaps || !mode.swaps,
-      skipCandles: true, skipSnapshots: true })));
+      skipCandles: true, skipSnapshots: opts.skipSnapshots === true })));
   } catch (error) {
     if (isStorageFullError(error)) { discoveryStorage.storageFull(); await discoveryStorage.tick(); }
     throw error;
@@ -118,6 +119,7 @@ async function persistEngineOnce(
   const cutoff = Date.now() - retention.rawHours * 3_600_000;
   const swaps = retention.rawHours > 0 ? [...store.swaps.values()].filter(s => s.timestamp.getTime() >= cutoff) : [];
   if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
+  if (!opts.skipSnapshots && !opts.liveWindow) await persistV2LiquiditySnapshots(writes(), [...store.snapshots]);
   if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpoint(cp);
   if (!opts.deferClear) store.clearDirty();
 }
@@ -279,9 +281,19 @@ export async function persistEngineThenCheckpoint(
     if (opts.liveWindow) {
       assertDiscoveryFencePresent();
       const mode = await discoveryStorage.tick();
-      await withDbRetry(() => protect(() => persistEngineOnce(engine, { ...opts, deferClear: true,
-        skipSwaps: true, skipCandles: true, skipSnapshots: true })));
-      await commitLiveWindow(store, next, opts.liveWindow, mode);
+      const fence = currentWriterFence();
+      const window = opts.liveWindow;
+      await withDbRetry(() => prisma.$transaction(async (tx) => {
+        if (fence) await guardWriterFence(tx, fence);
+        await writeClient.run(tx, () => persistEngineOnce(engine, {
+          ...opts,
+          deferClear: true,
+          skipSwaps: true,
+          skipCandles: true,
+          skipSnapshots: true,
+        }));
+        await applyLiveWindow(tx, store, next, window, mode);
+      }, { timeout: 30_000, maxWait: 5000 }));
       store.upsertCheckpoint(next);
       store.clearDirty();
     } else {
