@@ -2,7 +2,8 @@
 
 import { Suspense, use } from "react";
 import Link from "next/link";
-import { useToken } from "@/hooks/use-api";
+import { ApiError, useToken } from "@/hooks/use-api";
+import { tokenIndexMessage, tokenIndexView } from "@/lib/product/token-index-state";
 import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { TokenAvatar } from "@/components/token-avatar";
 import { MarketTable } from "@/components/market-table";
@@ -20,25 +21,25 @@ import { MarketCommandCenter } from "@/components/terminal/market-command";
 
 export default function TokenAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
-  const { data, isLoading, isError, refetch } = useToken(address);
+  const { data, isLoading, isError, error, refetch } = useToken(address);
   const { address: wallet, isConnected } = useTransactionWallet();
 
   if (isLoading) return <Skeleton className="h-96" />;
-  const addressShape = /^0x[0-9a-fA-F]{40}$/.test(address);
-  if (!addressShape) {
+  const lookup = tokenIndexView({
+    addressShape: /^0x[0-9a-fA-F]{40}$/.test(address),
+    error: isError,
+    errorCode: error instanceof ApiError ? error.code : null,
+    hasRecord: Boolean(data?.token),
+  });
+  if (lookup !== "ready" || !data) {
+    const gate = resolveTokenIndexingGate({ loading: false, tokenFound: lookup === "ready", knownOnchain: false });
     return (
       <div role="status" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        <p>That value is not a 20-byte token address.</p>
-      </div>
-    );
-  }
-  if (isError || !data) {
-    const gate = resolveTokenIndexingGate({ loading: false, tokenFound: false, knownOnchain: false });
-    return (
-      <div role="status" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        <p>No indexed DEXOMO token record for this address.</p>
-        <p className="mt-2">Chain lookup is off, so this page is not saying the contract is absent.</p>
+        <p>{tokenIndexMessage(lookup === "ready" ? "unavailable" : lookup)}</p>
         {gate === "INDEXING" ? <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p> : null}
+        {isError && lookup === "unavailable" ? (
+          <button type="button" className="mt-3 underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+        ) : null}
       </div>
     );
   }
