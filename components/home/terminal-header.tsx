@@ -27,14 +27,14 @@ const CAPABILITIES: readonly Capability[] = [
 export function TerminalHeader({ status, search }: { status: BoardStatus; search: ReactNode }) {
   return (
     <div className="rounded-lg border bg-card/50">
-      <div className="flex flex-col gap-2.5 p-2.5 lg:flex-row lg:items-center lg:gap-4">
-        <div className="flex shrink-0 items-center justify-between gap-3 lg:block">
+      <div className="flex flex-col gap-2.5 p-2.5 xl:flex-row xl:items-center xl:gap-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 xl:block">
           <h1 className="text-sm font-semibold leading-tight tracking-tight">
             Robinhood Chain Discovery <span className="mono text-xs font-normal text-muted-foreground">· {ROBINHOOD_CHAIN_ID}</span>
           </h1>
-          <p className="text-[11px] text-muted-foreground lg:mt-0.5">Uniswap pools, research and scanners. No trading here.</p>
+          <p className="text-[11px] text-muted-foreground xl:mt-0.5">Uniswap pools, research and scanners. No trading here.</p>
         </div>
-        <div className="min-w-0 flex-1">{search}</div>
+        <div className="min-w-0 w-full flex-1 xl:min-w-64">{search}</div>
         <IndexStatus status={status} />
       </div>
       <nav aria-label="DEXOMO capabilities" className="flex min-w-0 max-w-full flex-wrap gap-1 border-t px-1.5 py-1.5 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:thin]">

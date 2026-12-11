@@ -19,8 +19,10 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
 
 function testDiscoveryParked() {
   const header = read("components/site-header.tsx");
+  const shellNav = read("lib/product/shell-nav.ts");
   assert.doesNotMatch(header, /href: "\/(compare|categories|narratives|leaderboard|analytics|discovery)"/);
-  assert.match(header, /label: "Markets"/);
+  assert.match(shellNav, /label: "Markets"/);
+  assert.match(header, /SHELL_NAV/);
   const home = read("components/home-markets.tsx");
   assert.match(home, /DEXOMO MARKETS/);
   assert.doesNotMatch(home, /Live Robinhood Markets|discoveryError|Uniswap V4/);

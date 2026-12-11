@@ -80,6 +80,7 @@
     "validate:homepage-market-v1": "tsx scripts/validate-home-markets-v1.ts",
     "validate:future-trading-agents": "tsx scripts/validate-future-trading-agents.tsx",
     "validate:agent-definitions": "tsx scripts/validate-agent-definitions.tsx",
+    "validate:shell-nav": "node --import tsx scripts/validate-shell-nav.ts",
     "validate:layer1-ui": "node --import tsx scripts/validate-layer1-ui-primitives.ts",
     "validate:layer1-screener": "node --import tsx scripts/validate-layer1-screener.ts",
     "validate:layer1-integration": "node --import tsx scripts/validate-layer1-integration.ts",

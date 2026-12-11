@@ -5,11 +5,14 @@ import { canonicalPoolOrderSql } from '../lib/discovery/pair-sql';
 import { homeCatalogQuery } from '../lib/home/catalog-query';
 const read=(p:string)=>readFileSync(p,'utf8');
 const header=read('components/site-header.tsx');
-assert.deepEqual([...header.slice(header.indexOf('const PRIMARY'),header.indexOf('const ALL_NAV')).matchAll(/label: "([^"]+)"/g)].map(m=>m[1]),['Terminal','Agents','Markets','Portfolio','Docs']);
+const shellNav=read('lib/product/shell-nav.ts');
+assert.match(shellNav,/label: "Terminal"/);assert.match(shellNav,/label: "Agents"/);assert.match(shellNav,/label: "Markets"/);assert.match(shellNav,/label: "Launchpad"/);assert.match(shellNav,/label: "Portfolio"/);assert.match(shellNav,/label: "More"/);
+assert.match(shellNav,/href: "\/docs", label: "Docs"/);
 for(const name of ['Compare','Categories','Narratives','Leaderboard','Analytics','Pair Passport','Pair Graph','AI DYOR'])assert(!header.includes(`label: "${name}"`));
 assert.match(header,/WalletButton/);
 assert.match(read('app/(public)/markets/page.tsx'), /href: "\/launch"/);
-const home=read('components/home-view.tsx');assert.match(home,/TERMINAL_HOME_HREF|Open Discovery Terminal/);assert.match(home,/TerminalAgents/);assert.doesNotMatch(home,/TerminalBoard/);assert.doesNotMatch(home,/useMarkets|useStats|DiscoveryNav|PairExamples/);
+// Terminal-first home (21a5392) renders TerminalBoard on /. The older ban matched the pre-terminal homepage, which only linked out to Discovery.
+const home=read('components/home-view.tsx');assert.match(home,/TerminalBoard/);assert.match(home,/TerminalAgents/);assert.doesNotMatch(home,/useMarkets|useStats|DiscoveryNav|PairExamples/);
 const table=read('components/home-markets.tsx');assert.match(table,/DEXOMO MARKETS/);assert.doesNotMatch(table,/Live Robinhood Markets|Uniswap V4|uniswap-v2/);assert.match(table,/limit:\s*25|limit = 25/);assert.match(table,/>Pair</);assert.match(table,/>Status</);
 const token={address:'0x01'},quote={address:'0x02'};const a={marketKey:'a',chainId:4663,base:token,quote,liquidityUsd:null,volume24hUsd:null,trades24h:null};
 const b={...a,marketKey:'b',volume24hUsd:'10',trades24h:1};const c={...a,marketKey:'c',liquidityUsd:'1'};

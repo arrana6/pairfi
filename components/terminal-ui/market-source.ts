@@ -4,8 +4,9 @@
  *  - "terminal": Robinhood Chain 4663. External, read-only market terminal, owned and indexed by DEXOMO ("Discovery").
  *  - "native":   DEXOMO native on chain 46630 (launchpad, DEXOMO markets, portfolio).
  *
- * Chains never mix on one Layer 1 surface. The selector built on this module (MarketSourceSwitch) is NAVIGATION
- * ONLY: it never reads or writes wallet, wagmi or chain configuration, and it adds no trading affordance.
+ * Chains never mix on one Layer 1 surface. MarketSourceSwitch is a presentational link pair kept for the
+ * design-system tests. Primary chrome does not mount it: "Native 46630" is Robinhood Chain Testnet, a real
+ * chain id, and not a wallet network mode. The switch never reads or writes wallet, wagmi, or chain configuration.
  *
  * Pure module: no React, no data fetching. All hrefs live here so that site-header.tsx never spells them out.
  */

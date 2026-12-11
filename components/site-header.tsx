@@ -1,30 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Menu, LineChart, Bot, ArrowLeftRight, Briefcase, BookOpen } from "lucide-react";
+import { Menu, LineChart, Bot, ArrowLeftRight, Rocket, Briefcase, Ellipsis } from "lucide-react";
 import { WalletButton } from "@/components/wallet-button";
 import { GlobalSearch } from "@/components/global-search";
 import { Logo } from "@/components/logo";
 import { PreviewState, previewKindFromConfig } from "@/components/preview-state";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { activeMarketSource, TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
-import { MarketSourceSwitch } from "@/components/terminal-ui/market-source-switch";
 import { useConfig } from "@/hooks/use-api";
+import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 import { activeChain, isTestnet } from "@/lib/chain/config";
+import { MOBILE_TAB_NAV, PRESERVED_ROUTES, SHELL_NAV, activeShellNav, isNativeMarketPath, type ShellNavId } from "@/lib/product/shell-nav";
 
-export const PRIMARY_NAV = [
-  { href: TERMINAL_HOME_HREF, label: "Terminal" },
-  { href: "/agents", label: "Agents" },
-  { href: "/markets", label: "Markets" },
-  { href: "/portfolio", label: "Portfolio" },
-  { href: "/docs", label: "Docs" },
-];
-const ALL_NAV = PRIMARY_NAV;
+if (SHELL_NAV.find((item) => item.id === "terminal")?.href !== TERMINAL_HOME_HREF) {
+  throw new Error("Terminal navigation must use TERMINAL_HOME_HREF");
+}
 
 export { Logo } from "@/components/logo";
+
+const ICONS: Record<ShellNavId, typeof LineChart> = {
+  terminal: LineChart,
+  agents: Bot,
+  markets: ArrowLeftRight,
+  launchpad: Rocket,
+  portfolio: Briefcase,
+  more: Ellipsis,
+};
 
 /** One line of the status rail above the bar. Plain text only: banners state facts and never carry actions. */
 function Banner({ tone, children }: { tone: "info" | "warn" | "alert" | "neutral"; children: ReactNode }) {
@@ -38,34 +42,33 @@ function Banner({ tone, children }: { tone: "info" | "warn" | "alert" | "neutral
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const [sourceReady, setSourceReady] = useState(false);
-  useEffect(() => {
-    setSourceReady(true);
-  }, []);
   const { data: config } = useConfig();
   const paused = config?.protocol?.tradingPaused || config?.protocol?.launchesPaused;
+  const onTerminal = activeShellNav(pathname) === "terminal";
+  const onNativeMarkets = isNativeMarketPath(pathname);
+  const showTestnet = isTestnet && !onTerminal;
   const liveData = config?.dataMode === "live";
   const preview = previewKindFromConfig(config);
-
-  // Banners follow the market source the page content actually belongs to (chains never mix on one surface).
-  const onDiscovery = sourceReady && activeMarketSource(pathname) === "terminal";
   const closeMenu = () => setMenuOpen(false);
 
   return (
     <>
+      <a href="#content" className="pf-skip">
+        Skip to content
+      </a>
       <div className="pf-terminal pf-chrome">
-        {onDiscovery && (
+        {onTerminal && (
           <Banner tone="info">
-            Robinhood Chain · 4663 · Discovery only{liveData ? " · Live" : ""}
+            Robinhood Chain · 4663 · Discovery only{liveData ? " · Live" : ""} · Indexed historical data. Not verified live liquidity.
           </Banner>
         )}
-        {config?.nativeAvailable === false && !onDiscovery ? (
-          <Banner tone="warn">
-            {config.nativeUnavailableReason ?? "DEXOMO native 46630 data is not configured."}
-          </Banner>
+        {onNativeMarkets && config?.nativeAvailable === false ? (
+          <Banner tone="warn">{config.nativeUnavailableReason ?? "DEXOMO native 46630 data is not configured."}</Banner>
         ) : null}
-        {isTestnet && !onDiscovery && (
-          <Banner tone="warn">DEXOMO TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only</Banner>
+        {showTestnet && (
+          <Banner tone="warn">
+            DEXOMO TESTNET BETA · {activeChain.name} · {activeChain.id} · Test assets only. Navigation does not change the wallet network.
+          </Banner>
         )}
         {preview && (
           <Banner tone="neutral">
@@ -82,49 +85,56 @@ export function SiteHeader() {
         )}
       </div>
       <header className="pf-terminal pf-chrome sticky top-0 z-40 border-b border-pf-line bg-pf-ink-0/90 backdrop-blur">
-        <div className="mx-auto flex h-[calc(var(--pf-header-h)-1px)] w-full max-w-[var(--pf-shell-max)] items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4">
+        <div className="mx-auto flex h-[calc(var(--pf-header-h)-1px)] w-full max-w-[var(--pf-shell-max)] items-center gap-2 px-3 sm:gap-3 sm:px-4">
           <Logo className="min-h-9 shrink-0" />
-          <MarketSourceSwitch chainIds="wide" className="hidden shrink-0 sm:inline-flex" />
-          <nav aria-label="Primary" className="hidden items-center lg:flex">
-            {PRIMARY_NAV.map((n) => {
-              const active = navActive(n.href, pathname);
-              return (
-                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className="pf-nav-link">
-                  {n.label}
-                </Link>
-              );
-            })}
+          <nav aria-label="Primary" className="pf-nav-scroll hidden lg:block" onKeyDown={moveFocus}>
+            <div className="flex w-max items-center">
+              {SHELL_NAV.map((item) => {
+                const active = activeShellNav(pathname) === item.id;
+                return (
+                  <Link key={item.id} href={item.href} aria-current={active ? "page" : undefined} className="pf-nav-link">
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
           </nav>
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            <GlobalSearch className="hidden w-44 md:block lg:w-52 xl:w-72" />
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
+            <GlobalSearch className="hidden w-32 sm:block md:w-40 lg:w-44 xl:w-64" />
             <WalletButton />
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu">
+                <Button variant="ghost" size="icon" className="min-h-11 min-w-11 lg:hidden" aria-label="Menu">
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="right" className="pf-terminal pf-chrome w-72 gap-0 overflow-y-auto border-pf-line-strong bg-pf-ink-1 p-0 text-pf-fg-1">
                 <SheetTitle className="sr-only">Navigation</SheetTitle>
                 <div className="flex flex-col gap-5 px-4 pb-6 pt-14">
-                  <GlobalSearch inline className="md:hidden" onNavigate={closeMenu} />
-                  <div>
-                    <p className="pf-t-xs mb-2 font-medium text-pf-fg-3">Market source</p>
-                    <MarketSourceSwitch variant="stacked" onNavigate={closeMenu} />
-                  </div>
-                  <nav aria-label="Menu" className="flex flex-col border-t border-pf-line">
-                    {ALL_NAV.map((n) => (
+                  <GlobalSearch inline className="sm:hidden" onNavigate={closeMenu} />
+                  <nav aria-label="Menu" className="flex flex-col border-t border-pf-line" onKeyDown={moveFocus}>
+                    {SHELL_NAV.map((item) => (
                       <Link
-                        key={n.href}
-                        href={n.href}
-                        aria-current={navActive(n.href, pathname) ? "page" : undefined}
+                        key={item.id}
+                        href={item.href}
+                        aria-current={activeShellNav(pathname) === item.id ? "page" : undefined}
                         onClick={closeMenu}
                         className="pf-menu-link"
                       >
-                        {n.label}
+                        {item.label}
                       </Link>
                     ))}
                   </nav>
+                  <div>
+                    <p className="pf-t-xs mb-2 font-medium text-pf-fg-3">Also available</p>
+                    <nav aria-label="Preserved routes" className="flex flex-col border-t border-pf-line">
+                      {PRESERVED_ROUTES.map((route) => (
+                        <Link key={route.href} href={route.href} onClick={closeMenu} className="pf-menu-link">
+                          {route.label}
+                        </Link>
+                      ))}
+                    </nav>
+                  </div>
                 </div>
               </SheetContent>
             </Sheet>
@@ -135,46 +145,32 @@ export function SiteHeader() {
   );
 }
 
-const MOBILE = [
-  { href: TERMINAL_HOME_HREF, label: "Terminal", icon: LineChart },
-  { href: "/agents", label: "Agents", icon: Bot },
-  { href: "/markets", label: "Markets", icon: ArrowLeftRight },
-  { href: "/portfolio", label: "Portfolio", icon: Briefcase },
-  { href: "/docs", label: "Docs", icon: BookOpen },
-];
-
-// "Terminal" owns Discovery/terminal routes; "Markets" owns every native launchpad route (launch, creator, pairs, tokens).
-function navActive(href: string, pathname: string) {
-  if (href === TERMINAL_HOME_HREF) return activeMarketSource(pathname) === "terminal";
-  if (href === "/markets") {
-    return (
-      pathname === "/markets" ||
-      pathname.startsWith("/markets/") ||
-      pathname.startsWith("/launch") ||
-      pathname.startsWith("/creator") ||
-      pathname.startsWith("/pairs") ||
-      pathname.startsWith("/tokens")
-    );
-  }
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
 export function MobileNav() {
   const pathname = usePathname();
+  const current = activeShellNav(pathname);
   return (
-    <nav
-      aria-label="Primary mobile"
-      className="pf-terminal pf-chrome fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-pf-line bg-pf-ink-0/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
-    >
-      {MOBILE.map((m) => {
-        const active = navActive(m.href, pathname);
+    <nav aria-label="Primary mobile" className="pf-terminal pf-chrome pf-mnav" onKeyDown={moveFocus}>
+      {MOBILE_TAB_NAV.map((item) => {
+        const Icon = ICONS[item.id];
+        const active = current === item.id;
         return (
-          <Link key={m.href} href={m.href} aria-current={active ? "page" : undefined} className="pf-mnav-link">
-            <m.icon className="size-4" aria-hidden="true" />
-            {m.label}
+          <Link key={item.id} href={item.href} aria-current={active ? "page" : undefined} aria-label={item.label} className="pf-mnav-link">
+            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <span className="pf-mnav-label">{item.shortLabel}</span>
           </Link>
         );
       })}
     </nav>
   );
+}
+
+function moveFocus(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+  const links = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>(":scope > a, :scope > div > a")];
+  const index = links.indexOf(document.activeElement as HTMLAnchorElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const next =
+    event.key === "Home" ? 0 : event.key === "End" ? links.length - 1 : event.key === "ArrowRight" ? (index + 1) % links.length : (index - 1 + links.length) % links.length;
+  links[next]?.focus();
 }

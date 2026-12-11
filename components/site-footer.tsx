@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
+import { PRESERVED_ROUTES, SHELL_NAV } from "@/lib/product/shell-nav";
 
 export function SiteFooter() {
+  const protocol = [
+    ...SHELL_NAV.map((item) => [item.label, item.href] as [string, string]),
+    ...PRESERVED_ROUTES.filter((route) => route.href === "/docs").map((route) => [route.label, route.href] as [string, string]),
+  ];
   return (
-    <footer className="pf-terminal pf-chrome mt-8 border-t border-pf-line pb-20 lg:pb-6">
+    <footer className="pf-terminal pf-chrome mt-8 border-t border-pf-line pb-[calc(3.25rem+env(safe-area-inset-bottom)+1.5rem)] lg:pb-6">
       <div className="mx-auto grid max-w-[var(--pf-shell-max)] gap-6 px-4 py-6 md:grid-cols-[2fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="pf-t-sm mt-3 max-w-sm text-pf-fg-3">
-            Terminal is indexed Robinhood Chain. Launch and trading stay in Markets.
+            Terminal reads indexed Robinhood Chain data. Launchpad on this shell does not deploy a token.
           </p>
         </div>
-        <FooterCol title="Protocol" links={[["Terminal", TERMINAL_HOME_HREF], ["Agents", "/agents"], ["Markets", "/markets"], ["Launch", "/launch"], ["Portfolio", "/portfolio"], ["Docs", "/docs"]]} />
+        <FooterCol title="Protocol" links={protocol} />
         <FooterCol title="Learn" links={[["What is DEXOMO?", "/docs"], ["Bonding curves", "/docs#bonding-curves"], ["Graduation", "/docs#graduation"], ["Risks", "/docs#risks"]]} />
       </div>
       <div className="pf-t-xs mx-auto max-w-[var(--pf-shell-max)] space-y-2 px-4 text-pf-fg-3">

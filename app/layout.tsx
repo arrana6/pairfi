@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: BRAND_TITLE, description: BRAND_DESCRIPTION, images: ["/dexomo-icon-mono.png"] },
 };
 
-export const viewport: Viewport = { themeColor: BRAND_THEME_COLOR, width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: BRAND_THEME_COLOR, width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
