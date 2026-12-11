@@ -16,7 +16,7 @@ export function SectionNav({ label, items }: { label: string; items: readonly { 
   }, [pathname]);
 
   return (
-    <nav aria-label={label} className="pf-terminal -mx-1 flex min-w-0 overflow-x-auto border-b border-pf-line" onKeyDown={moveFocus}>
+    <nav aria-label={label} className="pf-terminal -mx-1 flex min-w-0 flex-wrap border-b border-pf-line" onKeyDown={moveFocus}>
       {items.map((item) => {
         const active = sectionActive(item.href, pathname, hash);
         return (

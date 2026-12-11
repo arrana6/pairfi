@@ -21,11 +21,13 @@ export type ShellNavItem = {
   /** Longest matching prefix wins. "/" is handled only by the terminal rule. */
   activePrefixes: readonly string[];
   visible: "primary";
+  /** Phone tab bar. More stays in the menu so five labels keep a 44px target at 375px. */
+  mobileTab: boolean;
 };
 
 export const SHELL_NAV = [
-  { id: "terminal", href: "/", label: "Terminal", shortLabel: "Terminal", activePrefixes: ["/", "/discovery"], visible: "primary" },
-  { id: "agents", href: "/agents", label: "Agents", shortLabel: "Agents", activePrefixes: ["/agents"], visible: "primary" },
+  { id: "terminal", href: "/", label: "Terminal", shortLabel: "Terminal", activePrefixes: ["/", "/discovery"], visible: "primary", mobileTab: true },
+  { id: "agents", href: "/agents", label: "Agents", shortLabel: "Agents", activePrefixes: ["/agents"], visible: "primary", mobileTab: true },
   {
     id: "markets",
     href: "/markets",
@@ -33,6 +35,7 @@ export const SHELL_NAV = [
     shortLabel: "Markets",
     activePrefixes: ["/markets", "/pairs", "/tokens", "/assets", "/narratives", "/categories", "/compare", "/analytics", "/leaderboard"],
     visible: "primary",
+    mobileTab: true,
   },
   {
     id: "launchpad",
@@ -41,10 +44,14 @@ export const SHELL_NAV = [
     shortLabel: "Launchpad",
     activePrefixes: ["/launchpad", "/launch", "/creator"],
     visible: "primary",
+    mobileTab: true,
   },
-  { id: "portfolio", href: "/portfolio", label: "Portfolio", shortLabel: "Portfolio", activePrefixes: ["/portfolio", "/transactions"], visible: "primary" },
-  { id: "more", href: "/more", label: "More", shortLabel: "More", activePrefixes: ["/more", "/docs"], visible: "primary" },
+  { id: "portfolio", href: "/portfolio", label: "Portfolio", shortLabel: "Portfolio", activePrefixes: ["/portfolio", "/transactions"], visible: "primary", mobileTab: true },
+  { id: "more", href: "/more", label: "More", shortLabel: "More", activePrefixes: ["/more", "/docs"], visible: "primary", mobileTab: false },
 ] as const satisfies readonly ShellNavItem[];
+
+/** Bottom tabs. Desktop still shows every SHELL_NAV item, including More. */
+export const MOBILE_TAB_NAV = SHELL_NAV.filter((item) => item.mobileTab);
 
 /** Deep links that stay routable and are not primary tabs. */
 export const PRESERVED_ROUTES = [

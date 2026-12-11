@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TERMINAL_CHAIN_ID, NATIVE_CHAIN_ID, TERMINAL_HOME_HREF } from "../components/terminal-ui/market-source";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "../lib/chain/config";
-import { AGENT_SECTIONS, LAUNCHPAD_SECTIONS, MORE_SECTIONS, SHELL_NAV, activeShellNav, isNativeMarketPath } from "../lib/product/shell-nav";
+import { AGENT_SECTIONS, LAUNCHPAD_SECTIONS, MOBILE_TAB_NAV, MORE_SECTIONS, SHELL_NAV, activeShellNav, isNativeMarketPath } from "../lib/product/shell-nav";
 
 assert.equal(TERMINAL_CHAIN_ID, 4663);
 assert.equal(NATIVE_CHAIN_ID, 46630);
@@ -13,6 +13,8 @@ assert.equal(ROBINHOOD_CHAIN_ID, 4663);
 assert.equal(ROBINHOOD_TESTNET_CHAIN_ID, 46630);
 assert.equal(TERMINAL_HOME_HREF, "/");
 assert.equal(SHELL_NAV.find((item) => item.id === "terminal")?.href, TERMINAL_HOME_HREF);
+assert.deepEqual(MOBILE_TAB_NAV.map((item) => item.id), ["terminal", "agents", "markets", "launchpad", "portfolio"]);
+assert.equal(SHELL_NAV.find((item) => item.id === "more")?.mobileTab, false);
 
 assert.deepEqual(
   SHELL_NAV.map((item) => [item.label, item.href]),

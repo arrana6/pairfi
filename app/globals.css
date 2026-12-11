@@ -978,7 +978,7 @@
     bottom: 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     border-top: 1px solid var(--pf-line);
     background: color-mix(in oklab, var(--pf-ink-0) 95%, transparent);
     padding-bottom: env(safe-area-inset-bottom);
@@ -1054,13 +1054,14 @@
     border-color: var(--pf-line-strong);
     background-color: var(--pf-ink-2);
   }
-  /* Touch targets: 36px controls in the chrome on phones, tablets and any coarse pointer. */
+  /* Touch targets: 44px controls in the chrome on phones, tablets and any coarse pointer. */
   @media (max-width: 63.999rem), (pointer: coarse) {
     .pf-chrome [data-slot="button"] {
-      min-height: 2.25rem;
+      min-height: 2.75rem;
     }
     .pf-chrome [data-slot="button"][data-size="icon"] {
-      min-width: 2.25rem;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
     }
   }
 }

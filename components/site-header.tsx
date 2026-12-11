@@ -13,7 +13,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { useConfig } from "@/hooks/use-api";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 import { activeChain, isTestnet } from "@/lib/chain/config";
-import { PRESERVED_ROUTES, SHELL_NAV, activeShellNav, isNativeMarketPath, type ShellNavId } from "@/lib/product/shell-nav";
+import { MOBILE_TAB_NAV, PRESERVED_ROUTES, SHELL_NAV, activeShellNav, isNativeMarketPath, type ShellNavId } from "@/lib/product/shell-nav";
 
 if (SHELL_NAV.find((item) => item.id === "terminal")?.href !== TERMINAL_HOME_HREF) {
   throw new Error("Terminal navigation must use TERMINAL_HOME_HREF");
@@ -104,7 +104,7 @@ export function SiteHeader() {
             <WalletButton />
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menu">
+                <Button variant="ghost" size="icon" className="min-h-11 min-w-11 lg:hidden" aria-label="Menu">
                   <Menu className="size-4" />
                 </Button>
               </SheetTrigger>
@@ -150,7 +150,7 @@ export function MobileNav() {
   const current = activeShellNav(pathname);
   return (
     <nav aria-label="Primary mobile" className="pf-terminal pf-chrome pf-mnav" onKeyDown={moveFocus}>
-      {SHELL_NAV.map((item) => {
+      {MOBILE_TAB_NAV.map((item) => {
         const Icon = ICONS[item.id];
         const active = current === item.id;
         return (

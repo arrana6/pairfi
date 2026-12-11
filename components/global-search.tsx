@@ -100,9 +100,7 @@ export function GlobalSearch({
   const hasResults = rows.length > 0;
   const looksLikeAddress = looksLikeContractAddress(debounced);
   const looksLikePoolId = looksLikeV4PoolId(debounced);
-  const placeholder = terminalScope
-    ? "Search Robinhood markets"
-    : "Search DEXOMO or Robinhood markets";
+  const placeholder = "Search markets";
   const idleHint = terminalScope
     ? "Search Uniswap V2 and V4 pools on Robinhood Chain (4663) by name, symbol, token address, pool address, or V4 PoolId. Trading is not enabled."
     : "Search a DEXOMO token or a Robinhood Chain market by name, symbol, contract, or pool.";
@@ -124,7 +122,7 @@ export function GlobalSearch({
 
   return (
     <div ref={ref} className={cn("relative", className)} onBlur={(event) => { if (!inline && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <div className="flex h-8 items-center gap-2 rounded-md border bg-input/30 px-2.5 text-sm focus-within:border-ring">
+      <div className={cn("flex items-center gap-2 rounded-md border bg-input/30 px-2.5 text-sm focus-within:border-ring", inline ? "h-11" : "h-11 lg:h-8")}>
         {isFetching ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : <Search className="size-3.5 text-muted-foreground" />}
         <input
           ref={inputRef}

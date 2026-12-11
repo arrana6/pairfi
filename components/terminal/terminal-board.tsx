@@ -410,7 +410,7 @@ function SearchBox({ q, onSubmit, onClear }: { q: string; onSubmit: (value: stri
       <input
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Search token, symbol, contract or pool address"
+        placeholder="Token, symbol, or pool"
         aria-label="Search markets"
         enterKeyHint="search"
         className="h-11 w-full rounded-lg border border-[#282D35] bg-[#0D1015] pl-9 pr-24 text-base text-[#F8FAFC] placeholder:text-[#868686] transition-colors duration-150 focus:border-white/40 focus:outline-none motion-reduce:transition-none sm:text-sm"
