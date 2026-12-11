@@ -507,7 +507,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
         ledger={<MetricLedger model={model} />}
       />
 
-      <div className="fixed inset-x-0 bottom-[calc(3.25rem+env(safe-area-inset-bottom))] z-40 border-t border-pf-line bg-pf-ink-1/95 backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(var(--pf-mnav-h)+env(safe-area-inset-bottom))] z-40 border-t border-pf-line bg-pf-ink-1/95 backdrop-blur lg:hidden">
         <div className="flex items-center gap-1 pl-2">
           <Sparkles className="size-3.5 shrink-0 text-pf-accent" aria-hidden />
           <div className="min-w-0 flex-1">

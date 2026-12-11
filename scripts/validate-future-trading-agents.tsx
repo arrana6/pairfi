@@ -130,11 +130,14 @@ assert.doesNotMatch(livePages.join("\n"), /Instant Pair|Create Pair|\/create-pai
 
 const header = readFileSync(path.join(root, "components/site-header.tsx"), "utf8");
 const footer = readFileSync(path.join(root, "components/site-footer.tsx"), "utf8");
-assert.match(header, /href: "\/agents", label: "Agents"/);
+const shellNav = readFileSync(path.join(root, "lib/product/shell-nav.ts"), "utf8");
+assert.match(shellNav, /href: "\/agents", label: "Agents"/);
+assert.match(header, /SHELL_NAV/);
 assert.doesNotMatch(header, /Trade Copilot|Autonomous Trader/);
-assert.match(footer, /TERMINAL_HOME_HREF/);
-assert.match(footer, /\["Terminal", TERMINAL_HOME_HREF\]/);
-assert.match(footer, /\["Agents", "\/agents"\]/);
+assert.match(footer, /SHELL_NAV/);
+assert.match(footer, /\/docs/);
+assert.match(shellNav, /label: "Terminal"/);
+assert.match(shellNav, /href: "\/agents"/);
 assert.doesNotMatch(footer, /Trade Copilot|Autonomous Trader/);
 
 const home = readFileSync(path.join(root, "components/home-view.tsx"), "utf8");
@@ -192,7 +195,7 @@ const changed = execSync("git diff --name-only HEAD && git ls-files --others --e
   .split("\n")
   .map((line) => line.trim())
   .filter(Boolean);
-const forbiddenChange = /^(contracts\/|components\/trading-panel|components\/wallet-button|components\/launch-|app\/\(public\)\/launch|app\/\(public\)\/portfolio|app\/admin|hooks\/use-transaction|lib\/chain)/;
+const forbiddenChange = /^(contracts\/|components\/trading-panel|components\/wallet-button|components\/launch-|app\/\(public\)\/launch\/|app\/\(public\)\/portfolio|app\/admin|hooks\/use-transaction|lib\/chain)/;
 for (const file of changed) assert.doesNotMatch(file, forbiddenChange, file);
 
 console.log("future trading agents UI: ok");

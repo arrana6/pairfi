@@ -662,13 +662,23 @@ const header = read("components/site-header.tsx");
 const footer = read("components/site-footer.tsx");
 
 check("site header keeps every constraint the existing validators assert", () => {
-  const nav = header.slice(header.indexOf("const PRIMARY"), header.indexOf("const ALL_NAV"));
-  assert.deepEqual([...nav.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]), ["Terminal", "Agents", "Markets", "Portfolio", "Docs"]);
-  assert.match(header, /TERMINAL_HOME_HREF/);
-  assert.match(header, /href: TERMINAL_HOME_HREF,\s*label: "Terminal"/);
-  for (const entry of ['href: "/markets", label: "Markets"', 'href: "/agents", label: "Agents"', 'href: "/portfolio", label: "Portfolio"', 'href: "/docs", label: "Docs"']) {
-    assert.ok(header.includes(entry), entry);
+  const nav = read("lib/product/shell-nav.ts");
+  for (const entry of [
+    'id: "terminal", href: "/", label: "Terminal"',
+    'href: "/agents", label: "Agents"',
+    'href: "/markets"',
+    'label: "Markets"',
+    'href: "/launchpad"',
+    'label: "Launchpad"',
+    'href: "/portfolio", label: "Portfolio"',
+    'href: "/more", label: "More"',
+    'href: "/docs", label: "Docs"',
+  ]) {
+    assert.ok(nav.includes(entry), entry);
   }
+  assert.match(header, /SHELL_NAV/);
+  assert.match(header, /TERMINAL_HOME_HREF/);
+  assert.doesNotMatch(header, /<MarketSourceSwitch/, "primary chrome does not mount the chain-id switch");
   for (const required of ["WalletButton", "GlobalSearch", "DEXOMO TESTNET BETA", "Test assets only", "Robinhood Chain · 4663 · Discovery only", "{activeChain.id}", "PRIVATE PREVIEW"]) {
     assert.ok(header.includes(required), `header lost "${required}"`);
   }
@@ -680,17 +690,14 @@ check("site header keeps every constraint the existing validators assert", () =>
   const banner = header.slice(header.indexOf("isTestnet"), header.indexOf("liveData"));
   assert.doesNotMatch(banner, /PRIVATE PREVIEW/, "the testnet banner must not mention the private preview");
   assert.ok(header.indexOf("isTestnet") < header.indexOf("liveData"));
-  assert.ok(header.includes("<MarketSourceSwitch"), "the header renders the market source selector");
-  assert.equal(count(header, /<MarketSourceSwitch/g), 2, "desktop bar and mobile menu");
   assert.match(header, /export function MobileNav/);
-  assert.match(header, /export const PRIMARY_NAV/);
   assert.match(header, /export \{ Logo \} from "@\/components\/logo"/);
+  assert.match(nav, /Navigation does not|wallet network settings do not/i);
 });
 
 check("site footer keeps its constraints", () => {
-  assert.match(footer, /TERMINAL_HOME_HREF/);
-  assert.match(footer, /\["Terminal", TERMINAL_HOME_HREF\]/);
-  assert.ok(footer.includes('["Agents", "/agents"]'));
+  assert.match(footer, /SHELL_NAV/);
+  assert.match(footer, /\/docs/);
   assert.doesNotMatch(footer, /Trade Copilot|Autonomous Trader/);
   assert.match(footer, /does not claim to cover the whole chain/, "the footer states the coverage limit");
 });

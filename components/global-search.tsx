@@ -76,8 +76,10 @@ export function GlobalSearch({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "/" && !isTypingTarget(e.target)) {
+        const input = inputRef.current;
+        if (!input || input.getClientRects().length === 0) return;
         e.preventDefault();
-        inputRef.current?.focus();
+        input.focus();
         setOpen(true);
       }
     };

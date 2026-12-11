@@ -13,7 +13,9 @@ import {
 import { AGENT_TEMPLATES } from "@/lib/agents/definitions/templates";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
 import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
+import { SectionNav } from "@/components/shell/section-nav";
 import type { MyAgentCard } from "@/lib/agents/definitions/service";
+import { AGENT_SECTIONS } from "@/lib/product/shell-nav";
 
 const ICONS = {
   "pair-scout": Compass,
@@ -67,6 +69,12 @@ export function AgentsDirectory({
           </Link>
         </div>
       </header>
+
+      <SectionNav label="Agent sections" items={AGENT_SECTIONS} />
+      <p className="text-sm text-muted-foreground">
+        Research and Scanners open the existing DYOR and Pair Scout pages. Trade Copilot and Auto Pilot stay disabled.
+        The paper-agent draft is not copied into this shell, so nothing here can simulate a fill or sign.
+      </p>
 
       {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
 
