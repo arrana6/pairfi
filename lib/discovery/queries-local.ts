@@ -5,6 +5,7 @@ import { isUsdPegQuote } from "./pricing";
 import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
+import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-plan";
 import { freshnessFromCheckpoints } from "./chain-freshness";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
@@ -396,6 +397,10 @@ export async function getDiscoveryAsset(chainId: number, address: string) {
 export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()) {
   const query = q.trim();
   if (!query) return { assets: [], markets: [] };
+  const blocked = discoverySearchShortCircuit({ q: query, chainId });
+  if (blocked) {
+    return { assets: [], markets: [], caSearch: blocked.caSearch, queryStatus: blocked.queryStatus };
+  }
   const addr = normalizeDiscoveryAddress(query);
   const poolId = /^0x[a-fA-F0-9]{64}$/.test(query) ? query.toLowerCase() : null;
   if (!addr && !poolId && query.length < 2) return { assets: [], markets: [] };
@@ -445,6 +450,10 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
   });
   const { assets: assetMap, venues } = await maps(chainId, found.markets);
   for (const a of found.assets) assetMap.set(a.id, a);
+  const annotated = annotateIndexedSearch(
+    { assets: found.assets, markets: found.markets },
+    { q: query, chainId },
+  );
   return {
     assets: found.assets.map((a) => ({
       address: a.address,
@@ -453,6 +462,7 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       metadataStatus: a.metadataStatus,
     })),
     markets: found.markets.map((m) => marketView(m, assetMap, venues)),
+    caSearch: annotated.caSearch,
   };
 }
 

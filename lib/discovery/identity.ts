@@ -10,6 +10,12 @@ import {
 import type { DiscoveryClassification, QuoteDecision } from "./types";
 import { CANONICAL_QUOTE_RANK } from "./constants";
 
+export function invalidHexMarketQuery(value: string): boolean {
+  const trimmed = value.trim();
+  if (!/^0x/i.test(trimmed)) return false;
+  return !/^0x[0-9a-fA-F]{40}$/.test(trimmed) && !/^0x[0-9a-fA-F]{64}$/.test(trimmed);
+}
+
 export function normalizeDiscoveryAddress(value: string | null | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
