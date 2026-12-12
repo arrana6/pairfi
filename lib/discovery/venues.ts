@@ -175,7 +175,7 @@ export function documentedButDisabledVenues() {
       factory: ROBINHOOD_V3_FACTORY_DOCUMENTED,
       status: "DOCUMENTED_NOT_ENABLED",
       poolCreationEvent: "PoolCreated(address,address,uint24,int24,address)",
-      reason: "Official 4663 factory is listed by Uniswap. Per-pool Swap indexing is deferred until a dedicated adapter is validated.",
+      reason: "Factory address is documented. No approved deployment block is recorded, so the live poller stays disabled.",
       source: "https://github.com/Uniswap/contracts/blob/main/deployments/4663.md",
     },
   ];

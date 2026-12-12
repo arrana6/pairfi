@@ -10,6 +10,9 @@ import type {
   V2PairCreatedDecoded,
   V2SwapDecoded,
   V2SyncDecoded,
+  V3LiquidityDecoded,
+  V3PoolCreatedDecoded,
+  V3SwapDecoded,
   V4InitializeEvent,
   V4ModifyLiquidityDecoded,
   V4SwapDecoded,
@@ -47,6 +50,22 @@ export const V2_SWAP_EVENT = parseAbiItem(
 
 export const V2_SYNC_EVENT = parseAbiItem(
   "event Sync(uint112 reserve0, uint112 reserve1)",
+);
+
+export const V3_POOL_CREATED_EVENT = parseAbiItem(
+  "event PoolCreated(address indexed token0, address indexed token1, uint24 indexed fee, int24 tickSpacing, address pool)",
+);
+
+export const V3_SWAP_EVENT = parseAbiItem(
+  "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
+);
+
+export const V3_MINT_EVENT = parseAbiItem(
+  "event Mint(address sender, address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
+);
+
+export const V3_BURN_EVENT = parseAbiItem(
+  "event Burn(address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
 );
 
 export const STATE_VIEW_ABI = [
@@ -306,4 +325,68 @@ export function decodeV2Sync(log: { data: Hex; topics: readonly Hex[] }): V2Sync
   const args = decode<{ reserve0: bigint; reserve1: bigint }>([V2_SYNC_EVENT], log, "Sync");
   if (!args) return null;
   return args;
+}
+
+export function decodeV3PoolCreated(log: { data: Hex; topics: readonly Hex[] }): V3PoolCreatedDecoded | null {
+  const args = decode<{
+    token0: Address;
+    token1: Address;
+    fee: number;
+    tickSpacing: number;
+    pool: Address;
+  }>([V3_POOL_CREATED_EVENT], log, "PoolCreated");
+  if (!args || !isAddress(args.token0) || !isAddress(args.token1) || !isAddress(args.pool)) return null;
+  return {
+    token0: args.token0,
+    token1: args.token1,
+    fee: Number(args.fee),
+    tickSpacing: Number(args.tickSpacing),
+    pool: args.pool,
+  };
+}
+
+export function decodeV3Swap(log: { data: Hex; topics: readonly Hex[] }): V3SwapDecoded | null {
+  const args = decode<{
+    sender: Address;
+    recipient: Address;
+    amount0: bigint;
+    amount1: bigint;
+    sqrtPriceX96: bigint;
+    liquidity: bigint;
+    tick: number;
+  }>([V3_SWAP_EVENT], log, "Swap");
+  if (!args || !isAddress(args.sender) || !isAddress(args.recipient)) return null;
+  return { ...args, tick: Number(args.tick) };
+}
+
+export function decodeV3Mint(log: { data: Hex; topics: readonly Hex[] }): V3LiquidityDecoded | null {
+  return decodeV3Liquidity([V3_MINT_EVENT], log, "Mint");
+}
+
+export function decodeV3Burn(log: { data: Hex; topics: readonly Hex[] }): V3LiquidityDecoded | null {
+  return decodeV3Liquidity([V3_BURN_EVENT], log, "Burn");
+}
+
+function decodeV3Liquidity(
+  abi: readonly unknown[],
+  log: { data: Hex; topics: readonly Hex[] },
+  eventName: "Mint" | "Burn",
+): V3LiquidityDecoded | null {
+  const args = decode<{
+    owner: Address;
+    tickLower: number;
+    tickUpper: number;
+    amount: bigint;
+    amount0: bigint;
+    amount1: bigint;
+  }>(abi, log, eventName);
+  if (!args || !isAddress(args.owner)) return null;
+  return {
+    owner: args.owner,
+    tickLower: Number(args.tickLower),
+    tickUpper: Number(args.tickUpper),
+    amount: args.amount,
+    amount0: args.amount0,
+    amount1: args.amount1,
+  };
 }
