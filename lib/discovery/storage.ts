@@ -2,6 +2,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
 import { assertDiscoveryFencePresent, currentWriterFence, guardWriterFence } from "@/lib/discovery/writer-fence";
 import { discoveryStoragePolicy, modeForBytes, type StorageMode, type StoragePolicy } from "./storage-policy";
+import { pruneExpiredCanonicalBlocks } from "./canonical-store";
 import { isStorageFullError } from "./db-retry";
 
 type Db = typeof prisma;
@@ -36,6 +37,7 @@ export async function pruneDiscovery(db: Db = prisma, now = new Date(), policy =
     // No public V1 reader uses historical liquidity. Current liquidity lives on DiscoveredMarket.
     count += await tx.$executeRaw`DELETE FROM "LiquiditySnapshot" WHERE ctid IN
       (SELECT ctid FROM "LiquiditySnapshot" LIMIT ${policy.batch} FOR UPDATE SKIP LOCKED)`;
+    count += await pruneExpiredCanonicalBlocks(tx);
     return count;
   }, { timeout: 8000, maxWait: 1000 });
 }

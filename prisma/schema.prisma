@@ -754,6 +754,20 @@ model DiscoveryIndexerState {
   @@unique([chainId, venueId])
 }
 
+/// Verified block identity for one discovery projector. A block number is not a hash.
+/// DDL: docs/discovery/discovery-canonical-block-v1.sql. Not applied to pairfi_discovery.
+model CanonicalBlock {
+  projector      String
+  chainId        Int
+  number         BigInt
+  hash           String
+  parentHash     String
+  blockTimestamp DateTime?
+
+  @@id([projector, chainId, number])
+  @@index([projector, chainId, hash])
+}
+
 // Bounded derived metrics. No raw-event dependency; cursor is the replay watermark.
 model DiscoveryMetricBucket {
   marketId    String

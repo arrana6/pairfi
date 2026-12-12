@@ -12,6 +12,7 @@ import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { discoveryStorage } from "./storage";
 import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
 import { applyLiveWindow, type LiveStorageWindow } from "./live-storage";
+import type { CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
 import type {
@@ -79,7 +80,8 @@ async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Prom
 }
 
 export type PersistOptions = { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean;
-  skipSnapshots?: boolean; skipSwaps?: boolean; deferClear?: boolean; liveWindow?: LiveStorageWindow };
+  skipSnapshots?: boolean; skipSwaps?: boolean; deferClear?: boolean; liveWindow?: LiveStorageWindow;
+  canonicalBlocks?: CanonicalRecord[] };
 
 export async function persistEngine(
   engine: DiscoveryEngine,
@@ -292,7 +294,7 @@ export async function persistEngineThenCheckpoint(
           skipCandles: true,
           skipSnapshots: true,
         }));
-        await applyLiveWindow(tx, store, next, window, mode);
+        await applyLiveWindow(tx, store, next, window, mode, new Date(), opts.canonicalBlocks ?? []);
       }, { timeout: 30_000, maxWait: 5000 }));
       store.upsertCheckpoint(next);
       store.clearDirty();

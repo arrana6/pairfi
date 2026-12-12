@@ -5,6 +5,7 @@ import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
 import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
+import { persistCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { humanAmount, isUsdPegQuote } from "./pricing";
 
@@ -25,9 +26,9 @@ export async function commitLiveWindow(store: MemoryDiscoveryStore, next: Discov
   }, {timeout:30_000,maxWait:5000});
 }
 
-/** Caller owns the transaction. Snapshot rows are written before the checkpoint upsert. */
+/** Caller owns the transaction. Snapshot and canonical rows are written before the checkpoint upsert. */
 export async function applyLiveWindow(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
-  window: LiveStorageWindow, mode: StorageMode, now = new Date()) {
+  window: LiveStorageWindow, mode: StorageMode, now = new Date(), canonicalBlocks: CanonicalRecord[] = []) {
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   const policy = discoveryStoragePolicy();
   const writes = derivedWrites(mode);
@@ -70,8 +71,9 @@ export async function applyLiveWindow(tx: Prisma.TransactionClient, store: Memor
   const snapshots = [...store.snapshots].filter((row) =>
     row.marketId.startsWith(id + ":") && row.blockNumber >= window.from && row.blockNumber <= next.lastBlock
     && (!cursor || row.blockNumber > cursor.lastBlock));
-  await persistV2LiquiditySnapshots(tx, snapshots);
-  await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
+    await persistV2LiquiditySnapshots(tx, snapshots);
+    await persistCanonicalBlocks(tx, { chainId: next.chainId, venueId: next.venueId, blocks: canonicalBlocks });
+    await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
     VALUES (${id},${next.lastBlock},${since},${window.toTime}) ON CONFLICT (id) DO UPDATE SET
     "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
   await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock}});

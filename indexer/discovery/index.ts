@@ -185,6 +185,7 @@ async function runVenue(input: {
         from,
         to,
         checkpointBlock: cp?.lastBlock ?? null,
+        durable: true,
         store: input.store,
         readHeader: async (number) => {
           const block = await withRpcRetry(() => input.client.getBlock({ blockNumber: number }));
@@ -242,6 +243,7 @@ async function runVenue(input: {
         skipCandles: catchUp,
         skipSnapshots: catchUp,
         skipSwaps: catchUp,
+        canonicalBlocks: canonical.record,
       });
       const resumeFrom = next.safeBlock + 1n;
       if (resumeFrom <= latest && memoryRangeCap == null) {

@@ -53,6 +53,7 @@
     "validate:discovery-writer-startup": "tsx scripts/validate-discovery-writer-startup.ts",
     "validate:discovery-liquidity": "tsx scripts/validate-discovery-liquidity.ts",
     "validate:discovery-canonical": "tsx scripts/validate-discovery-canonical.ts",
+    "validate:discovery-canonical-pg": "tsx scripts/validate-discovery-canonical-pg.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
     "validate:home-markets-v1": "tsx scripts/validate-home-markets-v1.ts",

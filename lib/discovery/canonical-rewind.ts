@@ -1,6 +1,7 @@
+import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
 import { checkpointId } from "@/lib/discovery/identity";
-import type { CanonicalHeader } from "@/lib/indexer/canonical";
+import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
 import {
   WriterFenceRequired,
   assertDiscoveryFencePresent,
@@ -20,6 +21,7 @@ type SwapRow = IdRow & {
 type MarketRow = { id: string; tradeCount: number; buyCount: number; sellCount: number };
 
 export type EvidenceTx = {
+  $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
   discoveredSwap: {
     findMany: (args: unknown) => Promise<SwapRow[]>;
     deleteMany: (args: unknown) => Promise<{ count: number }>;
@@ -66,16 +68,28 @@ export async function rewindDiscoveryEvidence(
   const marketIds = [...new Set([...swaps.map((row) => row.marketId), ...snapshots.map((row) => row.marketId)])];
   if (swaps.length) await tx.discoveredSwap.deleteMany({ where: { id: { in: swaps.map((row) => row.id) } } });
   if (snapshots.length) await tx.liquiditySnapshot.deleteMany({ where: { id: { in: snapshots.map((row) => row.id) } } });
-  const removedCandles = marketIds.length
-    ? await tx.discoveredCandle.deleteMany({
-        where: { marketId: { in: marketIds }, openTime: { gte: input.orphanNotBefore } },
-      })
-    : { count: 0 };
+  let removedCandles = 0;
   if (marketIds.length) {
-    await tx.discoveryMetricBucket.deleteMany({
-      where: { marketId: { in: marketIds }, openTime: { gte: input.orphanNotBefore } },
-    });
+    const ids = Prisma.join(marketIds);
+    removedCandles = Number(await tx.$executeRaw`
+      DELETE FROM "DiscoveredCandle"
+      WHERE "marketId" IN (${ids})
+        AND "openTime" + CASE "interval"
+          WHEN '5m' THEN interval '5 minutes'
+          WHEN '1h' THEN interval '1 hour'
+          WHEN '1d' THEN interval '1 day'
+          ELSE interval '5 minutes'
+        END > ${input.orphanNotBefore}`);
+    await tx.$executeRaw`
+      DELETE FROM "DiscoveryMetricBucket"
+      WHERE "marketId" IN (${Prisma.join(marketIds)})
+        AND "openTime" + interval '5 minutes' > ${input.orphanNotBefore}`;
   }
+  await tx.$executeRaw`
+    DELETE FROM "CanonicalBlock"
+    WHERE projector = ${discoveryProjector(input.chainId, input.venueId)}
+      AND "chainId" = ${input.chainId}
+      AND number > ${input.ancestor.number}`;
   const markets = marketIds.length
     ? await tx.discoveredMarket.findMany({ where: { id: { in: marketIds } } })
     : [];
@@ -123,7 +137,7 @@ export async function rewindDiscoveryEvidence(
       data: { lastBlock: input.ancestor.number, through: input.orphanNotBefore },
     });
   }
-  return { snapshots: snapshots.length, swaps: swaps.length, candles: removedCandles.count };
+  return { snapshots: snapshots.length, swaps: swaps.length, candles: removedCandles };
 }
 
 export async function commitCanonicalRewind(input: {

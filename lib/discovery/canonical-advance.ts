@@ -1,5 +1,7 @@
 import { canonicalJournal } from "./canonical-journal";
+import { loadCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
 import { commitCanonicalRewind, forgetOrphanedEvidence } from "./canonical-rewind";
+import { prisma } from "@/lib/discovery/db";
 import {
   CANONICAL_REORG_BOUND,
   canonicalHash,
@@ -15,8 +17,8 @@ import {
 
 export class CanonicalAdvanceRefused extends Error {
   readonly reason: string;
-  constructor(reason: string) {
-    super(`Canonical advance refused: ${reason}. The checkpoint was not moved.`);
+  constructor(reason: string, detail?: string) {
+    super(detail ?? `Canonical advance refused: ${reason}. The checkpoint was not moved.`);
     this.name = "CanonicalAdvanceRefused";
     this.reason = reason;
   }
@@ -31,12 +33,18 @@ type HeaderRead = {
 
 export type CanonicalStore = Parameters<typeof forgetOrphanedEvidence>[0];
 
-function headerFrom(number: bigint, block: HeaderRead): CanonicalHeader {
+function headerFrom(number: bigint, block: HeaderRead): CanonicalRecord {
   const header = { number, hash: block.hash ?? "", parentHash: block.parentHash ?? "" };
   if (!canonicalHash(header.hash) || !canonicalHash(header.parentHash) || block.number !== number) {
     throw new CanonicalAdvanceRefused("malformed");
   }
-  return { number, hash: header.hash.toLowerCase(), parentHash: header.parentHash.toLowerCase() };
+  const timestamp = block.timestamp == null ? null : new Date(Number(block.timestamp) * 1000);
+  return {
+    number,
+    hash: header.hash.toLowerCase(),
+    parentHash: header.parentHash.toLowerCase(),
+    timestamp: timestamp && Number.isFinite(timestamp.getTime()) ? timestamp : null,
+  };
 }
 
 function statusFor(
@@ -66,12 +74,30 @@ export async function assessIndexerWindow(input: {
   checkpointBlock: bigint | null;
   readHeader: (number: bigint) => Promise<HeaderRead>;
   store?: CanonicalStore;
-}): Promise<{ rewound: boolean; ancestor: bigint | null; record: CanonicalHeader[] }> {
+  /** Load CanonicalBlock rows before trusting a checkpoint. Offline fixtures leave this false. */
+  durable?: boolean;
+}): Promise<{ rewound: boolean; ancestor: bigint | null; record: CanonicalRecord[] }> {
   if (input.to < input.from) throw new CanonicalAdvanceRefused("empty");
   const projector = discoveryProjector(input.chainId, input.venueId);
+  if (input.durable && !canonicalJournal.tip(projector)) {
+    try {
+      const stored = await loadCanonicalBlocks(prisma, input.chainId, input.venueId);
+      if (stored.length) canonicalJournal.replace(projector, stored);
+    } catch {
+      throw new CanonicalAdvanceRefused(
+        "canonical-table-absent",
+        "Canonical advance refused: CanonicalBlock is not readable. Apply docs/discovery/discovery-canonical-block-v1.sql on the approved database before indexing. The checkpoint was not moved.",
+      );
+    }
+  }
   const previous = canonicalJournal.tip(projector);
   if (input.checkpointBlock != null && (previous == null || previous.number !== input.checkpointBlock)) {
-    throw new CanonicalAdvanceRefused("unverified");
+    throw new CanonicalAdvanceRefused(
+      previous == null ? "unverified" : "checkpoint-hash-mismatch",
+      previous == null
+        ? "Canonical advance refused: checkpoint has no durable CanonicalBlock hash. Do not invent one from the block number. Use planLegacyCheckpointResync for the bounded header range. The checkpoint was not moved."
+        : `Canonical advance refused: checkpoint block ${input.checkpointBlock.toString()} does not match stored hash at block ${previous.number.toString()}. The checkpoint was not moved.`,
+    );
   }
   const numbers = canonicalHeaderNumbers(input.from, input.to, previous?.number ?? null);
   const blocks = await Promise.all(numbers.map(async (number) => headerFrom(number, await input.readHeader(number))));

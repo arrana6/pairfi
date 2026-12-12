@@ -8,6 +8,7 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 import { canonicalJournal } from "@/lib/discovery/canonical-journal";
 import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
 import { rewindDiscoveryEvidence } from "@/lib/discovery/canonical-rewind";
+import { planLegacyCheckpointResync } from "@/lib/discovery/canonical-store";
 import { classifyIndexingFreshness, freshnessFromCheckpoints } from "@/lib/discovery/chain-freshness";
 import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
 import { DISCOVERY_HEAD_PUBLICATION_ENABLED, planHeadPublication } from "@/lib/discovery/head-publication";
@@ -109,8 +110,15 @@ async function main() {
   let checkpoint = { id: "4663:uniswap-v2", lastBlock: 10n, safeBlock: 10n };
   let cursor = { id: "4663:uniswap-v2", lastBlock: 10n };
   let candleDeletes = 0;
+  let canonicalDeletes = 0;
   const markets = [{ id: marketId, tradeCount: 4, buyCount: 3, sellCount: 1 }];
   const tx = {
+    $executeRaw: async (strings: TemplateStringsArray) => {
+      const sql = strings.join(" ");
+      if (sql.includes("DiscoveredCandle")) candleDeletes += 1;
+      if (sql.includes("CanonicalBlock")) canonicalDeletes += 1;
+      return 1;
+    },
     discoveredSwap: {
       findMany: async (args: { where: Parameters<typeof whereMatch>[1] }) => swaps.filter((row) => whereMatch(row, args.where)),
       deleteMany: async (args: { where: { id: { in: string[] } } }) => {
@@ -163,6 +171,7 @@ async function main() {
   assert.equal(checkpoint.safeBlock, 7n);
   assert.equal(cursor.lastBlock, 7n);
   assert.equal(candleDeletes, 1);
+  assert.equal(canonicalDeletes, 1);
   assert.equal(markets[0]!.tradeCount, 3);
 
   canonicalJournal.reset();
@@ -181,8 +190,12 @@ async function main() {
       checkpointBlock: 10n,
       readHeader: async () => { throw new Error("header read is not identity"); },
     }),
-    (err: unknown) => err instanceof CanonicalAdvanceRefused && err.reason === "unverified",
+    (err: unknown) => err instanceof CanonicalAdvanceRefused && err.reason === "unverified" && /do not invent one/i.test(err.message),
   );
+  const legacy = planLegacyCheckpointResync(100n);
+  assert.equal(legacy.writes, false);
+  assert.equal(legacy.fromBlock, 36n);
+  assert.equal(legacy.toBlock, 100n);
 
   const now = Date.parse("2026-12-12T00:00:00Z");
   const recent = new Date(now - 1_000).toISOString();
