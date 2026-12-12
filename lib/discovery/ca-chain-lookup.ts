@@ -60,6 +60,8 @@ export type IdentifyContractInput = {
   /** Facts this provider cannot invent. Tests and a future coverage worker pass them. */
   chainObservations?: ChainObservation;
   now?: () => string;
+  /** Test clock for the shared lookup deadline. Production uses Date.now. */
+  clock?: () => number;
 };
 
 export type MetadataField = { status: "ok" | "missing" | "reverted" | "malformed"; value?: string | number };
@@ -91,11 +93,18 @@ export function caChainLookupEnabled(env: LookupEnv = process.env): boolean {
 class Budget {
   calls = 0;
   inFlight = 0;
-  constructor(private readonly timeoutMs: number) {}
+  private readonly started: number;
+
+  /** One deadline for every sequential call. It does not reset per call. */
+  constructor(private readonly timeoutMs: number, private readonly clock: () => number = Date.now) {
+    this.started = clock();
+  }
 
   async run<T>(work: () => Promise<T>): Promise<T> {
     if (this.calls >= CA_LOOKUP_MAX_CALLS) throw new Error("request budget exhausted");
     if (this.inFlight >= CA_LOOKUP_MAX_IN_FLIGHT) throw new Error("concurrency limit");
+    const remaining = this.timeoutMs - (this.clock() - this.started);
+    if (remaining <= 0) throw new Error("rpc timeout");
     this.calls += 1;
     this.inFlight += 1;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -103,7 +112,7 @@ class Budget {
       return await Promise.race([
         work(),
         new Promise<T>((_, reject) => {
-          timer = setTimeout(() => reject(new Error("rpc timeout")), this.timeoutMs);
+          timer = setTimeout(() => reject(new Error("rpc timeout")), remaining);
         }),
       ]);
     } finally {
@@ -167,6 +176,70 @@ function decodeDecimals(data: string): { ok: true; value: number } | { ok: false
 
 function blank(status: MetadataField["status"]): MetadataField {
   return { status };
+}
+
+export type ContractClass = "erc20_like" | "proxy_incomplete" | "non_token" | "unknown";
+
+/** Classify from code and metadata already in hand. This does not call a provider. */
+export function classifyContractEvidence(input: {
+  code: string | null;
+  decimals?: string | null;
+  symbol?: string | null;
+  name?: string | null;
+}): {
+  classification: ContractClass;
+  metadataStatus: ContractIdentification["metadataStatus"];
+  proxySuspected: boolean;
+  legitimacyProven: false;
+  verificationState: "unverified";
+  tradable: false;
+} {
+  const unread = {
+    classification: "unknown" as const,
+    metadataStatus: "not_read" as const,
+    proxySuspected: false,
+    legitimacyProven: false as const,
+    verificationState: "unverified" as const,
+    tradable: false as const,
+  };
+  if (input.code == null || !/^0x[0-9a-fA-F]*$/.test(input.code) || emptyCode(input.code)) return unread;
+  const proxy = proxySuspected(input.code);
+  const attempted = input.decimals != null || input.symbol != null || input.name != null;
+  if (!attempted) {
+    return { ...unread, proxySuspected: proxy, classification: proxy ? "proxy_incomplete" : "unknown" };
+  }
+  const decimals = decodeDecimals(input.decimals ?? "0x");
+  const symbol = decodeString(input.symbol ?? "0x");
+  const name = decodeString(input.name ?? "0x");
+  const interfaceOk = decimals.ok && symbol.ok && name.ok;
+  if (proxy) {
+    return {
+      classification: "proxy_incomplete",
+      metadataStatus: interfaceOk ? "nonstandard" : "not_a_token_interface",
+      proxySuspected: true,
+      legitimacyProven: false,
+      verificationState: "unverified",
+      tradable: false,
+    };
+  }
+  if (interfaceOk) {
+    return {
+      classification: "erc20_like",
+      metadataStatus: "token_interface",
+      proxySuspected: false,
+      legitimacyProven: false,
+      verificationState: "unverified",
+      tradable: false,
+    };
+  }
+  return {
+    classification: "non_token",
+    metadataStatus: "not_a_token_interface",
+    proxySuspected: false,
+    legitimacyProven: false,
+    verificationState: "unverified",
+    tradable: false,
+  };
 }
 
 export async function identifyContract(input: IdentifyContractInput): Promise<ContractIdentification> {
@@ -234,7 +307,7 @@ export async function identifyContract(input: IdentifyContractInput): Promise<Co
     };
   }
 
-  const budget = new Budget(CA_LOOKUP_TIMEOUT_MS);
+  const budget = new Budget(CA_LOOKUP_TIMEOUT_MS, input.clock);
   const provider = input.provider;
   try {
     const chainId = await budget.run(() => provider.chainId());
@@ -386,24 +459,47 @@ async function readField(
   }
 }
 
+export type DiscoveredContractEvidence = {
+  classification: ContractClass;
+  canonical: boolean;
+};
+
 export type ContractCatalog = {
   findIndexed(address: string, chainId: number): Promise<{ assets: number; markets: readonly IndexedMarketEvidence[] }>;
+  findDiscovered?(address: string, chainId: number): Promise<DiscoveredContractEvidence | null>;
 };
 
 export type IdentityEvidence =
   | "indexed"
+  | "discovered_without_market"
   | "identified_unindexed"
   | "code_without_metadata"
   | "no_code"
   | "proxy_incomplete"
+  | "unknown"
   | "unavailable"
   | "disabled"
   | "invalid"
   | "wrong_chain"
   | "v4_pool_id";
 
+export type ContractSearchStanding =
+  | "indexed_with_market"
+  | "discovered_without_market"
+  | "unindexed_contract"
+  | "unknown"
+  | "unavailable"
+  | "non_token"
+  | "no_code"
+  | "proxy_incomplete"
+  | "v4_pool_id"
+  | "invalid"
+  | "wrong_chain"
+  | "disabled";
+
 export type ContractLookupResult = ContractIdentification & {
   evidence: IdentityEvidence;
+  standing: ContractSearchStanding;
   /** Set only when a proxy pattern is seen. The implementation address was not read. */
   implementation: null;
   writes: 0;
@@ -421,6 +517,7 @@ export async function lookupContractIdentity(input: {
   env?: LookupEnv;
   reader?: ReadOnlyChainProvider | null;
   now?: () => string;
+  clock?: () => number;
 }): Promise<ContractLookupResult> {
   const env = input.env ?? {};
   const enabled = caChainLookupEnabled(env);
@@ -449,8 +546,31 @@ export async function lookupContractIdentity(input: {
       env: {},
       indexedMarkets: indexed.markets,
       now: input.now,
+      clock: input.clock,
     });
     return finish({ ...identified, source: "index_only", calls: 0, enabled }, "indexed");
+  }
+  if ("findDiscovered" in input.catalog && input.catalog.findDiscovered) {
+    const discovered = await input.catalog.findDiscovered(address, chain.chainId ?? ROBINHOOD_CHAIN_ID);
+    if (discovered?.canonical) {
+      const identified = await identifyContract({
+        query: address,
+        requestedChainId: input.requestedChainId,
+        env: {},
+        now: input.now,
+        clock: input.clock,
+      });
+      return finish({
+        ...identified,
+        source: "index_only",
+        calls: 0,
+        enabled,
+        contractExists: true,
+        supportedToken: discovered.classification === "erc20_like",
+        proxySuspected: discovered.classification === "proxy_incomplete",
+        legitimacyProven: false,
+      }, evidenceForDiscovered(discovered.classification));
+    }
   }
   if (!enabled) {
     const identified = await identifyContract({
@@ -469,8 +589,16 @@ export async function lookupContractIdentity(input: {
     env,
     indexedMarkets: indexed.markets,
     now: input.now,
+    clock: input.clock,
   });
   return finish(identified, evidenceFor(identified));
+}
+
+function evidenceForDiscovered(classification: ContractClass): IdentityEvidence {
+  if (classification === "erc20_like") return "discovered_without_market";
+  if (classification === "proxy_incomplete") return "proxy_incomplete";
+  if (classification === "non_token") return "code_without_metadata";
+  return "unknown";
 }
 
 function evidenceFor(result: ContractIdentification): IdentityEvidence {
@@ -488,7 +616,23 @@ function evidenceFor(result: ContractIdentification): IdentityEvidence {
 }
 
 function finish(result: ContractIdentification, evidence: IdentityEvidence): ContractLookupResult {
-  return { ...result, evidence, implementation: null, writes: 0 };
+  return { ...result, evidence, standing: standingFor(result, evidence), implementation: null, writes: 0 };
+}
+
+function standingFor(result: ContractIdentification, evidence: IdentityEvidence): ContractSearchStanding {
+  if (evidence === "indexed") return "indexed_with_market";
+  if (evidence === "discovered_without_market") return "discovered_without_market";
+  if (evidence === "identified_unindexed") return "unindexed_contract";
+  if (evidence === "unknown") return "unknown";
+  if (evidence === "unavailable") return "unavailable";
+  if (evidence === "code_without_metadata") return "non_token";
+  if (evidence === "no_code") return "no_code";
+  if (evidence === "proxy_incomplete") return "proxy_incomplete";
+  if (evidence === "v4_pool_id") return "v4_pool_id";
+  if (evidence === "invalid") return "invalid";
+  if (evidence === "wrong_chain") return "wrong_chain";
+  if (evidence === "disabled") return "disabled";
+  return result.contractExists == null ? "unavailable" : "unknown";
 }
 
 function facts(

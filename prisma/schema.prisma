@@ -768,6 +768,40 @@ model CanonicalBlock {
   @@index([projector, chainId, hash])
 }
 
+/// Automatic contract discovery. Not a DiscoveredMarket and not a PairFi launch.
+/// DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+model DiscoveredContract {
+  chainId            Int
+  normalizedAddress  String
+  creationTxHash     String
+  creationBlock      BigInt
+  creationBlockHash  String
+  creationTxIndex    Int
+  detectionSource    String
+  classification     String
+  metadataStatus     String
+  verificationState  String   @default("unverified")
+  canonicalStatus    String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@id([chainId, normalizedAddress])
+  @@index([chainId, creationBlock])
+}
+
+/// Independent of DiscoveryIndexerState. Exhaustive only when traces were returned.
+/// DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+model ContractDiscoveryCursor {
+  chainId           Int      @id
+  tipBlock          BigInt?
+  tipHash           String?
+  lastReceiptBlock  BigInt?
+  exhaustiveBlock   BigInt?
+  traceSupport      String
+  completeness      String
+  updatedAt         DateTime @updatedAt
+}
+
 // Bounded derived metrics. No raw-event dependency; cursor is the replay watermark.
 model DiscoveryMetricBucket {
   marketId    String
