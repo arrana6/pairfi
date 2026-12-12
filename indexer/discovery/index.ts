@@ -24,6 +24,8 @@ import {
   type IngestTimings,
   type PrefetchedRange,
 } from "@/lib/discovery/live";
+import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
+import { canonicalJournal } from "@/lib/discovery/canonical-journal";
 import { loadCheckpoint, persistEngineThenCheckpoint } from "@/lib/discovery/persist";
 import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, rpcRuntimeStats, resetRpcRuntimeStats, shouldSplitGetLogs, withRpcRetry } from "@/lib/discovery/rpc";
 import { WriterFenceStale } from "@/lib/discovery/writer-fence";
@@ -32,6 +34,7 @@ import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discover
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { checkpointId } from "@/lib/discovery/identity";
+import { discoveryProjector } from "@/lib/indexer/canonical";
 import { pathToFileURL } from "node:url";
 import type { PublicClient } from "viem";
 
@@ -176,6 +179,24 @@ async function runVenue(input: {
       const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
       attemptedSpan = batch;
       const to = from + batch - 1n > latest ? latest : from + batch - 1n;
+      const canonical = await assessIndexerWindow({
+        chainId: input.chainId,
+        venueId: input.venueId,
+        from,
+        to,
+        checkpointBlock: cp?.lastBlock ?? null,
+        store: input.store,
+        readHeader: async (number) => {
+          const block = await withRpcRetry(() => input.client.getBlock({ blockNumber: number }));
+          return { number: block.number, hash: block.hash, parentHash: block.parentHash, timestamp: block.timestamp };
+        },
+      });
+      if (canonical.rewound) {
+        prefetch = null;
+        prefetchFrom = null;
+        prefetchTo = null;
+        continue;
+      }
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch
@@ -238,6 +259,7 @@ async function runVenue(input: {
           );
       }
       await persistP;
+      canonicalJournal.record(discoveryProjector(input.chainId, input.venueId), canonical.record);
       if (!canIngestPrefetchedNext({ persisted: true, checkpointWritten: true })) {
         prefetch = null;
       }
@@ -270,7 +292,7 @@ async function runVenue(input: {
         );
       }
     } catch (err) {
-      if (err instanceof WriterLockLost || err instanceof WriterFenceStale) throw err;
+      if (err instanceof WriterLockLost || err instanceof WriterFenceStale || err instanceof CanonicalAdvanceRefused) throw err;
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;

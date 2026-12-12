@@ -64,6 +64,7 @@ function DiscoveryInner() {
         </div>
         <p className="text-xs text-muted-foreground">
           {counts ? `${counts.markets ?? "—"} markets · ${counts.assets ?? "—"} assets · ${counts.swaps ?? "—"} swaps` : ""}
+          {freshnessNote(status.data)}
         </p>
       </div>
 
@@ -106,6 +107,15 @@ function DiscoveryInner() {
       )}
     </div>
   );
+}
+
+function freshnessNote(data: unknown): string {
+  if (!data || typeof data !== "object" || !("freshness" in data)) return "";
+  const freshness = (data as { freshness?: { classification?: string; headPublicationEnabled?: boolean } }).freshness;
+  if (!freshness?.classification) return "";
+  return freshness.headPublicationEnabled
+    ? ` · freshness ${freshness.classification}`
+    : ` · freshness ${freshness.classification}; chain head is not published`;
 }
 
 function chip(active: boolean) {

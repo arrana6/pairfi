@@ -11,6 +11,7 @@ import { discoveryRow } from "@/lib/home/discovery-row";
 import { rollingMetricsQuery, metricWindow, type RollingMetrics } from "@/lib/discovery/rolling-metrics";
 import { marketView, serializeCandle, serializeSwap, searchDiscovery } from "@/lib/discovery/view";
 import { percentChange } from "@/lib/home/change";
+import { freshnessFromCheckpoints } from "@/lib/discovery/chain-freshness";
 import { isUsdPegQuote } from "@/lib/discovery/pricing";
 import { USDG_ADDRESS, WETH_ADDRESS, NATIVE_ETH_ADDRESS } from "@/lib/discovery/constants";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord, DiscoverySwapRecord, DiscoveryCandleRecord } from "@/lib/discovery/types";
@@ -218,5 +219,5 @@ export async function status(db:PoolClient) {
       v4Last:checkpoints.find(c=>c.venueId==='uniswap-v4-history-s0')?.lastBlock??null,
       v2Last:checkpoints.find(c=>c.venueId==='uniswap-v2-history-s3')?.lastBlock??null,
       v4Complete:coverage('uniswap-v4',9070).complete,v2Complete:coverage('uniswap-v2',8928).complete,v4CoveragePercent:coverage('uniswap-v4',9070).percent},
-    checkpoints,readOnly:true,tradingEnabled:false};
+    checkpoints,freshness:freshnessFromCheckpoints(checkpoints.map(c=>({venueId:c.venueId,lastBlock:c.lastBlock,safeBlock:c.safeBlock,updatedAt:c.updatedAt}))),readOnly:true,tradingEnabled:false};
 }

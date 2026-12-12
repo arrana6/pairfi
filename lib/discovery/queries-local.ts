@@ -5,6 +5,7 @@ import { isUsdPegQuote } from "./pricing";
 import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
+import { freshnessFromCheckpoints } from "./chain-freshness";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
@@ -667,6 +668,12 @@ export async function discoveryStatus() {
       startBlock: c.startBlock.toString(),
       updatedAt: c.updatedAt.toISOString(),
     })),
+    freshness: freshnessFromCheckpoints(checkpoints.map((c) => ({
+      venueId: c.venueId,
+      lastBlock: c.lastBlock,
+      safeBlock: c.safeBlock,
+      updatedAt: c.updatedAt,
+    }))),
     readOnly: true,
     tradingEnabled: false,
   };

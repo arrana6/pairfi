@@ -49,7 +49,7 @@ export function SiteHeader() {
       )}
       {liveData && onDiscovery && (
         <div className="border-b border-sky-500/20 bg-sky-500/10 px-4 py-1 text-center text-[11px] text-sky-200">
-          Market data: Robinhood Chain live (Uniswap + GeckoTerminal). Trading and launch use the connected wallet chain. Demo numbers are never mixed in.
+          Market data: Robinhood Chain (Uniswap + GeckoTerminal). Chain-head coverage is not published. Trading and launch use the connected wallet chain. Demo numbers are never mixed in.
         </div>
       )}
       {preview && (
