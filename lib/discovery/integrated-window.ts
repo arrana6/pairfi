@@ -40,6 +40,9 @@ export type IntegratedBlock = {
   contracts?: ContractBlockObservation | null;
   metadata?: ReadonlyMap<string, ContractMetadataEvidence>;
   failContractWrite?: boolean;
+  /** Offline proof of the enabled scanner. The production flag is not this field. */
+  scan?: "disabled" | "enabled";
+  receiptsAvailable?: boolean;
 };
 
 export class IntegratedDiscovery {
@@ -55,12 +58,20 @@ export class IntegratedDiscovery {
   contracts: ContractDiscoveryState = emptyContractDiscoveryState();
   order: string[] = [];
   canonical: { number: bigint; hash: string }[] = [];
+  /** Last block whose logs, including an empty range, were fully processed. */
+  processedBlock: bigint | null = null;
+  /** Last block that contained a swap. Independent of processedBlock. */
+  lastSwapBlock: bigint | null = null;
 
   async applyBlock(block: IntegratedBlock): Promise<void> {
     heldFence();
     if (block.chainId !== 4663) throw new Error("Integrated discovery refuses a chain other than 4663.");
     const draft = cloneContracts(this.contracts);
     if (block.failContractWrite) throw new Error("contract catalog write failed");
+    if (block.scan === "enabled" && block.receiptsAvailable === false) {
+      throw new Error("receipt coverage incomplete");
+    }
+    if (this.canonical.some((row) => row.number === block.number && row.hash === block.hash)) return;
     if (block.contracts && (block.contracts.hash !== block.hash || block.contracts.number !== block.number)) {
       throw new Error("Contract observation does not match the canonical block.");
     }
@@ -72,20 +83,23 @@ export class IntegratedDiscovery {
     }
     this.contracts = draft;
     this.canonical.push({ number: block.number, hash: block.hash });
-    const venues = new Set(logs.map(venueOf));
+    this.processedBlock = block.number;
+    if (logs.some((log) => log.kind === "v2-swap" || log.kind === "v3-swap" || log.kind === "v4-swap")) {
+      this.lastSwapBlock = block.number;
+    }
+    const touched = new Set(logs.map(venueOf));
+    const venues = new Set<"uniswap-v2" | "uniswap-v3" | "uniswap-v4">(["uniswap-v2", "uniswap-v4", ...touched]);
     for (const venueId of venues) {
+      if (venueId === "uniswap-v3" && !touched.has("uniswap-v3")) continue;
       const id = checkpointId(4663, venueId);
       const current = this.store.getCheckpoint(id);
-      const lastBlock = block.number;
-      const persisted = this.persistedThrough(venueId);
-      if (lastBlock > persisted) throw new Error("Checkpoint would outrun persisted venue data.");
       this.store.upsertCheckpoint({
         id,
         chainId: 4663,
         venueId,
-        lastBlock,
-        safeBlock: current?.safeBlock ?? lastBlock,
-        startBlock: current?.startBlock ?? lastBlock,
+        lastBlock: block.number,
+        safeBlock: current?.safeBlock ?? block.number,
+        startBlock: current?.startBlock ?? block.number,
       });
     }
   }
@@ -106,6 +120,11 @@ export class IntegratedDiscovery {
       forgetOrphanedEvidence(this.store, { chainId: 4663, venueId, ancestor: ancestor.number, orphanNotBefore });
     }
     this.canonical = this.canonical.filter((row) => row.number <= ancestor.number);
+    this.processedBlock = this.canonical.at(-1)?.number ?? null;
+    this.lastSwapBlock = null;
+    for (const swap of this.store.swaps.values()) {
+      if (this.lastSwapBlock == null || swap.blockNumber > this.lastSwapBlock) this.lastSwapBlock = swap.blockNumber;
+    }
   }
 
   async applyReplacement(blocks: IntegratedBlock[]): Promise<void> {

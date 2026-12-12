@@ -1,10 +1,10 @@
 import type { PoolClient } from 'pg';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
-import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from './db';
 import * as query from './queries';
+import { DISCOVERY_CACHE_CONTROL, discoveryAuth, rejectWrongChain } from './http';
 
 const token=readFileSync(process.env.PAIRFI_API_TOKEN_FILE??'/etc/pairfi-discovery-api/token','utf8').trim();
 if(token.length<32)throw new Error('API token missing');
@@ -13,13 +13,12 @@ const homeSchema=z.object({board:z.string().max(20).optional(),venue:z.string().
 let busy=0, requests=0,windowStart=Date.now();
 const server=createServer({maxHeaderSize:16384},async(req,res)=>{
   const start=performance.now();
-  res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control',DISCOVERY_CACHE_CONTROL);res.setHeader('X-Content-Type-Options','nosniff');
   const send=(code:number,value:unknown)=>{if(!res.writableEnded){res.writeHead(code);res.end(JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v));}};
   if((req.url?.length??0)>2048)return send(414,{error:'request_too_large'});
   const url=new URL(req.url??'/','http://localhost');
   if(req.method==='GET'&&url.pathname==='/health')return send(200,{ok:true,service:'pairfi-discovery',readOnly:true});
-  const auth=Buffer.from(req.headers.authorization??''),expected=Buffer.from(`Bearer ${token}`);
-  if(auth.length!==expected.length||!timingSafeEqual(auth,expected))return send(401,{error:'unauthorized'});
+  if(!discoveryAuth(req.headers.authorization, token))return send(401,{error:'unauthorized'});
   // Only Vercel server-side calls are supported. No browser CORS access is needed.
   if(req.headers.origin)return send(403,{error:'origin_not_allowed'});
   if(req.method!=='GET'&&!(req.method==='POST'&&url.pathname==='/home'))return send(405,{error:'method_not_allowed'});
@@ -41,12 +40,14 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     if(expired){client.release();client=undefined;return;}
     await client.query('BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ');
     const p=url.pathname, sp=url.searchParams;
-    const market=p.match(/^\/markets\/(4663)\/(uniswap-v[24])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
+    const market=p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
     let value:unknown;
     if(p==='/home')value=await query.home(client,req.method==='POST'?input as query.HomeInput:homeSchema.parse({board:sp.get('board')??undefined,venue:sp.get('venue')??undefined,offset:Number(sp.get('offset')??0),limit:Number(sp.get('limit')??25)}));
     else if(p==='/search')value=await query.search(client,sp.get('q')??'');
     else if(p==='/status')value=await query.status(client);
     else if(p==='/markets')value=await query.list(client,sp);
+    else if(rejectWrongChain(p)){await client.query('ROLLBACK');send(400,{error:'wrong_chain'});return;}
+    else if(/^\/contracts\/0x[a-fA-F0-9]{40}$/.test(p))value=await query.contract(client,p.split('/')[2]);
     else if(/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p))value=await query.asset(client,p.split('/')[2]);
     else if(market){const id=`${market[1]}:${market[2]}:${market[3].toLowerCase()}`;
       value=market[4]==='swaps'?await query.swaps(client,id,sp.get('cursor'),Number(sp.get('limit')??25)):

@@ -57,6 +57,7 @@
     "validate:discovery-identity": "tsx scripts/validate-discovery-identity.ts",
     "validate:discovery-contracts": "tsx scripts/validate-discovery-contracts.ts",
     "validate:discovery-integration": "tsx scripts/validate-discovery-integration.ts",
+    "validate:discovery-read-path": "tsx scripts/validate-discovery-read-path.ts",
     "validate:discovery-canonical-pg": "tsx scripts/validate-discovery-canonical-pg.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
