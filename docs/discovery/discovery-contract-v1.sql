@@ -61,6 +61,18 @@ CREATE TABLE IF NOT EXISTS "DiscoveredContract" (
 CREATE INDEX IF NOT EXISTS "DiscoveredContract_chainId_creationBlock_idx"
     ON "DiscoveredContract" ("chainId", "creationBlock");
 
+CREATE TABLE IF NOT EXISTS "ContractDiscoveryHeader" (
+    "chainId" INTEGER NOT NULL,
+    "number" BIGINT NOT NULL,
+    "hash" TEXT NOT NULL,
+    "parentHash" TEXT NOT NULL,
+    "receiptsSeen" BOOLEAN NOT NULL,
+    "tracesSeen" BOOLEAN NOT NULL,
+    CONSTRAINT "ContractDiscoveryHeader_pkey" PRIMARY KEY ("chainId", "number"),
+    CONSTRAINT "ContractDiscoveryHeader_chain_4663" CHECK ("chainId" = 4663),
+    CONSTRAINT "ContractDiscoveryHeader_hash_shape" CHECK ("hash" ~ '^0x[0-9a-f]{64}$' AND "parentHash" ~ '^0x[0-9a-f]{64}$')
+);
+
 CREATE TABLE IF NOT EXISTS "ContractDiscoveryCursor" (
     "chainId" INTEGER NOT NULL,
     "tipBlock" BIGINT,

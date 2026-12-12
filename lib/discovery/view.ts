@@ -39,6 +39,7 @@ export type DiscoveryMarketView = {
   priceUsd: string | null;
   liquidity: string | null;
   liquidityUsd: string | null;
+  liquidityEvidence: "historical";
   volume24hUsd: string | null;
   volume24hQuote: string | null;
   tradeCount: number;
@@ -220,6 +221,7 @@ export function marketView(
     // V4 L and V2 summed raw reserves are not token-denominated liquidity.
     liquidity: null,
     liquidityUsd: market.liquidityUsd,
+    liquidityEvidence: "historical" as const,
     volume24hUsd: extras.volume24hUsd ?? null,
     volume24hQuote: extras.volume24hQuote ?? null,
     tradeCount: market.tradeCount,

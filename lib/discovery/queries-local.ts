@@ -6,6 +6,7 @@ import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-plan";
+import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
 import { freshnessFromCheckpoints } from "./chain-freshness";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
@@ -686,5 +687,11 @@ export async function discoveryStatus() {
     }))),
     readOnly: true,
     tradingEnabled: false,
+    liquidityEvidence: "historical" as const,
+    contractDiscovery: {
+      indexerEnabled: CONTRACT_DISCOVERY_INDEXER_ENABLED,
+      pollerReads: contractPollerReads(),
+      coverage: "not_loaded" as const,
+    },
   };
 }

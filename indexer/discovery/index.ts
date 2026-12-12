@@ -33,6 +33,7 @@ import { WriterLockLost } from "@/lib/discovery/writer-lock";
 import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
+import { skipContractScanWhileDisabled } from "@/lib/discovery/contract-creation";
 import { checkpointId } from "@/lib/discovery/identity";
 import { discoveryProjector } from "@/lib/indexer/canonical";
 import { pathToFileURL } from "node:url";
@@ -198,6 +199,7 @@ async function runVenue(input: {
         prefetchTo = null;
         continue;
       }
+      skipContractScanWhileDisabled();
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch

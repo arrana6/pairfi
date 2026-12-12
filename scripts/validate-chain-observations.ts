@@ -89,6 +89,7 @@ function market(input: Partial<DiscoveryMarketView> & Pick<DiscoveryMarketView, 
     sellCount: 3,
     lastSwapAt: hoursAgo(1),
     ...input,
+    liquidityEvidence: "historical",
   };
 }
 

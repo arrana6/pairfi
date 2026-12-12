@@ -11,6 +11,7 @@ import { isStorageFullError, withDbRetry } from "./db-retry";
 import type { DiscoveryEngine, MemoryDiscoveryStore } from "./engine";
 import { discoveryStorage } from "./storage";
 import { derivedWrites, discoveryStoragePolicy } from "./storage-policy";
+import { persistContractObservations } from "./contract-pg";
 import { applyLiveWindow, type LiveStorageWindow } from "./live-storage";
 import type { CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
@@ -81,7 +82,10 @@ async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Prom
 
 export type PersistOptions = { mergeCandles?: boolean; catalog?: boolean; skipCandles?: boolean;
   skipSnapshots?: boolean; skipSwaps?: boolean; deferClear?: boolean; liveWindow?: LiveStorageWindow;
-  canonicalBlocks?: CanonicalRecord[] };
+  canonicalBlocks?: CanonicalRecord[];
+  contractBlocks?: import("./contract-creation").ContractBlockObservation[];
+  contractMetadata?: ReadonlyMap<string, import("./contract-creation").ContractMetadataEvidence>;
+};
 
 export async function persistEngine(
   engine: DiscoveryEngine,
@@ -287,6 +291,9 @@ export async function persistEngineThenCheckpoint(
       const window = opts.liveWindow;
       await withDbRetry(() => prisma.$transaction(async (tx) => {
         if (fence) await guardWriterFence(tx, fence);
+        if (opts.contractBlocks) {
+          await persistContractObservations(tx, fence, opts.contractBlocks, opts.contractMetadata);
+        }
         await writeClient.run(tx, () => persistEngineOnce(engine, {
           ...opts,
           deferClear: true,

@@ -789,6 +789,19 @@ model DiscoveredContract {
   @@index([chainId, creationBlock])
 }
 
+/// Block identity for the contract cursor. Not a DEX canonical projector row.
+/// DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+model ContractDiscoveryHeader {
+  chainId      Int
+  number       BigInt
+  hash         String
+  parentHash   String
+  receiptsSeen Boolean
+  tracesSeen   Boolean
+
+  @@id([chainId, number])
+}
+
 /// Independent of DiscoveryIndexerState. Exhaustive only when traces were returned.
 /// DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
 model ContractDiscoveryCursor {

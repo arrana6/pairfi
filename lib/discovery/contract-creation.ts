@@ -16,6 +16,17 @@ import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 
 export const CONTRACT_DISCOVERY_INDEXER_ENABLED = false;
 
+/** Receipt and trace methods the poller may call. Empty while the flag is false. */
+export function contractPollerReads(): readonly string[] {
+  return CONTRACT_DISCOVERY_INDEXER_ENABLED ? ["eth_getBlockReceipts", "trace_block"] : [];
+}
+
+export function skipContractScanWhileDisabled(): void {
+  if (contractPollerReads().length > 0) {
+    throw new Error("Contract discovery indexing is not authorized.");
+  }
+}
+
 export const CONTRACT_DETECTION_LIMITS = {
   topLevel: "successful receipt with to = null and contractAddress set by the receipt",
   internalCreate: "successful trace whose type is create and whose result address is present",
