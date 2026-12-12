@@ -9,6 +9,13 @@ import { canonicalJournal } from "@/lib/discovery/canonical-journal";
 import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
 import { rewindDiscoveryEvidence } from "@/lib/discovery/canonical-rewind";
 import { planLegacyCheckpointResync } from "@/lib/discovery/canonical-store";
+import {
+  inspectLegacyCheckpoint,
+  planLegacyCheckpointRecovery,
+  verifyCanonicalReconstruction,
+  CanonicalRecoveryRefused,
+} from "@/lib/discovery/canonical-recovery";
+import { rebuildOverlappingAggregates } from "@/lib/discovery/canonical-rebuild";
 import { classifyIndexingFreshness, freshnessFromCheckpoints } from "@/lib/discovery/chain-freshness";
 import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
 import { DISCOVERY_HEAD_PUBLICATION_ENABLED, planHeadPublication } from "@/lib/discovery/head-publication";
@@ -196,6 +203,67 @@ async function main() {
   assert.equal(legacy.writes, false);
   assert.equal(legacy.fromBlock, 36n);
   assert.equal(legacy.toBlock, 100n);
+  const legacyMissing = inspectLegacyCheckpoint({ chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, stored: [] });
+  assert.equal(legacyMissing.ready, false);
+  assert.equal(legacyMissing.missingNumbers.length, 65);
+  assert.equal(legacyMissing.missingNumbers[0], 36n);
+  assert.equal(legacyMissing.missingNumbers[64], 100n);
+  assert.equal(legacyMissing.checkpointHash, null);
+  const recovery = planLegacyCheckpointRecovery(legacyMissing);
+  assert.equal(recovery.writes, false);
+  assert.equal(recovery.authorization, "required");
+  assert.equal(recovery.action, "manual-resync");
+  const linked = series(36, 100);
+  assert.equal(verifyCanonicalReconstruction({
+    chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, stored: [], proposed: linked,
+  }).length, 65);
+  assert.throws(
+    () => verifyCanonicalReconstruction({
+      chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, stored: [], proposed: series(50, 100),
+    }),
+    (err: unknown) => err instanceof CanonicalRecoveryRefused && err.reason === "insufficient-history",
+  );
+  assert.throws(
+    () => verifyCanonicalReconstruction({
+      chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, stored: linked, proposed: series(36, 100).map((header) => ({ ...header, hash: hash(Number(header.number), 2) })),
+    }),
+    (err: unknown) => err instanceof CanonicalRecoveryRefused && err.reason === "hash-mismatch",
+  );
+  const open = new Date("2026-01-01T00:00:00Z");
+  const keptSwap = {
+    marketId, blockNumber: 7n, logIndex: 1, timestamp: open, side: "BUY",
+    quoteAmount: "5", baseAmount: "1", priceQuote: "2", priceUsd: null,
+  };
+  const rebuilt = rebuildOverlappingAggregates({
+    orphanNotBefore: new Date(open.getTime() + 30_000),
+    ancestorBlock: 7n,
+    coverageSince: open,
+    marketIds: [marketId],
+    swaps: [keptSwap, { ...keptSwap, blockNumber: 10n, logIndex: 2, side: "SELL", quoteAmount: "9" }],
+  });
+  assert.equal(rebuilt.metrics.length, 1);
+  assert.equal(rebuilt.metrics[0]!.trades, 1);
+  assert.equal(rebuilt.metrics[0]!.buys, 1);
+  assert.equal(rebuilt.metrics[0]!.quoteAmount, "5");
+  assert.equal(rebuilt.candles.filter((candle) => candle.interval === "5m")[0]?.txCount, 1);
+  const again = rebuildOverlappingAggregates({
+    orphanNotBefore: new Date(open.getTime() + 30_000),
+    ancestorBlock: 7n,
+    coverageSince: open,
+    marketIds: [marketId],
+    swaps: [keptSwap, { ...keptSwap, blockNumber: 10n, logIndex: 2, side: "SELL", quoteAmount: "9" }],
+  });
+  assert.deepEqual(again.metrics, rebuilt.metrics);
+  const gap = rebuildOverlappingAggregates({
+    orphanNotBefore: new Date(open.getTime() + 30_000),
+    ancestorBlock: 7n,
+    coverageSince: null,
+    marketIds: [marketId],
+    swaps: [keptSwap],
+  });
+  assert.equal(gap.metrics.length, 0);
+  assert.equal(gap.candles.length, 0);
+  assert.ok(gap.incomplete.some((row) => row.reason === "insufficient-swap-coverage"));
 
   const now = Date.parse("2026-12-12T00:00:00Z");
   const recent = new Date(now - 1_000).toISOString();

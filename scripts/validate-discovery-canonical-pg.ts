@@ -13,7 +13,15 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 import { CanonicalJournal, canonicalJournal } from "@/lib/discovery/canonical-journal";
 import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
 import { commitCanonicalRewind } from "@/lib/discovery/canonical-rewind";
-import { loadCanonicalBlocks, persistCanonicalBlocks } from "@/lib/discovery/canonical-store";
+import { rebuildOverlappingAggregates, replaceRebuiltAggregates } from "@/lib/discovery/canonical-rebuild";
+import {
+  CanonicalRecoveryRefused,
+  LEGACY_CANONICAL_RESYNC_AUTHORIZATION,
+  commitVerifiedCanonicalResync,
+  inspectLegacyCheckpoint,
+  planLegacyCheckpointRecovery,
+} from "@/lib/discovery/canonical-recovery";
+import { loadCanonicalBlocks, persistCanonicalBlocks, pruneExpiredCanonicalBlocks } from "@/lib/discovery/canonical-store";
 import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
 import { persistV2LiquiditySnapshots } from "@/lib/discovery/liquidity-evidence";
 import { pruneDiscovery } from "@/lib/discovery/storage";
@@ -295,6 +303,182 @@ async function main() {
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 90`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 10`)).rows[0].count), 0);
+
+  await admin.query(`DELETE FROM "CanonicalBlock"`);
+  await admin.query(`DELETE FROM "DiscoveredSwap"`);
+  await admin.query(`DELETE FROM "DiscoveredCandle"`);
+  await admin.query(`DELETE FROM "DiscoveryMetricBucket"`);
+  await admin.query(`DELETE FROM "DiscoveryMetricCursor"`);
+  await admin.query(`DELETE FROM "LiquiditySnapshot"`);
+  await admin.query(`DELETE FROM "DiscoveryIndexerState" WHERE id <> '4663:uniswap-v2'`);
+  await admin.query(`UPDATE "DiscoveryIndexerState" SET "lastBlock" = 100, "safeBlock" = 100 WHERE id = '4663:uniswap-v2'`);
+  canonicalJournal.reset();
+  await assert.rejects(
+    () => assessIndexerWindow({
+      chainId: 4663, venueId: "uniswap-v2", from: 101n, to: 101n, checkpointBlock: 100n, durable: true,
+      readHeader: async () => { throw new Error("must not read a header for a checkpoint without a hash"); },
+    }),
+    (err: unknown) => err instanceof CanonicalAdvanceRefused && err.reason === "unverified",
+  );
+  const gap = inspectLegacyCheckpoint({
+    chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, stored: await loadCanonicalBlocks(client, 4663, "uniswap-v2"),
+  });
+  const gapPlan = planLegacyCheckpointRecovery(gap);
+  assert.equal(gapPlan.writes, false);
+  assert.equal(gapPlan.authorization, "required");
+  assert.equal(gap.missingNumbers.length, 65);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "100");
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 0);
+  const proposed = (salt = 1) => {
+    const rows = [];
+    for (let n = 36; n <= 100; n += 1) rows.push({ ...header(n, salt), timestamp: boundary });
+    return rows;
+  };
+  await assert.rejects(
+    () => commitVerifiedCanonicalResync({
+      authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(),
+    }),
+    (err: unknown) => err instanceof WriterFenceRequired,
+  );
+  await assert.rejects(
+    () => bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+      authorization: "not-authorized", chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(),
+    })),
+    (err: unknown) => err instanceof CanonicalRecoveryRefused && err.reason === "unauthorized",
+  );
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 0);
+  const synced = await bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+    authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(),
+  }));
+  assert.equal(synced.written, 65);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "100");
+  await admin.query(`UPDATE discovery_writer_fence SET epoch = 8`);
+  await assert.rejects(
+    () => bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+      authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(2),
+    })),
+    (err: unknown) => err instanceof WriterFenceStale,
+  );
+  await admin.query(`UPDATE discovery_writer_fence SET epoch = 7`);
+  await assert.rejects(
+    () => bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+      authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(2),
+    })),
+    (err: unknown) => err instanceof CanonicalRecoveryRefused && err.reason === "hash-mismatch",
+  );
+  assert.equal((await admin.query(`SELECT hash FROM "CanonicalBlock" WHERE number = 100`)).rows[0].hash, hash(100));
+  await admin.query(`DELETE FROM "CanonicalBlock" WHERE number < 50`);
+  await assert.rejects(
+    () => bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+      authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n,
+      proposed: proposed().filter((row) => row.number >= 50n),
+    })),
+    (err: unknown) => err instanceof CanonicalRecoveryRefused && err.reason === "insufficient-history",
+  );
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36`)).rows[0].count), 0);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "100");
+  await bindWriterFence(fence, () => commitVerifiedCanonicalResync({
+    authorization: LEGACY_CANONICAL_RESYNC_AUTHORIZATION, chainId: 4663, venueId: "uniswap-v2", checkpointBlock: 100n, proposed: proposed(),
+  }));
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36`)).rows[0].count), 1);
+  await admin.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v2',4663,35,$1,$2)`, [hash(35), hash(34)]);
+  await admin.query(`INSERT INTO "DiscoveryIndexerState" (id,"chainId","venueId","lastBlock","safeBlock","startBlock") VALUES ('4663:uniswap-v4',4663,'uniswap-v4',50,50,1)`);
+  await admin.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v4',4663,20,$1,$2)`, [hash(20), hash(19)]);
+  await bindWriterFence(fence, () => pruneDiscovery(client as never));
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v2' AND number = 35`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v2' AND number = 36`)).rows[0].count), 1);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v4' AND number = 20`)).rows[0].count), 1);
+  await admin.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v2',4663,34,$1,$2)`, [hash(34), hash(33)]);
+  await assert.rejects(() => client.$transaction(async (tx) => {
+    await pruneExpiredCanonicalBlocks(tx);
+    throw new Error("prune failed");
+  }), /prune failed/);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
+  await admin.query(`UPDATE discovery_writer_fence SET epoch = 8`);
+  await assert.rejects(
+    () => bindWriterFence(fence, () => pruneDiscovery(client as never)),
+    (err: unknown) => err instanceof WriterFenceStale,
+  );
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
+  await admin.query(`UPDATE discovery_writer_fence SET epoch = 7`);
+  await bindWriterFence(fence, () => pruneDiscovery(client as never));
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
+  canonicalJournal.reset();
+  const resumed = await bindWriterFence(fence, () => assessIndexerWindow({
+    chainId: 4663, venueId: "uniswap-v2", from: 101n, to: 101n, checkpointBlock: 100n, durable: true,
+    readHeader: async (number) => ({ number, hash: hash(Number(number)), parentHash: hash(Number(number) - 1), timestamp: 1_700_000_000n }),
+  }));
+  assert.equal(resumed.rewound, false);
+  assert.equal(resumed.record[0]?.hash, hash(101));
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "100");
+  canonicalJournal.reset();
+  await assert.rejects(
+    () => bindWriterFence(fence, () => assessIndexerWindow({
+      chainId: 4663, venueId: "uniswap-v2", from: 101n, to: 101n, checkpointBlock: 100n, durable: true,
+      readHeader: async (number) => ({ number, hash: hash(Number(number), 9), parentHash: hash(Number(number) - 1, 9), timestamp: 1_700_000_000n }),
+    })),
+    (err: unknown) => err instanceof CanonicalAdvanceRefused && err.reason === "unbounded",
+  );
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "100");
+  const metricOpen = new Date(Math.floor(boundary.getTime() / 300_000) * 300_000);
+  await client.discoveryMetricCursor.create({
+    data: { id: "4663:uniswap-v2", lastBlock: 100n, since: metricOpen, through: boundary },
+  });
+  await client.discoveredSwap.createMany({ data: [
+    { id: "kept", marketId, txHash: "0xkept", logIndex: 1, blockNumber: 36n, timestamp: metricOpen, amount0: 1, amount1: 5, baseAmount: 1, quoteAmount: 5, priceQuote: 2, side: "BUY" },
+    { id: "orphan", marketId, txHash: "0xorphan", logIndex: 2, blockNumber: 100n, timestamp: new Date(boundary.getTime() + 60_000), amount0: 1, amount1: 9, baseAmount: 1, quoteAmount: 9, priceQuote: 3, side: "SELL" },
+  ] });
+  await client.discoveryMetricBucket.create({
+    data: { marketId, openTime: metricOpen, quoteAmount: 99, trades: 99, buys: 0, sells: 99 },
+  });
+  canonicalJournal.reset();
+  await bindWriterFence(fence, () => assessIndexerWindow({
+    chainId: 4663, venueId: "uniswap-v2", from: 101n, to: 102n, checkpointBlock: 100n, durable: true,
+    readHeader: async (number) => {
+      const salt = number <= 36n ? 1 : 2;
+      const parentSalt = number === 37n ? 1 : salt;
+      return { number, hash: hash(Number(number), salt), parentHash: hash(Number(number) - 1, parentSalt), timestamp: 1_700_000_000n };
+    },
+  }));
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "36");
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveredSwap" WHERE id = 'orphan'`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveredSwap" WHERE id = 'kept'`)).rows[0].count), 1);
+  const rebuiltBucket = (await admin.query(`SELECT trades::int, buys::int, "quoteAmount"::text FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [marketId])).rows[0];
+  assert.equal(rebuiltBucket.trades, 1);
+  assert.equal(rebuiltBucket.buys, 1);
+  assert.equal(Number(rebuiltBucket.quoteAmount), 5);
+  const rebuiltCandle = (await admin.query(`SELECT "txCount"::int FROM "DiscoveredCandle" WHERE "marketId" = $1 AND interval = '5m'`, [marketId])).rows[0];
+  assert.equal(rebuiltCandle.txCount, 1);
+  const replay = rebuildOverlappingAggregates({
+    orphanNotBefore: boundary,
+    ancestorBlock: 36n,
+    coverageSince: metricOpen,
+    marketIds: [marketId],
+    swaps: [{ marketId, blockNumber: 36n, logIndex: 1, timestamp: metricOpen, side: "BUY", quoteAmount: "5", baseAmount: "1", priceQuote: "2", priceUsd: null }],
+  });
+  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay));
+  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay));
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [marketId])).rows[0].count), 1);
+  assert.equal(Number((await admin.query(`SELECT trades FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [marketId])).rows[0].trades), 1);
+  const uncovered = "4663:uniswap-v2:0x2222222222222222222222222222222222222222";
+  const incomplete = rebuildOverlappingAggregates({
+    orphanNotBefore: boundary, ancestorBlock: 36n, coverageSince: null, marketIds: [uncovered],
+    swaps: [{ marketId: uncovered, blockNumber: 36n, logIndex: 1, timestamp: metricOpen, side: "BUY", quoteAmount: "5", baseAmount: "1", priceQuote: "2", priceUsd: null }],
+  });
+  assert.equal(incomplete.metrics.length, 0);
+  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, incomplete));
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [uncovered])).rows[0].count), 0);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "36");
+  await assert.rejects(() => client.$transaction(async (tx) => {
+    await tx.discoveryIndexerState.update({ where: { id: "4663:uniswap-v2" }, data: { lastBlock: 999n } });
+    rebuildOverlappingAggregates({
+      orphanNotBefore: boundary, ancestorBlock: 36n, coverageSince: metricOpen, marketIds: [marketId],
+      swaps: [{ marketId, blockNumber: 36n, logIndex: 1, timestamp: metricOpen, side: "BUY", quoteAmount: "not-a-number", baseAmount: "1", priceQuote: "2", priceUsd: null }],
+    });
+  }), /non-canonical amount/);
+  assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "36");
 
   await client.$disconnect();
   await admin.end();

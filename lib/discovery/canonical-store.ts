@@ -81,11 +81,12 @@ export async function pruneExpiredCanonicalBlocks(tx: Sql, chainId = 4663): Prom
     SELECT to_regclass('public."CanonicalBlock"')::text AS rel`;
   if (!present?.rel) return 0;
   return Number(await tx.$executeRaw`
-    DELETE FROM "CanonicalBlock"
-    WHERE "chainId" = ${chainId}
-      AND number < (
-        SELECT COALESCE(MAX("lastBlock"), 0) - ${CANONICAL_REORG_BOUND}
-        FROM "DiscoveryIndexerState"
-        WHERE "chainId" = ${chainId}
+    DELETE FROM "CanonicalBlock" AS block
+    WHERE block."chainId" = ${chainId}
+      AND EXISTS (
+        SELECT 1 FROM "DiscoveryIndexerState" AS state
+        WHERE state."chainId" = block."chainId"
+          AND block.projector = ('discovery:' || state."chainId"::text || ':' || state."venueId")
+          AND block.number < state."lastBlock" - ${CANONICAL_REORG_BOUND}
       )`);
 }

@@ -2,6 +2,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
 import { checkpointId } from "@/lib/discovery/identity";
 import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
+import { rebuildOverlappingAggregates, replaceRebuiltAggregates, type RebuildSwap } from "./canonical-rebuild";
 import {
   WriterFenceRequired,
   assertDiscoveryFencePresent,
@@ -17,6 +18,8 @@ type SwapRow = IdRow & {
   timestamp: Date;
   priceQuote: { toFixed?: () => string } | string | null;
   priceUsd: { toFixed?: () => string } | string | null;
+  quoteAmount?: { toString?: () => string } | string | null;
+  baseAmount?: { toString?: () => string } | string | null;
 };
 type MarketRow = { id: string; tradeCount: number; buyCount: number; sellCount: number };
 
@@ -33,7 +36,7 @@ export type EvidenceTx = {
   discoveredCandle: { deleteMany: (args: unknown) => Promise<{ count: number }> };
   discoveryMetricBucket: { deleteMany: (args: unknown) => Promise<{ count: number }> };
   discoveryMetricCursor: {
-    findUnique: (args: unknown) => Promise<{ id: string; lastBlock: bigint } | null>;
+    findUnique: (args: unknown) => Promise<{ id: string; lastBlock: bigint; since?: Date | null } | null>;
     update: (args: unknown) => Promise<unknown>;
   };
   discoveryIndexerState: {
@@ -46,7 +49,7 @@ export type EvidenceTx = {
   };
 };
 
-function decimalText(value: { toFixed?: () => string } | string | null | undefined): string | null {
+function decimalText(value: { toFixed?: () => string; toString?: () => string } | string | null | undefined): string | null {
   if (value == null) return null;
   if (typeof value === "string") return value;
   return value.toFixed?.() ?? null;
@@ -98,6 +101,26 @@ export async function rewindDiscoveryEvidence(
         where: { marketId: { in: marketIds }, blockNumber: { lte: input.ancestor.number } },
       })
     : [];
+  const cursorBefore = await tx.discoveryMetricCursor.findUnique({ where: { id: checkpointId(input.chainId, input.venueId) } });
+  const rebuilt = rebuildOverlappingAggregates({
+    orphanNotBefore: input.orphanNotBefore,
+    ancestorBlock: input.ancestor.number,
+    coverageSince: cursorBefore?.since ?? null,
+    marketIds,
+    swaps: remaining.map((row): RebuildSwap => ({
+      marketId: row.marketId,
+      blockNumber: row.blockNumber,
+      logIndex: row.logIndex,
+      timestamp: row.timestamp,
+      side: row.side,
+      quoteAmount: decimalText(row.quoteAmount),
+      baseAmount: decimalText(row.baseAmount),
+      priceQuote: decimalText(row.priceQuote),
+      priceUsd: decimalText(row.priceUsd),
+    })),
+  });
+  await replaceRebuiltAggregates(tx, rebuilt);
+  const incompleteMarkets = new Set(rebuilt.incomplete.map((row) => row.marketId));
   for (const market of markets) {
     const dropped = swaps.filter((row) => row.marketId === market.id);
     const kept = remaining
@@ -117,6 +140,7 @@ export async function rewindDiscoveryEvidence(
         lastSwapBlock: latest?.blockNumber ?? null,
         priceQuote: decimalText(latest?.priceQuote),
         priceUsd: decimalText(latest?.priceUsd),
+        ...(incompleteMarkets.has(market.id) ? { metricsSince: null } : {}),
       },
     });
   }
@@ -131,10 +155,14 @@ export async function rewindDiscoveryEvidence(
     data: { lastBlock: input.ancestor.number, safeBlock: input.ancestor.number },
   });
   const cursor = await tx.discoveryMetricCursor.findUnique({ where: { id } });
-  if (cursor && cursor.lastBlock > input.ancestor.number) {
+  if (cursor && (cursor.lastBlock > input.ancestor.number || rebuilt.incomplete.length > 0)) {
     await tx.discoveryMetricCursor.update({
       where: { id },
-      data: { lastBlock: input.ancestor.number, through: input.orphanNotBefore },
+      data: {
+        lastBlock: cursor.lastBlock > input.ancestor.number ? input.ancestor.number : cursor.lastBlock,
+        through: input.orphanNotBefore,
+        ...(rebuilt.incomplete.length ? { since: null } : {}),
+      },
     });
   }
   return { snapshots: snapshots.length, swaps: swaps.length, candles: removedCandles };
