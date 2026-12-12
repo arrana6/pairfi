@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { pool } from './db';
 import * as query from './queries';
-import { DISCOVERY_CACHE_CONTROL, discoveryAuth, rejectWrongChain } from './http';
+import { DISCOVERY_CACHE_CONTROL, discoveryAuth, planDiscoveryRead } from './http';
 
 const token=readFileSync(process.env.PAIRFI_API_TOKEN_FILE??'/etc/pairfi-discovery-api/token','utf8').trim();
 if(token.length<32)throw new Error('API token missing');
@@ -40,14 +40,16 @@ const server=createServer({maxHeaderSize:16384},async(req,res)=>{
     if(expired){client.release();client=undefined;return;}
     await client.query('BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ');
     const p=url.pathname, sp=url.searchParams;
+    const plan=planDiscoveryRead(p);
     const market=p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
     let value:unknown;
     if(p==='/home')value=await query.home(client,req.method==='POST'?input as query.HomeInput:homeSchema.parse({board:sp.get('board')??undefined,venue:sp.get('venue')??undefined,offset:Number(sp.get('offset')??0),limit:Number(sp.get('limit')??25)}));
     else if(p==='/search')value=await query.search(client,sp.get('q')??'');
     else if(p==='/status')value=await query.status(client);
     else if(p==='/markets')value=await query.list(client,sp);
-    else if(rejectWrongChain(p)){await client.query('ROLLBACK');send(400,{error:'wrong_chain'});return;}
-    else if(/^\/contracts\/0x[a-fA-F0-9]{40}$/.test(p))value=await query.contract(client,p.split('/')[2]);
+    else if(plan.op==='wrong_chain'){await client.query('ROLLBACK');send(400,{error:'wrong_chain'});return;}
+    else if(plan.op==='contract')value=await query.contract(client,plan.address);
+    else if(plan.op==='market-evidence')value=await query.marketEvidence(client,plan.id);
     else if(/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p))value=await query.asset(client,p.split('/')[2]);
     else if(market){const id=`${market[1]}:${market[2]}:${market[3].toLowerCase()}`;
       value=market[4]==='swaps'?await query.swaps(client,id,sp.get('cursor'),Number(sp.get('limit')??25)):

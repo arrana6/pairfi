@@ -217,7 +217,7 @@ async function main() {
   assert.equal(rejectWrongChain("/markets/46630/uniswap-v2/0x11"), true);
   assert.equal(discoveryRoute("/status").kind, "status");
   assert.equal(discoveryRoute(`/contracts/${DEPLOYED}`).kind, "contract");
-  assert.equal(discoveryRoute("/markets/4663/uniswap-v3/0xabc").kind, "market");
+  assert.equal(discoveryRoute("/markets/4663/uniswap-v3/0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").kind, "market");
   console.log("validate-discovery-read-path: ok (injected scan, empty blocks, no RPC)");
 }
 

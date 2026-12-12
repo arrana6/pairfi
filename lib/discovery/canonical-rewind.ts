@@ -3,6 +3,8 @@ import { prisma } from "@/lib/discovery/db";
 import { checkpointId } from "@/lib/discovery/identity";
 import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
 import { rebuildOverlappingAggregates, replaceRebuiltAggregates, type RebuildSwap } from "./canonical-rebuild";
+import { rewindContractsIfEnabled } from "@/lib/discovery/contract-runtime";
+import { prismaQuery } from "@/lib/discovery/contract-pg";
 import {
   WriterFenceRequired,
   assertDiscoveryFencePresent,
@@ -179,6 +181,10 @@ export async function commitCanonicalRewind(input: {
   if (!fence) throw new WriterFenceRequired("Canonical rewind requires the discovery writer fence.");
   return prisma.$transaction(async (tx) => {
     await guardWriterFence(tx, fence);
+    await rewindContractsIfEnabled(prismaQuery(tx), fence.epoch, {
+      number: input.ancestor.number,
+      hash: input.ancestor.hash,
+    });
     return rewindDiscoveryEvidence(tx as unknown as EvidenceTx, input);
   }, { timeout: 30_000, maxWait: 5_000 });
 }

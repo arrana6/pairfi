@@ -2,6 +2,7 @@
  * Read-side fields for the Discovery API. A missing contract table is
  * not_loaded, not a zero count. Historical reserves are not live liquidity.
  */
+import { DISCOVERY_HEAD_PUBLICATION_ENABLED } from "@/lib/discovery/head-publication";
 import { livePollerEnabled, discoveryVenueRegistry } from "@/lib/discovery/venue-registry";
 import type { Sql } from "@/lib/discovery/contract-pg";
 
@@ -136,5 +137,9 @@ export function discoveryFreshnessLabels() {
     liveLiquidityVerified: false,
     v3LivePoller: v3 ? livePollerEnabled(v3) : false,
     tradingEnabled: false,
+    headPublicationEnabled: DISCOVERY_HEAD_PUBLICATION_ENABLED,
+    observedHead: null,
+    safeHead: null,
+    head: "unverified" as const,
   };
 }

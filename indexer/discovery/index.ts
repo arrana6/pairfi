@@ -19,7 +19,6 @@ import {
   isLiveCatchUp,
   liveCatchUpBatch,
   liveIndexerHealth,
-  nextCheckpoint,
   resolveStartBlock,
   type IngestTimings,
   type PrefetchedRange,
@@ -34,6 +33,7 @@ import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discover
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { skipContractScanWhileDisabled } from "@/lib/discovery/contract-creation";
+import { executeIndexerWindow } from "@/lib/discovery/indexer-window";
 import { checkpointId } from "@/lib/discovery/identity";
 import { discoveryProjector } from "@/lib/indexer/canonical";
 import { pathToFileURL } from "node:url";
@@ -226,12 +226,16 @@ async function runVenue(input: {
           ? await ingestV4Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched })
           : await ingestV2Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched });
       input.window.observe(logs, to - from + 1n);
-      const next = nextCheckpoint({
+      const executed = await executeIndexerWindow({
         chainId: input.chainId,
         venueId: input.venueId,
+        from,
+        to,
         startBlock: cp?.startBlock ?? from,
-        toBlock: to,
+        headers: canonical.record,
+        logCount: logs,
       });
+      const next = executed.checkpoint;
       const [fromHeader, toHeader] = await Promise.all([
         withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
         withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
@@ -246,6 +250,9 @@ async function runVenue(input: {
         skipSnapshots: catchUp,
         skipSwaps: catchUp,
         canonicalBlocks: canonical.record,
+        ...(input.venueId === "uniswap-v2" && executed.scan.blocks.length > 0
+          ? { contractBlocks: executed.scan.blocks, contractMetadata: executed.scan.metadata }
+          : {}),
       });
       const resumeFrom = next.safeBlock + 1n;
       if (resumeFrom <= latest && memoryRangeCap == null) {
