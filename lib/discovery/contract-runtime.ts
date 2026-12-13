@@ -13,6 +13,27 @@ export const CONTRACT_SCAN_MAX_BLOCKS = 8;
 export const CONTRACT_SCAN_ATTEMPTS = 2;
 export const CONTRACT_SCAN_BUDGET_MS = 400;
 
+/**
+ * Next contract block to read. A missing receipt cursor starts at the venue
+ * window. A stored receipt cursor resumes at the next missing receipt block,
+ * even when the venue checkpoint is already further ahead.
+ * This never writes the venue checkpoint into the contract cursor.
+ */
+export function contractCatchUpFrom(input: { lastReceiptBlock: bigint | null; venueFrom: bigint }): bigint {
+  if (input.lastReceiptBlock == null) return input.venueFrom;
+  const next = input.lastReceiptBlock + 1n;
+  return next < input.venueFrom ? next : input.venueFrom;
+}
+
+/** Disabled flag returns before any database read. */
+export async function storedContractReceiptBlock(
+  enabled: boolean = CONTRACT_DISCOVERY_INDEXER_ENABLED,
+  read: () => Promise<bigint | null> = async () => null,
+): Promise<bigint | null> {
+  if (!enabled) return null;
+  return read();
+}
+
 export type ContractRuntimeHeader = { number: bigint; hash: string; parentHash: string };
 
 export type ContractRuntimeProvider = {

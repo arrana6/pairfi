@@ -33,7 +33,8 @@ import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discover
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { skipContractScanWhileDisabled } from "@/lib/discovery/contract-creation";
-import { executeIndexerWindow } from "@/lib/discovery/indexer-window";
+import { contractCatchUpFrom, storedContractReceiptBlock } from "@/lib/discovery/contract-runtime";
+import { executeIndexerWindow, selectContractCommit } from "@/lib/discovery/indexer-window";
 import { checkpointId } from "@/lib/discovery/identity";
 import { discoveryProjector } from "@/lib/indexer/canonical";
 import { pathToFileURL } from "node:url";
@@ -226,6 +227,8 @@ async function runVenue(input: {
           ? await ingestV4Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched })
           : await ingestV2Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched });
       input.window.observe(logs, to - from + 1n);
+      const lastReceiptBlock = await storedContractReceiptBlock();
+      const contractResumeFrom = contractCatchUpFrom({ lastReceiptBlock, venueFrom: from });
       const executed = await executeIndexerWindow({
         chainId: input.chainId,
         venueId: input.venueId,
@@ -234,8 +237,14 @@ async function runVenue(input: {
         startBlock: cp?.startBlock ?? from,
         headers: canonical.record,
         logCount: logs,
+        contractResumeFrom,
       });
       const next = executed.checkpoint;
+      const contractWrite = selectContractCommit({
+        venueId: input.venueId,
+        owner: "uniswap-v2",
+        scan: executed.scan,
+      });
       const [fromHeader, toHeader] = await Promise.all([
         withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
         withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
@@ -250,9 +259,7 @@ async function runVenue(input: {
         skipSnapshots: catchUp,
         skipSwaps: catchUp,
         canonicalBlocks: canonical.record,
-        ...(input.venueId === "uniswap-v2" && executed.scan.blocks.length > 0
-          ? { contractBlocks: executed.scan.blocks, contractMetadata: executed.scan.metadata }
-          : {}),
+        ...(contractWrite ?? {}),
       });
       const resumeFrom = next.safeBlock + 1n;
       if (resumeFrom <= latest && memoryRangeCap == null) {

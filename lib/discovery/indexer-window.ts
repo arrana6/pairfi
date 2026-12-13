@@ -17,6 +17,20 @@ import type { Sql } from "@/lib/discovery/contract-pg";
 import { WriterFenceStale } from "@/lib/discovery/writer-fence";
 import { WriterLockLost } from "@/lib/discovery/writer-lock";
 import { discoveryProjector } from "@/lib/indexer/canonical";
+import type { ContractBlockObservation, ContractMetadataEvidence } from "@/lib/discovery/contract-creation";
+
+export type ContractCommitOwner = "uniswap-v2" | "uniswap-v4" | "contract-only";
+
+/** One owner writes contracts. An empty venue log count does not refuse the write. */
+export function selectContractCommit(input: {
+  venueId: ContractCommitOwner;
+  owner: ContractCommitOwner;
+  scan: ContractWindowScan;
+}): { contractBlocks: ContractBlockObservation[]; contractMetadata: Map<string, ContractMetadataEvidence> } | null {
+  if (!input.scan.enabled || input.scan.blocks.length === 0) return null;
+  if (input.venueId !== input.owner) return null;
+  return { contractBlocks: input.scan.blocks, contractMetadata: input.scan.metadata };
+}
 
 export async function executeIndexerWindow(input: {
   chainId: number;
@@ -29,13 +43,16 @@ export async function executeIndexerWindow(input: {
   scanEnabled?: boolean;
   provider?: ContractRuntimeProvider;
   now?: () => number;
+  /** First block the contract scan may read. Independent of the venue checkpoint. */
+  contractResumeFrom?: bigint;
 }): Promise<{ checkpoint: DiscoveryCheckpoint; scan: ContractWindowScan; logCount: number }> {
   if (input.chainId !== 4663) throw new Error("Discovery window refuses a chain other than 4663.");
   if (input.to < input.from) throw new Error("Discovery window is empty.");
+  const resume = input.contractResumeFrom ?? input.from;
   const scan = await collectIndexerContractWindow({
     enabled: input.scanEnabled,
     chainId: input.chainId,
-    headers: input.headers.filter((header) => header.number >= input.from && header.number <= input.to),
+    headers: input.headers.filter((header) => header.number >= resume && header.number <= input.to),
     provider: input.provider,
     now: input.now,
   });
