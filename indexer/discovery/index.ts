@@ -31,8 +31,10 @@ import { WriterFenceStale } from "@/lib/discovery/writer-fence";
 import { WriterLockLost } from "@/lib/discovery/writer-lock";
 import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
 import {
+  assertForwardIndexingRange,
   assertLiveProductionActivation,
   beginIndexingWindow,
+  clampIndexingRange,
   resolveLiveWriterControls,
   WindowBudget,
   type LiveWriterControls,
@@ -101,7 +103,12 @@ export async function startDiscoveryIndexer(hooks: {
   assertLiveProductionActivation(controls);
   return bootDiscoveryWriter(async (lock) => {
     const client = (hooks.createClient ?? createDiscoveryClient)();
-    return runLiveIndexer(client, () => lock.assertHeld(), controls);
+    return runLiveIndexer(
+      client,
+      () => lock.assertHeld(),
+      controls,
+      controls.endBlock == null ? {} : { endBlock: controls.endBlock },
+    );
   }, {
     connect: hooks.connect,
   });
@@ -227,6 +234,22 @@ async function runVenue(input: {
         (await loadCheckpoint(input.chainId, input.venueId));
       if (input.once && cp && cp.lastBlock >= latest) return finish("once_caught_up");
       const from = await resolveStartBlock(input.client, cp);
+      const preview = clampIndexingRange({ from, confirmedHead: confirmed, endBlock: cap, span: 1n });
+      if (preview.action === "exhausted") {
+        const idle = beginIndexingWindow({
+          from,
+          latest: preview.latest,
+          endBlock: cap,
+          once: input.once,
+          budget: input.budget,
+        });
+        if (idle.action === "stop") return finish(idle.reason);
+        if (idle.action === "poll") {
+          await (input.io.sleep ?? sleep)(input.poll);
+          continue;
+        }
+        return finish(preview.reason === "end_block_reached" ? "end_block_reached" : "at_confirmed_head");
+      }
       const decision = beginIndexingWindow({
         from,
         latest,
@@ -239,8 +262,16 @@ async function runVenue(input: {
         await (input.io.sleep ?? sleep)(input.poll);
         continue;
       }
-      attempts += 1;
       const behind = latest > from ? latest - from : 0n;
+      const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
+      const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
+      const bounded = clampIndexingRange({ from, confirmedHead: confirmed, endBlock: cap, span: batch });
+      if (bounded.action !== "index") {
+        return finish(bounded.reason === "end_block_reached" ? "end_block_reached" : "at_confirmed_head");
+      }
+      assertForwardIndexingRange(bounded.from, bounded.to, cap);
+      const to = bounded.to;
+      attempts += 1;
       behindHead = behind;
       if (input.origin.last[input.venueId] == null) input.origin.last[input.venueId] = from > 0n ? from - 1n : 0n;
       const health = liveIndexerHealth({
@@ -255,11 +286,7 @@ async function runVenue(input: {
         );
       }
       const catchUp = isLiveCatchUp(behind);
-      const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
-      const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
       attemptedSpan = batch;
-      let to = from + batch - 1n > latest ? latest : from + batch - 1n;
-      if (cap != null && to > cap) to = cap;
       const assess = input.io.assess ?? assessIndexerWindow;
       const canonical = await assess({
         chainId: input.chainId,
@@ -348,15 +375,20 @@ async function runVenue(input: {
         const nextBehind = latest > resumeFrom ? latest - resumeFrom : 0n;
         const nextCatchUp = isLiveCatchUp(nextBehind);
         const nextBatch = liveCatchUpBatch(nextBehind, splitStreak, input.window.preferred);
-        const nextTo = resumeFrom + nextBatch - 1n > latest ? latest : resumeFrom + nextBatch - 1n;
-        prefetchFrom = resumeFrom;
-        prefetchTo = nextTo;
-        prefetch =
-          watchPrefetch(
-            input.venueId === "uniswap-v4"
-              ? fetchV4RangeLogs(input.client, resumeFrom, nextTo, nextCatchUp)
-              : fetchV2RangeLogs(input.client, input.store, resumeFrom, nextTo, nextCatchUp),
+        const nextRange = clampIndexingRange({
+          from: resumeFrom,
+          confirmedHead: confirmed,
+          endBlock: cap,
+          span: nextBatch,
+        });
+        if (nextRange.action === "index") {
+          assertForwardIndexingRange(nextRange.from, nextRange.to, cap);
+          prefetchFrom = nextRange.from;
+          prefetchTo = nextRange.to;
+          prefetch = watchPrefetch(
+            fetchRange(input.venueId, input.client, input.store, nextRange.from, nextRange.to, nextCatchUp),
           );
+        }
       }
       await persistP;
       input.budget?.markCompleted();

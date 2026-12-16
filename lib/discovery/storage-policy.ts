@@ -30,3 +30,17 @@ export function modeForBytes(bytes: number, policy = discoveryStoragePolicy()): 
 export function derivedWrites(mode: StorageMode) {
   return { metrics: mode !== "critical", swaps: mode === "normal", candles: mode === "normal", snapshots: false };
 }
+
+/**
+ * Ingest filter for raw swap rows. This is not cleanup: DISCOVERY_RETENTION_ENABLED
+ * does not change it. Swaps older than rawHours are not inserted. rawHours 0 inserts none.
+ */
+export function selectRawSwapsForPersist<T extends { timestamp: Date }>(
+  swaps: readonly T[],
+  now: Date,
+  policy = discoveryStoragePolicy(),
+): T[] {
+  if (policy.rawHours <= 0) return [];
+  const cutoff = now.getTime() - policy.rawHours * 3_600_000;
+  return swaps.filter((swap) => swap.timestamp.getTime() >= cutoff);
+}

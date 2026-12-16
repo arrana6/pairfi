@@ -11,8 +11,9 @@
  * (`pnpm discovery:backfill` and shard) does not read this module.
  *
  * DISCOVERY_MAX_WINDOWS counts indexing attempts, not blocks. One attempt can
- * still span LIVE_MAX_RANGE (2,000) blocks. The first live test must also set
- * DISCOVERY_END_BLOCK. A successful empty batch consumes one window.
+ * still span LIVE_MAX_RANGE (2,000) blocks. A bounded or recovery run must
+ * also set DISCOVERY_END_BLOCK. The historical uncapped default does not.
+ * A successful empty batch consumes one window.
  * Eight-block confirmation stays in discoveryConfirmations() and is not changed here.
  */
 
@@ -48,6 +49,8 @@ export type LiveWriterControls = {
   recovery: boolean;
   venues: readonly LiveVenueId[];
   maxWindows: number | null;
+  /** Strict inclusive cap. Null only for the historical uncapped default. */
+  endBlock: bigint | null;
   /** True only for the historical dual-venue, uncapped launch. */
   productionDefault: boolean;
 };
@@ -86,6 +89,74 @@ function parseVenues(raw: string): readonly LiveVenueId[] {
 }
 
 /** Canonical positive base-10 integer. Rejects signs, zero, decimals, exponents, and hex. */
+const MAX_DISCOVERY_END_BLOCK = 9223372036854775807n;
+
+/** Required for a window cap or recovery. Rejects empty, signed, hex, decimal, and exponent forms. */
+export function parseDiscoveryEndBlock(raw: string | undefined): bigint {
+  if (raw == null || raw.trim() === "") {
+    throw new WriterConfigError(
+      "A bounded or recovery Discovery run requires DISCOVERY_END_BLOCK. Refusing an unset cap.",
+    );
+  }
+  if (raw !== raw.trim() || !/^(0|[1-9][0-9]*)$/.test(raw)) {
+    throw new WriterConfigError(
+      `DISCOVERY_END_BLOCK must be a non-negative base-10 integer. Refusing ${JSON.stringify(raw)}.`,
+    );
+  }
+  const block = BigInt(raw);
+  if (block > MAX_DISCOVERY_END_BLOCK) {
+    throw new WriterConfigError(
+      `DISCOVERY_END_BLOCK is outside the PostgreSQL bigint range. Refusing ${JSON.stringify(raw)}.`,
+    );
+  }
+  return block;
+}
+
+export type IndexingRange =
+  | { action: "index"; from: bigint; to: bigint; latest: bigint }
+  | { action: "exhausted"; latest: bigint; reason: "end_block_reached" | "before_confirmed_head" };
+
+/**
+ * Inclusive live range. An adaptive span cannot pass the end block, and a
+ * confirmed head above that block is not a higher ceiling. An empty interval
+ * is exhausted and has no `to`.
+ */
+export function clampIndexingRange(input: {
+  from: bigint;
+  confirmedHead: bigint;
+  endBlock: bigint | null;
+  span: bigint;
+}): IndexingRange {
+  const latest = input.endBlock != null && input.endBlock < input.confirmedHead ? input.endBlock : input.confirmedHead;
+  if (input.from > latest) {
+    const reason = input.endBlock != null && input.from > input.endBlock ? "end_block_reached" : "before_confirmed_head";
+    return { action: "exhausted", latest, reason };
+  }
+  const span = input.span > 0n ? input.span : 1n;
+  let to = input.from + span - 1n;
+  if (to > latest) to = latest;
+  if (input.endBlock != null && to > input.endBlock) to = input.endBlock;
+  if (to < input.from) {
+    const reason = input.endBlock != null && latest === input.endBlock ? "end_block_reached" : "before_confirmed_head";
+    return { action: "exhausted", latest, reason };
+  }
+  return { action: "index", from: input.from, to, latest };
+}
+
+/** Fetch and prefetch both refuse a reversed interval or a block past the cap. */
+export function assertForwardIndexingRange(from: bigint, to: bigint, endBlock: bigint | null): void {
+  if (to < from) {
+    throw new WriterConfigError(
+      `Refusing a reversed Discovery indexing range ${from.toString()}..${to.toString()}.`,
+    );
+  }
+  if (endBlock != null && (from > endBlock || to > endBlock)) {
+    throw new WriterConfigError(
+      `Refusing a Discovery range past DISCOVERY_END_BLOCK ${endBlock.toString()}.`,
+    );
+  }
+}
+
 export function parseMaxWindows(raw: string): number {
   if (!/^[1-9][0-9]*$/.test(raw)) {
     throw new WriterConfigError(
@@ -142,11 +213,13 @@ export function resolveLiveWriterControls(env: Record<string, string | undefined
     );
   }
 
+  const bounded = recovery || maxWindows != null;
   return {
     chainId,
     recovery,
     venues,
     maxWindows,
+    endBlock: bounded ? parseDiscoveryEndBlock(env.DISCOVERY_END_BLOCK) : null,
     productionDefault: !recovery && !explicitVenues && maxWindows == null,
   };
 }

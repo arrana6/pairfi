@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
 
-import { ActivationRefused, assertMetricCursorConfirmed } from "../lib/discovery/activation-readiness";
+import { ActivationRefused, rejectCallerMetricCursor } from "../lib/discovery/activation-readiness";
 import {
   CANONICAL_HISTORY_PRUNE_ENABLED,
   CANONICAL_HISTORY_RETENTION_AUTHORIZATION,
@@ -239,14 +239,16 @@ async function main() {
     },
   });
   assert.equal(scan.blocks.length, 0);
-  assert.throws(() => assertMetricCursorConfirmed(undefined), ActivationRefused);
-  assert.throws(() => assertMetricCursorConfirmed(false), ActivationRefused);
-  assertMetricCursorConfirmed(true);
+  assert.throws(() => rejectCallerMetricCursor({ metricCursor: true }), ActivationRefused);
+  assert.doesNotThrow(() => rejectCallerMetricCursor({}));
   const boot = source("lib/discovery/writer-startup.ts");
-  const flag = boot.indexOf("assertDiscoveryWriterMayStart()");
-  const cursor = boot.indexOf("assertMetricCursorConfirmed(hooks.metricCursor)");
-  const connect = boot.indexOf("connect({ databaseUrl");
-  assert.ok(flag >= 0 && flag < cursor && cursor < connect);
+  const confirmBody = boot.slice(
+    boot.indexOf("export async function confirmDiscoveryMetricCursor"),
+    boot.indexOf("export async function bootDiscoveryWriter"),
+  );
+  assert.ok(confirmBody.indexOf("assertDiscoveryWriterMayStart(applied)") < confirmBody.indexOf("await defaultMetricCursorPreflight()"));
+  assert.ok(boot.indexOf("await defaultMetricCursorPreflight()") < boot.indexOf("connect({ databaseUrl"));
+  assert.equal(boot.slice(boot.indexOf("export async function bootDiscoveryWriter")).includes("preflight"), false);
   await refuseCanonicalDelete();
   await proveTimestampMigration();
   console.log("PASS activation readiness keeps canonical history and prepares blockTimestamp");

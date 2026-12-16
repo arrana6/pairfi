@@ -3,7 +3,7 @@ import { prisma } from "@/lib/discovery/db";
 import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
-import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
+import { discoveryStoragePolicy, derivedWrites, selectRawSwapsForPersist, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
 import { persistCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
@@ -63,8 +63,8 @@ export async function applyLiveWindow(tx: Prisma.TransactionClient, store: Memor
       WHERE id IN (${Prisma.join(known)}) AND "metricsSince" IS NULL`;
   }
   if (writes.swaps) {
-    const rows = fresh.filter(s => s.timestamp.getTime() >= now.getTime()-policy.rawHours*3_600_000);
-    if (policy.rawHours > 0) for (let offset = 0; offset < rows.length; offset += 500) {
+    const rows = selectRawSwapsForPersist(fresh, now, policy);
+    if (rows.length > 0) for (let offset = 0; offset < rows.length; offset += 500) {
       await tx.discoveredSwap.createMany({ data: rows.slice(offset, offset + 500), skipDuplicates: true });
     }
   }

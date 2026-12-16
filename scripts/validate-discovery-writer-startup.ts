@@ -24,7 +24,8 @@ import {
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
 } from "@/lib/discovery/writer-fence";
-import { assertDiscoveryWriterMayStart } from "@/lib/discovery/writer-startup";
+import { ActivationRefused } from "@/lib/discovery/activation-readiness";
+import { assertDiscoveryWriterMayStart, bootDiscoveryWriter, confirmDiscoveryMetricCursor } from "@/lib/discovery/writer-startup";
 import { startDiscoveryBackfill } from "@/indexer/discovery/backfill";
 import { startDiscoveryIndexer } from "@/indexer/discovery/index";
 import { startDiscoveryShard } from "@/indexer/discovery/shard";
@@ -120,12 +121,47 @@ async function main() {
     );
 
     const startup = source("lib/discovery/writer-startup.ts");
-    const boot = startup.slice(startup.indexOf("export async function bootDiscoveryWriter"));
-    const flag = boot.indexOf("assertDiscoveryWriterMayStart()");
-    const connect = boot.indexOf("connectDedicatedWriterLock");
-    const claim = boot.indexOf("claimFence()");
+    const confirmBody = startup.slice(
+      startup.indexOf("export async function confirmDiscoveryMetricCursor"),
+      startup.indexOf("export async function bootDiscoveryWriter"),
+    );
+    const flag = confirmBody.indexOf("assertDiscoveryWriterMayStart(applied)");
+    const refuse = confirmBody.indexOf("refuseSubstitutedMetricCursorProbe(hooks)");
+    const realProbe = confirmBody.indexOf("await defaultMetricCursorPreflight()");
+    const refuseBody = startup.slice(
+      startup.indexOf("function refuseSubstitutedMetricCursorProbe"),
+      startup.indexOf("export async function confirmDiscoveryMetricCursor"),
+    );
+    assert.ok(flag >= 0 && flag < refuse && refuse < realProbe);
+    assert.ok(refuseBody.indexOf("rejectCallerMetricCursor(hooks)") < refuseBody.indexOf("rejectCallerMetricCursorPreflight(hooks)"));
+    const bootAt = startup.indexOf("export async function bootDiscoveryWriter");
+    const boot = startup.slice(bootAt);
+    const confirm = boot.indexOf("await confirmDiscoveryMetricCursor(hooks)");
     const required = boot.indexOf("requireDiscoveryFence()");
-    assert.ok(flag >= 0 && flag < connect && flag < claim && required < connect);
+    const connect = boot.indexOf("connect({ databaseUrl");
+    const claim = boot.indexOf("claimFence()");
+    assert.ok(confirm >= 0 && confirm < required && required < connect && connect < claim);
+    assert.equal(boot.includes("preflight"), false);
+    assert.equal(boot.includes("metricCursor"), false);
+    let cursorProbes = 0;
+    const substitutedProbe = async () => {
+      cursorProbes += 1;
+    };
+    await assert.rejects(
+      () => confirmDiscoveryMetricCursor({ metricCursor: true, preflight: substitutedProbe }, true),
+      (error: unknown) => error instanceof ActivationRefused,
+    );
+    await assert.rejects(
+      () => confirmDiscoveryMetricCursor({ preflight: substitutedProbe }, true),
+      /cannot replace the read-only/,
+    );
+    await assert.rejects(
+      () => bootDiscoveryWriter(async () => {
+        throw new Error("writer ran");
+      }, { preflight: substitutedProbe, metricCursor: true } as never),
+      (error: unknown) => error instanceof WriterFenceRequired,
+    );
+    assert.equal(cursorProbes, 0);
 
     for (const path of [
       "indexer/discovery/index.ts",
@@ -148,9 +184,11 @@ async function main() {
     const venues = process.env.DISCOVERY_VENUES;
     const windows = process.env.DISCOVERY_MAX_WINDOWS;
     const recovery = process.env.DISCOVERY_RECOVERY;
+    const endBlock = process.env.DISCOVERY_END_BLOCK;
     delete process.env.DISCOVERY_VENUES;
     delete process.env.DISCOVERY_MAX_WINDOWS;
     delete process.env.DISCOVERY_RECOVERY;
+    delete process.env.DISCOVERY_END_BLOCK;
     try {
       let rpc = 0;
       let database = 0;
@@ -182,6 +220,22 @@ async function main() {
             throw new Error("database connection attempted");
           },
         }),
+        /DISCOVERY_END_BLOCK/,
+      );
+      assert.equal(rpc, 0);
+      assert.equal(database, 0);
+      process.env.DISCOVERY_END_BLOCK = "1064";
+      await assert.rejects(
+        () => startDiscoveryIndexer({
+          createClient: () => {
+            rpc += 1;
+            throw new Error("RPC client constructed");
+          },
+          connect: async () => {
+            database += 1;
+            throw new Error("database connection attempted");
+          },
+        }),
         WriterFenceRequired,
       );
       assert.equal(rpc, 0);
@@ -193,6 +247,8 @@ async function main() {
       else process.env.DISCOVERY_MAX_WINDOWS = windows;
       if (recovery === undefined) delete process.env.DISCOVERY_RECOVERY;
       else process.env.DISCOVERY_RECOVERY = recovery;
+      if (endBlock === undefined) delete process.env.DISCOVERY_END_BLOCK;
+      else process.env.DISCOVERY_END_BLOCK = endBlock;
     }
     await rejectedStartup(startDiscoveryBackfill);
     await rejectedStartup(startDiscoveryShard);

@@ -17,11 +17,21 @@ import type { DiscoveryCheckpoint } from "../lib/discovery/types";
 import { WriterFenceStale } from "../lib/discovery/writer-fence";
 import { WRITER_FENCING_MIGRATION_APPLIED } from "../lib/discovery/writer-fence";
 import { WriterLockLost } from "../lib/discovery/writer-lock";
+import { LiveAdaptiveRange } from "../lib/discovery/adaptive-logs";
 import {
   LIVE_PRODUCTION_ACTIVATION_APPROVED,
+  assertForwardIndexingRange,
+  beginIndexingWindow,
+  clampIndexingRange,
+  parseDiscoveryEndBlock,
   resolveLiveWriterControls,
+  WriterConfigError,
   type LiveWriterControls,
 } from "../lib/discovery/writer-controls";
+import { discoveryStoragePolicy, selectRawSwapsForPersist } from "../lib/discovery/storage-policy";
+import { pruneDiscovery, DiscoveryStorageGuard } from "../lib/discovery/storage";
+import { CATCH_UP_BEHIND_BLOCKS } from "../lib/discovery/adaptive-logs";
+import { isLiveCatchUp } from "../lib/discovery/live";
 import { runLiveIndexer, startDiscoveryIndexer, type LiveIndexerIo, type LiveVenueRun } from "../indexer/discovery/index";
 
 const HASH = `0x${"11".repeat(32)}`;
@@ -56,7 +66,11 @@ function client(head: bigint): PublicClient {
 }
 
 function controls(extra: Record<string, string>): LiveWriterControls {
-  return resolveLiveWriterControls({ ROBINHOOD_CHAIN_ID: "4663", ...extra });
+  const env: Record<string, string> = { ROBINHOOD_CHAIN_ID: "4663", ...extra };
+  if ((env.DISCOVERY_MAX_WINDOWS || env.DISCOVERY_RECOVERY === "1") && env.DISCOVERY_END_BLOCK == null) {
+    env.DISCOVERY_END_BLOCK = "999999999";
+  }
+  return resolveLiveWriterControls(env);
 }
 
 async function runOnce(input: {
@@ -82,7 +96,7 @@ async function runOnce(input: {
   };
   const io: LiveIndexerIo = {
     startStores: (chainId) => startLiveStores(chainId, reader),
-    endBlock: input.endBlock,
+    endBlock: input.endBlock !== undefined ? input.endBlock : input.controls.endBlock ?? undefined,
     confirmations: input.confirmations ?? 1n,
     sleep: async () => {
       sleeps += 1;
@@ -123,6 +137,11 @@ async function runOnce(input: {
     input.controls,
     io,
   );
+  const cap = input.endBlock !== undefined ? input.endBlock : input.controls.endBlock;
+  for (const range of ranges) {
+    assert.ok(range.to >= range.from);
+    if (cap != null) assert.ok(range.from <= cap && range.to <= cap);
+  }
   return { runs, ranges, persisted, sleeps };
 }
 
@@ -145,7 +164,8 @@ async function main() {
   assert.ok(resolveAt >= 0 && resolveAt < gateAt && gateAt < bootAt && bootAt < clientAt);
   assert.match(entry, /const venues = controls\.venues/);
   assert.match(entry, /beginIndexingWindow/);
-  assert.match(entry, /if \(cap != null && to > cap\) to = cap/);
+  assert.match(entry, /clampIndexingRange/);
+  assert.match(entry, /skipSwaps: catchUp/);
 
   const saved = {
     venues: process.env.DISCOVERY_VENUES,
@@ -260,20 +280,216 @@ async function main() {
     assert.equal(dbObserved.persisted, 0);
     assert.equal(dbObserved.sleeps, 0);
 
-    process.env.DISCOVERY_END_BLOCK = "100";
     const bounded = await runOnce({
-      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "5" }),
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "5", DISCOVERY_END_BLOCK: "100" }),
       head: 5_000n,
       checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 90n) },
       confirmations: 1n,
     });
-    delete process.env.DISCOVERY_END_BLOCK;
     assert.equal(bounded.runs[0]?.attempts, 1);
     assert.equal(bounded.runs[0]?.stop, "end_block_reached");
     assert.equal(bounded.ranges[0]?.from, 91n);
     assert.equal(bounded.ranges[0]?.to, 100n);
     assert.ok((bounded.ranges[0]?.to ?? 0n) > (bounded.ranges[0]?.from ?? 0n));
     assert.equal(bounded.sleeps, 0);
+
+    for (const raw of [undefined, "", "  ", "-1", "1.5", "1e2", "0x40", "64 ", "+64"]) {
+      assert.throws(
+        () => parseDiscoveryEndBlock(raw),
+        /DISCOVERY_END_BLOCK/,
+      );
+    }
+    assert.equal(parseDiscoveryEndBlock("1064"), 1064n);
+    assert.equal(resolveLiveWriterControls({
+      DISCOVERY_VENUES: "uniswap-v2",
+      DISCOVERY_MAX_WINDOWS: "1",
+      DISCOVERY_END_BLOCK: "1064",
+    }).endBlock, 1064n);
+    assert.equal(resolveLiveWriterControls({}).endBlock, null);
+    let endBlockOpened = 0;
+    const refused = {
+      createClient: () => {
+        endBlockOpened += 1;
+        throw new Error("RPC client constructed");
+      },
+      connect: async () => {
+        endBlockOpened += 1;
+        throw new Error("database connection attempted");
+      },
+    };
+    process.env.ROBINHOOD_CHAIN_ID = "4663";
+    process.env.DISCOVERY_VENUES = "uniswap-v2";
+    process.env.DISCOVERY_MAX_WINDOWS = "1";
+    delete process.env.DISCOVERY_RECOVERY;
+    process.env.DISCOVERY_END_BLOCK = "-1";
+    await assert.rejects(() => startDiscoveryIndexer(refused), /non-negative base-10 integer/);
+    delete process.env.DISCOVERY_END_BLOCK;
+    await assert.rejects(() => startDiscoveryIndexer(refused), /requires DISCOVERY_END_BLOCK/);
+    assert.equal(endBlockOpened, 0);
+
+    const sixtyFour = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1", DISCOVERY_END_BLOCK: "1064" }),
+      head: 50_000n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 1000n) },
+      confirmations: 1n,
+    });
+    assert.equal(sixtyFour.runs.length, 1);
+    assert.equal(sixtyFour.runs[0]?.attempts, 1);
+    assert.equal(sixtyFour.runs[0]?.completed, 1);
+    assert.equal(sixtyFour.ranges.length, 1);
+    assert.equal(sixtyFour.ranges[0]?.from, 1001n);
+    assert.equal(sixtyFour.ranges[0]?.to, 1064n);
+    assert.equal((sixtyFour.ranges[0]?.to ?? 0n) - (sixtyFour.ranges[0]?.from ?? 0n) + 1n, 64n);
+
+    const atHead = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1", DISCOVERY_END_BLOCK: "1064" }),
+      head: 80n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 70n) },
+      confirmations: 1n,
+    });
+    assert.equal(atHead.ranges[0]?.from, 71n);
+    assert.equal(atHead.ranges[0]?.to, 79n);
+    assert.ok((atHead.ranges[0]?.to ?? 0n) <= 1064n);
+
+    const past = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1", DISCOVERY_END_BLOCK: "100" }),
+      head: 50_000n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 150n) },
+      confirmations: 1n,
+      observed: { fetches: 0, sleeps: 0, persisted: 0 },
+    });
+    assert.equal(past.ranges.length, 0);
+    assert.equal(past.persisted, 0);
+    assert.equal(past.runs[0]?.attempts, 0);
+    assert.equal(past.runs[0]?.stop, "end_block_reached");
+
+    const previousOnce = process.env.DISCOVERY_ONCE;
+    const previousConfirmations = process.env.DISCOVERY_CONFIRMATIONS;
+    delete process.env.DISCOVERY_ONCE;
+    process.env.DISCOVERY_CONFIRMATIONS = "8";
+    const atEnd = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1", DISCOVERY_END_BLOCK: "1064" }),
+      head: 50_000n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 1064n) },
+      confirmations: 1n,
+      observed: { fetches: 0, sleeps: 0, persisted: 0 },
+    });
+    assert.equal(atEnd.ranges.length, 0);
+    assert.equal(atEnd.runs[0]?.attempts, 0);
+    assert.equal(atEnd.runs[0]?.stop, "end_block_reached");
+
+    const headBehind = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1", DISCOVERY_END_BLOCK: "1064" }),
+      head: 50n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 100n) },
+      confirmations: 1n,
+      observed: { fetches: 0, sleeps: 0, persisted: 0 },
+    });
+    assert.equal(headBehind.ranges.length, 0);
+    assert.equal(headBehind.runs[0]?.attempts, 0);
+    assert.equal(headBehind.runs[0]?.stop, "at_confirmed_head");
+
+    const prefetchBoundary = await runOnce({
+      controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "2", DISCOVERY_END_BLOCK: "1064" }),
+      head: 50_000n,
+      checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 1000n) },
+      confirmations: 1n,
+      observed: { fetches: 0, sleeps: 0, persisted: 0 },
+    });
+    assert.equal(prefetchBoundary.ranges.length, 2);
+    assert.equal(prefetchBoundary.ranges[0]?.from, 1001n);
+    assert.equal(prefetchBoundary.ranges[0]?.to, 1064n);
+    assert.equal(prefetchBoundary.ranges[1]?.from, 1057n);
+    assert.equal(prefetchBoundary.ranges[1]?.to, 1064n);
+    assert.ok((prefetchBoundary.ranges[1]?.to ?? 0n) >= (prefetchBoundary.ranges[1]?.from ?? 0n));
+    assert.equal(prefetchBoundary.runs[0]?.stop, "end_block_reached");
+
+    const below = clampIndexingRange({ from: 1001n, confirmedHead: 50_000n, endBlock: 1064n, span: 800n });
+    assert.equal(below.action, "index");
+    if (below.action === "index") {
+      assert.equal(below.from, 1001n);
+      assert.equal(below.to, 1064n);
+      assert.ok(below.to >= below.from);
+    }
+    const atCap = clampIndexingRange({ from: 1064n, confirmedHead: 50_000n, endBlock: 1064n, span: 800n });
+    assert.equal(atCap.action, "index");
+    if (atCap.action === "index") assert.equal(atCap.to, 1064n);
+    const beyond = clampIndexingRange({ from: 1065n, confirmedHead: 50_000n, endBlock: 1064n, span: 800n });
+    assert.deepEqual(beyond, { action: "exhausted", latest: 1064n, reason: "end_block_reached" });
+    assert.equal("to" in beyond, false);
+    const headBelowStart = clampIndexingRange({ from: 101n, confirmedHead: 49n, endBlock: null, span: 800n });
+    assert.deepEqual(headBelowStart, { action: "exhausted", latest: 49n, reason: "before_confirmed_head" });
+    assert.deepEqual(
+      beginIndexingWindow({ from: 101n, latest: 49n, endBlock: null, once: false, budget: null }),
+      { action: "poll" },
+    );
+    const grown = new LiveAdaptiveRange(800n);
+    grown.observe(1, 800n);
+    assert.ok(grown.preferred > 800n);
+    const grownRange = clampIndexingRange({
+      from: 1000n,
+      confirmedHead: 50_000n,
+      endBlock: 1063n,
+      span: grown.preferred,
+    });
+    assert.equal(grownRange.action, "index");
+    if (grownRange.action === "index") {
+      assert.equal(grownRange.to, 1063n);
+      assert.ok(grownRange.to >= grownRange.from);
+      assertForwardIndexingRange(grownRange.from, grownRange.to, 1063n);
+    }
+    assert.throws(
+      () => assertForwardIndexingRange(20n, 10n, 1064n),
+      (error: unknown) => error instanceof WriterConfigError,
+    );
+    assert.throws(
+      () => assertForwardIndexingRange(1n, 1065n, 1064n),
+      (error: unknown) => error instanceof WriterConfigError,
+    );
+    if (previousOnce === undefined) delete process.env.DISCOVERY_ONCE;
+    else process.env.DISCOVERY_ONCE = previousOnce;
+    if (previousConfirmations === undefined) delete process.env.DISCOVERY_CONFIRMATIONS;
+    else process.env.DISCOVERY_CONFIRMATIONS = previousConfirmations;
+
+    const previousRetention = process.env.DISCOVERY_RETENTION_ENABLED;
+    process.env.DISCOVERY_RETENTION_ENABLED = "0";
+    try {
+      const policy = discoveryStoragePolicy();
+      assert.equal(policy.enabled, false);
+      let cleanup = 0;
+      let capacity = 0;
+      assert.equal(await pruneDiscovery({
+        $transaction: async () => {
+          cleanup += 1;
+          return 0;
+        },
+      } as never, new Date(), policy), 0);
+      assert.equal(cleanup, 0);
+      const guard = new DiscoveryStorageGuard({
+        $transaction: async () => {
+          cleanup += 1;
+          return 0;
+        },
+        $queryRaw: async () => {
+          capacity += 1;
+          return [{ bytes: 1024n }];
+        },
+      } as never, { ...policy, enabled: false, softBytes: 10_000_000, criticalBytes: 20_000_000 });
+      assert.equal(await guard.tick(new Date()), "normal");
+      assert.equal(cleanup, 0);
+      assert.equal(capacity, 1);
+      const now = new Date("2026-12-16T12:00:00Z");
+      const kept = selectRawSwapsForPersist([
+        { timestamp: new Date(now.getTime() - 30 * 60_000) },
+        { timestamp: new Date(now.getTime() - 3 * 3_600_000) },
+      ], now, policy);
+      assert.equal(kept.length, 1);
+      assert.equal(isLiveCatchUp(CATCH_UP_BEHIND_BLOCKS), false);
+      assert.equal(isLiveCatchUp(CATCH_UP_BEHIND_BLOCKS + 1n), true);
+    } finally {
+      if (previousRetention === undefined) delete process.env.DISCOVERY_RETENTION_ENABLED;
+      else process.env.DISCOVERY_RETENTION_ENABLED = previousRetention;
+    }
 
     const reorg = await runOnce({
       controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1" }),

@@ -144,7 +144,38 @@ function assertArtifactTreeClean(directory) {
   }
 }
 
+const ACTIVATION_CANDIDATE_GATE = "DEXOMO_ACTIVATION_CANDIDATE_PACKAGE";
+
+function activationCandidateRequested() {
+  return process.argv.includes("--activation-candidate");
+}
+
+function assertActivationCandidateGate() {
+  if (!activationCandidateRequested()) return;
+  if (process.argv.some((arg) => arg === "--enable" || arg === "--activate" || arg === "--indexing")) {
+    throw new Error("Refusing to package an active Discovery writer. The activation-candidate path cannot enable indexing.");
+  }
+  if (process.env[ACTIVATION_CANDIDATE_GATE] !== "propose") {
+    throw new Error("Activation-candidate packaging requires DEXOMO_ACTIVATION_CANDIDATE_PACKAGE=propose. Refusing to emit an artifact.");
+  }
+  const flags = [
+    ["lib/discovery/writer-fence.ts", "export const WRITER_FENCING_MIGRATION_APPLIED = false;"],
+    ["lib/discovery/writer-controls.ts", "export const LIVE_PRODUCTION_ACTIVATION_APPROVED = false;"],
+    ["lib/discovery/canonical-store.ts", "export const CANONICAL_HISTORY_PRUNE_ENABLED: boolean = false;"],
+    ["lib/discovery/contract-creation.ts", "export const CONTRACT_DISCOVERY_INDEXER_ENABLED = false;"],
+    ["lib/discovery/head-publication.ts", "export const DISCOVERY_HEAD_PUBLICATION_ENABLED = false;"],
+  ];
+  for (const [file, needle] of flags) {
+    const text = readFileSync(path.join(root, file), "utf8");
+    if (!text.includes(needle)) {
+      throw new Error(`Refusing activation-candidate packaging because ${file} is not fail-closed.`);
+    }
+  }
+}
+
 async function main() {
+  assertActivationCandidateGate();
+  const candidate = activationCandidateRequested();
   const sqlPath = path.join(root, FENCE_SQL);
   if (!existsSync(sqlPath)) throw new Error(`Missing ${FENCE_SQL}`);
   const sqlText = readFileSync(sqlPath, "utf8");
@@ -185,13 +216,15 @@ async function main() {
   const writerBytes = readFileSync(outfile);
   const writerSha = sha256(writerBytes);
   const label = development ? `${commit}+development` : commit;
-  const destination = path.join(root, ".local/discovery-writer", `discovery-writer-4663-${label}`);
+  const artifactRoot = candidate ? ".local/discovery-writer-activation-candidate" : ".local/discovery-writer";
+  const destination = path.join(root, artifactRoot, `discovery-writer-4663-${label}`);
   rmSync(destination, { recursive: true, force: true });
   mkdirSync(destination, { recursive: true });
   const finalWriter = path.join(destination, ARTIFACT_NAME);
   writeFileSync(finalWriter, writerBytes);
   const manifest = {
-    name: "discovery-writer",
+    name: candidate ? "discovery-writer-activation-candidate" : "discovery-writer",
+    kind: candidate ? "activation-candidate" : "inert-release",
     chainId: 4663,
     artifactVersion: `4663-${label}`,
     gitCommit: commit,
@@ -200,6 +233,8 @@ async function main() {
     dirty: development && dirtyNames.length > 0,
     dirtyPaths: development ? dirtyNames : [],
     inert: true,
+    activationCandidate: candidate,
+    deployable: false,
     indexingEnabled: false,
     systemdUnit: null,
     restartPolicy: null,
