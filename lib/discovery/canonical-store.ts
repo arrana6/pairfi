@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/discovery/db";
+import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { CANONICAL_REORG_BOUND, assertHeader, discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
 
 export type CanonicalRecord = CanonicalHeader & { timestamp: Date | null };
@@ -31,6 +33,8 @@ export async function persistCanonicalBlocks(
   input: { chainId: number; venueId: string; blocks: CanonicalRecord[] },
 ): Promise<number> {
   if (input.chainId !== 4663) throw new Error("Canonical blocks are limited to chain 4663.");
+  assertDiscoveryFencePresent();
+  await guardBoundWriterFence(tx as Prisma.TransactionClient);
   const projector = discoveryProjector(input.chainId, input.venueId);
   let written = 0;
   for (const block of input.blocks) {

@@ -124,19 +124,19 @@ async function main() {
   setDiscoveryDatabaseForTests(client);
   requireDiscoveryFence();
 
-  await client.$transaction(async (tx) => {
+  await bindWriterFence(fence, () => client.$transaction(async (tx) => {
     await persistCanonicalBlocks(tx, { chainId: 4663, venueId: "uniswap-v2", blocks: [header(12)] });
     await tx.discoveryIndexerState.create({
       data: { id: "4663:uniswap-v2", chainId: 4663, venueId: "uniswap-v2", lastBlock: 12n, safeBlock: 4n, startBlock: 1n },
     });
-  });
+  }));
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 12`)).rows[0].count), 1);
   assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState"`)).rows[0].lastBlock, "12");
-  await assert.rejects(() => client.$transaction(async (tx) => {
+  await assert.rejects(() => bindWriterFence(fence, () => client.$transaction(async (tx) => {
     await persistCanonicalBlocks(tx, { chainId: 4663, venueId: "uniswap-v2", blocks: [header(13)] });
     await tx.discoveryIndexerState.update({ where: { id: "4663:uniswap-v2" }, data: { lastBlock: 13n } });
     throw new Error("snapshot failed");
-  }), /snapshot failed/);
+  })), /snapshot failed/);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 13`)).rows[0].count), 0);
   assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState"`)).rows[0].lastBlock, "12");
 
@@ -155,15 +155,17 @@ async function main() {
     marketId, blockNumber: 20n, timestamp: new Date(0), liquidity: null, reserveBase: reserve, reserveQuote: reserve,
     token0Amount: reserve, token1Amount: reserve, liquidityUsd: null, sqrtPriceX96: null, source,
   });
-  await persistV2LiquiditySnapshots(client, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
-  await persistV2LiquiditySnapshots(client, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
+  await bindWriterFence(fence, () => client.$transaction(async (tx) => {
+    await persistV2LiquiditySnapshots(tx, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
+    await persistV2LiquiditySnapshots(tx, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
+  }));
   const snaps = await admin.query(`SELECT source FROM "LiquiditySnapshot" WHERE "blockNumber" = 20 ORDER BY source`);
   assert.deepEqual(snaps.rows.map((row) => row.source), ["v2-sync:1", "v2-sync:4"]);
-  await assert.rejects(() => client.$transaction(async (tx) => {
+  await assert.rejects(() => bindWriterFence(fence, () => client.$transaction(async (tx) => {
     await persistV2LiquiditySnapshots(tx, [snap("v2-sync:9", "90")]);
     await tx.discoveryIndexerState.update({ where: { id: "4663:uniswap-v2" }, data: { lastBlock: 20n } });
     throw new Error("snapshot failed");
-  }), /snapshot failed/);
+  })), /snapshot failed/);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "LiquiditySnapshot" WHERE source = 'v2-sync:9'`)).rows[0].count), 0);
   assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState"`)).rows[0].lastBlock, "12");
 
@@ -458,8 +460,8 @@ async function main() {
     marketIds: [marketId],
     swaps: [{ marketId, blockNumber: 36n, logIndex: 1, timestamp: metricOpen, side: "BUY", quoteAmount: "5", baseAmount: "1", priceQuote: "2", priceUsd: null }],
   });
-  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay));
-  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay));
+  await bindWriterFence(fence, () => client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay)));
+  await bindWriterFence(fence, () => client.$transaction(async (tx) => replaceRebuiltAggregates(tx, replay)));
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [marketId])).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT trades FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [marketId])).rows[0].trades), 1);
   const uncovered = "4663:uniswap-v2:0x2222222222222222222222222222222222222222";
@@ -468,7 +470,7 @@ async function main() {
     swaps: [{ marketId: uncovered, blockNumber: 36n, logIndex: 1, timestamp: metricOpen, side: "BUY", quoteAmount: "5", baseAmount: "1", priceQuote: "2", priceUsd: null }],
   });
   assert.equal(incomplete.metrics.length, 0);
-  await client.$transaction(async (tx) => replaceRebuiltAggregates(tx, incomplete));
+  await bindWriterFence(fence, () => client.$transaction(async (tx) => replaceRebuiltAggregates(tx, incomplete)));
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "DiscoveryMetricBucket" WHERE "marketId" = $1`, [uncovered])).rows[0].count), 0);
   assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0].lastBlock, "36");
   await assert.rejects(() => client.$transaction(async (tx) => {

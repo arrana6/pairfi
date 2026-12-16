@@ -1,6 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
-import { assertDiscoveryFencePresent, currentWriterFence, guardWriterFence } from "@/lib/discovery/writer-fence";
+import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
 import { discoveryStoragePolicy, derivedWrites, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
@@ -19,9 +19,8 @@ export async function commitLiveWindow(store: MemoryDiscoveryStore, next: Discov
   window: LiveStorageWindow, mode: StorageMode, db = prisma, now = new Date()) {
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   assertDiscoveryFencePresent();
-  const fence = currentWriterFence();
   await db.$transaction(async (tx) => {
-    if (fence) await guardWriterFence(tx, fence);
+    await guardBoundWriterFence(tx);
     await applyLiveWindow(tx, store, next, window, mode, now);
   }, {timeout:30_000,maxWait:5000});
 }
@@ -29,6 +28,8 @@ export async function commitLiveWindow(store: MemoryDiscoveryStore, next: Discov
 /** Caller owns the transaction. Snapshot and canonical rows are written before the checkpoint upsert. */
 export async function applyLiveWindow(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, next: DiscoveryCheckpoint,
   window: LiveStorageWindow, mode: StorageMode, now = new Date(), canonicalBlocks: CanonicalRecord[] = []) {
+  assertDiscoveryFencePresent();
+  await guardBoundWriterFence(tx);
   if (window.from > next.lastBlock || window.fromTime > window.toTime) throw new Error("Invalid live storage window");
   const policy = discoveryStoragePolicy();
   const writes = derivedWrites(mode);

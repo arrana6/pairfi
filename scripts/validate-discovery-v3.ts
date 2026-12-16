@@ -23,9 +23,11 @@ import {
 } from "@/lib/discovery/venue-registry";
 import { LIVE_VENUE_IDS, WriterConfigError, resolveLiveWriterControls } from "@/lib/discovery/writer-controls";
 import {
+  bindWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
   WriterFenceRequired,
+  type WriterFence,
 } from "@/lib/discovery/writer-fence";
 
 const token0 = "0x00000000000000000000000000000000000000a1" as Address;
@@ -144,7 +146,11 @@ async function main() {
       steps.push(strings.join(" "));
       return 0;
     },
-    $queryRaw: async () => [],
+    $queryRaw: async (strings?: TemplateStringsArray) => {
+      const sql = Array.isArray(strings) ? strings.join(" ") : "";
+      if (sql.includes("discovery_writer_fence")) return [{ epoch: 1n }];
+      return [];
+    },
     discoveredSwap: { createMany: async () => { steps.push("swaps"); return { count: 1 }; } },
     liquiditySnapshot: { upsert: async () => { steps.push("snapshot"); } },
     discoveryIndexerState: {
@@ -162,8 +168,9 @@ async function main() {
     safeBlock: 2n,
     startBlock: 10n,
   };
+  const fence: WriterFence = { chainId: 4663, role: "discovery-4663", epoch: 1n, ownerPid: 1 };
   await assert.rejects(
-    () => applyLiveWindow(tx as never, store, next, {
+    () => bindWriterFence(fence, () => applyLiveWindow(tx as never, store, next, {
       from: 10n,
       fromTime: new Date(0),
       toTime: new Date(60_000),
@@ -173,7 +180,7 @@ async function main() {
       hash: `0x${"ab".repeat(32)}`,
       parentHash: `0x${"cd".repeat(32)}`,
       timestamp: new Date(0),
-    }]),
+    }])),
     /checkpoint failed/,
   );
   assert.ok(steps.some((step) => step.includes("CanonicalBlock")));
@@ -191,7 +198,12 @@ async function main() {
   const orphan = { ...kept, id: "v3-orphan", blockNumber: 12n, logIndex: 1, side: "SELL" };
   const rows = [kept, orphan];
   let checkpoint = { id: "4663:uniswap-v3", lastBlock: 12n, safeBlock: 12n };
-  await rewindDiscoveryEvidence({
+  await bindWriterFence(fence, () => rewindDiscoveryEvidence({
+    $queryRaw: async (strings?: TemplateStringsArray) => {
+      const sql = Array.isArray(strings) ? strings.join(" ") : "";
+      if (sql.includes("discovery_writer_fence")) return [{ epoch: 1n }];
+      return [];
+    },
     $executeRaw: async () => 1,
     discoveredSwap: {
       findMany: async (args: { where: { blockNumber?: { gt?: bigint; lte?: bigint }; marketId?: { startsWith?: string; in?: string[] } } }) =>
@@ -225,7 +237,7 @@ async function main() {
     venueId: "uniswap-v3",
     ancestor: { number: 10n, hash: `0x${"11".repeat(32)}`, parentHash: `0x${"22".repeat(32)}` },
     orphanNotBefore: new Date(1),
-  });
+  }));
   assert.deepEqual(rows.map((row) => row.id), ["v3-keep"]);
   assert.equal(checkpoint.lastBlock, 10n);
 

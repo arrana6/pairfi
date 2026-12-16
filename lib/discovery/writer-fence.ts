@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
+import { discoveryTestDatabaseIsOverridden } from "@/lib/discovery/db";
 import { DISCOVERY_WRITER_CHAIN_ID } from "./writer-controls";
 
 export const DISCOVERY_FENCE_ROLE = "discovery-4663";
@@ -96,6 +97,7 @@ export const DISCOVERY_WRITE_RULES = [
   "live indexing, backfill, and catalog shards share advisory lock (4663, 910001) and fence role discovery-4663",
   "the second process fails closed while the first session holds the lock",
   "a protected write locks the fence row in the same transaction as its commit",
+  "a production write with no bound fence throws before any mutation",
   "a write whose epoch is not the current row aborts and does not commit",
   "an ownership claim waits for an in-flight protected transaction before its epoch becomes visible",
   "history venue ids stay *-history; the fence is not a checkpoint",
@@ -129,6 +131,10 @@ export type WriterFence = {
 
 const active = new AsyncLocalStorage<WriterFence>();
 let required = false;
+let disposableWrites = false;
+
+/** Explicit test authorization. Importing this constant does not allow writes. */
+export const DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION = "dexomo-disposable-discovery-writes";
 
 export function requireDiscoveryFence(): void {
   required = true;
@@ -138,8 +144,48 @@ export function discoveryFenceIsRequired(): boolean {
   return required;
 }
 
+export function disposableDiscoveryWritesAllowed(): boolean {
+  return disposableWrites;
+}
+
+/**
+ * Offline fixture escape hatch. A call is required. No production environment
+ * variable turns it on. It refuses production and the production database
+ * unless the caller already installed a test Prisma override.
+ */
+export function allowDisposableDiscoveryWritesForTests(authorization: string): void {
+  if (authorization !== DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION) {
+    throw new WriterFenceRequired("Disposable Discovery writes require the explicit test authorization.");
+  }
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
+    throw new WriterFenceRequired("Disposable Discovery writes are refused in production.");
+  }
+  if (!discoveryTestDatabaseIsOverridden()) {
+    const url = process.env.DISCOVERY_DATABASE_URL?.trim();
+    if (url) {
+      let name = "";
+      let host = "";
+      try {
+        const parsed = new URL(url);
+        name = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+        host = parsed.hostname.replace(/^\[|\]$/g, "");
+      } catch {
+        throw new WriterFenceRequired("Disposable Discovery writes refuse an unreadable database URL.");
+      }
+      if (name === "pairfi_discovery" || name === "pairfi" || name === "postgres") {
+        throw new WriterFenceRequired(`Disposable Discovery writes refuse database ${name}.`);
+      }
+      if (host !== "127.0.0.1" && host !== "::1") {
+        throw new WriterFenceRequired("Disposable Discovery writes refuse a non-loopback database.");
+      }
+    }
+  }
+  disposableWrites = true;
+}
+
 export function resetDiscoveryFenceForTests(): void {
   required = false;
+  disposableWrites = false;
 }
 
 export function currentWriterFence(): WriterFence | null {
@@ -151,9 +197,20 @@ export function bindWriterFence<T>(fence: WriterFence, fn: () => Promise<T>): Pr
 }
 
 export function assertDiscoveryFencePresent(): void {
-  if (required && !currentWriterFence()) {
-    throw new WriterFenceRequired("Discovery writes require the current writer fence. Refusing to persist.");
+  if (currentWriterFence()) return;
+  if (disposableWrites) return;
+  throw new WriterFenceRequired("Discovery writes require the current writer fence. Refusing to persist.");
+}
+
+/** Take the fence row lock when a fence is bound. Disposable fixtures may proceed without one. */
+export async function guardBoundWriterFence(tx: Prisma.TransactionClient): Promise<void> {
+  const fence = currentWriterFence();
+  if (fence) {
+    await guardWriterFence(tx, fence);
+    return;
   }
+  if (disposableWrites) return;
+  throw new WriterFenceRequired("Discovery writes require the current writer fence. Refusing to persist.");
 }
 
 export function writerFenceFromClaim(chainId: number, ownerPid: number, epoch: bigint): WriterFence {

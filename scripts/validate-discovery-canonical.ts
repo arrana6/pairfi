@@ -120,6 +120,11 @@ async function main() {
   let canonicalDeletes = 0;
   const markets = [{ id: marketId, tradeCount: 4, buyCount: 3, sellCount: 1 }];
   const tx = {
+    $queryRaw: async (strings?: TemplateStringsArray) => {
+      const sql = Array.isArray(strings) ? strings.join(" ") : "";
+      if (sql.includes("discovery_writer_fence")) return [{ epoch: 1n }];
+      return [];
+    },
     $executeRaw: async (strings: TemplateStringsArray) => {
       const sql = strings.join(" ");
       if (sql.includes("DiscoveredCandle")) candleDeletes += 1;
@@ -164,12 +169,14 @@ async function main() {
       },
     },
   };
-  const removed = await rewindDiscoveryEvidence(tx as never, {
+  const removed = await bindWriterFence(
+    { chainId: 4663, role: "discovery-4663", epoch: 1n, ownerPid: 1 },
+    () => rewindDiscoveryEvidence(tx as never, {
     chainId: 4663,
     venueId: "uniswap-v2",
     ancestor: shallow.ancestor,
     orphanNotBefore: new Date("2026-01-01T12:00:00Z"),
-  });
+  }));
   assert.equal(removed.snapshots, 2);
   assert.equal(removed.swaps, 1);
   assert.deepEqual(snapshots.map((row) => row.id), ["keep"]);
@@ -309,7 +316,7 @@ async function main() {
   const db = {
     $transaction: async (fn: (client: { $queryRaw: typeof txQuery }) => Promise<unknown>) => {
       opened = true;
-      return fn({ $queryRaw: txQuery, ...tx });
+      return fn({ ...tx, $queryRaw: txQuery });
     },
   };
   function txQuery(strings: TemplateStringsArray) {

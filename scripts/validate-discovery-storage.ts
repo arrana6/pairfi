@@ -7,6 +7,7 @@ import { PrismaClient } from "@/lib/generated/prisma/client";
 import type { Log, PublicClient } from "viem";
 import type { DiscoveryCheckpoint, DiscoveryMarketRecord, DiscoverySwapRecord } from "@/lib/discovery/types";
 import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
+import { allowDisposableDiscoveryWritesForTests, DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION, resetDiscoveryFenceForTests } from "@/lib/discovery/writer-fence";
 
 async function main() {
   const url = new URL(process.env.PAIRFI_TEST_DATABASE_URL ?? "http://invalid");
@@ -23,6 +24,7 @@ async function main() {
       await sql.query(readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8"));
     }
     setDiscoveryDatabaseForTests(db);
+    allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION);
     const { MemoryDiscoveryStore } = await import("@/lib/discovery/engine");
     const { commitLiveWindow } = await import("@/lib/discovery/live-storage");
     const { readRollingMetrics } = await import("@/lib/discovery/rolling-metrics");
@@ -193,6 +195,8 @@ async function main() {
     assert.equal(engine.stats.skippedMalformedLogs - skipped, 4, 'V2 malformed logs invalidate coverage');
     console.log("PASS malformed V4/V2 range logs invalidate live coverage rather than reporting zero");
   } finally {
+    resetDiscoveryFenceForTests();
+    setDiscoveryDatabaseForTests(null);
     globalThis.fetch = originalFetch;
     await db.$disconnect(); await sql.end();
   }

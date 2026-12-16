@@ -4,7 +4,8 @@ import { prisma } from "@/lib/discovery/db";
 import {
   assertDiscoveryFencePresent,
   currentWriterFence,
-  discoveryFenceIsRequired,
+  disposableDiscoveryWritesAllowed,
+  guardBoundWriterFence,
   guardWriterFence,
   WriterFenceRequired,
 } from "@/lib/discovery/writer-fence";
@@ -32,9 +33,10 @@ function writes(): Prisma.TransactionClient {
   return writeClient.getStore() ?? (prisma as unknown as Prisma.TransactionClient);
 }
 
-/** A bound or required fence must cover the transaction that performs the write. */
+/** A production write must run on the transaction that holds the fence row lock. */
 function assertInsideFencedWrite(): void {
-  if ((discoveryFenceIsRequired() || currentWriterFence()) && !writeClient.getStore()) {
+  if (writeClient.getStore()) return;
+  if (currentWriterFence() || !disposableDiscoveryWritesAllowed()) {
     throw new WriterFenceRequired(
       "Discovery write left the fenced transaction. Refusing to persist after the writer session.",
     );
@@ -312,8 +314,11 @@ export async function persistEngineThenCheckpoint(
       const fence = currentWriterFence();
       const window = opts.liveWindow;
       await withDbRetry(() => prisma.$transaction(async (tx) => {
-        if (fence) await guardWriterFence(tx, fence);
+        await guardBoundWriterFence(tx);
         if (opts.contractBlocks) {
+          if (!fence) {
+            throw new WriterFenceRequired("Contract catalog writes require the discovery writer fence.");
+          }
           await persistContractObservations(tx, fence, opts.contractBlocks, opts.contractMetadata);
         }
         await writeClient.run(tx, () => persistEngineOnce(engine, {

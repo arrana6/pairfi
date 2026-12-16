@@ -1,6 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
-import { assertDiscoveryFencePresent, currentWriterFence, guardWriterFence } from "@/lib/discovery/writer-fence";
+import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { discoveryStoragePolicy, modeForBytes, type StorageMode, type StoragePolicy } from "./storage-policy";
 import { pruneExpiredCanonicalBlocks } from "./canonical-store";
 import { isStorageFullError } from "./db-retry";
@@ -10,9 +10,8 @@ type Db = typeof prisma;
 export async function pruneDiscovery(db: Db = prisma, now = new Date(), policy = discoveryStoragePolicy()) {
   if (!policy.enabled) return 0;
   assertDiscoveryFencePresent();
-  const fence = currentWriterFence();
   return db.$transaction(async (tx) => {
-    if (fence) await guardWriterFence(tx, fence);
+    await guardBoundWriterFence(tx);
     await tx.$executeRaw`SET LOCAL lock_timeout = '200ms'`;
     await tx.$executeRaw`SET LOCAL statement_timeout = '1500ms'`;
     const [lock] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(4663, 512) AS locked`;

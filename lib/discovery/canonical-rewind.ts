@@ -62,6 +62,7 @@ export async function rewindDiscoveryEvidence(
   tx: EvidenceTx,
   input: { chainId: number; venueId: string; ancestor: CanonicalHeader; orphanNotBefore: Date },
 ): Promise<{ snapshots: number; swaps: number; candles: number }> {
+  assertDiscoveryFencePresent();
   const prefix = `${input.chainId}:${input.venueId}:`;
   const above = { gt: input.ancestor.number };
   const swaps = await tx.discoveredSwap.findMany({

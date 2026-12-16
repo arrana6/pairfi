@@ -1,4 +1,6 @@
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { addPlain, formatPlain, parsePlain } from "@/lib/decimal-plain";
+import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles, bucketStartUtc } from "./candles";
 import { DISCOVERY_CHART_INTERVALS } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoverySwapRecord } from "./types";
@@ -178,6 +180,8 @@ type RebuildTx = {
 
 /** Replaces rebuilt rows. A second call with the same inputs does not add totals. */
 export async function replaceRebuiltAggregates(tx: RebuildTx, result: RebuildResult): Promise<void> {
+  assertDiscoveryFencePresent();
+  await guardBoundWriterFence(tx as Prisma.TransactionClient);
   for (const metric of result.metrics) {
     if (metric.status !== "complete") throw new Error("Refusing to store an incomplete metric as a complete total.");
     await tx.$executeRaw`

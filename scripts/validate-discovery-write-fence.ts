@@ -11,9 +11,11 @@ import {
 } from "../lib/discovery/canonical-store";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
 import {
+  DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION,
   WRITER_FENCING_MIGRATION_APPLIED,
   WriterFenceRequired,
   WriterFenceStale,
+  allowDisposableDiscoveryWritesForTests,
   bindWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
@@ -32,16 +34,21 @@ type FenceDb = {
   marketVenue: { upsert: () => Promise<void> };
 };
 
-function fencedDatabase(epoch: bigint, updates: { value: number }): FenceDb {
+function fencedDatabase(epoch: bigint, updates: { value: number }, order?: string[]): FenceDb {
   const db: FenceDb = {
     async $transaction(fn) {
-      return fn(db);
+      order?.push("transaction");
+      const result = await fn(db);
+      order?.push("commit");
+      return result;
     },
     async $queryRaw() {
+      order?.push("guard");
       return [{ epoch }];
     },
     discoveredMarket: {
       async update() {
+        order?.push("update");
         updates.value += 1;
       },
     },
@@ -60,6 +67,17 @@ async function main(): Promise<void> {
   assert.equal(CANONICAL_HISTORY_PRUNE_ENABLED, false);
   requireDiscoveryFence();
   try {
+    const unfenced = { transactions: 0, updates: 0 };
+    setDiscoveryDatabaseForTests({
+      async $transaction() {
+        unfenced.transactions += 1;
+      },
+      discoveredMarket: { async update() { unfenced.updates += 1; } },
+    } as never);
+    await assert.rejects(() => persistMarketEnrich(market), (error: unknown) => error instanceof WriterFenceRequired);
+    assert.equal(unfenced.transactions, 0);
+    assert.equal(unfenced.updates, 0);
+
     const staleUpdates = { value: 0 };
     setDiscoveryDatabaseForTests(fencedDatabase(5n, staleUpdates) as never);
     await assert.rejects(
@@ -69,9 +87,11 @@ async function main(): Promise<void> {
     assert.equal(staleUpdates.value, 0);
 
     const currentUpdates = { value: 0 };
-    setDiscoveryDatabaseForTests(fencedDatabase(4n, currentUpdates) as never);
+    const order: string[] = [];
+    setDiscoveryDatabaseForTests(fencedDatabase(4n, currentUpdates, order) as never);
     await bindWriterFence(fence, () => persistMarketEnrich(market));
     assert.equal(currentUpdates.value, 1);
+    assert.deepEqual(order, ["transaction", "guard", "update", "commit"]);
 
     const directUpdates = { value: 0 };
     setDiscoveryDatabaseForTests(fencedDatabase(4n, directUpdates) as never);
@@ -118,6 +138,24 @@ async function main(): Promise<void> {
     assert.equal(finished, false);
     assert.equal(await inflight, 7);
     assert.equal(finished, true);
+
+    setDiscoveryDatabaseForTests(null);
+    assert.throws(
+      () => allowDisposableDiscoveryWritesForTests("approved"),
+      (error: unknown) => error instanceof WriterFenceRequired,
+    );
+    const previousUrl = process.env.DISCOVERY_DATABASE_URL;
+    process.env.DISCOVERY_DATABASE_URL = "postgresql://discovery_writer:secret@127.0.0.1:5432/pairfi_discovery";
+    try {
+      assert.throws(
+        () => allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION),
+        /pairfi_discovery/,
+      );
+    } finally {
+      if (previousUrl === undefined) delete process.env.DISCOVERY_DATABASE_URL;
+      else process.env.DISCOVERY_DATABASE_URL = previousUrl;
+    }
+    await assert.rejects(() => persistMarketEnrich(market), (error: unknown) => error instanceof WriterFenceRequired);
   } finally {
     setDiscoveryDatabaseForTests(null);
     resetDiscoveryFenceForTests();

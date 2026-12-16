@@ -80,6 +80,10 @@ export function discoveryDatabaseUrl(env: Record<string, string | undefined> = p
 let testDatabase: PrismaClient | null = null;
 
 /** Fixture scripts only. The production indexer refuses the override and opens pairfi_discovery. */
+export function discoveryTestDatabaseIsOverridden(): boolean {
+  return testDatabase != null;
+}
+
 export function setDiscoveryDatabaseForTests(database: PrismaClient | null) {
   if (process.env.NODE_ENV === "production") {
     throw new Error("Discovery database test override is refused in production.");

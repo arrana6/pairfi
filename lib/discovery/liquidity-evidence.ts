@@ -1,4 +1,6 @@
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
+import { assertDiscoveryFencePresent, guardBoundWriterFence, WriterFenceRequired } from "@/lib/discovery/writer-fence";
 import type { LiquiditySnapshotRecord } from "./types";
 import { humanAmount, mulPrice } from "./pricing";
 
@@ -115,6 +117,13 @@ export async function persistV2LiquiditySnapshots(
   tx: { liquiditySnapshot: { upsert: (args: SnapshotUpsert) => Promise<unknown> } },
   rows: LiquiditySnapshotRecord[],
 ): Promise<number> {
+  assertDiscoveryFencePresent();
+  if (typeof (tx as { $connect?: unknown }).$connect === "function") {
+    throw new WriterFenceRequired("Discovery writes refuse the root Prisma client.");
+  }
+  if (typeof (tx as { $queryRaw?: unknown }).$queryRaw === "function") {
+    await guardBoundWriterFence(tx as unknown as Prisma.TransactionClient);
+  }
   const writes = v2LiquidityRows(rows);
   for (const row of writes) {
     await tx.liquiditySnapshot.upsert({

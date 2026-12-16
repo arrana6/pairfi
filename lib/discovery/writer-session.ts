@@ -5,12 +5,13 @@
  */
 import { discoveryDatabaseUrl } from "@/lib/discovery/db";
 import { DISCOVERY_WRITER_CHAIN_ID } from "@/lib/discovery/writer-controls";
-import { bindWriterFence } from "@/lib/discovery/writer-fence";
+import { bindWriterFence, requireDiscoveryFence } from "@/lib/discovery/writer-fence";
 import { WriterLockDenied, connectDedicatedWriterLock } from "@/lib/discovery/writer-lock";
 import { assertDiscoveryWriterMayStart } from "@/lib/discovery/writer-startup";
 
 export async function withDiscoveryOwnership<T>(fn: () => Promise<T>): Promise<T> {
   assertDiscoveryWriterMayStart();
+  requireDiscoveryFence();
   const lock = await connectDedicatedWriterLock({
     databaseUrl: discoveryDatabaseUrl(),
     chainId: DISCOVERY_WRITER_CHAIN_ID,

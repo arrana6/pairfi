@@ -178,7 +178,7 @@ async function main() {
 
   const stored = new Map<string, { usd: string | null; reserveQuote: string }>();
   const seen: string[] = [];
-  await persistV2LiquiditySnapshots({
+  await bindWriterFence(fence, () => persistV2LiquiditySnapshots({
     liquiditySnapshot: {
       upsert: async (args) => {
         const key = args.where.marketId_blockNumber_source;
@@ -189,8 +189,8 @@ async function main() {
         assert.equal(args.create.sqrtPriceX96, null);
       },
     },
-  }, [...priced.store.snapshots, ...v4.store.snapshots]);
-  await persistV2LiquiditySnapshots({
+  }, [...priced.store.snapshots, ...v4.store.snapshots]));
+  await bindWriterFence(fence, () => persistV2LiquiditySnapshots({
     liquiditySnapshot: { upsert: async (args) => {
       const key = args.where.marketId_blockNumber_source;
       stored.set(`${key.marketId}:${key.blockNumber}:${key.source}`, {
@@ -198,7 +198,7 @@ async function main() {
         reserveQuote: args.create.reserveQuote,
       });
     } },
-  }, priced.store.snapshots);
+  }, priced.store.snapshots));
   assert.equal(stored.size, 2);
   assert.equal(seen.length, 2);
   assert.equal([...stored.values()].some((row) => row.usd === "123456789"), false);
