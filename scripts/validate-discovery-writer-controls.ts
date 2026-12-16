@@ -66,7 +66,9 @@ async function runOnce(input: {
   endBlock?: bigint | null;
   confirmations?: bigint;
   reorg?: boolean;
-  fail?: "lock" | "fence" | "canonical";
+  logs?: number;
+  fail?: "lock" | "fence" | "canonical" | "rpc" | "db";
+  observed?: { fetches: number; sleeps: number; persisted: number };
 }): Promise<{ runs: LiveVenueRun[]; ranges: Array<{ venueId: string; from: bigint; to: bigint }>; persisted: number; sleeps: number }> {
   const ranges: Array<{ venueId: string; from: bigint; to: bigint }> = [];
   let persisted = 0;
@@ -84,6 +86,7 @@ async function runOnce(input: {
     confirmations: input.confirmations ?? 1n,
     sleep: async () => {
       sleeps += 1;
+      if (input.observed) input.observed.sleeps += 1;
       throw new Error("bounded writer polled");
     },
     assess: async (assessedInput) => {
@@ -97,13 +100,17 @@ async function runOnce(input: {
       };
     },
     fetchRange: async (venueId, _client, _store, from, to) => {
+      if (input.observed) input.observed.fetches += 1;
+      if (input.fail === "rpc") throw Object.assign(new Error("upstream timeout"), { code: "ETIMEDOUT" });
       ranges.push({ venueId, from, to });
       return { from, to, logs: [], timestamps: new Map(), getLogsMs: 0, timestampsMs: 0 };
     },
-    ingestRange: async () => 0,
+    ingestRange: async () => input.logs ?? 0,
     persist: async (_engine, store, next) => {
       if (input.fail === "fence") throw new WriterFenceStale("stale fence");
+      if (input.fail === "db") throw Object.assign(new Error("can't reach database server"), { code: "P1001" });
       persisted += 1;
+      if (input.observed) input.observed.persisted += 1;
       store.upsertCheckpoint({ ...next, safeBlock: next.lastBlock });
     },
   };
@@ -193,6 +200,7 @@ async function main() {
       controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1" }),
       head: 122_200_000n,
       checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 122_046_236n) },
+      logs: 4,
     });
     assert.equal(one.runs.length, 1);
     assert.equal(one.runs[0]?.venueId, "uniswap-v2");
@@ -206,16 +214,51 @@ async function main() {
     assert.equal(one.persisted, 1);
     assert.equal(one.sleeps, 0);
 
+    const emptyObserved = { fetches: 0, sleeps: 0, persisted: 0 };
     const empty = await runOnce({
       controls: controls({ DISCOVERY_VENUES: "uniswap-v4", DISCOVERY_MAX_WINDOWS: "1" }),
       head: 122_000_000n,
       checkpoints: { "uniswap-v4": checkpoint("uniswap-v4", 121_787_235n) },
+      logs: 0,
+      observed: emptyObserved,
     });
     assert.equal(empty.ranges[0]?.from, 121_787_236n);
     assert.equal(empty.runs[0]?.attempts, 1);
     assert.equal(empty.runs[0]?.completed, 1);
     assert.equal(empty.persisted, 1);
     assert.equal(empty.sleeps, 0);
+    assert.equal(emptyObserved.fetches, 1);
+
+    const rpcObserved = { fetches: 0, sleeps: 0, persisted: 0 };
+    const rpcError = Object.assign(new Error("upstream timeout"), { code: "ETIMEDOUT" });
+    await assert.rejects(
+      () => runOnce({
+        controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1" }),
+        head: 122_200_000n,
+        checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 122_046_236n) },
+        fail: "rpc",
+        observed: rpcObserved,
+      }),
+      (error: unknown) => error instanceof Error && error.message === rpcError.message,
+    );
+    assert.equal(rpcObserved.fetches, 1);
+    assert.equal(rpcObserved.persisted, 0);
+    assert.equal(rpcObserved.sleeps, 0);
+
+    const dbObserved = { fetches: 0, sleeps: 0, persisted: 0 };
+    await assert.rejects(
+      () => runOnce({
+        controls: controls({ DISCOVERY_VENUES: "uniswap-v2", DISCOVERY_MAX_WINDOWS: "1" }),
+        head: 122_200_000n,
+        checkpoints: { "uniswap-v2": checkpoint("uniswap-v2", 122_046_236n) },
+        fail: "db",
+        observed: dbObserved,
+      }),
+      (error: unknown) => error instanceof Error && (error as { code?: string }).code === "P1001",
+    );
+    assert.equal(dbObserved.fetches, 1);
+    assert.equal(dbObserved.persisted, 0);
+    assert.equal(dbObserved.sleeps, 0);
 
     process.env.DISCOVERY_END_BLOCK = "100";
     const bounded = await runOnce({

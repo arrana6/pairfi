@@ -408,7 +408,7 @@ async function runVenue(input: {
       if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
       if (input.once && !retryable) throw err;
-      if (input.budget?.isExhausted()) return finish("max_windows_reached");
+      if (input.budget?.isExhausted()) throw err;
       const reset = isRateLimited(err) ? rateLimitResetMs(err) ?? 15_000 : 0;
       await (input.io.sleep ?? sleep)(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
       continue;
