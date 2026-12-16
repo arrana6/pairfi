@@ -37,6 +37,8 @@ export async function pruneDiscovery(db: Db = prisma, now = new Date(), policy =
     // No public V1 reader uses historical liquidity. Current liquidity lives on DiscoveredMarket.
     count += await tx.$executeRaw`DELETE FROM "LiquiditySnapshot" WHERE ctid IN
       (SELECT ctid FROM "LiquiditySnapshot" LIMIT ${policy.batch} FOR UPDATE SKIP LOCKED)`;
+    // Canonical history stays. pruneExpiredCanonicalBlocks returns before DELETE
+    // until a separate change sets CANONICAL_HISTORY_PRUNE_ENABLED.
     count += await pruneExpiredCanonicalBlocks(tx);
     return count;
   }, { timeout: 8000, maxWait: 1000 });

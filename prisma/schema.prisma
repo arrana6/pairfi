@@ -755,7 +755,8 @@ model DiscoveryIndexerState {
 }
 
 /// Verified block identity for one discovery projector. A block number is not a hash.
-/// DDL: docs/discovery/discovery-canonical-block-v1.sql. Not applied to pairfi_discovery.
+/// The table already exists on pairfi_discovery. Nullable blockTimestamp is
+/// docs/discovery/discovery-canonical-timestamp-v1.sql and is not applied yet.
 model CanonicalBlock {
   projector      String
   chainId        Int

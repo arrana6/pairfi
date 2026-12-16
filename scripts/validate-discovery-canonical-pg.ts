@@ -299,10 +299,10 @@ async function main() {
     ('discovery:4663:uniswap-v2',4663,90,$3,$4)
     ON CONFLICT DO NOTHING`, [hash(10), hash(9), hash(90), hash(89)]);
   await bindWriterFence(fence, () => pruneDiscovery(client as never));
-  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 35`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 35`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 90`)).rows[0].count), 1);
-  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 10`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 10`)).rows[0].count), 1);
 
   await admin.query(`DELETE FROM "CanonicalBlock"`);
   await admin.query(`DELETE FROM "DiscoveredSwap"`);
@@ -385,7 +385,7 @@ async function main() {
   await admin.query(`INSERT INTO "DiscoveryIndexerState" (id,"chainId","venueId","lastBlock","safeBlock","startBlock") VALUES ('4663:uniswap-v4',4663,'uniswap-v4',50,50,1)`);
   await admin.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v4',4663,20,$1,$2)`, [hash(20), hash(19)]);
   await bindWriterFence(fence, () => pruneDiscovery(client as never));
-  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v2' AND number = 35`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v2' AND number = 35`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v2' AND number = 36`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE projector = 'discovery:4663:uniswap-v4' AND number = 20`)).rows[0].count), 1);
   await admin.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v2',4663,34,$1,$2)`, [hash(34), hash(33)]);
@@ -402,7 +402,7 @@ async function main() {
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
   await admin.query(`UPDATE discovery_writer_fence SET epoch = 7`);
   await bindWriterFence(fence, () => pruneDiscovery(client as never));
-  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 0);
+  assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 34 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 36 AND projector = 'discovery:4663:uniswap-v2'`)).rows[0].count), 1);
   canonicalJournal.reset();
   const resumed = await bindWriterFence(fence, () => assessIndexerWindow({

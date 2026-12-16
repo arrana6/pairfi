@@ -101,7 +101,8 @@ export const DISCOVERY_WRITE_RULES = [
   "history venue ids stay *-history; the fence is not a checkpoint",
   "on-demand writes only after it claims this fence, and it skips the write when the lock is busy",
   "reconcile takes this fence for its whole run or it does not persist",
-  "pruneDiscovery deletes only inside a transaction that locks the current fence epoch",
+  "pruneDiscovery deletes swaps, candles, metrics, and liquidity only inside a transaction that locks the current fence epoch",
+  "canonical history is not deleted while CANONICAL_HISTORY_PRUNE_ENABLED is false",
   "DiscoveryCoverageSpan already exists; the writer migration checks it and does not create, rewrite, or drop it",
 ] as const;
 

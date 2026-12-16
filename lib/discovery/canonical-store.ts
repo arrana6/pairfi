@@ -75,8 +75,23 @@ export async function loadCanonicalBlocks(
   }));
 }
 
-/** Drop hashes older than the reorg bound. Rows still required for recovery stay. Missing table is a no-op. */
-export async function pruneExpiredCanonicalBlocks(tx: Sql, chainId = 4663): Promise<number> {
+/** Destructive retention stays off. The storage tick cannot enable it. */
+export const CANONICAL_HISTORY_PRUNE_ENABLED: boolean = false;
+export const CANONICAL_HISTORY_RETENTION_AUTHORIZATION = "dexomo-canonical-history-retention";
+
+/**
+ * Delete canonical rows older than the reorg bound only when a later change
+ * sets CANONICAL_HISTORY_PRUNE_ENABLED and the caller passes the authorization.
+ * The default returns before any database statement.
+ */
+export async function pruneExpiredCanonicalBlocks(
+  tx: Sql,
+  chainId = 4663,
+  authorization?: string,
+): Promise<number> {
+  if (CANONICAL_HISTORY_PRUNE_ENABLED !== true || authorization !== CANONICAL_HISTORY_RETENTION_AUTHORIZATION) {
+    return 0;
+  }
   const [present] = await tx.$queryRaw<Array<{ rel: string | null }>>`
     SELECT to_regclass('public."CanonicalBlock"')::text AS rel`;
   if (!present?.rel) return 0;

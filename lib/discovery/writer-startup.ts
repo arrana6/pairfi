@@ -16,6 +16,7 @@ import {
   connectDedicatedWriterLock,
   type SessionLockHandle,
 } from "@/lib/discovery/writer-lock";
+import { assertMetricCursorConfirmed } from "@/lib/discovery/activation-readiness";
 
 export function assertDiscoveryWriterMayStart(applied: boolean = WRITER_FENCING_MIGRATION_APPLIED): void {
   if (applied !== true) {
@@ -29,10 +30,11 @@ export type DiscoveryWriterConnect = typeof connectDedicatedWriterLock;
 
 export async function bootDiscoveryWriter<T>(
   run: (lock: SessionLockHandle) => Promise<T>,
-  hooks: { connect?: DiscoveryWriterConnect } = {},
+  hooks: { connect?: DiscoveryWriterConnect; metricCursor?: boolean } = {},
 ): Promise<T> {
   assertWriterChainEnv(process.env);
   assertDiscoveryWriterMayStart();
+  assertMetricCursorConfirmed(hooks.metricCursor);
   requireDiscoveryFence();
   const databaseUrl = discoveryDatabaseUrl();
   const connect = hooks.connect ?? connectDedicatedWriterLock;
