@@ -70,6 +70,8 @@ async function main() {
   assert.equal(identity.rows[0].name, database);
   assert.equal(Number(identity.rows[0].port), port);
   assert.ok(Number(identity.rows[0].version) >= 160000 && Number(identity.rows[0].version) < 170000);
+  const locked = await admin.query<{ locked: boolean }>("SELECT pg_try_advisory_lock(4663, 910001) AS locked");
+  assert.equal(locked.rows[0]?.locked, true);
   await admin.query(`
     CREATE TABLE discovery_writer_fence (chain_id integer NOT NULL, role text NOT NULL, epoch bigint NOT NULL, owner_pid integer NOT NULL, PRIMARY KEY (chain_id, role));
     INSERT INTO discovery_writer_fence VALUES (4663, 'discovery-4663', 7, 1);

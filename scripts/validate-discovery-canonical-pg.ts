@@ -29,6 +29,7 @@ import {
   WriterFenceRequired,
   WriterFenceStale,
   bindWriterFence,
+  guardBoundWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
   type WriterFence,
@@ -156,12 +157,14 @@ async function main() {
     token0Amount: reserve, token1Amount: reserve, liquidityUsd: null, sqrtPriceX96: null, source,
   });
   await bindWriterFence(fence, () => client.$transaction(async (tx) => {
+    await guardBoundWriterFence(tx);
     await persistV2LiquiditySnapshots(tx, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
     await persistV2LiquiditySnapshots(tx, [snap("v2-sync:1", "10"), snap("v2-sync:4", "40")]);
   }));
   const snaps = await admin.query(`SELECT source FROM "LiquiditySnapshot" WHERE "blockNumber" = 20 ORDER BY source`);
   assert.deepEqual(snaps.rows.map((row) => row.source), ["v2-sync:1", "v2-sync:4"]);
   await assert.rejects(() => bindWriterFence(fence, () => client.$transaction(async (tx) => {
+    await guardBoundWriterFence(tx);
     await persistV2LiquiditySnapshots(tx, [snap("v2-sync:9", "90")]);
     await tx.discoveryIndexerState.update({ where: { id: "4663:uniswap-v2" }, data: { lastBlock: 20n } });
     throw new Error("snapshot failed");

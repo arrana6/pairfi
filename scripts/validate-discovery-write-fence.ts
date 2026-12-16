@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
+import { persistV2LiquiditySnapshots } from "../lib/discovery/liquidity-evidence";
 import { persistMarketEnrich, persistVenue } from "../lib/discovery/persist";
 import { settleBeforeReleasingOwnership } from "../lib/discovery/on-demand";
 import {
@@ -140,20 +141,63 @@ async function main(): Promise<void> {
     assert.equal(finished, true);
 
     setDiscoveryDatabaseForTests(null);
-    assert.throws(
+    await assert.rejects(
       () => allowDisposableDiscoveryWritesForTests("approved"),
       (error: unknown) => error instanceof WriterFenceRequired,
     );
     const previousUrl = process.env.DISCOVERY_DATABASE_URL;
-    process.env.DISCOVERY_DATABASE_URL = "postgresql://discovery_writer:secret@127.0.0.1:5432/pairfi_discovery";
+    const previousDatabaseUrl = process.env.DATABASE_URL;
+    process.env.DISCOVERY_DATABASE_URL = "postgresql://dexomo_probe_fence:probe-only-secret@127.0.0.1:55440/dexomo_probe_fence16";
+    process.env.DATABASE_URL = "postgresql://discovery_writer:secret@10.0.0.1:5432/pairfi_discovery";
     try {
-      assert.throws(
+      await assert.rejects(
+        () => allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION),
+        /pairfi_discovery/,
+      );
+      process.env.DATABASE_URL = previousDatabaseUrl;
+      process.env.DISCOVERY_DATABASE_URL = "postgresql://discovery_writer:secret@127.0.0.1:5432/pairfi_discovery";
+      await assert.rejects(
         () => allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION),
         /pairfi_discovery/,
       );
     } finally {
       if (previousUrl === undefined) delete process.env.DISCOVERY_DATABASE_URL;
       else process.env.DISCOVERY_DATABASE_URL = previousUrl;
+      if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = previousDatabaseUrl;
+    }
+    const hiddenUrls = ["DISCOVERY_DATABASE_URL", "DATABASE_URL", "AGENTS_DATABASE_URL", "PAIRFI_NATIVE_DATABASE_URL"] as const;
+    const savedClientUrls = Object.fromEntries(hiddenUrls.map((name) => [name, process.env[name]]));
+    for (const name of hiddenUrls) delete process.env[name];
+    try {
+      setDiscoveryDatabaseForTests({
+        $queryRaw: async () => [{ name: "pairfi_discovery" }],
+      } as never);
+      await assert.rejects(
+        () => allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION),
+        /pairfi_discovery/,
+      );
+      setDiscoveryDatabaseForTests({
+        $queryRaw: async () => {
+          throw new Error("offline");
+        },
+      } as never);
+      await assert.rejects(
+        () => allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION),
+        /cannot prove/,
+      );
+      const unmarked = { liquiditySnapshot: { upsert: async () => { throw new Error("snapshot wrote"); } } };
+      await bindWriterFence(writerFenceFromClaim(4663, 1, 4n), async () => {
+        await assert.rejects(
+          () => persistV2LiquiditySnapshots(unmarked, []),
+          (error: unknown) => error instanceof WriterFenceRequired,
+        );
+      });
+    } finally {
+      for (const name of hiddenUrls) {
+        if (savedClientUrls[name] === undefined) delete process.env[name];
+        else process.env[name] = savedClientUrls[name];
+      }
     }
     await assert.rejects(() => persistMarketEnrich(market), (error: unknown) => error instanceof WriterFenceRequired);
   } finally {

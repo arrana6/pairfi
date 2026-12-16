@@ -21,13 +21,22 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../lib/generated/prisma/client";
+import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
+import { commitIndexerWindow } from "../lib/discovery/indexer-window";
+import { persistCheckpoint } from "../lib/discovery/persist";
 import { CANONICAL_HISTORY_PRUNE_ENABLED } from "../lib/discovery/canonical-store";
 import {
   DISCOVERY_FENCE_ROLE,
   DISCOVERY_FENCE_TABLE_SQL,
   WRITER_FENCING_MIGRATION_APPLIED,
+  WriterFenceRequired,
   WriterFenceStale,
+  bindWriterFence,
+  guardWriterFence,
   parseFenceEpoch,
+  writerFenceFromClaim,
   type WriterFence,
 } from "../lib/discovery/writer-fence";
 import { WRITER_LOCK_GAPS } from "../lib/discovery/writer-lock-limits";
@@ -332,10 +341,108 @@ async function runLive(target: Target): Promise<void> {
     const replacement = track(await connectClient(target, "dexomo-fence-replacement"));
     const replacementLock = await acquireWriterLockOnClient(replacement, { classId: 4663, objectId: 910_001 });
     await replacementLock.release();
+    await proveProductionWrites(session, target);
     console.log("PASS live fence concurrency: one advisory holder, epochs 1..n, in-flight commit before successor claim, stale rollback, disconnect releases the lock");
   } finally {
     await admin?.query(`DROP TABLE IF EXISTS ${WRITE_TABLE}`).catch(() => undefined);
     await Promise.all(clients.map(async (client) => client.end().catch(() => undefined)));
+  }
+}
+
+async function proveProductionWrites(session: Client, target: Target): Promise<void> {
+  await session.query(`
+    DROP TABLE IF EXISTS "DiscoveredMarket";
+    DROP TABLE IF EXISTS "CanonicalBlock";
+    DROP TABLE IF EXISTS "DiscoveryIndexerState";
+    CREATE TABLE "DiscoveryIndexerState" (
+      id text PRIMARY KEY,
+      "chainId" integer NOT NULL,
+      "venueId" text NOT NULL,
+      "lastBlock" bigint NOT NULL,
+      "safeBlock" bigint NOT NULL,
+      "startBlock" bigint NOT NULL,
+      "updatedAt" timestamptz NOT NULL DEFAULT now(),
+      UNIQUE ("chainId", "venueId")
+    );
+    CREATE TABLE "CanonicalBlock" (
+      projector text NOT NULL,
+      "chainId" integer NOT NULL,
+      number bigint NOT NULL,
+      hash text NOT NULL,
+      "parentHash" text NOT NULL,
+      PRIMARY KEY (projector, "chainId", number)
+    );
+    CREATE TABLE "DiscoveredMarket" (
+      id text PRIMARY KEY,
+      "chainId" integer NOT NULL,
+      "venueId" text NOT NULL,
+      "poolId" text NOT NULL
+    );
+  `);
+  const epochRow = await session.query<{ epoch: string; owner_pid: number }>(
+    "SELECT epoch::text, owner_pid FROM discovery_writer_fence WHERE chain_id = 4663 AND role = $1",
+    [DISCOVERY_FENCE_ROLE],
+  );
+  const epoch = BigInt(String(epochRow.rows[0]?.epoch));
+  const ownerPid = Number(epochRow.rows[0]?.owner_pid);
+  const checkpoint = { id: "4663:uniswap-v2", chainId: 4663, venueId: "uniswap-v2", lastBlock: 4n, safeBlock: 4n, startBlock: 1n };
+  const input = {
+    lockHeld: true,
+    epoch,
+    checkpoints: [checkpoint],
+    headers: [{ number: 4n, hash: `0x${"11".repeat(32)}`, parentHash: `0x${"22".repeat(32)}` }],
+    scan: { enabled: false, calls: [], blocks: [], metadata: new Map(), status: "skipped" as const, reason: null, scannedThrough: null },
+    markets: [{ id: "4663:uniswap-v2:pool", venueId: "uniswap-v2", poolId: "pool" }],
+  };
+  await assert.rejects(
+    () => commitIndexerWindow(session, input),
+    (error: unknown) => error instanceof WriterLockLost,
+  );
+  assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveryIndexerState"`)).rows[0]?.count), 0);
+  const locked = await session.query<{ locked: boolean }>("SELECT pg_try_advisory_lock(4663, 910001) AS locked");
+  assert.equal(locked.rows[0]?.locked, true);
+  await assert.rejects(
+    () => commitIndexerWindow(session, { ...input, failBeforeCommit: true }),
+    /required write failed/,
+  );
+  assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "CanonicalBlock"`)).rows[0]?.count), 0);
+  assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveredMarket"`)).rows[0]?.count), 0);
+  await commitIndexerWindow(session, input);
+  assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState"`)).rows[0]?.last, "4");
+  assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "CanonicalBlock"`)).rows[0]?.count), 1);
+  assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveredMarket"`)).rows[0]?.count), 1);
+  await session.query("SELECT pg_advisory_unlock(4663, 910001)");
+
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.connectionString }) });
+  setDiscoveryDatabaseForTests(prisma);
+  try {
+    await assert.rejects(
+      () => persistCheckpoint({ ...checkpoint, lastBlock: 9n }),
+      (error: unknown) => error instanceof WriterFenceRequired,
+    );
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState"`)).rows[0]?.last, "4");
+    const fence = writerFenceFromClaim(4663, ownerPid > 0 ? ownerPid : 1, epoch);
+    await bindWriterFence(fence, () => persistCheckpoint({ ...checkpoint, lastBlock: 6n }));
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState"`)).rows[0]?.last, "6");
+    await assert.rejects(() => bindWriterFence(fence, () => prisma.$transaction(async (tx) => {
+      await guardWriterFence(tx, fence);
+      await tx.discoveryIndexerState.update({ where: { id: checkpoint.id }, data: { lastBlock: 99n } });
+      await tx.$executeRaw`INSERT INTO "CanonicalBlock" (projector, "chainId", number, hash, "parentHash") VALUES ('discovery:4663:uniswap-v2', 4663, 99, '0x99', '0x98')`;
+      await tx.$executeRaw`INSERT INTO "DiscoveredMarket" (id, "chainId", "venueId", "poolId") VALUES ('partial', 4663, 'uniswap-v2', 'partial')`;
+      throw new Error("partial");
+    })), /partial/);
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState"`)).rows[0]?.last, "6");
+    assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "CanonicalBlock" WHERE number = 99`)).rows[0]?.count), 0);
+    assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveredMarket" WHERE id = 'partial'`)).rows[0]?.count), 0);
+    console.log(`PASS live production writes on ${target.database}: unfenced checkpoint refused, advisory lock required, failed window rolled back, fenced checkpoint committed`);
+  } finally {
+    setDiscoveryDatabaseForTests(null);
+    await prisma.$disconnect();
+    await session.query(`
+      DROP TABLE IF EXISTS "DiscoveredMarket";
+      DROP TABLE IF EXISTS "CanonicalBlock";
+      DROP TABLE IF EXISTS "DiscoveryIndexerState";
+    `).catch(() => undefined);
   }
 }
 

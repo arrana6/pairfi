@@ -264,6 +264,10 @@ async function main() {
   };
   await assert.rejects(() => commitIndexerWindow(admin, { ...commitInput, lockHeld: false }), (error: unknown) => error instanceof WriterLockLost);
   assert.equal(await readLastSwapBlock(admin), null);
+  await assert.rejects(() => commitIndexerWindow(admin, { ...commitInput, lockHeld: true }), (error: unknown) => error instanceof WriterLockLost);
+  assert.equal(await readLastSwapBlock(admin), null);
+  const locked = await admin.query<{ locked: boolean }>("SELECT pg_try_advisory_lock(4663, 910001) AS locked");
+  assert.equal(locked.rows[0]?.locked, true);
 
   await bindWriterFence(writerFenceFromClaim(4663, 7, 7n), async () => {
     await commitIndexerWindow(admin, { ...commitInput, lockHeld: true });

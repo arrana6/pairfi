@@ -21,6 +21,7 @@ import {
   WriterFenceRequired,
   WriterFenceStale,
   bindWriterFence,
+  guardBoundWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
   type WriterFence,
@@ -178,27 +179,41 @@ async function main() {
 
   const stored = new Map<string, { usd: string | null; reserveQuote: string }>();
   const seen: string[] = [];
-  await bindWriterFence(fence, () => persistV2LiquiditySnapshots({
-    liquiditySnapshot: {
-      upsert: async (args) => {
-        const key = args.where.marketId_blockNumber_source;
-        const id = `${key.marketId}:${key.blockNumber}:${key.source}`;
-        seen.push(id);
-        stored.set(id, { usd: args.create.liquidityUsd, reserveQuote: args.create.reserveQuote });
-        assert.equal(args.create.liquidity, null);
-        assert.equal(args.create.sqrtPriceX96, null);
+  const fenceQuery = async (strings: TemplateStringsArray) =>
+    strings.join(" ").includes("discovery_writer_fence") ? [{ epoch: fence.epoch }] : [];
+  await bindWriterFence(fence, async () => {
+    const tx = {
+      $queryRaw: fenceQuery,
+      liquiditySnapshot: {
+        upsert: async (args: { where: { marketId_blockNumber_source: { marketId: string; blockNumber: bigint; source: string } }; create: { liquidityUsd: string | null; reserveQuote: string; liquidity: string | null; sqrtPriceX96: string | null } }) => {
+          const key = args.where.marketId_blockNumber_source;
+          const id = `${key.marketId}:${key.blockNumber}:${key.source}`;
+          seen.push(id);
+          stored.set(id, { usd: args.create.liquidityUsd, reserveQuote: args.create.reserveQuote });
+          assert.equal(args.create.liquidity, null);
+          assert.equal(args.create.sqrtPriceX96, null);
+        },
       },
-    },
-  }, [...priced.store.snapshots, ...v4.store.snapshots]));
-  await bindWriterFence(fence, () => persistV2LiquiditySnapshots({
-    liquiditySnapshot: { upsert: async (args) => {
-      const key = args.where.marketId_blockNumber_source;
-      stored.set(`${key.marketId}:${key.blockNumber}:${key.source}`, {
-        usd: args.create.liquidityUsd,
-        reserveQuote: args.create.reserveQuote,
-      });
-    } },
-  }, priced.store.snapshots));
+    };
+    await guardBoundWriterFence(tx as never);
+    await persistV2LiquiditySnapshots(tx, [...priced.store.snapshots, ...v4.store.snapshots]);
+  });
+  await bindWriterFence(fence, async () => {
+    const tx = {
+      $queryRaw: fenceQuery,
+      liquiditySnapshot: {
+        upsert: async (args: { where: { marketId_blockNumber_source: { marketId: string; blockNumber: bigint; source: string } }; create: { liquidityUsd: string | null; reserveQuote: string } }) => {
+          const key = args.where.marketId_blockNumber_source;
+          stored.set(`${key.marketId}:${key.blockNumber}:${key.source}`, {
+            usd: args.create.liquidityUsd,
+            reserveQuote: args.create.reserveQuote,
+          });
+        },
+      },
+    };
+    await guardBoundWriterFence(tx as never);
+    await persistV2LiquiditySnapshots(tx, priced.store.snapshots);
+  });
   assert.equal(stored.size, 2);
   assert.equal(seen.length, 2);
   assert.equal([...stored.values()].some((row) => row.usd === "123456789"), false);

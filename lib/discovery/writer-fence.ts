@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-import { discoveryTestDatabaseIsOverridden } from "@/lib/discovery/db";
+import { discoveryTestDatabaseIsOverridden, prisma } from "@/lib/discovery/db";
 import { DISCOVERY_WRITER_CHAIN_ID } from "./writer-controls";
 
 export const DISCOVERY_FENCE_ROLE = "discovery-4663";
@@ -130,8 +130,11 @@ export type WriterFence = {
 };
 
 const active = new AsyncLocalStorage<WriterFence>();
+const fencedTransactions = new WeakSet<object>();
 let required = false;
 let disposableWrites = false;
+const PRODUCTION_DATABASES = new Set(["pairfi_discovery", "pairfi", "postgres"]);
+const DATABASE_URL_ENVS = ["DISCOVERY_DATABASE_URL", "DATABASE_URL", "AGENTS_DATABASE_URL", "PAIRFI_NATIVE_DATABASE_URL"] as const;
 
 /** Explicit test authorization. Importing this constant does not allow writes. */
 export const DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION = "dexomo-disposable-discovery-writes";
@@ -153,31 +156,44 @@ export function disposableDiscoveryWritesAllowed(): boolean {
  * variable turns it on. It refuses production and the production database
  * unless the caller already installed a test Prisma override.
  */
-export function allowDisposableDiscoveryWritesForTests(authorization: string): void {
+function databaseNameFromUrl(raw: string): string {
+  try {
+    return decodeURIComponent(new URL(raw).pathname).replace(/^\/+/, "").toLowerCase();
+  } catch {
+    const match = raw.match(/\/([^/?#]*)(?:[?#]|$)/);
+    return decodeURIComponent(match?.[1] ?? "").toLowerCase();
+  }
+}
+
+function refuseProductionDatabaseUrls(env: Record<string, string | undefined>): void {
+  for (const name of DATABASE_URL_ENVS) {
+    const raw = env[name]?.trim();
+    if (!raw) continue;
+    const database = databaseNameFromUrl(raw);
+    if (PRODUCTION_DATABASES.has(database)) {
+      throw new WriterFenceRequired(`Disposable Discovery writes refuse database ${database}.`);
+    }
+  }
+}
+
+export async function allowDisposableDiscoveryWritesForTests(authorization: string): Promise<void> {
   if (authorization !== DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION) {
     throw new WriterFenceRequired("Disposable Discovery writes require the explicit test authorization.");
   }
   if (process.env.NODE_ENV === "production" || process.env.VERCEL === "1") {
     throw new WriterFenceRequired("Disposable Discovery writes are refused in production.");
   }
-  if (!discoveryTestDatabaseIsOverridden()) {
-    const url = process.env.DISCOVERY_DATABASE_URL?.trim();
-    if (url) {
-      let name = "";
-      let host = "";
-      try {
-        const parsed = new URL(url);
-        name = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
-        host = parsed.hostname.replace(/^\[|\]$/g, "");
-      } catch {
-        throw new WriterFenceRequired("Disposable Discovery writes refuse an unreadable database URL.");
-      }
-      if (name === "pairfi_discovery" || name === "pairfi" || name === "postgres") {
-        throw new WriterFenceRequired(`Disposable Discovery writes refuse database ${name}.`);
-      }
-      if (host !== "127.0.0.1" && host !== "::1") {
-        throw new WriterFenceRequired("Disposable Discovery writes refuse a non-loopback database.");
-      }
+  refuseProductionDatabaseUrls(process.env);
+  if (discoveryTestDatabaseIsOverridden()) {
+    let name = "";
+    try {
+      const rows = await prisma.$queryRaw<Array<{ name: string }>>`SELECT current_database() AS name`;
+      name = String(rows[0]?.name ?? "").toLowerCase();
+    } catch {
+      throw new WriterFenceRequired("Disposable Discovery writes refuse a client that cannot prove its database name.");
+    }
+    if (!name || PRODUCTION_DATABASES.has(name)) {
+      throw new WriterFenceRequired(`Disposable Discovery writes refuse database ${name || "an empty name"}.`);
     }
   }
   disposableWrites = true;
@@ -209,8 +225,15 @@ export async function guardBoundWriterFence(tx: Prisma.TransactionClient): Promi
     await guardWriterFence(tx, fence);
     return;
   }
-  if (disposableWrites) return;
+  if (disposableWrites) {
+    fencedTransactions.add(tx);
+    return;
+  }
   throw new WriterFenceRequired("Discovery writes require the current writer fence. Refusing to persist.");
+}
+
+export function transactionHoldsWriterFence(tx: object): boolean {
+  return fencedTransactions.has(tx);
 }
 
 export function writerFenceFromClaim(chainId: number, ownerPid: number, epoch: bigint): WriterFence {
@@ -242,6 +265,7 @@ export async function guardWriterFence(tx: Prisma.TransactionClient, fence: Writ
       `Discovery fence epoch ${seen?.toString() ?? "missing"} is not the claimed ${fence.epoch.toString()}. Refusing the commit.`,
     );
   }
+  fencedTransactions.add(tx);
 }
 
 /**

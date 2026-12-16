@@ -24,7 +24,17 @@ async function main() {
       await sql.query(readFileSync(`prisma/migrations/${name}/migration.sql`, "utf8"));
     }
     setDiscoveryDatabaseForTests(db);
-    allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION);
+    const hiddenUrls = ["DISCOVERY_DATABASE_URL", "DATABASE_URL", "AGENTS_DATABASE_URL", "PAIRFI_NATIVE_DATABASE_URL"] as const;
+    const savedUrls = Object.fromEntries(hiddenUrls.map((name) => [name, process.env[name]]));
+    for (const name of hiddenUrls) delete process.env[name];
+    try {
+      await allowDisposableDiscoveryWritesForTests(DISPOSABLE_DISCOVERY_WRITE_AUTHORIZATION);
+    } finally {
+      for (const name of hiddenUrls) {
+        if (savedUrls[name] === undefined) delete process.env[name];
+        else process.env[name] = savedUrls[name];
+      }
+    }
     const { MemoryDiscoveryStore } = await import("@/lib/discovery/engine");
     const { commitLiveWindow } = await import("@/lib/discovery/live-storage");
     const { readRollingMetrics } = await import("@/lib/discovery/rolling-metrics");

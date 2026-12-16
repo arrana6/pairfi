@@ -15,7 +15,7 @@ import {
 import { applyAndSave, rewindAndSave } from "@/lib/discovery/contract-pg";
 import type { Sql } from "@/lib/discovery/contract-pg";
 import { WriterFenceStale } from "@/lib/discovery/writer-fence";
-import { WriterLockLost } from "@/lib/discovery/writer-lock";
+import { WRITER_LOCK_CLASS_ID, WRITER_LOCK_OBJECT_ID, WriterLockLost } from "@/lib/discovery/writer-lock";
 import { discoveryProjector } from "@/lib/indexer/canonical";
 import type { ContractBlockObservation, ContractMetadataEvidence } from "@/lib/discovery/contract-creation";
 
@@ -80,6 +80,7 @@ export async function commitIndexerWindow(sql: Sql, input: {
   failBeforeCommit?: boolean;
 }): Promise<void> {
   if (!input.lockHeld) throw new WriterLockLost("Discovery writer lock was lost before commit.");
+  await assertSessionOwnsWriterLock(sql);
   await sql.query("BEGIN");
   try {
     await assertFenceEpoch(sql, input.epoch);
@@ -140,6 +141,7 @@ export async function rewindIndexerWindow(sql: Sql, input: {
   ancestor: { number: bigint; hash: string };
 }): Promise<void> {
   if (!input.lockHeld) throw new WriterLockLost("Discovery writer lock was lost before commit.");
+  await assertSessionOwnsWriterLock(sql);
   await sql.query("BEGIN");
   try {
     await assertFenceEpoch(sql, input.epoch);
@@ -154,6 +156,16 @@ export async function rewindIndexerWindow(sql: Sql, input: {
   } catch (error) {
     await sql.query("ROLLBACK");
     throw error;
+  }
+}
+
+async function assertSessionOwnsWriterLock(sql: Sql): Promise<void> {
+  const held = await sql.query<{ held: number }>(
+    "SELECT COUNT(*)::int AS held FROM pg_locks WHERE locktype = 'advisory' AND classid = $1::integer AND objid = $2::integer AND objsubid = 2 AND pid = pg_backend_pid() AND granted = true",
+    [WRITER_LOCK_CLASS_ID, WRITER_LOCK_OBJECT_ID],
+  );
+  if (Number(held.rows[0]?.held) !== 1) {
+    throw new WriterLockLost("Discovery writer lock is not held by this session. Refusing the commit.");
   }
 }
 
