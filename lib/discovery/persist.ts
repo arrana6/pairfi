@@ -4,7 +4,9 @@ import { prisma } from "@/lib/discovery/db";
 import {
   assertDiscoveryFencePresent,
   currentWriterFence,
+  discoveryFenceIsRequired,
   guardWriterFence,
+  WriterFenceRequired,
 } from "@/lib/discovery/writer-fence";
 import { fitSqlDecimal } from "@/lib/decimal-plain";
 import { isStorageFullError, withDbRetry } from "./db-retry";
@@ -28,6 +30,15 @@ const writeClient = new AsyncLocalStorage<Prisma.TransactionClient>();
 
 function writes(): Prisma.TransactionClient {
   return writeClient.getStore() ?? (prisma as unknown as Prisma.TransactionClient);
+}
+
+/** A bound or required fence must cover the transaction that performs the write. */
+function assertInsideFencedWrite(): void {
+  if ((discoveryFenceIsRequired() || currentWriterFence()) && !writeClient.getStore()) {
+    throw new WriterFenceRequired(
+      "Discovery write left the fenced transaction. Refusing to persist after the writer session.",
+    );
+  }
 }
 
 /** Catalog and checkpoint writes share the fence row lock inside this transaction. */
@@ -131,6 +142,7 @@ async function persistEngineOnce(
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {
+  assertInsideFencedWrite();
   await writes().marketVenue.upsert({
     where: { id: row.id },
     create: row,
@@ -139,6 +151,7 @@ export async function persistVenue(row: DiscoveryVenueRecord) {
 }
 
 export async function persistAsset(row: DiscoveryAssetRecord) {
+  assertInsideFencedWrite();
   const existing = await writes().discoveredAsset.findUnique({ where: { id: row.id } });
   if (existing && existing.address === row.address && existing.name === row.name && existing.symbol === row.symbol &&
       existing.decimals === row.decimals && (existing.totalSupply?.toFixed() ?? null) === row.totalSupply &&
@@ -163,6 +176,7 @@ export async function persistAsset(row: DiscoveryAssetRecord) {
 }
 
 export async function persistMarket(row: DiscoveryMarketRecord) {
+  assertInsideFencedWrite();
   await writes().discoveredMarket.upsert({
     where: { id: row.id },
     create: decimalMarket(row),
@@ -189,6 +203,11 @@ export async function persistMarket(row: DiscoveryMarketRecord) {
 
 /** Current-state enrich. Does not clobber live trade counts. */
 export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
+  await protect(() => writeMarketEnrich(row));
+}
+
+async function writeMarketEnrich(row: DiscoveryMarketRecord) {
+  assertInsideFencedWrite();
   await writes().discoveredMarket.update({
     where: { id: row.id },
     data: {
@@ -204,6 +223,7 @@ export async function persistMarketEnrich(row: DiscoveryMarketRecord) {
 
 /** Identity upsert for catalog discovery. Does not clobber live trade/price stats. */
 export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
+  assertInsideFencedWrite();
   const existing = await writes().discoveredMarket.findUnique({ where: { id: row.id } });
   if (existing && existing.feeTier === row.feeTier && existing.hooks === row.hooks && existing.tickSpacing === row.tickSpacing &&
       existing.poolAddress === row.poolAddress && existing.classification === row.classification && existing.status === row.status) return;
@@ -234,6 +254,7 @@ function swapCreateData(row: DiscoverySwapRecord) {
 }
 
 export async function persistSwap(row: DiscoverySwapRecord) {
+  assertInsideFencedWrite();
   await writes().discoveredSwap.upsert({
     where: { id: row.id },
     create: swapCreateData(row),
@@ -243,6 +264,7 @@ export async function persistSwap(row: DiscoverySwapRecord) {
 
 /** Swaps are write-once. Batch insert so live catch-up is not one Neon round-trip per log. */
 export async function persistSwaps(rows: DiscoverySwapRecord[]) {
+  assertInsideFencedWrite();
   const chunkSize = 500;
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);

@@ -6,7 +6,7 @@ import { persistEngine } from "./persist";
 import { ingestRecentSwapsForMarket, recentFromBlock, recentWindowBlocks } from "./recent";
 import { withRpcRetry } from "./rpc";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "./types";
-import { WRITER_FENCING_MIGRATION_APPLIED } from "./writer-fence";
+import { WRITER_FENCING_MIGRATION_APPLIED, WriterFenceRequired } from "./writer-fence";
 import { tryDiscoveryOwnership } from "./writer-session";
 import { assertDiscoveryWriterMayStart } from "./writer-startup";
 import { assertWriterChainEnv } from "./writer-controls";
@@ -117,17 +117,56 @@ async function fillRecentSwapsOwned(chainId: number, venueId: string, poolId: st
   store.upsertAsset(asAsset(quote));
   store.upsertMarket(asMarket(row));
   const engine = createDiscoveryEngine(store, client);
-  const work = async () => {
-    const head = await withRpcRetry(() => client.getBlockNumber());
-    const from = recentFromBlock(head, window);
-    const logs = await ingestRecentSwapsForMarket(engine, client, asMarket(row), from, head);
-    if (logs > 0 || engine.stats.swapsInserted > 0) {
-      await persistEngine(engine, { mergeCandles: true });
-    }
-    return engine.stats.swapsInserted;
-  };
-  return Promise.race([
-    work(),
-    new Promise<number>((resolve) => setTimeout(() => resolve(0), 12_000)),
-  ]);
+  return settleBeforeReleasingOwnership({
+    timeoutMs: 12_000,
+    fallback: 0,
+    run: async (gate) => {
+      const head = await withRpcRetry(() => client.getBlockNumber());
+      const from = recentFromBlock(head, window);
+      const logs = await ingestRecentSwapsForMarket(engine, client, asMarket(row), from, head);
+      if (logs > 0 || engine.stats.swapsInserted > 0) {
+        await gate.persist(() => persistEngine(engine, { mergeCandles: true }));
+      }
+      return engine.stats.swapsInserted;
+    },
+  });
+}
+
+/**
+ * Ownership must still be held when a database write starts.
+ * A timeout may abandon RPC work. It must not let that work persist afterward.
+ * A write that has already entered the fenced transaction is awaited before the caller releases the lock.
+ */
+export async function settleBeforeReleasingOwnership<T>(input: {
+  run: (gate: { persist: <R>(fn: () => Promise<R>) => Promise<R> }) => Promise<T>;
+  timeoutMs: number;
+  fallback: T;
+}): Promise<T> {
+  const state: { phase: "running" | "persist" | "abandoned" } = { phase: "running" };
+  const work = input.run({
+    persist: (fn) => {
+      if (state.phase === "abandoned") {
+        throw new WriterFenceRequired(
+          "Discovery ownership ended before persistence. Refusing the write.",
+        );
+      }
+      state.phase = "persist";
+      return fn();
+    },
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), input.timeoutMs);
+  });
+  let winner: "done" | "timeout";
+  try {
+    winner = await Promise.race([work.then(() => "done" as const), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  const enteredPersist = state.phase === "persist";
+  if (winner === "timeout" && state.phase === "running") state.phase = "abandoned";
+  if (enteredPersist || winner === "done") return work;
+  void work.catch(() => undefined);
+  return input.fallback;
 }
