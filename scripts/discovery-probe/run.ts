@@ -11,6 +11,16 @@ const CONNECT_TIMEOUT_MS = 2_000;
 const STATEMENT_TIMEOUT_MS = 1_500;
 const OVERALL_TIMEOUT_MS = 5_000;
 
+/** Plain host() results, plus the exact inet text PostgreSQL adds for one host. No other prefix is loopback. */
+const LOOPBACK_SERVER_ADDRESSES = new Set(["127.0.0.1", "127.0.0.1/32", "::1", "::1/128"]);
+
+export function assertLoopbackServerAddress(address: string | null): void {
+  if (address == null) return;
+  if (!LOOPBACK_SERVER_ADDRESSES.has(address)) {
+    throw new Error(`Probe connected to ${address}. Refusing a non-loopback server address.`);
+  }
+}
+
 class ProbeRolledBack extends Error {
   constructor() {
     super("probe transaction rolled back");
@@ -29,15 +39,13 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 
 async function assertDisposableSession(prisma: PrismaClient, database: string, user: string): Promise<void> {
   const identity = await prisma.$queryRaw<Array<{ database: string; user: string; address: string | null }>>`
-    SELECT current_database() AS database, current_user AS user, inet_server_addr()::text AS address
+    SELECT current_database() AS database, current_user AS user, host(inet_server_addr()) AS address
   `;
   const row = identity[0];
   if (row?.database !== database || row.user !== user) {
     throw new Error("Probe session identity does not match the disposable URL. Refusing to write.");
   }
-  if (row.address != null && row.address !== "127.0.0.1" && row.address !== "::1") {
-    throw new Error(`Probe connected to ${row.address}. Refusing a non-loopback server address.`);
-  }
+  assertLoopbackServerAddress(row?.address ?? null);
   const role = await prisma.$queryRaw<Array<{
     rolsuper: boolean;
     rolcreatedb: boolean;

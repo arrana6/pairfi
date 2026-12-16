@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { assertProbeDatabaseUrl } from "./discovery-probe/database-url";
-import { runProbe } from "./discovery-probe/run";
+import { assertLoopbackServerAddress, runProbe } from "./discovery-probe/run";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const safe = "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64";
@@ -58,6 +58,14 @@ async function main() {
   assert.ok(runBody.indexOf("assertProbeDatabaseUrl") < runBody.indexOf("createPool("));
   assert.match(runSource, /ProbeRolledBack/);
   assert.match(runSource, /\$transaction/);
+  assert.match(runSource, /host\(inet_server_addr\(\)\)/);
+  assert.doesNotMatch(runSource, /inet_server_addr\(\)::text/);
+  for (const address of ["127.0.0.1", "127.0.0.1/32", "::1", "::1/128", null]) {
+    assert.doesNotThrow(() => assertLoopbackServerAddress(address));
+  }
+  for (const address of ["10.0.0.1", "10.0.0.1/32", "127.0.0.1/8", "127.0.0.2", "::1/64", "::ffff:127.0.0.1", "0.0.0.0", ""]) {
+    assert.throws(() => assertLoopbackServerAddress(address), /non-loopback/);
+  }
   assert.doesNotMatch(read("scripts/discovery-probe/run.ts"), /DiscoveredAsset|CanonicalBlock|discovery_writer_fence|pairfi_discovery/);
   assert.equal(read("lib/discovery/writer-fence.ts").includes("export const WRITER_FENCING_MIGRATION_APPLIED = false;"), true);
   assert.equal(read("lib/discovery/writer-controls.ts").includes("export const LIVE_PRODUCTION_ACTIVATION_APPROVED = false;"), true);
