@@ -4,6 +4,8 @@
  * Production default, when DISCOVERY_VENUES, DISCOVERY_MAX_WINDOWS, and
  * DISCOVERY_RECOVERY are all unset: chain 4663, venues uniswap-v4 and
  * uniswap-v2 together, no window cap. That is the historical behavior.
+ * The indexer entry point runs that default only when
+ * LIVE_PRODUCTION_ACTIVATION_APPROVED is true.
  *
  * Recovery and any explicit window cap refuse that default. History backfill
  * (`pnpm discovery:backfill` and shard) does not read this module.
@@ -15,6 +17,20 @@
  */
 
 export const DISCOVERY_WRITER_CHAIN_ID = 4663;
+
+/** Continuous uncapped V2+V4 startup. Stays false until a separate activation approval. */
+export const LIVE_PRODUCTION_ACTIVATION_APPROVED = false;
+
+export function assertLiveProductionActivation(
+  controls: LiveWriterControls,
+  approved: boolean = LIVE_PRODUCTION_ACTIVATION_APPROVED,
+): void {
+  if (controls.productionDefault && approved !== true) {
+    throw new WriterConfigError(
+      "Continuous V2/V4 Discovery requires a separate production activation approval. Refusing the uncapped default.",
+    );
+  }
+}
 
 export const LIVE_VENUE_IDS = ["uniswap-v4", "uniswap-v2"] as const;
 

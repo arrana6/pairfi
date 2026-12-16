@@ -12,7 +12,7 @@ import { commitLiveWindow } from "@/lib/discovery/live-storage";
 import { persistCheckpoint } from "@/lib/discovery/persist";
 import type { DiscoveryCheckpoint } from "@/lib/discovery/types";
 import { decodeV2Swap, decodeV4Swap } from "@/lib/discovery/events";
-import { assertWriterChainEnv } from "@/lib/discovery/writer-controls";
+import { assertWriterChainEnv, WriterConfigError } from "@/lib/discovery/writer-controls";
 import { assertLockTestApproved } from "@/lib/discovery/writer-lock-pg16-plan";
 import { MemoryWriterLockScope, WriterLockDenied, WriterLockLost } from "@/lib/discovery/writer-lock";
 import {
@@ -145,7 +145,55 @@ async function main() {
     assert.match(persist, /guardWriterFence/);
     assert.doesNotMatch(source("lib/discovery/events.ts"), /writer-fence|writer-lock|writer-startup/);
 
-    await rejectedStartup(startDiscoveryIndexer);
+    const venues = process.env.DISCOVERY_VENUES;
+    const windows = process.env.DISCOVERY_MAX_WINDOWS;
+    const recovery = process.env.DISCOVERY_RECOVERY;
+    delete process.env.DISCOVERY_VENUES;
+    delete process.env.DISCOVERY_MAX_WINDOWS;
+    delete process.env.DISCOVERY_RECOVERY;
+    try {
+      let rpc = 0;
+      let database = 0;
+      await assert.rejects(
+        () => startDiscoveryIndexer({
+          createClient: () => {
+            rpc += 1;
+            throw new Error("RPC client constructed");
+          },
+          connect: async () => {
+            database += 1;
+            throw new Error("database connection attempted");
+          },
+        }),
+        WriterConfigError,
+      );
+      assert.equal(rpc, 0);
+      assert.equal(database, 0);
+      process.env.DISCOVERY_VENUES = "uniswap-v2";
+      process.env.DISCOVERY_MAX_WINDOWS = "1";
+      await assert.rejects(
+        () => startDiscoveryIndexer({
+          createClient: () => {
+            rpc += 1;
+            throw new Error("RPC client constructed");
+          },
+          connect: async () => {
+            database += 1;
+            throw new Error("database connection attempted");
+          },
+        }),
+        WriterFenceRequired,
+      );
+      assert.equal(rpc, 0);
+      assert.equal(database, 0);
+    } finally {
+      if (venues === undefined) delete process.env.DISCOVERY_VENUES;
+      else process.env.DISCOVERY_VENUES = venues;
+      if (windows === undefined) delete process.env.DISCOVERY_MAX_WINDOWS;
+      else process.env.DISCOVERY_MAX_WINDOWS = windows;
+      if (recovery === undefined) delete process.env.DISCOVERY_RECOVERY;
+      else process.env.DISCOVERY_RECOVERY = recovery;
+    }
     await rejectedStartup(startDiscoveryBackfill);
     await rejectedStartup(startDiscoveryShard);
     assert.equal(await fillRecentSwapsIfEmpty(4663, "uniswap-v2", `0x${"ab".repeat(20)}`), 0);

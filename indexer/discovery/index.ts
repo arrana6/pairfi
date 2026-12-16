@@ -30,6 +30,13 @@ import { formatRpcError, isRateLimited, isRetryableRpcError, rateLimitResetMs, r
 import { WriterFenceStale } from "@/lib/discovery/writer-fence";
 import { WriterLockLost } from "@/lib/discovery/writer-lock";
 import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
+import {
+  assertLiveProductionActivation,
+  beginIndexingWindow,
+  resolveLiveWriterControls,
+  WindowBudget,
+  type LiveWriterControls,
+} from "@/lib/discovery/writer-controls";
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { skipContractScanWhileDisabled } from "@/lib/discovery/contract-creation";
@@ -40,7 +47,7 @@ import { discoveryProjector } from "@/lib/indexer/canonical";
 import { pathToFileURL } from "node:url";
 import type { PublicClient } from "viem";
 
-import { startLiveStores, type LiveCatalogStore } from "@/lib/discovery/live-catalog";
+import { startLiveStores, type LiveCatalogReader, type LiveCatalogStore } from "@/lib/discovery/live-catalog";
 import { liveCatalogReader } from "@/lib/discovery/live-catalog-db";
 import { CacheCapacityError } from "@/lib/discovery/lru";
 
@@ -52,16 +59,60 @@ function watchPrefetch(p: Promise<PrefetchedRange>): Promise<PrefetchedRange> {
   return p;
 }
 
+export type LiveIndexerIo = {
+  startStores?: (chainId: number, reader: LiveCatalogReader) => Promise<Record<LiveVenueId, LiveCatalogStore>>;
+  assess?: typeof assessIndexerWindow;
+  fetchRange?: (
+    venueId: LiveVenueId,
+    client: PublicClient,
+    store: LiveCatalogStore,
+    from: bigint,
+    to: bigint,
+    catchUp: boolean,
+  ) => Promise<PrefetchedRange>;
+  ingestRange?: (
+    venueId: LiveVenueId,
+    engine: DiscoveryEngine,
+    client: PublicClient,
+    from: bigint,
+    to: bigint,
+    catchUp: boolean,
+    timings: IngestTimings,
+    prefetched: PrefetchedRange,
+  ) => Promise<number>;
+  persist?: typeof persistEngineThenCheckpoint;
+  endBlock?: bigint | null;
+  confirmations?: bigint;
+  sleep?: (ms: number) => Promise<void>;
+};
+
+export type LiveVenueRun = {
+  venueId: LiveVenueId;
+  attempts: number;
+  completed: number;
+  stop: "max_windows_reached" | "end_block_reached" | "once_caught_up" | "at_confirmed_head";
+};
+
 export async function startDiscoveryIndexer(hooks: {
   createClient?: () => PublicClient;
   connect?: DiscoveryWriterConnect;
 } = {}) {
-  return bootDiscoveryWriter(async (lock) => runIndexer((hooks.createClient ?? createDiscoveryClient)(), () => lock.assertHeld()), {
+  const controls = resolveLiveWriterControls(process.env);
+  assertLiveProductionActivation(controls);
+  return bootDiscoveryWriter(async (lock) => {
+    const client = (hooks.createClient ?? createDiscoveryClient)();
+    return runLiveIndexer(client, () => lock.assertHeld(), controls);
+  }, {
     connect: hooks.connect,
   });
 }
 
-async function runIndexer(client: PublicClient, assertWriterLock: () => Promise<void>) {
+export async function runLiveIndexer(
+  client: PublicClient,
+  assertWriterLock: () => Promise<void>,
+  controls: LiveWriterControls,
+  io: LiveIndexerIo = {},
+): Promise<LiveVenueRun[]> {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Discovery indexer only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}. Refusing chain ${chainId}.`);
@@ -70,17 +121,19 @@ async function runIndexer(client: PublicClient, assertWriterLock: () => Promise<
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
-  const venues: LiveVenueId[] = ["uniswap-v4", "uniswap-v2"];
-  const stores = await startLiveStores(chainId, liveCatalogReader(chainId));
+  if (controls.chainId !== chainId) {
+    throw new Error(`Discovery writer controls requested chain ${controls.chainId}. Refusing chain ${chainId}.`);
+  }
+  const venues = controls.venues;
+  const budget = controls.maxWindows == null ? null : new WindowBudget(controls.maxWindows);
+  const stores = await (io.startStores ?? startLiveStores)(chainId, liveCatalogReader(chainId));
   console.log(`[discovery] bounded live startup ${JSON.stringify(process.memoryUsage())}`);
-  const engines: Record<LiveVenueId, DiscoveryEngine> = {
-    "uniswap-v4": createDiscoveryEngine(stores["uniswap-v4"], client),
-    "uniswap-v2": createDiscoveryEngine(stores["uniswap-v2"], client),
-  };
+  const engines = {} as Record<LiveVenueId, DiscoveryEngine>;
+  for (const venueId of venues) engines[venueId] = createDiscoveryEngine(stores[venueId], client);
   const poll = discoveryPollMs();
   resetRpcRuntimeStats();
 
-  console.log(`[discovery] read-only chain ${chainId} live-tail parallel-venues`);
+  console.log(`[discovery] read-only chain ${chainId} venues=${venues.join(",")} windows=${controls.maxWindows ?? "uncapped"}`);
   const railway = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_PROJECT_ID);
   const once = !railway && (process.env.DISCOVERY_ONCE === "1" || process.env.DISCOVERY_ONCE === "true");
   const progressAt: Record<LiveVenueId, number> = {
@@ -97,7 +150,7 @@ async function runIndexer(client: PublicClient, assertWriterLock: () => Promise<
     last: { "uniswap-v4": null, "uniswap-v2": null },
   };
 
-  await Promise.all(
+  return Promise.all(
     venues.map((venueId) =>
       runVenue({
         venueId,
@@ -112,6 +165,10 @@ async function runIndexer(client: PublicClient, assertWriterLock: () => Promise<
         startedAt,
         progressAt,
         assertWriterLock,
+        budget,
+        endBlock: io.endBlock,
+        confirmations: io.confirmations,
+        io,
       }),
     ),
   );
@@ -134,7 +191,11 @@ async function runVenue(input: {
   startedAt: number;
   progressAt: Record<LiveVenueId, number>;
   assertWriterLock: () => Promise<void>;
-}): Promise<void> {
+  budget: WindowBudget | null;
+  endBlock: bigint | null | undefined;
+  confirmations: bigint | undefined;
+  io: LiveIndexerIo;
+}): Promise<LiveVenueRun> {
   let memoryRangeCap: bigint | null = null;
   let attemptedSpan = 0n;
   let consecutiveFailures = 0;
@@ -142,26 +203,43 @@ async function runVenue(input: {
   let prefetch: Promise<PrefetchedRange> | null = null;
   let prefetchFrom: bigint | null = null;
   let prefetchTo: bigint | null = null;
+  let attempts = 0;
+  let reachedEnd = false;
+  const finish = (stop: LiveVenueRun["stop"]): LiveVenueRun => ({
+    venueId: input.venueId,
+    attempts,
+    completed: input.budget?.completed ?? 0,
+    stop,
+  });
 
   for (;;) {
     let behindHead = 0n;
     try {
       await input.assertWriterLock();
       const head = await withRpcRetry(() => input.client.getBlockNumber());
-      const cap = discoveryEndBlock();
-      const confirmed = head > discoveryConfirmations() ? head - discoveryConfirmations() : 0n;
+      const cap = input.endBlock !== undefined ? input.endBlock : discoveryEndBlock();
+      const confirmations = input.confirmations ?? discoveryConfirmations();
+      const confirmed = head > confirmations ? head - confirmations : 0n;
       const latest = cap != null && cap < confirmed ? cap : confirmed;
       if (input.origin.head == null) input.origin.head = latest;
       const cp =
         input.store.getCheckpoint(checkpointId(input.chainId, input.venueId)) ??
         (await loadCheckpoint(input.chainId, input.venueId));
-      if (input.once && cp && cp.lastBlock >= latest) return;
+      if (input.once && cp && cp.lastBlock >= latest) return finish("once_caught_up");
       const from = await resolveStartBlock(input.client, cp);
-      if (from > latest) {
-        if (input.once) return;
-        await sleep(input.poll);
+      const decision = beginIndexingWindow({
+        from,
+        latest,
+        endBlock: cap,
+        once: input.once,
+        budget: input.budget,
+      });
+      if (decision.action === "stop") return finish(decision.reason);
+      if (decision.action === "poll") {
+        await (input.io.sleep ?? sleep)(input.poll);
         continue;
       }
+      attempts += 1;
       const behind = latest > from ? latest - from : 0n;
       behindHead = behind;
       if (input.origin.last[input.venueId] == null) input.origin.last[input.venueId] = from > 0n ? from - 1n : 0n;
@@ -180,8 +258,10 @@ async function runVenue(input: {
       const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
       const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
       attemptedSpan = batch;
-      const to = from + batch - 1n > latest ? latest : from + batch - 1n;
-      const canonical = await assessIndexerWindow({
+      let to = from + batch - 1n > latest ? latest : from + batch - 1n;
+      if (cap != null && to > cap) to = cap;
+      const assess = input.io.assess ?? assessIndexerWindow;
+      const canonical = await assess({
         chainId: input.chainId,
         venueId: input.venueId,
         from,
@@ -201,14 +281,14 @@ async function runVenue(input: {
         continue;
       }
       skipContractScanWhileDisabled();
+      const fetchRange = input.io.fetchRange ?? ((venueId, rpc, store, rangeFrom, rangeTo, rangeCatchUp) =>
+        venueId === "uniswap-v4"
+          ? fetchV4RangeLogs(rpc, rangeFrom, rangeTo, rangeCatchUp)
+          : fetchV2RangeLogs(rpc, store, rangeFrom, rangeTo, rangeCatchUp));
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch
-          : watchPrefetch(
-              input.venueId === "uniswap-v4"
-                ? fetchV4RangeLogs(input.client, from, to, catchUp)
-                : fetchV2RangeLogs(input.client, input.store, from, to, catchUp),
-            );
+          : watchPrefetch(fetchRange(input.venueId, input.client, input.store, from, to, catchUp));
       prefetch = null;
       prefetchFrom = null;
       prefetchTo = null;
@@ -222,10 +302,11 @@ async function runVenue(input: {
       };
       const started = Date.now();
       const unknownBefore = input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs;
-      const logs =
-        input.venueId === "uniswap-v4"
-          ? await ingestV4Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched })
-          : await ingestV2Range(input.engine, input.client, from, to, { catchUp, timings, prefetched: fetched });
+      const ingestRange = input.io.ingestRange ?? ((venueId, engine, rpc, rangeFrom, rangeTo, rangeCatchUp, rangeTimings, prefetched) =>
+        venueId === "uniswap-v4"
+          ? ingestV4Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched })
+          : ingestV2Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched }));
+      const logs = await ingestRange(input.venueId, input.engine, input.client, from, to, catchUp, timings, fetched);
       input.window.observe(logs, to - from + 1n);
       const lastReceiptBlock = await storedContractReceiptBlock();
       const contractResumeFrom = contractCatchUpFrom({ lastReceiptBlock, venueFrom: from });
@@ -253,7 +334,8 @@ async function runVenue(input: {
         toTime: new Date(Number(toHeader.timestamp) * 1000),
         complete: !catchUp && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
       const persistStarted = Date.now();
-      const persistP = persistEngineThenCheckpoint(input.engine, input.store, next, cp, {
+      const persist = input.io.persist ?? persistEngineThenCheckpoint;
+      const persistP = persist(input.engine, input.store, next, cp, {
         liveWindow,
         skipCandles: catchUp,
         skipSnapshots: catchUp,
@@ -262,7 +344,7 @@ async function runVenue(input: {
         ...(contractWrite ?? {}),
       });
       const resumeFrom = next.safeBlock + 1n;
-      if (resumeFrom <= latest && memoryRangeCap == null) {
+      if (!input.budget?.isExhausted() && resumeFrom <= latest && memoryRangeCap == null) {
         const nextBehind = latest > resumeFrom ? latest - resumeFrom : 0n;
         const nextCatchUp = isLiveCatchUp(nextBehind);
         const nextBatch = liveCatchUpBatch(nextBehind, splitStreak, input.window.preferred);
@@ -277,6 +359,8 @@ async function runVenue(input: {
           );
       }
       await persistP;
+      input.budget?.markCompleted();
+      if (cap != null && to >= cap) reachedEnd = true;
       canonicalJournal.record(discoveryProjector(input.chainId, input.venueId), canonical.record);
       if (!canIngestPrefetchedNext({ persisted: true, checkpointWritten: true })) {
         prefetch = null;
@@ -324,13 +408,16 @@ async function runVenue(input: {
       if (shouldSplitGetLogs(err, 800n)) splitStreak += 1;
       console.error(`[discovery] ${input.venueId} ${formatRpcError(err)} failures=${consecutiveFailures} retryable=${retryable} splitStreak=${splitStreak}`);
       if (input.once && !retryable) throw err;
+      if (input.budget?.isExhausted()) return finish("max_windows_reached");
       const reset = isRateLimited(err) ? rateLimitResetMs(err) ?? 15_000 : 0;
-      await sleep(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
+      await (input.io.sleep ?? sleep)(isStorageFullError(err) ? discoveryStoragePolicy().fullBackoffMs : Math.max(reset, Math.min(input.poll * 2 ** Math.min(consecutiveFailures, 8), 60_000)));
       continue;
     }
+    if (reachedEnd) return finish("end_block_reached");
+    if (input.budget?.isExhausted()) return finish("max_windows_reached");
     if (input.once) continue;
     if (behindHead > 2_000n) continue;
-    await sleep(input.poll);
+    await (input.io.sleep ?? sleep)(input.poll);
   }
 }
 
