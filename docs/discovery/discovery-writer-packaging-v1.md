@@ -27,7 +27,7 @@ Output, gitignored under `.local/discovery-writer/`:
 - `manifest.json` with the Git commit, build environment, file checksums, inlined fence SQL checksum, required runtime files, and external dependencies
 - `manifest.json.sha256`
 
-A dirty tree is labeled `<commit>+dirty` and is not described as that commit's immutable bytes. Rebuild after the commit that should be packaged.
+A release build refuses a dirty working tree and writes nothing. `node scripts/discovery-writer/build.mjs --development` is the local-only exception. Its directory name ends in `+development`, and its manifest sets `release` to false. It is not a release artifact.
 
 Runtime requirement: Node.js 22 or newer on the target, including Linux ARM64. Copy the directory. Do not add a unit file, timer, or process manager.
 

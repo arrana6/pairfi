@@ -40,11 +40,17 @@ function main() {
   assert.equal(pkg.scripts["discovery:writer:package"], "node scripts/discovery-writer/build.mjs");
   assert.equal(pkg.scripts["validate:discovery-writer-packaging"], "tsx scripts/validate-discovery-writer-packaging.ts");
 
-  const built = spawnSync(process.execPath, [path.join(root, "scripts/discovery-writer/build.mjs")], {
-    cwd: root,
-    encoding: "utf8",
-    timeout: 60_000,
-  });
+  const porcelain = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
+  assert.equal(porcelain.status, 0, porcelain.stderr);
+  const dirty = porcelain.stdout.trim().length > 0;
+  const buildArgs = [path.join(root, "scripts/discovery-writer/build.mjs")];
+  const release = spawnSync(process.execPath, buildArgs, { cwd: root, encoding: "utf8", timeout: 60_000 });
+  let built = release;
+  if (dirty) {
+    assert.notEqual(release.status, 0);
+    assert.match(release.stderr, /dirty working tree/);
+    built = spawnSync(process.execPath, [...buildArgs, "--development"], { cwd: root, encoding: "utf8", timeout: 60_000 });
+  }
   assert.equal(built.status, 0, built.stderr);
   const artifactDir = built.stdout.trim().split("\n")[0];
   assert.ok(artifactDir?.includes(`${path.sep}.local${path.sep}discovery-writer${path.sep}`));
@@ -55,6 +61,8 @@ function main() {
 
   const manifest = JSON.parse(readFileSync(path.join(artifactDir, "manifest.json"), "utf8")) as {
     gitCommit: string;
+    development: boolean;
+    release: boolean;
     inert: boolean;
     indexingEnabled: boolean;
     systemdUnit: null;
@@ -69,6 +77,9 @@ function main() {
     linuxArm64: { dependencyInstall: string };
     build: { command: string; commandsNotInvoked: string[] };
   };
+  assert.equal(manifest.development, dirty);
+  assert.equal(manifest.release, !dirty);
+  assert.equal(artifactDir?.includes("+development"), dirty);
   assert.equal(manifest.inert, true);
   assert.equal(manifest.indexingEnabled, false);
   assert.equal(manifest.systemdUnit, null);
@@ -79,7 +90,10 @@ function main() {
   assert.equal(manifest.sqlRuntimeSubstitution, false);
   assert.equal(manifest.selfContained, true);
   assert.equal(manifest.linuxArm64.dependencyInstall, "none");
-  assert.equal(manifest.build.command, "node scripts/discovery-writer/build.mjs");
+  assert.equal(
+    manifest.build.command,
+    dirty ? "node scripts/discovery-writer/build.mjs --development" : "node scripts/discovery-writer/build.mjs",
+  );
   assert.ok(manifest.build.commandsNotInvoked.includes("pnpm build"));
   assert.ok(manifest.build.commandsNotInvoked.includes("prisma migrate"));
   const required = manifest.runtime.externalDependencies.filter((item) => item.required);

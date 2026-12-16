@@ -150,6 +150,13 @@ async function main() {
   const sqlText = readFileSync(sqlPath, "utf8");
   const commit = git(["rev-parse", "HEAD"]);
   const dirtyNames = git(["status", "--porcelain"]).split("\n").map((line) => line.trim()).filter(Boolean);
+  const development = process.argv.includes("--development");
+  if (process.argv.includes("--dirty")) {
+    throw new Error("Refusing --dirty. A release package requires a clean tree. A local package uses --development.");
+  }
+  if (dirtyNames.length > 0 && !development) {
+    throw new Error("Refusing to package a Discovery writer release from a dirty working tree. Commit the source or pass --development for a local-only package.");
+  }
   const wasm = await compileQueryCompiler();
   const staging = path.join(root, ".local/discovery-writer-staging");
   rmSync(staging, { recursive: true, force: true });
@@ -177,7 +184,7 @@ async function main() {
   assertBundleSafe(result.metafile, outfile);
   const writerBytes = readFileSync(outfile);
   const writerSha = sha256(writerBytes);
-  const label = dirtyNames.length > 0 ? `${commit}+dirty` : commit;
+  const label = development ? `${commit}+development` : commit;
   const destination = path.join(root, ".local/discovery-writer", `discovery-writer-4663-${label}`);
   rmSync(destination, { recursive: true, force: true });
   mkdirSync(destination, { recursive: true });
@@ -188,8 +195,10 @@ async function main() {
     chainId: 4663,
     artifactVersion: `4663-${label}`,
     gitCommit: commit,
-    dirty: dirtyNames.length > 0,
-    dirtyPaths: dirtyNames,
+    development,
+    release: !development,
+    dirty: development && dirtyNames.length > 0,
+    dirtyPaths: development ? dirtyNames : [],
     inert: true,
     indexingEnabled: false,
     systemdUnit: null,
@@ -200,7 +209,7 @@ async function main() {
     sqlRuntimeSubstitution: false,
     selfContained: true,
     build: {
-      command: "node scripts/discovery-writer/build.mjs",
+      command: development ? "node scripts/discovery-writer/build.mjs --development" : "node scripts/discovery-writer/build.mjs",
       commandsNotInvoked: ["pnpm build", "next build", "scripts/hosted-migrate.mjs", "prisma migrate", "prisma generate", "prisma db push"],
       esbuild: esbuild.version,
       node: process.version,

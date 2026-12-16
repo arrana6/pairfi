@@ -65,6 +65,8 @@
     "validate:discovery-writer-controls": "tsx scripts/validate-discovery-writer-controls.ts",
     "discovery:writer:package": "node scripts/discovery-writer/build.mjs",
     "validate:discovery-writer-packaging": "tsx scripts/validate-discovery-writer-packaging.ts",
+    "discovery:probe:package": "node scripts/discovery-probe/build.mjs",
+    "validate:discovery-runtime-probe": "tsx scripts/validate-discovery-runtime-probe.ts",
     "validate:discovery-canonical-pg": "tsx scripts/validate-discovery-canonical-pg.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:backfill-shard": "tsx indexer/discovery/shard.ts",
