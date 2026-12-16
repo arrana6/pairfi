@@ -92,9 +92,12 @@ async function exerciseTransaction(prisma: PrismaClient): Promise<void> {
   }
 }
 
-export async function runProbe(env: Record<string, string | undefined> = process.env): Promise<void> {
+export async function runProbe(
+  env: Record<string, string | undefined> = process.env,
+  createPool: (config: pg.PoolConfig) => pg.Pool = (config) => new pg.Pool(config),
+): Promise<void> {
   const target = assertProbeDatabaseUrl(env[PROBE_DATABASE_ENV], env);
-  const pool = new pg.Pool({
+  const pool = createPool({
     connectionString: target.connectionString,
     max: 1,
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,

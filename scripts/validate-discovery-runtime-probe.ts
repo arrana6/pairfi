@@ -9,9 +9,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { assertProbeDatabaseUrl } from "./discovery-probe/database-url";
+import { runProbe } from "./discovery-probe/run";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const safe = "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:55439/dexomo_probe_arm64";
+const safe = "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64";
 
 function read(relative: string): string {
   return readFileSync(path.join(root, relative), "utf8");
@@ -25,7 +26,22 @@ function rejects(url: string | undefined, pattern: RegExp, env: Record<string, s
   assert.throws(() => assertProbeDatabaseUrl(url, env), pattern);
 }
 
-function main() {
+async function rejectsBeforePool(url: string | undefined, pattern: RegExp, env: Record<string, string | undefined> = {}): Promise<void> {
+  let pools = 0;
+  const probeEnv = { ...env };
+  if (url === undefined) delete probeEnv.DEXOMO_PROBE_DATABASE_URL;
+  else probeEnv.DEXOMO_PROBE_DATABASE_URL = url;
+  await assert.rejects(
+    () => runProbe(probeEnv, () => {
+      pools += 1;
+      throw new Error("pool created");
+    }),
+    pattern,
+  );
+  assert.equal(pools, 0);
+}
+
+async function main() {
   const runtimeSource = [
     read("scripts/discovery-probe/main.ts"),
     read("scripts/discovery-probe/run.ts"),
@@ -37,7 +53,11 @@ function main() {
   assert.match(read("scripts/discovery-probe/run.ts"), /pool\.end/);
   assert.match(read("scripts/discovery-probe/run.ts"), /statement_timeout/);
   assert.match(read("scripts/discovery-probe/run.ts"), /Probe exceeded the/);
-  assert.match(read("scripts/discovery-probe/run.ts"), /ProbeRolledBack/);
+  const runSource = read("scripts/discovery-probe/run.ts");
+  const runBody = runSource.slice(runSource.indexOf("export async function runProbe"));
+  assert.ok(runBody.indexOf("assertProbeDatabaseUrl") < runBody.indexOf("createPool("));
+  assert.match(runSource, /ProbeRolledBack/);
+  assert.match(runSource, /\$transaction/);
   assert.doesNotMatch(read("scripts/discovery-probe/run.ts"), /DiscoveredAsset|CanonicalBlock|discovery_writer_fence|pairfi_discovery/);
   assert.equal(read("lib/discovery/writer-fence.ts").includes("export const WRITER_FENCING_MIGRATION_APPLIED = false;"), true);
   assert.equal(read("lib/discovery/writer-controls.ts").includes("export const LIVE_PRODUCTION_ACTIVATION_APPROVED = false;"), true);
@@ -46,21 +66,31 @@ function main() {
   rejects(undefined, /missing/);
   rejects("", /missing/);
   rejects("not a url", /malformed/);
-  rejects("http://dexomo_probe_role:probe-only-secret@127.0.0.1/dexomo_probe_arm64", /PostgreSQL URL/);
-  rejects("postgresql://127.0.0.1:55439/dexomo_probe_arm64", /missing credentials/);
-  rejects("postgresql://dexomo_probe_role@127.0.0.1:55439/dexomo_probe_arm64", /missing credentials/);
-  rejects("postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:55439/pairfi_discovery", /pairfi_discovery/);
+  rejects("http://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64", /PostgreSQL URL/);
+  rejects("postgresql://127.0.0.1:5432/dexomo_probe_arm64", /missing credentials/);
+  rejects("postgresql://dexomo_probe_role@127.0.0.1:5432/dexomo_probe_arm64", /missing credentials/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/pairfi_discovery", /pairfi_discovery/);
   rejects("postgresql://dexomo_probe_role:probe-only-secret@db.example:5432/dexomo_probe_arm64", /db\.example/);
   rejects("postgresql://dexomo_probe_role:probe-only-secret@10.1.2.3:5432/dexomo_probe_arm64", /10\.1\.2\.3/);
   rejects("postgresql://dexomo_probe_role:probe-only-secret@0.0.0.0:5432/dexomo_probe_arm64", /0\.0\.0\.0/);
-  rejects("postgresql://discovery_writer:probe-only-secret@127.0.0.1:55439/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
-  rejects("postgresql://discovery_reader:probe-only-secret@127.0.0.1:55439/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
-  rejects("postgresql://discovery_migrator:probe-only-secret@127.0.0.1:55439/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@localhost:5432/dexomo_probe_arm64", /explicit loopback TCP/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1/dexomo_probe_arm64", /omitted port/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5433/dexomo_probe_arm64", /port 5433/);
+  rejects(`${safe}?sslmode=require`, /query parameters/);
+  rejects(`${safe}?host=example.com`, /query parameters/);
+  rejects(`${safe}?hostaddr=8.8.8.8`, /query parameters/);
+  rejects(`${safe}?service=prod`, /query parameters/);
+  rejects(`${safe}#fragment`, /fragment/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@127%2e0.0.1:5432/dexomo_probe_arm64", /encoded database host/);
+  rejects("postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_%2Fpairfi_discovery", /encoded database name or separator/);
+  rejects("postgresql://discovery_writer:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
+  rejects("postgresql://discovery_reader:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
+  rejects("postgresql://discovery_migrator:probe-only-secret@127.0.0.1:5432/dexomo_probe_arm64", /dedicated dexomo_probe_ role/);
   rejects(safe, /production database credentials/, {
     DISCOVERY_DATABASE_URL: "postgresql://discovery_writer:probe-only-secret@127.0.0.1:5432/pairfi_discovery",
   });
   rejects(
-    "postgresql://discovery_writer:other-secret@127.0.0.1:55439/dexomo_probe_arm64",
+    "postgresql://discovery_writer:other-secret@127.0.0.1:5432/dexomo_probe_arm64",
     /dedicated dexomo_probe_ role/,
     { DATABASE_URL: "postgresql://discovery_writer:production-secret@127.0.0.1:5432/pairfi" },
   );
@@ -69,10 +99,32 @@ function main() {
   assert.equal(accepted.database, "dexomo_probe_arm64");
   assert.equal(accepted.user, "dexomo_probe_role");
   assert.equal(accepted.host, "127.0.0.1");
-  const localhost = assertProbeDatabaseUrl("postgresql://dexomo_probe_role:probe-only-secret@localhost:55439/dexomo_probe_arm64");
-  assert.equal(localhost.host, "localhost");
-  const ipv6 = assertProbeDatabaseUrl("postgresql://dexomo_probe_role:probe-only-secret@[::1]:55439/dexomo_probe_arm64");
+  assert.equal(accepted.port, "5432");
+  const ipv6 = assertProbeDatabaseUrl("postgresql://dexomo_probe_role:probe-only-secret@[::1]:5432/dexomo_probe_arm64");
   assert.equal(ipv6.host, "::1");
+  assert.equal(ipv6.port, "5432");
+  for (const url of [
+    undefined,
+    "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/pairfi_discovery",
+    "postgresql://dexomo_probe_role:probe-only-secret@13.235.216.0:5432/dexomo_probe_arm64",
+    "postgresql://dexomo_probe_role@127.0.0.1:5432/dexomo_probe_arm64",
+    "not-a-url",
+    `${safe}?sslmode=disable`,
+    `${safe}?hostaddr=1.1.1.1`,
+    `${safe}#note`,
+    "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_%2Fother",
+  ]) {
+    await rejectsBeforePool(url, /Refusing|missing|malformed|pairfi_discovery/);
+  }
+  let acceptedPools = 0;
+  await assert.rejects(
+    () => runProbe({ DEXOMO_PROBE_DATABASE_URL: safe }, () => {
+      acceptedPools += 1;
+      throw new Error("pool created");
+    }),
+    /pool created/,
+  );
+  assert.equal(acceptedPools, 1);
 
   const porcelain = spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" });
   assert.equal(porcelain.status, 0, porcelain.stderr);
@@ -133,8 +185,12 @@ function main() {
     { env: {}, pattern: /DEXOMO_PROBE_DATABASE_URL is missing/ },
     { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/pairfi_discovery" }, pattern: /pairfi_discovery/ },
     { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role:probe-only-secret@13.235.216.0:5432/dexomo_probe_arm64" }, pattern: /13\.235\.216\.0/ },
-    { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role@127.0.0.1:55439/dexomo_probe_arm64" }, pattern: /missing credentials/ },
+    { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role@127.0.0.1:5432/dexomo_probe_arm64" }, pattern: /missing credentials/ },
     { env: { DEXOMO_PROBE_DATABASE_URL: "not-a-url" }, pattern: /malformed/ },
+    { env: { DEXOMO_PROBE_DATABASE_URL: `${safe}?sslmode=require&host=example.com` }, pattern: /query parameters/ },
+    { env: { DEXOMO_PROBE_DATABASE_URL: `${safe}#fragment` }, pattern: /fragment/ },
+    { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1/dexomo_probe_arm64" }, pattern: /omitted port/ },
+    { env: { DEXOMO_PROBE_DATABASE_URL: "postgresql://dexomo_probe_role:probe-only-secret@127.0.0.1:5432/dexomo_probe_%2Fpairfi_discovery" }, pattern: /encoded database name or separator/ },
   ];
   for (const item of cases) {
     const ran = spawnSync(process.execPath, ["--import", pathToFileURL(path.join(root, "scripts/discovery-writer/deny-network.mjs")).href, probePath], {
@@ -150,4 +206,7 @@ function main() {
   console.log(`PASS runtime probe rejects unsafe databases before connecting (${manifest.files[0]?.bytes} bytes, ${manifest.files[0]?.sha256})`);
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
