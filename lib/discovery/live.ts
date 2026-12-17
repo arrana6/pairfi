@@ -1,4 +1,4 @@
-import { createPublicClient, defineChain, fallback, http, type Log, type PublicClient, type Transport } from "viem";
+import { createPublicClient, defineChain, fallback, getAddress, http, type Log, type PublicClient, type Transport } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { PUBLIC_RH_RPC } from "@/lib/data/config";
 import { ROBINHOOD_V2_VENUE, ROBINHOOD_V4_VENUE } from "./constants";
@@ -18,7 +18,7 @@ import {
   V4_SWAP_EVENT,
 } from "./events";
 import { LiveCatalogStore, LIVE_CACHE_LIMITS } from "./live-catalog";
-import { BoundedLru } from "./lru";
+import { BoundedLru, CacheCapacityError } from "./lru";
 import { DiscoveryEngine, type DiscoveryStore } from "./engine";
 import { readErc20Metadata, getBlockTimestamp, getTxFrom } from "./erc20";
 import {
@@ -39,7 +39,7 @@ import {
   robinhoodMainnetWsUrl,
   seedVenueRecords,
 } from "./venues";
-import { checkpointId } from "./identity";
+import { checkpointId, normalizeDiscoveryAddress } from "./identity";
 import type { DiscoveryAssetRecord, DiscoveryCheckpoint, ResolvedTokenMetadata } from "./types";
 
 export function createDiscoveryClient(rpcUrl?: string): PublicClient {
@@ -261,24 +261,13 @@ export async function fetchV2RangeLogs(
   });
   created.sort(compareLogs);
   // Catch-up (more than 10_000 blocks behind the clamped head) reads factory PairCreated only.
-  // A bounded window inside that distance also reads Swap and Sync. Do not change this split without review.
+  // A nearer window reads Swap and Sync only for known pair contracts, never without an address.
   let pairLogs: Log[] = [];
-  if (!catchUp && store instanceof LiveCatalogStore) {
-    const all = await getLogsSafe(client, { events: [V2_SWAP_EVENT, V2_SYNC_EVENT], fromBlock, toBlock, maxLogs: LIVE_CACHE_LIMITS.logs });
-    pairLogs = await store.filterV2Logs(created, all);
-    pairLogs.sort(compareLogs);
-  } else if (!catchUp) {
-    const pairs = new Set<`0x${string}`>();
-    for (const log of created) {
-      const decoded = decodeV2PairCreated(log);
-      if (decoded) pairs.add(decoded.pair);
-    }
-    for (const market of store.listMarkets()) {
-      if (market.venueId === "uniswap-v2" && market.poolAddress) {
-        pairs.add(market.poolAddress as `0x${string}`);
-      }
-    }
-    pairLogs = pairs.size === 0 ? [] : await getV2PairLogs(client, [...pairs], fromBlock, toBlock, { skipSync: catchUp });
+  if (!catchUp) {
+    const pairs = dedupeV2PairAddresses(await collectV2PairAddresses(store, created));
+    pairLogs = pairs.length === 0
+      ? []
+      : await getV2PairLogs(client, pairs, fromBlock, toBlock, { maxLogs: LIVE_CACHE_LIMITS.logs });
     pairLogs.sort(compareLogs);
   }
   const getLogsMs = Date.now() - tLogs;
@@ -420,28 +409,78 @@ export function canIngestPrefetchedNext(input: { persisted: boolean; checkpointW
   return input.persisted && input.checkpointWritten;
 }
 
-const V2_PAIR_LOG_CHUNK = 40;
+export const V2_PAIR_LOG_CHUNK = 40;
 
+export class V2PairAddressInvalid extends Error {
+  readonly address: string;
+  constructor(address: string) {
+    super(`Invalid V2 pair address ${JSON.stringify(address)}. Refusing to query Swap/Sync or advance the checkpoint.`);
+    this.name = "V2PairAddressInvalid";
+    this.address = address;
+  }
+}
+
+/** Case-insensitive pair identity. An address that is not 20 bytes fails the window. */
+export function dedupeV2PairAddresses(values: Iterable<string>): `0x${string}`[] {
+  const seen = new Set<string>();
+  const out: `0x${string}`[] = [];
+  for (const value of values) {
+    const normalized = normalizeDiscoveryAddress(value);
+    if (!normalized) throw new V2PairAddressInvalid(value);
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    try {
+      out.push(getAddress(normalized));
+    } catch {
+      throw new V2PairAddressInvalid(value);
+    }
+  }
+  return out;
+}
+
+async function collectV2PairAddresses(store: DiscoveryStore, created: Log[]): Promise<string[]> {
+  const found: string[] = [];
+  if (store instanceof LiveCatalogStore) {
+    for await (const address of store.knownV2PairAddresses()) found.push(address);
+  } else {
+    for (const market of store.listMarkets()) {
+      if (market.venueId === "uniswap-v2" && market.poolAddress != null) found.push(market.poolAddress);
+    }
+  }
+  for (const log of created) {
+    const decoded = decodeV2PairCreated(log);
+    if (decoded) found.push(decoded.pair);
+  }
+  return found;
+}
+
+/**
+ * Swap and Sync for an explicit pair list. Every chunk uses an address filter.
+ * A failed chunk throws and discards the chunks already read, so the caller
+ * cannot persist a partial window.
+ */
 async function getV2PairLogs(
   client: PublicClient,
   pairs: `0x${string}`[],
   fromBlock: bigint,
   toBlock: bigint,
-  opts: { skipSync?: boolean } = {},
+  opts: { skipSync?: boolean; maxLogs?: number } = {},
 ): Promise<Log[]> {
   if (pairs.length === 0) return [];
   const out: Log[] = [];
   const events = opts.skipSync ? [V2_SWAP_EVENT] : [V2_SWAP_EVENT, V2_SYNC_EVENT];
   for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
     const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
-    out.push(
-      ...(await getLogsSafe(client, {
-        address: chunk,
-        events,
-        fromBlock,
-        toBlock,
-      })),
-    );
+    if (chunk.length === 0) continue;
+    const chunkLogs = await getLogsSafe(client, {
+      address: chunk,
+      events,
+      fromBlock,
+      toBlock,
+      ...(opts.maxLogs != null ? { maxLogs: opts.maxLogs } : {}),
+    });
+    out.push(...chunkLogs);
+    if (opts.maxLogs != null && out.length > opts.maxLogs) throw new CacheCapacityError();
   }
   return out;
 }

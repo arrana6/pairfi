@@ -1,6 +1,6 @@
 import { CacheCapacityError } from "./lru";
 import type { Log, PublicClient } from "viem";
-import { shouldSplitGetLogs, shrinkRange, withRpcRetry } from "./rpc";
+import { shouldSplitGetLogs, shrinkRange, withRpcRetry, type RpcRetryOptions } from "./rpc";
 
 /** Public Robinhood RPC rejects eth_getLogs above this match count (probed 2026-09-20). */
 export const PROVIDER_GETLOGS_LIMIT = 10_000;
@@ -106,6 +106,12 @@ export class AdaptiveRange {
   }
 }
 
+/**
+ * One eth_getLogs range. A thrown timeout, provider limit, or over-capacity
+ * response fails the caller. A successful split returns both halves.
+ * An HTTP 200 body is the full result only if the provider says so: this
+ * function cannot detect a silently truncated log list.
+ */
 export async function getLogsSafe(
   client: PublicClient,
   params: {
@@ -115,6 +121,7 @@ export async function getLogsSafe(
     args?: Record<string, unknown>;
     fromBlock: bigint;
     toBlock: bigint;
+    retry?: RpcRetryOptions;
   },
 ): Promise<Log[]> {
   try {
@@ -127,7 +134,7 @@ export async function getLogsSafe(
           fromBlock: params.fromBlock,
           toBlock: params.toBlock,
         }),
-      { retries: 6, baseDelayMs: 500, maxDelayMs: 8_000 },
+      { retries: 6, baseDelayMs: 500, maxDelayMs: 8_000, ...params.retry },
     )) as Log[];
     if (params.maxLogs != null && logs.length > params.maxLogs) throw new CacheCapacityError();
     return logs;

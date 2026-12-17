@@ -14,7 +14,11 @@ import { getLogsSafe } from "@/lib/discovery/adaptive-logs";
 import { assetId, marketKey } from "@/lib/discovery/identity";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "@/lib/discovery/types";
 
-type Statement = { run(...values: (string | number)[]): unknown; get(...values: (string | number)[]): Record<string, string | number> | undefined };
+type Statement = {
+  run(...values: (string | number)[]): unknown;
+  get(...values: (string | number)[]): Record<string, string | number> | undefined;
+  iterate(...values: (string | number)[]): Iterable<Record<string, string | number>>;
+};
 type FixtureDb = { exec(sql: string): void; prepare(sql: string): Statement; close(): void };
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: new(path: string) => FixtureDb };
 const address = (i: number) => `0x${i.toString(16).padStart(40, "0")}` as const;
@@ -66,6 +70,12 @@ async function measure(file: string) {
     },
     async quoteReference() { return []; },
     async checkpoint(venue) { counts.checkpoint++; return { id: "4663:" + venue, chainId: 4663, venueId: venue, lastBlock: 100n, safeBlock: 92n, startBlock: 1n }; },
+    async *v2PairAddresses() {
+      for (const row of db.prepare("SELECT data FROM markets").iterate()) {
+        const market = decode<DiscoveryMarketRecord>(String(row.data));
+        if (market.venueId === "uniswap-v2" && market.poolAddress) yield market.poolAddress;
+      }
+    },
   };
   global.gc?.(); const before = process.memoryUsage();
   const stores = await startLiveStores(4663, reader);
@@ -117,12 +127,25 @@ async function measure(file: string) {
   await engine.ingestV2PairCreated(4663, { pair: address(2), token0: existing.currency0 as `0x${string}`, token1: existing.currency1 as `0x${string}` },
     { blockNumber: 100n, timestamp: new Date(0), txHash: pool(1), logIndex: 0 });
   assert.equal(v2.markets.size, 1); assert.equal(engine.stats.marketsCreated, 0); assert.equal(v2.getMarket(existing.id)!.tradeCount, 41);
-  // Live global topics do not depend on the bounded cache's contents.
+  // A pair absent from RAM is still address-filtered. An unfiltered Swap/Sync query is refused.
   let requests = 0;
-  const client = { getLogs: async (params: { address?: unknown }) => { requests++; return params.address ? [] : [logV2(4)]; },
-    getBlock: async () => ({ timestamp: 100n }) } as unknown as PublicClient;
+  let unfiltered = 0;
+  const client = {
+    getLogs: async (params: { address?: unknown }) => {
+      requests += 1;
+      if (!params.address) {
+        unfiltered += 1;
+        return [];
+      }
+      const addresses = (Array.isArray(params.address) ? params.address : [params.address]).map((item) => String(item).toLowerCase());
+      return addresses.includes(address(4)) ? [logV2(4)] : [];
+    },
+    getBlock: async () => ({ timestamp: 100n }),
+  } as unknown as PublicClient;
   const fetched = await fetchV2RangeLogs(client, v2, 100n, 100n, false);
-  assert.equal(fetched.pairLogs!.length, 1); assert.equal(requests, 2);
+  assert.equal(unfiltered, 0);
+  assert.equal(fetched.pairLogs!.length, 1);
+  assert.ok(requests > 1);
   const largeClient = { getLogs: async () => Array(5001).fill(logV4(1)) } as unknown as PublicClient;
   await assert.rejects(getLogsSafe(largeClient, { events: [], fromBlock: 1n, toBlock: 2n, maxLogs: 5000 }), CacheCapacityError);
   global.gc?.();

@@ -14,6 +14,11 @@ export interface LiveCatalogReader {
   /** An indexed, bounded canonical ETH/USD reference lookup, not a catalog scan. */
   quoteReference(): Promise<DiscoveryMarketRecord[]>;
   checkpoint(venue: LiveVenue): Promise<DiscoveryCheckpoint | undefined>;
+  /**
+   * Previously indexed V2 pair contracts, one page at a time.
+   * The live store does not hydrate the whole catalog into RAM.
+   */
+  v2PairAddresses(): AsyncIterable<string>;
 }
 
 /** Live keeps only identities needed by recent batches. History retains its own store. */
@@ -41,6 +46,18 @@ export class LiveCatalogStore extends MemoryDiscoveryStore {
     this.clearDirty();
     const checkpoint = await this.reader.checkpoint(this.venue);
     if (checkpoint) this.checkpoints.set(checkpoint.id, checkpoint);
+  }
+  /**
+   * Pair contracts already stored for this venue, then any V2 rows pinned in RAM.
+   * Pages stay at the reader so a catalog larger than one query chunk is not dropped.
+   */
+  async *knownV2PairAddresses(): AsyncGenerator<string> {
+    if (this.venue === "uniswap-v2") {
+      yield* this.reader.v2PairAddresses();
+      for (const market of this.listMarkets()) {
+        if (market.venueId === "uniswap-v2" && market.poolAddress != null) yield market.poolAddress;
+      }
+    }
   }
   /** Prefetch may read identities, but must never mutate the current batch's cache. */
   async filterV2Logs(created: Log[], logs: Log[]): Promise<Log[]> {

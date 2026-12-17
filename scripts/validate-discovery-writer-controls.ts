@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { PublicClient } from "viem";
+import type { Hex, PublicClient } from "viem";
 
 import { startLiveStores, type LiveCatalogReader } from "../lib/discovery/live-catalog";
 import { canonicalJournal } from "../lib/discovery/canonical-journal";
@@ -31,7 +31,13 @@ import {
 import { discoveryStoragePolicy, selectRawSwapsForPersist } from "../lib/discovery/storage-policy";
 import { pruneDiscovery, DiscoveryStorageGuard } from "../lib/discovery/storage";
 import { CATCH_UP_BEHIND_BLOCKS } from "../lib/discovery/adaptive-logs";
-import { fetchV2RangeLogs, isLiveCatchUp } from "../lib/discovery/live";
+import { dedupeV2PairAddresses, fetchV2RangeLogs, isLiveCatchUp, V2_PAIR_LOG_CHUNK, V2PairAddressInvalid } from "../lib/discovery/live";
+import { LIVE_CACHE_LIMITS } from "../lib/discovery/live-catalog";
+import { liveCatalogReader } from "../lib/discovery/live-catalog-db";
+import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
+import { V2_PAIR_CREATED_TOPIC } from "../lib/discovery/events";
+import { getLogsSafe } from "../lib/discovery/adaptive-logs";
+import { CacheCapacityError } from "../lib/discovery/lru";
 import { LiveCatalogStore } from "../lib/discovery/live-catalog";
 import { ROBINHOOD_V2_VENUE } from "../lib/discovery/constants";
 import { discoveryProjector, overlappingExtension } from "../lib/indexer/canonical";
@@ -105,6 +111,7 @@ async function runOnce(input: {
     assets: async () => [],
     quoteReference: async () => [],
     checkpoint: async (venue) => input.checkpoints[venue],
+    async *v2PairAddresses() {},
   };
   const io: LiveIndexerIo = {
     startStores: (chainId) => startLiveStores(chainId, reader),
@@ -543,39 +550,388 @@ async function main() {
       "parent_mismatch",
     );
 
-    const queries: Array<{ address?: string; names: string[] }> = [];
-    const logClient = {
-      getLogs: async (params: { address?: string; events: Array<{ name?: string }> }) => {
-        queries.push({
-          address: params.address,
-          names: params.events.map((event) => event.name ?? ""),
-        });
-        return [];
-      },
-      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
-        number: blockNumber,
-        timestamp: 1_700_000_000n,
-        hash: HASH,
-        parentHash: PARENT,
-      }),
-    } as unknown as PublicClient;
-    const catalog = new LiveCatalogStore(4663, "uniswap-v2", {
-      markets: async () => [],
-      assets: async () => [],
-      quoteReference: async () => [],
-      checkpoint: async () => undefined,
+    const pair = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as `0x${string}`;
+    const token = (n: number) => `0x${(n + 100).toString(16).padStart(40, "0")}` as `0x${string}`;
+    function createdLog(pool: `0x${string}`) {
+      const word = (address: string) => address.slice(2).toLowerCase().padStart(64, "0");
+      return {
+        address: ROBINHOOD_V2_VENUE.factory,
+        topics: [V2_PAIR_CREATED_TOPIC, `0x${word(token(1))}`, `0x${word(token(2))}`] as [Hex, Hex, Hex],
+        data: `0x${word(pool)}${"0".repeat(64)}` as Hex,
+        blockNumber: 122_046_229n,
+        logIndex: 1,
+        transactionHash: HASH,
+      };
+    }
+    type LoggedQuery = { address?: string | string[]; names: string[]; from: bigint; to: bigint };
+    type SwapHandler = (params: {
+      address?: string | string[];
+      events: Array<{ name?: string }>;
+      fromBlock: bigint;
+      toBlock: bigint;
+    }) => Promise<unknown>;
+    function recordingClient(pairs: `0x${string}`[], created: `0x${string}`[] = [], onSwap?: SwapHandler) {
+      const queries: LoggedQuery[] = [];
+      const client = {
+        getLogs: async (params: { address?: string | string[]; events: Array<{ name?: string }>; fromBlock: bigint; toBlock: bigint }) => {
+          queries.push({
+            address: params.address,
+            names: params.events.map((event) => event.name ?? ""),
+            from: params.fromBlock,
+            to: params.toBlock,
+          });
+          if (params.events.some((event) => event.name === "PairCreated")) {
+            return created.map((pool) => createdLog(pool));
+          }
+          if (onSwap && params.events.some((event) => event.name === "Swap")) return onSwap(params);
+          return [];
+        },
+        getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+          number: blockNumber,
+          timestamp: 1_700_000_000n,
+          hash: HASH,
+          parentHash: PARENT,
+        }),
+      } as unknown as PublicClient;
+      const catalog = new LiveCatalogStore(4663, "uniswap-v2", {
+        markets: async () => [],
+        assets: async () => [],
+        quoteReference: async () => [],
+        checkpoint: async () => undefined,
+        async *v2PairAddresses() {
+          for (const address of pairs) yield address;
+        },
+      });
+      return { client, catalog, queries };
+    }
+    function assertAddressFiltered(queries: LoggedQuery[]) {
+      const swaps = queries.filter((query) => query.names.includes("Swap"));
+      for (const query of swaps) {
+        assert.ok(Array.isArray(query.address) && query.address.length > 0 && query.address.length <= V2_PAIR_LOG_CHUNK);
+        assert.ok(query.names.includes("Sync"));
+      }
+      assert.equal(queries.some((query) => query.names.includes("Swap") && query.address == null), false);
+    }
+
+    const none = recordingClient([]);
+    await fetchV2RangeLogs(none.client, none.catalog, 122_046_229n, 122_046_292n, false);
+    assert.equal(none.queries.length, 1);
+    assert.equal(String(none.queries[0]?.address).toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
+    assert.deepEqual(none.queries[0]?.names, ["PairCreated"]);
+    assert.equal(none.queries[0]?.from, 122_046_229n);
+    assert.equal(none.queries[0]?.to, 122_046_292n);
+
+    const known = pair(1);
+    const fresh = pair(2);
+    const duplicate = known.toLowerCase() as `0x${string}`;
+    const mixed = recordingClient([known, duplicate], [fresh, known]);
+    await fetchV2RangeLogs(mixed.client, mixed.catalog, 122_046_229n, 122_046_292n, false);
+    assertAddressFiltered(mixed.queries);
+    const swapAddresses = (mixed.queries.find((query) => query.names.includes("Swap"))?.address as string[]).map((item) => item.toLowerCase());
+    assert.deepEqual(swapAddresses, dedupeV2PairAddresses([known, fresh]).map((item) => item.toLowerCase()));
+    assert.equal(new Set(swapAddresses).size, swapAddresses.length);
+
+    const many = Array.from({ length: V2_PAIR_LOG_CHUNK + 1 }, (_, index) => pair(index + 1));
+    const chunked = recordingClient(many);
+    await fetchV2RangeLogs(chunked.client, chunked.catalog, 122_046_229n, 122_046_292n, false);
+    const chunks = chunked.queries.filter((query) => query.names.includes("Swap"));
+    assert.equal(chunks.length, 2);
+    assert.equal((chunks[0]?.address as string[]).length, V2_PAIR_LOG_CHUNK);
+    assert.equal((chunks[1]?.address as string[]).length, 1);
+    assertAddressFiltered(chunked.queries);
+
+    const catchingUp = recordingClient(many);
+    await fetchV2RangeLogs(catchingUp.client, catchingUp.catalog, 122_046_229n, 122_046_292n, true);
+    assert.equal(catchingUp.queries.length, 1);
+    assert.deepEqual(catchingUp.queries[0]?.names, ["PairCreated"]);
+
+    let failedChunk = 0;
+    const failed = recordingClient(many, [], async (params) => {
+      const addresses = Array.isArray(params.address) ? params.address : [];
+      if (addresses.length === 1) {
+        failedChunk += 1;
+        throw new Error("query returned more than 10000 results");
+      }
+      return [];
     });
-    await fetchV2RangeLogs(logClient, catalog, 122_046_229n, 122_046_292n, false);
-    assert.equal(queries.length, 2);
-    assert.equal(queries[0]?.address?.toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
-    assert.deepEqual(queries[0]?.names, ["PairCreated"]);
-    assert.equal(queries[1]?.address, undefined);
-    assert.deepEqual(queries[1]?.names, ["Swap", "Sync"]);
-    queries.length = 0;
-    await fetchV2RangeLogs(logClient, catalog, 122_046_229n, 122_046_292n, true);
-    assert.equal(queries.length, 1);
-    assert.equal(queries[0]?.address?.toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
-    assert.deepEqual(queries[0]?.names, ["PairCreated"]);
+    await assert.rejects(
+      () => fetchV2RangeLogs(failed.client, failed.catalog, 122_046_229n, 122_046_292n, false),
+      /more than 10000 results/,
+    );
+    assert.ok(failedChunk >= 1);
+
+    const oversized = recordingClient([pair(1)], [], async () => (
+      Array.from({ length: 5_001 }, () => ({ address: pair(1), data: "0x", topics: [] }))
+    ));
+    await assert.rejects(
+      () => fetchV2RangeLogs(oversized.client, oversized.catalog, 122_046_229n, 122_046_292n, false),
+      (error: unknown) => error instanceof CacheCapacityError,
+    );
+
+    const halves: Array<{ from: bigint; to: bigint }> = [];
+    const splitting = {
+      getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+        halves.push({ from: params.fromBlock, to: params.toBlock });
+        if (params.toBlock - params.fromBlock >= 50n) throw new Error("timeout");
+        return [{ blockNumber: params.fromBlock, logIndex: 0, transactionHash: HASH }];
+      },
+    } as unknown as PublicClient;
+    const splitLogs = await getLogsSafe(splitting, {
+      address: [pair(1)],
+      events: [],
+      fromBlock: 122_046_229n,
+      toBlock: 122_046_292n,
+      retry: { retries: 0, sleep: async () => undefined },
+    });
+    assert.deepEqual(splitLogs.map((log) => log.blockNumber), [122_046_229n, 122_046_261n]);
+    assert.deepEqual(halves.map((part) => [part.from, part.to]), [
+      [122_046_229n, 122_046_292n],
+      [122_046_229n, 122_046_260n],
+      [122_046_261n, 122_046_292n],
+    ]);
+    halves.length = 0;
+    const partial = {
+      getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+        if (params.fromBlock === 122_046_229n && params.toBlock !== 122_046_292n) {
+          return [{ blockNumber: params.fromBlock }];
+        }
+        throw new Error("timeout");
+      },
+    } as unknown as PublicClient;
+    await assert.rejects(
+      () => getLogsSafe(partial, {
+        address: [pair(1)],
+        events: [],
+        fromBlock: 122_046_229n,
+        toBlock: 122_046_292n,
+        retry: { retries: 0, sleep: async () => undefined },
+      }),
+      /timeout/,
+    );
+
+    let persistedAfterFailure = 0;
+    await assert.rejects(
+      () => runLiveIndexer(
+        {
+          getChainId: async () => 4663,
+          getBlockNumber: async () => 130_000_000n,
+          getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+            number: blockNumber,
+            hash: HASH,
+            parentHash: PARENT,
+            timestamp: 1_700_000_000n,
+          }),
+          getLogs: async (params: { events?: Array<{ name?: string }> }) => {
+            if (params.events?.some((event) => event.name === "Swap")) {
+              throw new Error("query returned more than 10000 results");
+            }
+            return [];
+          },
+        } as unknown as PublicClient,
+        async () => undefined,
+        controls({
+          DISCOVERY_VENUES: "uniswap-v2",
+          DISCOVERY_MAX_WINDOWS: "1",
+          DISCOVERY_RECOVERY: "1",
+          DISCOVERY_END_BLOCK: "122046292",
+        }),
+        {
+          startStores: (chainId) => startLiveStores(chainId, {
+            markets: async () => [],
+            assets: async () => [],
+            quoteReference: async () => [],
+            checkpoint: async () => resume,
+            async *v2PairAddresses() { yield pair(9); },
+          }),
+          assess: async () => ({ rewound: false, ancestor: null, record: [{ number: 122_046_292n, hash: HASH, parentHash: PARENT, timestamp: null }] }),
+          confirmations: 8n,
+          endBlock: 122_046_292n,
+          sleep: async () => { throw new Error("bounded writer polled"); },
+          persist: async () => { persistedAfterFailure += 1; },
+        },
+      ),
+      /more than 10000 results/,
+    );
+    assert.equal(persistedAfterFailure, 0);
+
+    const lower = `0x${"ab".repeat(20)}` as `0x${string}`;
+    const upper = `0x${"AB".repeat(20)}` as `0x${string}`;
+    assert.equal(dedupeV2PairAddresses([lower, upper, `  ${lower}  `]).length, 1);
+    assert.throws(() => dedupeV2PairAddresses([lower, "0x1234"]), V2PairAddressInvalid);
+    assert.throws(() => dedupeV2PairAddresses([""]), V2PairAddressInvalid);
+    assert.throws(() => dedupeV2PairAddresses(["not-an-address"]), V2PairAddressInvalid);
+
+    let malformedSwaps = 0;
+    let malformedPersisted = 0;
+    const malformedCatalog = recordingClient([], [], async () => {
+      malformedSwaps += 1;
+      return [];
+    });
+    malformedCatalog.catalog.reader.v2PairAddresses = async function* () { yield "0x1234"; };
+    await assert.rejects(
+      () => fetchV2RangeLogs(malformedCatalog.client, malformedCatalog.catalog, 122_046_229n, 122_046_292n, false),
+      (error: unknown) => error instanceof V2PairAddressInvalid,
+    );
+    assert.equal(malformedSwaps, 0);
+    await assert.rejects(
+      () => runLiveIndexer(
+        {
+          getChainId: async () => 4663,
+          getBlockNumber: async () => 130_000_000n,
+          getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+            number: blockNumber, hash: HASH, parentHash: PARENT, timestamp: 1_700_000_000n,
+          }),
+          getLogs: async () => [],
+        } as unknown as PublicClient,
+        async () => undefined,
+        controls({
+          DISCOVERY_VENUES: "uniswap-v2",
+          DISCOVERY_MAX_WINDOWS: "1",
+          DISCOVERY_RECOVERY: "1",
+          DISCOVERY_END_BLOCK: "122046292",
+        }),
+        {
+          startStores: (chainId) => startLiveStores(chainId, {
+            markets: async () => [],
+            assets: async () => [],
+            quoteReference: async () => [],
+            checkpoint: async () => resume,
+            async *v2PairAddresses() { yield "0x1234"; },
+          }),
+          assess: async () => ({ rewound: false, ancestor: null, record: [{ number: 122_046_292n, hash: HASH, parentHash: PARENT, timestamp: null }] }),
+          confirmations: 8n,
+          endBlock: 122_046_292n,
+          sleep: async () => { throw new Error("bounded writer polled"); },
+          persist: async () => { malformedPersisted += 1; },
+        },
+      ),
+      (error: unknown) => error instanceof V2PairAddressInvalid,
+    );
+    assert.equal(malformedPersisted, 0);
+
+    const capacityLogs = (address: string, count: number) => Array.from({ length: count }, () => ({ address, data: "0x", topics: [] }));
+    let capacityPersisted = 0;
+    const overTotal = recordingClient(many, [], async (params) => {
+      const addresses = Array.isArray(params.address) ? params.address : [];
+      if (addresses.length === V2_PAIR_LOG_CHUNK && params.toBlock - params.fromBlock >= 50n) {
+        throw new Error("query returned more than 10000 results");
+      }
+      return capacityLogs(addresses[0] ?? pair(1), 2_000);
+    });
+    await assert.rejects(
+      () => fetchV2RangeLogs(overTotal.client, overTotal.catalog, 122_046_229n, 122_046_292n, false),
+      (error: unknown) => error instanceof CacheCapacityError,
+    );
+    await assert.rejects(
+      () => runLiveIndexer(
+        {
+          getChainId: async () => 4663,
+          getBlockNumber: async () => 130_000_000n,
+          getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+            number: blockNumber, hash: HASH, parentHash: PARENT, timestamp: 1_700_000_000n,
+          }),
+          getLogs: async (params: { address?: string | string[]; events?: Array<{ name?: string }>; fromBlock?: bigint; toBlock?: bigint }) => {
+            if (!params.events?.some((event) => event.name === "Swap")) return [];
+            const width = params.address == null ? 0 : Array.isArray(params.address) ? params.address.length : 1;
+            const from = params.fromBlock ?? 0n;
+            const to = params.toBlock ?? from;
+            if (width === V2_PAIR_LOG_CHUNK && to - from >= 50n) throw new Error("query returned more than 10000 results");
+            return capacityLogs(pair(1), 2_000);
+          },
+        } as unknown as PublicClient,
+        async () => undefined,
+        controls({
+          DISCOVERY_VENUES: "uniswap-v2",
+          DISCOVERY_MAX_WINDOWS: "1",
+          DISCOVERY_RECOVERY: "1",
+          DISCOVERY_END_BLOCK: "122046292",
+        }),
+        {
+          startStores: (chainId) => startLiveStores(chainId, {
+            markets: async () => [],
+            assets: async () => [],
+            quoteReference: async () => [],
+            checkpoint: async () => resume,
+            async *v2PairAddresses() {
+              for (const address of many) yield address;
+            },
+          }),
+          assess: async () => ({ rewound: false, ancestor: null, record: [{ number: 122_046_292n, hash: HASH, parentHash: PARENT, timestamp: null }] }),
+          confirmations: 8n,
+          endBlock: 122_046_292n,
+          sleep: async () => { throw new Error("bounded writer polled"); },
+          persist: async () => { capacityPersisted += 1; },
+        },
+      ),
+      (error: unknown) => error instanceof CacheCapacityError,
+    );
+    assert.equal(capacityPersisted, 0);
+
+    const pageSize = LIVE_CACHE_LIMITS.query;
+    const pageCount = pageSize * 2 + 1;
+    const stored = [
+      ...Array.from({ length: pageCount }, (_, index) => ({
+        id: `v2-${String(index + 1).padStart(4, "0")}`,
+        chainId: 4663,
+        venueId: "uniswap-v2",
+        poolAddress: pair(index + 1),
+      })),
+      { id: "v2-empty", chainId: 4663, venueId: "uniswap-v2", poolAddress: "" },
+      { id: "v2-null", chainId: 4663, venueId: "uniswap-v2", poolAddress: null as string | null },
+      { id: "v4-0001", chainId: 4663, venueId: "uniswap-v4", poolAddress: pair(900) },
+      { id: "other-chain", chainId: 1, venueId: "uniswap-v2", poolAddress: pair(901) },
+    ];
+    const pageCalls: Array<Record<string, unknown>> = [];
+    const fakeDb = {
+      discoveredMarket: {
+        findMany: async (args: {
+          where: { chainId?: number; venueId?: string; poolAddress?: { not: null } };
+          select?: { id?: boolean; poolAddress?: boolean };
+          orderBy?: { id?: "asc" | "desc" };
+          take?: number;
+          cursor?: { id: string };
+          skip?: number;
+        }) => {
+          pageCalls.push(args as unknown as Record<string, unknown>);
+          assert.equal(args.take, pageSize);
+          assert.deepEqual(args.orderBy, { id: "asc" });
+          assert.deepEqual(args.where, { chainId: 4663, venueId: "uniswap-v2", poolAddress: { not: null } });
+          assert.deepEqual(args.select, { id: true, poolAddress: true });
+          let matched = stored.filter((row) => row.chainId === args.where.chainId
+            && row.venueId === args.where.venueId
+            && (args.where.poolAddress?.not === null ? row.poolAddress != null : true));
+          matched = [...matched].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+          if (args.cursor) {
+            const at = matched.findIndex((row) => row.id === args.cursor?.id);
+            assert.ok(at >= 0);
+            assert.equal(args.skip, 1);
+            matched = matched.slice(at + args.skip!);
+          } else {
+            assert.equal(args.skip, undefined);
+          }
+          return matched.slice(0, args.take).map((row) => ({ id: row.id, poolAddress: row.poolAddress }));
+        },
+      },
+    };
+    setDiscoveryDatabaseForTests(fakeDb as never);
+    try {
+      const found: string[] = [];
+      for await (const address of liveCatalogReader(4663).v2PairAddresses()) found.push(address);
+      const expected = [...stored]
+        .filter((row) => row.chainId === 4663 && row.venueId === "uniswap-v2" && row.poolAddress != null)
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .map((row) => row.poolAddress);
+      assert.deepEqual(found, expected);
+      assert.equal(new Set(found).size, found.length);
+      assert.equal(pageCalls.length, 3);
+      assert.equal((pageCalls[0] as { cursor?: unknown }).cursor, undefined);
+      assert.equal((pageCalls[1] as { cursor: { id: string } }).cursor.id, found.length > pageSize ? stored.filter((row) => row.chainId === 4663 && row.venueId === "uniswap-v2" && row.poolAddress != null).sort((a, b) => (a.id < b.id ? -1 : 1))[pageSize - 1]!.id : "");
+      assert.equal(pageCalls.some((call) => (call as { take?: number }).take == null || (call as { take?: number }).take! > pageSize), false);
+      assert.throws(() => dedupeV2PairAddresses(found), V2PairAddressInvalid);
+    } finally {
+      setDiscoveryDatabaseForTests(null);
+    }
+
     if (previousBatch === undefined) delete process.env.DISCOVERY_BATCH_SIZE;
     else process.env.DISCOVERY_BATCH_SIZE = previousBatch;
     if (previousStart === undefined) delete process.env.DISCOVERY_START_BLOCK;
