@@ -95,6 +95,34 @@ export function locateCommonAncestor(
   };
 }
 
+export type CanonicalSpanCoverage = "full" | "tail";
+
+/**
+ * `full` means every block from `from` through `to` is present and parent-linked.
+ * A wider catch-up sample is `tail` even when the trailing 64 headers link.
+ * That sample is not a parent-linked history of the span.
+ */
+export function canonicalSpanCoverage(
+  from: bigint,
+  to: bigint,
+  headers: readonly CanonicalHeader[],
+): CanonicalSpanCoverage {
+  if (to < from) return "tail";
+  if (to - from + 1n > CANONICAL_REORG_BOUND) return "tail";
+  const byNumber = new Map(headers.map((header) => [header.number.toString(), header]));
+  const chain: CanonicalHeader[] = [];
+  for (let number = from; number <= to; number += 1n) {
+    const header = byNumber.get(number.toString());
+    if (!header) return "tail";
+    chain.push(header);
+  }
+  try {
+    return headersLinked(chain) ? "full" : "tail";
+  } catch {
+    return "tail";
+  }
+}
+
 /** Full headers inside the reorg bound. Wider ranges keep the attachment block and the trailing window. */
 export function canonicalHeaderNumbers(from: bigint, to: bigint, previousNumber: bigint | null): bigint[] {
   if (to < from) return [];

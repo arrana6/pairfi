@@ -79,8 +79,14 @@ export const ModelName = {
   DiscoveredMarket: 'DiscoveredMarket',
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
+  HistoricalV2Event: 'HistoricalV2Event',
+  HistoricalV2MetricBucket: 'HistoricalV2MetricBucket',
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
+  CanonicalBlock: 'CanonicalBlock',
+  DiscoveredContract: 'DiscoveredContract',
+  ContractDiscoveryHeader: 'ContractDiscoveryHeader',
+  ContractDiscoveryCursor: 'ContractDiscoveryCursor',
   DiscoveryMetricBucket: 'DiscoveryMetricBucket',
   DiscoveryMetricCursor: 'DiscoveryMetricCursor',
   TokenTransfer: 'TokenTransfer',
@@ -617,6 +623,48 @@ export const LiquiditySnapshotScalarFieldEnum = {
 export type LiquiditySnapshotScalarFieldEnum = (typeof LiquiditySnapshotScalarFieldEnum)[keyof typeof LiquiditySnapshotScalarFieldEnum]
 
 
+export const HistoricalV2EventScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolAddress: 'poolAddress',
+  kind: 'kind',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  timestamp: 'timestamp',
+  sender: 'sender',
+  recipient: 'recipient',
+  amount0In: 'amount0In',
+  amount1In: 'amount1In',
+  amount0Out: 'amount0Out',
+  amount1Out: 'amount1Out',
+  reserve0: 'reserve0',
+  reserve1: 'reserve1'
+} as const
+
+export type HistoricalV2EventScalarFieldEnum = (typeof HistoricalV2EventScalarFieldEnum)[keyof typeof HistoricalV2EventScalarFieldEnum]
+
+
+export const HistoricalV2MetricBucketScalarFieldEnum = {
+  chainId: 'chainId',
+  poolAddress: 'poolAddress',
+  interval: 'interval',
+  openTime: 'openTime',
+  swapCount: 'swapCount',
+  volume0: 'volume0',
+  volume1: 'volume1',
+  syncCount: 'syncCount',
+  reserve0Close: 'reserve0Close',
+  reserve1Close: 'reserve1Close',
+  firstBlock: 'firstBlock',
+  lastBlock: 'lastBlock'
+} as const
+
+export type HistoricalV2MetricBucketScalarFieldEnum = (typeof HistoricalV2MetricBucketScalarFieldEnum)[keyof typeof HistoricalV2MetricBucketScalarFieldEnum]
+
+
 export const DiscoveredCandleScalarFieldEnum = {
   marketId: 'marketId',
   interval: 'interval',
@@ -651,6 +699,63 @@ export const DiscoveryIndexerStateScalarFieldEnum = {
 } as const
 
 export type DiscoveryIndexerStateScalarFieldEnum = (typeof DiscoveryIndexerStateScalarFieldEnum)[keyof typeof DiscoveryIndexerStateScalarFieldEnum]
+
+
+export const CanonicalBlockScalarFieldEnum = {
+  projector: 'projector',
+  chainId: 'chainId',
+  number: 'number',
+  hash: 'hash',
+  parentHash: 'parentHash',
+  blockTimestamp: 'blockTimestamp'
+} as const
+
+export type CanonicalBlockScalarFieldEnum = (typeof CanonicalBlockScalarFieldEnum)[keyof typeof CanonicalBlockScalarFieldEnum]
+
+
+export const DiscoveredContractScalarFieldEnum = {
+  chainId: 'chainId',
+  normalizedAddress: 'normalizedAddress',
+  creationTxHash: 'creationTxHash',
+  creationBlock: 'creationBlock',
+  creationBlockHash: 'creationBlockHash',
+  creationTxIndex: 'creationTxIndex',
+  detectionSource: 'detectionSource',
+  classification: 'classification',
+  metadataStatus: 'metadataStatus',
+  verificationState: 'verificationState',
+  canonicalStatus: 'canonicalStatus',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DiscoveredContractScalarFieldEnum = (typeof DiscoveredContractScalarFieldEnum)[keyof typeof DiscoveredContractScalarFieldEnum]
+
+
+export const ContractDiscoveryHeaderScalarFieldEnum = {
+  chainId: 'chainId',
+  number: 'number',
+  hash: 'hash',
+  parentHash: 'parentHash',
+  receiptsSeen: 'receiptsSeen',
+  tracesSeen: 'tracesSeen'
+} as const
+
+export type ContractDiscoveryHeaderScalarFieldEnum = (typeof ContractDiscoveryHeaderScalarFieldEnum)[keyof typeof ContractDiscoveryHeaderScalarFieldEnum]
+
+
+export const ContractDiscoveryCursorScalarFieldEnum = {
+  chainId: 'chainId',
+  tipBlock: 'tipBlock',
+  tipHash: 'tipHash',
+  lastReceiptBlock: 'lastReceiptBlock',
+  exhaustiveBlock: 'exhaustiveBlock',
+  traceSupport: 'traceSupport',
+  completeness: 'completeness',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ContractDiscoveryCursorScalarFieldEnum = (typeof ContractDiscoveryCursorScalarFieldEnum)[keyof typeof ContractDiscoveryCursorScalarFieldEnum]
 
 
 export const DiscoveryMetricBucketScalarFieldEnum = {

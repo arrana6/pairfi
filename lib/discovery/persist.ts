@@ -16,7 +16,15 @@ import { discoveryStorage } from "./storage";
 import { derivedWrites, selectRawSwapsForPersist } from "./storage-policy";
 import { persistContractObservations } from "./contract-pg";
 import { applyLiveWindow, type LiveStorageWindow } from "./live-storage";
-import type { CanonicalRecord } from "./canonical-store";
+import { persistCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
+import {
+  assertLiveProjectorAgrees,
+  eventCursorForRewind,
+  invalidateHistoricalV2Fork,
+  persistHistoricalV2Events,
+  type HistoricalV2EventDraft,
+} from "./historical-store";
+import { rewindHistoricalV2Metrics } from "./historical-metric-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
 import type {
@@ -60,22 +68,24 @@ function d(value: string | null | undefined, precision = 60, scale = 30): Prisma
   return new Prisma.Decimal(fitted);
 }
 
-function req(value: string, precision = 78, scale = 0): Prisma.Decimal {
-  return new Prisma.Decimal(fitSqlDecimal(value, precision, scale) ?? "0");
-}
-
-function isNumericOverflow(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return /numeric field overflow|P2020/i.test(message);
-}
-
-async function persistIgnoringOverflow(label: string, fn: () => Promise<void>) {
-  try {
-    await fn();
-  } catch (err) {
-    if (!isNumericOverflow(err)) throw err;
-    console.warn(`[discovery] skip overflow ${label}`);
+function requiredDecimal(value: string, precision: number, scale: number, label: string): Prisma.Decimal {
+  const fitted = fitSqlDecimal(value, precision, scale);
+  if (fitted == null) {
+    throw new Error(
+      `Discovery swap ${label} overflows numeric(${precision},${scale}). The checkpoint was not moved.`,
+    );
   }
+  return new Prisma.Decimal(fitted);
+}
+
+function optionalDecimal(
+  value: string | null | undefined,
+  precision: number,
+  scale: number,
+  label: string,
+): Prisma.Decimal | null {
+  if (value == null || value === "") return null;
+  return requiredDecimal(value, precision, scale, label);
 }
 
 async function mapPool<T>(items: T[], concurrency: number, fn: (item: T) => Promise<void>) {
@@ -244,12 +254,12 @@ export async function persistMarketCatalog(row: DiscoveryMarketRecord) {
 function swapCreateData(row: DiscoverySwapRecord) {
   return {
     ...row,
-    amount0: req(row.amount0, 78, 0),
-    amount1: req(row.amount1, 78, 0),
-    baseAmount: req(row.baseAmount, 78, 0),
-    quoteAmount: req(row.quoteAmount, 78, 0),
-    priceQuote: req(row.priceQuote, 60, 30),
-    priceUsd: d(row.priceUsd, 60, 30),
+    amount0: requiredDecimal(row.amount0, 78, 0, "amount0"),
+    amount1: requiredDecimal(row.amount1, 78, 0, "amount1"),
+    baseAmount: requiredDecimal(row.baseAmount, 78, 0, "baseAmount"),
+    quoteAmount: requiredDecimal(row.quoteAmount, 78, 0, "quoteAmount"),
+    priceQuote: requiredDecimal(row.priceQuote, 60, 30, "priceQuote"),
+    priceUsd: optionalDecimal(row.priceUsd, 60, 30, "priceUsd"),
   };
 }
 
@@ -268,15 +278,10 @@ export async function persistSwaps(rows: DiscoverySwapRecord[]) {
   const chunkSize = 500;
   for (let i = 0; i < rows.length; i += chunkSize) {
     const chunk = rows.slice(i, i + chunkSize);
-    try {
-      await writes().discoveredSwap.createMany({
-        data: chunk.map(swapCreateData),
-        skipDuplicates: true,
-      });
-    } catch (err) {
-      if (!isNumericOverflow(err)) throw err;
-      for (const row of chunk) await persistIgnoringOverflow(`swap=${row.id}`, () => persistSwap(row));
-    }
+    await writes().discoveredSwap.createMany({
+      data: chunk.map(swapCreateData),
+      skipDuplicates: true,
+    });
   }
 }
 
@@ -294,6 +299,65 @@ async function persistCheckpointRow(row: DiscoveryCheckpoint) {
 
 export async function persistCheckpoint(row: DiscoveryCheckpoint) {
   await protect(() => withDbRetry(() => persistCheckpointRow(row)));
+}
+
+/**
+ * One fenced transaction for a verified historical replay window.
+ * Durable V2 events and the event checkpoint commit together.
+ * DiscoveredSwap retention and the metric cursor are not touched.
+ */
+export async function commitVerifiedReplayWindow(input: {
+  checkpoint: DiscoveryCheckpoint;
+  events: HistoricalV2EventDraft[];
+  canonical: CanonicalRecord[];
+}): Promise<void> {
+  assertDiscoveryFencePresent();
+  const fence = currentWriterFence();
+  if (!fence) throw new WriterFenceRequired("Historical replay requires a claimed writer fence.");
+  await prisma.$transaction(async (tx) => {
+    await guardWriterFence(tx, fence);
+    if (input.canonical.length) {
+      await persistCanonicalBlocks(tx, {
+        chainId: input.checkpoint.chainId,
+        venueId: input.checkpoint.venueId,
+        blocks: input.canonical,
+      });
+    }
+    await assertLiveProjectorAgrees(tx, input.checkpoint.chainId, input.canonical);
+    if (input.events.length) await persistHistoricalV2Events(tx, input.events);
+    await writeClient.run(tx, () => persistCheckpointRow(input.checkpoint));
+  });
+}
+
+/** Fork rows, derived historical metrics, and the event cursor move together. */
+export async function commitHistoricalRewind(input: {
+  checkpoint: DiscoveryCheckpoint;
+  ancestorNumber: bigint;
+  ancestorHash: string;
+}): Promise<DiscoveryCheckpoint> {
+  assertDiscoveryFencePresent();
+  const fence = currentWriterFence();
+  if (!fence) throw new WriterFenceRequired("Historical rewind requires a claimed writer fence.");
+  const next = eventCursorForRewind(input.checkpoint, input.ancestorNumber);
+  await prisma.$transaction(async (tx) => {
+    await guardWriterFence(tx, fence);
+    await invalidateHistoricalV2Fork(tx, {
+      chainId: input.checkpoint.chainId,
+      ancestorNumber: input.ancestorNumber,
+      ancestorHash: input.ancestorHash,
+    });
+    await tx.$executeRaw`
+      DELETE FROM "CanonicalBlock"
+      WHERE projector = ${`discovery:${input.checkpoint.chainId}:${input.checkpoint.venueId}`}
+        AND "chainId" = ${input.checkpoint.chainId}
+        AND number > ${input.ancestorNumber}`;
+    await rewindHistoricalV2Metrics(tx, {
+      chainId: input.checkpoint.chainId,
+      ancestorNumber: input.ancestorNumber,
+    });
+    await writeClient.run(tx, () => persistCheckpointRow(next));
+  }, { timeout: 120_000, maxWait: 5_000 });
+  return next;
 }
 
 /**

@@ -63,6 +63,40 @@ export function robinhoodMainnetRpcUrls(): string[] {
   return urls;
 }
 
+function rpcHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** The official public Robinhood endpoint. A configured private provider must not slide onto it. */
+export function isPublicRobinhoodRpc(url: string): boolean {
+  return rpcHost(url) === rpcHost(PUBLIC_RH_RPC);
+}
+
+/**
+ * Transport list for Discovery readers.
+ * An explicit URL is used alone. A configured primary never gains the public
+ * endpoint as an automatic second transport. The public URL is the sole
+ * transport only when no provider is configured.
+ */
+export function approvedDiscoveryTransportUrls(
+  env: Record<string, string | undefined> = process.env,
+  explicit?: string,
+): string[] {
+  const direct = explicit?.trim();
+  if (direct) return [direct];
+  const primary = env.ROBINHOOD_MAINNET_RPC_URL?.trim() || env.PAIRFI_LIVE_RPC_URL?.trim() || "";
+  if (!primary) return [PUBLIC_RH_RPC];
+  const fallback = env.ROBINHOOD_MAINNET_RPC_FALLBACK_URL?.trim() || "";
+  if (!fallback || fallback === primary) return [primary];
+  const publicFallback = isPublicRobinhoodRpc(fallback) && !isPublicRobinhoodRpc(primary);
+  if (publicFallback && env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED !== "1") return [primary];
+  return [primary, fallback];
+}
+
 export function robinhoodMainnetWsUrl(): string | null {
   const ws = process.env.ROBINHOOD_MAINNET_WS_URL?.trim();
   return ws || null;

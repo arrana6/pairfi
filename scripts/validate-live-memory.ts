@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import type { Log, PublicClient } from "viem";
+import { toEventSelector, type Log, type PublicClient } from "viem";
 import { DiscoveryEngine, MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { BoundedLru, CacheCapacityError } from "@/lib/discovery/lru";
 import { LIVE_CACHE_LIMITS, startLiveStores, type LiveCatalogReader } from "@/lib/discovery/live-catalog";
@@ -55,7 +55,15 @@ function createFixture(file: string, markets: number, assets: number) {
   db.exec("COMMIT"); db.close();
 }
 const logV4 = (i: number) => ({ address: address(0), topics: [pool(0), pool(i)], data: "0x", blockNumber: 100n } as unknown as Log);
-const logV2 = (i: number) => ({ address: address(i), topics: [], data: "0x", blockNumber: 100n } as unknown as Log);
+const logV2 = (i: number) => ({
+  address: address(i),
+  topics: [toEventSelector("event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)")],
+  data: "0x",
+  blockNumber: 100n,
+  blockHash: `0x${"11".repeat(32)}`,
+  transactionHash: `0x${i.toString(16).padStart(64, "0")}`,
+  logIndex: i,
+} as unknown as Log);
 
 async function measure(file: string) {
   const db = new DatabaseSync(file), counts = { market: 0, asset: 0, checkpoint: 0 }, widths: number[] = [];
@@ -141,6 +149,7 @@ async function measure(file: string) {
       return addresses.includes(address(4)) ? [logV2(4)] : [];
     },
     getBlock: async () => ({ timestamp: 100n }),
+    getBlockReceipts: async () => [{ logs: [logV2(4)] }],
   } as unknown as PublicClient;
   const fetched = await fetchV2RangeLogs(client, v2, 100n, 100n, false);
   assert.equal(unfiltered, 0);

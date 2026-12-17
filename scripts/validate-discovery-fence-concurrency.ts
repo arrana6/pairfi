@@ -25,11 +25,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
 import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 import { commitIndexerWindow } from "../lib/discovery/indexer-window";
-import { persistCheckpoint } from "../lib/discovery/persist";
+import { checkpointId } from "../lib/discovery/identity";
+import { commitVerifiedReplayWindow, persistCheckpoint } from "../lib/discovery/persist";
 import { CANONICAL_HISTORY_PRUNE_ENABLED } from "../lib/discovery/canonical-store";
 import {
   DISCOVERY_FENCE_ROLE,
   DISCOVERY_FENCE_TABLE_SQL,
+  WRITER_FENCE_CLAIM_SQL,
   WRITER_FENCING_MIGRATION_APPLIED,
   WriterFenceRequired,
   WriterFenceStale,
@@ -341,8 +343,25 @@ async function runLive(target: Target): Promise<void> {
     const replacement = track(await connectClient(target, "dexomo-fence-replacement"));
     const replacementLock = await acquireWriterLockOnClient(replacement, { classId: 4663, objectId: 910_001 });
     await replacementLock.release();
+
+    const retryLockClient = track(await connectClient(target, "dexomo-fence-retry-lock"));
+    const retryLock = await acquireWriterLockOnClient(retryLockClient, { classId: 4663, objectId: 910_001 });
+    const retryFence = await retryLock.claimFence();
+    const retryWrite = track(await connectClient(target, "dexomo-fence-retry"));
+    await retryWrite.query("BEGIN");
+    await retryWrite.query("SET LOCAL statement_timeout = '200ms'");
+    await assert.rejects(() => retryWrite.query("SELECT pg_sleep(1)"), /timeout|cancel/i);
+    await retryWrite.query("ROLLBACK");
+    assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM ${WRITE_TABLE} WHERE id = 4`)).rows[0]?.count), 0);
+    await guardedInsert(retryWrite, retryFence, 4, "retry");
+    await assert.rejects(() => guardedInsert(retryWrite, retryFence, 4, "retry-again"));
+    const retried = await session.query(`SELECT COUNT(*)::int AS count, max(writer) AS writer FROM ${WRITE_TABLE} WHERE id = 4`);
+    assert.equal(Number(retried.rows[0]?.count), 1);
+    assert.equal(retried.rows[0]?.writer, "retry");
+    await retryLock.release();
+
     await proveProductionWrites(session, target);
-    console.log("PASS live fence concurrency: one advisory holder, epochs 1..n, in-flight commit before successor claim, stale rollback, disconnect releases the lock");
+    console.log("PASS live fence concurrency: one advisory holder, epochs advance, in-flight commit before successor claim, stale rollback, timeout rollback, duplicate retry rejected, disconnect releases the lock");
   } finally {
     await admin?.query(`DROP TABLE IF EXISTS ${WRITE_TABLE}`).catch(() => undefined);
     await Promise.all(clients.map(async (client) => client.end().catch(() => undefined)));
@@ -351,6 +370,7 @@ async function runLive(target: Target): Promise<void> {
 
 async function proveProductionWrites(session: Client, target: Target): Promise<void> {
   await session.query(`
+    DROP TABLE IF EXISTS replay_event;
     DROP TABLE IF EXISTS "DiscoveredMarket";
     DROP TABLE IF EXISTS "CanonicalBlock";
     DROP TABLE IF EXISTS "DiscoveryIndexerState";
@@ -434,11 +454,80 @@ async function proveProductionWrites(session: Client, target: Target): Promise<v
     assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState"`)).rows[0]?.last, "6");
     assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "CanonicalBlock" WHERE number = 99`)).rows[0]?.count), 0);
     assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveredMarket" WHERE id = 'partial'`)).rows[0]?.count), 0);
-    console.log(`PASS live production writes on ${target.database}: unfenced checkpoint refused, advisory lock required, failed window rolled back, fenced checkpoint committed`);
+
+    await session.query(`
+      CREATE TABLE replay_event (
+        id text PRIMARY KEY,
+        block bigint NOT NULL
+      );
+    `);
+    const eventCheckpoint = {
+      id: checkpointId(4663, "uniswap-v2-events"),
+      chainId: 4663,
+      venueId: "uniswap-v2-events",
+      lastBlock: 10n,
+      safeBlock: 10n,
+      startBlock: 1n,
+    };
+    await bindWriterFence(fence, () => commitVerifiedReplayWindow({
+      checkpoint: eventCheckpoint,
+      events: [],
+      canonical: [],
+    }));
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = $1`, [eventCheckpoint.id])).rows[0]?.last, "10");
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]?.last, "6");
+    assert.equal((await session.query(`SELECT to_regclass('public."DiscoveryMetricCursor"') AS rel`)).rows[0]?.rel, null);
+
+    await assert.rejects(() => bindWriterFence(fence, () => prisma.$transaction(async (tx) => {
+      await guardWriterFence(tx, fence);
+      await tx.$executeRaw`INSERT INTO replay_event (id, block) VALUES ('interrupted', 11)`;
+      await tx.discoveryIndexerState.update({ where: { id: eventCheckpoint.id }, data: { lastBlock: 11n } });
+      throw new Error("replay interrupted");
+    })), /replay interrupted/);
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = $1`, [eventCheckpoint.id])).rows[0]?.last, "10");
+    assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM replay_event WHERE id = 'interrupted'`)).rows[0]?.count), 0);
+
+    await bindWriterFence(fence, () => prisma.$transaction(async (tx) => {
+      await guardWriterFence(tx, fence);
+      await tx.$executeRaw`INSERT INTO replay_event (id, block) VALUES ('swap-a', 10)`;
+    }));
+    await assert.rejects(() => bindWriterFence(fence, () => prisma.$transaction(async (tx) => {
+      await guardWriterFence(tx, fence);
+      await tx.$executeRaw`INSERT INTO replay_event (id, block) VALUES ('swap-a', 10)`;
+      await tx.discoveryIndexerState.update({ where: { id: eventCheckpoint.id }, data: { lastBlock: 12n } });
+    })));
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = $1`, [eventCheckpoint.id])).rows[0]?.last, "10");
+    assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM replay_event`)).rows[0]?.count), 1);
+
+    await session.query("BEGIN");
+    await session.query(
+      "SELECT epoch FROM discovery_writer_fence WHERE chain_id = 4663 AND role = $1 FOR UPDATE",
+      [DISCOVERY_FENCE_ROLE],
+    );
+    await assert.rejects(() => prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('lock_timeout', '400ms', true)`;
+      await guardWriterFence(tx, fence);
+      await tx.discoveryIndexerState.update({ where: { id: eventCheckpoint.id }, data: { lastBlock: 13n } });
+    }), /lock timeout|canceling statement/i);
+    await session.query("ROLLBACK");
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = $1`, [eventCheckpoint.id])).rows[0]?.last, "10");
+
+    await session.query(WRITER_FENCE_CLAIM_SQL, [4663, DISCOVERY_FENCE_ROLE, 1]);
+    await assert.rejects(
+      () => bindWriterFence(fence, () => commitVerifiedReplayWindow({
+        checkpoint: { ...eventCheckpoint, lastBlock: 14n, safeBlock: 14n },
+        events: [],
+        canonical: [],
+      })),
+      (error: unknown) => error instanceof WriterFenceStale,
+    );
+    assert.equal((await session.query(`SELECT "lastBlock"::text AS last FROM "DiscoveryIndexerState" WHERE id = $1`, [eventCheckpoint.id])).rows[0]?.last, "10");
+    console.log(`PASS live production writes on ${target.database}: unfenced checkpoint refused, advisory lock required, failed window rolled back, fenced checkpoint committed, replay rollback, duplicate, competing lock, and stale epoch held the event cursor`);
   } finally {
     setDiscoveryDatabaseForTests(null);
     await prisma.$disconnect();
     await session.query(`
+      DROP TABLE IF EXISTS replay_event;
       DROP TABLE IF EXISTS "DiscoveredMarket";
       DROP TABLE IF EXISTS "CanonicalBlock";
       DROP TABLE IF EXISTS "DiscoveryIndexerState";

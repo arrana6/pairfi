@@ -342,13 +342,12 @@ async function main() {
   const snapshotCalls = calls.filter((name) => name === "snapshot").length;
   assert.equal(snapshotCalls, 2);
   assert.ok(calls.indexOf("snapshot") < calls.lastIndexOf("checkpoint"));
-  const after = calls.length;
+  assert.equal(calls.includes("cursor"), false);
   await bindWriterFence(fence, () => applyLiveWindow(
     tx as never, live.store, checkpoint(), window, "critical",
   ));
-  assert.equal(calls.length, after);
-  const watermark = metric.cursor as { lastBlock: bigint } | null;
-  assert.equal(watermark?.lastBlock, 50n);
+  assert.equal(calls.includes("cursor"), false);
+  assert.equal(metric.cursor, null);
 
   console.log("validate-discovery-liquidity: ok (in-process mock, no PostgreSQL)");
 }

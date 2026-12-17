@@ -74,10 +74,38 @@ export async function applyLiveWindow(tx: Prisma.TransactionClient, store: Memor
     && (!cursor || row.blockNumber > cursor.lastBlock));
     await persistV2LiquiditySnapshots(tx, snapshots);
     await persistCanonicalBlocks(tx, { chainId: next.chainId, venueId: next.venueId, blocks: canonicalBlocks });
-    await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
-    VALUES (${id},${next.lastBlock},${since},${window.toTime}) ON CONFLICT (id) DO UPDATE SET
-    "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
+    const metric = nextMetricCursorState({
+      cursor: cursor ? { lastBlock: cursor.lastBlock, since: cursor.since, through: cursor.through } : null,
+      eventComplete: complete,
+      nextBlock: next.lastBlock,
+      since,
+      through: window.toTime,
+    });
+    if (metric) {
+      await tx.$executeRaw`INSERT INTO "DiscoveryMetricCursor" (id,"lastBlock",since,through)
+        VALUES (${id},${metric.lastBlock},${metric.since},${metric.through}) ON CONFLICT (id) DO UPDATE SET
+        "lastBlock"=excluded."lastBlock",since=excluded.since,through=excluded.through`;
+    }
   await tx.discoveryIndexerState.upsert({where:{id},create:next,update:{lastBlock:next.lastBlock,safeBlock:next.safeBlock,startBlock:next.startBlock}});
+}
+
+/**
+ * Metrics move only when the window's events were indexed.
+ * An incomplete window invalidates `since` and leaves `lastBlock` where the last complete window finished.
+ * The venue checkpoint is a separate resume cursor and is not this watermark.
+ */
+export function nextMetricCursorState(input: {
+  cursor: { lastBlock: bigint; since: Date | null; through: Date } | null;
+  eventComplete: boolean;
+  nextBlock: bigint;
+  since: Date | null;
+  through: Date;
+}): { lastBlock: bigint; since: Date | null; through: Date } | null {
+  if (!input.eventComplete) {
+    if (!input.cursor) return null;
+    return { lastBlock: input.cursor.lastBlock, since: null, through: input.cursor.through };
+  }
+  return { lastBlock: input.nextBlock, since: input.since, through: input.through };
 }
 
 async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscoveryStore, rows: DiscoverySwapRecord[], now: Date) {

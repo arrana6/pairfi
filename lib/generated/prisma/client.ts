@@ -183,6 +183,23 @@ export type DiscoveredSwap = Prisma.DiscoveredSwapModel
  */
 export type LiquiditySnapshot = Prisma.LiquiditySnapshotModel
 /**
+ * Model HistoricalV2Event
+ * Long-lived Uniswap V2 Swap and Sync logs.
+ * DiscoveredSwap is raw-retention bounded and requires a market row.
+ * LiquiditySnapshot is pruned without an age filter.
+ * This table is neither. DDL: docs/discovery/discovery-v2-history-v1.sql.
+ * Not applied to production. A stored row does not mean metrics are complete.
+ */
+export type HistoricalV2Event = Prisma.HistoricalV2EventModel
+/**
+ * Model HistoricalV2MetricBucket
+ * Raw historical V2 aggregates. Not quote volume, not USD, and not a buy/sell split.
+ * DiscoveryMetricBucket cannot store this without pretending raw token units are quote amounts.
+ * DDL: docs/discovery/discovery-v2-metrics-v1.sql. Not applied to production.
+ * The watermark is a DiscoveryMetricCursor row id 4663:uniswap-v2-events-metrics.
+ */
+export type HistoricalV2MetricBucket = Prisma.HistoricalV2MetricBucketModel
+/**
  * Model DiscoveredCandle
  * 
  */
@@ -192,6 +209,31 @@ export type DiscoveredCandle = Prisma.DiscoveredCandleModel
  * 
  */
 export type DiscoveryIndexerState = Prisma.DiscoveryIndexerStateModel
+/**
+ * Model CanonicalBlock
+ * Verified block identity for one discovery projector. A block number is not a hash.
+ * The table already exists on pairfi_discovery. Nullable blockTimestamp is
+ * docs/discovery/discovery-canonical-timestamp-v1.sql and is not applied yet.
+ */
+export type CanonicalBlock = Prisma.CanonicalBlockModel
+/**
+ * Model DiscoveredContract
+ * Automatic contract discovery. Not a DiscoveredMarket and not a PairFi launch.
+ * DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+ */
+export type DiscoveredContract = Prisma.DiscoveredContractModel
+/**
+ * Model ContractDiscoveryHeader
+ * Block identity for the contract cursor. Not a DEX canonical projector row.
+ * DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+ */
+export type ContractDiscoveryHeader = Prisma.ContractDiscoveryHeaderModel
+/**
+ * Model ContractDiscoveryCursor
+ * Independent of DiscoveryIndexerState. Exhaustive only when traces were returned.
+ * DDL: docs/discovery/discovery-contract-v1.sql. Not applied.
+ */
+export type ContractDiscoveryCursor = Prisma.ContractDiscoveryCursorModel
 /**
  * Model DiscoveryMetricBucket
  * 

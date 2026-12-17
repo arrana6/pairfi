@@ -1,6 +1,8 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/discovery/db";
 import { checkpointId } from "@/lib/discovery/identity";
+import { rewindHistoricalV2Metrics } from "@/lib/discovery/historical-metric-store";
+import { invalidateHistoricalV2Fork } from "@/lib/discovery/historical-store";
 import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
 import { rebuildOverlappingAggregates, replaceRebuiltAggregates, type RebuildSwap } from "./canonical-rebuild";
 import { rewindContractsIfEnabled } from "@/lib/discovery/contract-runtime";
@@ -182,12 +184,35 @@ export async function commitCanonicalRewind(input: {
   if (!fence) throw new WriterFenceRequired("Canonical rewind requires the discovery writer fence.");
   return prisma.$transaction(async (tx) => {
     await guardWriterFence(tx, fence);
+    const [historical] = await tx.$queryRaw<Array<{ rel: string | null }>>`
+      SELECT to_regclass('public."HistoricalV2Event"')::text AS rel`;
+    if (historical?.rel) {
+      await invalidateHistoricalV2Fork(tx, {
+        chainId: input.chainId,
+        ancestorNumber: input.ancestor.number,
+        ancestorHash: input.ancestor.hash,
+      });
+      await rewindHistoricalV2Metrics(tx, {
+        chainId: input.chainId,
+        ancestorNumber: input.ancestor.number,
+      });
+    }
+    const eventCursorId = checkpointId(input.chainId, "uniswap-v2-events");
+    if (eventCursorId !== checkpointId(input.chainId, input.venueId)) {
+      const eventCursor = await tx.discoveryIndexerState.findUnique({ where: { id: eventCursorId } });
+      if (eventCursor && eventCursor.lastBlock > input.ancestor.number) {
+        await tx.discoveryIndexerState.update({
+          where: { id: eventCursorId },
+          data: { lastBlock: input.ancestor.number, safeBlock: input.ancestor.number },
+        });
+      }
+    }
     await rewindContractsIfEnabled(prismaQuery(tx), fence.epoch, {
       number: input.ancestor.number,
       hash: input.ancestor.hash,
     });
     return rewindDiscoveryEvidence(tx as unknown as EvidenceTx, input);
-  }, { timeout: 30_000, maxWait: 5_000 });
+  }, { timeout: 120_000, maxWait: 5_000 });
 }
 
 export function forgetOrphanedEvidence(

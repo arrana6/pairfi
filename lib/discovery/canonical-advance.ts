@@ -6,6 +6,7 @@ import {
   CANONICAL_REORG_BOUND,
   canonicalHash,
   canonicalHeaderNumbers,
+  canonicalSpanCoverage,
   catchUpExtension,
   discoveryProjector,
   extensionStatus,
@@ -76,7 +77,7 @@ export async function assessIndexerWindow(input: {
   store?: CanonicalStore;
   /** Load CanonicalBlock rows before trusting a checkpoint. Offline fixtures leave this false. */
   durable?: boolean;
-}): Promise<{ rewound: boolean; ancestor: bigint | null; record: CanonicalRecord[] }> {
+}): Promise<{ rewound: boolean; ancestor: bigint | null; record: CanonicalRecord[]; parentLinked?: boolean }> {
   if (input.to < input.from) throw new CanonicalAdvanceRefused("empty");
   const projector = discoveryProjector(input.chainId, input.venueId);
   if (input.durable && !canonicalJournal.tip(projector)) {
@@ -103,7 +104,8 @@ export async function assessIndexerWindow(input: {
   const blocks = await Promise.all(numbers.map(async (number) => headerFrom(number, await input.readHeader(number))));
   const status = statusFor(previous, blocks, input.from, input.to);
   if (status === "extend" || status === "legacy") {
-    return { rewound: false, ancestor: null, record: blocks };
+    const parentLinked = canonicalSpanCoverage(input.from, input.to, blocks) === "full";
+    return { rewound: false, ancestor: null, record: blocks, parentLinked };
   }
   if (status !== "parent_mismatch") throw new CanonicalAdvanceRefused(status);
   const stored = canonicalJournal.list(projector);
@@ -134,5 +136,5 @@ export async function assessIndexerWindow(input: {
       orphanNotBefore,
     });
   }
-  return { rewound: true, ancestor: found.ancestor.number, record: [] };
+  return { rewound: true, ancestor: found.ancestor.number, record: [], parentLinked: false };
 }

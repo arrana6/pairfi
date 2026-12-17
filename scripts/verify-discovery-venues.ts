@@ -25,6 +25,9 @@ const chain = defineChain({
 });
 
 async function main() {
+  if (process.env.DEXOMO_VENUE_RPC_EXECUTE !== "1") {
+    throw new Error("Refusing venue RPC. Set DEXOMO_VENUE_RPC_EXECUTE=1 for one explicit read-only check.");
+  }
   const client = createPublicClient({ chain, transport: http(robinhoodMainnetRpcUrl(), { timeout: 20_000 }) });
   const chainId = await client.getChainId();
   if (chainId !== 4663) throw new Error(`RPC chain ${chainId} is not 4663`);

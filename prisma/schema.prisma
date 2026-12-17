@@ -717,6 +717,61 @@ model LiquiditySnapshot {
   @@unique([marketId, blockNumber, source])
 }
 
+/// Long-lived Uniswap V2 Swap and Sync logs.
+/// DiscoveredSwap is raw-retention bounded and requires a market row.
+/// LiquiditySnapshot is pruned without an age filter.
+/// This table is neither. DDL: docs/discovery/discovery-v2-history-v1.sql.
+/// Not applied to production. A stored row does not mean metrics are complete.
+model HistoricalV2Event {
+  id           String   @id
+  chainId      Int
+  venueId      String
+  poolAddress  String
+  kind         String
+  blockNumber  BigInt
+  blockHash    String
+  txHash       String
+  logIndex     Int
+  timestamp    DateTime
+  sender       String?
+  recipient    String?
+  amount0In    Decimal? @db.Decimal(78, 0)
+  amount1In    Decimal? @db.Decimal(78, 0)
+  amount0Out   Decimal? @db.Decimal(78, 0)
+  amount1Out   Decimal? @db.Decimal(78, 0)
+  reserve0     Decimal? @db.Decimal(78, 0)
+  reserve1     Decimal? @db.Decimal(78, 0)
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([chainId, poolAddress, blockNumber, logIndex])
+  @@index([chainId, blockNumber, logIndex])
+}
+
+/// Raw historical V2 aggregates. Not quote volume, not USD, and not a buy/sell split.
+/// DiscoveryMetricBucket cannot store this without pretending raw token units are quote amounts.
+/// DDL: docs/discovery/discovery-v2-metrics-v1.sql. Not applied to production.
+/// The watermark is a DiscoveryMetricCursor row id 4663:uniswap-v2-events-metrics.
+model HistoricalV2MetricBucket {
+  chainId        Int
+  poolAddress    String
+  interval       String
+  openTime       DateTime
+  swapCount      Int
+  volume0        Decimal  @db.Decimal(78, 0)
+  volume1        Decimal  @db.Decimal(78, 0)
+  syncCount      Int
+  reserve0Close  Decimal? @db.Decimal(78, 0)
+  reserve1Close  Decimal? @db.Decimal(78, 0)
+  /// First event block included in this candle. Reconstruction starts here.
+  firstBlock     BigInt
+  /// Latest covered block. A reorg recalculates only rows that extend past the ancestor.
+  lastBlock      BigInt
+
+  @@id([chainId, poolAddress, interval, openTime])
+  @@index([chainId, openTime])
+  @@index([chainId, lastBlock])
+}
+
 model DiscoveredCandle {
   marketId    String
   interval    String

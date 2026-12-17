@@ -28,6 +28,8 @@ import {
   type WriterFence,
 } from "@/lib/discovery/writer-fence";
 import {
+  canonicalHeaderNumbers,
+  canonicalSpanCoverage,
   extensionStatus,
   locateCommonAncestor,
   type CanonicalHeader,
@@ -85,6 +87,13 @@ async function main() {
   const stored = series(1, 10);
   const next = series(11, 12);
   assert.equal(extensionStatus(stored[9]!, next), "extend");
+  assert.equal(canonicalSpanCoverage(11n, 12n, next), "full");
+  const wide = canonicalHeaderNumbers(1n, 200n, null);
+  assert.equal(canonicalSpanCoverage(1n, 200n, wide.map((number) => ({
+    number,
+    hash: hash(Number(number)),
+    parentHash: hash(Number(number) - 1),
+  }))), "tail");
   canonicalJournal.record("discovery:4663:uniswap-v2", [...stored, ...next]);
   assert.equal(canonicalJournal.tip("discovery:4663:uniswap-v2")?.number, 12n);
   assert.equal(canonicalJournal.tip("discovery:4663:uniswap-v2")?.hash, hash(12));

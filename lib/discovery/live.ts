@@ -1,6 +1,5 @@
 import { createPublicClient, defineChain, fallback, getAddress, http, type Log, type PublicClient, type Transport } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
-import { PUBLIC_RH_RPC } from "@/lib/data/config";
 import { ROBINHOOD_V2_VENUE, ROBINHOOD_V4_VENUE } from "./constants";
 import {
   decodeV2PairCreated,
@@ -35,7 +34,7 @@ import {
   discoveryConfirmations,
   discoveryLookbackBlocks,
   discoveryStartBlock,
-  robinhoodMainnetRpcUrls,
+  approvedDiscoveryTransportUrls,
   robinhoodMainnetWsUrl,
   seedVenueRecords,
 } from "./venues";
@@ -43,8 +42,10 @@ import { checkpointId, normalizeDiscoveryAddress } from "./identity";
 import type { DiscoveryAssetRecord, DiscoveryCheckpoint, ResolvedTokenMetadata } from "./types";
 
 export function createDiscoveryClient(rpcUrl?: string): PublicClient {
-  const urls = rpcUrl ? [rpcUrl] : robinhoodMainnetRpcUrls();
-  const list = urls.length ? urls : [PUBLIC_RH_RPC];
+  const list = approvedDiscoveryTransportUrls(process.env, rpcUrl);
+  if (list.length === 0) {
+    throw new Error("Discovery transport has no approved RPC URL. Refusing an implicit public fallback.");
+  }
   void robinhoodMainnetWsUrl;
   const chain = defineChain({
     id: ROBINHOOD_CHAIN_ID,
@@ -459,7 +460,7 @@ async function collectV2PairAddresses(store: DiscoveryStore, created: Log[]): Pr
  * A failed chunk throws and discards the chunks already read, so the caller
  * cannot persist a partial window.
  */
-async function getV2PairLogs(
+export async function getV2PairLogs(
   client: PublicClient,
   pairs: `0x${string}`[],
   fromBlock: bigint,

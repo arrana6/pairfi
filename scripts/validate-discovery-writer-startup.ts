@@ -176,6 +176,8 @@ async function main() {
       "indexer/discovery/index.ts",
       "indexer/discovery/backfill.ts",
       "indexer/discovery/shard.ts",
+      "indexer/discovery/replay.ts",
+      "indexer/discovery/historical-metrics.ts",
       "scripts/reconcile-recent-discovery.ts",
     ]) refusesBeforeRpc(path);
 

@@ -42,6 +42,7 @@ import {
 import { discoveryStoragePolicy } from "@/lib/discovery/storage-policy";
 import { discoveryChainId, discoveryEndBlock, discoveryPollMs, discoveryConfirmations } from "@/lib/discovery/venues";
 import { skipContractScanWhileDisabled } from "@/lib/discovery/contract-creation";
+import { liveWindowIndexesEvents } from "@/lib/discovery/historical-events";
 import { contractCatchUpFrom, storedContractReceiptBlock } from "@/lib/discovery/contract-runtime";
 import { executeIndexerWindow, selectContractCommit } from "@/lib/discovery/indexer-window";
 import { checkpointId } from "@/lib/discovery/identity";
@@ -360,9 +361,10 @@ async function runVenue(input: {
         withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
         withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
       ]);
+      const eventsIndexed = liveWindowIndexesEvents(catchUp);
       const liveWindow = { from, fromTime: new Date(Number(fromHeader.timestamp) * 1000),
         toTime: new Date(Number(toHeader.timestamp) * 1000),
-        complete: !catchUp && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
+        complete: eventsIndexed && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
       const persistStarted = Date.now();
       const persist = input.io.persist ?? persistEngineThenCheckpoint;
       const persistP = persist(input.engine, input.store, next, cp, {
@@ -425,7 +427,7 @@ async function runVenue(input: {
       });
       if (logs || input.once || behind > CATCH_UP_BEHIND_BLOCKS || health.stalled) {
         console.log(
-          `[discovery] ${input.venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${input.window.preferred} catchUp=${catchUp} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} persistMs=${persistMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} etaH=${eta == null ? "n/a" : eta.toFixed(1)} ageMs=${health.ageMs} markets=${input.engine.stats.marketsCreated} swaps=${input.engine.stats.swapsInserted} skipped=${input.engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
+          `[discovery] ${input.venueId} ${from}-${to}/${latest}: ${logs} logs behind=${behind} batch=${batch} window=${input.window.preferred} catchUp=${catchUp} canonical=${canonical.parentLinked ? "full" : "tail"} durationMs=${durationMs} getLogsMs=${timings.getLogsMs} tsMs=${timings.timestampsMs} persistMs=${persistMs} txFromMs=${timings.txFromMs} ingestMs=${timings.ingestMs} workerPerH=${Math.round(rates.workerBlocksPerHour)} chainPerH=${Math.round(rates.chainBlocksPerHour)} shrinking=${rates.backlogShrinking} etaH=${eta == null ? "n/a" : eta.toFixed(1)} ageMs=${health.ageMs} markets=${input.engine.stats.marketsCreated} swaps=${input.engine.stats.swapsInserted} skipped=${input.engine.stats.skippedMalformedLogs} rpcRetries=${rpcRuntimeStats.retries} rpcFailures=${rpcRuntimeStats.failures}`,
         );
       }
     } catch (err) {

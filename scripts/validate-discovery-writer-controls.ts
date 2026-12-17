@@ -559,8 +559,9 @@ async function main() {
         topics: [V2_PAIR_CREATED_TOPIC, `0x${word(token(1))}`, `0x${word(token(2))}`] as [Hex, Hex, Hex],
         data: `0x${word(pool)}${"0".repeat(64)}` as Hex,
         blockNumber: 122_046_229n,
+        blockHash: HASH,
         logIndex: 1,
-        transactionHash: HASH,
+        transactionHash: `0x${pool.slice(2).padStart(64, "0")}` as Hex,
       };
     }
     type LoggedQuery = { address?: string | string[]; names: string[]; from: bigint; to: bigint };
@@ -581,7 +582,8 @@ async function main() {
             to: params.toBlock,
           });
           if (params.events.some((event) => event.name === "PairCreated")) {
-            return created.map((pool) => createdLog(pool));
+            if (params.fromBlock <= 122_046_229n && params.toBlock >= 122_046_229n) return created.map((pool) => createdLog(pool));
+            return [];
           }
           if (onSwap && params.events.some((event) => event.name === "Swap")) return onSwap(params);
           return [];
@@ -615,7 +617,8 @@ async function main() {
 
     const none = recordingClient([]);
     await fetchV2RangeLogs(none.client, none.catalog, 122_046_229n, 122_046_292n, false);
-    assert.equal(none.queries.length, 1);
+    assert.equal(none.queries.length, 3);
+    assert.ok(none.queries.every((query) => query.names.length === 1 && query.names[0] === "PairCreated"));
     assert.equal(String(none.queries[0]?.address).toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
     assert.deepEqual(none.queries[0]?.names, ["PairCreated"]);
     assert.equal(none.queries[0]?.from, 122_046_229n);
@@ -634,7 +637,7 @@ async function main() {
     const many = Array.from({ length: V2_PAIR_LOG_CHUNK + 1 }, (_, index) => pair(index + 1));
     const chunked = recordingClient(many);
     await fetchV2RangeLogs(chunked.client, chunked.catalog, 122_046_229n, 122_046_292n, false);
-    const chunks = chunked.queries.filter((query) => query.names.includes("Swap"));
+    const chunks = chunked.queries.filter((query) => query.names.includes("Swap") && query.from === 122_046_229n && query.to === 122_046_292n);
     assert.equal(chunks.length, 2);
     assert.equal((chunks[0]?.address as string[]).length, V2_PAIR_LOG_CHUNK);
     assert.equal((chunks[1]?.address as string[]).length, 1);
@@ -642,7 +645,8 @@ async function main() {
 
     const catchingUp = recordingClient(many);
     await fetchV2RangeLogs(catchingUp.client, catchingUp.catalog, 122_046_229n, 122_046_292n, true);
-    assert.equal(catchingUp.queries.length, 1);
+    assert.equal(catchingUp.queries.length, 3);
+    assert.ok(catchingUp.queries.every((query) => query.names.length === 1 && query.names[0] === "PairCreated"));
     assert.deepEqual(catchingUp.queries[0]?.names, ["PairCreated"]);
 
     let failedChunk = 0;
@@ -673,7 +677,7 @@ async function main() {
       getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
         halves.push({ from: params.fromBlock, to: params.toBlock });
         if (params.toBlock - params.fromBlock >= 50n) throw new Error("timeout");
-        return [{ blockNumber: params.fromBlock, logIndex: 0, transactionHash: HASH }];
+        return [{ blockNumber: params.fromBlock, blockHash: HASH, logIndex: 0, transactionHash: HASH }];
       },
     } as unknown as PublicClient;
     const splitLogs = await getLogsSafe(splitting, {
@@ -693,7 +697,7 @@ async function main() {
     const partial = {
       getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
         if (params.fromBlock === 122_046_229n && params.toBlock !== 122_046_292n) {
-          return [{ blockNumber: params.fromBlock }];
+          return [{ blockNumber: params.fromBlock, blockHash: HASH, logIndex: 0, transactionHash: HASH }];
         }
         throw new Error("timeout");
       },
@@ -809,14 +813,26 @@ async function main() {
     );
     assert.equal(malformedPersisted, 0);
 
-    const capacityLogs = (address: string, count: number) => Array.from({ length: count }, () => ({ address, data: "0x", topics: [] }));
+    const capacityAnchor = 122_046_229n;
+    const capacityLogs = (address: string, count: number, from: bigint, to: bigint) => {
+      if (from > capacityAnchor || to < capacityAnchor) return [];
+      return Array.from({ length: count }, (_, index) => ({
+        address,
+        data: "0x",
+        topics: [],
+        blockNumber: capacityAnchor,
+        blockHash: HASH,
+        logIndex: index,
+        transactionHash: `0x${(index + 1).toString(16).padStart(64, "0")}`,
+      }));
+    };
     let capacityPersisted = 0;
     const overTotal = recordingClient(many, [], async (params) => {
       const addresses = Array.isArray(params.address) ? params.address : [];
       if (addresses.length === V2_PAIR_LOG_CHUNK && params.toBlock - params.fromBlock >= 50n) {
         throw new Error("query returned more than 10000 results");
       }
-      return capacityLogs(addresses[0] ?? pair(1), 2_000);
+      return capacityLogs(addresses[0] ?? pair(1), 3_000, params.fromBlock, params.toBlock);
     });
     await assert.rejects(
       () => fetchV2RangeLogs(overTotal.client, overTotal.catalog, 122_046_229n, 122_046_292n, false),
@@ -836,7 +852,7 @@ async function main() {
             const from = params.fromBlock ?? 0n;
             const to = params.toBlock ?? from;
             if (width === V2_PAIR_LOG_CHUNK && to - from >= 50n) throw new Error("query returned more than 10000 results");
-            return capacityLogs(pair(1), 2_000);
+            return capacityLogs(pair(1), 3_000, from, to);
           },
         } as unknown as PublicClient,
         async () => undefined,
