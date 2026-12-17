@@ -260,7 +260,8 @@ export async function fetchV2RangeLogs(
     toBlock,
   });
   created.sort(compareLogs);
-  // Catch-up only needs PairCreated. Fan-out getLogs across every known V2 pair starves both venues.
+  // Catch-up (more than 10_000 blocks behind the clamped head) reads factory PairCreated only.
+  // A bounded window inside that distance also reads Swap and Sync. Do not change this split without review.
   let pairLogs: Log[] = [];
   if (!catchUp && store instanceof LiveCatalogStore) {
     const all = await getLogsSafe(client, { events: [V2_SWAP_EVENT, V2_SYNC_EVENT], fromBlock, toBlock, maxLogs: LIVE_CACHE_LIMITS.logs });

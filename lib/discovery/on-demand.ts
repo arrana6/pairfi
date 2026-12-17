@@ -9,7 +9,7 @@ import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "./types";
 import { WRITER_FENCING_MIGRATION_APPLIED, WriterFenceRequired } from "./writer-fence";
 import { tryDiscoveryOwnership } from "./writer-session";
 import { assertDiscoveryWriterMayStart } from "./writer-startup";
-import { assertWriterChainEnv } from "./writer-controls";
+import { assertWriterChainEnv, LIVE_PRODUCTION_ACTIVATION_APPROVED } from "./writer-controls";
 
 function asAsset(row: {
   id: string;
@@ -91,6 +91,7 @@ export async function fillRecentSwapsIfEmpty(chainId: number, venueId: string, p
   }
   assertWriterChainEnv(process.env);
   if (!WRITER_FENCING_MIGRATION_APPLIED) return 0;
+  if (!LIVE_PRODUCTION_ACTIVATION_APPROVED) return 0;
   assertDiscoveryWriterMayStart();
   const owned = await tryDiscoveryOwnership(() => fillRecentSwapsOwned(chainId, venueId, poolId));
   return owned.status === "owned" ? owned.value : 0;

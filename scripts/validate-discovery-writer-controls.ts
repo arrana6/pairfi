@@ -8,7 +8,7 @@ import type { PublicClient } from "viem";
 
 import { startLiveStores, type LiveCatalogReader } from "../lib/discovery/live-catalog";
 import { canonicalJournal } from "../lib/discovery/canonical-journal";
-import { CanonicalAdvanceRefused } from "../lib/discovery/canonical-advance";
+import { CanonicalAdvanceRefused, assessIndexerWindow } from "../lib/discovery/canonical-advance";
 import { CANONICAL_HISTORY_PRUNE_ENABLED } from "../lib/discovery/canonical-store";
 import { CONTRACT_DISCOVERY_INDEXER_ENABLED } from "../lib/discovery/contract-creation";
 import { DISCOVERY_HEAD_PUBLICATION_ENABLED } from "../lib/discovery/head-publication";
@@ -31,7 +31,10 @@ import {
 import { discoveryStoragePolicy, selectRawSwapsForPersist } from "../lib/discovery/storage-policy";
 import { pruneDiscovery, DiscoveryStorageGuard } from "../lib/discovery/storage";
 import { CATCH_UP_BEHIND_BLOCKS } from "../lib/discovery/adaptive-logs";
-import { isLiveCatchUp } from "../lib/discovery/live";
+import { fetchV2RangeLogs, isLiveCatchUp } from "../lib/discovery/live";
+import { LiveCatalogStore } from "../lib/discovery/live-catalog";
+import { ROBINHOOD_V2_VENUE } from "../lib/discovery/constants";
+import { discoveryProjector, overlappingExtension } from "../lib/indexer/canonical";
 import { runLiveIndexer, startDiscoveryIndexer, type LiveIndexerIo, type LiveVenueRun } from "../indexer/discovery/index";
 
 const HASH = `0x${"11".repeat(32)}`;
@@ -83,8 +86,17 @@ async function runOnce(input: {
   logs?: number;
   fail?: "lock" | "fence" | "canonical" | "rpc" | "db";
   observed?: { fetches: number; sleeps: number; persisted: number };
-}): Promise<{ runs: LiveVenueRun[]; ranges: Array<{ venueId: string; from: bigint; to: bigint }>; persisted: number; sleeps: number }> {
-  const ranges: Array<{ venueId: string; from: bigint; to: bigint }> = [];
+  realAssess?: boolean;
+  canonicalTip?: { number: bigint; hash: string; parentHash: string };
+}): Promise<{
+  runs: LiveVenueRun[];
+  ranges: Array<{ venueId: string; from: bigint; to: bigint; catchUp: boolean }>;
+  persisted: number;
+  sleeps: number;
+  checkpoints: Array<{ lastBlock: bigint; safeBlock: bigint }>;
+}> {
+  const ranges: Array<{ venueId: string; from: bigint; to: bigint; catchUp: boolean }> = [];
+  const checkpoints: Array<{ lastBlock: bigint; safeBlock: bigint }> = [];
   let persisted = 0;
   let sleeps = 0;
   let assessed = 0;
@@ -103,32 +115,38 @@ async function runOnce(input: {
       if (input.observed) input.observed.sleeps += 1;
       throw new Error("bounded writer polled");
     },
-    assess: async (assessedInput) => {
-      assessed += 1;
-      if (input.fail === "canonical") throw new CanonicalAdvanceRefused("unverified");
-      if (input.reorg && assessed === 1) return { rewound: true, ancestor: assessedInput.from, record: [] };
-      return {
-        rewound: false,
-        ancestor: null,
-        record: [{ number: assessedInput.to, hash: HASH, parentHash: PARENT, timestamp: null }],
-      };
-    },
-    fetchRange: async (venueId, _client, _store, from, to) => {
+    assess: input.realAssess
+      ? assessIndexerWindow
+      : async (assessedInput) => {
+        assessed += 1;
+        if (input.fail === "canonical") throw new CanonicalAdvanceRefused("unverified");
+        if (input.reorg && assessed === 1) return { rewound: true, ancestor: assessedInput.from, record: [] };
+        return {
+          rewound: false,
+          ancestor: null,
+          record: [{ number: assessedInput.to, hash: HASH, parentHash: PARENT, timestamp: null }],
+        };
+      },
+    fetchRange: async (venueId, _client, _store, from, to, catchUp) => {
       if (input.observed) input.observed.fetches += 1;
       if (input.fail === "rpc") throw Object.assign(new Error("upstream timeout"), { code: "ETIMEDOUT" });
-      ranges.push({ venueId, from, to });
+      ranges.push({ venueId, from, to, catchUp });
       return { from, to, logs: [], timestamps: new Map(), getLogsMs: 0, timestampsMs: 0 };
     },
     ingestRange: async () => input.logs ?? 0,
     persist: async (_engine, store, next) => {
       if (input.fail === "fence") throw new WriterFenceStale("stale fence");
       if (input.fail === "db") throw Object.assign(new Error("can't reach database server"), { code: "P1001" });
+      checkpoints.push({ lastBlock: next.lastBlock, safeBlock: next.safeBlock });
       persisted += 1;
       if (input.observed) input.observed.persisted += 1;
       store.upsertCheckpoint({ ...next, safeBlock: next.lastBlock });
     },
   };
   canonicalJournal.reset();
+  if (input.canonicalTip) {
+    canonicalJournal.record(discoveryProjector(4663, "uniswap-v2"), [input.canonicalTip]);
+  }
   const runs = await runLiveIndexer(
     client(input.head),
     async () => {
@@ -142,7 +160,7 @@ async function runOnce(input: {
     assert.ok(range.to >= range.from);
     if (cap != null) assert.ok(range.from <= cap && range.to <= cap);
   }
-  return { runs, ranges, persisted, sleeps };
+  return { runs, ranges, persisted, sleeps, checkpoints };
 }
 
 async function main() {
@@ -158,7 +176,7 @@ async function main() {
   const loop = entry.indexOf("export async function runLiveIndexer");
   const region = entry.slice(start, loop);
   const resolveAt = region.indexOf("resolveLiveWriterControls(process.env)");
-  const gateAt = region.indexOf("assertLiveProductionActivation(controls)");
+  const gateAt = region.indexOf("assertLiveProductionActivation()");
   const bootAt = region.indexOf("bootDiscoveryWriter");
   const clientAt = region.indexOf("createDiscoveryClient");
   assert.ok(resolveAt >= 0 && resolveAt < gateAt && gateAt < bootAt && bootAt < clientAt);
@@ -446,6 +464,123 @@ async function main() {
       () => assertForwardIndexingRange(1n, 1065n, 1064n),
       (error: unknown) => error instanceof WriterConfigError,
     );
+
+    const controlsSource = readFileSync(new URL("../lib/discovery/writer-controls.ts", import.meta.url), "utf8");
+    assert.match(controlsSource, /export function assertLiveProductionActivation\(\): void/);
+    assert.doesNotMatch(controlsSource, /assertLiveProductionActivation\(controls/);
+    assert.doesNotMatch(controlsSource, /process\.env\.LIVE_PRODUCTION_ACTIVATION_APPROVED/);
+
+    const previousBatch = process.env.DISCOVERY_BATCH_SIZE;
+    const previousStart = process.env.DISCOVERY_START_BLOCK;
+    process.env.DISCOVERY_BATCH_SIZE = "200";
+    delete process.env.DISCOVERY_START_BLOCK;
+    const resume = {
+      id: "4663:uniswap-v2",
+      chainId: 4663,
+      venueId: "uniswap-v2" as const,
+      lastBlock: 122_046_236n,
+      safeBlock: 122_046_228n,
+      startBlock: 1n,
+    };
+    const proposed = await runOnce({
+      controls: controls({
+        DISCOVERY_VENUES: "uniswap-v2",
+        DISCOVERY_MAX_WINDOWS: "1",
+        DISCOVERY_RECOVERY: "1",
+        DISCOVERY_END_BLOCK: "122046292",
+      }),
+      head: 130_000_000n,
+      checkpoints: { "uniswap-v2": resume },
+      confirmations: 8n,
+    });
+    assert.equal(proposed.ranges.length, 1);
+    assert.equal(proposed.ranges[0]?.from, 122_046_229n);
+    assert.equal(proposed.ranges[0]?.to, 122_046_292n);
+    assert.equal(proposed.ranges[0]?.catchUp, false);
+    assert.equal((proposed.ranges[0]?.to ?? 0n) - (proposed.ranges[0]?.from ?? 0n) + 1n, 64n);
+    assert.equal(proposed.runs[0]?.attempts, 1);
+    assert.equal(proposed.runs[0]?.stop, "end_block_reached");
+    assert.equal(proposed.checkpoints.length, 1);
+    assert.equal(proposed.checkpoints[0]?.lastBlock, 122_046_292n);
+    assert.equal(proposed.checkpoints[0]?.safeBlock, 122_046_284n);
+    assert.equal(isLiveCatchUp(122_046_292n - 122_046_229n), false);
+
+    const mismatchObserved = { fetches: 0, sleeps: 0, persisted: 0 };
+    await assert.rejects(
+      () => runOnce({
+        controls: controls({
+          DISCOVERY_VENUES: "uniswap-v2",
+          DISCOVERY_MAX_WINDOWS: "1",
+          DISCOVERY_RECOVERY: "1",
+          DISCOVERY_END_BLOCK: "122046292",
+        }),
+        head: 130_000_000n,
+        checkpoints: { "uniswap-v2": resume },
+        confirmations: 8n,
+        realAssess: true,
+        canonicalTip: { number: 122_046_200n, hash: HASH, parentHash: PARENT },
+        observed: mismatchObserved,
+      }),
+      (error: unknown) => error instanceof CanonicalAdvanceRefused && error.reason === "checkpoint-hash-mismatch",
+    );
+    assert.equal(mismatchObserved.fetches, 0);
+    assert.equal(mismatchObserved.persisted, 0);
+
+    const linkedA = `0x${"aa".repeat(32)}`;
+    const linkedB = `0x${"bb".repeat(32)}`;
+    const linkedC = `0x${"cc".repeat(32)}`;
+    const overlapHeaders = [
+      { number: 122_046_235n, hash: linkedA, parentHash: PARENT },
+      { number: 122_046_236n, hash: linkedB, parentHash: linkedA },
+      { number: 122_046_237n, hash: linkedC, parentHash: linkedB },
+    ];
+    assert.equal(
+      overlappingExtension({ number: 122_046_236n, hash: linkedB, parentHash: linkedA }, overlapHeaders),
+      "extend",
+    );
+    assert.equal(
+      overlappingExtension({ number: 122_046_236n, hash: HASH, parentHash: linkedA }, overlapHeaders),
+      "parent_mismatch",
+    );
+
+    const queries: Array<{ address?: string; names: string[] }> = [];
+    const logClient = {
+      getLogs: async (params: { address?: string; events: Array<{ name?: string }> }) => {
+        queries.push({
+          address: params.address,
+          names: params.events.map((event) => event.name ?? ""),
+        });
+        return [];
+      },
+      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+        number: blockNumber,
+        timestamp: 1_700_000_000n,
+        hash: HASH,
+        parentHash: PARENT,
+      }),
+    } as unknown as PublicClient;
+    const catalog = new LiveCatalogStore(4663, "uniswap-v2", {
+      markets: async () => [],
+      assets: async () => [],
+      quoteReference: async () => [],
+      checkpoint: async () => undefined,
+    });
+    await fetchV2RangeLogs(logClient, catalog, 122_046_229n, 122_046_292n, false);
+    assert.equal(queries.length, 2);
+    assert.equal(queries[0]?.address?.toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
+    assert.deepEqual(queries[0]?.names, ["PairCreated"]);
+    assert.equal(queries[1]?.address, undefined);
+    assert.deepEqual(queries[1]?.names, ["Swap", "Sync"]);
+    queries.length = 0;
+    await fetchV2RangeLogs(logClient, catalog, 122_046_229n, 122_046_292n, true);
+    assert.equal(queries.length, 1);
+    assert.equal(queries[0]?.address?.toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
+    assert.deepEqual(queries[0]?.names, ["PairCreated"]);
+    if (previousBatch === undefined) delete process.env.DISCOVERY_BATCH_SIZE;
+    else process.env.DISCOVERY_BATCH_SIZE = previousBatch;
+    if (previousStart === undefined) delete process.env.DISCOVERY_START_BLOCK;
+    else process.env.DISCOVERY_START_BLOCK = previousStart;
+
     if (previousOnce === undefined) delete process.env.DISCOVERY_ONCE;
     else process.env.DISCOVERY_ONCE = previousOnce;
     if (previousConfirmations === undefined) delete process.env.DISCOVERY_CONFIRMATIONS;

@@ -4,7 +4,12 @@
  * or database connection. The flag stays false until a separate approval.
  */
 import { discoveryDatabaseUrl } from "@/lib/discovery/db";
-import { assertWriterChainEnv, DISCOVERY_WRITER_CHAIN_ID } from "@/lib/discovery/writer-controls";
+import {
+  assertLiveProductionActivation,
+  assertWriterChainEnv,
+  DISCOVERY_WRITER_CHAIN_ID,
+  WriterConfigError,
+} from "@/lib/discovery/writer-controls";
 import {
   WRITER_FENCING_MIGRATION_APPLIED,
   WriterFenceRequired,
@@ -84,6 +89,21 @@ function refuseSubstitutedMetricCursorProbe(hooks: object): void {
   rejectCallerMetricCursorPreflight(hooks);
 }
 
+/**
+ * Disposable tests only. Production boot does not call this.
+ * A true pair here does not claim a fence, open a database, or construct RPC.
+ */
+export function assertProductionWriterGatesForTests(fencingApplied: boolean, activationApproved: boolean): void {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Disposable Discovery writer gate checks are refused in production.");
+  }
+  if (fencingApplied !== true || activationApproved !== true) {
+    throw new WriterConfigError(
+      "Discovery writer startup requires WRITER_FENCING_MIGRATION_APPLIED and LIVE_PRODUCTION_ACTIVATION_APPROVED. Refusing before fence, database, and RPC.",
+    );
+  }
+}
+
 export async function confirmDiscoveryMetricCursor(
   hooks: object = {},
   applied: boolean = WRITER_FENCING_MIGRATION_APPLIED,
@@ -98,6 +118,7 @@ export async function bootDiscoveryWriter<T>(
   hooks: { connect?: DiscoveryWriterConnect } = {},
 ): Promise<T> {
   assertWriterChainEnv(process.env);
+  assertLiveProductionActivation();
   await confirmDiscoveryMetricCursor(hooks);
   requireDiscoveryFence();
   const databaseUrl = discoveryDatabaseUrl();

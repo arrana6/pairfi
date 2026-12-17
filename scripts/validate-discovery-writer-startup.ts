@@ -12,7 +12,7 @@ import { commitLiveWindow } from "@/lib/discovery/live-storage";
 import { persistCheckpoint } from "@/lib/discovery/persist";
 import type { DiscoveryCheckpoint } from "@/lib/discovery/types";
 import { decodeV2Swap, decodeV4Swap } from "@/lib/discovery/events";
-import { assertWriterChainEnv, WriterConfigError } from "@/lib/discovery/writer-controls";
+import { assertLiveProductionActivation, assertWriterChainEnv, WriterConfigError } from "@/lib/discovery/writer-controls";
 import { assertLockTestApproved } from "@/lib/discovery/writer-lock-pg16-plan";
 import { MemoryWriterLockScope, WriterLockDenied, WriterLockLost } from "@/lib/discovery/writer-lock";
 import {
@@ -25,7 +25,12 @@ import {
   resetDiscoveryFenceForTests,
 } from "@/lib/discovery/writer-fence";
 import { ActivationRefused } from "@/lib/discovery/activation-readiness";
-import { assertDiscoveryWriterMayStart, bootDiscoveryWriter, confirmDiscoveryMetricCursor } from "@/lib/discovery/writer-startup";
+import {
+  assertDiscoveryWriterMayStart,
+  assertProductionWriterGatesForTests,
+  bootDiscoveryWriter,
+  confirmDiscoveryMetricCursor,
+} from "@/lib/discovery/writer-startup";
 import { startDiscoveryBackfill } from "@/indexer/discovery/backfill";
 import { startDiscoveryIndexer } from "@/indexer/discovery/index";
 import { startDiscoveryShard } from "@/indexer/discovery/shard";
@@ -71,7 +76,7 @@ async function rejectedStartup(start: (hooks: {
         throw new Error("database connection attempted");
       },
     }),
-    WriterFenceRequired,
+    /separate production activation approval/,
   );
   assert.equal(rpc, 0);
   assert.equal(database, 0);
@@ -136,7 +141,11 @@ async function main() {
     assert.ok(refuseBody.indexOf("rejectCallerMetricCursor(hooks)") < refuseBody.indexOf("rejectCallerMetricCursorPreflight(hooks)"));
     const bootAt = startup.indexOf("export async function bootDiscoveryWriter");
     const boot = startup.slice(bootAt);
+    assert.equal(boot.includes("assertProductionWriterGatesForTests"), false);
+    const activation = boot.indexOf("assertLiveProductionActivation()");
     const confirm = boot.indexOf("await confirmDiscoveryMetricCursor(hooks)");
+    assert.ok(activation >= 0 && activation < confirm);
+    assert.equal(boot.includes("assertLiveProductionActivation(true"), false);
     const required = boot.indexOf("requireDiscoveryFence()");
     const connect = boot.indexOf("connect({ databaseUrl");
     const claim = boot.indexOf("claimFence()");
@@ -159,7 +168,7 @@ async function main() {
       () => bootDiscoveryWriter(async () => {
         throw new Error("writer ran");
       }, { preflight: substitutedProbe, metricCursor: true } as never),
-      (error: unknown) => error instanceof WriterFenceRequired,
+      /separate production activation approval/,
     );
     assert.equal(cursorProbes, 0);
 
@@ -236,10 +245,43 @@ async function main() {
             throw new Error("database connection attempted");
           },
         }),
-        WriterFenceRequired,
+        /separate production activation approval/,
       );
       assert.equal(rpc, 0);
       assert.equal(database, 0);
+      process.env.DISCOVERY_RECOVERY = "1";
+      process.env.DISCOVERY_END_BLOCK = "122046292";
+      assert.doesNotThrow(() => assertDiscoveryWriterMayStart(true));
+      await assert.rejects(
+        () => startDiscoveryIndexer({
+          createClient: () => {
+            rpc += 1;
+            throw new Error("RPC client constructed");
+          },
+          connect: async () => {
+            database += 1;
+            throw new Error("database connection attempted");
+          },
+        }),
+        /LIVE_PRODUCTION_ACTIVATION_APPROVED/,
+      );
+      assert.equal(rpc, 0);
+      assert.equal(database, 0);
+      assert.throws(() => assertProductionWriterGatesForTests(true, false), /LIVE_PRODUCTION_ACTIVATION_APPROVED/);
+      assert.throws(() => assertProductionWriterGatesForTests(false, true), /WRITER_FENCING_MIGRATION_APPLIED/);
+      assert.throws(() => assertProductionWriterGatesForTests(false, false), /WRITER_FENCING_MIGRATION_APPLIED/);
+      assert.doesNotThrow(() => assertProductionWriterGatesForTests(true, true));
+      assert.throws(() => assertLiveProductionActivation(), /separate production activation approval/);
+      assert.throws(() => assertDiscoveryWriterMayStart(), WriterFenceRequired);
+      const env = process.env as Record<string, string | undefined>;
+      const nodeEnv = env.NODE_ENV;
+      env.NODE_ENV = "production";
+      try {
+        assert.throws(() => assertProductionWriterGatesForTests(true, true), /refused in production/);
+      } finally {
+        if (nodeEnv === undefined) delete env.NODE_ENV;
+        else env.NODE_ENV = nodeEnv;
+      }
     } finally {
       if (venues === undefined) delete process.env.DISCOVERY_VENUES;
       else process.env.DISCOVERY_VENUES = venues;

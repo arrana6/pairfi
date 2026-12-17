@@ -4,11 +4,13 @@
  * Production default, when DISCOVERY_VENUES, DISCOVERY_MAX_WINDOWS, and
  * DISCOVERY_RECOVERY are all unset: chain 4663, venues uniswap-v4 and
  * uniswap-v2 together, no window cap. That is the historical behavior.
- * The indexer entry point runs that default only when
- * LIVE_PRODUCTION_ACTIVATION_APPROVED is true.
+ * Every production writer entry, including a bounded or recovery run, starts
+ * only when WRITER_FENCING_MIGRATION_APPLIED and
+ * LIVE_PRODUCTION_ACTIVATION_APPROVED are both true. Neither flag is read
+ * from the environment, and the guard takes no caller override.
  *
- * Recovery and any explicit window cap refuse that default. History backfill
- * (`pnpm discovery:backfill` and shard) does not read this module.
+ * Recovery and any explicit window cap refuse the uncapped dual-venue default.
+ * History backfill and shard boot through the same two flags.
  *
  * DISCOVERY_MAX_WINDOWS counts indexing attempts, not blocks. One attempt can
  * still span LIVE_MAX_RANGE (2,000) blocks. A bounded or recovery run must
@@ -19,16 +21,21 @@
 
 export const DISCOVERY_WRITER_CHAIN_ID = 4663;
 
-/** Continuous uncapped V2+V4 startup. Stays false until a separate activation approval. */
+/** Stays false until a separate activation approval. Not an environment variable. */
 export const LIVE_PRODUCTION_ACTIVATION_APPROVED = false;
 
-export function assertLiveProductionActivation(
-  controls: LiveWriterControls,
-  approved: boolean = LIVE_PRODUCTION_ACTIVATION_APPROVED,
-): void {
-  if (controls.productionDefault && approved !== true) {
+/**
+ * Bounded, recovery, and uncapped writer startup all require this constant.
+ * There is no environment variable and no argument that can turn it on.
+ */
+function sourceFlagEnabled(flag: boolean): boolean {
+  return flag === true;
+}
+
+export function assertLiveProductionActivation(): void {
+  if (!sourceFlagEnabled(LIVE_PRODUCTION_ACTIVATION_APPROVED)) {
     throw new WriterConfigError(
-      "Continuous V2/V4 Discovery requires a separate production activation approval. Refusing the uncapped default.",
+      "Discovery writer startup requires LIVE_PRODUCTION_ACTIVATION_APPROVED. Bounded, recovery, and uncapped execution all require a separate production activation approval. Refusing before fence, database, and RPC.",
     );
   }
 }

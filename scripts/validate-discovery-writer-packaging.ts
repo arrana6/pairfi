@@ -124,7 +124,7 @@ function main() {
     DISCOVERY_END_BLOCK: "122046292",
   });
   assert.equal(fenced.status, 1, fenced.stdout + fenced.stderr);
-  assert.match(`${fenced.stdout}\n${fenced.stderr}`, /WRITER_FENCING_MIGRATION_APPLIED is false/);
+  assert.match(`${fenced.stdout}\n${fenced.stderr}`, /LIVE_PRODUCTION_ACTIVATION_APPROVED/);
   assert.doesNotMatch(`${fenced.stdout}\n${fenced.stderr}`, /network call refused/);
 
   const activation = runWriter(writerPath, { ...baseEnv, ROBINHOOD_CHAIN_ID: "4663" });

@@ -100,7 +100,7 @@ export async function startDiscoveryIndexer(hooks: {
   connect?: DiscoveryWriterConnect;
 } = {}) {
   const controls = resolveLiveWriterControls(process.env);
-  assertLiveProductionActivation(controls);
+  assertLiveProductionActivation();
   return bootDiscoveryWriter(async (lock) => {
     const client = (hooks.createClient ?? createDiscoveryClient)();
     return runLiveIndexer(
@@ -262,6 +262,8 @@ async function runVenue(input: {
         await (input.io.sleep ?? sleep)(input.poll);
         continue;
       }
+      // `latest` is the confirmed head clamped to DISCOVERY_END_BLOCK.
+      // Catch-up is distance to that clamped head, not the real chain head.
       const behind = latest > from ? latest - from : 0n;
       const preferredBatch = liveCatchUpBatch(behind, splitStreak, input.window.preferred);
       const batch = memoryRangeCap != null && memoryRangeCap < preferredBatch ? memoryRangeCap : preferredBatch;
@@ -285,6 +287,7 @@ async function runVenue(input: {
           `[discovery] stalled venue=${input.venueId} head=${latest} checkpoint=${cp?.lastBlock ?? "none"} behind=${health.behind} ageMs=${health.ageMs} — process running is not indexer healthy`,
         );
       }
+      // A 64-block cap is within 10_000 blocks, so this window also reads Swap and Sync.
       const catchUp = isLiveCatchUp(behind);
       attemptedSpan = batch;
       const assess = input.io.assess ?? assessIndexerWindow;
