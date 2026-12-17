@@ -121,6 +121,7 @@ function main() {
     ROBINHOOD_CHAIN_ID: "4663",
     DISCOVERY_VENUES: "uniswap-v2",
     DISCOVERY_MAX_WINDOWS: "1",
+    DISCOVERY_END_BLOCK: "122046292",
   });
   assert.equal(fenced.status, 1, fenced.stdout + fenced.stderr);
   assert.match(`${fenced.stdout}\n${fenced.stderr}`, /WRITER_FENCING_MIGRATION_APPLIED is false/);
