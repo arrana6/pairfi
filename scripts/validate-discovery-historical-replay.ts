@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { startDiscoveryHistoricalReplay } from "../indexer/discovery/replay";
 import { CanonicalAdvanceRefused } from "../lib/discovery/canonical-advance";
-import { V2_HISTORICAL_ANCHOR_MISSING } from "../lib/discovery/historical-anchor";
+import { V2_HISTORICAL_ANCHOR_MISSING, V2_HISTORICAL_CANONICAL_ANCHOR } from "../lib/discovery/historical-anchor";
+import { V2_FACTORY_START } from "../lib/discovery/start-blocks";
 import {
   classifyReplayEvidence,
   poolDiscoveryCoverageBlock,
@@ -256,16 +257,90 @@ async function main() {
   assertHeld(await rpc.run(), "rpc");
   assert.equal(rpc.commits.length, 0);
 
-  const unanchored = loop({ anchor: undefined });
-  const unanchoredReport = await unanchored.run();
-  assert.equal(unanchoredReport.stop, "not-durable");
-  assert.equal(unanchoredReport.eventCoverageVerified, false);
-  assert.equal(unanchoredReport.reason, V2_HISTORICAL_ANCHOR_MISSING);
-  assert.equal(unanchored.commits.length, 0);
-  assert.equal(unanchored.scans(), 0);
+  const VERIFIED_HASH = "0x82cc00ee36e0bddb0b68b15a6bdeb52ecc38852d54b8f738763b40b7b6c56f66" as const;
+  const VERIFIED_PARENT = "0xbf0a36d6105cb832c3850783f710fb59fc045c9602e3e9f3b181fccd349fefdb";
+  assert.equal(V2_FACTORY_START.startBlock, 8928n);
+  assert.equal(V2_FACTORY_START.txHash, "0x2fc08b6c72d5f2120cec9f3be8ed0b45c210d51adbc87f33b2135886681edaf7");
+  assert.equal(V2_HISTORICAL_CANONICAL_ANCHOR.blockNumber, 8928n);
+  assert.equal(V2_HISTORICAL_CANONICAL_ANCHOR.blockHash, VERIFIED_HASH);
+  const factoryHeader = (hash: string, parentHash = VERIFIED_PARENT): CanonicalRecord => ({
+    number: 8928n,
+    hash,
+    parentHash,
+    timestamp: NOW,
+  });
+  const pinned = loop({
+    controls: { from: 8928n, to: 8928n, maxWindows: 1 },
+    poolBlock: 9000n,
+    anchor: undefined,
+    assess: async () => ({ rewound: false, ancestor: null, ancestorHash: null, record: [factoryHeader(VERIFIED_HASH)] }),
+  });
+  const pinnedReport = await pinned.run();
+  assert.equal(pinnedReport.stop, "completed-range");
+  assert.equal(pinnedReport.eventCoverageVerified, true);
+  assert.equal(pinned.commits.length, 1);
+  assert.equal(pinned.commits[0]?.lastBlock, 8928n);
+  assert.equal(pinned.commits[0]?.startBlock, 8928n);
+
+  const offAnchor = loop({ anchor: undefined });
+  const offAnchorReport = await offAnchor.run();
+  assert.equal(offAnchorReport.stop, "not-durable");
+  assert.equal(offAnchorReport.eventCoverageVerified, false);
+  assert.equal(offAnchorReport.reason, "First historical window starts at block 100. The reviewed anchor is block 8928 only.");
+  assert.equal(offAnchor.commits.length, 0);
+  assert.equal(offAnchor.scans(), 0);
+
+  const missingHash = loop({ anchor: { blockNumber: 100n, blockHash: null } });
+  const missingHashReport = await missingHash.run();
+  assert.equal(missingHashReport.stop, "not-durable");
+  assert.equal(missingHashReport.reason, V2_HISTORICAL_ANCHOR_MISSING);
+  assert.equal(missingHash.commits.length, 0);
+  assert.equal(missingHash.scans(), 0);
+
   const mismatched = loop({ anchor: { blockNumber: 100n, blockHash: `0x${"ab".repeat(32)}` as `0x${string}` } });
   assertHeld(await mismatched.run(), "Block 100 hash does not match the reviewed anchor.");
   assert.equal(mismatched.commits.length, 0);
+  assert.equal(mismatched.scans(), 0);
+
+  const wrongFactoryHash = loop({
+    controls: { from: 8928n, to: 8928n, maxWindows: 1 },
+    poolBlock: 9000n,
+    anchor: undefined,
+    assess: async () => ({ rewound: false, ancestor: null, ancestorHash: null, record: [factoryHeader(`0x${"ab".repeat(32)}`)] }),
+  });
+  assertHeld(await wrongFactoryHash.run(), "Block 8928 hash does not match the reviewed anchor.");
+  assert.equal(wrongFactoryHash.commits.length, 0);
+  assert.equal(wrongFactoryHash.scans(), 0);
+
+  const missingHeader = loop({
+    controls: { from: 8928n, to: 8928n, maxWindows: 1 },
+    poolBlock: 9000n,
+    anchor: undefined,
+    assess: async () => ({ rewound: false, ancestor: null, ancestorHash: null, record: [] }),
+  });
+  assertHeld(await missingHeader.run(), "Block 8928 hash does not match the reviewed anchor.");
+  assert.equal(missingHeader.commits.length, 0);
+  assert.equal(missingHeader.scans(), 0);
+
+  const brokenParent = loop({
+    controls: { from: 8928n, to: 8929n, maxWindows: 1 },
+    poolBlock: 9000n,
+    anchor: undefined,
+    assess: async () => ({
+      rewound: false,
+      ancestor: null,
+      ancestorHash: null,
+      record: [
+        factoryHeader(VERIFIED_HASH),
+        { number: 8929n, hash: `0x${"33".repeat(32)}`, parentHash: VERIFIED_PARENT, timestamp: NOW },
+      ],
+    }),
+  });
+  const brokenParentReport = await brokenParent.run();
+  assert.equal(brokenParentReport.stop, "not-durable");
+  assert.equal(brokenParentReport.eventCoverageVerified, false);
+  assert.equal(brokenParentReport.reason, "canonical-hash-mismatch");
+  assert.equal(brokenParent.commits.length, 0);
 
   const behind = loop({ poolBlock: null });
   assertHeld(await behind.run(), "pool-discovery-behind");

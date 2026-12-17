@@ -1,22 +1,22 @@
 /**
- * The first historical event window needs a reviewed block hash.
- * V2_FACTORY_START records the factory creation transaction, not that block hash.
- * This module does not read RPC and does not invent the hash.
+ * The first historical event window must match this reviewed block hash.
+ * V2_FACTORY_START records the factory creation transaction. The hash below is
+ * the independently verified hash of chain 4663 block 8928. This module does not read RPC.
  */
 import { V2_FACTORY_START } from "./start-blocks";
 
 export const V2_HISTORICAL_ANCHOR_MISSING =
-  "Verified block hash for chain 4663 block 8928 (Uniswap V2 factory). The repository records creation transaction 0x2fc08b6c72d5f2120cec9f3be8ed0b45c210d51adbc87f33b2135886681edaf7 and does not record a block hash.";
+  "Verified block hash for chain 4663 block 8928 (Uniswap V2 factory) is absent. Creation transaction 0x2fc08b6c72d5f2120cec9f3be8ed0b45c210d51adbc87f33b2135886681edaf7 cannot open the first event window without that hash.";
 
 export type HistoricalCanonicalAnchor = {
   blockNumber: bigint;
   blockHash: `0x${string}` | null;
 };
 
-/** Fail closed until a reviewed hash is written here. Do not fill this from a live RPC response. */
+/** Reviewed hash of the Uniswap V2 factory block. A null hash still fail-closes. */
 export const V2_HISTORICAL_CANONICAL_ANCHOR: HistoricalCanonicalAnchor = {
   blockNumber: V2_FACTORY_START.startBlock,
-  blockHash: null,
+  blockHash: "0x82cc00ee36e0bddb0b68b15a6bdeb52ecc38852d54b8f738763b40b7b6c56f66",
 };
 
 export function assertFirstWindowAnchor(input: {

@@ -178,7 +178,8 @@ export type ReplayLoopInput = {
   recordCanonical?: (headers: CanonicalRecord[]) => void;
   /**
    * Reviewed hash for the first window's start block. Omitted calls use the
-   * repository anchor, which has no block hash and fail closed.
+   * repository anchor. A null hash, a different start block, or a header that
+   * disagrees with that hash fail closed before the event checkpoint moves.
    */
   anchor?: HistoricalCanonicalAnchor;
 };
