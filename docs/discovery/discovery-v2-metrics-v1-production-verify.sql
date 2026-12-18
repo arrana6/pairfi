@@ -2,7 +2,7 @@
 -- NOT a migration. Raises if the session is not the intended database or the
 -- bucket shape is missing. Does not insert, update, or drop.
 --
--- Session, before this file:
+-- Session, before this file, as discovery_migrator:
 --   SELECT set_config('application_name', 'dexomo-v2-metrics-verify', false);
 --   SELECT set_config('dexomo.v2_metrics_target', '<exact database name>', false);
 
@@ -29,6 +29,9 @@ BEGIN
   IF current_database() IN ('postgres', 'template0', 'template1') THEN
     RAISE EXCEPTION 'v2 metrics verify refuses database %', current_database();
   END IF;
+  IF current_user IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'v2 metrics verify must run as discovery_migrator';
+  END IF;
   IF to_regclass('public."HistoricalV2MetricBucket"') IS NULL THEN
     RAISE EXCEPTION 'HistoricalV2MetricBucket is absent';
   END IF;
@@ -53,6 +56,20 @@ BEGIN
     SELECT 1 FROM "DiscoveryMetricCursor" WHERE id = '4663:uniswap-v2-events-metrics'
   ) THEN
     RAISE EXCEPTION 'historical metric watermark was inserted by the migration. It must be created by the metrics writer.';
+  END IF;
+  IF pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'public."HistoricalV2MetricBucket"'::regclass))
+     IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket must be owned by discovery_migrator';
+  END IF;
+  IF NOT (
+    has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'SELECT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'INSERT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'UPDATE')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'DELETE')
+    AND has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'SELECT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'INSERT')
+  ) THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket writer and reader privileges do not match the discovery policy';
   END IF;
 END
 $dexomo_v2_metrics_verify$;

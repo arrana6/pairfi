@@ -8,9 +8,11 @@
 --   SELECT set_config('application_name', 'dexomo-v2-metrics-migration', false);
 --   SELECT set_config('dexomo.v2_metrics_target', '<exact database name>', false);
 --   SELECT set_config('dexomo.v2_metrics_confirm', 'apply-v2-metrics', false);
--- Run as a non-superuser that can CREATE in schema public.
--- Creates HistoricalV2MetricBucket only. Does not insert
--- 4663:uniswap-v2-events-metrics. Does not ALTER HistoricalV2Event,
+-- Run as discovery_migrator, a non-superuser that can CREATE in schema public.
+-- Creates HistoricalV2MetricBucket only. The new table is owned by
+-- discovery_migrator. Grants discovery_writer SELECT, INSERT, UPDATE, DELETE
+-- and discovery_reader SELECT on that new table only. Does not insert
+-- 4663:uniswap-v2-events-metrics. Does not ALTER or regrant HistoricalV2Event,
 -- DiscoveryMetricBucket, or DiscoveredCandle.
 --
 -- Recovery is the backup taken before the history migration. See
@@ -39,8 +41,20 @@ BEGIN
   IF current_database() IN ('postgres', 'template0', 'template1') THEN
     RAISE EXCEPTION 'v2 metrics production migration refuses database %', current_database();
   END IF;
+  IF current_user IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'v2 metrics production migration must run as discovery_migrator';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND rolsuper) THEN
     RAISE EXCEPTION 'v2 metrics production migration refuses a superuser';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'discovery_writer' AND rolsuper = false) THEN
+    RAISE EXCEPTION 'v2 metrics production migration requires discovery_writer';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'discovery_reader' AND rolsuper = false) THEN
+    RAISE EXCEPTION 'v2 metrics production migration requires discovery_reader';
+  END IF;
+  IF pg_has_role('discovery_writer', 'discovery_migrator', 'MEMBER') THEN
+    RAISE EXCEPTION 'discovery_writer must not be a member of discovery_migrator';
   END IF;
   IF NOT has_schema_privilege(current_user, 'public', 'CREATE') THEN
     RAISE EXCEPTION 'v2 metrics production migration needs CREATE on schema public';
@@ -87,5 +101,30 @@ CREATE INDEX "HistoricalV2MetricBucket_open_idx"
 
 CREATE INDEX "HistoricalV2MetricBucket_last_idx"
     ON "HistoricalV2MetricBucket" ("chainId", "lastBlock");
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."HistoricalV2MetricBucket" TO discovery_writer;
+GRANT SELECT ON TABLE public."HistoricalV2MetricBucket" TO discovery_reader;
+
+DO $dexomo_v2_metrics_privileges$
+BEGIN
+  IF pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'public."HistoricalV2MetricBucket"'::regclass))
+     IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket must be owned by discovery_migrator';
+  END IF;
+  IF NOT (
+    has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'SELECT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'INSERT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'UPDATE')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'DELETE')
+    AND NOT has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'TRUNCATE')
+    AND has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'SELECT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'INSERT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'UPDATE')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'DELETE')
+  ) THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket writer and reader privileges do not match the discovery policy';
+  END IF;
+END
+$dexomo_v2_metrics_privileges$;
 
 COMMIT;

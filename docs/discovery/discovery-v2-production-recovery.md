@@ -7,9 +7,9 @@ These files are not applied. `WRITER_FENCING_MIGRATION_APPLIED` and `LIVE_PRODUC
 1. Stop the discovery writer. Leave both activation constants false.
 2. Take a full backup of the target database and confirm it restores on a disposable copy.
 3. Confirm `CanonicalBlock`, `DiscoveryIndexerState`, and `DiscoveryMetricCursor` already exist. Do not create them with the probe SQL files.
-4. On one session, set `application_name` to `dexomo-v2-history-migration`, `dexomo.v2_history_target` to the exact database name, and `dexomo.v2_history_confirm` to `apply-v2-history`. Run `docs/discovery/discovery-v2-history-v1-production.sql` as a non-superuser.
-5. Set `application_name` to `dexomo-v2-metrics-migration`, `dexomo.v2_metrics_target` to the same database, and `dexomo.v2_metrics_confirm` to `apply-v2-metrics`. Run `docs/discovery/discovery-v2-metrics-v1-production.sql`.
-6. Run the two `*-production-verify.sql` files with their verify application names and the matching target setting. They are read-only and roll back.
+4. On one session as `discovery_migrator` (non-superuser, `CREATE` on `public`, and not a role that `discovery_writer` belongs to), set `application_name` to `dexomo-v2-history-migration`, `dexomo.v2_history_target` to the exact database name, and `dexomo.v2_history_confirm` to `apply-v2-history`. Run `docs/discovery/discovery-v2-history-v1-production.sql`. It creates `HistoricalV2Event` owned by `discovery_migrator` and grants `discovery_writer` `SELECT`, `INSERT`, `UPDATE`, and `DELETE`, and `discovery_reader` `SELECT`, on that new table only.
+5. As the same role, set `application_name` to `dexomo-v2-metrics-migration`, `dexomo.v2_metrics_target` to the same database, and `dexomo.v2_metrics_confirm` to `apply-v2-metrics`. Run `docs/discovery/discovery-v2-metrics-v1-production.sql`. It grants the same privileges on `HistoricalV2MetricBucket` only.
+6. As `discovery_migrator`, run the two `*-production-verify.sql` files with their verify application names and the matching target setting. They are read-only and roll back. They check the table shape, the owner, and the new grants.
 7. Generate the Prisma client from `prisma/schema.prisma` only after the tables match that schema. Do not point `prisma migrate deploy` at these files until they are copied into a reviewed migration.
 
 The probe files `discovery-v2-history-v1.sql`, `discovery-v2-metrics-v1.sql`, and `discovery-v2-metrics-v1-rollback.sql` refuse every database except `dexomo_probe_v2_history`. They are not the production path.

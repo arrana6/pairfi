@@ -7,10 +7,12 @@
 --   SELECT set_config('application_name', 'dexomo-v2-history-migration', false);
 --   SELECT set_config('dexomo.v2_history_target', '<exact database name>', false);
 --   SELECT set_config('dexomo.v2_history_confirm', 'apply-v2-history', false);
--- Run as a non-superuser that can CREATE in schema public.
+-- Run as discovery_migrator, a non-superuser that can CREATE in schema public.
 -- PostgreSQL 16. CanonicalBlock and DiscoveryIndexerState must already exist.
--- Creates HistoricalV2Event only. Does not insert a cursor and does not ALTER
--- DiscoveredSwap, LiquiditySnapshot, CanonicalBlock, or DiscoveryMetricCursor.
+-- Creates HistoricalV2Event only. The new table is owned by discovery_migrator.
+-- Grants discovery_writer SELECT, INSERT, UPDATE, DELETE and discovery_reader
+-- SELECT on that new table only. Does not insert a cursor and does not ALTER
+-- or regrant DiscoveredSwap, LiquiditySnapshot, CanonicalBlock, or DiscoveryMetricCursor.
 --
 -- Recovery is the backup taken before this transaction. See
 -- docs/discovery/discovery-v2-production-recovery.md.
@@ -38,8 +40,20 @@ BEGIN
   IF current_database() IN ('postgres', 'template0', 'template1') THEN
     RAISE EXCEPTION 'v2 history production migration refuses database %', current_database();
   END IF;
+  IF current_user IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'v2 history production migration must run as discovery_migrator';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = current_user AND rolsuper) THEN
     RAISE EXCEPTION 'v2 history production migration refuses a superuser';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'discovery_writer' AND rolsuper = false) THEN
+    RAISE EXCEPTION 'v2 history production migration requires discovery_writer';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'discovery_reader' AND rolsuper = false) THEN
+    RAISE EXCEPTION 'v2 history production migration requires discovery_reader';
+  END IF;
+  IF pg_has_role('discovery_writer', 'discovery_migrator', 'MEMBER') THEN
+    RAISE EXCEPTION 'discovery_writer must not be a member of discovery_migrator';
   END IF;
   IF NOT has_schema_privilege(current_user, 'public', 'CREATE') THEN
     RAISE EXCEPTION 'v2 history production migration needs CREATE on schema public';
@@ -101,5 +115,30 @@ CREATE INDEX "HistoricalV2Event_pool_range_idx"
 
 CREATE INDEX "HistoricalV2Event_block_range_idx"
     ON "HistoricalV2Event" ("chainId", "blockNumber", "logIndex");
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."HistoricalV2Event" TO discovery_writer;
+GRANT SELECT ON TABLE public."HistoricalV2Event" TO discovery_reader;
+
+DO $dexomo_v2_history_privileges$
+BEGIN
+  IF pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'public."HistoricalV2Event"'::regclass))
+     IS DISTINCT FROM 'discovery_migrator' THEN
+    RAISE EXCEPTION 'HistoricalV2Event must be owned by discovery_migrator';
+  END IF;
+  IF NOT (
+    has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'SELECT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'INSERT')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'UPDATE')
+    AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'DELETE')
+    AND NOT has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'TRUNCATE')
+    AND has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'SELECT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'INSERT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'UPDATE')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'DELETE')
+  ) THEN
+    RAISE EXCEPTION 'HistoricalV2Event writer and reader privileges do not match the discovery policy';
+  END IF;
+END
+$dexomo_v2_history_privileges$;
 
 COMMIT;

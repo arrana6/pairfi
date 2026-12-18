@@ -35,6 +35,7 @@ const PG = "/opt/homebrew/opt/postgresql@16/bin";
 const port = 55451;
 const database = "dexomo_probe_v2_schema";
 const role = "dexomo_probe_schema";
+const migratorRole = "discovery_migrator";
 const POOL = `0x${"ab".repeat(20)}`;
 const HASH_10 = `0x${"0a".repeat(32)}`;
 const HASH_11 = `0x${"0b".repeat(32)}`;
@@ -53,10 +54,27 @@ function readSql(name: string): string {
   return readFileSync(new URL(`../docs/discovery/${name}`, import.meta.url), "utf8");
 }
 
-async function configure(client: Client, applicationName: string, targetKey: string, confirmKey?: string, confirm?: string) {
+async function configure(client: Client, applicationName: string, targetKey: string, confirmKey?: string, confirm?: string, target?: string) {
   await client.query("SELECT set_config('application_name', $1, false)", [applicationName]);
-  await client.query(`SELECT set_config($1, current_database(), false)`, [targetKey]);
+  const name = target ?? (await client.query<{ name: string }>("SELECT current_database() AS name")).rows[0]!.name;
+  await client.query("SELECT set_config($1, $2, false)", [targetKey, name]);
   if (confirmKey && confirm) await client.query("SELECT set_config($1, $2, false)", [confirmKey, confirm]);
+}
+
+async function expectRefusal(client: Client, sql: string, pattern: RegExp) {
+  await assert.rejects(() => client.query(sql), pattern);
+  await client.query("ROLLBACK");
+}
+
+async function grants(client: Client) {
+  const result = await client.query<{ table_name: string; grantee: string; privilege_type: string }>(`
+    SELECT table_name, grantee, privilege_type
+    FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND table_name IN ('CanonicalBlock', 'DiscoveryIndexerState', 'DiscoveryMetricCursor')
+    ORDER BY 1, 2, 3
+  `);
+  return result.rows;
 }
 
 async function main() {
@@ -71,11 +89,25 @@ async function main() {
   assert.doesNotMatch(history, /IS DISTINCT FROM 'dexomo_probe_v2_history'/);
   assert.match(readSql("discovery-v2-history-v1.sql"), /dexomo_probe_v2_history/);
   assert.match(readSql("discovery-v2-production-recovery.md"), /Restore the backup/);
+  assert.match(history, /current_user IS DISTINCT FROM 'discovery_migrator'/);
+  assert.match(metrics, /current_user IS DISTINCT FROM 'discovery_migrator'/);
+  assert.match(history, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\."HistoricalV2Event" TO discovery_writer/);
+  assert.match(history, /GRANT SELECT ON TABLE public\."HistoricalV2Event" TO discovery_reader/);
+  assert.match(metrics, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\."HistoricalV2MetricBucket" TO discovery_writer/);
+  assert.match(metrics, /GRANT SELECT ON TABLE public\."HistoricalV2MetricBucket" TO discovery_reader/);
+  for (const name of ["discovery-v2-history-v1-production-verify.sql", "discovery-v2-metrics-v1-production-verify.sql"]) {
+    const verify = readSql(name);
+    assert.match(verify, /SET TRANSACTION READ ONLY/);
+    assert.match(verify, /ROLLBACK/);
+    assert.match(verify, /current_user IS DISTINCT FROM 'discovery_migrator'/);
+    assert.doesNotMatch(verify, /^\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|GRANT)\b/im);
+  }
 
   if (process.env.NODE_ENV === "production") throw new Error("schema proof refuses NODE_ENV=production");
   const dir = mkdtempSync(join(tmpdir(), "dexomo-v2-schema-"));
   const adminUrl = `postgresql://postgres@127.0.0.1:${port}/${database}`;
   const probeUrl = `postgresql://${role}@127.0.0.1:${port}/${database}`;
+  const migratorUrl = `postgresql://${migratorRole}@127.0.0.1:${port}/${database}`;
   const admin = new Client({ connectionString: adminUrl });
   admin.on("error", () => undefined);
   try {
@@ -107,29 +139,101 @@ async function main() {
     `);
     await admin.query(DISCOVERY_FENCE_TABLE_SQL);
     await admin.query(`
+      CREATE ROLE ${migratorRole} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+      CREATE ROLE discovery_writer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+      CREATE ROLE discovery_reader LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
       CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
-      GRANT CONNECT ON DATABASE ${database} TO ${role};
+      GRANT CONNECT ON DATABASE ${database} TO ${migratorRole}, discovery_writer, discovery_reader, ${role};
+      GRANT USAGE, CREATE ON SCHEMA public TO ${migratorRole};
       GRANT USAGE, CREATE ON SCHEMA public TO ${role};
-      GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${role};
+      GRANT USAGE ON SCHEMA public TO discovery_writer, discovery_reader;
+      ALTER TABLE "CanonicalBlock" OWNER TO ${migratorRole};
+      ALTER TABLE "DiscoveryIndexerState" OWNER TO ${migratorRole};
+      ALTER TABLE "DiscoveryMetricCursor" OWNER TO ${migratorRole};
     `);
+    const existingGrants = await grants(admin);
     const probe = new Client({ connectionString: probeUrl });
+    const migrator = new Client({ connectionString: migratorUrl });
     probe.on("error", () => undefined);
+    migrator.on("error", () => undefined);
     await probe.connect();
+    await migrator.connect();
     try {
-      await configure(probe, "dexomo-v2-history-migration", "dexomo.v2_history_target");
-      await assert.rejects(() => probe.query(history), /confirm apply-v2-history/);
-      await probe.query("ROLLBACK");
-      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2Event"') AS rel`)).rows[0].rel, null);
       await configure(probe, "dexomo-v2-history-migration", "dexomo.v2_history_target", "dexomo.v2_history_confirm", "apply-v2-history");
-      await probe.query(history);
+      await expectRefusal(probe, history, /must run as discovery_migrator/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2Event"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-history-migration", "dexomo.v2_history_target");
+      await expectRefusal(migrator, history, /confirm apply-v2-history/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2Event"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-history-migration", "dexomo.v2_history_target", "dexomo.v2_history_confirm", "apply-v2-history", "dexomo_wrong_target");
+      await expectRefusal(migrator, history, /target does not match current_database/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2Event"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-history-migration", "dexomo.v2_history_target", "dexomo.v2_history_confirm", "apply-v2-history");
+      await migrator.query(history);
+      const historyOwner = await admin.query<{ owner: string }>(`
+        SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid = 'public."HistoricalV2Event"'::regclass
+      `);
+      assert.equal(historyOwner.rows[0]?.owner, migratorRole);
       await configure(probe, "dexomo-v2-metrics-migration", "dexomo.v2_metrics_target", "dexomo.v2_metrics_confirm", "apply-v2-metrics");
-      await probe.query(metrics);
-      await configure(probe, "dexomo-v2-history-verify", "dexomo.v2_history_target");
-      await probe.query(readSql("discovery-v2-history-v1-production-verify.sql"));
-      await configure(probe, "dexomo-v2-metrics-verify", "dexomo.v2_metrics_target");
-      await probe.query(readSql("discovery-v2-metrics-v1-production-verify.sql"));
+      await expectRefusal(probe, metrics, /must run as discovery_migrator/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2MetricBucket"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-metrics-migration", "dexomo.v2_metrics_target");
+      await expectRefusal(migrator, metrics, /confirm apply-v2-metrics/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2MetricBucket"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-metrics-migration", "dexomo.v2_metrics_target", "dexomo.v2_metrics_confirm", "apply-v2-metrics", "dexomo_wrong_target");
+      await expectRefusal(migrator, metrics, /target does not match current_database/);
+      assert.equal((await admin.query(`SELECT to_regclass('public."HistoricalV2MetricBucket"') AS rel`)).rows[0].rel, null);
+      await configure(migrator, "dexomo-v2-metrics-migration", "dexomo.v2_metrics_target", "dexomo.v2_metrics_confirm", "apply-v2-metrics");
+      await migrator.query(metrics);
+      const metricOwner = await admin.query<{ owner: string }>(`
+        SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid = 'public."HistoricalV2MetricBucket"'::regclass
+      `);
+      assert.equal(metricOwner.rows[0]?.owner, migratorRole);
+      assert.deepEqual(await grants(admin), existingGrants);
+      const beforeVerify = await admin.query(`
+        SELECT
+          (SELECT count(*)::int FROM "HistoricalV2Event") AS events,
+          (SELECT count(*)::int FROM "HistoricalV2MetricBucket") AS buckets,
+          (SELECT count(*)::int FROM "DiscoveryMetricCursor") AS cursors
+      `);
+      await configure(migrator, "dexomo-v2-history-verify", "dexomo.v2_history_target");
+      await migrator.query(readSql("discovery-v2-history-v1-production-verify.sql"));
+      await configure(migrator, "dexomo-v2-metrics-verify", "dexomo.v2_metrics_target");
+      await migrator.query(readSql("discovery-v2-metrics-v1-production-verify.sql"));
+      const afterVerify = await admin.query(`
+        SELECT
+          (SELECT count(*)::int FROM "HistoricalV2Event") AS events,
+          (SELECT count(*)::int FROM "HistoricalV2MetricBucket") AS buckets,
+          (SELECT count(*)::int FROM "DiscoveryMetricCursor") AS cursors
+      `);
+      assert.deepEqual(afterVerify.rows[0], beforeVerify.rows[0]);
+      assert.equal(Number(afterVerify.rows[0].events), 0);
+      await admin.query("BEGIN");
+      await admin.query("SET LOCAL ROLE discovery_writer");
+      await admin.query(`
+        INSERT INTO "HistoricalV2Event" (
+          id, "chainId", "venueId", "poolAddress", kind, "blockNumber", "blockHash", "txHash", "logIndex", timestamp,
+          "amount0In", "amount1In", "amount0Out", "amount1Out"
+        ) VALUES (
+          'probe', 4663, 'uniswap-v2', $1, 'swap', 1, $2, $2, 0, $3, 1, 0, 0, 1
+        )
+      `, [POOL, HASH_10, T0]);
+      await admin.query("ROLLBACK");
+      await admin.query("BEGIN");
+      await admin.query("SET LOCAL ROLE discovery_reader");
+      assert.equal(Number((await admin.query(`SELECT count(*)::int AS count FROM "HistoricalV2Event"`)).rows[0].count), 0);
+      await assert.rejects(() => admin.query(`
+        INSERT INTO "HistoricalV2Event" (
+          id, "chainId", "venueId", "poolAddress", kind, "blockNumber", "blockHash", "txHash", "logIndex", timestamp,
+          "amount0In", "amount1In", "amount0Out", "amount1Out"
+        ) VALUES (
+          'probe', 4663, 'uniswap-v2', $1, 'swap', 1, $2, $2, 0, $3, 1, 0, 0, 1
+        )
+      `, [POOL, HASH_10, T0]), /permission denied/i);
+      await admin.query("ROLLBACK");
     } finally {
       await probe.end().catch(() => undefined);
+      await migrator.end().catch(() => undefined);
     }
 
     const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) });
