@@ -52,6 +52,24 @@ BEGIN
   IF missing IS NOT NULL THEN
     RAISE EXCEPTION 'HistoricalV2MetricBucket is missing columns: %', missing;
   END IF;
+  SELECT string_agg(required.name, ', ')
+    INTO missing
+  FROM (VALUES
+    ('HistoricalV2MetricBucket_chain_4663'), ('HistoricalV2MetricBucket_pool'),
+    ('HistoricalV2MetricBucket_interval'), ('HistoricalV2MetricBucket_counts'),
+    ('HistoricalV2MetricBucket_span'), ('HistoricalV2MetricBucket_reserves')
+  ) AS required(name)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."HistoricalV2MetricBucket"'::regclass AND conname = required.name
+  );
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket is missing constraints: %', missing;
+  END IF;
+  IF to_regclass('public."HistoricalV2MetricBucket_open_idx"') IS NULL
+     OR to_regclass('public."HistoricalV2MetricBucket_last_idx"') IS NULL THEN
+    RAISE EXCEPTION 'HistoricalV2MetricBucket is missing an index';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM "DiscoveryMetricCursor" WHERE id = '4663:uniswap-v2-events-metrics'
   ) THEN
@@ -66,8 +84,11 @@ BEGIN
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'INSERT')
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'UPDATE')
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'DELETE')
+    AND NOT has_table_privilege('discovery_writer', 'public."HistoricalV2MetricBucket"', 'TRUNCATE')
     AND has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'SELECT')
     AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'INSERT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'UPDATE')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2MetricBucket"', 'DELETE')
   ) THEN
     RAISE EXCEPTION 'HistoricalV2MetricBucket writer and reader privileges do not match the discovery policy';
   END IF;

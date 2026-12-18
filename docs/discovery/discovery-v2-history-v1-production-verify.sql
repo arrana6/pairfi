@@ -39,7 +39,7 @@ BEGIN
     INTO missing
   FROM (VALUES
     ('id'), ('chainId'), ('venueId'), ('poolAddress'), ('kind'), ('blockNumber'),
-    ('blockHash'), ('txHash'), ('logIndex'), ('timestamp'),
+    ('blockHash'), ('txHash'), ('logIndex'), ('timestamp'), ('sender'), ('recipient'),
     ('amount0In'), ('amount1In'), ('amount0Out'), ('amount1Out'), ('reserve0'), ('reserve1')
   ) AS required(name)
   WHERE NOT EXISTS (
@@ -61,6 +61,24 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'HistoricalV2Event is missing the chain, transaction, and log identity';
   END IF;
+  SELECT string_agg(required.name, ', ')
+    INTO missing
+  FROM (VALUES
+    ('HistoricalV2Event_chain_4663'), ('HistoricalV2Event_venue'), ('HistoricalV2Event_kind'),
+    ('HistoricalV2Event_pool'), ('HistoricalV2Event_hash'), ('HistoricalV2Event_tx'),
+    ('HistoricalV2Event_payload')
+  ) AS required(name)
+  WHERE NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."HistoricalV2Event"'::regclass AND conname = required.name
+  );
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'HistoricalV2Event is missing constraints: %', missing;
+  END IF;
+  IF to_regclass('public."HistoricalV2Event_pool_range_idx"') IS NULL
+     OR to_regclass('public."HistoricalV2Event_block_range_idx"') IS NULL THEN
+    RAISE EXCEPTION 'HistoricalV2Event is missing an index';
+  END IF;
   IF pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'public."HistoricalV2Event"'::regclass))
      IS DISTINCT FROM 'discovery_migrator' THEN
     RAISE EXCEPTION 'HistoricalV2Event must be owned by discovery_migrator';
@@ -70,8 +88,11 @@ BEGIN
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'INSERT')
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'UPDATE')
     AND has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'DELETE')
+    AND NOT has_table_privilege('discovery_writer', 'public."HistoricalV2Event"', 'TRUNCATE')
     AND has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'SELECT')
     AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'INSERT')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'UPDATE')
+    AND NOT has_table_privilege('discovery_reader', 'public."HistoricalV2Event"', 'DELETE')
   ) THEN
     RAISE EXCEPTION 'HistoricalV2Event writer and reader privileges do not match the discovery policy';
   END IF;
