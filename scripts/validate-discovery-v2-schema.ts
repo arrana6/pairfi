@@ -10,8 +10,6 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/generated/prisma/client";
 import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 import { USDG_ADDRESS } from "../lib/discovery/constants";
 import { DiscoveryEngine, MemoryDiscoveryStore } from "../lib/discovery/engine";
@@ -21,6 +19,7 @@ import { commitHistoricalRewind, commitVerifiedReplayWindow, persistEngine } fro
 import { applyLiveWindow } from "../lib/discovery/live-storage";
 import type { DiscoverySwapRecord } from "../lib/discovery/types";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
+import { openWriterDatabase } from "../lib/discovery/writer-lock";
 import {
   DISCOVERY_FENCE_ROLE,
   DISCOVERY_FENCE_TABLE_SQL,
@@ -28,7 +27,6 @@ import {
   WRITER_FENCING_MIGRATION_APPLIED,
   WriterFenceStale,
   bindWriterFence,
-  writerFenceFromClaim,
 } from "../lib/discovery/writer-fence";
 
 const PG = "/opt/homebrew/opt/postgresql@16/bin";
@@ -236,11 +234,12 @@ async function main() {
       await migrator.end().catch(() => undefined);
     }
 
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) });
+    const writer = await openWriterDatabase(adminUrl);
+    const prisma = writer.prisma;
     setDiscoveryDatabaseForTests(prisma);
+    const releaseLock = () => writer.release();
     try {
-      const claimed = await admin.query<{ epoch: string }>(WRITER_FENCE_CLAIM_SQL, [4663, DISCOVERY_FENCE_ROLE, 1]);
-      const fence = writerFenceFromClaim(4663, 1, BigInt(String(claimed.rows[0]?.epoch)));
+      const fence = await writer.lock.claimFence();
       const eventId = checkpointId(4663, "uniswap-v2-events");
       await admin.query(`
         INSERT INTO "CanonicalBlock" (projector, "chainId", number, hash, "parentHash", "blockTimestamp")
@@ -394,7 +393,7 @@ async function main() {
       console.log("PASS real-schema V2 history, 100001-event reorg, overflow rollback, and fence");
     } finally {
       setDiscoveryDatabaseForTests(null);
-      await prisma.$disconnect();
+      await releaseLock().catch(() => undefined);
     }
   } finally {
     await admin.end().catch(() => undefined);

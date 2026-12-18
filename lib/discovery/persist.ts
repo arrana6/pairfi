@@ -58,7 +58,9 @@ async function protect<T>(fn: () => Promise<T>): Promise<T> {
   if (!fence || writeClient.getStore()) return fn();
   return prisma.$transaction(async (tx) => {
     await guardWriterFence(tx, fence);
-    return writeClient.run(tx, fn);
+    const result = await writeClient.run(tx, fn);
+    await guardWriterFence(tx, fence);
+    return result;
   });
 }
 
@@ -326,6 +328,7 @@ export async function commitVerifiedReplayWindow(input: {
     await assertLiveProjectorAgrees(tx, input.checkpoint.chainId, input.canonical);
     if (input.events.length) await persistHistoricalV2Events(tx, input.events);
     await writeClient.run(tx, () => persistCheckpointRow(input.checkpoint));
+    await guardWriterFence(tx, fence);
   });
 }
 
@@ -356,6 +359,7 @@ export async function commitHistoricalRewind(input: {
       ancestorNumber: input.ancestorNumber,
     });
     await writeClient.run(tx, () => persistCheckpointRow(next));
+    await guardWriterFence(tx, fence);
   }, { timeout: 120_000, maxWait: 5_000 });
   return next;
 }
@@ -391,6 +395,7 @@ export async function persistEngineThenCheckpoint(
           skipSnapshots: true,
         }));
         await applyLiveWindow(tx, store, next, window, mode, new Date(), opts.canonicalBlocks ?? []);
+        await guardBoundWriterFence(tx);
       }, { timeout: 30_000, maxWait: 5000 }));
       store.upsertCheckpoint(next);
       store.clearDirty();

@@ -83,6 +83,7 @@ export async function commitIndexerWindow(sql: Sql, input: {
   await assertSessionOwnsWriterLock(sql);
   await sql.query("BEGIN");
   try {
+    await holdIndexerCommitLock(sql);
     await assertFenceEpoch(sql, input.epoch);
     if (input.scan.enabled && input.scan.blocks.length > 0) {
       await applyAndSave(sql, input.epoch, input.scan.blocks, input.scan.metadata);
@@ -128,6 +129,8 @@ export async function commitIndexerWindow(sql: Sql, input: {
       );
     }
     if (input.failBeforeCommit) throw new Error("required write failed");
+    await assertSessionOwnsWriterLock(sql);
+    await assertFenceEpoch(sql, input.epoch);
     await sql.query("COMMIT");
   } catch (error) {
     await sql.query("ROLLBACK");
@@ -144,6 +147,7 @@ export async function rewindIndexerWindow(sql: Sql, input: {
   await assertSessionOwnsWriterLock(sql);
   await sql.query("BEGIN");
   try {
+    await holdIndexerCommitLock(sql);
     await assertFenceEpoch(sql, input.epoch);
     await rewindAndSave(sql, input.epoch, input.ancestor, []);
     await sql.query(
@@ -156,6 +160,16 @@ export async function rewindIndexerWindow(sql: Sql, input: {
   } catch (error) {
     await sql.query("ROLLBACK");
     throw error;
+  }
+}
+
+async function holdIndexerCommitLock(sql: Sql): Promise<void> {
+  const locked = await sql.query<{ locked: number }>(
+    "SELECT CASE WHEN pg_try_advisory_xact_lock($1::integer, $2::integer) THEN 1 ELSE 0 END AS locked",
+    [WRITER_LOCK_CLASS_ID, WRITER_LOCK_OBJECT_ID],
+  );
+  if (Number(locked.rows[0]?.locked) !== 1) {
+    throw new WriterLockLost("Discovery writer commit lock is not held by this backend. Refusing the commit.");
   }
 }
 

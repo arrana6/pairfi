@@ -130,10 +130,10 @@ export function canonicalHeadersForEvents(
       timestamp: event.timestamp,
     };
     const existing = headers.get(event.blockNumber.toString());
-    if (existing && existing.hash.toLowerCase() !== header.hash) {
+    if (!existing) return { ok: false, reason: "unverified-block-hash" };
+    if (existing.hash.toLowerCase() !== header.hash) {
       return { ok: false, reason: "canonical-hash-mismatch" };
     }
-    if (!existing) headers.set(event.blockNumber.toString(), header);
   }
   return {
     ok: true,

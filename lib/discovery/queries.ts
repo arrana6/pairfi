@@ -1,4 +1,5 @@
 import * as local from "./queries-local";
+import { withSearchIdentity } from "./ca-search-integration";
 import { oracleConfigured, oracleRead } from "./remote";
 export { asMarket, maps, volume24h, getPairGraph, getPairPassport, getMarketPassport } from "./queries-local";
 const query = (values:Record<string,unknown>) => new URLSearchParams(Object.entries(values).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[k,String(v)])).toString();
@@ -24,7 +25,10 @@ export async function getDiscoveryAsset(...args:Parameters<typeof local.getDisco
   return local.getDiscoveryAsset(...args);
 }
 export async function searchDiscoveryApi(...args:Parameters<typeof local.searchDiscoveryApi>):Promise<Awaited<ReturnType<typeof local.searchDiscoveryApi>>> {
-  if(oracleConfigured())return oracleRead(`search?${query({q:args[0]})}`);
+  if(oracleConfigured()){
+    const remote = await oracleRead<Awaited<ReturnType<typeof local.searchDiscoveryApi>>>(`search?${query({q:args[0]})}`);
+    return withSearchIdentity(String(args[0] ?? ""), args[1], remote, args[2]);
+  }
   return local.searchDiscoveryApi(...args);
 }
 export async function discoveryStatus():Promise<Awaited<ReturnType<typeof local.discoveryStatus>>> {

@@ -1,13 +1,12 @@
 /**
  * Discovery writer fence.
  *
- * The session advisory lock and the Prisma write connection are different
- * sessions. A replacement writer can acquire the lock while an old Prisma
- * transaction is still open. This fence closes that hole only after its table
- * exists: the ownership change and every protected write take the same row
- * lock. A write transaction cannot commit after the replacement claim commits,
- * because the claim waits for that row lock, and a later write sees the new
- * epoch and aborts.
+ * Authoritative commits take pg_try_advisory_xact_lock(4663, 910001) on the
+ * backend that executes the transaction. PostgreSQL holds that lock until the
+ * transaction ends and aborts the transaction if that backend disappears, so
+ * this connection cannot COMMIT after its own disconnect. The fence row lock
+ * still rejects a stale epoch. A statement that never calls this guard can
+ * still commit, until the deferred commit-fence trigger is installed.
  *
  * WRITER_FENCING_MIGRATION_APPLIED is false. This module does not connect and
  * does not create the table.
@@ -119,6 +118,14 @@ export class WriterFenceRequired extends Error {
   constructor(message: string) {
     super(message);
     this.name = "WriterFenceRequired";
+  }
+}
+
+/** The fence epoch still matches, but its advisory-lock owner is gone. */
+export class WriterSessionLost extends Error {
+  constructor(message = "Discovery writer lock session no longer holds the advisory lock. Refusing the commit.") {
+    super(message);
+    this.name = "WriterSessionLost";
   }
 }
 
@@ -254,16 +261,51 @@ export function parseFenceEpoch(value: unknown): bigint {
   throw new WriterFenceStale("Discovery fence returned a malformed epoch.");
 }
 
+/**
+ * Session advisory lock object 910001. Duplicated here so this module does not
+ * import the lock client. A fenced write re-reads it while holding the row lock.
+ * Offline doubles that return only `epoch` are unchanged. A PostgreSQL row
+ * includes `held`, and a missing owner refuses the commit.
+ */
+const WRITER_ADVISORY_OBJECT_ID = 910_001;
+
+async function holdWriterCommitLock(tx: Prisma.TransactionClient): Promise<void> {
+  const rows = await tx.$queryRaw<Array<{ locked?: number | bigint | string | null }>>`
+    SELECT CASE
+      WHEN pg_try_advisory_xact_lock(${DISCOVERY_WRITER_CHAIN_ID}::integer, ${WRITER_ADVISORY_OBJECT_ID}::integer)
+      THEN 1 ELSE 0
+    END AS locked`;
+  const row = rows[0];
+  if (!row || !Object.prototype.hasOwnProperty.call(row, "locked")) return;
+  if (Number(row.locked) !== 1) throw new WriterSessionLost();
+}
+
 export async function guardWriterFence(tx: Prisma.TransactionClient, fence: WriterFence): Promise<void> {
-  const rows = await tx.$queryRaw<Array<{ epoch: bigint | number | string }>>`
-    SELECT epoch FROM discovery_writer_fence
+  await holdWriterCommitLock(tx);
+  const rows = await tx.$queryRaw<Array<{ epoch: bigint | number | string; held?: number | bigint | string | null }>>`
+    SELECT epoch,
+      (
+        SELECT COUNT(*)::int
+        FROM pg_locks
+        WHERE locktype = 'advisory'
+          AND classid = discovery_writer_fence.chain_id
+          AND objid = ${WRITER_ADVISORY_OBJECT_ID}
+          AND objsubid = 2
+          AND pid = discovery_writer_fence.owner_pid
+          AND granted = true
+      ) AS held
+    FROM discovery_writer_fence
     WHERE chain_id = ${fence.chainId} AND role = ${fence.role}
     FOR UPDATE`;
-  const seen = rows[0] ? parseFenceEpoch(rows[0].epoch) : null;
+  const row = rows[0];
+  const seen = row ? parseFenceEpoch(row.epoch) : null;
   if (seen == null || seen !== fence.epoch) {
     throw new WriterFenceStale(
       `Discovery fence epoch ${seen?.toString() ?? "missing"} is not the claimed ${fence.epoch.toString()}. Refusing the commit.`,
     );
+  }
+  if (row.held != null && Number(row.held) < 1) {
+    throw new WriterSessionLost();
   }
   fencedTransactions.add(tx);
 }

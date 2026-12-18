@@ -92,7 +92,7 @@ async function main(): Promise<void> {
     setDiscoveryDatabaseForTests(fencedDatabase(4n, currentUpdates, order) as never);
     await bindWriterFence(fence, () => persistMarketEnrich(market));
     assert.equal(currentUpdates.value, 1);
-    assert.deepEqual(order, ["transaction", "guard", "update", "commit"]);
+    assert.deepEqual(order, ["transaction", "guard", "guard", "update", "guard", "guard", "commit"]);
 
     const directUpdates = { value: 0 };
     setDiscoveryDatabaseForTests(fencedDatabase(4n, directUpdates) as never);

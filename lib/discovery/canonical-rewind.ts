@@ -211,7 +211,9 @@ export async function commitCanonicalRewind(input: {
       number: input.ancestor.number,
       hash: input.ancestor.hash,
     });
-    return rewindDiscoveryEvidence(tx as unknown as EvidenceTx, input);
+    const rewound = await rewindDiscoveryEvidence(tx as unknown as EvidenceTx, input);
+    await guardWriterFence(tx, fence);
+    return rewound;
   }, { timeout: 120_000, maxWait: 5_000 });
 }
 

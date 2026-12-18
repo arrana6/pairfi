@@ -7,6 +7,7 @@ import { useSearch } from "@/hooks/use-api";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
+import { emptySearchCopy, liquidityClaim, presentContractSearch } from "@/lib/home/search-identity";
 import { cn } from "@/lib/utils";
 
 export function GlobalSearch({ className, autoFocus = false, onNavigate }: { className?: string; autoFocus?: boolean; onNavigate?: () => void }) {
@@ -59,6 +60,7 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
   const hasResults = rows.length > 0;
   const looksLikeAddress = looksLikeContractAddress(debounced);
   const looksLikePoolId = looksLikeV4PoolId(debounced);
+  const contract = presentContractSearch(data?.identity, debounced, data?.markets ?? []);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -105,9 +107,18 @@ export function GlobalSearch({ className, autoFocus = false, onNavigate }: { cla
         <div className="absolute left-0 right-0 top-9 z-50 max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl">
           {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
           {isError && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</p>}
-          {!hasResults && !isFetching && !isError && (
+          {contract ? (
+            <div role="status" className="px-3 py-2 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">{contract.heading}</p>
+              <p className="mt-1">{contract.detail}</p>
+              {contract.symbol || contract.name ? <p className="mt-1">{[contract.symbol, contract.name].filter(Boolean).join(" · ")}</p> : null}
+              <p className="mt-1">{contract.absentFromIndex ? "No indexed market. The contract identification stands on its own." : `${contract.indexedMarketCount} indexed markets.`}</p>
+              <p>{contract.liquidity.label}</p>
+            </div>
+          ) : null}
+          {!hasResults && !contract && !isFetching && !isError && (
             <p className="px-3 py-4 text-sm text-muted-foreground">
-              No results for “{debounced}”.
+              {emptySearchCopy(debounced, data?.identity)}
             </p>
           )}
           {group(rows, "token").length ? (
@@ -184,7 +195,7 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
           <span className="font-medium">{t.symbol}</span>
           <span className="text-muted-foreground">{t.name}</span>
           <span className="mono text-[10px] text-muted-foreground">{shortAddress(t.address, 4)}</span>
-          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} {t.source === 'discovery' ? 'matched pairs' : 'markets'}</span>
+          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount === 0 && t.source === "discovery" ? "No indexed market" : `${t.marketCount} ${t.source === "discovery" ? "matched pairs" : "markets"}`}</span>
         </>
       ),
     });
@@ -204,7 +215,8 @@ function buildRows(data: ReturnType<typeof useSearch>["data"], q: string, go: (h
           </span>
           <span className="truncate text-muted-foreground">{m.source === "discovery" && m.baseAddress ? shortAddress(m.baseAddress) : match ?? m.name}</span>
           <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}{m.poolCount && m.poolCount > 1 ? ` · ${m.poolCountLowerBound ? "≥" : ""}${m.poolCount} pools` : ""}</span>
-          <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
+          <span className="ml-auto text-[10px] text-muted-foreground">{m.source === "discovery" ? liquidityClaim(m.liquidityUsd).label : ""}</span>
+          <span className="tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
           {m.source === "pairfi" && m.status ? <span className="text-[10px] text-muted-foreground">{m.status}</span> : null}
         </>
       ),

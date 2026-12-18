@@ -6,6 +6,8 @@ import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-plan";
+import { configuredContractSearchReader, identifySearchQuery, type SearchIdentityResult } from "./ca-search-integration";
+import type { LookupEnv, ReadOnlyChainProvider } from "./ca-chain-lookup";
 import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
 import { freshnessFromCheckpoints } from "./chain-freshness";
 import { discoveryChainId } from "./venues";
@@ -395,16 +397,103 @@ export async function getDiscoveryAsset(chainId: number, address: string) {
   };
 }
 
-export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()) {
+export type DiscoverySearchOptions = {
+  env?: LookupEnv;
+  /** Omit to use the unconfigured reader. Null is an explicit missing reader. */
+  reader?: ReadOnlyChainProvider | null;
+  now?: () => string;
+  clock?: () => number;
+  /** Offline tests supply rows. Production omits this and reads the index. */
+  index?: {
+    assets: DiscoveryAssetRecord[];
+    markets: DiscoveryMarketRecord[];
+    venues?: DiscoveryVenueRecord[];
+  };
+};
+
+function searchReader(options: DiscoverySearchOptions | undefined, env: LookupEnv): ReadOnlyChainProvider | null {
+  if (options && Object.prototype.hasOwnProperty.call(options, "reader")) return options.reader ?? null;
+  return configuredContractSearchReader(env);
+}
+
+async function finishDiscoverySearch(input: {
+  q: string;
+  chainId: number;
+  assets: DiscoveryAssetRecord[];
+  markets: DiscoveryMarketRecord[];
+  assetMap: Map<string, DiscoveryAssetRecord>;
+  venues: Map<string, DiscoveryVenueRecord>;
+  env: LookupEnv;
+  reader: ReadOnlyChainProvider | null;
+  now?: () => string;
+  clock?: () => number;
+}) {
+  for (const asset of input.assets) input.assetMap.set(asset.id, asset);
+  const annotated = annotateIndexedSearch(
+    { assets: input.assets, markets: input.markets },
+    { q: input.q, chainId: input.chainId },
+  );
+  const identity = await identifySearchQuery({
+    q: input.q,
+    chainId: input.chainId,
+    indexedMarkets: input.markets.map((market) => ({ venue: market.venueId, poolId: market.poolId })),
+    env: input.env,
+    reader: input.reader,
+    now: input.now,
+    clock: input.clock,
+  });
+  return {
+    assets: input.assets.map((asset) => ({
+      address: asset.address,
+      symbol: asset.symbol,
+      name: asset.name,
+      metadataStatus: asset.metadataStatus,
+    })),
+    markets: input.markets.map((market) => marketView(market, input.assetMap, input.venues)),
+    caSearch: annotated.caSearch,
+    identity,
+  };
+}
+
+export async function searchDiscoveryApi(q: string, chainId = discoveryChainId(), options?: DiscoverySearchOptions) {
   const query = q.trim();
-  if (!query) return { assets: [], markets: [] };
+  const env: LookupEnv = options?.env ?? process.env;
+  const reader = searchReader(options, env);
+  if (!query) return { assets: [], markets: [], identity: null as SearchIdentityResult | null };
   const blocked = discoverySearchShortCircuit({ q: query, chainId });
   if (blocked) {
-    return { assets: [], markets: [], caSearch: blocked.caSearch, queryStatus: blocked.queryStatus };
+    const identity = await identifySearchQuery({
+      q: query,
+      chainId,
+      env,
+      reader,
+      now: options?.now,
+      clock: options?.clock,
+    });
+    return { assets: [], markets: [], caSearch: blocked.caSearch, queryStatus: blocked.queryStatus, identity };
   }
   const addr = normalizeDiscoveryAddress(query);
   const poolId = /^0x[a-fA-F0-9]{64}$/.test(query) ? query.toLowerCase() : null;
-  if (!addr && !poolId && query.length < 2) return { assets: [], markets: [] };
+  if (!addr && !poolId && query.length < 2) return { assets: [], markets: [], identity: null as SearchIdentityResult | null };
+  if (options?.index) {
+    const found = searchDiscovery({
+      q: query,
+      assets: options.index.assets,
+      markets: options.index.markets,
+    });
+    return finishDiscoverySearch({
+      q: query,
+      chainId,
+      assets: found.assets,
+      markets: found.markets,
+      assetMap: new Map(options.index.assets.map((asset) => [asset.id, asset])),
+      venues: new Map((options.index.venues ?? []).map((venue) => [venue.id, venue])),
+      env,
+      reader,
+      now: options.now,
+      clock: options.clock,
+    });
+  }
   const pairParts = query
     .split(/[/\s]+/)
     .map((p) => p.trim())
@@ -450,21 +539,18 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
     markets: markets.map((m) => asMarket(m)!),
   });
   const { assets: assetMap, venues } = await maps(chainId, found.markets);
-  for (const a of found.assets) assetMap.set(a.id, a);
-  const annotated = annotateIndexedSearch(
-    { assets: found.assets, markets: found.markets },
-    { q: query, chainId },
-  );
-  return {
-    assets: found.assets.map((a) => ({
-      address: a.address,
-      symbol: a.symbol,
-      name: a.name,
-      metadataStatus: a.metadataStatus,
-    })),
-    markets: found.markets.map((m) => marketView(m, assetMap, venues)),
-    caSearch: annotated.caSearch,
-  };
+  return finishDiscoverySearch({
+    q: query,
+    chainId,
+    assets: found.assets,
+    markets: found.markets,
+    assetMap,
+    venues,
+    env,
+    reader,
+    now: options?.now,
+    clock: options?.clock,
+  });
 }
 
 export async function getPairGraph(chainId: number, address: string) {

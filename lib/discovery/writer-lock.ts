@@ -8,12 +8,16 @@
  *
  * A crashed process releases the lock only when PostgreSQL observes the
  * dedicated session is gone. SIGKILL cannot run the unlock handler.
- * The Prisma checkpoint uses another connection. A fenced write locks the
- * epoch row in that transaction. An unfenced write can still commit after
- * the lock session dies. See writer-fence.ts.
+ * The commit connection is this same backend. Its transaction also takes
+ * pg_try_advisory_xact_lock on (4663, 910001), which PostgreSQL holds until
+ * that transaction ends. Disconnect aborts the open transaction, so that
+ * backend cannot commit after the lock disappears. Another backend's SQL
+ * can still commit until the deferred commit-fence trigger is installed.
  * The live indexer, backfill, and shard claim this lock before writing.
  */
-import { Client } from "pg";
+import { Client, Pool, type Pool as PgPool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@/lib/generated/prisma/client";
 
 import { DISCOVERY_WRITER_CHAIN_ID } from "./writer-controls";
 import {
@@ -95,9 +99,15 @@ function row<T extends LockRow>(result: { rows: Array<Record<string, unknown>> }
 export type SessionLockHandle = {
   readonly keys: WriterLockKeys;
   readonly backendPid: number;
+  /** Single connection that holds the session lock. Prisma commits must use it. */
+  readonly pool: PgPool | null;
   assertHeld(): Promise<void>;
   /** Increments the shared fence on this same connection. The table must already exist. */
   claimFence(): Promise<WriterFence>;
+  /** Drops the session lock without closing the backend. */
+  unlockKeepSession(): Promise<void>;
+  /** Re-acquires the session lock on this same backend. */
+  relockSession(): Promise<void>;
   release(): Promise<void>;
 };
 
@@ -108,6 +118,7 @@ export async function acquireWriterLockOnClient(
   assertWriterLockKeys(keys);
   let lost = false;
   let released = false;
+  let suspended = false;
   let backendPid = 0;
 
   const fail = (error: Error): never => {
@@ -144,17 +155,35 @@ export async function acquireWriterLockOnClient(
 
   return {
     keys,
+    pool: null,
     get backendPid() {
       return backendPid;
     },
     async claimFence() {
-      if (released || lost) throw new WriterLockLost("Discovery writer lock is no longer held. Refusing the fence claim.");
+      if (released || lost || suspended) throw new WriterLockLost("Discovery writer lock is no longer held. Refusing the fence claim.");
       const claimed = await client.query(WRITER_FENCE_CLAIM_SQL, [keys.classId, DISCOVERY_FENCE_ROLE, backendPid]);
       const epoch = parseFenceEpoch(row(claimed).epoch);
       return writerFenceFromClaim(keys.classId, backendPid, epoch);
     },
-    async assertHeld() {
+    async unlockKeepSession() {
       if (released || lost) throw new WriterLockLost("Discovery writer lock is no longer held. Stopping.");
+      const unlocked = await client.query(WRITER_LOCK_UNLOCK_SQL, [keys.classId, keys.objectId]);
+      if (row(unlocked).unlocked !== true) {
+        lost = true;
+        throw new WriterLockLost("Discovery writer lock unlock did not confirm release.");
+      }
+      suspended = true;
+    },
+    async relockSession() {
+      if (released || lost) throw new WriterLockLost("Discovery writer lock is no longer held. Stopping.");
+      const attempt = await client.query(WRITER_LOCK_TRY_SQL, [keys.classId, keys.objectId]);
+      if (row(attempt).locked !== true) {
+        throw new WriterLockDenied("Discovery writer lock is already held for chain 4663 on this database. Refusing to start.");
+      }
+      suspended = false;
+    },
+    async assertHeld() {
+      if (released || lost || suspended) throw new WriterLockLost("Discovery writer lock is no longer held. Stopping.");
       try {
         const current = await client.query(WRITER_LOCK_PID_SQL);
         if (Number(row(current).pid) !== backendPid) {
@@ -162,7 +191,7 @@ export async function acquireWriterLockOnClient(
           throw new WriterLockLost("Discovery writer lock session changed. Stopping.");
         }
         const still = await client.query(WRITER_LOCK_HELD_SQL, [keys.classId, keys.objectId, backendPid]);
-        if (Number(row(still).held) !== 1) {
+        if (Number(row(still).held) < 1) {
           lost = true;
           throw new WriterLockLost("Discovery writer lock is no longer granted on this session. Stopping.");
         }
@@ -189,26 +218,80 @@ export async function acquireWriterLockOnClient(
   };
 }
 
+function pooledQueryClient(pool: PgPool): DedicatedQueryClient {
+  return {
+    on(event, listener) {
+      if (event === "error") pool.on("error", listener);
+    },
+    async end() {
+      await pool.end();
+    },
+    async query(sql, params) {
+      const client = await pool.connect();
+      const ignore = () => undefined;
+      client.on("error", ignore);
+      try {
+        const result = await client.query(sql, params as unknown[] | undefined);
+        return { rows: result.rows as Array<Record<string, unknown>> };
+      } finally {
+        client.removeListener("error", ignore);
+        client.release();
+      }
+    },
+  };
+}
+
 export async function connectDedicatedWriterLock(input: {
   databaseUrl: string;
   chainId: number;
 }): Promise<SessionLockHandle> {
   const keys = writerLockKeys(input.chainId);
-  const client = new Client({
+  const pool = new Pool({
     connectionString: input.databaseUrl,
+    max: 1,
+    idleTimeoutMillis: 0,
+    connectionTimeoutMillis: 4_000,
     application_name: "dexomo-discovery-writer-lock",
     keepAlive: true,
   });
+  pool.on("error", () => undefined);
+  pool.on("connect", (client) => {
+    client.on("error", () => undefined);
+  });
   try {
-    await client.connect();
-    return await acquireWriterLockOnClient(client, keys);
+    const handle = await acquireWriterLockOnClient(pooledQueryClient(pool), keys);
+    return Object.assign(handle, { pool });
   } catch (err) {
-    await client.end().catch(() => undefined);
+    await pool.end().catch(() => undefined);
     if (err instanceof WriterLockDenied || err instanceof WriterLockLost) throw err;
     throw new WriterLockDenied(
       `Discovery writer lock connection failed. Refusing to start. ${sanitizeDbMessage(err)}`,
     );
   }
+}
+
+/** Prisma and the session lock share one backend. Disconnect aborts its open transaction. */
+export async function openWriterDatabase(connectionString: string): Promise<{
+  prisma: PrismaClient;
+  lock: SessionLockHandle;
+  release: () => Promise<void>;
+}> {
+  const lock = await connectDedicatedWriterLock({
+    databaseUrl: connectionString,
+    chainId: DISCOVERY_WRITER_CHAIN_ID,
+  });
+  if (!lock.pool) throw new WriterLockLost("Discovery writer lock has no commit connection.");
+  const prisma = new PrismaClient({ adapter: new PrismaPg(lock.pool) });
+  return {
+    prisma,
+    lock,
+    async release() {
+      await prisma.$disconnect().catch(() => undefined);
+      await lock.release().catch(async () => {
+        await lock.pool?.end().catch(() => undefined);
+      });
+    },
+  };
 }
 
 export function bindWriterLockLifecycle(

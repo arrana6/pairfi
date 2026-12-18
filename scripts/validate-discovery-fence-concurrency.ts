@@ -21,8 +21,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/generated/prisma/client";
 import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 import { commitIndexerWindow } from "../lib/discovery/indexer-window";
 import { checkpointId } from "../lib/discovery/identity";
@@ -46,6 +44,7 @@ import {
   WriterLockDenied,
   WriterLockLost,
   acquireWriterLockOnClient,
+  openWriterDatabase,
 } from "../lib/discovery/writer-lock";
 import { DISCOVERY_WRITER_CHAIN_ID, LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
 import { assertLoopbackServerAddress } from "./discovery-probe/run";
@@ -432,9 +431,13 @@ async function proveProductionWrites(session: Client, target: Target): Promise<v
   assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "CanonicalBlock"`)).rows[0]?.count), 1);
   assert.equal(Number((await session.query(`SELECT COUNT(*)::int AS count FROM "DiscoveredMarket"`)).rows[0]?.count), 1);
   await session.query("SELECT pg_advisory_unlock(4663, 910001)");
-
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: target.connectionString }) });
+  const writer = await openWriterDatabase(target.connectionString);
+  const prisma = writer.prisma;
   setDiscoveryDatabaseForTests(prisma);
+  await session.query(
+    "UPDATE discovery_writer_fence SET owner_pid = $1 WHERE chain_id = 4663 AND role = $2",
+    [writer.lock.backendPid, DISCOVERY_FENCE_ROLE],
+  );
   try {
     await assert.rejects(
       () => persistCheckpoint({ ...checkpoint, lastBlock: 9n }),
@@ -525,7 +528,7 @@ async function proveProductionWrites(session: Client, target: Target): Promise<v
     console.log(`PASS live production writes on ${target.database}: unfenced checkpoint refused, advisory lock required, failed window rolled back, fenced checkpoint committed, replay rollback, duplicate, competing lock, and stale epoch held the event cursor`);
   } finally {
     setDiscoveryDatabaseForTests(null);
-    await prisma.$disconnect();
+    await writer.release().catch(() => undefined);
     await session.query(`
       DROP TABLE IF EXISTS replay_event;
       DROP TABLE IF EXISTS "DiscoveredMarket";
@@ -541,8 +544,11 @@ function offline(): void {
   assert.equal(CANONICAL_HISTORY_PRUNE_ENABLED, false);
   assert.ok(WRITER_LOCK_GAPS.some((gap) => gap.includes("never calls guardWriterFence")));
   const fenceSource = readFileSync(new URL("../lib/discovery/writer-fence.ts", import.meta.url), "utf8");
-  assert.match(fenceSource, /SELECT epoch FROM discovery_writer_fence/);
+  assert.match(fenceSource, /SELECT epoch,/);
+  assert.match(fenceSource, /FROM pg_locks/);
+  assert.match(fenceSource, /FROM discovery_writer_fence/);
   assert.match(fenceSource, /FOR UPDATE/);
+  assert.match(fenceSource, /WriterSessionLost/);
   const self = readFileSync(new URL(import.meta.url), "utf8");
   const gate = self.indexOf("Live PostgreSQL 16 section was not started");
   const liveCall = self.lastIndexOf("await runLive(");

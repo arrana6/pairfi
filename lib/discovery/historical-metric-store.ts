@@ -84,9 +84,9 @@ function candleEnd(bucket: CandleKey): Date {
 async function touchedMetricBuckets(tx: Sql, fromBlock: bigint, toBlock: bigint): Promise<CandleKey[]> {
   const rows = await tx.$queryRaw<Array<{ poolAddress: string; interval: string; openTime: Date }>>`
     SELECT DISTINCT event."poolAddress" AS "poolAddress", spec.interval,
-      to_timestamp(
+      (to_timestamp(
         (floor(extract(epoch FROM (event.timestamp AT TIME ZONE 'UTC')))::bigint / spec.seconds) * spec.seconds
-      ) AS "openTime"
+      ) AT TIME ZONE 'UTC') AS "openTime"
     FROM "HistoricalV2Event" AS event
     JOIN "CanonicalBlock" AS canonical
       ON canonical.projector = ${EVENT_PROJECTOR}
@@ -340,6 +340,7 @@ export async function commitHistoricalMetricsWindow(input: {
     }
     if (previous && input.toBlock <= previous.lastBlock) {
       await replaceBuckets(tx, rebuilt);
+      await guardWriterFence(tx, fence);
       return { outcome: eventCount > 0n ? "derived" : "empty", cursor: previous };
     }
     if (previous && previous.lastBlock + 1n !== input.fromBlock) {
@@ -364,6 +365,7 @@ export async function commitHistoricalMetricsWindow(input: {
       through,
     };
     await writeMetricCursor(tx, cursor);
+    await guardWriterFence(tx, fence);
     return { outcome: eventCount > 0n ? "derived" : "empty", cursor };
   }, { timeout: 120_000, maxWait: 5_000 });
 }
@@ -394,9 +396,13 @@ export async function rewindHistoricalV2Metrics(
     else rebuilt.push(folded);
   }
   await replaceBuckets(tx, rebuilt);
-  await tx.$executeRaw`DELETE FROM "DiscoveryMetricCursor" WHERE id = ${HISTORICAL_V2_METRIC_CURSOR_ID}`;
   const through = await canonicalBlockTimestamp(tx, input.ancestorNumber);
-  if (!through) return;
+  if (!through) {
+    throw new Error(
+      "Historical metric rewind requires the ancestor canonical timestamp. The metric cursor was not removed.",
+    );
+  }
+  await tx.$executeRaw`DELETE FROM "DiscoveryMetricCursor" WHERE id = ${HISTORICAL_V2_METRIC_CURSOR_ID}`;
   const [sinceRow] = await tx.$queryRaw<Array<{ since: Date | null }>>`
     SELECT MIN(timestamp) AS since FROM "HistoricalV2Event"
     WHERE "chainId" = ${input.chainId} AND "blockNumber" <= ${input.ancestorNumber}`;

@@ -3,7 +3,7 @@
  * Chain identity and the migration flag are checked before any RPC client
  * or database connection. The flag stays false until a separate approval.
  */
-import { discoveryDatabaseUrl } from "@/lib/discovery/db";
+import { bindDiscoveryWriterPool, discoveryDatabaseUrl, releaseDiscoveryWriterPrisma } from "@/lib/discovery/db";
 import {
   assertLiveProductionActivation,
   assertWriterChainEnv,
@@ -126,9 +126,11 @@ export async function bootDiscoveryWriter<T>(
   const writerLock = await connect({ databaseUrl, chainId: DISCOVERY_WRITER_CHAIN_ID });
   const releaseWriterLock = bindWriterLockLifecycle(writerLock);
   try {
+    if (writerLock.pool) await bindDiscoveryWriterPool(writerLock.pool);
     const fence = await writerLock.claimFence();
     return await bindWriterFence(fence, () => run(writerLock));
   } finally {
+    await releaseDiscoveryWriterPrisma();
     await releaseWriterLock();
   }
 }

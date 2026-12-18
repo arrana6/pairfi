@@ -241,7 +241,7 @@ async function main() {
       }
       if (sql.includes("DiscoveryMetricCursor")) return metric.cursor ? [metric.cursor] : [];
       if (sql.includes("pg_database_size")) return [{ bytes: 1n }];
-      if (sql.includes("pg_try_advisory_xact_lock")) return [{ locked: false }];
+      if (sql.includes("pg_try_advisory_xact_lock")) return [{ locked: 1 }];
       return [];
     },
     discoveredMarket: { upsert: async () => { calls.push("market"); } },

@@ -61,6 +61,7 @@
     "validate:discovery-runtime": "tsx scripts/validate-discovery-runtime.ts",
     "validate:discovery-activation": "tsx scripts/validate-discovery-activation.ts",
     "validate:discovery-preflight": "tsx scripts/validate-discovery-preflight.ts",
+    "validate:discovery-writer-reliability": "tsx scripts/validate-discovery-writer-reliability.ts",
     "validate:discovery-activation-readiness": "tsx scripts/validate-discovery-activation-readiness.ts",
     "validate:discovery-writer-controls": "tsx scripts/validate-discovery-writer-controls.ts",
     "discovery:writer:package": "node scripts/discovery-writer/build.mjs",

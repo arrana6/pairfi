@@ -6,8 +6,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../lib/generated/prisma/client";
 import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 import { checkpointId } from "../lib/discovery/identity";
 import { aggregateHistoricalV2Metrics, planHistoricalV2Metrics } from "../lib/discovery/historical-metrics";
@@ -19,6 +17,7 @@ import { commitHistoricalRewind, commitVerifiedReplayWindow } from "../lib/disco
 import { pruneDiscovery } from "../lib/discovery/storage";
 import { startDiscoveryHistoricalMetrics } from "../indexer/discovery/historical-metrics";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
+import { openWriterDatabase } from "../lib/discovery/writer-lock";
 import {
   DISCOVERY_FENCE_ROLE,
   DISCOVERY_FENCE_TABLE_SQL,
@@ -27,7 +26,6 @@ import {
   WriterFenceStale,
   bindWriterFence,
   guardWriterFence,
-  writerFenceFromClaim,
 } from "../lib/discovery/writer-fence";
 
 const POOL = `0x${"ab".repeat(20)}`;
@@ -184,8 +182,7 @@ async function live(): Promise<void> {
   const connectionString = probeUrl();
   const admin = new Client({ connectionString });
   await admin.connect();
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
-  setDiscoveryDatabaseForTests(prisma);
+  let releaseWriter: (() => Promise<void>) | undefined;
   try {
     await admin.query(readFileSync(new URL("../docs/discovery/discovery-v2-history-v1.sql", import.meta.url), "utf8"));
     await admin.query(readFileSync(new URL("../docs/discovery/discovery-v2-metrics-v1.sql", import.meta.url), "utf8"));
@@ -225,8 +222,11 @@ async function live(): Promise<void> {
       `INSERT INTO "DiscoveredMarket" (id, "chainId", "venueId", "poolAddress") VALUES ('4663:uniswap-v2:pool', 4663, 'uniswap-v2', $1)`,
       [POOL],
     );
-    const claimed = await admin.query<{ epoch: string }>(WRITER_FENCE_CLAIM_SQL, [4663, DISCOVERY_FENCE_ROLE, 1]);
-    const fence = writerFenceFromClaim(4663, 1, BigInt(String(claimed.rows[0]?.epoch)));
+    const writer = await openWriterDatabase(connectionString);
+    releaseWriter = () => writer.release();
+    const prisma = writer.prisma;
+    setDiscoveryDatabaseForTests(prisma);
+    const fence = await writer.lock.claimFence();
     const checkpoint = {
       id: checkpointId(4663, "uniswap-v2-events"),
       chainId: 4663,
@@ -438,7 +438,7 @@ async function live(): Promise<void> {
     console.log("PASS durable V2 metrics on dexomo_probe_v2_history: volume 7/13, replay, rollback, empty window, retention, reorg to 5/9, unverified block, stale epoch");
   } finally {
     setDiscoveryDatabaseForTests(null);
-    await prisma.$disconnect();
+    await releaseWriter?.().catch(() => undefined);
     await admin.end();
   }
 }

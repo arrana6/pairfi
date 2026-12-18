@@ -79,6 +79,7 @@ export type SearchPayload = {
   }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
+  identity?: import("@/lib/discovery/ca-search-integration").SearchIdentityResult | null;
   meta: DataMeta;
 };
 

@@ -1,4 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
+import type { Pool } from "pg";
 import { PrismaClient } from "@/lib/generated/prisma/client";
 import { hostedPublicWebRuntime } from "@/lib/server/hosted-environment";
 
@@ -78,6 +79,19 @@ export function discoveryDatabaseUrl(env: Record<string, string | undefined> = p
 }
 
 let testDatabase: PrismaClient | null = null;
+let writerDatabase: PrismaClient | null = null;
+
+/** Binds authoritative commits to the backend that holds the writer lock. */
+export async function bindDiscoveryWriterPool(pool: Pool): Promise<void> {
+  await releaseDiscoveryWriterPrisma();
+  writerDatabase = new PrismaClient({ adapter: new PrismaPg(pool) });
+}
+
+export async function releaseDiscoveryWriterPrisma(): Promise<void> {
+  const current = writerDatabase;
+  writerDatabase = null;
+  if (current) await current.$disconnect().catch(() => undefined);
+}
 
 /** Fixture scripts only. The production indexer refuses the override and opens pairfi_discovery. */
 export function discoveryTestDatabaseIsOverridden(): boolean {
@@ -111,6 +125,7 @@ function database() {
     throw new Error("Hosted Preview cannot open DISCOVERY_DATABASE_URL. Discovery data stays on the discovery API.");
   }
   if (testDatabase) return testDatabase;
+  if (writerDatabase) return writerDatabase;
   client ??= globalForDiscovery.discoveryPrisma ?? createClient();
   if (process.env.NODE_ENV !== "production") globalForDiscovery.discoveryPrisma = client;
   return client;

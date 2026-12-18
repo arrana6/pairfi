@@ -2,6 +2,10 @@
  * Contract-address search planning.
  * Index rows are not chain existence, token type, or pool coverage.
  * This module does not open RPC, PostgreSQL, or a wallet.
+ *
+ * The HTTP search path keeps this annotation for index rows. Chain identity
+ * is a separate field from ca-search-integration.ts. existenceLookup stays
+ * "not_performed" here. See CONTRACT_ADDRESS_SEARCH_WIRING.
  */
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { invalidHexMarketQuery, normalizeDiscoveryAddress } from "@/lib/discovery/identity";

@@ -15,6 +15,7 @@ import { completeCanonicalHeaders, type HistoricalV2EventDraft } from "@/lib/dis
 import type { CanonicalRecord } from "@/lib/discovery/canonical-store";
 import {
   REPLAY_MAX_PAIRS,
+  hashAtAncestor,
   poolDiscoveryCoverageBlock,
   resolveHistoricalReplayControls,
   runHistoricalReplayLoop,
@@ -138,8 +139,10 @@ export async function runDiscoveryHistoricalReplay(input: {
         durable: true,
         readHeader: (number) => input.client.getBlock({ blockNumber: number }),
       });
-      const tip = canonicalJournal.tip(discoveryProjector(chainId, V2_EVENT_VENUE_ID));
-      if (assessed.rewound) return { ...assessed, ancestorHash: tip?.hash ?? null };
+      if (assessed.rewound) {
+        const headers = canonicalJournal.list(discoveryProjector(chainId, V2_EVENT_VENUE_ID));
+        return { ...assessed, ancestorHash: hashAtAncestor(headers, assessed.ancestor) };
+      }
       const headers = new Map<bigint, { timestamp: Date; hash: string; parentHash: string }>();
       const readHeader = async (number: bigint): Promise<CanonicalRecord> => {
         const header = await blockHeader(input.client, headers, number);

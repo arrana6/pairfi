@@ -109,6 +109,16 @@ export function resolveHistoricalReplayControls(env: Record<string, string | und
   return { from, to, maxWindows };
 }
 
+/** The surviving header at the ancestor. A later journal tip is not that hash. */
+export function hashAtAncestor(
+  headers: readonly { number: bigint; hash: string }[],
+  ancestor: bigint | null,
+): string | null {
+  if (ancestor == null) return null;
+  const match = headers.find((header) => header.number === ancestor);
+  return match ? match.hash.toLowerCase() : null;
+}
+
 /** The furthest pool-discovery cursor. A missing cursor is not coverage. */
 export function poolDiscoveryCoverageBlock(
   cursors: Array<{ lastBlock: bigint } | null | undefined>,

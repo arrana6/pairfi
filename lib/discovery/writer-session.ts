@@ -3,7 +3,7 @@
  * The advisory lock and the fence claim are released when the function returns.
  * A busy lock is not a license to write without an epoch.
  */
-import { discoveryDatabaseUrl } from "@/lib/discovery/db";
+import { bindDiscoveryWriterPool, discoveryDatabaseUrl, releaseDiscoveryWriterPrisma } from "@/lib/discovery/db";
 import { assertLiveProductionActivation, DISCOVERY_WRITER_CHAIN_ID } from "@/lib/discovery/writer-controls";
 import { bindWriterFence, requireDiscoveryFence } from "@/lib/discovery/writer-fence";
 import { WriterLockDenied, connectDedicatedWriterLock } from "@/lib/discovery/writer-lock";
@@ -18,9 +18,11 @@ export async function withDiscoveryOwnership<T>(fn: () => Promise<T>): Promise<T
     chainId: DISCOVERY_WRITER_CHAIN_ID,
   });
   try {
+    if (lock.pool) await bindDiscoveryWriterPool(lock.pool);
     const fence = await lock.claimFence();
     return await bindWriterFence(fence, fn);
   } finally {
+    await releaseDiscoveryWriterPrisma();
     await lock.release();
   }
 }

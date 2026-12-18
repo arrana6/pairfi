@@ -3,6 +3,7 @@ import type { SearchPayload } from "@/lib/data/types";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
+import { presentContractSearch } from "@/lib/home/search-identity";
 
 type MarketHit = SearchPayload["markets"][number];
 type TokenHit = NonNullable<SearchPayload["tokens"]>[number];
@@ -38,10 +39,14 @@ function uniqMarkets(markets: MarketHit[]): MarketHit[] {
   return out;
 }
 
-export async function mergeDiscoverySearch(base: SearchPayload, q: string, options: { requireDiscovery?: boolean } = {}): Promise<SearchPayload> {
+export async function mergeDiscoverySearch(
+  base: SearchPayload,
+  q: string,
+  options: { requireDiscovery?: boolean; discovery?: Parameters<typeof searchDiscoveryApi>[2] } = {},
+): Promise<SearchPayload> {
   let discovered: Awaited<ReturnType<typeof searchDiscoveryApi>>;
   try {
-    discovered = await searchDiscoveryApi(q);
+    discovered = await searchDiscoveryApi(q, undefined, options.discovery);
   } catch (error) {
     if (options.requireDiscovery) throw error;
     return base;
@@ -119,9 +124,34 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
     }
   }
 
+  const identity = discovered.identity ?? null;
+  const presented = presentContractSearch(identity, q, markets);
+  if (
+    addr &&
+    presented &&
+    identity?.contractExists === true &&
+    (identity.resolution === "erc20_compatible" || identity.resolution === "partial_metadata") &&
+    !tokenMap.has(`4663:${addr}`)
+  ) {
+    const related = markets.filter(
+      (m) => m.baseAddress?.toLowerCase() === addr || m.quoteAddress?.toLowerCase() === addr,
+    );
+    tokenMap.set(`4663:${addr}`, {
+      address: addr,
+      symbol: presented.symbol ?? `${addr.slice(0, 6)}…`,
+      name: presented.name ?? presented.heading,
+      creator: "",
+      marketCount: related.length,
+      source: "discovery",
+      href: discovered.assets?.some((asset) => asset.address.toLowerCase() === addr) ? `/discovery/assets/${addr}` : undefined,
+      markets: markPrimary(related),
+    });
+  }
+
   return {
     ...base,
     markets,
     tokens: [...tokenMap.values()].slice(0, 10),
+    identity,
   };
 }

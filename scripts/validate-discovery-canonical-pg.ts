@@ -8,8 +8,6 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "@/lib/generated/prisma/client";
 import { CanonicalJournal, canonicalJournal } from "@/lib/discovery/canonical-journal";
 import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
 import { commitCanonicalRewind } from "@/lib/discovery/canonical-rewind";
@@ -25,6 +23,7 @@ import { loadCanonicalBlocks, persistCanonicalBlocks, pruneExpiredCanonicalBlock
 import { setDiscoveryDatabaseForTests } from "@/lib/discovery/db";
 import { persistV2LiquiditySnapshots } from "@/lib/discovery/liquidity-evidence";
 import { pruneDiscovery } from "@/lib/discovery/storage";
+import { openWriterDatabase, type SessionLockHandle } from "@/lib/discovery/writer-lock";
 import {
   WriterFenceRequired,
   WriterFenceStale,
@@ -41,6 +40,7 @@ const database = "dexomo_canonical_test";
 const dir = mkdtempSync(join(tmpdir(), "dexomo-pg16-i4-"));
 const url = `postgresql://postgres@127.0.0.1:${port}/${database}`;
 const fence: WriterFence = { chainId: 4663, role: "discovery-4663", epoch: 7n, ownerPid: 1 };
+let writerLock: SessionLockHandle | undefined;
 
 function hash(n: number, salt = 1): string {
   return `0x${(salt * 1_000_000 + n).toString(16).padStart(64, "0")}`;
@@ -115,13 +115,18 @@ async function main() {
       PRIMARY KEY (chain_id, role));
     INSERT INTO discovery_writer_fence VALUES (4663, 'discovery-4663', 7, 0);
   `);
+  const writer = await openWriterDatabase(url);
+  writerLock = writer.lock;
+  await admin.query("UPDATE discovery_writer_fence SET owner_pid = $1 WHERE chain_id = 4663 AND role = 'discovery-4663'", [
+    writerLock.backendPid,
+  ]);
   const marketId = "4663:uniswap-v2:0x1111111111111111111111111111111111111111";
   await admin.query(`INSERT INTO "DiscoveredMarket" (id,"chainId","marketKey","venueRowId","venueId","poolId","baseAssetId","quoteAssetId",
     currency0,currency1,"createdBlock","createdAt","discoveredAt",status,classification,"tradeCount","buyCount","sellCount","updatedAt")
     VALUES ($1,4663,$1,'4663:uniswap-v2','uniswap-v2',$2,'4663:base','4663:quote','0xbase','0xquote',1,now(),now(),'ACTIVE','OTHER_SUPPORTED_DEX',2,1,1,now())`,
     [marketId, "0x1111111111111111111111111111111111111111"]);
 
-  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const client = writer.prisma;
   setDiscoveryDatabaseForTests(client);
   requireDiscoveryFence();
 
@@ -255,6 +260,10 @@ async function main() {
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), beforeDeep);
   assert.equal((await admin.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState"`)).rows[0].lastBlock, "80");
 
+  const heldLock = writerLock;
+  if (!heldLock) throw new Error("canonical writer lock was not acquired");
+  await heldLock.unlockKeepSession();
+
   const holder = new Client({ connectionString: url });
   const waiter = new Client({ connectionString: url });
   holder.on("error", () => undefined);
@@ -272,21 +281,22 @@ async function main() {
   await waiter.query("COMMIT");
   await holder.end();
   await waiter.end();
+  await heldLock.relockSession();
 
-  const lock = new Client({ connectionString: url });
-  const writer = new Client({ connectionString: url });
-  lock.on("error", () => undefined);
-  writer.on("error", () => undefined);
-  await lock.connect();
-  await writer.connect();
-  await lock.query("SELECT pg_advisory_lock(4663, 910002)");
-  await writer.query("BEGIN");
-  await writer.query("SELECT epoch FROM discovery_writer_fence WHERE chain_id = 4663 AND role = 'discovery-4663' FOR UPDATE");
-  await writer.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v2',4663,500,$1,$2)`, [hash(500), hash(499)]);
-  await lock.end();
-  await writer.query("COMMIT");
+  const sideLock = new Client({ connectionString: url });
+  const rawWriter = new Client({ connectionString: url });
+  sideLock.on("error", () => undefined);
+  rawWriter.on("error", () => undefined);
+  await sideLock.connect();
+  await rawWriter.connect();
+  await sideLock.query("SELECT pg_advisory_lock(4663, 910002)");
+  await rawWriter.query("BEGIN");
+  await rawWriter.query("SELECT epoch FROM discovery_writer_fence WHERE chain_id = 4663 AND role = 'discovery-4663' FOR UPDATE");
+  await rawWriter.query(`INSERT INTO "CanonicalBlock" (projector,"chainId",number,hash,"parentHash") VALUES ('discovery:4663:uniswap-v2',4663,500,$1,$2)`, [hash(500), hash(499)]);
+  await sideLock.end();
+  await rawWriter.query("COMMIT");
   assert.equal(Number((await admin.query(`SELECT count(*) FROM "CanonicalBlock" WHERE number = 500`)).rows[0].count), 1);
-  await writer.end();
+  await rawWriter.end();
   await admin.query("UPDATE discovery_writer_fence SET epoch = 8");
   await assert.rejects(
     () => bindWriterFence(fence, () => client.$transaction(async (tx) => {
@@ -493,7 +503,8 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   process.exitCode = 1;
-}).finally(() => {
+}).finally(async () => {
+  await writerLock?.release().catch(() => undefined);
   resetDiscoveryFenceForTests();
   setDiscoveryDatabaseForTests(null);
   spawnSync("pg_ctl", ["-D", dir, "stop", "-m", "immediate"]);

@@ -227,6 +227,7 @@ export async function commitVerifiedCanonicalResync(input: {
         "Canonical resync would have moved the checkpoint. The transaction was aborted.",
       );
     }
+    await guardWriterFence(tx, fence);
     return { written, checkpointBlock: input.checkpointBlock };
   }, { timeout: 30_000, maxWait: 5_000 });
 }

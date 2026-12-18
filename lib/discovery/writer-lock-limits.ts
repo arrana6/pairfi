@@ -14,6 +14,7 @@ export const WRITER_LOCK_GAPS = [
   "discovery_writer_fence is not on pairfi_discovery; disposable proof clusters are removed after each run",
   "publishDiscoveryHead is disabled because the native checkpoint has no monotonic publication version and lives on another database",
   "a transaction that never calls guardWriterFence can still commit after the advisory lock session dies",
+  "direct SQL on another backend can still commit until docs/discovery/discovery-writer-commit-fence-v1.sql is applied; that migration is not applied",
   "discoveryDatabaseUrl refuses dexomo_writer_lock_test, so the writer process cannot be pointed at the disposable database",
   "SIGKILL release timing was measured only on a local disposable cluster",
 ] as const;
