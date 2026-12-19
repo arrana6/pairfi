@@ -96,7 +96,9 @@ export async function GET(req: NextRequest) {
   try {
     const merged = await mergeDiscoverySearch(base, q, { requireDiscovery: true });
     const warning = [nativeWarning, unavailable].filter(Boolean).join(" ");
-    const hasDiscovery = merged.markets.some((market) => market.source === "discovery") || (merged.tokens ?? []).some((token) => token.source === "discovery");
+    const hasDiscovery = merged.markets.some((market) => market.source === "discovery")
+      || (merged.tokens ?? []).some((token) => token.source === "discovery")
+      || merged.identity != null;
     if (!native.ok && !hasDiscovery) return error(PUBLIC_COPY.nativeUnavailable, native.status || 503);
     return json({ ...merged, ...(warning ? { warning } : {}) });
   } catch {
