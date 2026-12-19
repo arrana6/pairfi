@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSearch, useTerminalMarkets, type HomeMarketRow, type TerminalIndexerFreshness, type TerminalMarketsResponse } from "@/hooks/use-api";
 import { PUBLIC_COPY } from "@/lib/home/public-copy";
 import { classifySearchEvidence, searchEvidenceMessage } from "@/lib/product/search-evidence";
+import { presentContractSearch } from "@/lib/home/search-identity";
 import { BOARD_PRICE_PROVENANCE_WARNING } from "@/lib/discovery/price-provenance";
 import { unavailableBoardActions } from "@/components/terminal/board-empty-actions";
 import { formatCount, formatPercent, formatQuotePrice, formatUsd } from "@/lib/format";
@@ -446,6 +447,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
   if (loading && !data) {
     return <div className="p-4"><Skeleton className="h-40 w-full" /></div>;
   }
+  const contract = presentContractSearch(data?.identity, query, markets);
   const evidence = data?.queryStatus === "invalid_address"
     ? "invalid"
     : classifySearchEvidence({
@@ -454,12 +456,23 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
         error: error && !data,
         indexedHit: markets.length > 0,
       });
-  if (evidence !== "indexed") {
+  if (evidence !== "indexed" && !contract) {
     return <div role="status" className="p-8 text-center text-sm text-muted-foreground">{searchEvidenceMessage(evidence, "terminal")}</div>;
   }
   return (
     <>
-      <p role="status" className="px-3 pt-3 text-xs text-muted-foreground">{searchEvidenceMessage("indexed", "terminal")}</p>
+      {contract ? (
+        <div role="status" className="px-3 pt-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">{contract.heading}</p>
+          <p className="mt-1">{contract.detail}</p>
+          {contract.symbol || contract.name ? <p className="mt-1">{[contract.symbol, contract.name].filter(Boolean).join(" · ")}</p> : null}
+          <p className="mt-1">{contract.absentFromIndex ? "No indexed market. The contract identification stands on its own." : `${contract.indexedMarketCount} indexed markets.`}</p>
+          <p>{contract.liquidity.label}</p>
+        </div>
+      ) : (
+        <p role="status" className="px-3 pt-3 text-xs text-muted-foreground">{searchEvidenceMessage("indexed", "terminal")}</p>
+      )}
+      {evidence !== "indexed" ? null : <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF]">
@@ -515,6 +528,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
           );
         })}
       </ul>
+      </>}
     </>
   );
 }

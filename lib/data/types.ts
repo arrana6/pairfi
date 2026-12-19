@@ -83,6 +83,7 @@ export type SearchPayload = {
   creators: { wallet: string; markets: number }[];
   meta: DataMeta;
   queryStatus?: "invalid_address";
+  identity?: import("@/lib/discovery/ca-search-integration").SearchIdentityResult | null;
 };
 
 export type StatsResult = Stats & { meta: DataMeta };

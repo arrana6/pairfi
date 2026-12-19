@@ -239,6 +239,7 @@ export type SearchResult = {
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
   queryStatus?: "invalid_address";
+  identity?: import("@/lib/discovery/ca-search-integration").SearchIdentityResult | null;
 };
 
 export type HomeMarketRow = {

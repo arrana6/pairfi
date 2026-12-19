@@ -12,6 +12,7 @@ import {
 } from "./terminal-boards";
 import { catalogBoundsActive } from "@/lib/home/ranking";
 import { invalidHexMarketQuery } from "./identity";
+import { withSearchIdentity } from "./ca-search-integration";
 export { asMarket, maps, volume24h, getPairGraph, getPairPassport, getMarketPassport } from "./queries-local";
 const query = (values:Record<string,unknown>) => new URLSearchParams(Object.entries(values).filter(([,v])=>v!==null&&v!==undefined).map(([k,v])=>[k,String(v)])).toString();
 const marketPath=(chainId:number,venueId:string,poolId:string)=>`markets/${chainId}/${encodeURIComponent(venueId)}/${encodeURIComponent(poolId)}`;
@@ -113,10 +114,18 @@ export async function getDiscoveryAsset(...args:Parameters<typeof local.getDisco
   return readDiscovery(`assets/${encodeURIComponent(args[1])}`, () => local.getDiscoveryAsset(...args));
 }
 export async function searchDiscoveryApi(...args:Parameters<typeof local.searchDiscoveryApi>):Promise<Awaited<ReturnType<typeof local.searchDiscoveryApi>>> {
-  if (typeof args[0] === "string" && invalidHexMarketQuery(args[0])) {
-    return { assets: [], markets: [], queryStatus: "invalid_address" };
+  const q = typeof args[0] === "string" ? args[0] : "";
+  const remote = hostedEnvironment() || oracleConfigured();
+  const invalid = typeof args[0] === "string" && invalidHexMarketQuery(args[0]);
+  const payload = invalid || args[2]?.index
+    ? await local.searchDiscoveryApi(...args)
+    : await readDiscovery(`search?${query({q:args[0]})}`, () => local.searchDiscoveryApi(...args));
+  // Hosted search fills identity on this dApp after the remote catalog read.
+  // Local search already attaches identity. withSearchIdentity reuses it.
+  if (remote || (payload && typeof payload === "object" && !("identity" in payload))) {
+    return withSearchIdentity(q, args[1], payload, args[2]);
   }
-  return readDiscovery(`search?${query({q:args[0]})}`, () => local.searchDiscoveryApi(...args));
+  return payload;
 }
 export async function discoveryStatus():Promise<Awaited<ReturnType<typeof local.discoveryStatus>>> {
   return readDiscovery("status", () => local.discoveryStatus());

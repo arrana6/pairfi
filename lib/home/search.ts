@@ -3,6 +3,7 @@ import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 import { discoveryAssetHref, discoveryMarketHref, marketRefFrom } from "@/lib/terminal/market-ref";
+import { presentContractSearch } from "@/lib/home/search-identity";
 
 type MarketHit = SearchPayload["markets"][number];
 type TokenHit = NonNullable<SearchPayload["tokens"]>[number];
@@ -73,10 +74,14 @@ function discoveryMarketHitHref(m: {
  * Discovery rows use canonical `discoveryMarketHref` / `discoveryAssetHref` links.
  * Address and V4 PoolId queries match checksummed and lowercase forms via the Discovery search API.
  */
-export async function mergeDiscoverySearch(base: SearchPayload, q: string, options: { requireDiscovery?: boolean } = {}): Promise<SearchPayload> {
+export async function mergeDiscoverySearch(
+  base: SearchPayload,
+  q: string,
+  options: { requireDiscovery?: boolean; discovery?: Parameters<typeof searchDiscoveryApi>[2] } = {},
+): Promise<SearchPayload> {
   let discovered: Awaited<ReturnType<typeof searchDiscoveryApi>>;
   try {
-    discovered = await searchDiscoveryApi(q);
+    discovered = await searchDiscoveryApi(q, undefined, options.discovery);
   } catch (error) {
     if (options.requireDiscovery) throw error;
     return base;
@@ -154,11 +159,36 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
     }
   }
 
+  const identity = "identity" in discovered ? discovered.identity ?? null : null;
+  const presented = presentContractSearch(identity, q, markets);
+  if (
+    addr &&
+    presented &&
+    identity?.contractExists === true &&
+    (identity.resolution === "erc20_compatible" || identity.resolution === "partial_metadata") &&
+    !tokenMap.has(`4663:${addr}`)
+  ) {
+    const related = markets.filter(
+      (m) => m.baseAddress?.toLowerCase() === addr || m.quoteAddress?.toLowerCase() === addr,
+    );
+    tokenMap.set(`4663:${addr}`, {
+      address: addr,
+      symbol: presented.symbol ?? `${addr.slice(0, 6)}…`,
+      name: presented.name ?? presented.heading,
+      creator: "",
+      marketCount: related.length,
+      source: "discovery",
+      href: discovered.assets?.some((asset) => asset.address.toLowerCase() === addr) ? discoveryAssetHref(addr) : undefined,
+      markets: markPrimary(related),
+    });
+  }
+
   return {
     ...base,
     markets,
     tokens: [...tokenMap.values()].slice(0, 10),
     ...("queryStatus" in discovered && discovered.queryStatus ? { queryStatus: discovered.queryStatus } : {}),
+    identity,
   };
 }
 
@@ -166,7 +196,10 @@ export async function mergeDiscoverySearch(base: SearchPayload, q: string, optio
  * Discovery-only search payload for the 4663 terminal surface.
  * Never includes native DEXOMO (46630) rows.
  */
-export async function discoveryOnlySearch(q: string): Promise<SearchPayload> {
+export async function discoveryOnlySearch(
+  q: string,
+  options: { discovery?: Parameters<typeof searchDiscoveryApi>[2] } = {},
+): Promise<SearchPayload> {
   const empty = {
     markets: [],
     assets: [],
@@ -174,5 +207,5 @@ export async function discoveryOnlySearch(q: string): Promise<SearchPayload> {
     narratives: [],
     creators: [],
   } as unknown as SearchPayload;
-  return mergeDiscoverySearch(empty, q, { requireDiscovery: true });
+  return mergeDiscoverySearch(empty, q, { requireDiscovery: true, discovery: options.discovery });
 }

@@ -9,6 +9,7 @@ import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
 import { formatUsd, shortAddress } from "@/lib/format";
 import { looksLikeContractAddress, looksLikeV4PoolId, searchMatchKind, searchMatchLabel } from "@/lib/product/graduation";
 import { classifySearchEvidence, searchEvidenceMessage } from "@/lib/product/search-evidence";
+import { presentContractSearch } from "@/lib/home/search-identity";
 import { activeMarketSource } from "@/components/terminal-ui";
 import { cn } from "@/lib/utils";
 
@@ -101,6 +102,7 @@ export function GlobalSearch({
   const hasResults = rows.length > 0;
   const looksLikeAddress = looksLikeContractAddress(debounced);
   const looksLikePoolId = looksLikeV4PoolId(debounced);
+  const contract = presentContractSearch(data?.identity, debounced, data?.markets ?? []);
   const placeholder = "Search markets";
   const idleHint = terminalScope
     ? "Search Uniswap V2 and V4 pools on Robinhood Chain (4663) by name, symbol, token address, pool address, or V4 PoolId. Trading is not enabled."
@@ -154,7 +156,16 @@ export function GlobalSearch({
           {!isError && !data ? (
             <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Searching indexed markets…</p>
           ) : null}
-          {!hasResults && !isError && data ? (
+          {contract ? (
+            <div role="status" className="px-3 py-2 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">{contract.heading}</p>
+              <p className="mt-1">{contract.detail}</p>
+              {contract.symbol || contract.name ? <p className="mt-1">{[contract.symbol, contract.name].filter(Boolean).join(" · ")}</p> : null}
+              <p className="mt-1">{contract.absentFromIndex ? "No indexed market. The contract identification stands on its own." : `${contract.indexedMarketCount} indexed markets.`}</p>
+              <p>{contract.liquidity.label}</p>
+            </div>
+          ) : null}
+          {!hasResults && !contract && !isError && data ? (
             <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
               {searchEvidenceMessage(
                 data.queryStatus === "invalid_address"
@@ -169,7 +180,7 @@ export function GlobalSearch({
               )}
             </p>
           ) : null}
-          {hasResults && data ? (
+          {hasResults && data && !contract ? (
             <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
               {searchEvidenceMessage("indexed", terminalScope ? "terminal" : "markets")}
             </p>

@@ -1,0 +1,1040 @@
+{
+  "chainId": 4663,
+  "description": "Offline Robinhood Chain contract-identification transcripts. No URL, socket, or database.",
+  "selectors": {
+    "decimals": "0x313ce567",
+    "symbol": "0x95d89b41",
+    "name": "0x06fdde03"
+  },
+  "bounds": {
+    "timeoutMs": 800,
+    "maxCalls": 6,
+    "maxInFlight": 1,
+    "maxCodeBytes": 24576,
+    "maxReturnBytes": 256
+  },
+  "cases": [
+    {
+      "id": "erc20-abi-string",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "C",
+          "G"
+        ],
+        "calls": 6,
+        "getCodeCalls": 1,
+        "block": 8928,
+        "proxySuspected": false,
+        "metadataStatus": "token_interface",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "ok",
+          "name": "ok"
+        },
+        "values": {
+          "decimals": 18,
+          "symbol": "ABC",
+          "name": "Example"
+        }
+      }
+    },
+    {
+      "id": "erc20-bytes32",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x5553444700000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x4578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "C",
+          "G"
+        ],
+        "calls": 6,
+        "metadataStatus": "nonstandard",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "ok",
+          "name": "ok"
+        },
+        "values": {
+          "decimals": 18,
+          "symbol": "USDG",
+          "name": "Example"
+        }
+      }
+    },
+    {
+      "id": "erc20-zero-decimals",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "metadataStatus": "nonstandard",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "ok",
+          "name": "ok"
+        },
+        "values": {
+          "decimals": 0,
+          "symbol": "ABC",
+          "name": "Example"
+        }
+      }
+    },
+    {
+      "id": "partial-reverted-strings",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "revert",
+          "0x06fdde03": "revert"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "outcomeNot": [
+          "A",
+          "C",
+          "G"
+        ],
+        "calls": 6,
+        "metadataStatus": "not_a_token_interface",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "reverted",
+          "name": "reverted"
+        },
+        "values": {
+          "decimals": 18
+        },
+        "absentValues": [
+          "symbol",
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "partial-malformed-decimals",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000063",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "metadata": {
+          "decimals": "malformed",
+          "symbol": "ok",
+          "name": "ok"
+        },
+        "values": {
+          "symbol": "ABC",
+          "name": "Example"
+        },
+        "absentValues": [
+          "decimals"
+        ]
+      }
+    },
+    {
+      "id": "partial-revert-payload",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000026e6f000000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "malformed",
+          "name": "ok"
+        },
+        "values": {
+          "decimals": 18,
+          "name": "Example"
+        },
+        "absentValues": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "partial-whitespace-symbol",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000032020200000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "malformed",
+          "name": "ok"
+        },
+        "absentValues": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "partial-angle-symbol",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000003413c420000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "malformed",
+          "name": "ok"
+        },
+        "absentValues": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "partial-oversized-return",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0xabababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "partial_metadata",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "malformed",
+          "name": "ok"
+        },
+        "absentValues": [
+          "symbol"
+        ]
+      }
+    },
+    {
+      "id": "unsupported-all-reverted",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "revert",
+          "0x95d89b41": "revert",
+          "0x06fdde03": "revert"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "outcomeNot": [
+          "A"
+        ],
+        "metadataStatus": "not_a_token_interface",
+        "metadata": {
+          "decimals": "reverted",
+          "symbol": "reverted",
+          "name": "reverted"
+        },
+        "absentValues": [
+          "decimals",
+          "symbol",
+          "name"
+        ]
+      }
+    },
+    {
+      "id": "no-code-empty",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "no_deployed_contract",
+        "contractExists": false,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "A",
+        "calls": 3,
+        "callCount": 0,
+        "getCodeCalls": 1
+      }
+    },
+    {
+      "id": "no-code-zero-word",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x00",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "no_deployed_contract",
+        "contractExists": false,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "A",
+        "callCount": 0
+      }
+    },
+    {
+      "id": "no-code-odd-zero",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x0",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "no_deployed_contract",
+        "contractExists": false,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "A",
+        "callCount": 0
+      }
+    },
+    {
+      "id": "invalid-address",
+      "query": "0x1234",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "invalid_address",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "invalid",
+        "outcomeCode": "UNVERIFIED",
+        "calls": 0,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "v4-pool-id",
+      "query": "0xabababababababababababababababababababababababababababababababab",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "v4_pool_id",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 0,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "wrong-chain",
+      "query": "0x1111111111111111111111111111111111111111",
+      "requestedChainId": 46630,
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "wrong_chain",
+        "outcomeCode": "UNVERIFIED",
+        "calls": 0,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "rpc-throw-chain",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": "throw",
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "rpc_unavailable",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 1,
+        "getCodeCalls": 0,
+        "timedOut": false
+      }
+    },
+    {
+      "id": "rpc-throw-metadata",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "throw",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "rpc_unavailable",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "B"
+        ],
+        "timedOut": false,
+        "getCodeCalls": 1
+      }
+    },
+    {
+      "id": "provider-wrong-chain",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 1,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "disagreement": true,
+        "calls": 1,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "provider-string-chain",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": "4663",
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "disagreement": true,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "malformed-block",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": "latest",
+        "code": "0x60806040",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 2,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "malformed-code",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0xgg",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 3,
+        "callCount": 0
+      }
+    },
+    {
+      "id": "odd-length-code",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0xabc",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "callCount": 0
+      }
+    },
+    {
+      "id": "oversized-code",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "oversized",
+        "calls": {}
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 3,
+        "callCount": 0
+      }
+    },
+    {
+      "id": "budget-timeout",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        },
+        "advanceClockMs": 300
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "rpc_unavailable",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "G"
+        ],
+        "timedOut": true,
+        "calls": 3,
+        "getCodeCalls": 1,
+        "callCount": 0
+      }
+    },
+    {
+      "id": "proxy-eip1167",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "G"
+        ],
+        "proxySuspected": true,
+        "metadataStatus": "nonstandard",
+        "metadata": {
+          "decimals": "ok",
+          "symbol": "ok",
+          "name": "ok"
+        },
+        "values": {
+          "symbol": "ABC",
+          "name": "Example",
+          "decimals": 18
+        }
+      }
+    },
+    {
+      "id": "proxy-eip1967",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x6080360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeNot": [
+          "G"
+        ],
+        "proxySuspected": true,
+        "metadataStatus": "nonstandard"
+      }
+    },
+    {
+      "id": "proxy-without-metadata",
+      "query": "0x1111111111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3",
+        "calls": {
+          "0x313ce567": "revert",
+          "0x95d89b41": "revert",
+          "0x06fdde03": "revert"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "unsupported_or_inconclusive",
+        "contractExists": true,
+        "supportedToken": false,
+        "lookupKind": "address",
+        "outcomeCode": "B",
+        "proxySuspected": true,
+        "metadata": {
+          "decimals": "reverted",
+          "symbol": "reverted",
+          "name": "reverted"
+        }
+      }
+    },
+    {
+      "id": "known-factory-silence",
+      "query": "0x1111111111111111111111111111111111111111",
+      "chainObservations": {
+        "supportedPoolOnChain": false,
+        "protocolCoverage": "known_factories_only",
+        "priceVerified": true,
+        "liquidityVerified": true
+      },
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "C",
+          "G"
+        ]
+      }
+    },
+    {
+      "id": "index-rows-are-not-eligibility",
+      "query": "0x1111111111111111111111111111111111111111",
+      "indexedMarkets": [
+        {
+          "venue": "uniswap-v2",
+          "poolId": "0xabababababababababababababababababababababababababababababababab"
+        }
+      ],
+      "chainObservations": {
+        "priceVerified": true,
+        "liquidityVerified": true
+      },
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A",
+          "C",
+          "E",
+          "F",
+          "G"
+        ]
+      }
+    },
+    {
+      "id": "disabled",
+      "query": "0x1111111111111111111111111111111111111111",
+      "enabled": false,
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "not_read",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 0,
+        "getCodeCalls": 0
+      }
+    },
+    {
+      "id": "missing-provider",
+      "query": "0x1111111111111111111111111111111111111111",
+      "omitProvider": true,
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "rpc_unavailable",
+        "contractExists": null,
+        "supportedToken": null,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "outcomeNot": [
+          "A"
+        ],
+        "calls": 0
+      }
+    },
+    {
+      "id": "mixed-case-address",
+      "query": "0xABCDEF1111111111111111111111111111111111",
+      "reader": {
+        "chainId": 4663,
+        "blockNumber": 8928,
+        "code": "0x60806040",
+        "calls": {
+          "0x313ce567": "0x0000000000000000000000000000000000000000000000000000000000000012",
+          "0x95d89b41": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000034142430000000000000000000000000000000000000000000000000000000000",
+          "0x06fdde03": "0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000074578616d706c6500000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expect": {
+        "legitimacyProven": false,
+        "liquidityAssessed": false,
+        "safetyAssessed": false,
+        "tradingEligibility": "not_assessed",
+        "resolution": "erc20_compatible",
+        "contractExists": true,
+        "supportedToken": true,
+        "lookupKind": "address",
+        "outcomeCode": "UNVERIFIED",
+        "getCodeCalls": 1,
+        "normalizedCodeAddress": "0xabcdef1111111111111111111111111111111111"
+      }
+    }
+  ]
+}
