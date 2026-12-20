@@ -45,7 +45,7 @@ export const CONTRACT_ADDRESS_SEARCH_WIRING = {
   existenceLookup: "not_performed" as const,
   knownIndexVenues: SUPPORTED_INDEX_VENUES,
   reason:
-    "Exact 4663 address search calls identifyContract only when DISCOVERY_CA_CHAIN_LOOKUP is exactly \"1\". The dApp route is /api/search. configuredContractSearchReader uses the approved Discovery RPC URL only while that gate is on, and this build does not set the gate. caSearch remains the index annotation. An empty index is not case A. Identity does not set liquidity, legitimacy, or trading eligibility.",
+    "Exact 4663 address search calls identifyContract only when DISCOVERY_CA_CHAIN_LOOKUP is exactly \"1\". The dApp route is /api/search. configuredContractSearchReader uses DISCOVERY_RPC_URL only while that gate is on, and this build does not set the gate. Shared live RPC URLs are not inherited. caSearch remains the index annotation. An empty index is not case A. Identity does not set liquidity, legitimacy, or trading eligibility.",
 } as const;
 
 const DECIMALS_SELECTOR = "0x313ce567";

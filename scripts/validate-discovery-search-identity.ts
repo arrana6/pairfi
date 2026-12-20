@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { CA_LOOKUP_MAX_CALLS, CA_LOOKUP_MAX_IN_FLIGHT, type ReadOnlyChainProvider } from "../lib/discovery/ca-chain-lookup";
 import { CONTRACT_SEARCH_READER_CONFIGURED, configuredContractSearchReader } from "../lib/discovery/ca-search-integration";
 import { searchDiscoveryApi } from "../lib/discovery/queries-local";
+import { resetContractLookupGuardForTests } from "../lib/discovery/ca-lookup-guard";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "../lib/discovery/types";
 
 const CHAIN = 4663;
@@ -147,11 +148,14 @@ function empty() {
 }
 
 async function main() {
+  resetContractLookupGuardForTests();
   assert.notEqual(process.env.DISCOVERY_CA_CHAIN_LOOKUP, "1");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
   assert.equal(configuredContractSearchReader(), null);
   assert.equal(configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1" }), null);
-  assert.equal(typeof configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1", ROBINHOOD_MAINNET_RPC_URL: "https://rpc.example.test" })?.chainId, "function");
+  assert.equal(configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1", ROBINHOOD_MAINNET_RPC_URL: "https://rpc.example.test" }), null);
+  assert.equal(configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1", PAIRFI_LIVE_RPC_URL: "https://live.example.test" }), null);
+  assert.equal(typeof configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1", DISCOVERY_RPC_URL: "https://rpc.example.test" })?.chainId, "function");
   assert.equal(CA_LOOKUP_MAX_CALLS, 6);
   assert.equal(CA_LOOKUP_MAX_IN_FLIGHT, 1);
   const route = readFileSync(new URL("../app/api/discovery/search/route.ts", import.meta.url), "utf8");

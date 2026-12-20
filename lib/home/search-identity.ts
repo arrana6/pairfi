@@ -53,29 +53,47 @@ export function presentContractSearch(
     return {
       ...base,
       heading: "Identified token",
-      detail: identity.metadataStatus === "token_interface"
+      detail: cachedDetail(identity, identity.metadataStatus === "token_interface"
         ? "Metadata read from the contract."
-        : "Metadata read from the contract. The encoding is nonstandard.",
+        : "Metadata read from the contract. The encoding is nonstandard."),
     };
   }
   if (identity.resolution === "partial_metadata" && identity.contractExists === true) {
-    return { ...base, heading: "Partial metadata", detail: partialDetail(identity) };
+    return { ...base, heading: "Partial metadata", detail: cachedDetail(identity, partialDetail(identity)) };
   }
   if (identity.resolution === "no_deployed_contract" && identity.contractExists === false) {
     return {
       ...base,
       heading: "No deployed contract",
-      detail: "Bytecode at the pinned block was empty.",
+      detail: cachedDetail(identity, "Bytecode at the pinned block was empty."),
       symbol: null,
       name: null,
       claimsNoContract: true,
+    };
+  }
+  if (identity.limit === "throttled") {
+    return {
+      ...base,
+      heading: "Lookup throttled",
+      detail: "Contract existence was not read.",
+      symbol: null,
+      name: null,
+    };
+  }
+  if (identity.limit === "saturated") {
+    return {
+      ...base,
+      heading: "Lookup busy",
+      detail: "Contract existence was not read.",
+      symbol: null,
+      name: null,
     };
   }
   if (identity.resolution === "rpc_unavailable") {
     return {
       ...base,
       heading: "RPC unavailable",
-      detail: "Contract existence was not read.",
+      detail: cachedDetail(identity, "Contract existence was not read."),
       symbol: null,
       name: null,
     };
@@ -112,4 +130,11 @@ function partialDetail(identity: SearchIdentityResult): string {
   const read = (["symbol", "name", "decimals"] as const).filter((key) => identity.metadata[key].status === "ok");
   if (read.length === 0) return "Some metadata was unavailable.";
   return `Read ${read.join(", ")}. Other metadata was unavailable.`;
+}
+
+function cachedDetail(identity: SearchIdentityResult, fresh: string): string {
+  if (!identity.cached) return fresh;
+  const block = identity.observedBlock == null ? "an earlier block" : `block ${identity.observedBlock}`;
+  const when = identity.observedAt ? ` at ${identity.observedAt}` : "";
+  return `Cached observation from ${block}${when}. This is not a fresh chain read.`;
 }

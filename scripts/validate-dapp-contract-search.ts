@@ -9,6 +9,7 @@ import { configuredContractSearchReader, CONTRACT_SEARCH_READER_CONFIGURED, with
 import { createReadOnlyContractReader, type ContractReaderFetch } from "../lib/discovery/ca-search-reader";
 import { mergeDiscoverySearch } from "../lib/home/search";
 import { emptySearchCopy, liquidityClaim, presentContractSearch } from "../lib/home/search-identity";
+import { resetContractLookupGuardForTests } from "../lib/discovery/ca-lookup-guard";
 
 const CHAIN = 4663;
 const TOKEN = "0x1111111111111111111111111111111111111111";
@@ -156,13 +157,17 @@ async function merged(q: string, transport: { fetch: ContractReaderFetch } | nul
 }
 
 async function main() {
+  resetContractLookupGuardForTests();
   assert.notEqual(process.env.DISCOVERY_CA_CHAIN_LOOKUP, "1");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
   assert.equal(configuredContractSearchReader({}), null);
   assert.equal(configuredContractSearchReader(ON), null);
   const approvedPublic = configuredContractSearchReader({ ...ON, DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED: "1" });
   assert.equal(typeof approvedPublic?.chainId, "function");
-  const configuredPrivate = configuredContractSearchReader({ ...ON, ROBINHOOD_MAINNET_RPC_URL: "https://rpc.example.test" });
+  assert.equal(configuredContractSearchReader({ ...ON, ROBINHOOD_MAINNET_RPC_URL: "https://rpc.example.test" }), null);
+  assert.equal(configuredContractSearchReader({ ...ON, PAIRFI_LIVE_RPC_URL: "https://live.example.test" }), null);
+  assert.equal(configuredContractSearchReader({ ...ON, DISCOVERY_RPC_URL: "https://rpc.mainnet.chain.robinhood.com" }), null);
+  const configuredPrivate = configuredContractSearchReader({ ...ON, DISCOVERY_RPC_URL: "https://rpc.example.test" });
   assert.equal(typeof configuredPrivate?.chainId, "function");
 
   const ui = readFileSync(new URL("../components/global-search.tsx", import.meta.url), "utf8");
@@ -189,6 +194,7 @@ async function main() {
   assert.equal(readerSource.includes("signTransaction"), false);
   assert.equal(readerSource.includes("withRpcRetry"), false);
   assert.equal(readerSource.includes("createPublicClient"), false);
+  assert.equal(readerSource.includes('redirect: "error"'), true);
 
   const offTransport = tokenReader();
   const disabled = await merged(TOKEN, offTransport, { assets: [], markets: [] }, {});
@@ -335,6 +341,19 @@ async function main() {
   assert.equal(timed.identity?.timedOut, true);
   assert.equal(timed.identity?.resolution, "rpc_unavailable");
   assert.equal(timed.identity?.contractExists, null);
+
+  const limited: ContractReaderFetch = async () => new Response("rate limited", { status: 429 });
+  const rateLimited = await mergeDiscoverySearch(payload(), TOKEN, {
+    discovery: {
+      env: ON,
+      reader: createReadOnlyContractReader({ url: "https://rpc.example.test", fetch: limited }),
+      index: { assets: [], markets: [] },
+      now: () => WHEN,
+    },
+  });
+  assert.equal(rateLimited.identity?.resolution, "rpc_unavailable");
+  assert.equal(rateLimited.identity?.contractExists, null);
+  assert.notEqual(presentContractSearch(rateLimited.identity, TOKEN)?.heading, "No deployed contract");
 
   const huge = rpcFetch(() => "0x" + "ab".repeat(80));
   const oversized = await mergeDiscoverySearch(payload(), TOKEN, {

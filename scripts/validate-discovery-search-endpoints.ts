@@ -54,6 +54,8 @@ async function body(response: Response): Promise<Record<string, unknown>> {
 
 async function main(): Promise<void> {
   const { CONTRACT_SEARCH_READER_CONFIGURED } = await import("../lib/discovery/ca-search-integration");
+  const { resetContractLookupGuardForTests } = await import("../lib/discovery/ca-lookup-guard");
+  resetContractLookupGuardForTests();
   const { GET: publicSearch } = await import("../app/api/search/route");
   const { GET: discoverySearch } = await import("../app/api/discovery/search/route");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
@@ -62,6 +64,7 @@ async function main(): Promise<void> {
   delete process.env.PAIRFI_NATIVE_API_URL;
   delete process.env.DISCOVERY_DATABASE_URL;
   delete process.env.DISCOVERY_CA_CHAIN_LOOKUP;
+  delete process.env.DISCOVERY_RPC_URL;
   delete process.env.ROBINHOOD_MAINNET_RPC_URL;
   delete process.env.PAIRFI_LIVE_RPC_URL;
 
@@ -98,7 +101,14 @@ async function main(): Promise<void> {
   assert.equal(rpcCalls.length, 0);
 
   process.env.DISCOVERY_CA_CHAIN_LOOKUP = "1";
-  process.env.ROBINHOOD_MAINNET_RPC_URL = "https://rpc.example.test";
+  process.env.PAIRFI_LIVE_RPC_URL = "https://live.example.test";
+  process.env.ROBINHOOD_MAINNET_RPC_URL = "https://mainnet.example.test";
+  const inheritedLive = await body(await publicSearch(request(`/api/search?scope=terminal&q=${TOKEN}`)));
+  assert.equal((inheritedLive.identity as { resolution?: string; source?: string } | null)?.resolution, "rpc_unavailable");
+  assert.equal((inheritedLive.identity as { source?: string } | null)?.source, "missing_provider");
+  assert.equal(rpcCalls.length, 0);
+
+  process.env.DISCOVERY_RPC_URL = "https://rpc.example.test";
   const gatedPublic = await publicSearch(request(`/api/search?scope=terminal&q=${TOKEN}`));
   const gatedDefault = await publicSearch(request(`/api/search?q=${TOKEN}`));
   const gatedDiscovery = await discoverySearch(request(`/api/discovery/search?q=${TOKEN}`));
@@ -118,6 +128,7 @@ async function main(): Promise<void> {
   assert.equal(rpcCalls.length > 0, true);
   assert.equal(rpcCalls.every((url) => url.startsWith("https://rpc.example.test")), true);
 
+  delete process.env.DISCOVERY_RPC_URL;
   delete process.env.ROBINHOOD_MAINNET_RPC_URL;
   delete process.env.PAIRFI_LIVE_RPC_URL;
   delete process.env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED;

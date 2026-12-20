@@ -498,6 +498,8 @@ export type DiscoverySearchOptions = {
   reader?: ReadOnlyChainProvider | null;
   now?: () => string;
   clock?: () => number;
+  clientId?: string;
+  nowMs?: () => number;
   /** Offline tests supply rows. Production omits this and reads the index. */
   index?: {
     assets: DiscoveryAssetRecord[];
@@ -522,6 +524,8 @@ async function finishDiscoverySearch(input: {
   reader: ReadOnlyChainProvider | null;
   now?: () => string;
   clock?: () => number;
+  clientId?: string;
+  nowMs?: () => number;
 }) {
   const annotated = annotateIndexedSearch(
     { assets: input.assets, markets: input.markets, ...(input.queryStatus ? { queryStatus: input.queryStatus } : {}) },
@@ -535,6 +539,8 @@ async function finishDiscoverySearch(input: {
     reader: input.reader,
     now: input.now,
     clock: input.clock,
+    clientId: input.clientId,
+    nowMs: input.nowMs,
   });
   return {
     assets: input.assets,
@@ -561,6 +567,8 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       reader,
       now: options?.now,
       clock: options?.clock,
+      clientId: options?.clientId,
+      nowMs: options?.nowMs,
     });
   }
   if (!query || (!normalizeDiscoveryAddress(query) && !/^0x[a-fA-F0-9]{64}$/.test(query) && query.length < 2)) {
@@ -574,6 +582,8 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       reader,
       now: options?.now,
       clock: options?.clock,
+      clientId: options?.clientId,
+      nowMs: options?.nowMs,
     });
   }
   const addr = normalizeDiscoveryAddress(query);
@@ -602,6 +612,8 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       reader,
       now: options.now,
       clock: options.clock,
+      clientId: options.clientId,
+      nowMs: options.nowMs,
     });
   }
   const pairParts = query
@@ -667,6 +679,8 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
     reader,
     now: options?.now,
     clock: options?.clock,
+    clientId: options?.clientId,
+    nowMs: options?.nowMs,
   });
 }
 

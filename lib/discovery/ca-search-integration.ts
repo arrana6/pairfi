@@ -3,7 +3,8 @@
  *
  * The dApp search route and the discovery search route both reach
  * searchDiscoveryApi. A chain read happens only when DISCOVERY_CA_CHAIN_LOOKUP
- * is exactly "1". This file does not open a socket. The reader it returns
+ * is exactly "1" and DISCOVERY_RPC_URL is set. Shared live RPC URLs are not
+ * inherited. This file does not open a socket. The reader it returns
  * performs one HTTP request per method, with no retry.
  *
  * Index rows stay on caSearch. Identity, market existence, liquidity,
@@ -18,8 +19,14 @@ import {
   type ReadOnlyChainProvider,
 } from "@/lib/discovery/ca-chain-lookup";
 import { parseCaLookupKind, parseDiscoverySearchChain } from "@/lib/discovery/ca-search-plan";
+import {
+  guardedContractLookup,
+  lookupProviderFingerprint,
+} from "@/lib/discovery/ca-lookup-guard";
 import { createReadOnlyContractReader } from "@/lib/discovery/ca-search-reader";
 import { approvedDiscoveryTransportUrls } from "@/lib/discovery/venues";
+import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
+import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 
 /**
  * This constant is not read by `/api/search` or `/api/discovery/search`.
@@ -34,7 +41,11 @@ export function configuredContractSearchReader(env: LookupEnv = process.env): Re
   if (!caChainLookupEnabled(env)) return null;
   const url = approvedDiscoveryTransportUrls(env)[0];
   if (!url) return null;
-  return createReadOnlyContractReader({ url });
+  try {
+    return createReadOnlyContractReader({ url });
+  } catch {
+    return null;
+  }
 }
 
 export type SearchIdentityClaims = {
@@ -69,6 +80,10 @@ export type SearchIdentityResult = {
   safetyAssessed: false;
   legitimacyProven: false;
   tradingEligibility: "not_assessed";
+  /** True when this identity reuses an earlier observation. Block and time stay original. */
+  cached: boolean;
+  /** Set when lookup was refused for rate or concurrency. Never means absence. */
+  limit: null | "throttled" | "saturated";
   claims: SearchIdentityClaims;
 };
 
@@ -78,32 +93,7 @@ export type SearchIdentityResult = {
  * Invalid hex, V4 pool ids, and wrong chains do not receive the reader.
  * A 20-byte 4663 address receives the injected reader, which may be null.
  */
-export async function identifySearchQuery(input: {
-  q: string;
-  chainId?: number | string | null;
-  indexedMarkets?: readonly IndexedMarketEvidence[];
-  env?: LookupEnv;
-  reader?: ReadOnlyChainProvider | null;
-  now?: () => string;
-  clock?: () => number;
-}): Promise<SearchIdentityResult | null> {
-  const env = input.env ?? {};
-  if (!caChainLookupEnabled(env)) return null;
-  const query = input.q.trim();
-  const chain = parseDiscoverySearchChain(input.chainId);
-  const kind = chain.supported ? parseCaLookupKind(query) : "wrong_chain";
-  if (kind === "text" || kind === "empty") return null;
-  const markets = input.indexedMarkets ?? [];
-  const identified = await identifyContract({
-    query,
-    requestedChainId: input.chainId,
-    env,
-    indexedMarkets: markets,
-    now: input.now,
-    clock: input.clock,
-    truncated: markets.length >= 50,
-    provider: kind === "ambiguous_address" ? input.reader ?? null : undefined,
-  });
+function toSearchIdentity(identified: ContractIdentification): SearchIdentityResult {
   return {
     enabled: true,
     calls: identified.calls,
@@ -127,6 +117,8 @@ export async function identifySearchQuery(input: {
     safetyAssessed: false,
     legitimacyProven: false,
     tradingEligibility: "not_assessed",
+    cached: false,
+    limit: null,
     claims: {
       chainIdentity: identified.resolution,
       marketExistence: "index",
@@ -135,6 +127,98 @@ export async function identifySearchQuery(input: {
       tradingEligibility: "not_assessed",
     },
   };
+}
+
+function limitedIdentity(
+  reason: "throttled" | "saturated",
+  indexedMarketCount: number,
+): SearchIdentityResult {
+  return {
+    enabled: true,
+    calls: 0,
+    timedOut: false,
+    disagreement: false,
+    lookupKind: "address",
+    resolution: "rpc_unavailable",
+    contractExists: null,
+    supportedToken: null,
+    proxySuspected: false,
+    metadata: {
+      decimals: { status: "missing" },
+      symbol: { status: "missing" },
+      name: { status: "missing" },
+    },
+    metadataStatus: "not_read",
+    source: "injected_provider",
+    observedBlock: null,
+    observedAt: null,
+    indexedMarketCount,
+    outcome: {
+      code: "UNVERIFIED",
+      reason: reason === "throttled"
+        ? "Contract lookup was throttled. This is not a claim that the contract is absent."
+        : "Contract lookup capacity is full. This is not a claim that the contract is absent.",
+    },
+    implementation: null,
+    writes: 0,
+    liquidityAssessed: false,
+    safetyAssessed: false,
+    legitimacyProven: false,
+    tradingEligibility: "not_assessed",
+    cached: false,
+    limit: reason,
+    claims: {
+      chainIdentity: "rpc_unavailable",
+      marketExistence: "index",
+      liquidityVerified: false,
+      legitimacyProven: false,
+      tradingEligibility: "not_assessed",
+    },
+  };
+}
+
+export async function identifySearchQuery(input: {
+  q: string;
+  chainId?: number | string | null;
+  indexedMarkets?: readonly IndexedMarketEvidence[];
+  env?: LookupEnv;
+  reader?: ReadOnlyChainProvider | null;
+  now?: () => string;
+  clock?: () => number;
+  clientId?: string;
+  nowMs?: () => number;
+}): Promise<SearchIdentityResult | null> {
+  const env = input.env ?? {};
+  if (!caChainLookupEnabled(env)) return null;
+  const query = input.q.trim();
+  const chain = parseDiscoverySearchChain(input.chainId);
+  const kind = chain.supported ? parseCaLookupKind(query) : "wrong_chain";
+  if (kind === "text" || kind === "empty") return null;
+  const markets = input.indexedMarkets ?? [];
+  const reader = kind === "ambiguous_address" ? input.reader ?? null : undefined;
+  const run = async () => toSearchIdentity(await identifyContract({
+    query,
+    requestedChainId: input.chainId,
+    env,
+    indexedMarkets: markets,
+    now: input.now,
+    clock: input.clock,
+    truncated: markets.length >= 50,
+    provider: reader,
+  }));
+  if (kind !== "ambiguous_address" || !reader) return run();
+  const address = normalizeDiscoveryAddress(query);
+  if (!address) return run();
+  return guardedContractLookup({
+    chainId: ROBINHOOD_CHAIN_ID,
+    address,
+    clientId: input.clientId?.trim() || "direct",
+    fingerprint: lookupProviderFingerprint(env, reader),
+    nowMs: input.nowMs ?? Date.now,
+    indexedMarketCount: markets.length,
+    run,
+    limited: (reason) => limitedIdentity(reason, markets.length),
+  });
 }
 
 type RemoteSearchPayload = {
@@ -152,7 +236,12 @@ export async function withSearchIdentity<T extends RemoteSearchPayload>(
   q: string,
   chainId: number | undefined,
   payload: T,
-  options?: { env?: LookupEnv; reader?: ReadOnlyChainProvider | null },
+  options?: {
+    env?: LookupEnv;
+    reader?: ReadOnlyChainProvider | null;
+    clientId?: string;
+    nowMs?: () => number;
+  },
 ): Promise<T & { identity: SearchIdentityResult | null }> {
   const env = options?.env ?? process.env;
   if (!caChainLookupEnabled(env)) return { ...payload, identity: null };
@@ -171,6 +260,8 @@ export async function withSearchIdentity<T extends RemoteSearchPayload>(
     ),
     env,
     reader,
+    clientId: options?.clientId,
+    nowMs: options?.nowMs,
   });
   return { ...payload, identity };
 }

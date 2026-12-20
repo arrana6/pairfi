@@ -78,25 +78,29 @@ export function isPublicRobinhoodRpc(url: string): boolean {
 
 /**
  * Transport list for Discovery contract-search readers.
- * An explicit URL is used alone. A configured primary never gains the public
- * endpoint as an automatic second transport. The public URL is used only when
- * no provider is configured and DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED is
- * exactly "1". Otherwise an empty list means the reader must not open a socket.
+ * Only DISCOVERY_RPC_URL authorizes a provider. ROBINHOOD_MAINNET_RPC_URL and
+ * PAIRFI_LIVE_RPC_URL are not inherited. The public URL is used only when
+ * DISCOVERY_RPC_URL is unset and DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED is
+ * exactly "1", or when DISCOVERY_RPC_URL itself is the public host and that
+ * same approval is set. An empty list means the reader must not open a socket.
  * Live indexer transport stays on robinhoodMainnetRpcUrl / robinhoodMainnetRpcUrls.
  */
 export function approvedDiscoveryTransportUrls(
   env: Record<string, string | undefined> = process.env,
   explicit?: string,
 ): string[] {
+  const publicApproved = env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED === "1";
   const direct = explicit?.trim();
-  if (direct) return [direct];
-  const primary = env.ROBINHOOD_MAINNET_RPC_URL?.trim() || env.PAIRFI_LIVE_RPC_URL?.trim() || "";
-  if (!primary) return env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED === "1" ? [PUBLIC_RH_RPC] : [];
-  const fallback = env.ROBINHOOD_MAINNET_RPC_FALLBACK_URL?.trim() || "";
-  if (!fallback || fallback === primary) return [primary];
-  const publicFallback = isPublicRobinhoodRpc(fallback) && !isPublicRobinhoodRpc(primary);
-  if (publicFallback && env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED !== "1") return [primary];
-  return [primary, fallback];
+  if (direct) {
+    if (isPublicRobinhoodRpc(direct) && !publicApproved) return [];
+    return [direct];
+  }
+  const dedicated = env.DISCOVERY_RPC_URL?.trim() || "";
+  if (dedicated) {
+    if (isPublicRobinhoodRpc(dedicated) && !publicApproved) return [];
+    return [dedicated];
+  }
+  return publicApproved ? [PUBLIC_RH_RPC] : [];
 }
 
 export function robinhoodMainnetWsUrl(): string | null {

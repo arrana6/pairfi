@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { error, json } from "@/lib/api/serialize";
 import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
+import { trustedClientIdentity } from "@/lib/http/client-identity";
 import { configuredContractSearchReader } from "@/lib/discovery/ca-search-integration";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
 import { discoveryFailure } from "@/lib/discovery/remote";
@@ -14,7 +15,10 @@ async function publicGET(req: NextRequest) {
   try {
     // No matches and invalid-address results resolve here as HTTP 200.
     // oracleRead / database failures throw and must not look like count 0.
-    return json(await searchDiscoveryApi(q, undefined, { reader: configuredContractSearchReader() }));
+    return json(await searchDiscoveryApi(q, undefined, {
+      reader: configuredContractSearchReader(),
+      clientId: trustedClientIdentity(req),
+    }));
   } catch (e) {
     const failure = discoveryFailure(e, "Discovery search unavailable");
     return error(failure.message, 503);

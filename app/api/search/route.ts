@@ -7,6 +7,7 @@ import { dataMode } from "@/lib/data/mode";
 import type { SearchPayload } from "@/lib/data/types";
 import { activeChain } from "@/lib/chain/config";
 import { json, error } from "@/lib/api/serialize";
+import { trustedClientIdentity } from "@/lib/http/client-identity";
 
 export const dynamic = "force-dynamic";
 
@@ -65,13 +66,14 @@ function nativePayload(value: unknown): { payload: SearchPayload; warning?: stri
 export async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 150);
   const scope = (req.nextUrl.searchParams.get("scope") ?? "").trim().toLowerCase();
+  const clientId = trustedClientIdentity(req);
 
   if (scope === "terminal") {
     if (q.length < 1) {
       return json({ markets: [], assets: [], tokens: [], narratives: [], creators: [], meta: searchMeta() });
     }
     try {
-      const merged = await discoveryOnlySearch(q);
+      const merged = await discoveryOnlySearch(q, { discovery: { clientId } });
       return json({ ...merged, meta: merged.meta ?? searchMeta() });
     } catch {
       return error("Robinhood search is unavailable.", 503);
@@ -94,7 +96,7 @@ export async function GET(req: NextRequest) {
   };
 
   try {
-    const merged = await mergeDiscoverySearch(base, q, { requireDiscovery: true });
+    const merged = await mergeDiscoverySearch(base, q, { requireDiscovery: true, discovery: { clientId } });
     const warning = [nativeWarning, unavailable].filter(Boolean).join(" ");
     const hasDiscovery = merged.markets.some((market) => market.source === "discovery")
       || (merged.tokens ?? []).some((token) => token.source === "discovery")
