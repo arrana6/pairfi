@@ -8,13 +8,23 @@ import { CA_LOOKUP_MAX_CALLS, CA_LOOKUP_MAX_IN_FLIGHT, type ReadOnlyChainProvide
 import { CONTRACT_SEARCH_READER_CONFIGURED, configuredContractSearchReader } from "../lib/discovery/ca-search-integration";
 import { searchDiscoveryApi } from "../lib/discovery/queries-local";
 import { resetContractLookupGuardForTests } from "../lib/discovery/ca-lookup-guard";
+import {
+  createSimulatedAdmissionStore,
+  resetDiscoveryRpcAdmissionForTests,
+  setDiscoveryRpcAdmissionStoreForTests,
+} from "../lib/discovery/ca-rpc-admission";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "../lib/discovery/types";
 
 const CHAIN = 4663;
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const QUOTE = "0x2222222222222222222222222222222222222222";
 const POOL = `0x${"cd".repeat(32)}`;
-const ON = { DISCOVERY_CA_CHAIN_LOOKUP: "1" };
+const ON = {
+  DISCOVERY_CA_CHAIN_LOOKUP: "1",
+  DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW: "10000",
+  DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW: "60000",
+  DISCOVERY_RPC_ADMIT_MAX_CONCURRENT: "32",
+};
 const WHEN = "2026-12-18T00:00:00.000Z";
 const SEEN = new Date("2026-05-22T17:58:25.000Z");
 
@@ -149,6 +159,8 @@ function empty() {
 
 async function main() {
   resetContractLookupGuardForTests();
+  resetDiscoveryRpcAdmissionForTests();
+  setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
   assert.notEqual(process.env.DISCOVERY_CA_CHAIN_LOOKUP, "1");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
   assert.equal(configuredContractSearchReader(), null);

@@ -7,6 +7,12 @@ import { createHash } from "node:crypto";
 import type { ReadOnlyChainProvider } from "@/lib/discovery/ca-chain-lookup";
 import type { SearchIdentityResult } from "@/lib/discovery/ca-search-integration";
 import { approvedDiscoveryTransportUrls } from "@/lib/discovery/venues";
+import {
+  admitDiscoveryRpcLookup,
+  leaseHasRpcBudget,
+  releaseDiscoveryRpcLookup,
+  type RpcAdmissionStore,
+} from "@/lib/discovery/ca-rpc-admission";
 
 export const CA_LOOKUP_MAX_CONCURRENT = 4;
 export const CA_LOOKUP_CLIENT_LIMIT = 10;
@@ -155,8 +161,10 @@ export async function guardedContractLookup(input: {
   fingerprint: string;
   nowMs: () => number;
   indexedMarketCount: number;
+  env?: Record<string, string | undefined>;
+  admissionStore?: RpcAdmissionStore | null;
   run: () => Promise<SearchIdentityResult>;
-  limited: (reason: "throttled" | "saturated") => SearchIdentityResult;
+  limited: (reason: "throttled" | "saturated" | "admission") => SearchIdentityResult;
 }): Promise<SearchIdentityResult> {
   const key = lookupCacheKey(input.chainId, input.address, input.fingerprint);
   const now = input.nowMs();
@@ -178,11 +186,31 @@ export async function guardedContractLookup(input: {
 
   concurrent += 1;
   const work = (async () => {
+    let lease: { leaseId: string; owner: string; leaseMs: number; admittedAtMs: number } | null = null;
     try {
+      const admitted = await admitDiscoveryRpcLookup({
+        env: input.env,
+        nowMs: input.nowMs,
+        store: input.admissionStore,
+      });
+      if (!admitted.ok) {
+        return input.limited("admission");
+      }
+      lease = admitted.lease;
+      if (!leaseHasRpcBudget(lease, input.nowMs())) {
+        return input.limited("admission");
+      }
       const identity = await input.run();
       remember(key, identity, input.nowMs());
       return identity;
     } finally {
+      if (lease) {
+        await releaseDiscoveryRpcLookup({
+          lease,
+          env: input.env,
+          store: input.admissionStore,
+        });
+      }
       concurrent -= 1;
       inflight.delete(key);
     }

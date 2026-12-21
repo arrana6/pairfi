@@ -89,6 +89,15 @@ export function presentContractSearch(
       name: null,
     };
   }
+  if (identity.limit === "admission") {
+    return {
+      ...base,
+      heading: "Lookup unavailable",
+      detail: "Contract existence was not read. This is not a claim that the contract is absent.",
+      symbol: null,
+      name: null,
+    };
+  }
   if (identity.resolution === "rpc_unavailable") {
     return {
       ...base,

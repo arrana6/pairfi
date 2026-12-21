@@ -500,6 +500,7 @@ export type DiscoverySearchOptions = {
   clock?: () => number;
   clientId?: string;
   nowMs?: () => number;
+  admissionStore?: import("./ca-rpc-admission").RpcAdmissionStore | null;
   /** Offline tests supply rows. Production omits this and reads the index. */
   index?: {
     assets: DiscoveryAssetRecord[];
@@ -526,6 +527,7 @@ async function finishDiscoverySearch(input: {
   clock?: () => number;
   clientId?: string;
   nowMs?: () => number;
+  admissionStore?: DiscoverySearchOptions["admissionStore"];
 }) {
   const annotated = annotateIndexedSearch(
     { assets: input.assets, markets: input.markets, ...(input.queryStatus ? { queryStatus: input.queryStatus } : {}) },
@@ -541,6 +543,7 @@ async function finishDiscoverySearch(input: {
     clock: input.clock,
     clientId: input.clientId,
     nowMs: input.nowMs,
+    admissionStore: input.admissionStore,
   });
   return {
     assets: input.assets,
@@ -569,6 +572,7 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       clock: options?.clock,
       clientId: options?.clientId,
       nowMs: options?.nowMs,
+      admissionStore: options?.admissionStore,
     });
   }
   if (!query || (!normalizeDiscoveryAddress(query) && !/^0x[a-fA-F0-9]{64}$/.test(query) && query.length < 2)) {
@@ -584,6 +588,7 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       clock: options?.clock,
       clientId: options?.clientId,
       nowMs: options?.nowMs,
+      admissionStore: options?.admissionStore,
     });
   }
   const addr = normalizeDiscoveryAddress(query);
@@ -614,6 +619,7 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
       clock: options.clock,
       clientId: options.clientId,
       nowMs: options.nowMs,
+      admissionStore: options.admissionStore,
     });
   }
   const pairParts = query
@@ -681,6 +687,7 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
     clock: options?.clock,
     clientId: options?.clientId,
     nowMs: options?.nowMs,
+    admissionStore: options?.admissionStore,
   });
 }
 

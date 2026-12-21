@@ -22,11 +22,21 @@ import { mergeDiscoverySearch } from "../lib/home/search";
 import { presentContractSearch } from "../lib/home/search-identity";
 import type { ReadOnlyChainProvider } from "../lib/discovery/ca-chain-lookup";
 import type { SearchPayload } from "../lib/data/types";
+import {
+  createSimulatedAdmissionStore,
+  resetDiscoveryRpcAdmissionForTests,
+  setDiscoveryRpcAdmissionStoreForTests,
+} from "../lib/discovery/ca-rpc-admission";
 
 const CHAIN = 4663;
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const TOKEN_MIXED = "0x1111111111111111111111111111111111111111".replace("1111", "1111");
-const ON = { DISCOVERY_CA_CHAIN_LOOKUP: "1" };
+const ADMIT = {
+  DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW: "10000",
+  DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW: "60000",
+  DISCOVERY_RPC_ADMIT_MAX_CONCURRENT: "32",
+};
+const ON = { DISCOVERY_CA_CHAIN_LOOKUP: "1", ...ADMIT };
 const WHEN = "2026-12-18T00:00:00.000Z";
 const CODE = "0x60806040";
 const DECIMALS = "0x313ce567";
@@ -115,6 +125,8 @@ function payload(): SearchPayload {
 
 async function main() {
   resetContractLookupGuardForTests();
+  resetDiscoveryRpcAdmissionForTests();
+  setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
   const sockets: string[] = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -158,6 +170,8 @@ async function main() {
     assert.notEqual(disagreed?.resolution, "no_deployed_contract");
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     let release!: () => void;
     const hang = new Promise<void>((resolve) => {
       release = resolve;
@@ -174,12 +188,16 @@ async function main() {
     assert.equal(shared.log.filter((line) => line === "getCode").length, 1);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const distinct = [1, 2, 3, 4].map((n) => tokenReader());
     const distinctResults = await Promise.all(distinct.map((reader, index) => identify(addr(index + 1), reader)));
     assert.equal(distinctResults.every((row) => row?.resolution === "erc20_compatible"), true);
     assert.equal(distinct.every((reader) => reader.log.includes("getCode")), true);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     let releaseMany!: () => void;
     const hold = new Promise<void>((resolve) => {
       releaseMany = resolve;
@@ -200,6 +218,8 @@ async function main() {
     assert.equal(CA_LOOKUP_MAX_CONCURRENT, 4);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     for (let i = 0; i < CA_LOOKUP_CLIENT_LIMIT; i += 1) {
       const row = await identify(addr(200 + i), tokenReader(), { clientId: "rate-client" });
       assert.equal(row?.resolution, "erc20_compatible");
@@ -214,6 +234,8 @@ async function main() {
     assert.equal(otherClient?.resolution, "erc20_compatible");
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     let now = 1_000_000;
     const cachedReader = tokenReader();
     const fresh = await identify(TOKEN, cachedReader, { nowMs: () => now, now: () => WHEN });
@@ -235,6 +257,8 @@ async function main() {
     assert.equal(cachedReader.log.length > callsAfterFresh, true);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     now = 2_000_000;
     const emptyReader = tokenReader({ code: "0x" });
     const empty = await identify(TOKEN, emptyReader, { nowMs: () => now });
@@ -248,6 +272,8 @@ async function main() {
     assert.equal(emptyReader.log.filter((line) => line === "getCode").length, 2);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     now = 3_000_000;
     const failReader = tokenReader({ chainId: "throw" });
     const failed = await identify(TOKEN, failReader, { nowMs: () => now });
@@ -260,6 +286,8 @@ async function main() {
     assert.equal(failExpired?.cached, false);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const envA = { ...ON, DISCOVERY_RPC_URL: "https://rpc-a.example.test" };
     const envB = { ...ON, DISCOVERY_RPC_URL: "https://rpc-b.example.test" };
     const providerReader = tokenReader();
@@ -272,6 +300,8 @@ async function main() {
     assert.equal(providerReader.log.filter((line) => line === "getCode").length, 2);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     for (let i = 0; i < CA_LOOKUP_CACHE_MAX + 5; i += 1) {
       await identify(addr(1_000 + i), tokenReader(), { clientId: `cache-${i}` });
     }
@@ -279,6 +309,8 @@ async function main() {
     assert.equal(lookupCacheSizeForTests(), CA_LOOKUP_CACHE_MAX);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const timeoutFetch: ContractReaderFetch = async (_url, init) => {
       assert.equal(init.redirect, "error");
       const err = new Error("aborted");
@@ -295,6 +327,8 @@ async function main() {
     assert.equal(timed?.timedOut, true);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const limitedFetch: ContractReaderFetch = async () => new Response("rate limited", { status: 429 });
     const httpLimited = await identify(TOKEN, createReadOnlyContractReader({
       url: "https://rpc.example.test",
@@ -305,6 +339,8 @@ async function main() {
     assert.notEqual(presentContractSearch(httpLimited, TOKEN)?.heading, "No deployed contract");
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const malformedFetch: ContractReaderFetch = async () => new Response("not-json", { status: 200 });
     const malformed = await identify(TOKEN, createReadOnlyContractReader({
       url: "https://rpc.example.test",
@@ -314,6 +350,8 @@ async function main() {
     assert.equal(malformed?.contractExists, null);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const hugeFetch: ContractReaderFetch = async () => new Response("x".repeat(64), { status: 200 });
     const oversized = await identify(TOKEN, createReadOnlyContractReader({
       url: "https://rpc.example.test",
@@ -324,6 +362,8 @@ async function main() {
     assert.equal(oversized?.contractExists, null);
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const POOL = `0x${"cd".repeat(32)}`;
     const QUOTE = "0x2222222222222222222222222222222222222222";
     const SEEN = new Date("2026-05-22T17:58:25.000Z");
@@ -391,6 +431,8 @@ async function main() {
     assert.equal(indexed.identity?.tradingEligibility, "not_assessed");
 
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     const mergedOutage = await mergeDiscoverySearch(payload(), TOKEN, {
       discovery: {
         env: ON,
@@ -437,6 +479,10 @@ async function main() {
     delete process.env.DISCOVERY_RPC_URL;
     delete process.env.PAIRFI_LIVE_RPC_URL;
     delete process.env.ROBINHOOD_MAINNET_RPC_URL;
+    delete process.env.REDIS_URL;
+    process.env.DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW = ADMIT.DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW;
+    process.env.DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW = ADMIT.DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW;
+    process.env.DISCOVERY_RPC_ADMIT_MAX_CONCURRENT = ADMIT.DISCOVERY_RPC_ADMIT_MAX_CONCURRENT;
     const { GET: publicSearch } = await import("../app/api/search/route");
     const { GET: discoverySearch } = await import("../app/api/discovery/search/route");
     const request = (path: string) => new NextRequest(`https://search.example.test${path}`);
@@ -465,6 +511,8 @@ async function main() {
 
     process.env.DISCOVERY_RPC_URL = "https://rpc.example.test";
     resetContractLookupGuardForTests();
+    resetDiscoveryRpcAdmissionForTests();
+    setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
     for (let i = 0; i < CA_LOOKUP_CLIENT_LIMIT; i += 1) {
       await identify(addr(400 + i), tokenReader(), { clientId: "direct" });
     }
@@ -488,6 +536,10 @@ async function main() {
     delete process.env.DISCOVERY_CA_CHAIN_LOOKUP;
     delete process.env.DISCOVERY_RPC_URL;
     delete process.env.PAIRFI_LIVE_RPC_URL;
+    delete process.env.DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW;
+    delete process.env.DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW;
+    delete process.env.DISCOVERY_RPC_ADMIT_MAX_CONCURRENT;
+    resetDiscoveryRpcAdmissionForTests();
     console.log("validate-contract-lookup-guard: ok");
   } finally {
     globalThis.fetch = originalFetch;

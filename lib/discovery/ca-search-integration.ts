@@ -27,6 +27,7 @@ import { createReadOnlyContractReader } from "@/lib/discovery/ca-search-reader";
 import { approvedDiscoveryTransportUrls } from "@/lib/discovery/venues";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
+import type { RpcAdmissionStore } from "@/lib/discovery/ca-rpc-admission";
 
 /**
  * This constant is not read by `/api/search` or `/api/discovery/search`.
@@ -82,8 +83,8 @@ export type SearchIdentityResult = {
   tradingEligibility: "not_assessed";
   /** True when this identity reuses an earlier observation. Block and time stay original. */
   cached: boolean;
-  /** Set when lookup was refused for rate or concurrency. Never means absence. */
-  limit: null | "throttled" | "saturated";
+  /** Set when lookup was refused for rate, concurrency, or shared admission. Never means absence. */
+  limit: null | "throttled" | "saturated" | "admission";
   claims: SearchIdentityClaims;
 };
 
@@ -130,7 +131,7 @@ function toSearchIdentity(identified: ContractIdentification): SearchIdentityRes
 }
 
 function limitedIdentity(
-  reason: "throttled" | "saturated",
+  reason: "throttled" | "saturated" | "admission",
   indexedMarketCount: number,
 ): SearchIdentityResult {
   return {
@@ -157,7 +158,9 @@ function limitedIdentity(
       code: "UNVERIFIED",
       reason: reason === "throttled"
         ? "Contract lookup was throttled. This is not a claim that the contract is absent."
-        : "Contract lookup capacity is full. This is not a claim that the contract is absent.",
+        : reason === "saturated"
+          ? "Contract lookup capacity is full. This is not a claim that the contract is absent."
+          : "Contract lookup admission was denied. This is not a claim that the contract is absent.",
     },
     implementation: null,
     writes: 0,
@@ -187,6 +190,7 @@ export async function identifySearchQuery(input: {
   clock?: () => number;
   clientId?: string;
   nowMs?: () => number;
+  admissionStore?: RpcAdmissionStore | null;
 }): Promise<SearchIdentityResult | null> {
   const env = input.env ?? {};
   if (!caChainLookupEnabled(env)) return null;
@@ -216,6 +220,8 @@ export async function identifySearchQuery(input: {
     fingerprint: lookupProviderFingerprint(env, reader),
     nowMs: input.nowMs ?? Date.now,
     indexedMarketCount: markets.length,
+    env,
+    admissionStore: input.admissionStore,
     run,
     limited: (reason) => limitedIdentity(reason, markets.length),
   });
@@ -241,6 +247,7 @@ export async function withSearchIdentity<T extends RemoteSearchPayload>(
     reader?: ReadOnlyChainProvider | null;
     clientId?: string;
     nowMs?: () => number;
+    admissionStore?: RpcAdmissionStore | null;
   },
 ): Promise<T & { identity: SearchIdentityResult | null }> {
   const env = options?.env ?? process.env;
@@ -262,6 +269,7 @@ export async function withSearchIdentity<T extends RemoteSearchPayload>(
     reader,
     clientId: options?.clientId,
     nowMs: options?.nowMs,
+    admissionStore: options?.admissionStore,
   });
   return { ...payload, identity };
 }
