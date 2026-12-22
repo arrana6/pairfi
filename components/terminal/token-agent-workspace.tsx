@@ -235,7 +235,7 @@ export function TokenAgentWorkspace({
         </div>
         <div id="agent-panel-ask" role="tabpanel" aria-labelledby="agent-tab-ask" hidden={tab !== "ask"} className={tab === "ask" ? "min-w-0" : "hidden"} data-agent-panel="ask">
           {askMarket ? (
-            <AskPanel market={askMarket} onCreateWatch={(next) => { setWatchScope(next); onTab("watch"); }} />
+            <AskPanel market={askMarket} surface="terminal" onCreateWatch={(next) => { setWatchScope(next); onTab("watch"); }} />
           ) : (
             <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
               Ask DEXOMO needs the indexed base and quote contracts for this pool on chain {DISCOVERY_CHAIN_ID}.
@@ -243,7 +243,7 @@ export function TokenAgentWorkspace({
           )}
         </div>
         <div id="agent-panel-watch" role="tabpanel" aria-labelledby="agent-tab-watch" hidden={tab !== "watch"} className={tab === "watch" ? "min-w-0" : "hidden"} data-agent-panel="watch">
-          <MarketWatchPanel key={watchScope ? "handoff" : "market"} scope={watchScope ?? scope} createHref={null} />
+          <MarketWatchPanel key={watchScope ? "handoff" : "market"} scope={watchScope ?? scope} createHref={null} surface="terminal" />
           <p className="pf-t-xs m-0 mt-2 text-pf-fg-3">
             Saving stores a Pool Watcher configuration. Monitoring is not started from this panel.
           </p>

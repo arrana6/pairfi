@@ -64,11 +64,13 @@ export function HunterPanels({
   windows,
   freshness,
   poolWatcher,
+  surface = "host",
 }: {
   market: MarketRef;
   windows?: DiscoveryTerminalWindows;
   freshness?: DiscoveryFreshness;
   poolWatcher?: { asset: string; quoteAsset: string | null; pairLabel: string; window: string } | null;
+  surface?: "host" | "terminal";
 }) {
   const marketHref = discoveryMarketHref(market);
   const hunters = AGENT_TEMPLATES.filter((t) => (HUNTER_IDS as readonly string[]).includes(t.id));
@@ -88,23 +90,23 @@ export function HunterPanels({
 
   return (
     <section
-      className="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+      className={surface === "terminal" ? "min-w-0 space-y-3 border border-pf-line bg-pf-ink-1 p-3" : "min-w-0 space-y-3 rounded-xl border bg-card p-4"}
       aria-labelledby="hunter-panels-title"
       data-hunter-panels="true"
       data-market-key={market.marketKey}
     >
       <div>
-        <h2 id="hunter-panels-title" className="text-sm font-semibold tracking-tight">
+        <h2 id="hunter-panels-title" className={surface === "terminal" ? "pf-t-sm m-0 font-semibold text-pf-fg-1" : "text-sm font-semibold tracking-tight"}>
           Market hunters
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className={surface === "terminal" ? "pf-t-sm m-0 mt-1 text-pf-fg-3" : "mt-1 text-sm text-muted-foreground"}>
           Attach a template agent to this Discovery market. Agents observe via APIs, show evidence, and never
           execute trades from this panel.
         </p>
-        <p className="mt-2 text-xs text-muted-foreground" data-hunter-windows>
+        <p className={surface === "terminal" ? "pf-t-xs m-0 mt-2 text-pf-fg-3" : "mt-2 text-xs text-muted-foreground"} data-hunter-windows>
           {windowLine(windows)}
         </p>
-        <p className="text-xs text-muted-foreground" data-hunter-freshness>
+        <p className={surface === "terminal" ? "pf-t-xs m-0 text-pf-fg-3" : "text-xs text-muted-foreground"} data-hunter-freshness>
           {freshnessLine(freshness)}
         </p>
       </div>
@@ -127,23 +129,23 @@ export function HunterPanels({
           return (
             <li
               key={hunter.id}
-              className="min-w-0 rounded-md border p-3"
+              className={surface === "terminal" ? "min-w-0 border border-pf-line p-3" : "min-w-0 rounded-md border p-3"}
               data-hunter-panel={hunter.id}
             >
-              <p className="text-sm font-medium">{title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{HUNTER_HINT[hunter.id as (typeof HUNTER_IDS)[number]]}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{hunter.description}</p>
+              <p className={surface === "terminal" ? "pf-t-sm m-0 font-medium text-pf-fg-1" : "text-sm font-medium"}>{title}</p>
+              <p className={surface === "terminal" ? "pf-t-xs m-0 mt-1 text-pf-fg-3" : "mt-1 text-xs text-muted-foreground"}>{HUNTER_HINT[hunter.id as (typeof HUNTER_IDS)[number]]}</p>
+              <p className={surface === "terminal" ? "pf-t-xs m-0 mt-1 text-pf-fg-3" : "mt-1 text-xs text-muted-foreground"}>{hunter.description}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link
                   href={createHref}
-                  className="inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium text-primary hover:border-primary/40"
+                  className={surface === "terminal" ? "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs font-medium text-pf-accent" : "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs font-medium text-primary hover:border-primary/40"}
                   data-hunter-create={hunter.id}
                 >
                   {poolWatcherCard ? "Create Pool Watcher" : launchCard ? "Create New Launch Filter" : `Create ${hunter.title}`}
                 </Link>
                 <Link
                   href={marketHref}
-                  className="inline-flex h-8 items-center rounded-lg border px-2.5 text-xs text-muted-foreground hover:border-primary/30"
+                  className={surface === "terminal" ? "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-3" : "inline-flex h-8 items-center rounded-lg border px-2.5 text-xs text-muted-foreground hover:border-primary/30"}
                   data-hunter-market={hunter.id}
                 >
                   This market
@@ -153,9 +155,9 @@ export function HunterPanels({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">
+      <p className={surface === "terminal" ? "pf-t-xs m-0 text-pf-fg-3" : "text-xs text-muted-foreground"}>
         Fleet management lives in{" "}
-        <Link href="/agents" className="text-primary underline-offset-2 hover:underline">
+        <Link href="/agents" className={surface === "terminal" ? "text-pf-accent underline-offset-2 hover:underline" : "text-primary underline-offset-2 hover:underline"}>
           Agentic Terminal
         </Link>
         . Pair Graph and Pair Passport stay unavailable until their data services connect.

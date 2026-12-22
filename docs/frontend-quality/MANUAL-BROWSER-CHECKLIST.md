@@ -58,6 +58,8 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 
 - [ ] Visible focus on nav, search, footer links, and watchlist actions.
 - [ ] Search results are announced as a list of options.
+- [ ] Discovery asset page uses hairline rows. Quote prices without USD still say USD is unavailable.
+- [ ] Compare, watchlist, and homepage search show a visible keyboard focus ring.
 - [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.
 - [ ] On a phone, opening Intelligence traps focus until Escape or Close, then returns focus.
 - [ ] Reduced-motion preference does not leave essential state unlabeled.

@@ -423,7 +423,7 @@ function SearchBox({ q, onSubmit, onClear }: { q: string; onSubmit: (value: stri
         placeholder="Token, symbol, or pool"
         aria-label="Search markets"
         enterKeyHint="search"
-        className="h-11 w-full rounded-lg border border-[#282D35] bg-[#0D1015] pl-9 pr-24 text-base text-[#F8FAFC] placeholder:text-[#868686] transition-colors duration-150 focus:border-white/40 focus:outline-none motion-reduce:transition-none sm:text-sm"
+        className="h-11 w-full rounded-lg border border-[#282D35] bg-[#0D1015] pl-9 pr-24 text-base text-[#F8FAFC] placeholder:text-[#868686] transition-colors duration-150 focus:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 motion-reduce:transition-none sm:text-sm"
       />
       <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {onClear ? <button type="button" onClick={onClear} className="rounded px-1.5 py-1 text-xs text-muted-foreground hover:text-foreground">Clear</button> : null}

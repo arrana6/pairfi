@@ -14,12 +14,13 @@ const EXAMPLES = [
   "Notify me if liquidity drops more than 10%.",
 ] as const;
 
-export function MarketWatchPanel({ scope, createHref = null }: { scope: MarketScope | null; createHref?: string | null }) {
+export function MarketWatchPanel({ scope, createHref = null, surface = "host" }: { scope: MarketScope | null; createHref?: string | null; surface?: "host" | "terminal" }) {
+  const terminalSurface = surface === "terminal";
   return (
-    <section id="market-watch" tabIndex={-1} className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-labelledby="market-watch-title" data-market-watch="true" data-pool-watcher="true">
+    <section id="market-watch" tabIndex={-1} className={terminalSurface ? "min-w-0 space-y-3 border border-pf-line bg-pf-ink-1 p-3" : "min-w-0 space-y-4 rounded-xl border bg-card p-4"} aria-labelledby="market-watch-title" data-market-watch="true" data-pool-watcher="true">
       <div>
-        <h2 id="market-watch-title" className="text-sm font-semibold tracking-tight">Pool Watcher</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <h2 id="market-watch-title" className={terminalSurface ? "pf-t-sm m-0 font-semibold text-pf-fg-1" : "text-sm font-semibold tracking-tight"}>Pool Watcher</h2>
+        <p className={terminalSurface ? "pf-t-sm m-0 mt-1 text-pf-fg-3" : "mt-1 text-sm text-muted-foreground"}>
           {scope
             ? `Attached to ${scope.pairLabel}. Saving creates an agent in pairfi_agents. This is not the browser Watchlist.`
             : "No specific market is selected on this page, so Pool Watcher cannot attach one. The browser Watchlist is separate."}

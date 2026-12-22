@@ -24,6 +24,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-12 | Search keyboard order, skip-link focus, browse-all-pools href, PAIRFI status docs, missing lifecycle zeros, docs/launch honesty | search, layout, market workspace, docs, analytics, launch, compare | P1 | search validators, `validate-native-v1-core`, `validate-pair-graph` | none |
 | FQ-13 | Pair board URL params, filter debounce, discovery price labels, pair-page write copy, screener touch targets, history tab keyboard | pairs, market filters, token detail, pair page, screener, market workspace | P1 | typecheck, Layer 1 screener, pair layout, native V1 | none |
 | FQ-14 | Transactions sign-in copy, wallet mismatch label, pair/markets write honesty, last-received trades on refresh failure, agent tab panels, mobile Intelligence dialog focus | transactions, wallet button, markets, pair page, trading panel presentation, token agents, market workspace | P1 | typecheck, hosted trading lock, pair layout, native V1 | Agent 2 for any later execution work |
+| FQ-15 | Restore Layer 1 focus rings, Discovery asset hairlines, and Discovery intelligence panel chrome | compare, watchlist, homepage search, discovery asset, Why Now, Ask, Pool Watcher, hunters | P2 | typecheck, pair-graph, layer1 market detail | none |
 
 ## Blocked
 

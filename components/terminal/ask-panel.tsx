@@ -13,25 +13,25 @@ const button = "inline-flex min-h-10 items-center justify-center rounded-lg bord
 const secondary = `${button} bg-[#20242B] text-[#F8FAFC] hover:bg-[#1B1F26]`;
 const input = "mt-1 w-full min-w-0 rounded-lg border bg-background px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-primary md:text-sm";
 
-export function AskPanel({ market, onCreateWatch }: { market: AskMarket; onCreateWatch: (scope: MarketScope) => void }) {
+export function AskPanel({ market, onCreateWatch, surface = "host" }: { market: AskMarket; onCreateWatch: (scope: MarketScope) => void; surface?: "host" | "terminal" }) {
   // Remount before rendering a different market: an old response cannot acquire a new header.
-  return <MarketResearch key={askMarketKey(market)} market={market} onCreateWatch={onCreateWatch} />;
+  return <MarketResearch key={askMarketKey(market)} market={market} onCreateWatch={onCreateWatch} surface={surface} />;
 }
 
-function MarketResearch({ market, onCreateWatch }: { market: AskMarket; onCreateWatch: (scope: MarketScope) => void }) {
+function MarketResearch({ market, onCreateWatch, surface }: { market: AskMarket; onCreateWatch: (scope: MarketScope) => void; surface: "host" | "terminal" }) {
   const [side, setSide] = useState(market.assetSide);
   const [window, setWindow] = useState<IntelWindowId>("24h");
   const selected = { ...market, assetSide: side, asset: side === "base" ? market.baseToken : market.quoteToken };
   return (
-    <section id="ask-pairfi" className="min-w-0 scroll-mt-6 space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]" aria-labelledby="ask-title">
+    <section id="ask-pairfi" className={surface === "terminal" ? "min-w-0 scroll-mt-6 space-y-3 border border-pf-line bg-pf-ink-1 p-3 [overflow-wrap:anywhere]" : "min-w-0 scroll-mt-6 space-y-4 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]"} aria-labelledby="ask-title">
       <header>
-        <p className="text-xs uppercase tracking-wider text-muted-foreground">Market intelligence</p>
-        <h2 id="ask-title" className="mt-1 text-lg font-semibold">Ask DEXOMO</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Investigate this market with cited observations. Public research · no sign-in needed.</p>
+        <p className={surface === "terminal" ? "pf-t-micro uppercase tracking-wider text-pf-fg-3" : "text-xs uppercase tracking-wider text-muted-foreground"}>Market intelligence</p>
+        <h2 id="ask-title" className={surface === "terminal" ? "pf-t-lg m-0 mt-1 font-semibold text-pf-fg-1" : "mt-1 text-lg font-semibold"}>Ask DEXOMO</h2>
+        <p className={surface === "terminal" ? "pf-t-sm m-0 mt-1 text-pf-fg-3" : "mt-1 text-sm text-muted-foreground"}>Investigate this market with cited observations. Public research · no sign-in needed.</p>
       </header>
-      <div className="rounded-lg border bg-muted/30 p-3">
-        <p className="text-sm font-medium">{market.pairLabel} · {venueLabel(market.venueId)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{chainLabel(market.chainId)} · Pool {short(market.poolId)}</p>
+      <div className={surface === "terminal" ? "border border-pf-line bg-pf-ink-0/40 p-3" : "rounded-lg border bg-muted/30 p-3"}>
+        <p className={surface === "terminal" ? "pf-t-sm m-0 font-medium text-pf-fg-1" : "text-sm font-medium"}>{market.pairLabel} · {venueLabel(market.venueId)}</p>
+        <p className={surface === "terminal" ? "pf-t-xs m-0 mt-1 text-pf-fg-3" : "mt-1 text-xs text-muted-foreground"}>{chainLabel(market.chainId)} · Pool {short(market.poolId)}</p>
         <details className="mt-2 text-xs">
           <summary className="cursor-pointer text-primary">Inspect exact market identity</summary>
           <dl className="mt-2 grid min-w-0 gap-2 sm:grid-cols-[auto_1fr]">

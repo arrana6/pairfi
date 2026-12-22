@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 function chip(active: boolean) {
-  return `rounded-md border px-2.5 py-1.5 text-xs ${active ? "bg-white/5 border-primary/40" : "bg-card hover:border-primary/40"}`;
+  return `inline-flex h-11 items-center rounded-[var(--pf-radius)] border px-2.5 pf-t-xs ${active ? "border-pf-accent/50 bg-pf-ink-2 text-pf-fg-1" : "border-pf-line text-pf-fg-2 hover:border-pf-line-strong hover:text-pf-fg-1"}`;
 }
 
 export function DiscoveryAssetNav({

@@ -536,6 +536,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
               freshness={freshness}
               groundInTerminalWindows
               launchHref="/discovery#market-scanners"
+              surface="terminal"
             />
           ) : (
             <p className="pf-t-sm m-0 text-pf-fg-3">This market has no asset address for a longer note.</p>

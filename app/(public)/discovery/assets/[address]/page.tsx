@@ -7,6 +7,7 @@ import { ApiError, api, type DiscoveryMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { DiscoveryAssetNav } from "@/components/discovery/discovery-asset-nav";
 import { ExplorerLink } from "@/components/explorer-link";
+import { TerminalSurface } from "@/components/terminal-ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { formatUsd } from "@/lib/format";
@@ -22,58 +23,66 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
         markets: DiscoveryMarketRow[];
       }>(`/api/discovery/assets/${address}`),
   });
-  if (isLoading) return <Skeleton className="h-80" />;
+  if (isLoading) return <TerminalSurface className="min-w-0"><Skeleton className="h-80" /></TerminalSurface>;
   const status = error instanceof ApiError ? error.status : undefined;
   if (isError && (status === 404 || status === 400)) {
     return (
-      <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        {status === 400
-          ? "That address is not a valid contract address. Nothing was filled in."
-          : "Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase."}
-      </p>
+      <TerminalSurface className="min-w-0">
+        <p className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">
+          {status === 400
+            ? "That address is not a valid contract address. Nothing was filled in."
+            : "Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase."}
+        </p>
+      </TerminalSurface>
     );
   }
   if (isError) {
     return (
-      <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        <p>This Discovery asset could not be loaded. No price or market was filled in.</p>
-        <button type="button" className="mt-3 inline-flex h-11 items-center underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => void refetch()}>Retry</button>
-      </div>
+      <TerminalSurface className="min-w-0">
+        <div role="alert" className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">
+          <p>This Discovery asset could not be loaded. No price or market was filled in.</p>
+          <button type="button" className="mt-3 inline-flex h-11 items-center underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+        </div>
+      </TerminalSurface>
     );
   }
   if (!data) {
-    return <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase.</p>;
+    return (
+      <TerminalSurface className="min-w-0">
+        <p className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase.</p>
+      </TerminalSurface>
+    );
   }
   return (
-    <div className="space-y-5">
-      <Link href="/discovery" className="text-xs text-primary hover:underline">
+    <TerminalSurface className="min-w-0 space-y-4">
+      <Link href="/discovery" className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
         ← Discovery
       </Link>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{data.asset.symbol ?? "Unknown"}</h1>
-        <p className="text-sm text-muted-foreground">{data.asset.name ?? "Unnamed token"}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <h1 className="pf-t-xl m-0 font-semibold tracking-tight text-pf-fg-1">{data.asset.symbol ?? "Unknown"}</h1>
+        <p className="pf-t-sm m-0 text-pf-fg-2">{data.asset.name ?? "Unnamed token"}</p>
+        <p className="mt-1 pf-t-xs text-pf-fg-3">
           Contract <ExplorerLink value={data.asset.address} kind="token" chainId={ROBINHOOD_CHAIN_ID} /> · metadata {data.asset.metadataStatus} · {data.marketCount} markets
         </p>
       </div>
       <DiscoveryAssetNav address={address} active="markets" />
       {data.marketCount === 0 ? (
-        <p className="rounded-md border p-4 text-sm text-muted-foreground">TOKEN DISCOVERED · NO ACTIVE MARKET. Price and chart are omitted.</p>
+        <p className="border border-pf-line p-4 pf-t-sm text-pf-fg-3">TOKEN DISCOVERED · NO ACTIVE MARKET. Price and chart are omitted.</p>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-pf-line border border-pf-line">
           {data.markets.map((m) => (
-            <Link key={m.marketKey} href={`/discovery/markets/${m.chainId}/${m.venueId}/${m.poolId}`} className="flex items-center justify-between rounded-md border bg-card p-3">
-              <div>
-                <p className="font-medium">{m.pair}</p>
+            <Link key={m.marketKey} href={`/discovery/markets/${m.chainId}/${m.venueId}/${m.poolId}`} className="flex items-center justify-between gap-3 px-3 py-3 hover:bg-pf-ink-1">
+              <div className="min-w-0">
+                <p className="pf-t-sm m-0 font-medium text-pf-fg-1">{m.pair}</p>
                 <VenueBadge classification={m.classification} venueName={m.venueName} />
               </div>
-              <p className="text-sm">
+              <p className="shrink-0 pf-t-sm font-mono tabular-nums text-pf-fg-1">
                 {m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ? `${m.priceQuote} ${m.quote.symbol ?? "quote"} · USD unavailable` : "—"}
               </p>
             </Link>
           ))}
         </div>
       )}
-    </div>
+    </TerminalSurface>
   );
 }

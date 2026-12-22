@@ -65,6 +65,8 @@ Layouts: root `app/layout.tsx`, public shell with header/footer/mobile tabs, adm
 22. Signed-out transactions asked to connect a wallet while the header asks to sign in.
 23. Native pair trades hid a previously received list when a later refresh failed.
 24. Intelligence tabs lacked tabpanel pairing and arrow-key movement. The mobile Intelligence sheet was not a dialog with a focus trap.
+25. Compare and watchlist inputs used `outline-none`, which hid the Layer 1 focus ring. Homepage search also hid focus.
+26. Discovery asset pages and Discovery intelligence panels still used host cards beside Layer 1 workspace chrome.
 
 ## Honest incomplete states, not defects
 
