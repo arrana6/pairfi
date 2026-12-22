@@ -92,7 +92,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           />
         </div>
         <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">{tradingEligibility(tradeLiquidityEvidence({ liquidityUsd: m.liquidityUsd, dataSource: m.dataSource })).reason}</p>
+          <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">{tradingEligibility(tradeLiquidityEvidence({ liquidityUsd: m.liquidityUsd, dataSource: m.dataSource })).reason} Pair-page writes stay off in this shell.</p>
           <fieldset disabled className="m-0 min-w-0 border-0 p-0">
             <TradingPanel market={m} className="w-full min-w-0" writeSurface="pair-page" />
           </fieldset>
@@ -590,6 +590,7 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
       <Button size="sm" className="mt-3 w-full" variant="outline" disabled={!pairSurfaceMayWrite("pair-page") || !accrued || accrued === 0n || tx.busy} onClick={claim}>
         Claim fees
       </Button>
+      {!pairSurfaceMayWrite("pair-page") ? <p className="mt-2 text-xs text-muted-foreground">Claim stays off on this pair page. This shell does not submit the transaction.</p> : null}
       <TransactionStatus state={tx.state} onDismiss={tx.reset} className="mt-2" />
     </div>
   );

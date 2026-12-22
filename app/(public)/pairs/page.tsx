@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useAssets, useMarkets } from "@/hooks/use-api";
 import { MarketFilters, useMarketFilters } from "@/components/market-filters";
 import { PairCard } from "@/components/pair-card";
+import { boardById } from "@/lib/product/catalog";
 import { DiscoveryNav } from "@/components/discovery-nav";
 import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
@@ -23,11 +24,12 @@ export default function PairsPage() {
 
 function PairsInner() {
   const { params, set } = useMarketFilters();
+  const board = boardById(params.board);
   const query = useMarkets({
-    sort: params.sort,
+    sort: params.sort === "trending" && board.sort ? board.sort : params.sort,
     quote: params.quote,
     type: params.type,
-    status: params.status,
+    status: params.status ?? board.status,
     narrative: params.narrative,
     creator: params.creator,
     q: params.q,

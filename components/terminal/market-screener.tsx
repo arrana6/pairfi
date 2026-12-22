@@ -132,8 +132,8 @@ function ActionToggle({
       onClick={onClick}
       className={
         pressed
-          ? "inline-flex size-7 items-center justify-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 pf-t-xs font-medium text-pf-accent"
-          : "inline-flex size-7 items-center justify-center rounded-[var(--pf-radius)] border border-pf-line pf-t-xs text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1"
+          ? "inline-flex size-11 items-center justify-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 pf-t-xs font-medium text-pf-accent"
+          : "inline-flex size-11 items-center justify-center rounded-[var(--pf-radius)] border border-pf-line pf-t-xs text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1"
       }
     >
       {pressed ? "★" : "☆"}
@@ -425,8 +425,8 @@ export function MarketScreener({
                       onClick={() => onTogglePick(row.marketKey)}
                       className={
                         picked?.has(row.marketKey)
-                          ? "inline-flex h-7 items-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 px-1.5 pf-t-micro font-medium text-pf-accent"
-                          : "inline-flex h-7 items-center rounded-[var(--pf-radius)] border border-pf-line px-1.5 pf-t-micro text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1"
+                          ? "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 px-2 pf-t-micro font-medium text-pf-accent"
+                          : "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-line px-2 pf-t-micro text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1"
                       }
                     >
                       {picked?.has(row.marketKey) ? "Cmp" : "+"}

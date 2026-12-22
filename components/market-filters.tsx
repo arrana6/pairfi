@@ -2,7 +2,7 @@
 
 import { QueryStatus } from "@/components/public-query-state";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAssets, useNarratives } from "@/hooks/use-api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
@@ -97,10 +97,23 @@ export function MarketFilters() {
   const { data: assets } = useAssets();
   const narrativeQuery = useNarratives();
   const narratives = narrativeQuery.data;
+  const urlQuery = params.q ?? "";
+  const [draft, setDraft] = useState(urlQuery);
+  const [seenQuery, setSeenQuery] = useState(urlQuery);
+  if (seenQuery !== urlQuery) {
+    setSeenQuery(urlQuery);
+    setDraft(urlQuery);
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if ((params.q ?? "") !== draft) set("q", draft);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draft, params.q, set]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Input placeholder="Token, quote, pair, contract…" value={params.q ?? ""} onChange={(e) => set("q", e.target.value)} className="h-8 w-56" />
+      <Input placeholder="Token, quote, pair, contract…" value={draft} onChange={(e) => setDraft(e.target.value)} className="h-8 w-56" />
       <Select value={params.sort} onValueChange={(v) => set("sort", v)}>
         <SelectTrigger className="h-8 w-44" size="sm">
           <SelectValue placeholder="Sort" />

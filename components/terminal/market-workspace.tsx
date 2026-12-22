@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
@@ -177,15 +177,25 @@ function MarketPaneTabs({
     ["notes", "Evidence", notes],
     ["ledger", "Data ledger", ledger],
   ] as const;
+  const movePane = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    const index = panes.findIndex(([id]) => id === pane);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? panes.length - 1 : event.key === "ArrowRight" ? (index + 1) % panes.length : (index - 1 + panes.length) % panes.length;
+    setPane(panes[next]![0]);
+  };
   return (
     <section className="min-w-0 border border-pf-line bg-pf-ink-1" aria-label="Market history">
-      <div className="flex overflow-x-auto border-b border-pf-line [scrollbar-width:none]" role="tablist" aria-label="Market history">
+      <div className="flex overflow-x-auto border-b border-pf-line [scrollbar-width:none]" role="tablist" aria-label="Market history" onKeyDown={movePane}>
         {panes.map(([id, label]) => (
           <button
             key={id}
+            id={`market-pane-${id}`}
             type="button"
             role="tab"
             aria-selected={pane === id}
+            aria-controls={`market-pane-panel-${id}`}
+            tabIndex={pane === id ? 0 : -1}
             onClick={() => setPane(id)}
             className={cn(
               "h-10 shrink-0 border-b-2 px-3 pf-t-xs font-medium",
@@ -196,7 +206,7 @@ function MarketPaneTabs({
           </button>
         ))}
       </div>
-      <div className="min-w-0 p-3">{panes.find(([id]) => id === pane)?.[2]}</div>
+      <div id={`market-pane-panel-${pane}`} role="tabpanel" aria-labelledby={`market-pane-${pane}`} className="min-w-0 p-3">{panes.find(([id]) => id === pane)?.[2]}</div>
     </section>
   );
 }

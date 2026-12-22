@@ -22,6 +22,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-10 | Missing document titles on client routes; Discovery loading copy | route layouts and selected server pages | P2 | typecheck, `pnpm build:safe` | none |
 | FQ-11 | Discovery/native 404s shown as load failures; tokens/assets empty-on-error | discovery asset/market, tokens, quote asset | P0 | typecheck, `validate-layer1-market-detail` | none |
 | FQ-12 | Search keyboard order, skip-link focus, browse-all-pools href, PAIRFI status docs, missing lifecycle zeros, docs/launch honesty | search, layout, market workspace, docs, analytics, launch, compare | P1 | search validators, `validate-native-v1-core`, `validate-pair-graph` | none |
+| FQ-13 | Pair board URL params, filter debounce, discovery price labels, pair-page write copy, screener touch targets, history tab keyboard | pairs, market filters, token detail, pair page, screener, market workspace | P1 | typecheck, Layer 1 screener, pair layout, native V1 | none |
 
 ## Blocked
 

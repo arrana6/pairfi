@@ -105,7 +105,10 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
                   <p className="font-medium">{m.pair}</p>
                   <VenueBadge classification={m.classification} venueName={m.venueName} venueId={m.venueId} />
                 </div>
-                <p className="text-sm">{m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ? `${m.priceQuote} ${m.quote.symbol ?? "quote"} · USD unavailable` : "—"}</p>
+                <p className="text-right text-sm">
+                  {m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ? `${m.priceQuote} ${m.quote.symbol ?? "quote"} · USD unavailable` : "—"}
+                  <span className="mt-0.5 block text-[10px] text-muted-foreground">{m.priceUsd ? "Indexed · unverified" : m.priceQuote ? "Quote price · USD unavailable" : "Price unavailable"}</span>
+                </p>
               </Link>
             ))}
           </div>
