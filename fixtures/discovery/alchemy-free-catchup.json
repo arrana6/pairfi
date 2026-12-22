@@ -1,0 +1,17 @@
+{
+  "head": "122049283",
+  "confirmations": 8,
+  "confirmedHead": "122049275",
+  "v2LastBlock": "122046236",
+  "v4LastBlock": "121787235",
+  "v2ResumeFrom": "122046229",
+  "v4ResumeFrom": "121787228",
+  "v2Span": 3047,
+  "v4Span": 262048,
+  "v2PairCount": 44783,
+  "pairChunk": 40,
+  "getLogsBlocks": 10,
+  "reconcileMultiplier": 3,
+  "previousV2PairChunks": 1120,
+  "notes": "Recorded checkpoints resume at safeBlock+1. Pair count is the 2026-09-22 catalog measurement. Topic scan keeps one Swap/Sync query per 10-block window and still filters to known pairs."
+}

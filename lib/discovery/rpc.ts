@@ -125,6 +125,14 @@ export function isRangeTooLarge(err: unknown): boolean {
   return RANGE_TOO_LARGE.test(collectErrorText(err).toLowerCase());
 }
 
+const ADDRESS_FILTER_TOO_LARGE =
+  /exceed max addresses|addresses or topics per search position|specify less number of address|too many addresses/;
+
+/** Provider rejected the address list. Split addresses; do not treat this as an empty range. */
+export function isAddressFilterTooLarge(err: unknown): boolean {
+  return ADDRESS_FILTER_TOO_LARGE.test(collectErrorText(err).toLowerCase());
+}
+
 export function isCloudflareChallenge(err: unknown): boolean {
   const e = err as RpcErrorLike;
   const status = e?.status ?? (e as { statusCode?: number }).statusCode;

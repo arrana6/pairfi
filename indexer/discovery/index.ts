@@ -358,12 +358,12 @@ async function runVenue(input: {
         scan: executed.scan,
       });
       const [fromHeader, toHeader] = await Promise.all([
-        withRpcRetry(() => input.client.getBlock({ blockNumber: from })),
-        withRpcRetry(() => input.client.getBlock({ blockNumber: to })),
+        headerFromCanonicalOrRpc(canonical.record, from, input.client),
+        headerFromCanonicalOrRpc(canonical.record, to, input.client),
       ]);
       const eventsIndexed = liveWindowIndexesEvents(catchUp);
-      const liveWindow = { from, fromTime: new Date(Number(fromHeader.timestamp) * 1000),
-        toTime: new Date(Number(toHeader.timestamp) * 1000),
+      const liveWindow = { from, fromTime: fromHeader.timestamp,
+        toTime: toHeader.timestamp,
         complete: eventsIndexed && unknownBefore === input.engine.stats.swapsUnknownPool + input.engine.stats.skippedMalformedLogs };
       const persistStarted = Date.now();
       const persist = input.io.persist ?? persistEngineThenCheckpoint;
@@ -460,6 +460,17 @@ async function runVenue(input: {
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+async function headerFromCanonicalOrRpc(
+  record: Array<{ number: bigint; timestamp: Date | null }>,
+  blockNumber: bigint,
+  client: PublicClient,
+): Promise<{ timestamp: Date }> {
+  const cached = record.find((header) => header.number === blockNumber);
+  if (cached?.timestamp) return { timestamp: cached.timestamp };
+  const block = await withRpcRetry(() => client.getBlock({ blockNumber }));
+  return { timestamp: new Date(Number(block.timestamp) * 1000) };
 }
 
 process.on("unhandledRejection", (err) => {

@@ -24,10 +24,12 @@ import {
   CATCH_UP_BEHIND_BLOCKS,
   clampLiveRange,
   getLogsSafe,
+  IncompleteGetLogsError,
   LIVE_DEFAULT_RANGE,
   LIVE_MIN_RANGE,
 } from "./adaptive-logs";
-import { withRpcRetry } from "./rpc";
+import { isAddressFilterTooLarge, withRpcRetry } from "./rpc";
+import { discoveryGetLogsBlockLimit } from "./writer-rpc";
 import {
   discoveryBatchSize,
   discoveryChainId,
@@ -275,13 +277,15 @@ export async function fetchV2RangeLogs(
   });
   created.sort(compareLogs);
   // Catch-up (more than 10_000 blocks behind the clamped head) reads factory PairCreated only.
-  // A nearer window reads Swap and Sync only for known pair contracts, never without an address.
+  // A nearer window reads Swap and Sync for known pair contracts. Wide provider ranges keep
+  // the 40-address chunks. A provider-capped range with more than one chunk uses one
+  // topic-bounded Swap/Sync read, then drops every log whose pair is not already known.
   let pairLogs: Log[] = [];
   if (!catchUp) {
     const pairs = dedupeV2PairAddresses(await collectV2PairAddresses(store, created));
     pairLogs = pairs.length === 0
       ? []
-      : await getV2PairLogs(client, pairs, fromBlock, toBlock, { maxLogs: LIVE_CACHE_LIMITS.logs });
+      : await getV2NearHeadPairLogs(client, pairs, fromBlock, toBlock, { maxLogs: LIVE_CACHE_LIMITS.logs });
     pairLogs.sort(compareLogs);
   }
   const getLogsMs = Date.now() - tLogs;
@@ -486,17 +490,86 @@ export async function getV2PairLogs(
   for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
     const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
     if (chunk.length === 0) continue;
-    const chunkLogs = await getLogsSafe(client, {
-      address: chunk,
-      events,
-      fromBlock,
-      toBlock,
-      ...(opts.maxLogs != null ? { maxLogs: opts.maxLogs } : {}),
-    });
+    const chunkLogs = await readV2PairChunk(client, chunk, events, fromBlock, toBlock, opts.maxLogs);
     out.push(...chunkLogs);
     if (opts.maxLogs != null && out.length > opts.maxLogs) throw new CacheCapacityError();
   }
   return out;
+}
+
+async function readV2PairChunk(
+  client: PublicClient,
+  chunk: `0x${string}`[],
+  events: unknown[],
+  fromBlock: bigint,
+  toBlock: bigint,
+  maxLogs?: number,
+): Promise<Log[]> {
+  try {
+    return await getLogsSafe(client, {
+      address: chunk,
+      events,
+      fromBlock,
+      toBlock,
+      ...(maxLogs != null ? { maxLogs } : {}),
+    });
+  } catch (err) {
+    if (chunk.length <= 1 || !isAddressFilterTooLarge(err)) throw err;
+    const mid = Math.ceil(chunk.length / 2);
+    const left = await readV2PairChunk(client, chunk.slice(0, mid), events, fromBlock, toBlock, maxLogs);
+    const right = await readV2PairChunk(client, chunk.slice(mid), events, fromBlock, toBlock, maxLogs);
+    const out = [...left, ...right];
+    if (maxLogs != null && out.length > maxLogs) throw new CacheCapacityError();
+    return out;
+  }
+}
+
+export function v2NearHeadUsesTopicScan(pairCount: number, env: Record<string, string | undefined> = process.env): boolean {
+  return discoveryGetLogsBlockLimit(env) != null && pairCount > V2_PAIR_LOG_CHUNK;
+}
+
+function knownPairSet(pairs: readonly `0x${string}`[]): Set<string> {
+  return new Set(pairs.map((pair) => pair.toLowerCase()));
+}
+
+function filterLogsToKnownPairs(logs: Log[], pairs: readonly `0x${string}`[]): Log[] {
+  const known = knownPairSet(pairs);
+  return logs.filter((log) => typeof log.address === "string" && known.has(log.address.toLowerCase()));
+}
+
+/**
+ * Near-head Swap/Sync. Address chunks stay in force unless a provider block cap
+ * makes a full-catalog chunk scan exceed the request budget. The topic scan is
+ * still bounded by getLogsSafe, still reconciles, and still keeps only known pairs.
+ * A single-block cap falls back to address chunks so coverage does not depend on
+ * an oversized unfiltered page.
+ */
+export async function getV2NearHeadPairLogs(
+  client: PublicClient,
+  pairs: `0x${string}`[],
+  fromBlock: bigint,
+  toBlock: bigint,
+  opts: { skipSync?: boolean; maxLogs?: number } = {},
+): Promise<Log[]> {
+  if (pairs.length === 0) return [];
+  if (!v2NearHeadUsesTopicScan(pairs.length)) {
+    return getV2PairLogs(client, pairs, fromBlock, toBlock, opts);
+  }
+  const events = opts.skipSync ? [V2_SWAP_EVENT] : [V2_SWAP_EVENT, V2_SYNC_EVENT];
+  try {
+    const logs = await getLogsSafe(client, {
+      events,
+      fromBlock,
+      toBlock,
+    });
+    const known = filterLogsToKnownPairs(logs, pairs);
+    if (opts.maxLogs != null && known.length > opts.maxLogs) throw new CacheCapacityError();
+    return known;
+  } catch (err) {
+    if (err instanceof CacheCapacityError) throw err;
+    if (!(err instanceof IncompleteGetLogsError) || !err.capped) throw err;
+    return getV2PairLogs(client, pairs, fromBlock, toBlock, opts);
+  }
 }
 
 /**
