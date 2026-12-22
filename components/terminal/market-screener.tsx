@@ -474,6 +474,7 @@ export function MarketScreener({
 
   return (
     <div className={className}>
+      <p className="pf-t-xs mb-2 m-0 text-pf-fg-3">USD prices are indexed and unverified. Open a market to see its price evidence.</p>
       {rankingCopy ? (
         <p role="status" className="pf-t-xs mb-2 m-0 text-pf-fg-3">
           {rankingEmpty ? `${rankingCopy.title}. ${RANKING_WITHHELD_NOTE}` : `${rankingCopy.title} · ${rankingCopy.badgeDetail}`}

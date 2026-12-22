@@ -289,7 +289,9 @@ export function AgentTabList({
     event.preventDefault();
     const index = TABS.findIndex((item) => item.id === tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : event.key === "ArrowRight" ? (index + 1) % TABS.length : (index - 1 + TABS.length) % TABS.length;
-    onTab(TABS[next]!.id);
+    const nextId = TABS[next]!.id;
+    onTab(nextId);
+    requestAnimationFrame(() => document.getElementById(`${idPrefix}-${nextId}`)?.focus());
   };
   return (
     <div className={cn("grid grid-cols-3", className)} role="tablist" aria-label="Token agents" onKeyDown={moveTab}>
@@ -303,6 +305,7 @@ export function AgentTabList({
           aria-controls={`agent-panel-${item.id}`}
           tabIndex={tab === item.id ? 0 : -1}
           title={states ? `${item.title}: ${AVAILABILITY_LABEL[states[item.id].state]}` : item.title}
+          aria-label={states ? `${item.title}: ${AVAILABILITY_LABEL[states[item.id].state]}` : item.title}
           onClick={() => onTab(item.id)}
           className={cn(
             "flex h-11 min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 pf-t-xs font-medium transition-colors duration-150 motion-reduce:transition-none sm:h-9",
@@ -500,8 +503,8 @@ function TokenDyor({
         throw new Error(error);
       }
       setReport(body);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "DYOR is unavailable.");
+    } catch {
+      setMessage("DYOR is unavailable.");
     } finally {
       setLoading(false);
     }

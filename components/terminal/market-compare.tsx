@@ -153,7 +153,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                     <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? venueLabel(slot.ref.venueId) : ""}</span>
-                      <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>
+                      <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>
                     </th>
                   );
                 })}

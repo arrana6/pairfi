@@ -182,7 +182,9 @@ function MarketPaneTabs({
     event.preventDefault();
     const index = panes.findIndex(([id]) => id === pane);
     const next = event.key === "Home" ? 0 : event.key === "End" ? panes.length - 1 : event.key === "ArrowRight" ? (index + 1) % panes.length : (index - 1 + panes.length) % panes.length;
-    setPane(panes[next]![0]);
+    const nextId = panes[next]![0];
+    setPane(nextId);
+    requestAnimationFrame(() => document.getElementById(`market-pane-${nextId}`)?.focus());
   };
   return (
     <section className="min-w-0 border border-pf-line bg-pf-ink-1" aria-label="Market history">
@@ -350,7 +352,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
       ) : null}
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2" data-token-identity="true">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Link href={backHref} className="inline-flex size-8 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1" aria-label="Back to Terminal">
+          <Link href={backHref} className="inline-flex size-11 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1" aria-label="Back to Terminal">
             <ArrowLeft className="size-4" aria-hidden />
           </Link>
           <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
@@ -396,14 +398,14 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
             label={fresh.status === "fresh" ? "Indexer current" : fresh.status === "stale" ? "Indexer stale" : "Indexer unknown"}
             detail={indexerDetail}
           />
-          <Link href={discoveryCompareHref([ref.marketKey])} className="px-1.5 py-1 text-pf-fg-2 hover:text-pf-fg-1">
+          <Link href={discoveryCompareHref([ref.marketKey])} className="inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1">
             Compare
           </Link>
           <button
             type="button"
             aria-pressed={saved}
             onClick={() => watchlist.toggle(ref.marketKey)}
-            className="px-1.5 py-1 text-pf-fg-2 hover:text-pf-fg-1"
+            className="inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1"
           >
             {saved ? "★ Saved" : "☆ Watch"}
           </button>

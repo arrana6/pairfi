@@ -23,7 +23,7 @@ function CompareInner() {
   const router = useRouter();
   const pathname = usePathname();
   const search = sp.toString();
-  const { data, isLoading, isError } = useCompare(search);
+  const { data, isLoading, isError, refetch } = useCompare(search);
   const keys = (sp.get("markets") ?? "").split(",").map((item) => item.trim()).filter(Boolean);
 
   const addKey = (href: string) => {
@@ -54,7 +54,12 @@ function CompareInner() {
       {keys.length >= 4 ? <p className="text-xs text-muted-foreground">Four markets is the maximum.</p> : null}
       {!search ? <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Add at least two markets.</div> : null}
       {isLoading ? <Skeleton className="h-64" /> : null}
-      {isError ? <p role="alert" className="text-sm text-muted-foreground">Comparison could not load.</p> : null}
+      {isError ? (
+        <div role="alert" className="text-sm text-muted-foreground">
+          Comparison could not load. No figures were filled in.{" "}
+          <button type="button" className="rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
+        </div>
+      ) : null}
       {data?.missing?.length ? (
         <div role="status" className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
           Missing: {data.missing.join(", ")}
@@ -68,12 +73,12 @@ function CompareInner() {
                 <Link href={detailHref(market.identity)} className="font-semibold hover:underline">{market.pairLabel}</Link>
                 <p className="text-xs text-muted-foreground">{market.identity.venueLabel} · {market.identity.marketKey}</p>
               </div>
-              {keys.includes(market.identity.marketKey) ? <button type="button" className="text-xs text-primary" onClick={() => removeKey(market.identity.marketKey)}>Remove</button> : null}
+              {keys.includes(market.identity.marketKey) ? <button type="button" className="text-xs text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`Remove ${market.pairLabel}`} onClick={() => removeKey(market.identity.marketKey)}>Remove</button> : null}
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <KV k="Price" v={dash(market.priceUsd)} />
-              <KV k="Volume 24h" v={market.coverage === "incomplete" && market.volume24hUsd == null ? "Partial" : dash(market.volume24hUsd)} />
-              <KV k="Liquidity" v={dash(market.liquidityUsd)} />
+              <KV k="Price" v={dash(market.priceUsd)} note={market.priceUsd ? "Indexed · unverified" : "Price unavailable"} />
+              <KV k="Volume 24h" v={market.coverage === "incomplete" && market.volume24hUsd == null ? "Partial" : dash(market.volume24hUsd)} note={market.volume24hUsd ? "Indexed · unverified" : undefined} />
+              <KV k="Liquidity" v={dash(market.liquidityUsd)} note={market.liquidityUsd ? "Indexed · unverified" : undefined} />
               <KV k="Liquidity basis" v={basisLabel(market.liquidityBasis)} />
               <KV k="Trades 24h" v={market.trades == null ? "—" : String(market.trades)} />
               <KV k="All indexed trades" v={market.lifetimeTrades == null ? "—" : String(market.lifetimeTrades)} />
@@ -97,9 +102,16 @@ function CompareChart({ identity, quote }: { identity: { kind: "native" | "exter
 }
 
 function NativeHourChart({ pairId, quote }: { pairId: string; quote: string }) {
-  const { data, isLoading, isError } = useChart(pairId, "1h");
+  const { data, isLoading, isError, refetch } = useChart(pairId, "1h");
   if (isLoading) return <Skeleton className="h-48" />;
-  if (isError) return <p className="text-sm text-muted-foreground">Chart could not load.</p>;
+  if (isError) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Chart could not load.{" "}
+        <button type="button" className="rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
+      </p>
+    );
+  }
   const candles = data?.tradeCandles ?? [];
   if (!candles.length) return <p className="py-8 text-center text-sm text-muted-foreground">No indexed candles for 1h.</p>;
   return <div className="h-48"><CandleChart candles={candles} unit="quote" quoteSymbol={quote} volumeSymbol={quote} className="h-full" /></div>;
@@ -131,11 +143,12 @@ function basisLabel(value: string | null) {
   return "—";
 }
 
-function KV({ k, v }: { k: string; v: string }) {
+function KV({ k, v, note }: { k: string; v: string; note?: string }) {
   return (
     <div>
       <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{k}</dt>
       <dd className="tabular mt-0.5 break-all">{v}</dd>
+      {note ? <p className="mt-0.5 text-[10px] text-muted-foreground">{note}</p> : null}
     </div>
   );
 }

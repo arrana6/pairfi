@@ -24,7 +24,7 @@ type Category = {
 };
 
 export default function CategoriesPage() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["categories"],
     queryFn: () => api<{ categories: Category[] }>("/api/categories"),
     refetchInterval: 30_000,
@@ -68,7 +68,10 @@ export default function CategoriesPage() {
           ))}
         </div>
       ) : isError ? (
-        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">Could not load categories.</div>
+        <div role="alert" className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+          Could not load categories. No figures were filled in.{" "}
+          <button type="button" className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
+        </div>
       ) : !data?.categories.length ? (
         <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">No categorized markets yet.</div>
       ) : (

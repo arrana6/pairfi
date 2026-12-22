@@ -138,8 +138,8 @@ function useAiInvestigation({
       const evidence = await loadEvidence(parsed.id, controller.signal);
       if (controller.signal.aborted) return;
       setPhase({ kind: "report", report: parsed, evidence: evidence.evidence, evidenceNote: evidence.note, source: "saved" });
-    } catch (error) {
-      if (!controller.signal.aborted) setPhase({ kind: "error", message: error instanceof Error ? error.message : "Network error while opening the saved report." });
+    } catch {
+      if (!controller.signal.aborted) setPhase({ kind: "error", message: "The saved report could not be opened. Retry when the connection recovers." });
     }
   }
 
@@ -187,8 +187,8 @@ function useAiInvestigation({
       const finished = report;
       setPhase({ kind: "report", report: finished, evidence: evidence.evidence, evidenceNote: evidence.note, source: "new" });
       setSaved((current) => [finished, ...current.filter((item) => item.id !== finished.id)].slice(0, 5));
-    } catch (error) {
-      if (!controller.signal.aborted) setPhase({ kind: "error", message: error instanceof Error ? error.message : "Network error while requesting the investigation." });
+    } catch {
+      if (!controller.signal.aborted) setPhase({ kind: "error", message: "The investigation could not be requested. Retry when the connection recovers." });
     }
   }
 

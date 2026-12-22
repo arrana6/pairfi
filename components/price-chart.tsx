@@ -139,7 +139,7 @@ export function PriceChart({
               type="button"
               aria-pressed={type === t.key}
               onClick={() => setType(t.key)}
-              className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {t.label}
             </button>
@@ -154,7 +154,7 @@ export function PriceChart({
                 aria-label={`${s.label} chart`}
                 aria-pressed={style === s.key}
                 onClick={() => setStyle(s.key)}
-                className={cn("rounded px-2 py-1", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {s.label}
               </button>
@@ -172,7 +172,7 @@ export function PriceChart({
                   setDenom(d);
                   setHoverOhlc(null);
                 }}
-                className={cn("rounded px-2 py-1", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {d === "usd" ? "USD" : quoteSymbol}
               </button>
@@ -190,7 +190,7 @@ export function PriceChart({
                 setBucket(b);
                 setHoverOhlc(null);
               }}
-              className={cn("rounded px-1.5 py-1", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded px-1.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {b}
             </button>

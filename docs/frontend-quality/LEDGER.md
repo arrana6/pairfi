@@ -29,6 +29,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-17 | Combobox listbox ownership, homepage board focus rings, root error chrome, reject-dialog overlay, create-agent H1, Sign In touch target | search, terminal board, root error, proposal review, create agent, wallet button | P2 | typecheck, contract search, pair-graph, agents-human-review, `pnpm build:safe` | Agent 2 for later review-flow changes |
 | FQ-18 | Page headings on signed-out agent and load/error states; nested proposal main; slippage and quote-asset focus | notifications, agent history/edit/result, token, quote asset, pair, Discovery asset/market, proposal page, trading panel presentation, asset selector | P2 | typecheck, pair layout, hosted trading lock, native V1, layer1 market detail | Agent 2 for later trading-panel execution work |
 | FQ-19 | Restore Layer 1 screener focus outlines; Retry focus; creator sign-in copy | discovery screener, creator, tokens, token detail, quote asset | P2 | typecheck, layer1 screener, native V1 | none |
+| FQ-20 | Tab focus follow, compare retry, indexed price labels, wallet-mismatch copy, remaining recovery and labels | intelligence tabs, market history, compare, categories, portfolio, transactions, creator, screener, watchlist, Discovery asset, graph/passport chrome | P1 | typecheck, layer1 screener, pair-graph, pair-passport, terminal search compare, tx history UI | Agent 2 for later wallet signing work |
 
 ## Blocked
 

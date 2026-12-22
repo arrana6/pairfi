@@ -47,6 +47,7 @@ export default function DiscoveryWatchlistPage() {
       <header className="border-b border-pf-line pb-3">
         <h1 className="pf-t-xl m-0 font-semibold text-pf-fg-1">Watchlist</h1>
         <p className="pf-t-sm m-0 max-w-[68ch] text-pf-fg-2">{watchlist.label}</p>
+        <p className="pf-t-xs m-0 mt-1 text-pf-fg-3">USD prices are indexed and unverified. Open a market to see its price evidence.</p>
       </header>
 
       <form

@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const USD_SCALE = 18;
 
 export function YourPosition({ market: m, className }: { market: Market; className?: string }) {
-  const { address, isConnected } = useTransactionWallet();
+  const { address, isConnected, walletMismatch } = useTransactionWallet();
   const { data, isFetching } = usePairPosition(m.pairId, address);
   const { data: onChain } = useTokenBalance(address ? (m.base.address as Address) : undefined, address);
 
@@ -39,7 +39,7 @@ export function YourPosition({ market: m, className }: { market: Market; classNa
     <div className={cn("flex flex-col gap-2 rounded-md border bg-card p-3", className)}>
       <p className="kicker">Your position</p>
       {!isConnected || !address ? (
-        <p className="text-sm text-muted-foreground">Sign in to view your position.</p>
+        <p className="text-sm text-muted-foreground">{walletMismatch ? "Choose wallet to view your position." : "Sign in to view your position."}</p>
       ) : !view || (view.kind === "empty" && onChain === undefined && !data) ? (
         <p className="text-sm text-muted-foreground">Loading position…</p>
       ) : view.kind === "empty" ? (

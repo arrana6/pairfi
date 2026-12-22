@@ -15,15 +15,15 @@ import { formatPercent, formatTokenAmount, formatUsd, timeAgo, trendClass } from
 import { cn } from "@/lib/utils";
 
 export default function PortfolioPage() {
-  const { address, isConnected } = useTransactionWallet();
+  const { address, isConnected, walletMismatch } = useTransactionWallet();
   const { data, isLoading, isError, refetch } = usePortfolio(address);
 
   if (!isConnected || !address) {
     return (
       <div id="account" className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
         <Wallet className="mx-auto size-8 text-muted-foreground" />
-        <h1 className="mt-3 text-lg font-semibold">Sign in to your portfolio</h1>
-        <p className="mt-1 text-sm text-muted-foreground">View your token holdings, DEXOMO positions, launched tokens and recent activity.</p>
+        <h1 className="mt-3 text-lg font-semibold">{walletMismatch ? "Choose wallet to view your portfolio" : "Sign in to your portfolio"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{walletMismatch ? "A wallet is connected, but it is not the selected account for this session." : "View your token holdings, DEXOMO positions, launched tokens and recent activity."}</p>
         <div className="mt-4 flex justify-center">
           <WalletButton />
         </div>

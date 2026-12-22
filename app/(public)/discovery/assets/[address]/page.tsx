@@ -79,8 +79,9 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
                 <p className="pf-t-sm m-0 font-medium text-pf-fg-1">{m.pair}</p>
                 <VenueBadge classification={m.classification} venueName={m.venueName} />
               </div>
-              <p className="shrink-0 pf-t-sm font-mono tabular-nums text-pf-fg-1">
+              <p className="shrink-0 text-right pf-t-sm font-mono tabular-nums text-pf-fg-1">
                 {m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ? `${m.priceQuote} ${m.quote.symbol ?? "quote"} · USD unavailable` : "—"}
+                <span className="mt-0.5 block pf-t-xs font-sans text-pf-fg-3">{m.priceUsd ? "Indexed · unverified" : m.priceQuote ? "Quote price · USD unavailable" : "Price unavailable"}</span>
               </p>
             </Link>
           ))}

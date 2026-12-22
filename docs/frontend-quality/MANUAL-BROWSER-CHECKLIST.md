@@ -67,6 +67,10 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 - [ ] Pair-page slippage presets and custom slippage show a visible keyboard focus ring. Trading stays locked.
 - [ ] `/discovery` search and filter fields show the Layer 1 keyboard focus outline.
 - [ ] Signed-out `/creator` asks to sign in. Retry on creator, tokens, and quote-asset errors shows a visible focus ring.
+- [ ] Intelligence tabs and Market history tabs move focus with arrow keys.
+- [ ] Native `/compare` load failure offers Retry. Remove names the market.
+- [ ] Discovery asset, screener, and watchlist USD figures are labeled indexed / unverified.
+- [ ] A connected wallet that is not the selected session account sees Choose wallet on `/portfolio` and `/transactions`.
 - [ ] Discovery asset page uses hairline rows. Quote prices without USD still say USD is unavailable.
 - [ ] Compare, watchlist, and homepage search show a visible keyboard focus ring.
 - [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.

@@ -19,14 +19,14 @@ import { CreatorSuggestions } from "@/components/agents/live/creator-suggestions
 import { formatTokenAmount } from "@/lib/format";
 
 export default function CreatorPage() {
-  const { address, isConnected } = useTransactionWallet();
+  const { address, isConnected, walletMismatch } = useTransactionWallet();
   const { data, isLoading, isError, refetch } = useCreator(isConnected ? address : undefined);
 
   if (!isConnected || !address) {
     return (
       <div className="mx-auto max-w-lg rounded-md border bg-card p-8 text-center">
         <h1 className="text-xl font-semibold">Creator Dashboard</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Sign in with the wallet that launched your tokens to see markets and claimable fees.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{walletMismatch ? "A wallet is connected, but it is not the selected account for this session. Choose wallet to open creator tools." : "Sign in with the wallet that launched your tokens to see markets and claimable fees."}</p>
         <div className="mt-4 flex justify-center"><WalletButton /></div>
       </div>
     );

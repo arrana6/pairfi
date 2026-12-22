@@ -9,7 +9,7 @@ import { activeChain } from "@/lib/chain/config";
  * saved records reconciled through a receipt-only reader. No indexing callback is passed, so no retry button is shown.
  */
 export function TransactionsView() {
-  const { address, isConnected, chainId } = useTransactionWallet();
+  const { address, isConnected, chainId, walletMismatch } = useTransactionWallet();
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
@@ -20,7 +20,7 @@ export function TransactionsView() {
       </div>
       {!isConnected || !address ? (
         <div data-testid="tx-connect-prompt" className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Sign in to see transactions for this wallet.
+          {walletMismatch ? "Choose wallet to see transactions for the selected account." : "Sign in to see transactions for this wallet."}
         </div>
       ) : chainId !== activeChain.id ? (
         <div data-testid="tx-wrong-chain" className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
