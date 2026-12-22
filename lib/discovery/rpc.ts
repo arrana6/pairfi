@@ -49,6 +49,8 @@ export function collectErrorText(err: unknown): string {
 
 const RPC_URL_PATTERN = /\b(?:https?|wss?):\/\/[^\s"'\\]+/gi;
 const RPC_USERINFO_PATTERN = /\/\/[^/\s:@]+:[^/\s@]+@/g;
+const ALCHEMY_HOST_PATTERN = /\b(?:[a-z0-9-]+\.)*alchemy\.com\b/gi;
+const ALCHEMY_V2_PATH_PATTERN = /\/v2\/[A-Za-z0-9_-]{8,}/g;
 
 function collectRpcUrlFields(err: unknown): string[] {
   const urls: string[] = [];
@@ -64,15 +66,34 @@ function collectRpcUrlFields(err: unknown): string[] {
   return urls;
 }
 
+function rpcSecretFragments(url: string): string[] {
+  const fragments = [url];
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname) fragments.push(parsed.hostname);
+    if (parsed.pathname && parsed.pathname !== "/") fragments.push(parsed.pathname);
+    const credential = parsed.pathname.split("/").filter(Boolean).at(-1);
+    if (credential && credential.length >= 8) fragments.push(credential);
+  } catch {
+    if (url.startsWith("/v2/")) fragments.push(url);
+  }
+  return fragments;
+}
+
 /** Strip RPC URLs and credentials so writer logs never carry the endpoint or key. */
 export function redactRpcSecrets(text: string, extraUrls: string[] = []): string {
   let redacted = text;
   const configured = process.env.DISCOVERY_RPC_URL?.trim();
   const urls = [...extraUrls, configured].filter((value): value is string => Boolean(value));
-  for (const url of urls) {
-    redacted = redacted.split(url).join("[redacted-rpc-url]");
+  const fragments = [...new Set(urls.flatMap(rpcSecretFragments))].sort((left, right) => right.length - left.length);
+  for (const fragment of fragments) {
+    redacted = redacted.split(fragment).join("[redacted-rpc-url]");
   }
-  return redacted.replace(RPC_URL_PATTERN, "[redacted-rpc-url]").replace(RPC_USERINFO_PATTERN, "//[redacted]@");
+  return redacted
+    .replace(RPC_URL_PATTERN, "[redacted-rpc-url]")
+    .replace(RPC_USERINFO_PATTERN, "//[redacted]@")
+    .replace(ALCHEMY_HOST_PATTERN, "[redacted-rpc-url]")
+    .replace(ALCHEMY_V2_PATH_PATTERN, "[redacted-rpc-url]");
 }
 
 export function formatRpcError(err: unknown): string {

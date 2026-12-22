@@ -1,5 +1,6 @@
 /** Read-only Oracle preflight. Never imports the live loop or persistence entry points. */
 import fs from "node:fs";
+import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type DiscoveredAsset, type DiscoveredMarket } from "@/lib/generated/prisma/client";
@@ -8,6 +9,21 @@ import { catalogAsset, catalogMarket } from "@/lib/discovery/catalog-records";
 import { startLiveStores, LIVE_CACHE_LIMITS } from "@/lib/discovery/live-catalog";
 import type { ResolvedTokenMetadata } from "@/lib/discovery/types";
 import { formatRpcError } from "@/lib/discovery/rpc";
+import type { PublicClient } from "viem";
+
+export function crashDiscoveryMemoryPreflight(error: unknown): void {
+  console.error(formatRpcError(error));
+}
+
+/** Open the writer client for --dry-live and fail closed unless RPC reports chain 4663. */
+export async function openDiscoveryMemoryDryLiveClient(hooks: {
+  createClient?: () => PublicClient;
+} = {}): Promise<PublicClient> {
+  const { assertDiscoveryWriterRpcChain, createDiscoveryClient } = await import("@/lib/discovery/live");
+  const client = (hooks.createClient ?? createDiscoveryClient)();
+  await assertDiscoveryWriterRpcChain(client);
+  return client;
+}
 
 function hostMemory() {
   if (!fs.existsSync("/proc/meminfo")) return undefined;
@@ -95,9 +111,9 @@ async function main() {
       const counts = await pool.query('SELECT (SELECT count(*) FROM "DiscoveredMarket")::int AS markets, (SELECT count(*) FROM "DiscoveredAsset")::int AS assets, (SELECT count(*) FROM pg_stat_activity WHERE datname=current_database())::int AS connections');
       sample("validation-complete", { ...counts.rows[0], readOnly: true, rpcRequests: 0 });
       if (process.argv.includes("--dry-live")) {
-        const { createDiscoveryClient, fetchV4RangeLogs, fetchV2RangeLogs, ingestV4Range, ingestV2Range } = await import("@/lib/discovery/live");
+        const { createDiscoveryEngine, fetchV4RangeLogs, fetchV2RangeLogs, ingestV4Range, ingestV2Range } = await import("@/lib/discovery/live");
         // Writer transport requires DISCOVERY_RPC_URL and refuses the public Robinhood RPC.
-        const client = createDiscoveryClient();
+        const client = await openDiscoveryMemoryDryLiveClient();
         const dryEngines = Object.values(stores).map(store => createDiscoveryEngine(store, client));
         for (let iteration = 0; iteration < 2; iteration++) {
           const head = await client.getBlockNumber({ cacheTime: 0 });
@@ -117,4 +133,6 @@ async function main() {
     console.log(JSON.stringify({ result: "PASS", durationMs: Math.round(performance.now() - started), stages }));
   } finally { await db.$disconnect(); await pool.end(); }
 }
-main().catch(error => { console.error(formatRpcError(error)); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { crashDiscoveryMemoryPreflight(error); process.exitCode = 1; });
+}

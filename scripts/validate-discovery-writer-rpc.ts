@@ -29,7 +29,12 @@ import { runLiveIndexer } from "../indexer/discovery/index";
 import { runBackfill } from "../indexer/discovery/backfill";
 import { runShard } from "../indexer/discovery/shard";
 import { runDiscoveryHistoricalReplay } from "../indexer/discovery/replay";
+import { crashTransferIndexer, runTransferIndexer } from "../indexer/transfers/index";
 import { runReconcile } from "./reconcile-recent-discovery";
+import {
+  crashDiscoveryMemoryPreflight,
+  openDiscoveryMemoryDryLiveClient,
+} from "./discovery-memory-preflight";
 import type { SessionLockHandle } from "../lib/discovery/writer-lock";
 
 const DEDICATED = "https://robinhood-mainnet.g.alchemy.com/v2/test-not-a-secret";
@@ -192,6 +197,8 @@ async function testWriterRpcFailClosed() {
   assert.match(source("indexer/discovery/shard.ts"), /createDiscoveryClient\)\(\)/);
   assert.match(source("scripts/reconcile-recent-discovery.ts"), /assertDiscoveryWriterRpcChain/);
   assert.match(source("lib/discovery/on-demand.ts"), /assertDiscoveryWriterRpcChain/);
+  assert.match(source("scripts/discovery-memory-preflight.ts"), /openDiscoveryMemoryDryLiveClient/);
+  assert.match(source("scripts/discovery-memory-preflight.ts"), /assertDiscoveryWriterRpcChain/);
   assert.doesNotMatch(source("scripts/discovery-memory-preflight.ts"), /createDiscoveryClient\(["']https:\/\/rpc\.mainnet\.chain\.robinhood\.com/);
 }
 
@@ -291,10 +298,29 @@ async function testWriterRpcRuntimeGuards() {
     });
     assert.doesNotMatch(leaked, /super-secret-writer-key/);
     assert.doesNotMatch(leaked, /https:\/\//);
+    const pathOnly = formatRpcError({
+      message: "HTTP request failed. path=/v2/super-secret-writer-key",
+    });
+    assert.doesNotMatch(pathOnly, /super-secret-writer-key/);
+    assert.doesNotMatch(pathOnly, /\/v2\/super-secret-writer-key/);
+    const hostOnly = formatRpcError({
+      message: "getaddrinfo ENOTFOUND robinhood-mainnet.g.alchemy.com",
+    });
+    assert.doesNotMatch(hostOnly, /robinhood-mainnet\.g\.alchemy\.com/);
+    assert.doesNotMatch(hostOnly, /alchemy\.com/);
   } finally {
     if (savedUrl == null) delete process.env.DISCOVERY_RPC_URL;
     else process.env.DISCOVERY_RPC_URL = savedUrl;
   }
+
+  const pathOnlyWithoutEnv = formatRpcError({
+    message: "HTTP request failed. path=/v2/super-secret-writer-key",
+  });
+  assert.doesNotMatch(pathOnlyWithoutEnv, /super-secret-writer-key/);
+  const hostOnlyWithoutEnv = formatRpcError({
+    message: "getaddrinfo ENOTFOUND robinhood-mainnet.g.alchemy.com",
+  });
+  assert.doesNotMatch(hostOnlyWithoutEnv, /robinhood-mainnet\.g\.alchemy\.com/);
 
   await assert.rejects(
     () => runLiveIndexer(
@@ -319,26 +345,79 @@ async function testWriterRpcRuntimeGuards() {
     /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
   );
 
-  const crashLines: string[] = [];
-  const originalError = console.error;
-  console.error = (...args: unknown[]) => {
-    crashLines.push(args.map((value) => String(value)).join(" "));
-  };
-  try {
-    console.error(formatRpcError(httpError));
-  } finally {
-    console.error = originalError;
+  const leakError = new HttpRequestError({
+    url: secretUrl,
+    status: 400,
+    details: `upstream failed for ${secretUrl} path=/v2/super-secret-writer-key host=robinhood-mainnet.g.alchemy.com`,
+  });
+
+  async function captureCrash(run: () => void): Promise<string> {
+    const crashLines: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: unknown[]) => {
+      crashLines.push(args.map((value) => String(value)).join(" "));
+    };
+    try {
+      run();
+    } finally {
+      console.error = originalError;
+    }
+    return crashLines.join("\n");
   }
-  const crashLog = crashLines.join("\n");
-  assert.doesNotMatch(crashLog, /super-secret-writer-key/);
-  assert.doesNotMatch(crashLog, /robinhood-mainnet\.g\.alchemy\.com/);
-  assert.doesNotMatch(crashLog, /https:\/\//);
-  assert.match(crashLog, /redacted-rpc-url/);
+
+  function assertRedactedCrashLog(crashLog: string) {
+    assert.doesNotMatch(crashLog, /super-secret-writer-key/);
+    assert.doesNotMatch(crashLog, /robinhood-mainnet\.g\.alchemy\.com/);
+    assert.doesNotMatch(crashLog, /https:\/\//);
+    assert.match(crashLog, /redacted-rpc-url/);
+  }
+
+  assertRedactedCrashLog(await captureCrash(() => crashTransferIndexer(leakError)));
+  assertRedactedCrashLog(await captureCrash(() => crashDiscoveryMemoryPreflight(leakError)));
+  assertRedactedCrashLog(await captureCrash(() => crashTransferIndexer({
+    message: "HTTP request failed. path=/v2/super-secret-writer-key",
+  })));
+  assertRedactedCrashLog(await captureCrash(() => crashDiscoveryMemoryPreflight({
+    message: "getaddrinfo ENOTFOUND robinhood-mainnet.g.alchemy.com",
+  })));
+
+  const transferLeak = Object.assign(new Error("writer RPC rejected the request"), {
+    url: secretUrl,
+    details: `path=/v2/super-secret-writer-key host=robinhood-mainnet.g.alchemy.com`,
+  });
+  let transferCrash: unknown;
+  try {
+    await runTransferIndexer({
+      createClient: () => ({
+        getChainId: async () => {
+          throw transferLeak;
+        },
+      }) as PublicClient,
+    });
+  } catch (error) {
+    transferCrash = error;
+  }
+  assert.equal(transferCrash, transferLeak);
+  assertRedactedCrashLog(await captureCrash(() => crashTransferIndexer(transferCrash)));
+
+  await assert.rejects(
+    () => runTransferIndexer({
+      createClient: () => ({ getChainId: async () => 1 }) as PublicClient,
+    }),
+    /RPC returned chain 1, expected 4663/,
+  );
+  await assert.rejects(
+    () => openDiscoveryMemoryDryLiveClient({
+      createClient: () => ({ getChainId: async () => 1 }) as PublicClient,
+    }),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
 
   for (const path of [
     "indexer/discovery/index.ts",
     "indexer/discovery/backfill.ts",
     "indexer/discovery/shard.ts",
+    "indexer/transfers/index.ts",
     "scripts/reconcile-recent-discovery.ts",
     "scripts/discovery-memory-preflight.ts",
   ]) {

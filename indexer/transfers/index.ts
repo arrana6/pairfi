@@ -4,23 +4,30 @@
  * Never sends transactions. Does not start from the discovery worker.
  */
 import "dotenv/config";
+import { pathToFileURL } from "node:url";
 import type { PublicClient } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { createDiscoveryClient } from "@/lib/discovery/live";
-import { withRpcRetry } from "@/lib/discovery/rpc";
+import { formatRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { createPrismaTransferScanStore } from "@/lib/agents/observations/prisma-scan-store";
 import { runTransferScan } from "@/lib/agents/observations/transfer-scan";
 import { discoveryBatchSize, discoveryChainId, discoveryConfirmations } from "@/lib/discovery/venues";
 import { TRANSFER_INDEX_CHAIN_ID } from "@/lib/intel/constants";
 import { assertTransferIndexChain } from "@/lib/intel/transfers/logs";
 
-async function main() {
+export function crashTransferIndexer(err: unknown): void {
+  console.error(formatRpcError(err));
+}
+
+export async function runTransferIndexer(hooks: {
+  createClient?: () => PublicClient;
+} = {}): Promise<void> {
   const chainId = discoveryChainId();
   assertTransferIndexChain(chainId);
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`Transfer indexer only reads Robinhood Chain ${ROBINHOOD_CHAIN_ID}.`);
   }
-  const client = createDiscoveryClient();
+  const client = (hooks.createClient ?? createDiscoveryClient)();
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== TRANSFER_INDEX_CHAIN_ID) {
     throw new Error(`RPC returned chain ${rpcChain}, expected ${TRANSFER_INDEX_CHAIN_ID}.`);
@@ -74,7 +81,9 @@ async function indexToken(client: PublicClient, chainId: number, token: string, 
   console.log(`[transfers] ${token} ${result.status} inserted=${result.inserted} safe=${result.safeHead}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  runTransferIndexer().catch((err) => {
+    crashTransferIndexer(err);
+    process.exit(1);
+  });
+}
