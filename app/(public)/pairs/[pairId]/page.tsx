@@ -39,10 +39,11 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
   const query = useMarket(pairId);
   const { data, view } = query;
 
-  if (view.state === "LOADING") return <div aria-busy="true"><QueryStatus view={view} label="Market data" /><PairSkeleton /></div>;
+  if (view.state === "LOADING") return <div aria-busy="true"><h1 className="sr-only">Market</h1><QueryStatus view={view} label="Market data" /><PairSkeleton /></div>;
   if (!data) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center">
+        <h1 className="sr-only">Market</h1>
         <QueryStatus view={view} label="Market data" retry={query.retry} />
         <Button asChild variant="outline" className="mt-4">
           <Link href="/markets">Back to markets</Link>

@@ -13,5 +13,5 @@ export default async function AgentProposalPage({ params, searchParams }: { para
   const { proposalId } = await params;
   const { revision } = await searchParams;
   const parsed = revision && /^\d+$/.test(revision) ? Number(revision) : null;
-  return <main className="mx-auto max-w-4xl p-4"><ProposalDetailClient proposalId={decodeURIComponent(proposalId)} revision={parsed} /></main>;
+  return <div className="mx-auto max-w-4xl"><ProposalDetailClient proposalId={decodeURIComponent(proposalId)} revision={parsed} /></div>;
 }

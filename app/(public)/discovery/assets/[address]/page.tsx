@@ -23,11 +23,12 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
         markets: DiscoveryMarketRow[];
       }>(`/api/discovery/assets/${address}`),
   });
-  if (isLoading) return <TerminalSurface className="min-w-0"><Skeleton className="h-80" /></TerminalSurface>;
+  if (isLoading) return <TerminalSurface className="min-w-0"><h1 className="sr-only">Discovery asset</h1><Skeleton className="h-80" /></TerminalSurface>;
   const status = error instanceof ApiError ? error.status : undefined;
   if (isError && (status === 404 || status === 400)) {
     return (
       <TerminalSurface className="min-w-0">
+        <h1 className="sr-only">Discovery asset</h1>
         <p className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">
           {status === 400
             ? "That address is not a valid contract address. Nothing was filled in."
@@ -40,6 +41,7 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
     return (
       <TerminalSurface className="min-w-0">
         <div role="alert" className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">
+          <h1 className="sr-only">Discovery asset</h1>
           <p>This Discovery asset could not be loaded. No price or market was filled in.</p>
           <button type="button" className="mt-3 inline-flex h-11 items-center underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
         </div>
@@ -49,6 +51,7 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
   if (!data) {
     return (
       <TerminalSurface className="min-w-0">
+        <h1 className="sr-only">Discovery asset</h1>
         <p className="border border-dashed border-pf-line p-10 text-center pf-t-sm text-pf-fg-3">Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase.</p>
       </TerminalSurface>
     );

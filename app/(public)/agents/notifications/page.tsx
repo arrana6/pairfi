@@ -27,6 +27,19 @@ export const metadata: Metadata = {
 export default async function NotificationsPage() {
   const ownerId = await readAgentOwnerId();
   const loaded = ownerId ? await loadInbox(ownerId) : { items: [], unavailable: false, feedbackByAgent: {} };
+  if (!ownerId) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Notifications</h1>
+        <PersonalAccess
+          title="Notifications"
+          body="Sign in to read notifications saved for your account. Email delivery is not configured."
+        >
+          <NotificationsInbox items={loaded.items} unavailable={loaded.unavailable} feedbackByAgent={loaded.feedbackByAgent} />
+        </PersonalAccess>
+      </div>
+    );
+  }
   return (
     <PersonalAccess ownerId={ownerId}
       title="Notifications"

@@ -51,7 +51,7 @@ export function AssetSelector({ value, onChange }: { value: Asset | null; onChan
       {categories.length > 3 && (
         <div className="flex gap-1 overflow-x-auto pb-1 text-xs">
           {categories.map((c) => (
-            <button key={c.key} type="button" onClick={() => setCat(c.key)} className={cn("shrink-0 rounded-md border px-2.5 py-1", activeCat === c.key ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+            <button key={c.key} type="button" onClick={() => setCat(c.key)} className={cn("shrink-0 rounded-md border px-2.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", activeCat === c.key ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground")}>
               {c.label}
             </button>
           ))}

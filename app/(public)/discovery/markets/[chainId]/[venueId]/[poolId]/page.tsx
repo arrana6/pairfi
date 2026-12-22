@@ -21,6 +21,7 @@ export default function DiscoveryMarketPage({
   if (isLoading) {
     return (
       <TerminalSurface className="min-w-0">
+        <h1 className="sr-only">Discovery market</h1>
         <LoadingRows rows={8} label="Loading market" caption="Fetching indexed Discovery market…" />
       </TerminalSurface>
     );
@@ -29,6 +30,7 @@ export default function DiscoveryMarketPage({
   if (isError && (status === 404 || status === 400)) {
     return (
       <TerminalSurface className="min-w-0">
+        <h1 className="sr-only">{status === 400 ? "Market address is not valid" : "Market not found"}</h1>
         <UnavailableState
           title={status === 400 ? "Market address is not valid" : "Market not found"}
           description="This Discovery market is not in the index. No numbers are shown instead of guessed ones."
@@ -40,6 +42,7 @@ export default function DiscoveryMarketPage({
   if (isError || !data) {
     return (
       <TerminalSurface className="min-w-0">
+        <h1 className="sr-only">Market could not load</h1>
         <UnavailableState
           title="Market could not load"
           description="DEXOMO could not load this Discovery market. No numbers are shown instead of guessed ones."

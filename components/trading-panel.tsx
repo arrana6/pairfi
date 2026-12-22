@@ -601,7 +601,7 @@ export function TradingPanel({
                 setSlippage(s);
                 setCustomSlippage("");
               }}
-              className={cn("rounded border px-1.5 py-0.5", slippage === s && !customSlippage ? "border-primary text-foreground" : "hover:text-foreground")}
+              className={cn("rounded border px-1.5 py-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", slippage === s && !customSlippage ? "border-primary text-foreground" : "hover:text-foreground")}
             >
               {s}%
             </button>
@@ -615,7 +615,7 @@ export function TradingPanel({
             }}
             aria-label="Custom slippage"
             placeholder="Custom"
-            className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-primary"
+            className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         </div>
       </div>

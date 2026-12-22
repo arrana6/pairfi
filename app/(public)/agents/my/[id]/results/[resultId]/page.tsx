@@ -22,12 +22,15 @@ export default async function MyAgentResultPage({
   const ownerId = await readAgentOwnerId();
   if (!ownerId) {
     return (
-      <PersonalAccess
-        title="Agent history"
-        body="Sign in to open this agent, edit it, run it, pause it, or read its history."
-      >
-        <p className="text-sm text-muted-foreground">Sign in to open an agent on your account.</p>
-      </PersonalAccess>
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Agent result</h1>
+        <PersonalAccess
+          title="Agent history"
+          body="Sign in to open this agent, edit it, run it, pause it, or read its history."
+        >
+          <p className="text-sm text-muted-foreground">Sign in to open an agent on your account.</p>
+        </PersonalAccess>
+      </div>
     );
   }
   return (

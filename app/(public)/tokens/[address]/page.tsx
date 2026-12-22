@@ -24,7 +24,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
   const { data, isLoading, isError, error, refetch } = useToken(address);
   const { address: wallet, isConnected } = useTransactionWallet();
 
-  if (isLoading) return <Skeleton className="h-96" />;
+  if (isLoading) return <div aria-busy="true"><h1 className="sr-only">Token</h1><Skeleton className="h-96" /></div>;
   const lookup = tokenIndexView({
     addressShape: /^0x[0-9a-fA-F]{40}$/.test(address),
     error: isError,
@@ -35,6 +35,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
     const gate = resolveTokenIndexingGate({ loading: false, tokenFound: lookup === "ready", knownOnchain: false });
     return (
       <div role="status" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <h1 className="sr-only">Token</h1>
         <p>{tokenIndexMessage(lookup === "ready" ? "unavailable" : lookup)}</p>
         {gate === "INDEXING" ? <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p> : null}
         {isError && lookup === "unavailable" ? (
