@@ -51,7 +51,10 @@ function offline(): void {
   assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /required authoritative table/);
   assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /DiscoveredContract/);
   assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /disabled scanner/);
-  assert.doesNotMatch(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /unreviewed public table/);
+  assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /unreviewed public table/);
+  assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /CanonicalRecovery/);
+  assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /DiscoveryHistoryGap/);
+  assert.match(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /DiscoverySwapReceipt/);
   assert.doesNotMatch(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /~\* 'pairfi'/);
   assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("discovery-v2-history-v1-production.sql"), true);
   assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("discovery-v2-metrics-v1-production.sql"), true);

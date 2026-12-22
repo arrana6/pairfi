@@ -37,6 +37,13 @@ const required = [
   "MarketVenue",
 ];
 
+const retained = [
+  "DiscoveryCoverageSpan",
+  "CanonicalRecovery",
+  "DiscoveryHistoryGap",
+  "DiscoverySwapReceipt",
+];
+
 function run(command: string, args: string[]) {
   const result = spawnSync(command, args, { encoding: "utf8" });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed: ${result.stderr || result.stdout}`);
@@ -65,7 +72,9 @@ async function expectRefusal(connection: Client, confirm: string, target: string
 async function createCatalog(connection: Client): Promise<void> {
   await connection.query(`DROP TABLE IF EXISTS public.future_writer_table`);
   await connection.query(`DROP TABLE IF EXISTS public."DiscoveredContract"`);
-  await connection.query(`DROP TABLE IF EXISTS public."DiscoveryCoverageSpan"`);
+  for (const name of [...retained].reverse()) {
+    await connection.query(`DROP TABLE IF EXISTS public.${quote(name)}`);
+  }
   for (const name of [...required].reverse()) {
     await connection.query(`DROP TABLE IF EXISTS public.${quote(name)}`);
   }
@@ -84,7 +93,36 @@ async function createCatalog(connection: Client): Promise<void> {
   }
   await connection.query(`
     CREATE TABLE public."DiscoveryCoverageSpan" (id integer PRIMARY KEY);
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."DiscoveryCoverageSpan" TO discovery_writer;
+    CREATE TABLE public."CanonicalRecovery" (
+      id text PRIMARY KEY,
+      projector text NOT NULL,
+      "chainId" integer NOT NULL,
+      status text NOT NULL,
+      "checkpointNumber" bigint NOT NULL,
+      error text NOT NULL
+    );
+    CREATE TABLE public."DiscoverySwapReceipt" (
+      "chainId" integer NOT NULL,
+      "txHash" text NOT NULL,
+      "logIndex" integer NOT NULL,
+      "marketId" text NOT NULL,
+      side text NOT NULL,
+      "blockNumber" bigint NOT NULL,
+      PRIMARY KEY ("chainId", "txHash", "logIndex")
+    );
+    CREATE TABLE public."DiscoveryHistoryGap" (
+      id text PRIMARY KEY,
+      "marketId" text NOT NULL,
+      interval text NOT NULL,
+      "openTime" timestamp(3) NOT NULL,
+      reason text NOT NULL
+    );
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+      public."DiscoveryCoverageSpan",
+      public."CanonicalRecovery",
+      public."DiscoveryHistoryGap",
+      public."DiscoverySwapReceipt"
+      TO discovery_writer;
   `);
 }
 
@@ -150,6 +188,22 @@ async function main(): Promise<void> {
   await migrator.query(`DROP TABLE public."HistoricalV2MetricBucket"`);
   await expectRefusal(migrator, "apply-commit-fence-production", database, /HistoricalV2MetricBucket is absent/);
   await migrator.query(`CREATE TABLE public."HistoricalV2MetricBucket" (id integer PRIMARY KEY)`);
+  await migrator.query(`DROP TABLE public."CanonicalRecovery"`);
+  await expectRefusal(migrator, "apply-commit-fence-production", database, /CanonicalRecovery is absent/);
+  await migrator.query(`
+    CREATE TABLE public."CanonicalRecovery" (
+      id text PRIMARY KEY,
+      projector text NOT NULL,
+      "chainId" integer NOT NULL,
+      status text NOT NULL,
+      "checkpointNumber" bigint NOT NULL,
+      error text NOT NULL
+    );
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public."CanonicalRecovery" TO discovery_writer;
+  `);
+  await migrator.query(`CREATE TABLE public.future_writer_table (id integer PRIMARY KEY)`);
+  await expectRefusal(migrator, "apply-commit-fence-production", database, /unreviewed public table future_writer_table is present/);
+  await migrator.query(`DROP TABLE public.future_writer_table`);
 
   const roleAdmin = client(adminUrl, "dexomo-commit-fence-role");
   await roleAdmin.connect();
@@ -191,19 +245,25 @@ async function main(): Promise<void> {
     WHERE n.nspname = 'public'
       AND c.relkind = 'r'
       AND pg_get_userbyid(c.relowner) = 'discovery_migrator'`);
-  assert.equal(owners.rows[0]?.count, required.length + 1);
-  assert.equal(Number((await migrator.query(`SELECT count(*)::int AS count FROM pg_trigger WHERE tgrelid = 'public."DiscoveryCoverageSpan"'::regclass AND NOT tgisinternal`)).rows[0]?.count), 0);
-  const coverage = await migrator.query(`
-    SELECT has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'SELECT') AS read,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'INSERT') AS insert,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'UPDATE') AS update,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'DELETE') AS delete`);
-  assert.equal(coverage.rows[0]?.read, true);
-  assert.equal(coverage.rows[0]?.insert, false);
-  assert.equal(coverage.rows[0]?.update, false);
-  assert.equal(coverage.rows[0]?.delete, false);
+  assert.equal(owners.rows[0]?.count, required.length + retained.length);
+  for (const name of retained) {
+    assert.equal(Number((await migrator.query(`SELECT count(*)::int AS count FROM pg_trigger WHERE tgrelid = format('public.%I', $1::text)::regclass AND NOT tgisinternal`, [name])).rows[0]?.count), 0);
+    const privileges = await migrator.query(`
+      SELECT has_table_privilege('discovery_writer', format('public.%I', $1::text), 'SELECT') AS read,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'INSERT') AS insert,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'UPDATE') AS update,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'DELETE') AS delete`, [name]);
+    assert.equal(privileges.rows[0]?.read, true);
+    assert.equal(privileges.rows[0]?.insert, false);
+    assert.equal(privileges.rows[0]?.update, false);
+    assert.equal(privileges.rows[0]?.delete, false);
+  }
   await migrator.query(`CREATE TABLE public.future_writer_table (id integer PRIMARY KEY)`);
-  assert.equal(Number((await migrator.query(`SELECT count(*)::int AS count FROM pg_trigger WHERE tgrelid = 'public.future_writer_table'::regclass AND NOT tgisinternal`)).rows[0]?.count), 0);
+  await migrator.query(`SELECT set_config('dexomo.commit_fence_target', $1, false)`, [database]);
+  await migrator.query(`SELECT set_config('dexomo.commit_fence_confirm', 'apply-commit-fence-production', false)`);
+  await assert.rejects(() => migrator.query(WRITER_COMMIT_FENCE_PRODUCTION_SQL), /unreviewed public table future_writer_table is present/);
+  await migrator.query("ROLLBACK");
+  await migrator.query(`DROP TABLE public.future_writer_table`);
   await migrator.query(`CREATE TABLE public."DiscoveredContract" (id integer PRIMARY KEY)`);
   await migrator.query(WRITER_COMMIT_FENCE_PRODUCTION_SQL);
   assert.equal(Number((await migrator.query(`SELECT count(*)::int AS count FROM pg_trigger WHERE tgrelid = 'public."DiscoveredContract"'::regclass AND tgname = 'dexomo_discovery_commit_fence' AND NOT tgisinternal`)).rows[0]?.count), 1);
@@ -222,6 +282,18 @@ async function main(): Promise<void> {
   );
   await assert.rejects(
     () => writer.query(`INSERT INTO public."DiscoveryCoverageSpan" (id) VALUES (1)`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => writer.query(`INSERT INTO public."CanonicalRecovery" (id, projector, "chainId", status, "checkpointNumber", error) VALUES ('r1', 'discovery:4663:uniswap-v2', 4663, 'open', 1, 'halt')`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => writer.query(`INSERT INTO public."DiscoverySwapReceipt" ("chainId", "txHash", "logIndex", "marketId", side, "blockNumber") VALUES (4663, '0xabc', 0, 'm1', 'BUY', 1)`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => writer.query(`INSERT INTO public."DiscoveryHistoryGap" (id, "marketId", interval, "openTime", reason) VALUES ('g1', 'm1', '5m', now(), 'raw-swap-unavailable')`),
     /permission denied/i,
   );
   await writer.query("BEGIN");
@@ -251,7 +323,7 @@ async function main(): Promise<void> {
   await writer.end();
   await reader.end();
   await migrator.end();
-  console.log("PASS commit-fence production SQL on disposable pairfi_discovery: exact name, required writer tables, absent contract tables allowed, present contract table fenced, roles, writer cannot disable triggers or set replica");
+  console.log("PASS commit-fence production SQL on disposable pairfi_discovery: exact name, required writer tables, retained catalog tables, unknown table refused, absent contract tables allowed, present contract table fenced, roles, writer cannot disable triggers or set replica");
 }
 
 main().catch((error) => {

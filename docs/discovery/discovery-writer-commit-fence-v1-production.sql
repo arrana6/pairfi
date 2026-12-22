@@ -29,14 +29,23 @@
 -- every pairfi_discovery backup or restore name are refused. A matching target
 -- GUC is required, so a lookalike database cannot reuse this confirmation.
 --
--- Required tables are the active writer and this V2 rollout. A missing one
--- aborts the transaction. Contract tables belong to the disabled scanner.
--- When one of those tables is already present it is fenced; when it is absent
--- this file continues. DiscoveryCoverageSpan is read by the writer and is not
--- changed by any writer statement. This file revokes INSERT, UPDATE, and
--- DELETE on it from discovery_writer and from PUBLIC. It does not add a
--- trigger to a table the writer can no longer change.
--- A table that is neither required nor a later contract table is not fenced.
+-- Reviewed table policy for pairfi_discovery:
+--   Fenced writer tables, required. A missing one aborts the transaction:
+--     discovery_writer_fence, DiscoveryIndexerState, DiscoveryMetricCursor,
+--     CanonicalBlock, HistoricalV2Event, HistoricalV2MetricBucket,
+--     DiscoveredMarket, DiscoveredAsset, DiscoveredSwap, DiscoveredCandle,
+--     DiscoveryMetricBucket, LiquiditySnapshot, MarketVenue.
+--   Fenced only when already present. Absence does not fail this rollout.
+--     Contract tables belong to the disabled scanner:
+--     DiscoveredContract, ContractDiscoveryHeader, ContractDiscoveryCursor.
+--   Present in the production catalog and not written by this runtime writer.
+--     A missing one aborts. This file revokes INSERT, UPDATE, DELETE,
+--     TRUNCATE, TRIGGER, and REFERENCES from discovery_writer and from PUBLIC.
+--     SELECT remains. No commit trigger is added:
+--     DiscoveryCoverageSpan, CanonicalRecovery, DiscoveryHistoryGap,
+--     DiscoverySwapReceipt.
+--   Any other public ordinary or partitioned table is an unreviewed public
+--     table. This file aborts and does not fence or regrant it.
 -- Adding a new writer table requires editing this file before that path runs.
 --
 -- discovery_migrator remains the owner, so the migrator can still disable a
@@ -75,6 +84,14 @@ DECLARE
     'ContractDiscoveryHeader',
     'ContractDiscoveryCursor'
   ];
+  retained text[] := ARRAY[
+    'DiscoveryCoverageSpan',
+    'CanonicalRecovery',
+    'DiscoveryHistoryGap',
+    'DiscoverySwapReceipt'
+  ];
+  reviewed text[];
+  unknown_table text;
 BEGIN
   IF current_setting('server_version_num')::integer < 160000
      OR current_setting('server_version_num')::integer >= 170000 THEN
@@ -134,20 +151,59 @@ BEGIN
       present := present || target;
     END IF;
   END LOOP;
+  FOREACH target IN ARRAY retained LOOP
+    IF to_regclass(format('public.%I', target)) IS NULL THEN
+      RAISE EXCEPTION 'required retained table % is absent', target;
+    END IF;
+  END LOOP;
 
-  IF to_regclass('public."DiscoveryCoverageSpan"') IS NULL THEN
-    RAISE EXCEPTION 'DiscoveryCoverageSpan is absent';
+  reviewed := required || later || retained;
+  SELECT c.relname
+    INTO unknown_table
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public'
+     AND c.relkind IN ('r', 'p')
+     AND NOT (c.relname = ANY (reviewed))
+   ORDER BY c.relname
+   LIMIT 1;
+  IF unknown_table IS NOT NULL THEN
+    RAISE EXCEPTION 'unreviewed public table % is present', unknown_table;
   END IF;
-  REVOKE INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES
-    ON TABLE public."DiscoveryCoverageSpan" FROM discovery_writer, PUBLIC;
-  IF NOT has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'SELECT')
-     OR has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'INSERT')
-     OR has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'UPDATE')
-     OR has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'DELETE')
-     OR has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'TRUNCATE')
-     OR has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'TRIGGER') THEN
-    RAISE EXCEPTION 'discovery_writer coverage privileges must be SELECT only';
-  END IF;
+
+  FOREACH target IN ARRAY retained LOOP
+    EXECUTE format('ALTER TABLE public.%I OWNER TO discovery_migrator', target);
+    EXECUTE format(
+      'REVOKE INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES ON TABLE public.%I FROM discovery_writer, PUBLIC',
+      target
+    );
+    EXECUTE format('GRANT SELECT ON TABLE public.%I TO discovery_writer', target);
+    EXECUTE format('GRANT SELECT ON TABLE public.%I TO discovery_reader', target);
+    EXECUTE format(
+      'REVOKE INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES ON TABLE public.%I FROM discovery_reader',
+      target
+    );
+    IF NOT has_table_privilege('discovery_writer', format('public.%I', target), 'SELECT')
+       OR has_table_privilege('discovery_writer', format('public.%I', target), 'INSERT')
+       OR has_table_privilege('discovery_writer', format('public.%I', target), 'UPDATE')
+       OR has_table_privilege('discovery_writer', format('public.%I', target), 'DELETE')
+       OR has_table_privilege('discovery_writer', format('public.%I', target), 'TRUNCATE')
+       OR has_table_privilege('discovery_writer', format('public.%I', target), 'TRIGGER') THEN
+      RAISE EXCEPTION 'discovery_writer retained privileges must be SELECT only on %', target;
+    END IF;
+    IF EXISTS (
+      SELECT 1
+      FROM pg_trigger
+      WHERE tgrelid = format('public.%I', target)::regclass
+        AND NOT tgisinternal
+    ) THEN
+      RAISE EXCEPTION 'retained table % must not carry a noninternal trigger', target;
+    END IF;
+    IF pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = format('public.%I', target)::regclass))
+       IS DISTINCT FROM 'discovery_migrator' THEN
+      RAISE EXCEPTION '% must be owned by discovery_migrator', target;
+    END IF;
+  END LOOP;
 
   CREATE OR REPLACE FUNCTION public.dexomo_discovery_commit_fence()
   RETURNS trigger

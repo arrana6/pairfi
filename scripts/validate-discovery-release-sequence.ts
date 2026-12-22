@@ -94,7 +94,47 @@ async function main(): Promise<void> {
     CREATE TABLE "DiscoveryMetricBucket" (id integer PRIMARY KEY);
     CREATE TABLE "DiscoveryIndexerState" (id text PRIMARY KEY, "lastBlock" bigint NOT NULL);
     CREATE TABLE "DiscoveryMetricCursor" (id text PRIMARY KEY, "lastBlock" bigint NOT NULL);
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "DiscoveryCoverageSpan" TO discovery_writer;
+    CREATE TABLE "CanonicalRecovery" (
+      id text PRIMARY KEY,
+      projector text NOT NULL,
+      "chainId" integer NOT NULL,
+      status text NOT NULL,
+      "checkpointNumber" bigint NOT NULL,
+      "checkpointHash" text,
+      "checkpointParentHash" text,
+      "affectedFrom" bigint,
+      "affectedTo" bigint,
+      error text NOT NULL,
+      "proposedNumber" bigint,
+      "proposedHash" text,
+      "proposedParentHash" text,
+      "evidenceJson" jsonb,
+      "operatorNote" text,
+      "recordedAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "decidedAt" timestamp(3)
+    );
+    CREATE TABLE "DiscoverySwapReceipt" (
+      "chainId" integer NOT NULL,
+      "txHash" text NOT NULL,
+      "logIndex" integer NOT NULL,
+      "marketId" text NOT NULL,
+      side text NOT NULL,
+      "blockNumber" bigint NOT NULL,
+      PRIMARY KEY ("chainId", "txHash", "logIndex")
+    );
+    CREATE TABLE "DiscoveryHistoryGap" (
+      id text PRIMARY KEY,
+      "marketId" text NOT NULL,
+      interval text NOT NULL,
+      "openTime" timestamp(3) NOT NULL,
+      reason text NOT NULL
+    );
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+      "DiscoveryCoverageSpan",
+      "CanonicalRecovery",
+      "DiscoveryHistoryGap",
+      "DiscoverySwapReceipt"
+      TO discovery_writer;
     GRANT SELECT ON TABLE "DiscoveredAsset", "DiscoveredMarket", "DiscoveredSwap", "DiscoveryCoverageSpan" TO discovery_reader;
   `);
   await migrator.query(
@@ -115,6 +155,14 @@ async function main(): Promise<void> {
   await configure(migrator, "dexomo-fence-migration", "dexomo.fence_migration_target", "dexomo.unused_confirm", "unused");
   await migrator.query(WRITER_FENCE_MIGRATION_SQL);
   assert.equal(Number((await migrator.query(`SELECT epoch FROM discovery_writer_fence WHERE chain_id = 4663`)).rows[0]?.epoch), 0);
+  const productionCatalog = await migrator.query(`
+    SELECT count(*)::int AS count
+    FROM pg_class AS c
+    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind = 'r'`);
+  assert.equal(productionCatalog.rows[0]?.count, 15);
+  assert.equal(await migrator.query(`SELECT to_regclass('public."HistoricalV2Event"') AS rel`).then((result) => result.rows[0]?.rel), null);
+  assert.equal(await migrator.query(`SELECT to_regclass('public."HistoricalV2MetricBucket"') AS rel`).then((result) => result.rows[0]?.rel), null);
 
   await assert.rejects(() => migrator.query(sql("discovery-canonical-block-v1.sql")), /refuses database pairfi_discovery/);
   await migrator.query("ROLLBACK");
@@ -143,19 +191,34 @@ async function main(): Promise<void> {
   await configure(migrator, "dexomo-commit-fence-migration", "dexomo.commit_fence_target", "dexomo.commit_fence_confirm", "apply-commit-fence-production");
   await migrator.query(WRITER_COMMIT_FENCE_PRODUCTION_SQL);
   assert.equal(await migrator.query(`SELECT to_regclass('public."DiscoveredContract"') AS rel`).then((result) => result.rows[0]?.rel), null);
-  const coverage = await migrator.query(`
-    SELECT has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'SELECT') AS read,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'INSERT') AS insert,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'UPDATE') AS update,
-           has_table_privilege('discovery_writer', 'public."DiscoveryCoverageSpan"', 'DELETE') AS delete`);
-  assert.equal(coverage.rows[0]?.read, true);
-  assert.equal(coverage.rows[0]?.insert, false);
-  assert.equal(coverage.rows[0]?.update, false);
-  assert.equal(coverage.rows[0]?.delete, false);
+  for (const name of ["DiscoveryCoverageSpan", "CanonicalRecovery", "DiscoveryHistoryGap", "DiscoverySwapReceipt"]) {
+    const retained = await migrator.query(`
+      SELECT has_table_privilege('discovery_writer', format('public.%I', $1::text), 'SELECT') AS read,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'INSERT') AS insert,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'UPDATE') AS update,
+             has_table_privilege('discovery_writer', format('public.%I', $1::text), 'DELETE') AS delete`, [name]);
+    assert.equal(retained.rows[0]?.read, true);
+    assert.equal(retained.rows[0]?.insert, false);
+    assert.equal(retained.rows[0]?.update, false);
+    assert.equal(retained.rows[0]?.delete, false);
+    assert.equal(Number((await migrator.query(`SELECT count(*)::int AS count FROM pg_trigger WHERE tgrelid = format('public.%I', $1::text)::regclass AND NOT tgisinternal`, [name])).rows[0]?.count), 0);
+  }
   const coverageWriter = client(writerUrl);
   await coverageWriter.connect();
   await assert.rejects(
     () => coverageWriter.query(`INSERT INTO "DiscoveryCoverageSpan" ("chainId", "venueId", "fromBlock", "toBlock", status) VALUES (4663, 'uniswap-v2', 1, 1, 'closed')`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => coverageWriter.query(`INSERT INTO "CanonicalRecovery" (id, projector, "chainId", status, "checkpointNumber", error) VALUES ('r1', 'discovery:4663:uniswap-v2', 4663, 'open', 1, 'halt')`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => coverageWriter.query(`INSERT INTO "DiscoverySwapReceipt" ("chainId", "txHash", "logIndex", "marketId", side, "blockNumber") VALUES (4663, '0xabc', 0, 'm1', 'BUY', 1)`),
+    /permission denied/i,
+  );
+  await assert.rejects(
+    () => coverageWriter.query(`INSERT INTO "DiscoveryHistoryGap" (id, "marketId", interval, "openTime", reason) VALUES ('g1', 'm1', '5m', now(), 'raw-swap-unavailable')`),
     /permission denied/i,
   );
   await coverageWriter.end();
@@ -206,7 +269,7 @@ async function main(): Promise<void> {
   assert.equal(recoveredFence.epoch, 3n);
   await recovered.release();
   await migrator.end();
-  console.log("PASS release sequence: existing CanonicalBlock gains blockTimestamp, history and metrics commit, commit fence allows absent contract tables, installed trigger keeps epoch and crash recovery");
+  console.log("PASS release sequence: 15-table production catalog, existing CanonicalBlock gains blockTimestamp, history and metrics commit, retained tables lose writer mutation, commit fence allows absent contract tables, installed trigger keeps epoch and crash recovery");
 }
 
 main().catch((error) => {

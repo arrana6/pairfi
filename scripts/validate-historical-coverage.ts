@@ -210,7 +210,9 @@ function testLiveCatchUpCoexists() {
   assert.match(live, /stalled/);
   assert.match(live, /formatRpcError/);
   assert.match(live, /persistEngineThenCheckpoint/);
-  assert.match(live, /startLiveStores\(chainId, liveCatalogReader\(chainId\)\)/);
+  assert.match(live, /\(io\.startStores \?\? startLiveStores\)\(chainId, liveCatalogReader\(chainId\)\)/);
+  assert.match(live, /startLiveStores/);
+  assert.match(live, /liveCatalogReader\(chainId\)/);
   assert.doesNotMatch(live, /hydrateStore|cloneHydratedStore/);
   assert.match(live, /LiveAdaptiveRange/);
   assert.match(live, /splitStreak/);
@@ -387,7 +389,7 @@ async function testMetadataCacheAndPrefetch() {
 function testCheckpointOnlyAfterPersist() {
   const persist = read("lib/discovery/persist.ts");
   const market = persist.indexOf("await mapPool(markets");
-  const checkpoint = persist.indexOf("for (const cp of checkpoints) await persistCheckpointRow(cp)");
+  const checkpoint = persist.indexOf("if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpoint(cp)");
   assert.ok(market >= 0 && checkpoint > market);
   assert.match(persist, /mapPool\(markets/);
   // Live derived writes and the checkpoint now share commitLiveWindow's transaction.
@@ -491,7 +493,9 @@ function testRpcRetryAndPairFiFirstStillPresent() {
 
 function testNoGiantClientPayload() {
   assert.match(read("lib/home/markets.ts"), /HOME_MAX_LIMIT|clampHomeLimit/);
-  assert.match(read("app/api/home/markets/route.ts"), /listHomeMarkets/);
+  assert.match(read("lib/home/native-public.ts"), /listPublicNativeMarkets/);
+  assert.match(read("app/api/home/markets/route.ts"), /listPublicNativeMarkets/);
+  assert.doesNotMatch(read("app/api/home/markets/route.ts"), /listHomeMarkets/);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/adaptive-logs.ts")), true);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/enrich.ts")), true);
 }
