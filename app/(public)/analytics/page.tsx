@@ -98,7 +98,7 @@ export default function AnalyticsPage() {
             {["CREATED", "ACTIVE_CURVE", "GRADUATING", "GRADUATED", "PAUSED", "DEPRECATED"].map((s) => (
               <div key={s} className="rounded-md border p-3">
                 <StatusBadge status={s} />
-                <p className="tabular mt-2 text-2xl font-semibold">{byStatus?.[s] ?? 0}</p>
+                <p className="tabular mt-2 text-2xl font-semibold">{byStatus?.[s] == null ? "—" : byStatus[s]}</p>
               </div>
             ))}
           </div>

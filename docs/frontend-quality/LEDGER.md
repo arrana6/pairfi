@@ -20,6 +20,8 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-08 | Terminal board token hits and Discovery asset load-error vs not-found | `components/terminal/terminal-board.tsx`, discovery asset page | P1 | search validators | none |
 | FQ-09 | Agents Open Terminal, docs Terminal href, section-nav unavailable labels, notifications pending-only disable, position sign-in copy | agents directory, public docs, section nav, notifications, your-position | P2 | `validate-native-v1-core`, `validate-v1-simple`, `validate-shell-nav` | none |
 | FQ-10 | Missing document titles on client routes; Discovery loading copy | route layouts and selected server pages | P2 | typecheck, `pnpm build:safe` | none |
+| FQ-11 | Discovery/native 404s shown as load failures; tokens/assets empty-on-error | discovery asset/market, tokens, quote asset | P0 | typecheck, `validate-layer1-market-detail` | none |
+| FQ-12 | Search keyboard order, skip-link focus, browse-all-pools href, PAIRFI status docs, missing lifecycle zeros, docs/launch honesty | search, layout, market workspace, docs, analytics, launch, compare | P1 | search validators, `validate-native-v1-core`, `validate-pair-graph` | none |
 
 ## Blocked
 
@@ -38,6 +40,8 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-A2 | Restyle native 46630 pages onto Layer 1 tokens | Design-direction change |
 | FQ-A3 | Browser visual sign-off | Browser automation is not authorized; operator uses the manual checklist |
 | FQ-A4 | Set `metadataBase` to a public origin | Planned DEXOMO hosts must not be used until the domain is owned and configured |
+| FQ-A5 | Whether Terminal `/` should stay chainwide or pin to 4663 | Accepted `/api/terminal/markets` is a chainwide native + Discovery board; the header banner still says Discovery only. Changing either is product direction. |
+| FQ-A6 | Rename Agents section `Auto Pilot` to `Autonomous Trader` | `validate-shell-nav` locks the current label |
 
 ## Remaining after this pass
 

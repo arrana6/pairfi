@@ -47,7 +47,9 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 
 - [ ] Unknown URL shows DEXOMO not-found with header, footer, and a Terminal link.
 - [ ] Forced error UI offers Try again and does not invent market figures.
-- [ ] Discovery asset load failure offers Retry and does not say the token is missing from the index.
+- [ ] Discovery asset load failure offers Retry. A missing indexed asset says it was not found, without Retry as if the index were down.
+- [ ] Skip to content moves focus into `#content`.
+- [ ] Browse all pools from a Discovery market opens `/discovery` with the pair filter applied.
 
 ## Accessibility
 

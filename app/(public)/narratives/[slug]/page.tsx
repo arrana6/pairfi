@@ -18,6 +18,13 @@ export default async function NarrativePage({ params }: { params: Promise<{ slug
   const theme = THEME_NARRATIVES.find(t => t.narrativeSlug === slug);
   const verifiedName = (await headers()).get("x-pairfi-narrative-name");
   const name = theme?.label ?? (verifiedName ? decodeURIComponent(verifiedName) : null);
-  if (!name) return <p role="status">Narrative data is temporarily unavailable.</p>;
+  if (!name) {
+    return (
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Narrative</h1>
+        <p role="status" className="mt-2 text-sm text-muted-foreground">Narrative data is temporarily unavailable.</p>
+      </div>
+    );
+  }
   return <NarrativeDetail slug={slug} name={name} description={theme?.blurb ?? "A registered market theme."} />;
 }

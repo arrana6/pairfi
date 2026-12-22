@@ -35,6 +35,7 @@ export default function DiscoveryWatchlistPage() {
     if (!q) return watchlist.marketKeys;
     return watchlist.marketKeys.filter((key) => key.toLowerCase().includes(q) || (labels[key] ?? "").includes(q));
   }, [filter, labels, watchlist.marketKeys]);
+  const labelsReady = watchlist.marketKeys.every((key) => labels[key] != null);
 
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
@@ -125,7 +126,10 @@ export default function DiscoveryWatchlistPage() {
           }
         />
       ) : null}
-      {watchlist.ready && watchlist.marketKeys.length > 0 && visible.length === 0 ? (
+      {watchlist.ready && filter.trim() && watchlist.marketKeys.length > 0 && !labelsReady ? (
+        <LoadingRows rows={3} label="Loading saved market names" />
+      ) : null}
+      {watchlist.ready && labelsReady && watchlist.marketKeys.length > 0 && visible.length === 0 ? (
         <EmptyState title="No saved markets match this filter" description="The watchlist itself is unchanged." compact />
       ) : null}
 
@@ -182,9 +186,10 @@ function WatchlistRow({
   const quoteSymbol = market?.quote.symbol ?? quote?.trim() ?? "—";
   const pairLabel = `${baseSymbol} ${quoteSymbol} ${market?.pair ?? ""}`.trim().toLowerCase();
   useEffect(() => {
-    if (!pairLabel || pairLabel === "— —") return;
-    onLabel((current) => (current[marketKey] === pairLabel ? current : { ...current, [marketKey]: pairLabel }));
-  }, [marketKey, onLabel, pairLabel]);
+    if (query.isLoading) return;
+    const next = !pairLabel || pairLabel === "— —" ? marketKey.toLowerCase() : pairLabel;
+    onLabel((current) => (current[marketKey] === next ? current : { ...current, [marketKey]: next }));
+  }, [marketKey, onLabel, pairLabel, query.isLoading]);
   const h1 = presentWindowChange(market?.windows, "h1");
   const h24 = market ? present24hChange(market) : { kind: "unavailable" as const, reason: "Market unavailable." };
   const age = formatAge(marketAgeSeconds(market?.createdAt));

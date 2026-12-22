@@ -3,7 +3,7 @@
 import { use } from "react";
 import { MarketWorkspace } from "@/components/terminal/market-workspace";
 import { LoadingRows, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
-import { useDiscoveryMarket } from "@/hooks/use-api";
+import { ApiError, useDiscoveryMarket } from "@/hooks/use-api";
 
 /**
  * Discovery market detail (Next 16: `params` is a Promise).
@@ -15,12 +15,24 @@ export default function DiscoveryMarketPage({
   params: Promise<{ chainId: string; venueId: string; poolId: string }>;
 }) {
   const { chainId, venueId, poolId } = use(params);
-  const { data, isLoading, isError, refetch } = useDiscoveryMarket(chainId, venueId, poolId);
+  const { data, error, isLoading, isError, refetch } = useDiscoveryMarket(chainId, venueId, poolId);
+  const status = error instanceof ApiError ? error.status : undefined;
 
   if (isLoading) {
     return (
       <TerminalSurface className="min-w-0">
         <LoadingRows rows={8} label="Loading market" caption="Fetching indexed Discovery market…" />
+      </TerminalSurface>
+    );
+  }
+
+  if (isError && (status === 404 || status === 400)) {
+    return (
+      <TerminalSurface className="min-w-0">
+        <UnavailableState
+          title={status === 400 ? "Market address is not valid" : "Market not found"}
+          description="This Discovery market is not in the index. No numbers are shown instead of guessed ones."
+        />
       </TerminalSurface>
     );
   }

@@ -79,7 +79,7 @@ export default function PortfolioPage() {
               {!data ? <Skeleton className="h-40" /> : positionRows(data.positions).length === 0 ? <Empty>No positions</Empty> : <PositionList rows={positionRows(data.positions)} />}
             </TabsContent>
             <TabsContent value="launches" className="pt-3">
-              {!data ? <Skeleton className="h-40" /> : (data.created ?? []).length === 0 ? <Empty>No creator launches. <Link href="/launch" className="text-primary hover:underline">Launch Token</Link></Empty> : <LaunchList rows={data.created} />}
+              {!data ? <Skeleton className="h-40" /> : (data.created ?? []).length === 0 ? <Empty>No creator launches. <Link href="/launchpad" className="text-primary hover:underline">Open Launchpad preview</Link></Empty> : <LaunchList rows={data.created} />}
             </TabsContent>
             <TabsContent value="activity" className="pt-3">
               {!data ? <Skeleton className="h-40" /> : data.trades.length === 0 ? <Empty>No trades yet</Empty> : <ActivityList rows={data.trades} />}
@@ -106,7 +106,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 function positionRows(rows: Portfolio["positions"]) {
-  return rows.filter((p) => p.averageEntryUsd || p.unrealizedPnlUsd || p.realizedPnlUsd);
+  return rows.filter((p) => p.averageEntryUsd != null && p.averageEntryUsd !== "" || p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" || p.realizedPnlUsd != null && p.realizedPnlUsd !== "");
 }
 
 function HoldingList({ rows }: { rows: Portfolio["positions"] }) {

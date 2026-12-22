@@ -479,7 +479,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
                 <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Other pools</h2>
                 <OtherPools
                   pools={otherPools}
-                  browseHref={`${TERMINAL_HOME_HREF}?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
+                  browseHref={`/discovery?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
                 />
               </div>
             </section>

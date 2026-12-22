@@ -48,7 +48,7 @@ function CompareInner() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Compare markets</h1>
-        <p className="text-sm text-muted-foreground">Up to four DEXOMO, V2, V3, or V4 markets. Each chart uses its own 1-hour series. Missing values stay blank.</p>
+        <p className="text-sm text-muted-foreground">Up to four DEXOMO, V2, or V4 markets. Uniswap V3 is not indexed. Each chart uses its own 1-hour series. Missing values stay blank.</p>
       </div>
       <GlobalSearch onSelect={addKey} />
       {keys.length >= 4 ? <p className="text-xs text-muted-foreground">Four markets is the maximum.</p> : null}

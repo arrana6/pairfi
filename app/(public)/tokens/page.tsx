@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatCount, timeAgo } from "@/lib/format";
 
 export default function TokensPage() {
-  const { data, isLoading } = useTokens();
+  const { data, isLoading, isError, refetch } = useTokens();
 
   return (
     <div className="space-y-6">
@@ -22,6 +22,11 @@ export default function TokensPage() {
       </div>
       {isLoading ? (
         <Skeleton className="h-64" />
+      ) : isError ? (
+        <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+          Token list could not be loaded. No tokens were filled in.{" "}
+          <button type="button" className="underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+        </div>
       ) : !data?.tokens.length ? (
         <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">No launched tokens indexed yet.</div>
       ) : (

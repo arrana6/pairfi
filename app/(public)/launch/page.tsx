@@ -11,7 +11,7 @@ export default function LaunchPage() {
         <p className="kicker">Create a market</p>
         <h1 className="text-2xl font-semibold tracking-tight">Launch a token</h1>
         <p className="text-sm text-muted-foreground">
-          Enter token details, choose a quote asset, then review and launch.
+          Enter token details, choose a quote asset, then review. Hosted Preview keeps launch writes locked.
         </p>
       </div>
       <Suspense fallback={<div className="rounded-md border p-6 text-sm text-muted-foreground">Loading launch form…</div>}>

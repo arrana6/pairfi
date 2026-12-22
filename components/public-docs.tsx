@@ -62,7 +62,7 @@ export function PublicDocs() {
           <p id="discovery">Robinhood Chain Discovery is the Terminal catalog. It is indexed historical data, not a claim of verified live liquidity. Whole-chain coverage is Coming later / post-launch and is not part of public V1.</p>
         </Section>
         <Section id="launch" title="How to launch a token">
-          <ol className="list-decimal space-y-2 pl-5"><li>Enter a name, symbol and optional logo. Supply is fixed by the current launch settings.</li><li>Choose an approved quote asset in Pair and check the fees and graduation target.</li><li>Review the token, supply, quote, fees and wallet.</li><li>Choose Launch Token and confirm the transaction in your wallet.</li><li>After confirmation and indexing, your token market becomes available.</li></ol>
+          <ol className="list-decimal space-y-2 pl-5"><li>Enter a name, symbol and optional logo. Supply is fixed by the current launch settings.</li><li>Choose an approved quote asset in Pair and check the fees and graduation target.</li><li>Review the token, supply, quote, fees and wallet.</li><li>The preserved launch form can show Launch Token. Hosted Preview keeps that write locked, and this guide does not submit a transaction.</li><li>After a confirmed launch is indexed, the token market becomes available.</li></ol>
           <p>The review screen shows the current launch fee. Your wallet shows gas before you sign. A quote with an unavailable price feed cannot be used until the feed recovers.</p>
           <Link href="/launch" className="text-primary">Open Launch →</Link>
         </Section>
@@ -97,16 +97,16 @@ export function PublicDocs() {
         </Section>
         <Section id="secondary" title="Secondary pairs">
           <p id="venues">A secondary pair uses the same token contract and does not mint more supply. It is available after primary pair graduation. Until then, the creator dashboard says the secondary pair is not available yet.</p>
-          <p>A graduated DEXOMO market keeps the same token contract. Chart, trades, and the market page continue from the graduated pool. External Uniswap discovery across Robinhood is coming later and is not active V1 functionality.</p>
+          <p>A graduated DEXOMO market keeps the same token contract. Chart, trades, and the market page continue from the graduated pool. Robinhood Chain Discovery is the Terminal catalog of indexed Uniswap pools. Whole-chain coverage is coming later and is not active V1 functionality.</p>
         </Section>
         <Section id="contracts" title="Contracts / explorer links">
           <h3 className="font-medium text-foreground">Robinhood Chain Testnet · 46630 · Testnet deployed</h3>
           <dl className="space-y-3">{([['Factory', 'factory'], ['Asset Registry', 'assetRegistry'], ['Pair Registry', 'pairRegistry'], ['Fee Manager', 'feeManager']] as const).map(([label,key]) => <div key={key} className="flex flex-wrap justify-between gap-2"><dt>{label}</dt><dd>{config?.chain.id === 46630 && config.addresses[key] ? <ExplorerLink value={config.addresses[key]} kind="address" chainId={46630}/> : 'Unavailable'}</dd></div>)}</dl>
           <h3 className="font-medium text-foreground">Robinhood Chain Mainnet · 4663 · Mainnet planned</h3>
-          <p>DEXOMO contracts are not deployed on mainnet in this version. External Robinhood discovery is coming later / post-launch.</p>
+          <p>DEXOMO contracts are not deployed on mainnet in this version. Terminal reads indexed Robinhood Chain Discovery markets. Whole-chain coverage is Coming later / post-launch.</p>
         </Section>
         <Section id="faq" title="FAQ">
-          <p><strong className="text-foreground">Why can’t I trade this market?</strong> Public V1 trades DEXOMO-native markets. A market may be paused, graduating, on the wrong network, or waiting for a connected wallet.</p>
+          <p><strong className="text-foreground">Why can’t I trade this market?</strong> This shell keeps pair-page writes off. Hosted Preview also keeps trading locked. A preserved native market may also be paused, graduating, on the wrong network, or waiting for a connected wallet.</p>
           <p><strong className="text-foreground">Why are some prices or candles missing?</strong> Data can be incomplete or temporarily unavailable. DEXOMO displays the history it has and does not invent missing values.</p>
           <p><strong className="text-foreground">Why do two tokens have the same name?</strong> Names and symbols are not unique. Compare contract addresses before choosing a market.</p>
         </Section>

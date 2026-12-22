@@ -12,7 +12,7 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main id="content" className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-10">
+      <main id="content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1400px] flex-1 px-4 py-10">
         <div className="pf-terminal mx-auto max-w-lg border border-pf-line bg-pf-ink-1 px-4 py-8 text-center">
           <h1 className="text-lg font-medium text-pf-fg-1">Page not found</h1>
           <p className="mt-2 pf-t-sm text-pf-fg-2">This address is not a DEXOMO route. Nothing was filled in to stand in for it.</p>

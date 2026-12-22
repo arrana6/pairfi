@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { api, type DiscoveryMarketRow } from "@/hooks/use-api";
+import { ApiError, api, type DiscoveryMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { DiscoveryAssetNav } from "@/components/discovery/discovery-asset-nav";
 import { ExplorerLink } from "@/components/explorer-link";
@@ -13,7 +13,7 @@ import { formatUsd } from "@/lib/format";
 
 export default function DiscoveryAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, refetch } = useQuery({
     queryKey: ["discovery-asset", address],
     queryFn: () =>
       api<{
@@ -23,6 +23,16 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
       }>(`/api/discovery/assets/${address}`),
   });
   if (isLoading) return <Skeleton className="h-80" />;
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (isError && (status === 404 || status === 400)) {
+    return (
+      <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        {status === 400
+          ? "That address is not a valid contract address. Nothing was filled in."
+          : "Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase."}
+      </p>
+    );
+  }
   if (isError) {
     return (
       <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">

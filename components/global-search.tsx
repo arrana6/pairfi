@@ -99,7 +99,7 @@ export function GlobalSearch({
     else router.push(href);
   };
 
-  const rows = buildRows(data, debounced, go, terminalScope);
+  const rows = displayRows(buildRows(data, debounced, go, terminalScope));
   const hasResults = rows.length > 0;
   const looksLikeAddress = looksLikeContractAddress(debounced);
   const looksLikePoolId = looksLikeV4PoolId(debounced);
@@ -360,6 +360,10 @@ function buildRows(
 
 function group(rows: SearchRow[], kind: RowKind) {
   return rows.filter((r) => r.kind === kind);
+}
+
+function displayRows(rows: SearchRow[]) {
+  return (["token", "pair", "pool", "quote", "narrative", "creator"] as const).flatMap((kind) => group(rows, kind));
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

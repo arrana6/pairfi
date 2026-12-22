@@ -522,7 +522,7 @@ export function TradingPanel({
         decimals={inDecimals}
         onPct={applyPct}
       >
-        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
+        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-2 focus-visible:ring-ring/50" />
         <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "—"}</p>
       </Field>
 
