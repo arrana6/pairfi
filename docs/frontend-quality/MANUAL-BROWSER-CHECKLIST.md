@@ -1,0 +1,56 @@
+# Manual browser checklist
+
+Browser automation was not used. Open the local app and check these items by hand.
+
+Suggested local URL after `pnpm dev`: [http://127.0.0.1:4173](http://127.0.0.1:4173) or the preview URL printed by the dev script. Direct Next: [http://127.0.0.1:4174](http://127.0.0.1:4174).
+
+Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
+
+## Shell
+
+- [ ] Skip to content appears on keyboard focus and lands on `#content`.
+- [ ] Header shows DEXOMO lockup, Terminal / Agents / Markets / Launchpad / Portfolio / More.
+- [ ] Discovery-only banner appears on `/` and `/discovery`.
+- [ ] Phone tab bar has five items and 44px targets. More stays in the menu.
+- [ ] Footer coverage sentence is visible above the phone tab bar.
+
+## Search
+
+- [ ] `/` focuses header search on tablet/desktop.
+- [ ] Phone search is available in the menu.
+- [ ] Dropdown sits fully below the field and does not cover the input.
+- [ ] Arrow keys move the active result. Enter opens it. Escape closes.
+- [ ] Contract-address query keeps identity copy and does not claim verified liquidity.
+- [ ] Missing prices show as `—`, present prices are labeled indexed / unverified.
+- [ ] Browser tab titles change on `/portfolio`, `/discovery`, `/markets`, `/pairs`, and a pair or token page.
+
+## Terminal and Discovery
+
+- [ ] `/` boards load, empty, unavailable, and fallback states without placeholder prices.
+- [ ] Gainers/Losers do not present recency rows as a ranking.
+- [ ] Homepage capability strip: Watchlist opens `/discovery/watchlist`, Launchpad opens `/launchpad`.
+- [ ] `/discovery` screener filters, compare picks, and watchlist stars work.
+- [ ] Watchlist filter matches a saved pair symbol after the row loads.
+- [ ] Disabled Previous/Next on the homepage board cannot be activated from the keyboard.
+
+## Native, wallet, agents
+
+- [ ] `/markets` keeps 4663 and 46630 directories separate.
+- [ ] A Discovery row with a quote price and no USD price says USD is unavailable.
+- [ ] Pair page trading controls stay locked or disabled according to existing eligibility. No new execute path.
+- [ ] Empty trading amounts do not show `$0.00` as a quote.
+- [ ] Portfolio signed-out state asks for sign-in. Signed-in missing figures stay unavailable.
+- [ ] `/agents/trade-copilot` and `/agents/autonomous-trader` remain non-executing.
+- [ ] `/launchpad` Deploy stays disabled.
+
+## Errors and recovery
+
+- [ ] Unknown URL shows DEXOMO not-found with header, footer, and a Terminal link.
+- [ ] Forced error UI offers Try again and does not invent market figures.
+- [ ] Discovery asset load failure offers Retry and does not say the token is missing from the index.
+
+## Accessibility
+
+- [ ] Visible focus on nav, search, footer links, and watchlist actions.
+- [ ] Search results are announced as a list of options.
+- [ ] Reduced-motion preference does not leave essential state unlabeled.

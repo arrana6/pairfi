@@ -47,19 +47,19 @@ export function PublicDocs() {
       <details className="mt-5 rounded-md border p-3 lg:hidden"><summary className="cursor-pointer text-sm font-medium">Browse sections</summary>{navigation}</details>
       <div className="mt-8 space-y-10 text-sm leading-relaxed text-muted-foreground">
         <Section id="terminal" title="Terminal and this guide">
-          <p>DEXOMO Terminal is the Discovery surface at /discovery (Robinhood Chain 4663). It is separate from this launchpad guide.</p>
+          <p>DEXOMO Terminal is the home surface at /. It reads indexed Robinhood Chain (4663) Discovery markets. The preserved screener remains at /discovery. Terminal is separate from this launchpad guide.</p>
           <p>This page documents the Native Launchpad on Robinhood Chain Testnet (46630): launch, bonding curve, graduation, portfolio.</p>
-          <p>Hosted trading stays locked in Preview. Trade Copilot and Autopilot are not available.</p>
+          <p>Hosted trading stays locked in Preview. Pair-page writes stay off in this shell. Trade Copilot and Autopilot are not available.</p>
           <p>Discovery market rows can be empty until an operator-approved ingest runs. Empty is not the same as an outage, and this doc must not claim the catalog is populated.</p>
         </Section>
         <Section id="about" title="What is DEXOMO?">
-          <p>DEXOMO V1 is a launchpad for DEXOMO-native tokens. A pair shows what one token trades against: for example, ABC / WETH. You can launch a token, buy and sell on its bonding curve, and follow that same token through graduation.</p>
-          <p>Launch and trading use Robinhood Chain Testnet (46630), with test assets only. External Robinhood market discovery is coming later, after launch. It is not part of public V1.</p>
+          <p>DEXOMO V1 combines a Robinhood Chain Discovery terminal with a launchpad for DEXOMO-native tokens. A pair shows what one token trades against: for example, ABC / WETH.</p>
+          <p>Native launch records use Robinhood Chain Testnet (46630), with test assets only. Terminal discovery on 4663 is read-only. This shell does not enable pair-page trading. Whole-chain coverage is not part of public V1.</p>
         </Section>
         <Section id="markets" title="How DEXOMO markets work">
           <p><strong className="text-foreground">DEXOMO-native markets</strong> are launched through DEXOMO. They have Buy and Sell controls, a bonding curve and a graduation target. Creators receive the creator share of trading fees. Eligible tokens can add secondary pairs where supported.</p>
           <p>V1 lists only markets launched through DEXOMO. Each row shows the pair, price, 24h change, liquidity, 24h volume, trades, and status: Bonding Curve, Graduating, or Graduated.</p>
-          <p id="discovery">External Robinhood-wide discovery: Coming later / post-launch. It is not part of public V1, and V1 does not depend on that catalog.</p>
+          <p id="discovery">Robinhood Chain Discovery is the Terminal catalog. It is indexed historical data, not a claim of verified live liquidity. Whole-chain coverage is Coming later / post-launch and is not part of public V1.</p>
         </Section>
         <Section id="launch" title="How to launch a token">
           <ol className="list-decimal space-y-2 pl-5"><li>Enter a name, symbol and optional logo. Supply is fixed by the current launch settings.</li><li>Choose an approved quote asset in Pair and check the fees and graduation target.</li><li>Review the token, supply, quote, fees and wallet.</li><li>Choose Launch Token and confirm the transaction in your wallet.</li><li>After confirmation and indexing, your token market becomes available.</li></ol>
@@ -67,6 +67,7 @@ export function PublicDocs() {
           <Link href="/launch" className="text-primary">Open Launch →</Link>
         </Section>
         <Section id="trading" title="How to buy and sell">
+          <p>Native market pages can show Buy and Sell controls. In this shell those writes stay off. Hosted Preview also keeps trading locked. The steps below describe the preserved trade flow; they are not an invitation to sign from this release.</p>
           <p>Open a DEXOMO-native market, connect your wallet and select Buy or Sell. Enter an amount, review the quote and slippage, then confirm in your wallet. A token approval may be needed before a trade.</p>
           <p>Buying exchanges the quote asset for the token. Selling exchanges the token for the quote asset. The price changes as trades move along the bonding curve; the displayed price is not a guaranteed execution price.</p>
           <p>After graduation, the same token continues on its graduated pool. Charts keep using DEXOMO trade history from the bonding curve and then from that pool. DEXOMO does not invent missing candles.</p>

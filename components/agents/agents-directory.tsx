@@ -16,6 +16,7 @@ import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
 import { SectionNav } from "@/components/shell/section-nav";
 import type { MyAgentCard } from "@/lib/agents/definitions/service";
 import { AGENT_SECTIONS } from "@/lib/product/shell-nav";
+import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
 const ICONS = {
   "pair-scout": Compass,
@@ -64,7 +65,7 @@ export function AgentsDirectory({
           <Link href="/agents/notifications" className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
             Alerts
           </Link>
-          <Link href="/discovery" className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
+          <Link href={TERMINAL_HOME_HREF} className="inline-flex h-9 items-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">
             Open Terminal
           </Link>
         </div>

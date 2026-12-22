@@ -43,7 +43,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
       <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) { setReceive(false); setSecurity(false); } }}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogTitle>{connected ? "Your DEXOMO account" : "Welcome to DEXOMO"}</DialogTitle>
-          <DialogDescription>{connected ? "Active wallet for transactions" : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
+          <DialogDescription>{connected ? "Connected wallet for this session. Trading stays locked unless a market and this preview allow it." : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
           {connected ? (
             <div className="space-y-3">
               <p className="break-all rounded-md border p-3 font-mono text-xs" data-testid="active-wallet-address">{address}</p>

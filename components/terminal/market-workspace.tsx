@@ -907,7 +907,7 @@ function TradesTable({
         </button>
       ) : null}
       {error ? (
-        <p role="alert" className="pf-t-xs m-0 text-pf-danger">
+        <p role="alert" className="pf-t-xs m-0 text-pf-down">
           {error}
         </p>
       ) : null}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
-import { Bot, GitCompareArrows, LayoutPanelTop, Rocket, ScanSearch, Sparkles } from "lucide-react";
+import { Bot, LayoutPanelTop, Rocket, ScanSearch, Sparkles, Star } from "lucide-react";
 import { ClientTime } from "@/components/client-time";
 import { StatePill, type BoardStatus, type DataState } from "@/components/home/data-state";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
@@ -20,8 +20,8 @@ const CAPABILITIES: readonly Capability[] = [
   { href: "#terminal", label: "Analyze", detail: "Open any row for its workspace", stateLabel: "Workspace", icon: LayoutPanelTop },
   { href: "/agents/dyor", label: "DEXOMO AI", detail: "DYOR · Ask DEXOMO in a workspace", stateLabel: "No sign-in", icon: Sparkles },
   { href: "#agents", label: "Scanners", detail: "Saved scan setups · run when the agents worker is enabled", stateLabel: "Sign-in", icon: Bot },
-  { href: "/compare", label: "Compare", detail: "Watchlists not available yet", stateLabel: "Compare only", icon: GitCompareArrows },
-  { href: "/markets", label: "Launchpad", detail: `DEXOMO Markets · testnet ${ROBINHOOD_TESTNET_CHAIN_ID}`, stateLabel: "Testnet", icon: Rocket },
+  { href: "/discovery/watchlist", label: "Watchlist", detail: "Saved Discovery pools in this browser", stateLabel: "Local", icon: Star },
+  { href: "/launchpad", label: "Launchpad", detail: `Preview only · testnet ${ROBINHOOD_TESTNET_CHAIN_ID}`, stateLabel: "Preview", icon: Rocket },
 ];
 
 export function TerminalHeader({ status, search }: { status: BoardStatus; search: ReactNode }) {
@@ -29,9 +29,9 @@ export function TerminalHeader({ status, search }: { status: BoardStatus; search
     <div className="rounded-lg border bg-card/50">
       <div className="flex flex-col gap-2.5 p-2.5 xl:flex-row xl:items-center xl:gap-4">
         <div className="flex shrink-0 items-center justify-between gap-3 xl:block">
-          <h1 className="text-sm font-semibold leading-tight tracking-tight">
+          <p className="text-sm font-semibold leading-tight tracking-tight">
             Robinhood Chain Discovery <span className="mono text-xs font-normal text-muted-foreground">· {ROBINHOOD_CHAIN_ID}</span>
-          </h1>
+          </p>
           <p className="text-[11px] text-muted-foreground xl:mt-0.5">Uniswap pools, research and scanners. No trading here.</p>
         </div>
         <div className="min-w-0 w-full flex-1 xl:min-w-64">{search}</div>

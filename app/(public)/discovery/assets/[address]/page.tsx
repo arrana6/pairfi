@@ -13,7 +13,7 @@ import { formatUsd } from "@/lib/format";
 
 export default function DiscoveryAssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["discovery-asset", address],
     queryFn: () =>
       api<{
@@ -23,7 +23,15 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
       }>(`/api/discovery/assets/${address}`),
   });
   if (isLoading) return <Skeleton className="h-80" />;
-  if (isError || !data) {
+  if (isError) {
+    return (
+      <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <p>This Discovery asset could not be loaded. No price or market was filled in.</p>
+        <button type="button" className="mt-3 inline-flex h-11 items-center underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => void refetch()}>Retry</button>
+      </div>
+    );
+  }
+  if (!data) {
     return <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Asset not found in the discovery index. Tokens without a market are not scanned chain-wide in this phase.</p>;
   }
   return (
@@ -49,7 +57,9 @@ export default function DiscoveryAssetPage({ params }: { params: Promise<{ addre
                 <p className="font-medium">{m.pair}</p>
                 <VenueBadge classification={m.classification} venueName={m.venueName} />
               </div>
-              <p className="text-sm">{m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ?? "—"}</p>
+              <p className="text-sm">
+                {m.priceUsd ? formatUsd(m.priceUsd, false) : m.priceQuote ? `${m.priceQuote} ${m.quote.symbol ?? "quote"} · USD unavailable` : "—"}
+              </p>
             </Link>
           ))}
         </div>

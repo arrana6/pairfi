@@ -1,7 +1,17 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { permanentRedirect } from "next/navigation";
 import { THEME_NARRATIVES } from "@/lib/product/catalog";
 import { NarrativeDetail } from "@/components/narrative-detail";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const theme = THEME_NARRATIVES.find((item) => item.narrativeSlug === slug);
+  return {
+    title: theme?.label ?? "Narrative",
+    description: "DEXOMO narrative research. Missing figures stay unavailable.",
+  };
+}
 export default async function NarrativePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (slug === "macro") permanentRedirect("/narratives/inflation");

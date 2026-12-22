@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChangeCell,
@@ -29,11 +29,12 @@ export default function DiscoveryWatchlistPage() {
   const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState("");
   const search = useDiscoverySearch(draft.trim());
+  const [labels, setLabels] = useState<Record<string, string>>({});
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return watchlist.marketKeys;
-    return watchlist.marketKeys.filter((key) => key.toLowerCase().includes(q));
-  }, [filter, watchlist.marketKeys]);
+    return watchlist.marketKeys.filter((key) => key.toLowerCase().includes(q) || (labels[key] ?? "").includes(q));
+  }, [filter, labels, watchlist.marketKeys]);
 
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
@@ -128,8 +129,8 @@ export default function DiscoveryWatchlistPage() {
         <EmptyState title="No saved markets match this filter" description="The watchlist itself is unchanged." compact />
       ) : null}
 
-      {visible.length > 0 ? (
-        <div className="overflow-x-auto border border-pf-line">
+      {watchlist.ready && watchlist.marketKeys.length > 0 ? (
+        <div className={visible.length === 0 ? "hidden" : "overflow-x-auto border border-pf-line"}>
           <table className="w-full min-w-[36rem] border-collapse pf-t-sm">
             <thead>
               <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
@@ -144,8 +145,14 @@ export default function DiscoveryWatchlistPage() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((marketKey) => (
-                <WatchlistRow key={marketKey} marketKey={marketKey} onRemove={() => watchlist.toggle(marketKey)} />
+              {watchlist.marketKeys.map((marketKey) => (
+                <WatchlistRow
+                  key={marketKey}
+                  marketKey={marketKey}
+                  hidden={!visible.includes(marketKey)}
+                  onRemove={() => watchlist.toggle(marketKey)}
+                  onLabel={setLabels}
+                />
               ))}
             </tbody>
           </table>
@@ -155,7 +162,17 @@ export default function DiscoveryWatchlistPage() {
   );
 }
 
-function WatchlistRow({ marketKey, onRemove }: { marketKey: string; onRemove: () => void }) {
+function WatchlistRow({
+  marketKey,
+  hidden = false,
+  onRemove,
+  onLabel,
+}: {
+  marketKey: string;
+  hidden?: boolean;
+  onRemove: () => void;
+  onLabel: (update: (current: Record<string, string>) => Record<string, string>) => void;
+}) {
   const ref = parseMarketKey(marketKey);
   const query = useDiscoveryMarket(ref ? String(ref.chainId) : undefined, ref?.venueId, ref?.poolId);
   const href = ref ? discoveryMarketHref(ref) : TERMINAL_HOME_HREF;
@@ -163,12 +180,17 @@ function WatchlistRow({ marketKey, onRemove }: { marketKey: string; onRemove: ()
   const [base, quote] = (market?.pair ?? "").split("/");
   const baseSymbol = market?.base.symbol ?? base?.trim() ?? "—";
   const quoteSymbol = market?.quote.symbol ?? quote?.trim() ?? "—";
+  const pairLabel = `${baseSymbol} ${quoteSymbol} ${market?.pair ?? ""}`.trim().toLowerCase();
+  useEffect(() => {
+    if (!pairLabel || pairLabel === "— —") return;
+    onLabel((current) => (current[marketKey] === pairLabel ? current : { ...current, [marketKey]: pairLabel }));
+  }, [marketKey, onLabel, pairLabel]);
   const h1 = presentWindowChange(market?.windows, "h1");
   const h24 = market ? present24hChange(market) : { kind: "unavailable" as const, reason: "Market unavailable." };
   const age = formatAge(marketAgeSeconds(market?.createdAt));
 
   return (
-    <tr className="border-b border-pf-line last:border-0">
+    <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
       <th scope="row" className="px-3 py-2.5 text-left font-medium">
         <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
           <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />

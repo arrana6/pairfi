@@ -73,7 +73,7 @@ export function NotificationsInbox({
                   type="button"
                   className="inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm disabled:opacity-50 sm:w-auto"
                   onClick={() => void markRead(item.id)}
-                  disabled={item.read || pendingId != null}
+                  disabled={item.read || pendingId === item.id}
                 >
                   {item.read ? "Read" : pendingId === item.id ? "Saving…" : "Mark read"}
                 </button>

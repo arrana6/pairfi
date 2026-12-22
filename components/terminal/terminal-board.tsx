@@ -327,15 +327,23 @@ function TerminalBoardInner() {
 
         {!q && !v3DeepLink && !moversUnranked && data && (offset > 0 || (!unavailable && data.nextOffset != null)) ? (
           <div className="flex items-center justify-between border-t px-3 py-2 text-sm">
-            <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className={offset === 0 ? "pointer-events-none text-muted-foreground" : "text-primary"} aria-disabled={offset === 0}>
-              Previous
-            </Link>
+            {offset === 0 ? (
+              <span className="text-muted-foreground" aria-disabled="true">Previous</span>
+            ) : (
+              <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className="text-primary">
+                Previous
+              </Link>
+            )}
             <p className="tabular text-xs text-muted-foreground">
               {data.count == null ? "Markets" : `${formatCount(offset + 1)}–${formatCount(Math.min(offset + listedRows.length, data.count))} of ${formatCount(data.count)} markets`}
             </p>
-            <Link href={data.nextOffset == null ? href({}) : href({ offset: String(data.nextOffset) })} className={data.nextOffset == null ? "pointer-events-none text-muted-foreground" : "text-primary"} aria-disabled={data.nextOffset == null}>
-              Next
-            </Link>
+            {data.nextOffset == null ? (
+              <span className="text-muted-foreground" aria-disabled="true">Next</span>
+            ) : (
+              <Link href={href({ offset: String(data.nextOffset) })} className="text-primary">
+                Next
+              </Link>
+            )}
           </div>
         ) : null}
       </div>
@@ -444,6 +452,7 @@ function Bound({ name, label, defaultValue }: { name: string; label: string; def
 
 function SearchResults({ query, data, loading, error }: { query: string; data: ReturnType<typeof useSearch>["data"]; loading: boolean; error: boolean }) {
   const markets = data?.markets ?? [];
+  const tokens = (data?.tokens ?? []).filter((token) => token.source === "discovery");
   if (loading && !data) {
     return <div className="p-4"><Skeleton className="h-40 w-full" /></div>;
   }
@@ -454,7 +463,7 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
         query,
         loading: false,
         error: error && !data,
-        indexedHit: markets.length > 0,
+        indexedHit: markets.length > 0 || tokens.length > 0,
       });
   if (evidence !== "indexed" && !contract) {
     return <div role="status" className="p-8 text-center text-sm text-muted-foreground">{searchEvidenceMessage(evidence, "terminal")}</div>;
@@ -472,7 +481,25 @@ function SearchResults({ query, data, loading, error }: { query: string; data: R
       ) : (
         <p role="status" className="px-3 pt-3 text-xs text-muted-foreground">{searchEvidenceMessage("indexed", "terminal")}</p>
       )}
-      {evidence !== "indexed" ? null : <>
+      {tokens.length ? (
+        <ul className="divide-y divide-white/5 border-b border-[#282D35]" aria-label="Token results">
+          {tokens.map((token) => {
+            const href = token.href ?? `/discovery/assets/${token.address}`;
+            return (
+              <li key={`token-${token.address}`}>
+                <Link href={href} className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-white/[0.045]">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{token.symbol}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{token.name} · {shortHex(token.address)}</span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{token.marketCount} matched pairs</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {evidence !== "indexed" || markets.length === 0 ? null : <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[860px] text-sm">
           <thead className="bg-[#12151B] text-[11px] tracking-normal text-[#A0A6AF]">

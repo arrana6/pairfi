@@ -1,7 +1,13 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeMarkets } from "@/components/home-markets";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
+
+export const metadata: Metadata = {
+  title: "Markets",
+  description: "DEXOMO market directory. Robinhood Chain Discovery and native testnet records stay separate. Missing figures stay missing.",
+};
 
 const ACTIONS = [
   { href: "/launchpad", title: "Launchpad", body: "UI preview only. This shell does not deploy a token or add liquidity." },

@@ -523,7 +523,7 @@ export function TradingPanel({
         onPct={applyPct}
       >
         <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
-        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "$0.00"}</p>
+        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "—"}</p>
       </Field>
 
       <div className="-my-1 flex justify-center">
@@ -533,8 +533,8 @@ export function TradingPanel({
       </div>
 
       <Field label="You receive" symbol={outSymbol} balance={balanceOut} decimals={outDecimals}>
-        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "0.00"}</p>
-        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "$0.00"}</p>
+        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "—"}</p>
+        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "—"}</p>
       </Field>
 
       {quoteResult && (

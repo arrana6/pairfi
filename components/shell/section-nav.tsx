@@ -5,7 +5,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 import { usePathname } from "next/navigation";
 import { normalizePath } from "@/lib/product/shell-nav";
 
-export function SectionNav({ label, items }: { label: string; items: readonly { href: string; label: string }[] }) {
+export function SectionNav({ label, items }: { label: string; items: readonly { href: string; label: string; state?: string; detail?: string }[] }) {
   const pathname = usePathname();
   const [hash, setHash] = useState("");
   useEffect(() => {
@@ -20,8 +20,15 @@ export function SectionNav({ label, items }: { label: string; items: readonly { 
       {items.map((item) => {
         const active = sectionActive(item.href, pathname, hash);
         return (
-          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className="pf-section-link">
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            title={item.detail}
+            className="pf-section-link"
+          >
             {item.label}
+            {item.state === "disabled" || item.state === "unavailable" ? <span className="ml-1 pf-t-micro uppercase tracking-[0.08em] text-pf-fg-3">{item.state}</span> : null}
           </Link>
         );
       })}

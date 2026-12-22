@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { ProposalDetailClient } from "@/components/agents/live/review/proposal-detail";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Agent proposal",
+  description: "DEXOMO agent proposal detail. A URL is never authorization.",
+};
 
 /** Owner and verified-creator proposal detail. Access is rechecked on the server; a URL is never authorization. */
 export default async function AgentProposalPage({ params, searchParams }: { params: Promise<{ proposalId: string }>; searchParams: Promise<{ revision?: string }> }) {

@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { MobileNav, SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  description: "This address is not a DEXOMO route.",
+};
 
 export default function NotFound() {
   return (
@@ -14,6 +21,7 @@ export default function NotFound() {
           </Link>
         </div>
       </main>
+      <SiteFooter />
       <MobileNav />
     </>
   );

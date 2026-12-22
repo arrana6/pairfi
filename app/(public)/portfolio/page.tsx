@@ -38,7 +38,7 @@ export default function PortfolioPage() {
           <p className="kicker text-primary">Portfolio</p>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">
-            <ExplorerLink value={address} /> · DEXOMO holdings and activity for this wallet. Values reflect the latest available prices.
+            <ExplorerLink value={address} /> · DEXOMO holdings and activity for this wallet. Values use the latest indexed prices returned for this wallet. Missing prices stay unavailable.
           </p>
         </div>
       </div>
@@ -148,8 +148,8 @@ function PositionList({ rows }: { rows: Portfolio["positions"] }) {
             <p className="font-medium">{p.symbol}</p>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
               <Stat k="Avg entry" v={p.averageEntryUsd ? formatUsd(p.averageEntryUsd, false) : "—"} />
-              <Stat k="Unrealized" v={p.unrealizedPnlUsd ? formatUsd(p.unrealizedPnlUsd) : "—"} className={trendClass(p.unrealizedPnlUsd)} />
-              <Stat k="Realized" v={p.realizedPnlUsd ? formatUsd(p.realizedPnlUsd) : "—"} className={trendClass(p.realizedPnlUsd)} />
+              <Stat k="Unrealized" v={p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" ? formatUsd(p.unrealizedPnlUsd) : "—"} className={trendClass(p.unrealizedPnlUsd)} />
+              <Stat k="Realized" v={p.realizedPnlUsd != null && p.realizedPnlUsd !== "" ? formatUsd(p.realizedPnlUsd) : "—"} className={trendClass(p.realizedPnlUsd)} />
               <Stat k="24h" v={formatPercent(p.change24h, 1)} className={trendClass(p.change24h)} />
             </dl>
           </Link>
@@ -163,8 +163,8 @@ function PositionList({ rows }: { rows: Portfolio["positions"] }) {
               <tr key={p.pairId} className="border-t">
                 <td className="px-3 py-2"><Link href={`/pairs/${p.pairId}`} className="hover:underline">{p.symbol}</Link></td>
                 <td className="tabular px-3 text-right">{p.averageEntryUsd ? formatUsd(p.averageEntryUsd, false) : "—"}</td>
-                <td className={cn("tabular px-3 text-right", trendClass(p.unrealizedPnlUsd))}>{p.unrealizedPnlUsd ? formatUsd(p.unrealizedPnlUsd) : "—"}</td>
-                <td className={cn("tabular px-3 text-right", trendClass(p.realizedPnlUsd))}>{p.realizedPnlUsd ? formatUsd(p.realizedPnlUsd) : "—"}</td>
+                <td className={cn("tabular px-3 text-right", trendClass(p.unrealizedPnlUsd))}>{p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" ? formatUsd(p.unrealizedPnlUsd) : "—"}</td>
+                <td className={cn("tabular px-3 text-right", trendClass(p.realizedPnlUsd))}>{p.realizedPnlUsd != null && p.realizedPnlUsd !== "" ? formatUsd(p.realizedPnlUsd) : "—"}</td>
                 <td className={cn("tabular px-3 text-right", trendClass(p.change24h))}>{formatPercent(p.change24h, 1)}</td>
               </tr>
             ))}

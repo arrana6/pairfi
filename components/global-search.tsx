@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Loader2 } from "lucide-react";
@@ -52,6 +52,7 @@ export function GlobalSearch({
   const terminalScope = activeMarketSource(pathname) === "terminal";
   const ref = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const { data, isFetching, isError } = useQuery({
     queryKey: ["search", debounced, terminalScope ? "terminal" : "all"],
     queryFn: ({ signal }) => fetchSearch(debounced, terminalScope, signal),
@@ -107,11 +108,17 @@ export function GlobalSearch({
   const idleHint = terminalScope
     ? "Search Uniswap V2 and V4 pools on Robinhood Chain (4663) by name, symbol, token address, pool address, or V4 PoolId. Trading is not enabled."
     : "Search a DEXOMO token or a Robinhood Chain market by name, symbol, contract, or pool.";
+  const activeId = hasResults ? `${listId}-opt-${active}` : undefined;
+  const panelClass = cn(
+    "border border-pf-line-strong bg-pf-ink-1 text-pf-fg-2",
+    inline ? "mt-2" : "absolute left-0 right-0 top-full z-50 mt-1",
+  );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((i) => Math.min(rows.length - 1, i + 1));
+      setOpen(true);
+      setActive((i) => Math.min(Math.max(rows.length - 1, 0), i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(0, i - 1));
@@ -125,8 +132,8 @@ export function GlobalSearch({
 
   return (
     <div ref={ref} className={cn("relative", className)} onBlur={(event) => { if (!inline && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <div className={cn("flex items-center gap-2 rounded-md border bg-input/30 px-2.5 text-sm focus-within:border-ring", inline ? "h-11" : "h-11 lg:h-8")}>
-        {isFetching ? <Loader2 className="size-3.5 animate-spin text-muted-foreground" /> : <Search className="size-3.5 text-muted-foreground" />}
+      <div className={cn("flex items-center gap-2 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 text-sm focus-within:border-pf-accent", inline ? "h-11" : "h-11 lg:h-8")}>
+        {isFetching ? <Loader2 className="size-3.5 animate-spin text-pf-fg-3" /> : <Search className="size-3.5 text-pf-fg-3" />}
         <input
           ref={inputRef}
           autoFocus={autoFocus}
@@ -137,28 +144,34 @@ export function GlobalSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
+          role="combobox"
           aria-label={terminalScope ? "Search Robinhood Chain markets" : "Search markets"}
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
+          aria-activedescendant={open ? activeId : undefined}
           placeholder={placeholder}
-          className="w-full bg-transparent outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-pf-fg-1 outline-none placeholder:text-pf-fg-3"
         />
-        <kbd className="hidden rounded border px-1 text-[10px] text-muted-foreground md:inline">/</kbd>
+        <kbd className="hidden rounded border border-pf-line px-1 text-[10px] text-pf-fg-3 md:inline">/</kbd>
       </div>
       {open && !debounced && (
-        <div className={cn("rounded-md border bg-popover p-3 text-xs text-muted-foreground shadow-xl", inline ? "mt-2" : "absolute left-0 right-0 top-9 z-50")}>
-          <p className="kicker">Search</p>
+        <div id={listId} role="status" className={cn(panelClass, "p-3 pf-t-xs")}>
+          <p className="pf-t-micro uppercase tracking-[0.12em] text-pf-fg-3">Search</p>
           <p className="mt-1">{idleHint}</p>
         </div>
       )}
       {open && debounced && (
-        <div className={cn("max-h-[70vh] overflow-auto rounded-md border bg-popover p-1 shadow-xl", inline ? "mt-2" : "absolute left-0 right-0 top-9 z-50")}>
-          {data?.warning && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{data.warning}</p>}
-          {isError && <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Search is temporarily unavailable. Please try again.</p>}
+        <div id={listId} role="listbox" aria-label="Search results" className={cn(panelClass, "max-h-[70vh] overflow-auto p-1")}>
+          {data?.warning && <p role="status" className="px-3 py-2 pf-t-xs text-pf-fg-3">{data.warning}</p>}
+          {isError && <p role="status" className="px-3 py-4 pf-t-sm text-pf-fg-3">Search is temporarily unavailable. Please try again.</p>}
           {!isError && !data ? (
-            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">Searching indexed markets…</p>
+            <p role="status" className="px-3 py-4 pf-t-sm text-pf-fg-3">Searching indexed markets…</p>
           ) : null}
           {contract ? (
-            <div role="status" className="px-3 py-2 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">{contract.heading}</p>
+            <div role="status" className="px-3 py-2 pf-t-xs text-pf-fg-3">
+              <p className="font-medium text-pf-fg-1">{contract.heading}</p>
               <p className="mt-1">{contract.detail}</p>
               {contract.symbol || contract.name ? <p className="mt-1">{[contract.symbol, contract.name].filter(Boolean).join(" · ")}</p> : null}
               <p className="mt-1">{contract.absentFromIndex ? "No indexed market. The contract identification stands on its own." : `${contract.indexedMarketCount} indexed markets.`}</p>
@@ -166,7 +179,7 @@ export function GlobalSearch({
             </div>
           ) : null}
           {!hasResults && !contract && !isError && data ? (
-            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
+            <p role="status" className="px-3 py-4 pf-t-sm text-pf-fg-3">
               {searchEvidenceMessage(
                 data.queryStatus === "invalid_address"
                   ? "invalid"
@@ -181,14 +194,14 @@ export function GlobalSearch({
             </p>
           ) : null}
           {hasResults && data && !contract ? (
-            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+            <p role="status" className="px-3 py-2 pf-t-xs text-pf-fg-3">
               {searchEvidenceMessage("indexed", terminalScope ? "terminal" : "markets")}
             </p>
           ) : null}
           {group(rows, "token").length ? (
             <Section title="Tokens">
               {group(rows, "token").map((row) => (
-                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
@@ -197,7 +210,7 @@ export function GlobalSearch({
           {group(rows, "pair").length ? (
             <Section title="Pairs">
               {group(rows, "pair").map((row) => (
-                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
@@ -205,13 +218,13 @@ export function GlobalSearch({
           ) : null}
           {group(rows, "pool").length ? (
             <Section title="Pools">
-              {group(rows, "pool").map(row => <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>{row.children}</Row>)}
+              {group(rows, "pool").map(row => <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>{row.children}</Row>)}
             </Section>
           ) : null}
           {group(rows, "quote").length ? (
             <Section title={looksLikePoolId ? "Quote assets" : looksLikeAddress ? "Contracts · quote assets" : "Quote assets"}>
               {group(rows, "quote").map((row) => (
-                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
@@ -220,7 +233,7 @@ export function GlobalSearch({
           {group(rows, "narrative").length ? (
             <Section title="Narratives">
               {group(rows, "narrative").map((row) => (
-                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
@@ -229,7 +242,7 @@ export function GlobalSearch({
           {group(rows, "creator").length ? (
             <Section title="Creators">
               {group(rows, "creator").map((row) => (
-                <Row key={row.key} active={rows[active]?.key === row.key} onClick={row.go}>
+                <Row key={row.key} id={`${listId}-opt-${rows.indexOf(row)}`} active={rows[active]?.key === row.key} onClick={row.go}>
                   {row.children}
                 </Row>
               ))}
@@ -261,10 +274,10 @@ function buildRows(
       go: () => go(t.href ?? (t.source === "discovery" ? `/discovery/assets/${t.address}` : `/tokens/${t.address}`)),
       children: (
         <>
-          <span className="font-medium">{t.symbol}</span>
-          <span className="text-muted-foreground">{t.name}</span>
-          <span className="mono text-[10px] text-muted-foreground">{shortAddress(t.address, 4)}</span>
-          <span className="ml-auto text-xs text-muted-foreground">{t.marketCount} {t.source === "discovery" ? "matched pairs" : "markets"}</span>
+          <span className="font-medium text-pf-fg-1">{t.symbol}</span>
+          <span className="text-pf-fg-3">{t.name}</span>
+          <span className="mono text-[10px] text-pf-fg-3">{shortAddress(t.address, 4)}</span>
+          <span className="ml-auto text-xs text-pf-fg-3">{t.marketCount} {t.source === "discovery" ? "matched pairs" : "markets"}</span>
         </>
       ),
     });
@@ -282,20 +295,49 @@ function buildRows(
       go: () => go(href),
       children: (
         <>
-          <span className="font-medium">
+          <span className="font-medium text-pf-fg-1">
             {base ?? m.symbol}
-            {quote ? <span className="text-muted-foreground"> / {quote}</span> : null}
+            {quote ? <span className="text-pf-fg-3"> / {quote}</span> : null}
           </span>
-          <span className="truncate text-muted-foreground">{m.source === "discovery" && m.baseAddress ? shortAddress(m.baseAddress) : match ?? m.name}</span>
-          <span className="text-[10px] text-muted-foreground">{m.venueLabel ?? ""}{m.poolCount && m.poolCount > 1 ? ` · ${m.poolCountLowerBound ? "≥" : ""}${m.poolCount} pools` : ""}</span>
-          <span className="ml-auto tabular text-xs">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
-          {m.source === "pairfi" && m.status ? <span className="text-[10px] text-muted-foreground">{m.status}</span> : null}
+          <span className="truncate text-pf-fg-3">{m.source === "discovery" && m.baseAddress ? shortAddress(m.baseAddress) : match ?? m.name}</span>
+          <span className="text-[10px] text-pf-fg-3">{m.venueLabel ?? ""}{m.poolCount && m.poolCount > 1 ? ` · ${m.poolCountLowerBound ? "≥" : ""}${m.poolCount} pools` : ""}</span>
+          <span className="ml-auto text-right">
+            <span className="tabular block text-xs text-pf-fg-1">{m.priceUsd ? formatUsd(m.priceUsd, false) : "—"}</span>
+            <span className="block text-[10px] text-pf-fg-3">{m.priceUsd ? "Indexed · unverified" : "Price unavailable"}</span>
+          </span>
+          {m.source === "pairfi" && m.status ? <span className="text-[10px] text-pf-fg-3">{m.status}</span> : null}
         </>
       ),
     });
   }
   // Quote assets / narratives / creators are DEXOMO-native — omit on the 4663 terminal surface.
   if (!terminalScope) {
+    for (const narrative of data.narratives ?? []) {
+      rows.push({
+        key: `narrative-${narrative.slug}`,
+        kind: "narrative",
+        go: () => go(`/narratives/${narrative.slug}`),
+        children: (
+          <>
+            <span className="font-medium text-pf-fg-1">{narrative.name}</span>
+            <span className="text-pf-fg-3">Narrative</span>
+          </>
+        ),
+      });
+    }
+    for (const creator of data.creators ?? []) {
+      rows.push({
+        key: `creator-${creator.wallet}`,
+        kind: "creator",
+        go: () => go(`/markets?creator=${creator.wallet}`),
+        children: (
+          <>
+            <span className="font-medium text-pf-fg-1">{shortAddress(creator.wallet, 4)}</span>
+            <span className="text-pf-fg-3">Creator · {creator.markets} markets</span>
+          </>
+        ),
+      });
+    }
     for (const a of data.assets) {
       rows.push({
         key: `quote-${a.address}`,
@@ -303,10 +345,10 @@ function buildRows(
         go: () => go(`/assets/${a.address}`),
         children: (
           <>
-            <span className="font-medium">{a.symbol}</span>
-            <span className="text-muted-foreground">{assetTypeLabel(a.type)}</span>
-            <span className="mono text-[10px] text-muted-foreground">{shortAddress(a.address, 4)}</span>
-            <span className="ml-auto text-xs text-muted-foreground">{a.marketCount} markets</span>
+            <span className="font-medium text-pf-fg-1">{a.symbol}</span>
+            <span className="text-pf-fg-3">{assetTypeLabel(a.type)}</span>
+            <span className="mono text-[10px] text-pf-fg-3">{shortAddress(a.address, 4)}</span>
+            <span className="ml-auto text-xs text-pf-fg-3">{a.marketCount} markets</span>
             <StatusBadge status={a.status} />
           </>
         ),
@@ -323,15 +365,22 @@ function group(rows: SearchRow[], kind: RowKind) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="py-1">
-      <p className="px-2 pb-1 text-[10px] uppercase tracking-wider text-muted-foreground">{title}</p>
+      <p className="px-2 pb-1 text-[10px] uppercase tracking-wider text-pf-fg-3">{title}</p>
       {children}
     </div>
   );
 }
 
-function Row({ children, onClick, active }: { children: React.ReactNode; onClick: () => void; active?: boolean }) {
+function Row({ children, onClick, active, id }: { children: React.ReactNode; onClick: () => void; active?: boolean; id: string }) {
   return (
-    <button type="button" onClick={onClick} className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-2 py-1.5 text-left text-sm hover:bg-muted", active && "bg-muted")}>
+    <button
+      id={id}
+      type="button"
+      role="option"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-[var(--pf-radius)] px-2 py-1.5 text-left text-sm hover:bg-pf-ink-2", active && "bg-pf-ink-2")}
+    >
       {children}
     </button>
   );

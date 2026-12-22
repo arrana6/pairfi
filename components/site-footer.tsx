@@ -37,10 +37,10 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
   return (
     <div>
       <p className="pf-t-micro font-medium uppercase tracking-[0.12em] text-pf-fg-3">{title}</p>
-      <ul className="mt-3 space-y-2 text-sm">
+      <ul className="mt-3 space-y-2 pf-t-sm">
         {links.map(([label, href]) => (
           <li key={href}>
-            <Link href={href} className="text-pf-fg-2 hover:text-pf-fg-1">
+            <Link href={href} className="text-pf-fg-2 hover:text-pf-fg-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               {label}
             </Link>
           </li>

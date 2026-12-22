@@ -100,7 +100,7 @@ export function SiteHeader() {
             </div>
           </nav>
           <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
-            <GlobalSearch className="hidden w-32 sm:block md:w-40 lg:w-44 xl:w-64" />
+            <GlobalSearch className="hidden w-44 sm:block md:w-56 lg:w-64 xl:w-72" />
             <WalletButton />
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
