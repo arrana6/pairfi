@@ -39,7 +39,7 @@ export default function TokenAssetPage({ params }: { params: Promise<{ address: 
         <p>{tokenIndexMessage(lookup === "ready" ? "unavailable" : lookup)}</p>
         {gate === "INDEXING" ? <p className="mt-2">{INDEXING_WAIT_MESSAGE}</p> : null}
         {isError && lookup === "unavailable" ? (
-          <button type="button" className="mt-3 underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+          <button type="button" className="mt-3 rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
         ) : null}
       </div>
     );

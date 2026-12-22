@@ -408,7 +408,7 @@ function ScreenerDraftForms({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Search symbol, name, token, or pool"
-            className="h-8 w-full min-w-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 outline-none placeholder:text-pf-fg-3 focus-visible:border-pf-accent"
+            className="h-8 w-full min-w-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 placeholder:text-pf-fg-3 focus-visible:border-pf-accent"
           />
           <button
             type="submit"
@@ -526,7 +526,7 @@ function ScreenerDraftForms({
               value={liqDraft}
               inputMode="decimal"
               onChange={(e) => setLiqDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             />
           </label>
           <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
@@ -535,7 +535,7 @@ function ScreenerDraftForms({
               value={maxLiqDraft}
               inputMode="decimal"
               onChange={(e) => setMaxLiqDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             />
           </label>
           <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
@@ -544,7 +544,7 @@ function ScreenerDraftForms({
               value={minVolDraft}
               inputMode="decimal"
               onChange={(e) => setMinVolDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             />
           </label>
           <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
@@ -553,7 +553,7 @@ function ScreenerDraftForms({
               value={maxVolDraft}
               inputMode="decimal"
               onChange={(e) => setMaxVolDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             />
           </label>
           <label className="flex min-w-[7.5rem] flex-col gap-1 pf-t-xs text-pf-fg-3">
@@ -561,7 +561,7 @@ function ScreenerDraftForms({
             <select
               value={activeDraft}
               onChange={(e) => setActiveDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             >
               <option value="">Any</option>
               <option value="1h">1h</option>
@@ -575,7 +575,7 @@ function ScreenerDraftForms({
               value={ageDraft}
               inputMode="decimal"
               onChange={(e) => setAgeDraft(e.target.value)}
-              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+              className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
             />
           </label>
           <button

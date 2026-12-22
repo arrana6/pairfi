@@ -65,6 +65,8 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 - [ ] Signed-out `/agents/notifications`, `/agents/create`, and an agent history URL still show a page heading above the sign-in panel.
 - [ ] Token, quote-asset, pair, Discovery asset, and Discovery market loading or missing states still have a page heading.
 - [ ] Pair-page slippage presets and custom slippage show a visible keyboard focus ring. Trading stays locked.
+- [ ] `/discovery` search and filter fields show the Layer 1 keyboard focus outline.
+- [ ] Signed-out `/creator` asks to sign in. Retry on creator, tokens, and quote-asset errors shows a visible focus ring.
 - [ ] Discovery asset page uses hairline rows. Quote prices without USD still say USD is unavailable.
 - [ ] Compare, watchlist, and homepage search show a visible keyboard focus ring.
 - [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.

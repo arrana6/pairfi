@@ -26,7 +26,7 @@ export default function AssetPage({ params }: { params: Promise<{ address: strin
       <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
         <h1 className="sr-only">Quote asset</h1>
         This quote asset could not be loaded. No price was filled in.{" "}
-        <button type="button" className="underline-offset-2 hover:underline" onClick={() => void refetch()}>Retry</button>
+        <button type="button" className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
       </div>
     );
   }

@@ -26,7 +26,7 @@ export default function CreatorPage() {
     return (
       <div className="mx-auto max-w-lg rounded-md border bg-card p-8 text-center">
         <h1 className="text-xl font-semibold">Creator Dashboard</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Connect the wallet that launched your tokens to see markets and claimable fees.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Sign in with the wallet that launched your tokens to see markets and claimable fees.</p>
         <div className="mt-4 flex justify-center"><WalletButton /></div>
       </div>
     );
@@ -40,7 +40,7 @@ export default function CreatorPage() {
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">Creator wallet <ExplorerLink value={address} chainId={activeChain.id} /></p>
       </div>
       {isError ? (
-        <div role="alert" className="rounded-md border p-8 text-center">Creator tools are temporarily unavailable. <button className="text-primary" onClick={() => void refetch()}>Retry</button></div>
+        <div role="alert" className="rounded-md border p-8 text-center">Creator tools are temporarily unavailable. <button type="button" className="rounded-sm text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button></div>
       ) : isLoading || !data || data.wallet.toLowerCase() !== address.toLowerCase() ? (
         <div role="status" aria-label="Loading creator tools"><Skeleton className="h-40" /></div>
       ) : data.tokens.length === 0 ? (
