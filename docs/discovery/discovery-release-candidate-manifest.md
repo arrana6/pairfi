@@ -1,14 +1,14 @@
 # Discovery release-candidate manifest
 
 Not a deployment approval. The V2 history, V2 metrics, and commit-fence migrations were applied to `pairfi_discovery` on December 22, 2026.
-Reviewed against base `330ce5b` on `feat/discovery-consolidation`. This work is local only and is not a deployment approval.
+Local commits on `feat/discovery-consolidation` include `10fd7684cba1b09516c35e530c309d8b507aff76` (seven reviewed files) and `7532034b559d5c1859a3ed8722a41b026cae0b55` (`.gitignore` exclusion of the protected filename). Working tree porcelain was clean after those commits. This work is local only and is not a deployment approval.
 `WRITER_FENCING_MIGRATION_APPLIED`, `WRITER_COMMIT_FENCE_MIGRATION_APPLIED`, `LIVE_PRODUCTION_ACTIVATION_APPROVED`, and `CONTRACT_SEARCH_READER_CONFIGURED` stay false.
 
-A compatible transition is **not** established. The earlier Discovery indexer cannot run under the proposed revoke and commit-fence triggers. The two writers cannot coexist. A read-only production inspection on December 21, 2026 identified the installed writer artifacts and catalog. Operator Console evidence on December 22, 2026 confirmed the recorded backup object. The December 22, 2026 history apply created `HistoricalV2Event`. The December 22, 2026 metrics apply created `HistoricalV2MetricBucket`. The December 22, 2026 commit-fence apply attached the deferred trigger and retained-table revokes. A December 22, 2026 read-only reconciliation confirmed those grants and found the installed writer artifacts still inert, unstarted, and not consolidation `330ce5b`. Offline packaging on December 22, 2026 refused a release build from this dirty tree and produced only a local development artifact. None of that work started a writer or turned an activation flag on.
+A compatible transition is **not** established. The earlier Discovery indexer cannot run under the applied revoke and commit-fence triggers. The two writers cannot coexist. A read-only production inspection on December 21, 2026 identified the installed writer artifacts and catalog; those December 21 catalog, grant, and table-absence findings were superseded by the December 22, 2026 applies. Operator Console evidence on December 22, 2026 confirmed the recorded backup object. The December 22, 2026 history apply created `HistoricalV2Event`. The December 22, 2026 metrics apply created `HistoricalV2MetricBucket`. The December 22, 2026 commit-fence apply attached 13 deferred triggers and retained-table revokes. After those applies the production catalog has 17 tables, including `HistoricalV2Event` and `HistoricalV2MetricBucket`, and retained tables are `SELECT`-only for `discovery_writer`. A December 22, 2026 read-only reconciliation confirmed those grants and found the installed writer artifacts still inert, unstarted, and not consolidation `330ce5b`. Offline packaging on December 22, 2026 refused a release build from the then-dirty tree and produced only a local development artifact. That development artifact is not a release artifact. The working tree is now clean. A release artifact still does not exist until a clean-tree release build is run. None of that work started a writer or turned an activation flag on.
 
 ## Writer lineages
 
-Inspected offline. The earlier tree is `/Users/arcrypto/Documents/Projects/pairfi-dexomo-terminal-markets` at `b23537ba547a8bd7f0966d447267c3b80ac4fe5e` on `feat/dexomo-terminal-markets`. This tree is `feat/discovery-consolidation` at `330ce5b3feea340522d607f3a8ed3609c045aafe` plus the uncommitted fence and audit edits.
+Inspected offline. The earlier tree is `/Users/arcrypto/Documents/Projects/pairfi-dexomo-terminal-markets` at `b23537ba547a8bd7f0966d447267c3b80ac4fe5e` on `feat/dexomo-terminal-markets`. This tree is `feat/discovery-consolidation`. Local commit `10fd7684cba1b09516c35e530c309d8b507aff76` recorded the seven reviewed fence and audit files. Local commit `7532034b559d5c1859a3ed8722a41b026cae0b55` excluded the protected filename from git status. The working tree was clean after those commits.
 
 ### Earlier `feat/dexomo-terminal-markets` indexer
 
@@ -43,7 +43,7 @@ Entry points all call `bootDiscoveryWriter`. Startup refuses before RPC or Postg
 | `pnpm discovery:replay` | `indexer/discovery/replay.ts` |
 | `pnpm discovery:historical-metrics` | `indexer/discovery/historical-metrics.ts` |
 
-Packaged artifact, when built: `.local/discovery-writer/writer.mjs` plus `manifest.json`. A release build refuses a dirty tree. The current tree is dirty, so no release artifact exists. The package stays inert while the flags are false.
+Packaged artifact, when built: `.local/discovery-writer/writer.mjs` plus `manifest.json`. A release build refuses a dirty tree. The working tree is now clean. A release artifact still does not exist until a clean-tree release build is run. The earlier development artifact is not a release artifact. The package stays inert while the flags are false.
 
 The consolidated writer holds a session advisory lock on `(4663, 910001)`, claims `discovery_writer_fence`, and writes through the discovery client only. `scripts/validate-discovery-writer-lineage.ts` checks that this tree has none of the earlier receipt, coverage, rewind, or recovery-store modules.
 
@@ -56,12 +56,12 @@ The consolidated writer holds a session advisory lock on `(4663, 910001)`, claim
 | `DiscoveryHistoryGap` | Live window reads gaps on the discovery transaction. Rewind upserts and deletes gaps on the native client. | No write. | Required. Writer mutation revoked. `SELECT` remains. |
 | `DiscoveryCoverageSpan` | Startup `CREATE TABLE IF NOT EXISTS`, then `INSERT`/`UPDATE` after each window and on rewind. Those statements use the native client. Record failures are logged and ignored. | No write. Fence SQL revokes mutation. | Required. Writer mutation revoked. `SELECT` remains. |
 | `CanonicalBlock` | Live window inserts identity columns without `blockTimestamp`. Rewind deletes on the native client. | Fenced insert includes `blockTimestamp`. Rewind deletes inside the fence transaction. | Required. Deferred commit trigger. |
-| `HistoricalV2Event` / `HistoricalV2MetricBucket` | Absent from that tree. Production evidence says both tables are still absent. | Replay and metrics writers insert and delete after those tables exist. | Required after the V2 files. Deferred commit trigger. |
+| `HistoricalV2Event` / `HistoricalV2MetricBucket` | Absent from that tree. December 22, 2026 production applies created both tables. | Replay and metrics writers insert and delete after those tables exist. | Required after the V2 files. Deferred commit trigger. |
 | Catalog, swaps, candles, metrics, liquidity, checkpoints, `discovery_writer_fence` | Writes catalog and checkpoints on the discovery client with no writer lock and no fence row. Also upserts `chain-head` through the native client. | Same catalog tables, plus fence claim, all inside the writer lock. | Fenced, except retained coverage. |
 
 ## Compatibility
 
-The earlier writer cannot run with the proposed permission revocations and commit-fence triggers.
+The earlier writer cannot run with the applied permission revocations and commit-fence triggers.
 
 - A live window that stores raw swaps calls `applyDiscoveryReceipts` on the discovery transaction. After the revoke, that insert is `permission denied`.
 - Catalog, swap, candle, metric, liquidity, checkpoint, and `CanonicalBlock` commits do not hold `(4663, 910001)`. After the deferred trigger is installed, those commits fail.
@@ -77,7 +77,7 @@ The two writers cannot coexist safely.
 
 Advisory lock `(4663, 910001)` excludes a second consolidated writer. The earlier writer never takes that lock, so the lock does not exclude it. The per-cursor `hashtext` lock does not serialize the two processes across catalog writes, coverage, recovery, or checkpoints.
 
-Until the commit-fence triggers exist, both processes can write the same `pairfi_discovery` rows. After the triggers exist, an earlier writer that still has table grants can start a write and then fail at `COMMIT`, or fail earlier on a retained-table revoke. That is a crash loop, not shared ownership.
+The December 22, 2026 commit-fence apply installed the deferred triggers and retained-table revokes. An earlier writer that still starts can fail at `COMMIT`, or fail earlier on a retained-table revoke. That is a crash loop, not shared ownership.
 
 `publishDiscoveryHead` and recovery-store on the earlier tree use the native client. That split does not create a safe second owner of `pairfi_discovery`.
 
@@ -111,13 +111,15 @@ The writer process does not execute these files. `bootDiscoveryWriter` throws be
 
 ## Production catalog used by this review
 
-Saved production evidence, not remeasured here: database `pairfi_discovery`, PostgreSQL 16.16. Every existing public table is owned by `discovery_migrator`. No noninternal triggers are installed. `discovery_writer` is not a member of `discovery_migrator` and has no `TRIGGER` privilege. `HistoricalV2Event` and `HistoricalV2MetricBucket` remain absent.
+Current production catalog after the December 22, 2026 applies: database `pairfi_discovery`, PostgreSQL 16.16. The public catalog has 17 tables, including `HistoricalV2Event` and `HistoricalV2MetricBucket`. Every existing public table is owned by `discovery_migrator`. Thirteen deferred commit-fence triggers are installed on the required writer tables. `discovery_writer` is not a member of `discovery_migrator` and has no `TRIGGER` privilege. Retained tables are `SELECT`-only for `discovery_writer`.
 
-The 15 public tables in that evidence are:
+The 17 public tables after those applies are:
 
-`discovery_writer_fence`, `DiscoveryIndexerState`, `DiscoveryMetricCursor`, `CanonicalBlock`, `DiscoveredMarket`, `DiscoveredAsset`, `DiscoveredSwap`, `DiscoveredCandle`, `DiscoveryMetricBucket`, `LiquiditySnapshot`, `MarketVenue`, `DiscoveryCoverageSpan`, `CanonicalRecovery`, `DiscoveryHistoryGap`, `DiscoverySwapReceipt`.
+`discovery_writer_fence`, `DiscoveryIndexerState`, `DiscoveryMetricCursor`, `CanonicalBlock`, `DiscoveredMarket`, `DiscoveredAsset`, `DiscoveredSwap`, `DiscoveredCandle`, `DiscoveryMetricBucket`, `LiquiditySnapshot`, `MarketVenue`, `DiscoveryCoverageSpan`, `CanonicalRecovery`, `DiscoveryHistoryGap`, `DiscoverySwapReceipt`, `HistoricalV2Event`, `HistoricalV2MetricBucket`.
 
-`discovery_writer` currently has `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `CanonicalRecovery`, `DiscoveryHistoryGap`, and `DiscoverySwapReceipt`.
+`discovery_writer` has `SELECT` only on `DiscoveryCoverageSpan`, `CanonicalRecovery`, `DiscoveryHistoryGap`, and `DiscoverySwapReceipt`.
+
+The December 21, 2026 inspection recorded a 15-table catalog in which `HistoricalV2Event` and `HistoricalV2MetricBucket` were absent, no noninternal triggers were installed, and `discovery_writer` still had `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on the retained tables. Those December 21 findings are historical and were superseded by the December 22, 2026 applies.
 
 ## Table classifications
 
@@ -182,9 +184,11 @@ Verified:
 
 `scripts/validate-discovery-commit-fence-migration.ts` also passed: a missing required table aborts, a missing `CanonicalRecovery` aborts, an unreviewed public table aborts, and a present `DiscoveredContract` is fenced on a second apply. Offline writer reliability passed. `tsc --noEmit` passed. `validate-discovery-preflight`, `validate-discovery-v2-schema`, `validate-discovery-write-fence`, `validate-discovery-writer-startup`, `validate-discovery-canonical`, and `validate-discovery-writer-lineage` passed.
 
-This offline reconciliation re-ran those disposable proofs on local PostgreSQL 16.15. The commit-fence cluster used port 55464. The release-sequence cluster used port 55465. `validate-discovery-v2-schema` used port 55451. `validate-discovery-canonical-pg` used port 55433. Each cluster was removed. Port 5432 was not used. `validate-historical-coverage` had three stale source assertions against the current live-store injection, checkpoint helper, and public V1 home route. Those assertions were updated to the current sources. The coverage validator then passed. The packaging validator refused a release build of this dirty tree and built an inert development bundle only.
+This offline reconciliation re-ran those disposable proofs on local PostgreSQL 16.15. The commit-fence cluster used port 55464. The release-sequence cluster used port 55465. `validate-discovery-v2-schema` used port 55451. `validate-discovery-canonical-pg` used port 55433. Each cluster was removed. Port 5432 was not used. `validate-historical-coverage` had three stale source assertions against the current live-store injection, checkpoint helper, and public V1 home route. Those assertions were updated to the current sources. The coverage validator then passed. At that time the packaging validator refused a release build of the then-dirty tree and built an inert development bundle only. That development artifact is not a release artifact.
 
 ## Read-only production inspection, December 21, 2026
+
+These notes are the December 21, 2026 inspection record. They are historical. The December 22, 2026 history, metrics, and commit-fence applies superseded the catalog inventory, V2 table absence, retained-table grants, and trigger findings recorded here.
 
 Inspected on host `ip-172-31-31-200`, instance `i-0bdcb6a09bc045af1`, public IPv4 `13.235.216.0`. PostgreSQL sessions used `BEGIN READ ONLY`. No writer was started, stopped, enabled, or disabled. No migration was applied. No backup was created, downloaded, or restored.
 
@@ -212,7 +216,7 @@ Database `pairfi_discovery`, PostgreSQL `16.16`, `server_version_num` 160016, `a
 
 Roles `discovery_migrator`, `discovery_writer`, and `discovery_reader` can log in and are not superuser, replication, or bypassrls. There are no role memberships. `discovery_writer` is not a member of `discovery_migrator` and has no `CREATE` on `public`.
 
-The public ordinary table inventory is the 15-table catalog above. Every one of those tables is owned by `discovery_migrator`. `HistoricalV2Event`, `HistoricalV2MetricBucket`, `DiscoveredContract`, `ContractDiscoveryHeader`, and `ContractDiscoveryCursor` are absent. `DiscoveryMetricBucket` and `DiscoveryMetricCursor` are present.
+The public ordinary table inventory on December 21, 2026 was the 15-table catalog. Every one of those tables is owned by `discovery_migrator`. `HistoricalV2Event`, `HistoricalV2MetricBucket`, `DiscoveredContract`, `ContractDiscoveryHeader`, and `ContractDiscoveryCursor` were absent on that date. `DiscoveryMetricBucket` and `DiscoveryMetricCursor` were present. Those V2 table-absence findings were superseded by the December 22, 2026 applies.
 
 `CanonicalBlock` columns are `projector text`, `chainId integer`, `number bigint`, `hash text`, `parentHash text`, all not null, plus `blockTimestamp timestamp(3)` nullable with no default. The only constraint is primary key `(projector, chainId, number)`. The hash index is `CanonicalBlock_projector_chainId_hash_idx`. There are 219,026 canonical rows and 0 stamped timestamps.
 
@@ -220,7 +224,7 @@ The public ordinary table inventory is the 15-table catalog above. Every one of 
 
 Counts: coverage 1,945, coverage hash `7d774a80104afa8f5816424411a136c8`, `CanonicalRecovery` 0, `DiscoveryHistoryGap` 0, `DiscoverySwapReceipt` 34,776, `DiscoveryMetricBucket` 241, `DiscoveredSwap` 32,373. Checkpoints remain `4663:chain-head` 122049283, `4663:uniswap-v2` 122046236, and `4663:uniswap-v4` 121787235, last updated November 24, 2026.
 
-`discovery_writer` still has `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `DiscoveryCoverageSpan`, `CanonicalRecovery`, `DiscoveryHistoryGap`, and `DiscoverySwapReceipt`. It has `SELECT`, `INSERT`, and `UPDATE` on `discovery_writer_fence`, and no `TRIGGER` on `CanonicalBlock`. `discovery_reader` has `SELECT` on the 14 catalog tables other than the fence. No noninternal trigger is installed.
+On December 21, 2026, `discovery_writer` still had `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `DiscoveryCoverageSpan`, `CanonicalRecovery`, `DiscoveryHistoryGap`, and `DiscoverySwapReceipt`. It had `SELECT`, `INSERT`, and `UPDATE` on `discovery_writer_fence`, and no `TRIGGER` on `CanonicalBlock`. `discovery_reader` had `SELECT` on the 14 catalog tables other than the fence. No noninternal trigger was installed. Those grant and trigger findings were superseded by the December 22, 2026 commit-fence apply.
 
 The only `pairfi_discovery` session at inspection time was the read-only `postgres`/`psql` inspection. No advisory lock holder existed for `(4663, 910001)`. That is a point-in-time observation.
 
@@ -228,17 +232,17 @@ The only `pairfi_discovery` session at inspection time was the read-only `postgr
 
 - `discovery-writer-fence-v1.sql`: already applied. Do not reapply.
 - `discovery-canonical-timestamp-v1.sql`: the matching column is already present. Do not treat a blind reapply as the first action. The SQL skips `ADD COLUMN` only after that matching definition is confirmed.
-- `discovery-v2-history-v1-production.sql`: required. `HistoricalV2Event` is absent.
-- `discovery-v2-metrics-v1-production.sql`: required after history. `HistoricalV2MetricBucket` is absent.
-- `discovery-writer-commit-fence-v1-production.sql`: required after the V2 tables exist. It is currently blocked by the absent V2 tables. The retained-table revoke has not been applied.
+- `discovery-v2-history-v1-production.sql`: required on December 21, 2026 because `HistoricalV2Event` was absent. The December 22, 2026 history apply later created that table.
+- `discovery-v2-metrics-v1-production.sql`: required after history. `HistoricalV2MetricBucket` was absent on December 21, 2026. The December 22, 2026 metrics apply later created that table.
+- `discovery-writer-commit-fence-v1-production.sql`: required after the V2 tables exist. On December 21, 2026 it was blocked by the absent V2 tables, and the retained-table revoke had not been applied. The December 22, 2026 commit-fence apply later attached the deferred triggers and retained-table revokes.
 
-The installed fenced bundles do not contain the earlier retained-table write paths. The current grants would still let a started `discovery_writer` session mutate those tables until the commit-fence file runs. The earlier terminal-markets writer is not installed on this host.
+The installed fenced bundles do not contain the earlier retained-table write paths. On December 21, 2026 the grants would still have let a started `discovery_writer` session mutate those tables until the commit-fence file ran. The earlier terminal-markets writer is not installed on this host.
 
 ### Backup evidence from this inspection
 
 Local file `/var/backups/dexomo-discovery/pairfi_discovery_pre_v2_history_20261218T045807Z.dump` is 17,372,435 bytes and SHA-256 `47382855a0de8801b47e3ba34e0aca862aabf77a4a86e2acb0147fcb13979126`.
 
-Leftover database `dexomo_restore_v2_20261218` still exists. Its 15-table inventory, checkpoints, and compared row counts match current `pairfi_discovery`. That is a current read of the leftover restore database, not a new restore.
+Leftover database `dexomo_restore_v2_20261218` still existed on December 21, 2026. Its 15-table inventory, checkpoints, and compared row counts matched `pairfi_discovery` on that date. That leftover restore catalog was later superseded by the December 22, 2026 applies. That was a read of the leftover restore database, not a new restore.
 
 The instance metadata IAM endpoint returned HTTP 404. Host `aws sts get-caller-identity` returned `NoCredentials`. S3 version, size, and encryption were not re-read in this inspection. The December 18 handover note that the original inline IAM policy still needs restore is historical documentation. The currently verified infrastructure state is: no instance profile, and no host AWS credentials.
 
@@ -419,15 +423,15 @@ Accepted search HEAD remained `c215881f93b30f25c8984fcbf6cd8278c6b1d85e`. Consol
 
 This development artifact is gitignored, is not a release artifact, and was not copied to production.
 
-Release-build refusal remains after any later commit of the reviewed files if an untracked local file still appears in `git status --porcelain`. That file must not be opened, printed, staged, copied, or deleted.
+Later local commits `10fd768` and `7532034` recorded the reviewed files and excluded the protected filename from git status. Working tree porcelain is now clean. The dirty-tree refusal is no longer the current blocker. A release artifact still does not exist until a clean-tree release build is run. This manifest does not claim that a release build has already succeeded. The protected filename must not be opened, printed, staged, copied, or deleted.
 
-## Intended commit scope
+## Local commits
 
-Not committed. Operator approval is required. Do not include the untracked local secret file.
+Local commits exist on this branch. Commit `10fd7684cba1b09516c35e530c309d8b507aff76` recorded the seven reviewed files. Commit `7532034b559d5c1859a3ed8722a41b026cae0b55` excluded the protected filename from git status. Working tree porcelain is clean after those commits. The protected filename was not included.
 
-Include:
+Included in `10fd768`:
 
-- `docs/discovery/discovery-writer-commit-fence-v1-production.sql` — working checksum `5eadd751fbdf80409d22a4d9ba60d8e9e0e9c7b17ba9cd215bcbedc3e5ea7a0d`, the file applied to production on December 22, 2026. HEAD still has `735b4734fc31b4da7648eb2f472319c2e28bf5e99f53534ee175561b3d80d0fe`.
+- `docs/discovery/discovery-writer-commit-fence-v1-production.sql` — checksum `5eadd751fbdf80409d22a4d9ba60d8e9e0e9c7b17ba9cd215bcbedc3e5ea7a0d`, matching the file applied to production on December 22, 2026. HEAD no longer has checksum `735b4734fc31b4da7648eb2f472319c2e28bf5e99f53534ee175561b3d80d0fe`.
 - `scripts/validate-discovery-commit-fence-migration.ts`
 - `scripts/validate-discovery-release-sequence.ts`
 - `scripts/validate-discovery-writer-reliability.ts`
@@ -435,7 +439,11 @@ Include:
 - `scripts/validate-discovery-writer-lineage.ts`
 - `docs/discovery/discovery-release-candidate-manifest.md`
 
-Leave `WRITER_FENCING_MIGRATION_APPLIED`, `WRITER_COMMIT_FENCE_MIGRATION_APPLIED`, and `LIVE_PRODUCTION_ACTIVATION_APPROVED` false. A commit does not authorize a production writer install or start.
+Included in `7532034`:
+
+- `.gitignore` exclusion of the protected filename
+
+Leave `WRITER_FENCING_MIGRATION_APPLIED`, `WRITER_COMMIT_FENCE_MIGRATION_APPLIED`, and `LIVE_PRODUCTION_ACTIVATION_APPROVED` false. A commit does not authorize a production writer install or start. A release artifact still does not exist until a clean-tree release build is run.
 
 ## Remaining read-only production checks
 
@@ -495,7 +503,7 @@ SELECT pid, granted FROM pg_locks
 
 Stop if the installed writer cannot be named, if restart is still enabled, if any Discovery writer session is present, if any existing table is not owned by `discovery_migrator`, if the canonical columns are not the five identity columns plus optional `blockTimestamp timestamp(3)` null, if the fence version comment is not `discovery_writer_fence_v1`, if a writer session holds the advisory lock, if `DiscoveryMetricBucket` is absent, or if `discovery_writer` lacks `SELECT` on a retained table. Before the history apply, stop if the public table list is not the 15-table catalog or if `HistoricalV2Event` or `HistoricalV2MetricBucket` already exists. After the December 22, 2026 history apply, the catalog is those 15 tables plus `HistoricalV2Event`. Before the metrics apply, stop if `HistoricalV2Event` is absent or `HistoricalV2MetricBucket` already exists. After the December 22, 2026 metrics apply, the catalog is those 16 tables plus `HistoricalV2MetricBucket`. Before the commit-fence apply, stop if either V2 table is absent or any noninternal trigger is already installed. After the December 22, 2026 commit-fence apply, the required writer tables carry deferred trigger `dexomo_discovery_commit_fence`, and a later read must confirm those 13 triggers rather than treat them as a stop condition.
 
-The December 21, 2026 live catalog matched the prepared retained-table policy. The installed fenced bundles do not write those retained tables. The earlier terminal-markets writer is not installed on this host. A later writer start still requires its own approval after the commit fence is applied.
+The December 21, 2026 live catalog matched the prepared retained-table policy. Those December 21 grant findings were superseded by the December 22, 2026 commit-fence apply. The installed fenced bundles do not write those retained tables. The earlier terminal-markets writer is not installed on this host. A later writer start still requires its own approval. The commit fence is already applied.
 
 ## Rollback
 
@@ -526,4 +534,4 @@ The size is from the operator record supplied with the earlier reconciliation. T
 
 ## Activation blockers
 
-The earlier writer is incompatible with this fence. Coexistence is unsafe. The December 21, 2026 inspection identified inert fenced bundles and found no writer unit. The December 22, 2026 operator Console evidence confirmed the recorded backup checksum and the restricted inline IAM policy. The December 22, 2026 history apply created `HistoricalV2Event`. The December 22, 2026 metrics apply created `HistoricalV2MetricBucket`. The December 22, 2026 commit-fence apply attached the deferred trigger. The December 22, 2026 reconciliation confirmed those grants and found the installed artifacts still inert, unstarted, and not consolidation `330ce5b`. Offline packaging refused a release build from the dirty tree. Do not deploy until the reviewed consolidation changes are committed under a separate approval, a clean-tree release artifact exists, that artifact is installed under a separate approval, the installed writer artifacts remain unstarted, and a separate approval turns the writer flags on. The migrator can still disable a trigger. A superuser can set `session_replication_role` to `replica` and skip triggers.
+The earlier writer is incompatible with this fence. Coexistence is unsafe. The December 21, 2026 inspection identified inert fenced bundles and found no writer unit. Those December 21 catalog, grant, and table-absence findings were superseded by the December 22, 2026 applies. The December 22, 2026 operator Console evidence confirmed the recorded backup checksum and the restricted inline IAM policy. The December 22, 2026 history apply created `HistoricalV2Event`. The December 22, 2026 metrics apply created `HistoricalV2MetricBucket`. The December 22, 2026 commit-fence apply attached 13 deferred triggers and retained-table revokes. After those applies the production catalog has 17 tables, and retained tables are `SELECT`-only for `discovery_writer`. The December 22, 2026 reconciliation confirmed those grants and found the installed artifacts still inert, unstarted, and not consolidation `330ce5b`. Offline packaging refused a release build from the then-dirty tree and produced only a local development artifact. That development artifact is not a release artifact. Local commits `10fd768` and `7532034` then recorded the reviewed files and left the working tree clean. The dirty-tree refusal is no longer the current blocker. A release artifact still does not exist until a clean-tree release build is run. Flags remain false. The writer remains unstarted. This is not a deployment approval. Do not deploy until that clean-tree release artifact exists, that artifact is installed under a separate approval, the installed writer artifacts remain unstarted, and a separate approval turns the writer flags on. The migrator can still disable a trigger. A superuser can set `session_replication_role` to `replica` and skip triggers.
