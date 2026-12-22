@@ -629,7 +629,8 @@ async function testConcurrentIdempotentMarketWritesAndCloneStores() {
   assert.match(shard, /catalog: true/);
   assert.match(shard, /isTransientDbError/);
   assert.doesNotMatch(shard, /ingestRecent/);
-  assert.match(shard, /robinhoodBackfillRpcUrl/);
+  assert.match(shard, /createDiscoveryClient\)\(\)/);
+  assert.doesNotMatch(shard, /robinhoodBackfillRpcUrl/);
   assert.doesNotMatch(read("indexer/discovery/index.ts"), /ROBINHOOD_MAINNET_BACKFILL_RPC_URL/);
 }
 

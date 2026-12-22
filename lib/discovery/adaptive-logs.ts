@@ -1,6 +1,7 @@
 import { CacheCapacityError } from "./lru";
 import { keccak256, toBytes, type Log, type PublicClient } from "viem";
 import { shouldSplitGetLogs, shrinkRange, withRpcRetry, type RpcRetryOptions } from "./rpc";
+import { discoveryGetLogsBlockLimit } from "./writer-rpc";
 
 /** Public Robinhood RPC rejects eth_getLogs above this match count (probed 2026-09-20). */
 export const PROVIDER_GETLOGS_LIMIT = 10_000;
@@ -310,6 +311,23 @@ type LogQuery = {
  * filtered receipts, not the block's total log count.
  */
 export async function getLogsSafe(client: PublicClient, params: LogQuery): Promise<Log[]> {
+  const providerLimit = discoveryGetLogsBlockLimit();
+  const requested = params.toBlock - params.fromBlock + 1n;
+  if (providerLimit != null && requested > providerLimit) {
+    const out: Log[] = [];
+    for (let from = params.fromBlock; from <= params.toBlock; from += providerLimit) {
+      const to = from + providerLimit - 1n > params.toBlock ? params.toBlock : from + providerLimit - 1n;
+      out.push(
+        ...(await getLogsSafe(client, {
+          ...params,
+          fromBlock: from,
+          toBlock: to,
+        })),
+      );
+      if (params.maxLogs != null && out.length > params.maxLogs) throw new CacheCapacityError();
+    }
+    return out;
+  }
   try {
     const logs = await withRpcRetry(
       () =>

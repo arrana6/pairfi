@@ -96,6 +96,8 @@ async function main(): Promise<void> {
   assert.equal(packageScripts.scripts["validate:discovery-venues"], undefined);
   const liveSource = readFileSync(new URL("../lib/discovery/live.ts", import.meta.url), "utf8");
   assert.doesNotMatch(liveSource, /urls\.length \? urls : \[PUBLIC_RH_RPC\]/);
+  assert.match(liveSource, /approvedWriterTransportUrls/);
+  assert.doesNotMatch(liveSource, /approvedDiscoveryTransportUrls/);
 
   const noFallback = approvedDiscoveryTransportUrls({
     ROBINHOOD_MAINNET_RPC_URL: PRIVATE,

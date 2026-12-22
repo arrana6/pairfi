@@ -34,17 +34,17 @@ import {
   discoveryConfirmations,
   discoveryLookbackBlocks,
   discoveryStartBlock,
-  approvedDiscoveryTransportUrls,
   robinhoodMainnetWsUrl,
   seedVenueRecords,
 } from "./venues";
+import { approvedWriterTransportUrls, discoveryWriterFetch } from "./writer-rpc";
 import { checkpointId, normalizeDiscoveryAddress } from "./identity";
 import type { DiscoveryAssetRecord, DiscoveryCheckpoint, ResolvedTokenMetadata } from "./types";
 
 export function createDiscoveryClient(rpcUrl?: string): PublicClient {
-  const list = approvedDiscoveryTransportUrls(process.env, rpcUrl);
+  const list = approvedWriterTransportUrls(process.env, rpcUrl);
   if (list.length === 0) {
-    throw new Error("Discovery transport has no approved RPC URL. Refusing an implicit public fallback.");
+    throw new Error("Discovery writer transport has no DISCOVERY_RPC_URL. Refusing trading RPC inheritance and public fallback.");
   }
   void robinhoodMainnetWsUrl;
   const chain = defineChain({
@@ -53,7 +53,9 @@ export function createDiscoveryClient(rpcUrl?: string): PublicClient {
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: list } },
   });
-  const transports: Transport[] = list.map((url) => http(url, { timeout: 45_000, batch: false }));
+  const transports: Transport[] = list.map((url) =>
+    http(url, { timeout: 45_000, batch: false, fetchFn: discoveryWriterFetch(url) }),
+  );
   return createPublicClient({
     chain,
     transport: transports.length === 1 ? transports[0] : fallback(transports),

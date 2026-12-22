@@ -103,11 +103,14 @@ export function isRetryableRpcError(err: unknown): boolean {
 
 /** Split getLogs when the window is too wide. Do not split DNS or Cloudflare 403. */
 export function shouldSplitGetLogs(err: unknown, span: bigint, minSpan = 50n): boolean {
-  if (span < minSpan) return false;
   if (isCloudflareChallenge(err)) return false;
   const message = collectErrorText(err).toLowerCase();
   if (/enotfound|eai_again/.test(message) && !RANGE_TOO_LARGE.test(message)) return false;
-  if (isRangeTooLarge(err)) return true;
+  // Provider range caps such as Alchemy Free's 10-block eth_getLogs limit can
+  // reject windows below the historical 50-block timeout floor. Split those
+  // down to a single block.
+  if (isRangeTooLarge(err)) return span >= 1n;
+  if (span < minSpan) return false;
   return /timeout|http request failed|unknown rpc error|503|502|504|header not found/.test(message);
 }
 

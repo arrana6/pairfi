@@ -58,7 +58,7 @@ export async function startDiscoveryBackfill(hooks: {
 async function runBackfill(chainId: number, client: ReturnType<typeof createDiscoveryClient>, assertWriterLock: () => Promise<void>) {
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
-    throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
+    throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const store = new MemoryDiscoveryStore();
   await hydrateStore(store, chainId, { swaps: false });

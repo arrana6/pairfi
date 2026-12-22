@@ -25,7 +25,7 @@ import {
   shardResumeFrom,
   type CatalogShard,
 } from "@/lib/discovery/shards";
-import { discoveryChainId, discoveryPollMs, robinhoodBackfillRpcUrl } from "@/lib/discovery/venues";
+import { discoveryChainId, discoveryPollMs } from "@/lib/discovery/venues";
 
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -84,8 +84,7 @@ export async function startDiscoveryShard(hooks: {
     const shard = shardFromEnv();
     let lastCheckpoint: string | null = null;
     writeStatus(shard, { checkpoint: lastCheckpoint, status: "starting", pid: process.pid });
-    const backfillRpc = robinhoodBackfillRpcUrl();
-    const client = (hooks.createClient ?? createDiscoveryClient)(backfillRpc ?? undefined);
+    const client = (hooks.createClient ?? createDiscoveryClient)();
     return runShard(chainId, shard, client, () => lock.assertHeld(), lastCheckpoint);
   }, { connect: hooks.connect });
 }
@@ -109,7 +108,6 @@ async function runShard(
   const range = new AdaptiveRange(historyInitialRange());
   let consecutiveFailures = 0;
 
-  const backfillRpc = robinhoodBackfillRpcUrl();
   const started = JSON.stringify({
     source: "discovery-shard",
     pid: process.pid,
@@ -118,7 +116,6 @@ async function runShard(
     start: shard.start.toString(),
     end: shard.end.toString(),
     checkpointVenueId: shard.checkpointVenueId,
-    backfillRpc: Boolean(backfillRpc),
     catalogOnly: true,
   });
   console.error(started);

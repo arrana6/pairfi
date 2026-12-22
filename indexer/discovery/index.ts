@@ -127,7 +127,7 @@ export async function runLiveIndexer(
   }
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
-    throw new Error(`ROBINHOOD_MAINNET_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
+    throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   if (controls.chainId !== chainId) {
     throw new Error(`Discovery writer controls requested chain ${controls.chainId}. Refusing chain ${chainId}.`);
