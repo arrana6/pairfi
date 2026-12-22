@@ -110,7 +110,7 @@ export default function DiscoveryWatchlistPage() {
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Symbol or market key"
-          className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 outline-none focus-visible:border-pf-accent"
+          className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
       </label>
 

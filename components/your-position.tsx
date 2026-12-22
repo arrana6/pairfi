@@ -20,7 +20,7 @@ const USD_SCALE = 18;
 export function YourPosition({ market: m, className }: { market: Market; className?: string }) {
   const { address, isConnected } = useTransactionWallet();
   const { data, isFetching } = usePairPosition(m.pairId, address);
-  const { data: onChain } = useTokenBalance(m.base.address as Address);
+  const { data: onChain } = useTokenBalance(address ? (m.base.address as Address) : undefined, address);
 
   const view = useMemo(() => {
     if (!isConnected || !address) return null;

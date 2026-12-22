@@ -25,6 +25,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-13 | Pair board URL params, filter debounce, discovery price labels, pair-page write copy, screener touch targets, history tab keyboard | pairs, market filters, token detail, pair page, screener, market workspace | P1 | typecheck, Layer 1 screener, pair layout, native V1 | none |
 | FQ-14 | Transactions sign-in copy, wallet mismatch label, pair/markets write honesty, last-received trades on refresh failure, agent tab panels, mobile Intelligence dialog focus | transactions, wallet button, markets, pair page, trading panel presentation, token agents, market workspace | P1 | typecheck, hosted trading lock, pair layout, native V1 | Agent 2 for any later execution work |
 | FQ-15 | Restore Layer 1 focus rings, Discovery asset hairlines, and Discovery intelligence panel chrome | compare, watchlist, homepage search, discovery asset, Why Now, Ask, Pool Watcher, hunters | P2 | typecheck, pair-graph, layer1 market detail | none |
+| FQ-16 | Keep search status copy outside the results listbox; align position balance with the selected wallet | global search, your-position, watchlist filter | P2 | typecheck, contract search, terminal search | none |
 
 ## Blocked
 

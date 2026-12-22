@@ -57,7 +57,8 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 ## Accessibility
 
 - [ ] Visible focus on nav, search, footer links, and watchlist actions.
-- [ ] Search results are announced as a list of options.
+- [ ] Search results are announced as a list of options. Status and contract identity copy sit outside that list.
+- [ ] Header search shows a visible keyboard focus ring.
 - [ ] Discovery asset page uses hairline rows. Quote prices without USD still say USD is unavailable.
 - [ ] Compare, watchlist, and homepage search show a visible keyboard focus ring.
 - [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.

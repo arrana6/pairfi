@@ -132,7 +132,7 @@ export function GlobalSearch({
 
   return (
     <div ref={ref} className={cn("relative", className)} onBlur={(event) => { if (!inline && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-      <div className={cn("flex items-center gap-2 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 text-sm focus-within:border-pf-accent", inline ? "h-11" : "h-11 lg:h-8")}>
+      <div className={cn("flex items-center gap-2 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 text-sm focus-within:border-pf-accent focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pf-accent", inline ? "h-11" : "h-11 lg:h-8")}>
         {isFetching ? <Loader2 className="size-3.5 animate-spin text-pf-fg-3" /> : <Search className="size-3.5 text-pf-fg-3" />}
         <input
           ref={inputRef}
@@ -163,7 +163,7 @@ export function GlobalSearch({
         </div>
       )}
       {open && debounced && (
-        <div id={listId} role="listbox" aria-label="Search results" className={cn(panelClass, "max-h-[70vh] overflow-auto p-1")}>
+        <div className={cn(panelClass, "max-h-[70vh] overflow-auto p-1")}>
           {data?.warning && <p role="status" className="px-3 py-2 pf-t-xs text-pf-fg-3">{data.warning}</p>}
           {isError && <p role="status" className="px-3 py-4 pf-t-sm text-pf-fg-3">Search is temporarily unavailable. Please try again.</p>}
           {!isError && !data ? (
@@ -198,6 +198,7 @@ export function GlobalSearch({
               {searchEvidenceMessage("indexed", terminalScope ? "terminal" : "markets")}
             </p>
           ) : null}
+          <div id={listId} role="listbox" aria-label="Search results">
           {group(rows, "token").length ? (
             <Section title="Tokens">
               {group(rows, "token").map((row) => (
@@ -248,6 +249,7 @@ export function GlobalSearch({
               ))}
             </Section>
           ) : null}
+          </div>
         </div>
       )}
     </div>
