@@ -225,12 +225,27 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairId: string; quoteSymbol: string; baseSymbol: string; quoteDecimals: number }) {
-  const { data, isLoading, isError } = useTrades(pairId, 25);
-  if (isLoading) return <Skeleton className="h-48" />;
-  if (isError) return <Empty>Recent trades are temporarily unavailable.</Empty>;
-  if (!data?.trades.length) return <Empty>No trades yet</Empty>;
+  const query = useTrades(pairId, 25);
+  const { data, isLoading, isError, isFetching, dataUpdatedAt } = query;
+  if (isLoading && !data) return <Skeleton className="h-48" />;
+  if (!data) {
+    return (
+      <Empty>
+        Recent trades are temporarily unavailable.
+        <button type="button" className="mt-3 min-h-10 rounded border px-3 text-primary" onClick={() => void query.refetch()}>Retry</button>
+      </Empty>
+    );
+  }
+  if (!data.trades.length) return <Empty>No trades yet</Empty>;
   return (
     <>
+      {isError ? (
+        <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
+          Showing the last received trades. Refresh failed. Received {dataUpdatedAt ? new Date(dataUpdatedAt).toISOString() : "at an unknown time"}; receipt time does not establish freshness.
+        </p>
+      ) : isFetching ? (
+        <p role="status" className="text-xs text-muted-foreground">Refreshing trades…</p>
+      ) : null}
     <div className="space-y-2 md:hidden">
       {data.trades.map((t) => {
         const baseAmt = t.side === "BUY" ? t.amountOut : t.amountIn;
@@ -355,7 +370,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "Liquidity begins at graduation" : "Add / remove liquidity"}</h3>
         {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after DEXOMO&apos;s Robinhood 4663 deployment.
+            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. Public V4 trading is not enabled in this shell.
           </p>
         ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <>

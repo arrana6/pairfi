@@ -467,7 +467,7 @@ export function TradingPanel({
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Routing</dt>
-            <dd>Implemented · fork-validated · not publicly enabled</dd>
+            <dd>Not enabled. Fork validation is not a public trading path.</dd>
           </div>
         </dl>
         <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">

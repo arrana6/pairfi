@@ -26,7 +26,7 @@ export default function MarketsPage() {
           Directory of DEXOMO market records. A figure is historical indexed data unless that row says the liquidity is verified live. Missing liquidity stays missing.
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-          The preserved launch form remains at <Link href="/launch">/launch</Link>. Buy, sell, the bonding curve, and graduation stay on the pair page and are not enabled from this directory.
+          The preserved launch form remains at <Link href="/launch">/launch</Link>. Buy, sell, the bonding curve, and graduation stay on the pair page and are not enabled from this directory. Pair-page writes stay off in this shell.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">

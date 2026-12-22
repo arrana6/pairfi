@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { AiInvestigationPanel } from "@/components/terminal/ai-investigation-panel";
@@ -219,7 +219,7 @@ export function TokenAgentWorkspace({
         </span>
       </p>
       <div className="min-h-0 flex-1 overflow-auto p-2.5">
-        <div className={tab === "analyze" ? "min-w-0 space-y-3" : "hidden"} data-agent-panel="analyze">
+        <div id="agent-panel-analyze" role="tabpanel" aria-labelledby="agent-tab-analyze" hidden={tab !== "analyze"} className={tab === "analyze" ? "min-w-0 space-y-3" : "hidden"} data-agent-panel="analyze">
           <MarketBrief items={brief} />
           {chainId === DISCOVERY_CHAIN_ID ? (
             <AiInvestigationPanel
@@ -233,7 +233,7 @@ export function TokenAgentWorkspace({
             <p className="pf-t-sm m-0 text-pf-fg-2">Analyze with DEXOMO AI is available for chain {DISCOVERY_CHAIN_ID}.</p>
           )}
         </div>
-        <div className={tab === "ask" ? "min-w-0" : "hidden"} data-agent-panel="ask">
+        <div id="agent-panel-ask" role="tabpanel" aria-labelledby="agent-tab-ask" hidden={tab !== "ask"} className={tab === "ask" ? "min-w-0" : "hidden"} data-agent-panel="ask">
           {askMarket ? (
             <AskPanel market={askMarket} onCreateWatch={(next) => { setWatchScope(next); onTab("watch"); }} />
           ) : (
@@ -242,20 +242,20 @@ export function TokenAgentWorkspace({
             </p>
           )}
         </div>
-        <div className={tab === "watch" ? "min-w-0" : "hidden"} data-agent-panel="watch">
+        <div id="agent-panel-watch" role="tabpanel" aria-labelledby="agent-tab-watch" hidden={tab !== "watch"} className={tab === "watch" ? "min-w-0" : "hidden"} data-agent-panel="watch">
           <MarketWatchPanel key={watchScope ? "handoff" : "market"} scope={watchScope ?? scope} createHref={null} />
           <p className="pf-t-xs m-0 mt-2 text-pf-fg-3">
             Saving stores a Pool Watcher configuration. Monitoring is not started from this panel.
           </p>
         </div>
-        <div className={tab === "research" ? "min-w-0 space-y-3" : "hidden"} data-agent-panel="research">
+        <div id="agent-panel-research" role="tabpanel" aria-labelledby="agent-tab-research" hidden={tab !== "research"} className={tab === "research" ? "min-w-0 space-y-3" : "hidden"} data-agent-panel="research">
           <TokenDyor
             chainId={chainId}
             baseToken={baseToken}
             quoteToken={quoteToken}
           />
         </div>
-        <div className={tab === "whales" ? "min-w-0" : "hidden"} data-agent-panel="whales">
+        <div id="agent-panel-whales" role="tabpanel" aria-labelledby="agent-tab-whales" hidden={tab !== "whales"} className={tab === "whales" ? "min-w-0" : "hidden"} data-agent-panel="whales">
           <section aria-label="Large transactions">
             <p className="pf-t-xs m-0 text-pf-fg-3">
               Indexed swaps for this pool at or above a USD threshold. Whale Watcher monitoring is not running from this panel.
@@ -263,7 +263,7 @@ export function TokenAgentWorkspace({
             <div className="mt-2">{largeTrades}</div>
           </section>
         </div>
-        <div className={tab === "agents" ? "min-w-0" : "hidden"} data-agent-panel="agents">
+        <div id="agent-panel-agents" role="tabpanel" aria-labelledby="agent-tab-agents" hidden={tab !== "agents"} className={tab === "agents" ? "min-w-0" : "hidden"} data-agent-panel="agents">
           <SavedMarketAgents marketHref={marketHref} />
         </div>
       </div>
@@ -284,8 +284,15 @@ export function AgentTabList({
   className?: string;
   idPrefix?: string;
 }) {
+  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    const index = TABS.findIndex((item) => item.id === tab);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : event.key === "ArrowRight" ? (index + 1) % TABS.length : (index - 1 + TABS.length) % TABS.length;
+    onTab(TABS[next]!.id);
+  };
   return (
-    <div className={cn("grid grid-cols-3", className)} role="tablist" aria-label="Token agents">
+    <div className={cn("grid grid-cols-3", className)} role="tablist" aria-label="Token agents" onKeyDown={moveTab}>
       {TABS.map((item) => (
         <button
           key={item.id}
@@ -293,7 +300,8 @@ export function AgentTabList({
           role="tab"
           id={`${idPrefix}-${item.id}`}
           aria-selected={tab === item.id}
-          aria-controls="pairfi-agents"
+          aria-controls={`agent-panel-${item.id}`}
+          tabIndex={tab === item.id ? 0 : -1}
           title={states ? `${item.title}: ${AVAILABILITY_LABEL[states[item.id].state]}` : item.title}
           onClick={() => onTab(item.id)}
           className={cn(

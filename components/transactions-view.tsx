@@ -20,7 +20,7 @@ export function TransactionsView() {
       </div>
       {!isConnected || !address ? (
         <div data-testid="tx-connect-prompt" className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          Connect a wallet to see its transactions.
+          Sign in to see transactions for this wallet.
         </div>
       ) : chainId !== activeChain.id ? (
         <div data-testid="tx-wrong-chain" className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">

@@ -62,6 +62,9 @@ Layouts: root `app/layout.tsx`, public shell with header/footer/mobile tabs, adm
 19. Several client routes inherited only the default DEXOMO title.
 20. Discovery asset, token, and pair-graph rows could show a quote price with no USD-unavailable label.
 21. Root layout failures had no DEXOMO `global-error` surface.
+22. Signed-out transactions asked to connect a wallet while the header asks to sign in.
+23. Native pair trades hid a previously received list when a later refresh failed.
+24. Intelligence tabs lacked tabpanel pairing and arrow-key movement. The mobile Intelligence sheet was not a dialog with a focus trap.
 
 ## Honest incomplete states, not defects
 

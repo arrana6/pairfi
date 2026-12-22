@@ -26,6 +26,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   if (isAdminPath(path)) return <ExternalWalletButton {...props} />;
   if (!session && isConnected) return <ExternalWalletButton {...props} />;
   const connected = isConnected && address && (!session || session.selectedAddress?.toLowerCase() === address.toLowerCase());
+  const walletMismatch = Boolean(isConnected && address && session && session.selectedAddress?.toLowerCase() !== address.toLowerCase());
   const embedded = session?.wallets.find((wallet) => wallet.address.toLowerCase() === address?.toLowerCase())?.embedded;
   const wrongNetwork = connected && chainId !== activeChain.id;
   const explorer = address && (chainId === 46630 || chainId === 4663 || chainId === activeChain.id) ? explorerUrl("address", address, chainId) : null;
@@ -37,13 +38,13 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   return (
     <>
       <Button size="sm" variant={connected ? "outline" : "default"} onClick={() => { setNotice(null); setOpen(true); }}>
-        {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : session?.busy ? "Signing in…" : "Sign In"}
+        {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : walletMismatch ? "Choose wallet" : session?.busy ? "Signing in…" : "Sign In"}
       </Button>
       {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Account action interrupted. Open Sign In to retry.</span>}
       <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) { setReceive(false); setSecurity(false); } }}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogTitle>{connected ? "Your DEXOMO account" : "Welcome to DEXOMO"}</DialogTitle>
-          <DialogDescription>{connected ? "Connected wallet for this session. Trading stays locked unless a market and this preview allow it." : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
+          <DialogDescription>{connected ? "Connected wallet for this session. Trading stays locked unless a market and this preview allow it." : walletMismatch ? "A wallet is connected, but it is not the selected account for this session." : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
           {connected ? (
             <div className="space-y-3">
               <p className="break-all rounded-md border p-3 font-mono text-xs" data-testid="active-wallet-address">{address}</p>

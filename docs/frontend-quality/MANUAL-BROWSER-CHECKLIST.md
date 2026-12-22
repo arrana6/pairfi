@@ -39,6 +39,9 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 - [ ] A Discovery row with a quote price and no USD price says USD is unavailable.
 - [ ] Pair page trading controls stay locked or disabled according to existing eligibility. No new execute path.
 - [ ] Empty trading amounts do not show `$0.00` as a quote.
+- [ ] Pair page and `/markets` say pair-page writes stay off in this shell.
+- [ ] Signed-out `/transactions` asks to sign in. A connected wallet that is not the selected session account shows Choose wallet.
+- [ ] If a pair trades refresh fails after a successful load, the last received trades stay visible and are labeled as a failed refresh.
 - [ ] Portfolio signed-out state asks for sign-in. Signed-in missing figures stay unavailable.
 - [ ] `/agents/trade-copilot` and `/agents/autonomous-trader` remain non-executing.
 - [ ] `/launchpad` Deploy stays disabled.
@@ -55,4 +58,6 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 
 - [ ] Visible focus on nav, search, footer links, and watchlist actions.
 - [ ] Search results are announced as a list of options.
+- [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.
+- [ ] On a phone, opening Intelligence traps focus until Escape or Close, then returns focus.
 - [ ] Reduced-motion preference does not leave essential state unlabeled.

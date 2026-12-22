@@ -18,11 +18,12 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-06 | Data-honesty copy on portfolio, wallet, trading empty USD, unlabeled quote prices | portfolio, wallet button, trading panel presentation, discovery asset, token discovered markets, pair graph list | P1 | hosted trading lock validators; handlers unchanged | Agent 2 for any later execution work |
 | FQ-07 | Logo name, footer type/focus, public overflow clipping | logo, footer, public layout | P2 | `validate-layer1-ui-primitives` | none |
 | FQ-08 | Terminal board token hits and Discovery asset load-error vs not-found | `components/terminal/terminal-board.tsx`, discovery asset page | P1 | search validators | none |
-| FQ-09 | Agents Open Terminal, docs Terminal href, section-nav unavailable labels, notifications pending-only disable, position sign-in copy | agents directory, public docs, section nav, notifications, your-position | P2 | `validate-native-v1-core`, `validate-v1-simple`, `validate-shell-nav` | none |
+| FQ-09 | Agents Open Terminal, docs Terminal href, section-nav unavailable labels, notifications disabled while a mark-read save is pending, position sign-in copy | agents directory, public docs, section nav, notifications, your-position | P2 | `validate-native-v1-core`, `validate-v1-simple`, `validate-shell-nav` | none |
 | FQ-10 | Missing document titles on client routes; Discovery loading copy | route layouts and selected server pages | P2 | typecheck, `pnpm build:safe` | none |
 | FQ-11 | Discovery/native 404s shown as load failures; tokens/assets empty-on-error | discovery asset/market, tokens, quote asset | P0 | typecheck, `validate-layer1-market-detail` | none |
 | FQ-12 | Search keyboard order, skip-link focus, browse-all-pools href, PAIRFI status docs, missing lifecycle zeros, docs/launch honesty | search, layout, market workspace, docs, analytics, launch, compare | P1 | search validators, `validate-native-v1-core`, `validate-pair-graph` | none |
 | FQ-13 | Pair board URL params, filter debounce, discovery price labels, pair-page write copy, screener touch targets, history tab keyboard | pairs, market filters, token detail, pair page, screener, market workspace | P1 | typecheck, Layer 1 screener, pair layout, native V1 | none |
+| FQ-14 | Transactions sign-in copy, wallet mismatch label, pair/markets write honesty, last-received trades on refresh failure, agent tab panels, mobile Intelligence dialog focus | transactions, wallet button, markets, pair page, trading panel presentation, token agents, market workspace | P1 | typecheck, hosted trading lock, pair layout, native V1 | Agent 2 for any later execution work |
 
 ## Blocked
 
@@ -49,4 +50,5 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 - Manual browser checklist at phone, tablet, and desktop widths.
 - Native markets/portfolio/pair visual consistency, if operator later approves Layer 1 adoption on 46630 surfaces.
 - Shared trading-panel layout polish that does not touch handlers, after Agent 2 integration notes.
+- Native trade freshness classification waits on a public-data contract for `/api/pairs/:id/trades`. Until then the pair page keeps the last received list and labels a failed refresh.
 - Full-repo `pnpm lint` still reports pre-existing baseline errors in files this session does not own.

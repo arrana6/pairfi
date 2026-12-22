@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
@@ -230,6 +230,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const [agentTab, setAgentTab] = useState<TokenAgentTab>("analyze");
   const [sheetRequested, setSheetOpen] = useState(false);
   const sheetOpen = sheetRequested && !desktop;
+  const sheetRef = useRef<HTMLElement>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const backHref = TERMINAL_HOME_HREF;
   const candleQuery = useDiscoveryCandles(chainId, venueId, poolId, "5m");
@@ -239,11 +240,33 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   }, []);
   useEffect(() => {
     if (!sheetOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = sheetRef.current;
+    const focusable = () => [...(root?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex='-1'])") ?? [])].filter((node) => !node.hasAttribute("disabled") && node.tabIndex !== -1 && !node.closest("[hidden]"));
+    focusable()[0]?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSheetOpen(false);
+      if (event.key === "Escape") {
+        setSheetOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !root) return;
+      const nodes = focusable();
+      if (nodes.length === 0) return;
+      const first = nodes[0]!;
+      const last = nodes[nodes.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      previous?.focus();
+    };
   }, [sheetOpen]);
 
   const m = data.market;
@@ -410,12 +433,15 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
           <button type="button" className="fixed inset-0 z-[55] bg-black/55 lg:hidden" aria-label="Close DEXOMO Intelligence" onClick={() => setSheetOpen(false)} />
         ) : null}
         <aside
+          ref={sheetRef}
           className={cn(
             "min-h-0 min-w-0",
             "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:h-[85dvh] max-lg:pb-[env(safe-area-inset-bottom)] max-lg:shadow-[0_-12px_40px_rgba(0,0,0,0.5)] max-lg:transition-transform max-lg:duration-200",
             sheetOpen ? "max-lg:translate-y-0" : "max-lg:pointer-events-none max-lg:translate-y-full",
           )}
           inert={!desktop && !sheetOpen ? true : undefined}
+          role={sheetOpen ? "dialog" : undefined}
+          aria-modal={sheetOpen ? true : undefined}
           aria-label="DEXOMO Intelligence"
           data-agent-sheet={desktop ? "rail" : sheetOpen ? "open" : "closed"}
         >
