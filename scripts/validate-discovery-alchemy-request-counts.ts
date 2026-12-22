@@ -12,7 +12,10 @@ import {
 } from "../lib/discovery/adaptive-logs";
 import {
   planAlchemyFreeCatchUp,
+  planAlchemyFreeMovingHeadCatchUp,
+  planTenBlockCapFallback,
   RECORDED_V2_PAIR_COUNT,
+  TOPIC_SCAN_LIVE_PROBED,
 } from "../lib/discovery/alchemy-catchup-budget";
 import { ROBINHOOD_V2_VENUE } from "../lib/discovery/constants";
 import { V2_SWAP_EVENT, V2_SYNC_EVENT } from "../lib/discovery/events";
@@ -271,10 +274,56 @@ async function testAddressLimitSplitsChunk() {
   assert.ok(widths.includes(1));
 }
 
+async function testTopicScanEmptyPageStillReconcilesAndFailsClosed() {
+  await withEnv({ DISCOVERY_RPC_URL: DEDICATED, DISCOVERY_GETLOGS_MAX_BLOCKS: undefined }, async () => {
+    const pairs = Array.from({ length: V2_PAIR_LOG_CHUNK + 1 }, (_, index) => pair(index + 1));
+    const seen: Array<{ from: bigint; to: bigint; address?: string | string[] }> = [];
+    const logs = await getV2NearHeadPairLogs({
+      getLogs: async (params: { address?: string | string[]; fromBlock: bigint; toBlock: bigint }) => {
+        seen.push({ from: params.fromBlock, to: params.toBlock, address: params.address });
+        return [];
+      },
+      getBlockReceipts: async () => [],
+    } as unknown as PublicClient, pairs, 50n, 59n);
+    assert.deepEqual(logs, []);
+    assert.equal(seen.length, 3);
+    assert.ok(seen.every((query) => query.address == null));
+
+    await assert.rejects(
+      () => getV2NearHeadPairLogs({
+        getLogs: async () => null,
+        getBlockReceipts: async () => [],
+      } as unknown as PublicClient, pairs, 50n, 59n),
+      /non-array payload/,
+    );
+
+    await assert.rejects(
+      () => getV2NearHeadPairLogs({
+        getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+          if (params.fromBlock === 50n && params.toBlock === 59n) return [];
+          return [{
+            address: pairs[0],
+            blockNumber: 52n,
+            blockHash: HASH,
+            logIndex: 0,
+            transactionHash: `0x${"ab".repeat(32)}`,
+            topics: [],
+          }];
+        },
+        getBlockReceipts: async () => [],
+      } as unknown as PublicClient, pairs, 50n, 59n),
+      (error: unknown) => error instanceof GetLogsInconsistentError,
+    );
+    assert.equal(TOPIC_SCAN_LIVE_PROBED, false);
+  });
+}
+
 async function testBudgetFromFixture() {
   const recorded = fixture();
   const previous = planAlchemyFreeCatchUp({ v2TopicScan: false });
   const revised = planAlchemyFreeCatchUp({ v2TopicScan: true });
+  const moving = planAlchemyFreeMovingHeadCatchUp({ v2TopicScan: true });
+  const fallback = planTenBlockCapFallback({ v2TopicScan: true });
   assert.equal(revised.confirmedHead.toString(), recorded.confirmedHead);
   assert.equal(revised.v2.resumeFrom.toString(), recorded.v2ResumeFrom);
   assert.equal(revised.v4.resumeFrom.toString(), recorded.v4ResumeFrom);
@@ -287,21 +336,55 @@ async function testBudgetFromFixture() {
   assert.equal(revised.v2PairQueriesPerChunk, 1);
   assert.equal(revised.reconcileMultiplier, 3);
   assert.ok(revised.v2PairGetLogs < previous.v2PairGetLogs / 100);
-  assert.ok(revised.catchUpCu < 30_000_000);
+  assert.equal(revised.catchUpCu, 5_280_820);
+  assert.equal(Number((revised.catchUpSeconds / 3600).toFixed(2)), 4.89);
   assert.equal(RECORDED_V2_PAIR_COUNT, recorded.v2PairCount);
+  assert.ok(moving.growthBlocksDuringFrozenSnapshot >= 114_000);
+  assert.ok(moving.growthBlocksDuringFrozenSnapshot < 115_000);
+  assert.ok(moving.movingCatchUpCu > revised.catchUpCu);
+  assert.ok(moving.movingCatchUpHours > revised.catchUpSeconds / 3600);
+  assert.equal(moving.paidUpgradeRequiredForFrozenCatchUp, false);
+  assert.equal(moving.movingHeadConvergesAtFreeRate, false);
+  assert.equal(moving.paidUpgradeRequiredForMovingHeadCatchUp, true);
+  assert.equal(moving.paidUpgradeRequiredToStayLive, true);
+  assert.equal(fallback.v2PairChunks, recorded.previousV2PairChunks);
+  assert.equal(fallback.addressChunkGetLogs, recorded.previousV2PairChunks * 3);
+  assert.ok(fallback.fallbackCu > fallback.tenBlockTopicGetLogs * 60);
+  assert.ok(fallback.allFrozenV2WindowsFallbackCu > revised.catchUpCu);
   console.log(JSON.stringify({
-    previousCatchUpCu: previous.catchUpCu,
-    revisedCatchUpCu: revised.catchUpCu,
-    revisedCatchUpHours: Number((revised.catchUpSeconds / 3600).toFixed(2)),
+    frozenHead: {
+      previousCatchUpCu: previous.catchUpCu,
+      catchUpCu: revised.catchUpCu,
+      catchUpHours: Number((revised.catchUpSeconds / 3600).toFixed(2)),
+      v2PairGetLogs: revised.v2PairGetLogs,
+      v4GetLogs: revised.v4GetLogs,
+      paidUpgradeRequiredForCatchUp: moving.paidUpgradeRequiredForFrozenCatchUp,
+    },
+    movingHead: {
+      growthBlocksDuringFrozenSnapshot: moving.growthBlocksDuringFrozenSnapshot,
+      growthGetLogs: moving.growthGetLogs,
+      extraHeadReads: moving.extraHeadReads,
+      v4TxLookups: moving.v4TxLookups,
+      timestampReads: moving.timestampReads,
+      omittedFrozenLiveLoopCu: moving.omittedFrozenLiveLoopCu,
+      growthIndexCu: moving.growthIndexCu,
+      catchUpCu: moving.movingCatchUpCu,
+      catchUpCuWithRetry: moving.movingCatchUpCuWithRetry,
+      catchUpHoursAtFreeRate: Number(moving.movingCatchUpHours.toFixed(2)),
+      convergesAtFreeRate: moving.movingHeadConvergesAtFreeRate,
+      paidUpgradeRequiredForCatchUp: moving.paidUpgradeRequiredForMovingHeadCatchUp,
+    },
+    stayLive: {
+      dailyCu: moving.stayLiveDailyCu,
+      cuPerSecond: Number(moving.stayLiveCuPerSecond.toFixed(2)),
+      fitsCuPerSecond: moving.stayLiveFitsCuPerSecond,
+      fitsMonthlyAllowance: moving.stayLiveFitsMonthlyAllowance,
+      paidUpgradeRequired: moving.paidUpgradeRequiredToStayLive,
+    },
+    capFallback: fallback,
+    topicScanLiveProbed: moving.topicScanLiveProbed,
     previousV2PairGetLogs: previous.v2PairGetLogs,
-    revisedV2PairGetLogs: revised.v2PairGetLogs,
-    v4GetLogs: revised.v4GetLogs,
-    ongoingDailyCu: revised.ongoingDailyCu,
     searchDailyCu: revised.searchDailyCu,
-    monthCuWithHeadroom: revised.monthCuWithHeadroom,
-    liveCuPerSecond: Number(revised.liveCuPerSecond.toFixed(2)),
-    fitsMonthlyAllowance: revised.fitsMonthlyAllowance,
-    liveFitsCuPerSecond: revised.liveFitsCuPerSecond,
   }));
 }
 
@@ -312,6 +395,7 @@ async function main() {
   await testSmallCatalogKeepsAddressFilter();
   await testTopicScanFallsBackWhenCapped();
   await testAddressLimitSplitsChunk();
+  await testTopicScanEmptyPageStillReconcilesAndFailsClosed();
   await testBudgetFromFixture();
   console.log("PASS discovery Alchemy Free request counts, V2 topic scan, and reconcile fail-closed");
 }

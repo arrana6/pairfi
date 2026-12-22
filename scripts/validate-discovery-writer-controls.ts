@@ -40,6 +40,7 @@ import { getLogsSafe } from "../lib/discovery/adaptive-logs";
 import { CacheCapacityError } from "../lib/discovery/lru";
 import { LiveCatalogStore } from "../lib/discovery/live-catalog";
 import { ROBINHOOD_V2_VENUE } from "../lib/discovery/constants";
+import { discoveryGetLogsBlockLimit } from "../lib/discovery/writer-rpc";
 import { discoveryProjector, overlappingExtension } from "../lib/indexer/canonical";
 import { runLiveIndexer, startDiscoveryIndexer, type LiveIndexerIo, type LiveVenueRun } from "../indexer/discovery/index";
 
@@ -594,6 +595,7 @@ async function main() {
           hash: HASH,
           parentHash: PARENT,
         }),
+        getBlockReceipts: async () => [],
       } as unknown as PublicClient;
       const catalog = new LiveCatalogStore(4663, "uniswap-v2", {
         markets: async () => [],
@@ -606,6 +608,32 @@ async function main() {
       });
       return { client, catalog, queries };
     }
+    const scanFrom = 122_046_229n;
+    const scanTo = 122_046_292n;
+    const providerCap = discoveryGetLogsBlockLimit();
+    function scanPageCount(from: bigint, to: bigint): number {
+      const span = to - from + 1n;
+      if (providerCap == null || span <= providerCap) return 1;
+      return Number((span + providerCap - 1n) / providerCap);
+    }
+    function reconciledGetLogs(from: bigint, to: bigint): number {
+      if (providerCap == null) return 3;
+      let calls = 0;
+      for (let start = from; start <= to; start += providerCap) {
+        const end = start + providerCap - 1n > to ? to : start + providerCap - 1n;
+        calls += end > start ? 3 : 1;
+      }
+      return calls;
+    }
+    function assertRangeCovered(queries: LoggedQuery[], name: string) {
+      const matched = queries.filter((query) => query.names.includes(name));
+      assert.ok(matched.length > 0);
+      assert.equal(matched[0]?.from, scanFrom);
+      assert.equal(matched.at(-1)?.to, scanTo);
+      if (providerCap != null) {
+        assert.ok(matched.every((query) => query.to - query.from + 1n <= providerCap));
+      }
+    }
     function assertAddressFiltered(queries: LoggedQuery[]) {
       const swaps = queries.filter((query) => query.names.includes("Swap"));
       for (const query of swaps) {
@@ -616,13 +644,19 @@ async function main() {
     }
 
     const none = recordingClient([]);
-    await fetchV2RangeLogs(none.client, none.catalog, 122_046_229n, 122_046_292n, false);
-    assert.equal(none.queries.length, 3);
+    await fetchV2RangeLogs(none.client, none.catalog, scanFrom, scanTo, false);
+    assert.equal(none.queries.length, reconciledGetLogs(scanFrom, scanTo));
     assert.ok(none.queries.every((query) => query.names.length === 1 && query.names[0] === "PairCreated"));
     assert.equal(String(none.queries[0]?.address).toLowerCase(), ROBINHOOD_V2_VENUE.factory.toLowerCase());
     assert.deepEqual(none.queries[0]?.names, ["PairCreated"]);
-    assert.equal(none.queries[0]?.from, 122_046_229n);
-    assert.equal(none.queries[0]?.to, 122_046_292n);
+    assertRangeCovered(none.queries, "PairCreated");
+    if (providerCap == null) {
+      assert.equal(none.queries[0]?.from, scanFrom);
+      assert.equal(none.queries[0]?.to, scanTo);
+    } else {
+      assert.equal(scanPageCount(scanFrom, scanTo), 7);
+      assert.ok(none.queries.every((query) => query.to !== scanTo || query.from !== scanFrom));
+    }
 
     const known = pair(1);
     const fresh = pair(2);
@@ -633,26 +667,36 @@ async function main() {
     const swapAddresses = (mixed.queries.find((query) => query.names.includes("Swap"))?.address as string[]).map((item) => item.toLowerCase());
     assert.deepEqual(swapAddresses, dedupeV2PairAddresses([known, fresh]).map((item) => item.toLowerCase()));
     assert.equal(new Set(swapAddresses).size, swapAddresses.length);
+    assertRangeCovered(mixed.queries, "Swap");
 
     const many = Array.from({ length: V2_PAIR_LOG_CHUNK + 1 }, (_, index) => pair(index + 1));
     const chunked = recordingClient(many);
     await fetchV2RangeLogs(chunked.client, chunked.catalog, 122_046_229n, 122_046_292n, false);
-    const chunks = chunked.queries.filter((query) => query.names.includes("Swap") && query.from === 122_046_229n && query.to === 122_046_292n);
-    assert.equal(chunks.length, 2);
-    assert.equal((chunks[0]?.address as string[]).length, V2_PAIR_LOG_CHUNK);
-    assert.equal((chunks[1]?.address as string[]).length, 1);
-    assertAddressFiltered(chunked.queries);
+    if (providerCap == null) {
+      const chunks = chunked.queries.filter((query) => query.names.includes("Swap") && query.from === 122_046_229n && query.to === 122_046_292n);
+      assert.equal(chunks.length, 2);
+      assert.equal((chunks[0]?.address as string[]).length, V2_PAIR_LOG_CHUNK);
+      assert.equal((chunks[1]?.address as string[]).length, 1);
+      assertAddressFiltered(chunked.queries);
+    } else {
+      const swaps = chunked.queries.filter((query) => query.names.includes("Swap"));
+      assert.ok(swaps.length >= reconciledGetLogs(scanFrom, scanTo));
+      assert.ok(swaps.every((query) => query.address == null));
+      assert.ok(swaps.every((query) => query.names.includes("Sync")));
+      assertRangeCovered(chunked.queries, "Swap");
+    }
 
     const catchingUp = recordingClient(many);
     await fetchV2RangeLogs(catchingUp.client, catchingUp.catalog, 122_046_229n, 122_046_292n, true);
-    assert.equal(catchingUp.queries.length, 3);
+    assert.equal(catchingUp.queries.length, reconciledGetLogs(scanFrom, scanTo));
     assert.ok(catchingUp.queries.every((query) => query.names.length === 1 && query.names[0] === "PairCreated"));
     assert.deepEqual(catchingUp.queries[0]?.names, ["PairCreated"]);
+    assertRangeCovered(catchingUp.queries, "PairCreated");
 
     let failedChunk = 0;
     const failed = recordingClient(many, [], async (params) => {
       const addresses = Array.isArray(params.address) ? params.address : [];
-      if (addresses.length === 1) {
+      if (providerCap != null || addresses.length === 1) {
         failedChunk += 1;
         throw new Error("query returned more than 10000 results");
       }
@@ -672,46 +716,76 @@ async function main() {
       (error: unknown) => error instanceof CacheCapacityError,
     );
 
-    const halves: Array<{ from: bigint; to: bigint }> = [];
-    const splitting = {
-      getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
-        halves.push({ from: params.fromBlock, to: params.toBlock });
-        if (params.toBlock - params.fromBlock >= 50n) throw new Error("timeout");
-        return [{ blockNumber: params.fromBlock, blockHash: HASH, logIndex: 0, transactionHash: HASH }];
-      },
-    } as unknown as PublicClient;
-    const splitLogs = await getLogsSafe(splitting, {
-      address: [pair(1)],
-      events: [],
-      fromBlock: 122_046_229n,
-      toBlock: 122_046_292n,
-      retry: { retries: 0, sleep: async () => undefined },
-    });
-    assert.deepEqual(splitLogs.map((log) => log.blockNumber), [122_046_229n, 122_046_261n]);
-    assert.deepEqual(halves.map((part) => [part.from, part.to]), [
-      [122_046_229n, 122_046_292n],
-      [122_046_229n, 122_046_260n],
-      [122_046_261n, 122_046_292n],
-    ]);
-    halves.length = 0;
-    const partial = {
-      getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
-        if (params.fromBlock === 122_046_229n && params.toBlock !== 122_046_292n) {
+    const savedSplitUrl = process.env.DISCOVERY_RPC_URL;
+    const savedSplitMax = process.env.DISCOVERY_GETLOGS_MAX_BLOCKS;
+    delete process.env.DISCOVERY_RPC_URL;
+    delete process.env.DISCOVERY_GETLOGS_MAX_BLOCKS;
+    try {
+      const halves: Array<{ from: bigint; to: bigint }> = [];
+      const splitting = {
+        getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+          halves.push({ from: params.fromBlock, to: params.toBlock });
+          if (params.toBlock - params.fromBlock >= 50n) throw new Error("timeout");
           return [{ blockNumber: params.fromBlock, blockHash: HASH, logIndex: 0, transactionHash: HASH }];
-        }
-        throw new Error("timeout");
-      },
-    } as unknown as PublicClient;
-    await assert.rejects(
-      () => getLogsSafe(partial, {
+        },
+      } as unknown as PublicClient;
+      const splitLogs = await getLogsSafe(splitting, {
         address: [pair(1)],
         events: [],
         fromBlock: 122_046_229n,
         toBlock: 122_046_292n,
         retry: { retries: 0, sleep: async () => undefined },
-      }),
-      /timeout/,
-    );
+      });
+      assert.deepEqual(splitLogs.map((log) => log.blockNumber), [122_046_229n, 122_046_261n]);
+      assert.deepEqual(halves.map((part) => [part.from, part.to]), [
+        [122_046_229n, 122_046_292n],
+        [122_046_229n, 122_046_260n],
+        [122_046_261n, 122_046_292n],
+      ]);
+      const partial = {
+        getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+          if (params.fromBlock === 122_046_229n && params.toBlock !== 122_046_292n) {
+            return [{ blockNumber: params.fromBlock, blockHash: HASH, logIndex: 0, transactionHash: HASH }];
+          }
+          throw new Error("timeout");
+        },
+      } as unknown as PublicClient;
+      await assert.rejects(
+        () => getLogsSafe(partial, {
+          address: [pair(1)],
+          events: [],
+          fromBlock: 122_046_229n,
+          toBlock: 122_046_292n,
+          retry: { retries: 0, sleep: async () => undefined },
+        }),
+        /timeout/,
+      );
+    } finally {
+      if (savedSplitUrl == null) delete process.env.DISCOVERY_RPC_URL;
+      else process.env.DISCOVERY_RPC_URL = savedSplitUrl;
+      if (savedSplitMax == null) delete process.env.DISCOVERY_GETLOGS_MAX_BLOCKS;
+      else process.env.DISCOVERY_GETLOGS_MAX_BLOCKS = savedSplitMax;
+    }
+    if (providerCap != null) {
+      const cappedPages: Array<{ from: bigint; to: bigint }> = [];
+      const capped = {
+        getLogs: async (params: { fromBlock: bigint; toBlock: bigint }) => {
+          cappedPages.push({ from: params.fromBlock, to: params.toBlock });
+          return [];
+        },
+        getBlockReceipts: async () => [],
+      } as unknown as PublicClient;
+      await getLogsSafe(capped, {
+        address: [pair(1)],
+        events: [],
+        fromBlock: 122_046_229n,
+        toBlock: 122_046_292n,
+        retry: { retries: 0, sleep: async () => undefined },
+      });
+      assert.equal(cappedPages[0]?.from, 122_046_229n);
+      assert.ok(cappedPages.every((page) => page.to - page.from + 1n <= providerCap));
+      assert.equal(cappedPages.at(-1)?.to, 122_046_292n);
+    }
 
     let persistedAfterFailure = 0;
     await assert.rejects(
@@ -829,10 +903,11 @@ async function main() {
     let capacityPersisted = 0;
     const overTotal = recordingClient(many, [], async (params) => {
       const addresses = Array.isArray(params.address) ? params.address : [];
-      if (addresses.length === V2_PAIR_LOG_CHUNK && params.toBlock - params.fromBlock >= 50n) {
+      if (providerCap == null && addresses.length === V2_PAIR_LOG_CHUNK && params.toBlock - params.fromBlock >= 50n) {
         throw new Error("query returned more than 10000 results");
       }
-      return capacityLogs(addresses[0] ?? pair(1), 3_000, params.fromBlock, params.toBlock);
+      const count = providerCap == null ? 3_000 : 5_001;
+      return capacityLogs(addresses[0] ?? pair(1), count, params.fromBlock, params.toBlock);
     });
     await assert.rejects(
       () => fetchV2RangeLogs(overTotal.client, overTotal.catalog, 122_046_229n, 122_046_292n, false),
@@ -851,8 +926,8 @@ async function main() {
             const width = params.address == null ? 0 : Array.isArray(params.address) ? params.address.length : 1;
             const from = params.fromBlock ?? 0n;
             const to = params.toBlock ?? from;
-            if (width === V2_PAIR_LOG_CHUNK && to - from >= 50n) throw new Error("query returned more than 10000 results");
-            return capacityLogs(pair(1), 3_000, from, to);
+            if (providerCap == null && width === V2_PAIR_LOG_CHUNK && to - from >= 50n) throw new Error("query returned more than 10000 results");
+            return capacityLogs(pair(1), providerCap == null ? 3_000 : 5_001, from, to);
           },
         } as unknown as PublicClient,
         async () => undefined,

@@ -2,8 +2,14 @@
  * Deterministic Alchemy Free request and CU model for Discovery catch-up.
  * Counts come from the recorded checkpoints and the writer request pattern.
  * This module does not open a socket.
+ *
+ * Frozen-head totals keep the recorded snapshot math. Moving-head totals add
+ * chain growth during wall-clock catch-up, dual-venue indexing of that growth,
+ * a second head read per window, V4 sender lookups, timestamp reads, retries,
+ * and a 10k-cap fallback sensitivity. Topic-only eth_getLogs was not live-probed.
  */
-import { estimateRpcCalls } from "./adaptive-logs";
+import { CATCH_UP_BEHIND_BLOCKS, estimateRpcCalls } from "./adaptive-logs";
+import { DISCOVERY_DEFAULT_BATCH_SIZE } from "./constants";
 import {
   ALCHEMY_CU_COST,
   ALCHEMY_FREE_CU_PER_MONTH,
@@ -27,6 +33,11 @@ export const SEARCH_LOOKUP_CU =
 export const SEARCH_LOOKUPS_PER_DAY = 200;
 export const RETRY_HEADROOM_RATIO = 0.1;
 export const OPERATIONAL_HEADROOM_RATIO = 0.15;
+export const HEAD_READS_PER_WINDOW = 2;
+export const V4_NEAR_HEAD_TX_LOOKUPS_PER_BLOCK = 1;
+export const TOPIC_SCAN_LIVE_PROBED = false;
+export const TOPIC_SCAN_EMPTY_PAGE_RESIDUAL_RISK =
+  "Topic-only eth_getLogs was not live-probed. A provider that returns the same empty or incomplete page on the primary query and both reconcile halves would advance the checkpoint. Reconciliation still fails closed on disagreement, malformed payloads, and cap-sized pages.";
 
 export type CatchUpBudgetInput = {
   head?: bigint;
@@ -78,6 +89,50 @@ export type CatchUpBudget = {
   liveFitsCuPerSecond: boolean;
 };
 
+export type CapFallbackSensitivity = {
+  v2PairChunks: number;
+  tenBlockTopicGetLogs: number;
+  addressChunkGetLogs: number;
+  fallbackGetLogs: number;
+  fallbackCu: number;
+  allFrozenV2WindowsFallbackGetLogs: number;
+  allFrozenV2WindowsFallbackCu: number;
+};
+
+export type MovingHeadBudget = {
+  frozenCatchUpCu: number;
+  frozenCatchUpSeconds: number;
+  frozenCatchUpHours: number;
+  growthBlocksDuringFrozenSnapshot: number;
+  growthV2GetLogs: number;
+  growthV4GetLogs: number;
+  growthGetLogs: number;
+  extraHeadReads: number;
+  v4TxLookups: number;
+  timestampReads: number;
+  receiptReads: number;
+  omittedFrozenLiveLoopCu: number;
+  growthIndexCu: number;
+  movingCatchUpCu: number;
+  movingCatchUpSeconds: number;
+  movingCatchUpHours: number;
+  retryHeadroomCu: number;
+  movingCatchUpCuWithRetry: number;
+  stayLiveDailyCu: number;
+  stayLiveCuPerSecond: number;
+  stayLiveFitsCuPerSecond: boolean;
+  stayLiveFitsMonthlyAllowance: boolean;
+  frozenCatchUpFitsMonthlyAllowance: boolean;
+  movingCatchUpFitsMonthlyAllowance: boolean;
+  movingHeadConvergesAtFreeRate: boolean;
+  paidUpgradeRequiredForFrozenCatchUp: boolean;
+  paidUpgradeRequiredForMovingHeadCatchUp: boolean;
+  paidUpgradeRequiredToStayLive: boolean;
+  capFallback: CapFallbackSensitivity;
+  topicScanLiveProbed: boolean;
+  topicScanResidualRisk: string;
+};
+
 function venuePlan(lastBlock: bigint, confirmedHead: bigint, confirmations: bigint, getLogsBlocks: bigint): VenueCatchUpPlan {
   const resumeFrom = lastBlock - confirmations + 1n;
   const span = confirmedHead >= resumeFrom ? confirmedHead - resumeFrom + 1n : 0n;
@@ -95,6 +150,10 @@ function headerReadsForSpan(span: bigint, outerWindow: bigint): number {
   const windows = estimateRpcCalls(span, outerWindow);
   if (span <= 64n) return Number(span);
   return windows * 65;
+}
+
+function reconciledPages(span: bigint, getLogsBlocks: bigint, queryKinds: number, reconcileMultiplier: number): number {
+  return estimateRpcCalls(span, getLogsBlocks) * queryKinds * reconcileMultiplier;
 }
 
 export function planAlchemyFreeCatchUp(input: CatchUpBudgetInput = {}): CatchUpBudget {
@@ -160,5 +219,153 @@ export function planAlchemyFreeCatchUp(input: CatchUpBudgetInput = {}): CatchUpB
     fitsMonthlyAllowance: monthCuWithHeadroom <= ALCHEMY_FREE_CU_PER_MONTH,
     liveCuPerSecond,
     liveFitsCuPerSecond: liveCuPerSecond <= ALCHEMY_FREE_CU_PER_SECOND,
+  };
+}
+
+export function planTenBlockCapFallback(input: CatchUpBudgetInput = {}): CapFallbackSensitivity {
+  const frozen = planAlchemyFreeCatchUp(input);
+  const pairChunk = input.pairChunk ?? V2_PAIR_LOG_CHUNK;
+  const v2PairCount = input.v2PairCount ?? RECORDED_V2_PAIR_COUNT;
+  const reconcileMultiplier = input.reconcileMultiplier ?? ALCHEMY_RECONCILE_GETLOGS_MULTIPLIER;
+  const v2PairChunks = Math.ceil(v2PairCount / pairChunk);
+  const tenBlockTopicGetLogs = reconcileMultiplier;
+  const addressChunkGetLogs = v2PairChunks * reconcileMultiplier;
+  const fallbackGetLogs = tenBlockTopicGetLogs + addressChunkGetLogs;
+  const fallbackCu = fallbackGetLogs * ALCHEMY_CU_COST.eth_getLogs;
+  const allFrozenV2WindowsFallbackGetLogs = frozen.v2.tenBlockChunks * fallbackGetLogs;
+  return {
+    v2PairChunks,
+    tenBlockTopicGetLogs,
+    addressChunkGetLogs,
+    fallbackGetLogs,
+    fallbackCu,
+    allFrozenV2WindowsFallbackGetLogs,
+    allFrozenV2WindowsFallbackCu: allFrozenV2WindowsFallbackGetLogs * ALCHEMY_CU_COST.eth_getLogs,
+  };
+}
+
+function growthIndexCu(growth: bigint, input: CatchUpBudgetInput): {
+  v2GetLogs: number;
+  v4GetLogs: number;
+  extraHeadReads: number;
+  v4TxLookups: number;
+  timestampReads: number;
+  receiptReads: number;
+  cu: number;
+} {
+  const getLogsBlocks = input.getLogsBlocks ?? ALCHEMY_FREE_GETLOGS_BLOCKS;
+  const reconcileMultiplier = input.reconcileMultiplier ?? ALCHEMY_RECONCILE_GETLOGS_MULTIPLIER;
+  const v2TopicScan = input.v2TopicScan ?? true;
+  const pairChunk = input.pairChunk ?? V2_PAIR_LOG_CHUNK;
+  const v2PairCount = input.v2PairCount ?? RECORDED_V2_PAIR_COUNT;
+  const v2PairQueries = v2TopicScan ? 1 : Math.ceil(v2PairCount / pairChunk);
+  const v2GetLogs = reconciledPages(growth, getLogsBlocks, 1, reconcileMultiplier) +
+    estimateRpcCalls(growth, getLogsBlocks) * v2PairQueries * reconcileMultiplier;
+  const v4Near = growth > CATCH_UP_BEHIND_BLOCKS ? CATCH_UP_BEHIND_BLOCKS : growth;
+  const v4Catch = growth > v4Near ? growth - v4Near : 0n;
+  const v4GetLogs = reconciledPages(v4Catch, getLogsBlocks, 1, reconcileMultiplier) +
+    reconciledPages(v4Near, getLogsBlocks, 1, reconcileMultiplier);
+  const v2Windows = estimateRpcCalls(growth, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE));
+  const v4CatchWindows = estimateRpcCalls(v4Catch, 800n);
+  const v4NearWindows = estimateRpcCalls(v4Near, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE));
+  const extraHeadReads = (v2Windows + v4CatchWindows + v4NearWindows) * HEAD_READS_PER_WINDOW;
+  const v4TxLookups = Number(v4Near) * V4_NEAR_HEAD_TX_LOOKUPS_PER_BLOCK;
+  const timestampReads = Number(growth) + Number(v4Near);
+  const receiptReads = 0;
+  const headerReads = headerReadsForSpan(growth, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE)) +
+    headerReadsForSpan(v4Catch, 800n) +
+    headerReadsForSpan(v4Near, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE));
+  const cu =
+    (v2GetLogs + v4GetLogs) * ALCHEMY_CU_COST.eth_getLogs +
+    extraHeadReads * ALCHEMY_CU_COST.eth_blockNumber +
+    (headerReads + timestampReads) * ALCHEMY_CU_COST.eth_getBlockByNumber +
+    v4TxLookups * ALCHEMY_CU_COST.eth_getTransactionByHash +
+    receiptReads * ALCHEMY_CU_COST.eth_getBlockReceipts;
+  return { v2GetLogs, v4GetLogs, extraHeadReads, v4TxLookups, timestampReads, receiptReads, cu };
+}
+
+function growthBlocksDuringSeconds(seconds: number): number {
+  return Math.ceil(seconds * (ROBINHOOD_BLOCKS_PER_DAY / 86_400));
+}
+
+function omittedFrozenLiveLoopCu(frozen: CatchUpBudget): {
+  extraHeadReads: number;
+  v4TxLookups: number;
+  timestampReads: number;
+  cu: number;
+} {
+  const v2Windows = estimateRpcCalls(frozen.v2.span, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE));
+  const v4CatchSpan = frozen.v4.span > CATCH_UP_BEHIND_BLOCKS ? frozen.v4.span - CATCH_UP_BEHIND_BLOCKS : 0n;
+  const v4NearSpan = frozen.v4.span > CATCH_UP_BEHIND_BLOCKS ? CATCH_UP_BEHIND_BLOCKS : frozen.v4.span;
+  const v4Windows = estimateRpcCalls(v4CatchSpan, 800n) + estimateRpcCalls(v4NearSpan, BigInt(DISCOVERY_DEFAULT_BATCH_SIZE));
+  const alreadyCounted = frozen.catchUpBlockNumberReads;
+  const honestHeadReads = (v2Windows + v4Windows) * HEAD_READS_PER_WINDOW + 2;
+  const extraHeadReads = Math.max(0, honestHeadReads - alreadyCounted);
+  const v4TxLookups = Number(v4NearSpan) * V4_NEAR_HEAD_TX_LOOKUPS_PER_BLOCK;
+  const timestampReads = Number(frozen.v2.span) + Number(v4NearSpan);
+  const cu =
+    extraHeadReads * ALCHEMY_CU_COST.eth_blockNumber +
+    timestampReads * ALCHEMY_CU_COST.eth_getBlockByNumber +
+    v4TxLookups * ALCHEMY_CU_COST.eth_getTransactionByHash;
+  return { extraHeadReads, v4TxLookups, timestampReads, cu };
+}
+
+function stayLiveDailyCu(frozen: CatchUpBudget): number {
+  const windows = Math.ceil(ROBINHOOD_BLOCKS_PER_DAY / DISCOVERY_DEFAULT_BATCH_SIZE);
+  const headCu = windows * 2 * HEAD_READS_PER_WINDOW * ALCHEMY_CU_COST.eth_blockNumber;
+  const timestampCu = ROBINHOOD_BLOCKS_PER_DAY * 2 * ALCHEMY_CU_COST.eth_getBlockByNumber;
+  const txCu = ROBINHOOD_BLOCKS_PER_DAY * V4_NEAR_HEAD_TX_LOOKUPS_PER_BLOCK * ALCHEMY_CU_COST.eth_getTransactionByHash;
+  return frozen.ongoingDailyCu + headCu + timestampCu + txCu;
+}
+
+export function planAlchemyFreeMovingHeadCatchUp(input: CatchUpBudgetInput = {}): MovingHeadBudget {
+  const frozen = planAlchemyFreeCatchUp(input);
+  const omitted = omittedFrozenLiveLoopCu(frozen);
+  const growthBlocks = growthBlocksDuringSeconds(frozen.catchUpSeconds);
+  const growthCost = growthIndexCu(BigInt(growthBlocks), input);
+  const movingCu = frozen.catchUpCu + omitted.cu + growthCost.cu;
+  const retryHeadroomCu = Math.ceil(movingCu * RETRY_HEADROOM_RATIO);
+  const movingCatchUpCuWithRetry = movingCu + retryHeadroomCu;
+  const liveDaily = stayLiveDailyCu(frozen);
+  const liveCuPerSecond = liveDaily / 86_400;
+  const capFallback = planTenBlockCapFallback(input);
+  const frozenFits = frozen.catchUpCu <= ALCHEMY_FREE_CU_PER_MONTH;
+  const stayLiveFitsMonthly = liveDaily <= ALCHEMY_FREE_CU_PER_MONTH;
+  const stayLiveFitsRate = liveCuPerSecond <= ALCHEMY_FREE_CU_PER_SECOND;
+  const movingHeadConvergesAtFreeRate = stayLiveFitsRate;
+  const movingCatchUpSeconds = movingCatchUpCuWithRetry / ALCHEMY_FREE_CU_PER_SECOND;
+  const movingFits = movingCatchUpCuWithRetry <= ALCHEMY_FREE_CU_PER_MONTH;
+  return {
+    frozenCatchUpCu: frozen.catchUpCu,
+    frozenCatchUpSeconds: frozen.catchUpSeconds,
+    frozenCatchUpHours: frozen.catchUpSeconds / 3600,
+    growthBlocksDuringFrozenSnapshot: growthBlocks,
+    growthV2GetLogs: growthCost.v2GetLogs,
+    growthV4GetLogs: growthCost.v4GetLogs,
+    growthGetLogs: growthCost.v2GetLogs + growthCost.v4GetLogs,
+    extraHeadReads: omitted.extraHeadReads + growthCost.extraHeadReads,
+    v4TxLookups: omitted.v4TxLookups + growthCost.v4TxLookups,
+    timestampReads: omitted.timestampReads + growthCost.timestampReads,
+    receiptReads: growthCost.receiptReads,
+    omittedFrozenLiveLoopCu: omitted.cu,
+    growthIndexCu: growthCost.cu,
+    movingCatchUpCu: movingCu,
+    movingCatchUpSeconds,
+    movingCatchUpHours: movingCatchUpSeconds / 3600,
+    retryHeadroomCu,
+    movingCatchUpCuWithRetry,
+    stayLiveDailyCu: liveDaily,
+    stayLiveCuPerSecond: liveCuPerSecond,
+    stayLiveFitsCuPerSecond: stayLiveFitsRate,
+    stayLiveFitsMonthlyAllowance: stayLiveFitsMonthly,
+    frozenCatchUpFitsMonthlyAllowance: frozenFits,
+    movingCatchUpFitsMonthlyAllowance: movingFits && movingHeadConvergesAtFreeRate,
+    movingHeadConvergesAtFreeRate,
+    paidUpgradeRequiredForFrozenCatchUp: !frozenFits,
+    paidUpgradeRequiredForMovingHeadCatchUp: !movingFits || !movingHeadConvergesAtFreeRate,
+    paidUpgradeRequiredToStayLive: !stayLiveFitsMonthly || !stayLiveFitsRate,
+    capFallback,
+    topicScanLiveProbed: TOPIC_SCAN_LIVE_PROBED,
+    topicScanResidualRisk: TOPIC_SCAN_EMPTY_PAGE_RESIDUAL_RISK,
   };
 }

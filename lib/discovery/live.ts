@@ -542,7 +542,9 @@ function filterLogsToKnownPairs(logs: Log[], pairs: readonly `0x${string}`[]): L
  * makes a full-catalog chunk scan exceed the request budget. The topic scan is
  * still bounded by getLogsSafe, still reconciles, and still keeps only known pairs.
  * A single-block cap falls back to address chunks so coverage does not depend on
- * an oversized unfiltered page.
+ * an oversized unfiltered page. Topic-only eth_getLogs was not live-probed.
+ * Reconciliation fails closed on disagreement, but a provider that returns the
+ * same empty page on every method remains a residual coverage risk.
  */
 export async function getV2NearHeadPairLogs(
   client: PublicClient,

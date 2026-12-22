@@ -230,7 +230,12 @@ function testLiveCatchUpCoexists() {
     fetchV2.indexOf("export async function ingestV2Range"),
   );
   assert.match(fetchV2Fn, /if \(!catchUp\)/);
-  assert.match(fetchV2Fn, /getV2PairLogs/);
+  assert.match(fetchV2Fn, /getV2NearHeadPairLogs/);
+  assert.match(fetchV2, /export async function getV2NearHeadPairLogs/);
+  assert.match(fetchV2, /filterLogsToKnownPairs/);
+  assert.match(fetchV2, /return getV2PairLogs\(client, pairs, fromBlock, toBlock, opts\)/);
+  assert.match(fetchV2, /still keeps only known pairs/);
+  assert.match(fetchV2, /filterLogsToKnownPairs\(logs, pairs\)/);
 }
 
 function testAdaptiveLiveWindowsAndNoSkippedRanges() {

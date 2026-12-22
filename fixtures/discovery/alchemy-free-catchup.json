@@ -13,5 +13,5 @@
   "getLogsBlocks": 10,
   "reconcileMultiplier": 3,
   "previousV2PairChunks": 1120,
-  "notes": "Recorded checkpoints resume at safeBlock+1. Pair count is the 2026-09-22 catalog measurement. Topic scan keeps one Swap/Sync query per 10-block window and still filters to known pairs."
+  "notes": "Recorded checkpoints resume at safeBlock+1. Pair count is the 2026-09-22 catalog measurement. Topic scan keeps one Swap/Sync query per 10-block window and still filters to known pairs. Frozen-head CU is a snapshot. Moving-head catch-up adds chain growth during wall-clock time, dual-venue indexing of that growth, and live-loop reads. Stay-live load is a separate daily budget."
 }
