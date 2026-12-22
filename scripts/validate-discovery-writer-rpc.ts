@@ -4,12 +4,12 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import type { PublicClient } from "viem";
+import { HttpRequestError, type PublicClient } from "viem";
 
 import { getLogsSafe } from "../lib/discovery/adaptive-logs";
 import { createDiscoveryClient } from "../lib/discovery/live";
-import { shouldSplitGetLogs } from "../lib/discovery/rpc";
-import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
+import { formatRpcError, shouldSplitGetLogs } from "../lib/discovery/rpc";
+import { LIVE_PRODUCTION_ACTIVATION_APPROVED, resolveLiveWriterControls } from "../lib/discovery/writer-controls";
 import { WRITER_FENCING_MIGRATION_APPLIED } from "../lib/discovery/writer-fence";
 import {
   ALCHEMY_FREE_CU_PER_SECOND,
@@ -17,11 +17,14 @@ import {
   AlchemyCuBudget,
   DiscoveryWriterRpcConfigError,
   alchemyCuCost,
+  alchemyFreeCuBudgetEnabled,
   approvedWriterTransportUrls,
   discoveryGetLogsBlockLimit,
   requireDiscoveryWriterRpcUrl,
 } from "../lib/discovery/writer-rpc";
 import { PUBLIC_RH_RPC } from "../lib/data/config";
+import { runLiveIndexer } from "../indexer/discovery/index";
+import { runDiscoveryHistoricalReplay } from "../indexer/discovery/replay";
 
 const DEDICATED = "https://robinhood-mainnet.g.alchemy.com/v2/test-not-a-secret";
 const TRADING = "https://trading-rpc.example.invalid/live";
@@ -67,11 +70,27 @@ async function testWriterRpcFailClosed() {
   );
   assert.throws(
     () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: "ws://rpc.example.invalid" }),
-    /http\(s\)/,
+    /https/,
+  );
+  assert.throws(
+    () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: "http://rpc.example.invalid" }),
+    /https/,
   );
   assert.throws(
     () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: PUBLIC_RH_RPC }),
     /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => approvedWriterTransportUrls({}, PUBLIC_RH_RPC),
+    /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => approvedWriterTransportUrls({ DISCOVERY_RPC_URL: DEDICATED }, PUBLIC_RH_RPC),
+    /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => approvedWriterTransportUrls({}, "http://rpc.example.invalid"),
+    /https/,
   );
   assert.equal(
     requireDiscoveryWriterRpcUrl({
@@ -101,6 +120,12 @@ async function testWriterRpcFailClosed() {
   withEnv({ DISCOVERY_RPC_URL: DEDICATED }, () => {
     const client = createDiscoveryClient();
     assert.equal(typeof client.getChainId, "function");
+    assert.throws(() => createDiscoveryClient(PUBLIC_RH_RPC), /public Robinhood RPC/);
+  });
+  withEnv({ DISCOVERY_RPC_URL: undefined }, () => {
+    assert.throws(() => createDiscoveryClient(PUBLIC_RH_RPC), DiscoveryWriterRpcConfigError);
+    const client = createDiscoveryClient(DEDICATED);
+    assert.equal(typeof client.getChainId, "function");
   });
 
   const live = source("lib/discovery/live.ts");
@@ -126,7 +151,10 @@ async function testWriterRpcFailClosed() {
   }
   assert.match(source("indexer/discovery/index.ts"), /DISCOVERY_RPC_URL returned chain/);
   assert.match(source("indexer/discovery/backfill.ts"), /DISCOVERY_RPC_URL returned chain/);
+  assert.match(source("indexer/discovery/replay.ts"), /DISCOVERY_RPC_URL returned chain/);
+  assert.match(source("indexer/discovery/shard.ts"), /DISCOVERY_RPC_URL returned chain/);
   assert.match(source("indexer/discovery/shard.ts"), /createDiscoveryClient\)\(\)/);
+  assert.doesNotMatch(source("scripts/discovery-memory-preflight.ts"), /createDiscoveryClient\(["']https:\/\/rpc\.mainnet\.chain\.robinhood\.com/);
 }
 
 async function testAlchemyBatchingAndBudget() {
@@ -139,6 +167,12 @@ async function testAlchemyBatchingAndBudget() {
   withEnv({ DISCOVERY_GETLOGS_MAX_BLOCKS: "10" }, () => {
     assert.equal(discoveryGetLogsBlockLimit(), 10n);
   });
+  withEnv({ DISCOVERY_RPC_URL: DEDICATED, DISCOVERY_GETLOGS_MAX_BLOCKS: "2000" }, () => {
+    assert.equal(discoveryGetLogsBlockLimit(), 2000n);
+    assert.equal(alchemyFreeCuBudgetEnabled(DEDICATED), true);
+  });
+  assert.equal(alchemyFreeCuBudgetEnabled(DEDICATED, { DISCOVERY_GETLOGS_MAX_BLOCKS: "2000" }), true);
+  assert.equal(alchemyFreeCuBudgetEnabled(TRADING, { DISCOVERY_GETLOGS_MAX_BLOCKS: "2000" }), false);
 
   assert.equal(shouldSplitGetLogs({ message: "Under the Free tier plan, you can make eth_getLogs requests with up to a 10 block range." }, 9n), true);
   assert.equal(shouldSplitGetLogs({ message: "timeout" }, 9n), false);
@@ -196,9 +230,62 @@ async function testAlchemyBatchingAndBudget() {
   assert.ok(waits[0]! >= 10);
 }
 
+async function testWriterRpcRuntimeGuards() {
+  const secretUrl = "https://robinhood-mainnet.g.alchemy.com/v2/super-secret-writer-key";
+  const httpError = new HttpRequestError({
+    url: secretUrl,
+    status: 429,
+    details: `upstream failed for ${secretUrl}`,
+  });
+  const formatted = formatRpcError(httpError);
+  assert.match(formatted, /HTTP request failed/);
+  assert.doesNotMatch(formatted, /super-secret-writer-key/);
+  assert.doesNotMatch(formatted, /robinhood-mainnet\.g\.alchemy\.com/);
+  assert.doesNotMatch(formatted, /https:\/\//);
+  assert.match(formatted, /redacted-rpc-url/);
+
+  const savedUrl = process.env.DISCOVERY_RPC_URL;
+  process.env.DISCOVERY_RPC_URL = secretUrl;
+  try {
+    const leaked = formatRpcError({
+      message: `HTTP request failed. URL: ${secretUrl}`,
+      url: secretUrl,
+    });
+    assert.doesNotMatch(leaked, /super-secret-writer-key/);
+    assert.doesNotMatch(leaked, /https:\/\//);
+  } finally {
+    if (savedUrl == null) delete process.env.DISCOVERY_RPC_URL;
+    else process.env.DISCOVERY_RPC_URL = savedUrl;
+  }
+
+  await assert.rejects(
+    () => runLiveIndexer(
+      { getChainId: async () => 1 } as PublicClient,
+      async () => undefined,
+      resolveLiveWriterControls({
+        ROBINHOOD_CHAIN_ID: "4663",
+        DISCOVERY_VENUES: "uniswap-v2",
+        DISCOVERY_MAX_WINDOWS: "1",
+        DISCOVERY_END_BLOCK: "10",
+      }),
+    ),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+
+  await assert.rejects(
+    () => runDiscoveryHistoricalReplay({
+      client: { getChainId: async () => 1 } as PublicClient,
+      controls: { from: 122_000_000n, to: 122_000_010n, maxWindows: 1 },
+      assertHeld: () => undefined,
+    }),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+}
+
 async function main() {
   await testWriterRpcFailClosed();
   await testAlchemyBatchingAndBudget();
+  await testWriterRpcRuntimeGuards();
   console.log("PASS discovery writer RPC fail-closed DISCOVERY_RPC_URL, Alchemy 10-block batching, and CU budget");
 }
 

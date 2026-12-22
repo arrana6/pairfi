@@ -95,8 +95,8 @@ async function main() {
       sample("validation-complete", { ...counts.rows[0], readOnly: true, rpcRequests: 0 });
       if (process.argv.includes("--dry-live")) {
         const { createDiscoveryClient, fetchV4RangeLogs, fetchV2RangeLogs, ingestV4Range, ingestV2Range } = await import("@/lib/discovery/live");
-        // Validation is public-only and never opens, edits or reserves the Alchemy ledger.
-        const client = createDiscoveryClient("https://rpc.mainnet.chain.robinhood.com");
+        // Writer transport requires DISCOVERY_RPC_URL and refuses the public Robinhood RPC.
+        const client = createDiscoveryClient();
         const dryEngines = Object.values(stores).map(store => createDiscoveryEngine(store, client));
         for (let iteration = 0; iteration < 2; iteration++) {
           const head = await client.getBlockNumber({ cacheTime: 0 });

@@ -42,20 +42,30 @@ export function isAlchemyRpcUrl(url: string): boolean {
   }
 }
 
-function parseHttpRpcUrl(raw: string, label: string): string {
+function parseHttpsRpcUrl(raw: string, label: string): string {
   let parsed: URL;
   try {
     parsed = new URL(raw);
   } catch {
     throw new DiscoveryWriterRpcConfigError(`${label} is invalid. Refusing to open a Discovery writer RPC client.`);
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new DiscoveryWriterRpcConfigError(`${label} must be an http(s) URL. Refusing to open a Discovery writer RPC client.`);
+  if (parsed.protocol !== "https:") {
+    throw new DiscoveryWriterRpcConfigError(`${label} must be an https URL. Refusing to open a Discovery writer RPC client.`);
   }
   if (!parsed.hostname) {
     throw new DiscoveryWriterRpcConfigError(`${label} is invalid. Refusing to open a Discovery writer RPC client.`);
   }
   return raw;
+}
+
+function requireApprovedWriterRpcUrl(raw: string, label: string): string {
+  const url = parseHttpsRpcUrl(raw, label);
+  if (isPublicRobinhoodRpc(url)) {
+    throw new DiscoveryWriterRpcConfigError(
+      `${label} points at the public Robinhood RPC. The Discovery writer refuses a public RPC fallback.`,
+    );
+  }
+  return url;
 }
 
 /**
@@ -71,13 +81,7 @@ export function requireDiscoveryWriterRpcUrl(
       "DISCOVERY_RPC_URL is required. The Discovery writer does not inherit ROBINHOOD_MAINNET_RPC_URL, PAIRFI_LIVE_RPC_URL, or the public Robinhood RPC.",
     );
   }
-  const url = parseHttpRpcUrl(dedicated, "DISCOVERY_RPC_URL");
-  if (isPublicRobinhoodRpc(url)) {
-    throw new DiscoveryWriterRpcConfigError(
-      "DISCOVERY_RPC_URL points at the public Robinhood RPC. The Discovery writer refuses a public RPC fallback.",
-    );
-  }
-  return url;
+  return requireApprovedWriterRpcUrl(dedicated, "DISCOVERY_RPC_URL");
 }
 
 export function approvedWriterTransportUrls(
@@ -85,7 +89,7 @@ export function approvedWriterTransportUrls(
   explicit?: string,
 ): string[] {
   const direct = explicit?.trim();
-  if (direct) return [parseHttpRpcUrl(direct, "Discovery RPC URL")];
+  if (direct) return [requireApprovedWriterRpcUrl(direct, "Discovery RPC URL")];
   return [requireDiscoveryWriterRpcUrl(env)];
 }
 
@@ -114,11 +118,10 @@ export function discoveryGetLogsBlockLimit(
 
 export function alchemyFreeCuBudgetEnabled(
   url: string,
-  env: Record<string, string | undefined> = process.env,
+  _env: Record<string, string | undefined> = process.env,
 ): boolean {
-  if (!isAlchemyRpcUrl(url)) return false;
-  if (env.DISCOVERY_GETLOGS_MAX_BLOCKS?.trim()) return false;
-  return true;
+  void _env;
+  return isAlchemyRpcUrl(url);
 }
 
 export function alchemyCuCost(method: string | undefined): number {

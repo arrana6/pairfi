@@ -47,8 +47,36 @@ export function collectErrorText(err: unknown): string {
   return parts.join(" ");
 }
 
+const RPC_URL_PATTERN = /\b(?:https?|wss?):\/\/[^\s"'\\]+/gi;
+const RPC_USERINFO_PATTERN = /\/\/[^/\s:@]+:[^/\s@]+@/g;
+
+function collectRpcUrlFields(err: unknown): string[] {
+  const urls: string[] = [];
+  let current: unknown = err;
+  const seen = new Set<unknown>();
+  for (let i = 0; i < 6 && current && !seen.has(current); i += 1) {
+    seen.add(current);
+    if (typeof current === "string") break;
+    const url = (current as { url?: unknown }).url;
+    if (typeof url === "string" && url) urls.push(url);
+    current = (current as RpcErrorLike).cause;
+  }
+  return urls;
+}
+
+/** Strip RPC URLs and credentials so writer logs never carry the endpoint or key. */
+export function redactRpcSecrets(text: string, extraUrls: string[] = []): string {
+  let redacted = text;
+  const configured = process.env.DISCOVERY_RPC_URL?.trim();
+  const urls = [...extraUrls, configured].filter((value): value is string => Boolean(value));
+  for (const url of urls) {
+    redacted = redacted.split(url).join("[redacted-rpc-url]");
+  }
+  return redacted.replace(RPC_URL_PATTERN, "[redacted-rpc-url]").replace(RPC_USERINFO_PATTERN, "//[redacted]@");
+}
+
 export function formatRpcError(err: unknown): string {
-  const text = collectErrorText(err).replace(/\s+/g, " ").trim();
+  const text = redactRpcSecrets(collectErrorText(err), collectRpcUrlFields(err)).replace(/\s+/g, " ").trim();
   if (!text) return "unknown_rpc_error";
   return text.slice(0, 400);
 }

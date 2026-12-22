@@ -27,6 +27,7 @@ import { V2_EVENT_VENUE_ID, scanV2HistoricalEvents } from "@/lib/discovery/histo
 import { liveCatalogReader } from "@/lib/discovery/live-catalog-db";
 import { createDiscoveryClient } from "@/lib/discovery/live";
 import { commitHistoricalRewind, commitVerifiedReplayWindow, loadCheckpoint } from "@/lib/discovery/persist";
+import { formatRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { historyCheckpointVenueId, provenVenueStartBlock } from "@/lib/discovery/start-blocks";
 import { discoveryProjector } from "@/lib/indexer/canonical";
 import { bootDiscoveryWriter, type DiscoveryWriterConnect } from "@/lib/discovery/writer-startup";
@@ -114,6 +115,10 @@ export async function runDiscoveryHistoricalReplay(input: {
 }): Promise<ReplayReport> {
   if (input.controls.to < provenVenueStartBlock("uniswap-v2")) {
     throw new Error("Historical replay ends before the proven V2 factory block. Refusing to invent earlier coverage.");
+  }
+  const rpcChain = await withRpcRetry(() => input.client.getChainId());
+  if (rpcChain !== ROBINHOOD_CHAIN_ID) {
+    throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const chainId = DISCOVERY_WRITER_CHAIN_ID;
   const [live, history, events] = await Promise.all([
@@ -216,7 +221,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error(err.message);
       process.exit(2);
     }
-    console.error(err);
+    console.error(formatRpcError(err));
     process.exit(1);
   });
 }

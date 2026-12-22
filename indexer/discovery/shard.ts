@@ -98,7 +98,7 @@ async function runShard(
 ) {
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
-    throw new Error(`RPC returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
+    throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
   }
   const store = new MemoryDiscoveryStore();
   seedVenues(store);
