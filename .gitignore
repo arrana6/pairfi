@@ -43,6 +43,9 @@ yarn-error.log*
 # local-only runtime data (isolated 46630 Postgres cluster, logs)
 .local/
 
+# local protected credential filename; never stage or read
+.local-awsk-rds-proxy.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
