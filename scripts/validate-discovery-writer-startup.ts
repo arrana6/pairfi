@@ -183,8 +183,9 @@ async function main() {
 
     const onDemand = source("lib/discovery/on-demand.ts");
     const onDemandGate = onDemand.indexOf("if (!WRITER_FENCING_MIGRATION_APPLIED) return 0;");
-    const onDemandClient = onDemand.indexOf("createDiscoveryClient()", onDemandGate);
+    const onDemandClient = onDemand.indexOf("openOnDemandDiscoveryClient()", onDemandGate);
     assert.ok(onDemandGate >= 0 && onDemandClient > onDemandGate);
+    assert.match(onDemand, /assertDiscoveryWriterRpcChain/);
     assert.match(onDemand, /tryDiscoveryOwnership/);
     const live = source("lib/discovery/live-storage.ts");
     assert.ok(live.indexOf("guardWriterFence") < live.indexOf("discoveryIndexerState.upsert"));

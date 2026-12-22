@@ -62,6 +62,17 @@ export function createDiscoveryClient(rpcUrl?: string): PublicClient {
   });
 }
 
+/** Fail closed unless the writer RPC reports Robinhood mainnet 4663. */
+export async function assertDiscoveryWriterRpcChain(
+  client: Pick<PublicClient, "getChainId">,
+): Promise<number> {
+  const rpcChain = await withRpcRetry(() => client.getChainId());
+  if (rpcChain !== ROBINHOOD_CHAIN_ID) {
+    throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
+  }
+  return rpcChain;
+}
+
 export function resolvedMetaFromAsset(asset: DiscoveryAssetRecord): ResolvedTokenMetadata | null {
   if (asset.metadataStatus === "FAILED") return null;
   return {

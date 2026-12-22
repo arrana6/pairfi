@@ -65,7 +65,7 @@ export function robinhoodMainnetRpcUrls(): string[] {
 
 function rpcHost(url: string): string | null {
   try {
-    return new URL(url).hostname.toLowerCase();
+    return new URL(url).hostname.toLowerCase().replace(/\.+$/, "");
   } catch {
     return null;
   }

@@ -1,7 +1,8 @@
+import type { PublicClient } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { prisma } from "@/lib/discovery/db";
 import { MemoryDiscoveryStore } from "./engine";
-import { createDiscoveryClient, createDiscoveryEngine, seedVenues } from "./live";
+import { assertDiscoveryWriterRpcChain, createDiscoveryClient, createDiscoveryEngine, seedVenues } from "./live";
 import { persistEngine } from "./persist";
 import { ingestRecentSwapsForMarket, recentFromBlock, recentWindowBlocks } from "./recent";
 import { withRpcRetry } from "./rpc";
@@ -97,6 +98,15 @@ export async function fillRecentSwapsIfEmpty(chainId: number, venueId: string, p
   return owned.status === "owned" ? owned.value : 0;
 }
 
+/** Open the writer RPC client and refuse any chain other than 4663. */
+export async function openOnDemandDiscoveryClient(
+  createClient: () => PublicClient = createDiscoveryClient,
+): Promise<PublicClient> {
+  const client = createClient();
+  await assertDiscoveryWriterRpcChain(client);
+  return client;
+}
+
 async function fillRecentSwapsOwned(chainId: number, venueId: string, poolId: string): Promise<number> {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   const existing = await prisma.discoveredSwap.count({ where: { marketId: key } });
@@ -111,7 +121,7 @@ async function fillRecentSwapsOwned(chainId: number, venueId: string, poolId: st
   ]);
   if (!base || !quote) return 0;
 
-  const client = createDiscoveryClient();
+  const client = await openOnDemandDiscoveryClient();
   const store = new MemoryDiscoveryStore();
   seedVenues(store);
   store.upsertAsset(asAsset(base));

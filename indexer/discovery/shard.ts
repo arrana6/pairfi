@@ -89,7 +89,7 @@ export async function startDiscoveryShard(hooks: {
   }, { connect: hooks.connect });
 }
 
-async function runShard(
+export async function runShard(
   chainId: number,
   shard: CatalogShard,
   client: ReturnType<typeof createDiscoveryClient>,
@@ -187,7 +187,7 @@ function sleep(ms: number) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
-    console.error(err);
+    console.error(formatRpcError(err));
     process.exit(1);
   });
 }

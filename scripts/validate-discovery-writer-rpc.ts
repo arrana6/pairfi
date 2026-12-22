@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 import { HttpRequestError, type PublicClient } from "viem";
 
 import { getLogsSafe } from "../lib/discovery/adaptive-logs";
-import { createDiscoveryClient } from "../lib/discovery/live";
+import { assertDiscoveryWriterRpcChain, createDiscoveryClient } from "../lib/discovery/live";
+import { openOnDemandDiscoveryClient } from "../lib/discovery/on-demand";
 import { formatRpcError, shouldSplitGetLogs } from "../lib/discovery/rpc";
+import { isPublicRobinhoodRpc } from "../lib/discovery/venues";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED, resolveLiveWriterControls } from "../lib/discovery/writer-controls";
 import { WRITER_FENCING_MIGRATION_APPLIED } from "../lib/discovery/writer-fence";
 import {
@@ -24,7 +26,11 @@ import {
 } from "../lib/discovery/writer-rpc";
 import { PUBLIC_RH_RPC } from "../lib/data/config";
 import { runLiveIndexer } from "../indexer/discovery/index";
+import { runBackfill } from "../indexer/discovery/backfill";
+import { runShard } from "../indexer/discovery/shard";
 import { runDiscoveryHistoricalReplay } from "../indexer/discovery/replay";
+import { runReconcile } from "./reconcile-recent-discovery";
+import type { SessionLockHandle } from "../lib/discovery/writer-lock";
 
 const DEDICATED = "https://robinhood-mainnet.g.alchemy.com/v2/test-not-a-secret";
 const TRADING = "https://trading-rpc.example.invalid/live";
@@ -80,6 +86,26 @@ async function testWriterRpcFailClosed() {
     () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: PUBLIC_RH_RPC }),
     /public Robinhood RPC/,
   );
+  const publicFqdn = "https://rpc.mainnet.chain.robinhood.com.";
+  const publicFqdnSlash = "https://rpc.mainnet.chain.robinhood.com./";
+  assert.equal(isPublicRobinhoodRpc(publicFqdn), true);
+  assert.equal(isPublicRobinhoodRpc(publicFqdnSlash), true);
+  assert.throws(
+    () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: publicFqdn }),
+    /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => requireDiscoveryWriterRpcUrl({ DISCOVERY_RPC_URL: publicFqdnSlash }),
+    /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => approvedWriterTransportUrls({}, publicFqdn),
+    /public Robinhood RPC/,
+  );
+  assert.throws(
+    () => approvedWriterTransportUrls({}, publicFqdnSlash),
+    /public Robinhood RPC/,
+  );
   assert.throws(
     () => approvedWriterTransportUrls({}, PUBLIC_RH_RPC),
     /public Robinhood RPC/,
@@ -121,11 +147,21 @@ async function testWriterRpcFailClosed() {
     const client = createDiscoveryClient();
     assert.equal(typeof client.getChainId, "function");
     assert.throws(() => createDiscoveryClient(PUBLIC_RH_RPC), /public Robinhood RPC/);
+    assert.throws(() => createDiscoveryClient(publicFqdn), /public Robinhood RPC/);
+    assert.throws(() => createDiscoveryClient(publicFqdnSlash), /public Robinhood RPC/);
   });
   withEnv({ DISCOVERY_RPC_URL: undefined }, () => {
     assert.throws(() => createDiscoveryClient(PUBLIC_RH_RPC), DiscoveryWriterRpcConfigError);
+    assert.throws(() => createDiscoveryClient(publicFqdn), DiscoveryWriterRpcConfigError);
+    assert.throws(() => createDiscoveryClient(publicFqdnSlash), DiscoveryWriterRpcConfigError);
     const client = createDiscoveryClient(DEDICATED);
     assert.equal(typeof client.getChainId, "function");
+  });
+  withEnv({ DISCOVERY_RPC_URL: publicFqdn }, () => {
+    assert.throws(() => createDiscoveryClient(), /public Robinhood RPC/);
+  });
+  withEnv({ DISCOVERY_RPC_URL: publicFqdnSlash }, () => {
+    assert.throws(() => createDiscoveryClient(), /public Robinhood RPC/);
   });
 
   const live = source("lib/discovery/live.ts");
@@ -154,6 +190,8 @@ async function testWriterRpcFailClosed() {
   assert.match(source("indexer/discovery/replay.ts"), /DISCOVERY_RPC_URL returned chain/);
   assert.match(source("indexer/discovery/shard.ts"), /DISCOVERY_RPC_URL returned chain/);
   assert.match(source("indexer/discovery/shard.ts"), /createDiscoveryClient\)\(\)/);
+  assert.match(source("scripts/reconcile-recent-discovery.ts"), /assertDiscoveryWriterRpcChain/);
+  assert.match(source("lib/discovery/on-demand.ts"), /assertDiscoveryWriterRpcChain/);
   assert.doesNotMatch(source("scripts/discovery-memory-preflight.ts"), /createDiscoveryClient\(["']https:\/\/rpc\.mainnet\.chain\.robinhood\.com/);
 }
 
@@ -280,6 +318,72 @@ async function testWriterRpcRuntimeGuards() {
     }),
     /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
   );
+
+  const crashLines: string[] = [];
+  const originalError = console.error;
+  console.error = (...args: unknown[]) => {
+    crashLines.push(args.map((value) => String(value)).join(" "));
+  };
+  try {
+    console.error(formatRpcError(httpError));
+  } finally {
+    console.error = originalError;
+  }
+  const crashLog = crashLines.join("\n");
+  assert.doesNotMatch(crashLog, /super-secret-writer-key/);
+  assert.doesNotMatch(crashLog, /robinhood-mainnet\.g\.alchemy\.com/);
+  assert.doesNotMatch(crashLog, /https:\/\//);
+  assert.match(crashLog, /redacted-rpc-url/);
+
+  for (const path of [
+    "indexer/discovery/index.ts",
+    "indexer/discovery/backfill.ts",
+    "indexer/discovery/shard.ts",
+    "scripts/reconcile-recent-discovery.ts",
+    "scripts/discovery-memory-preflight.ts",
+  ]) {
+    const text = source(path);
+    assert.match(text, /formatRpcError\(/);
+    assert.doesNotMatch(text, /console\.error\(err\)/);
+    assert.doesNotMatch(text, /console\.error\(error instanceof Error \? error\.message/);
+  }
+
+  const wrongChainClient = { getChainId: async () => 1 } as PublicClient;
+  await assert.rejects(
+    () => assertDiscoveryWriterRpcChain(wrongChainClient),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+  await assert.rejects(
+    () => openOnDemandDiscoveryClient(() => wrongChainClient),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+  await assert.rejects(
+    () => runReconcile(
+      { assertHeld: async () => undefined } as SessionLockHandle,
+      { createClient: () => wrongChainClient },
+    ),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+  await assert.rejects(
+    () => runBackfill(4663, wrongChainClient, async () => undefined),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
+  await assert.rejects(
+    () => runShard(
+      4663,
+      {
+        venueId: "uniswap-v2",
+        shardId: 0,
+        start: 1n,
+        end: 10n,
+        checkpointVenueId: "uniswap-v2-history-s0",
+      },
+      wrongChainClient,
+      async () => undefined,
+      null,
+    ),
+    /DISCOVERY_RPC_URL returned chain 1, expected 4663/,
+  );
 }
 
 async function main() {
@@ -290,6 +394,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(formatRpcError(error));
   process.exit(1);
 });

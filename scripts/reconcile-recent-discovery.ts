@@ -10,6 +10,7 @@ import { getLogsSafe, LIVE_MAX_RANGE } from "@/lib/discovery/adaptive-logs";
 import { MemoryDiscoveryStore } from "@/lib/discovery/engine";
 import { V2_SWAP_EVENT } from "@/lib/discovery/events";
 import {
+  assertDiscoveryWriterRpcChain,
   createDiscoveryClient,
   createDiscoveryEngine,
   fetchV2RangeLogs,
@@ -66,12 +67,16 @@ async function main() {
   await bootDiscoveryWriter((lock) => runReconcile(lock));
 }
 
-async function runReconcile(lock: SessionLockHandle) {
+export async function runReconcile(
+  lock: SessionLockHandle,
+  hooks: { createClient?: () => ReturnType<typeof createDiscoveryClient> } = {},
+) {
   const chainId = discoveryChainId();
   if (chainId !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`reconcile only reads Robinhood mainnet ${ROBINHOOD_CHAIN_ID}`);
   }
-  const client = createDiscoveryClient();
+  const client = (hooks.createClient ?? createDiscoveryClient)();
+  await assertDiscoveryWriterRpcChain(client);
   const head = await withRpcRetry(() => client.getBlockNumber());
   const span = BLOCKS_PER_HOUR * BigInt(Math.max(1, Math.floor(HOURS)));
   const start = head > span ? head - span + 1n : 1n;
@@ -158,7 +163,7 @@ async function runReconcile(lock: SessionLockHandle) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
-    console.error(err);
+    console.error(formatRpcError(err));
     process.exit(1);
   });
 }

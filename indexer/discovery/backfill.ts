@@ -55,7 +55,7 @@ export async function startDiscoveryBackfill(hooks: {
   }, { connect: hooks.connect });
 }
 
-async function runBackfill(chainId: number, client: ReturnType<typeof createDiscoveryClient>, assertWriterLock: () => Promise<void>) {
+export async function runBackfill(chainId: number, client: ReturnType<typeof createDiscoveryClient>, assertWriterLock: () => Promise<void>) {
   const rpcChain = await withRpcRetry(() => client.getChainId());
   if (rpcChain !== ROBINHOOD_CHAIN_ID) {
     throw new Error(`DISCOVERY_RPC_URL returned chain ${rpcChain}, expected ${ROBINHOOD_CHAIN_ID}.`);
@@ -249,7 +249,7 @@ function sleep(ms: number) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
-    console.error(err);
+    console.error(formatRpcError(err));
     process.exit(1);
   });
 }

@@ -7,6 +7,7 @@ import { MemoryDiscoveryStore, cloneHydratedStore } from "@/lib/discovery/engine
 import { catalogAsset, catalogMarket } from "@/lib/discovery/catalog-records";
 import { startLiveStores, LIVE_CACHE_LIMITS } from "@/lib/discovery/live-catalog";
 import type { ResolvedTokenMetadata } from "@/lib/discovery/types";
+import { formatRpcError } from "@/lib/discovery/rpc";
 
 function hostMemory() {
   if (!fs.existsSync("/proc/meminfo")) return undefined;
@@ -116,4 +117,4 @@ async function main() {
     console.log(JSON.stringify({ result: "PASS", durationMs: Math.round(performance.now() - started), stages }));
   } finally { await db.$disconnect(); await pool.end(); }
 }
-main().catch(error => { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; });
+main().catch(error => { console.error(formatRpcError(error)); process.exitCode = 1; });
