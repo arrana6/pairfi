@@ -99,22 +99,47 @@ export function ProposalDetailView({
 
 /** Keyboard-accessible rejection dialog. The draft reason survives failures. */
 export function RejectDialog({ open, code, text, onCode, onText, onSubmit, onClose, error }: { open: boolean; code: string; text: string; onCode: (v: string) => void; onText: (v: string) => void; onSubmit: () => void; onClose: () => void; error: string | null }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const root = dialogRef.current;
+    const focusable = () => [...(root?.querySelectorAll<HTMLElement>("button:not([disabled]), select, textarea, input, [href]") ?? [])];
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || !root) return;
+      const nodes = focusable();
+      if (nodes.length === 0) return;
+      const first = nodes[0]!;
+      const last = nodes[nodes.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   if (!open) return null;
   const length = [...text].length;
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="reject-title" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
-      <h2 id="reject-title">Reject proposal</h2>
-      <label htmlFor="reject-code">Reason code</label>
-      <select id="reject-code" value={code} onChange={(e) => onCode(e.target.value)} autoFocus>
-        <option value="">Select a reason</option>
-        {REJECTION_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
-      </select>
-      <label htmlFor="reject-text">Explanation (1–280 characters)</label>
-      <textarea id="reject-text" value={text} maxLength={280} onChange={(e) => onText(e.target.value)} aria-describedby="reject-count" />
-      <p id="reject-count" aria-live="polite">{length}/280</p>
-      {error ? <p role="alert">{error}</p> : null}
-      <button type="button" onClick={onSubmit} disabled={!code || !text.trim() || length > 280}>Reject proposal</button>
-      <button type="button" onClick={onClose}>Cancel</button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+      <button type="button" tabIndex={-1} className="absolute inset-0" aria-label="Cancel rejection" onClick={onClose} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reject-title" className="relative z-10 w-full max-w-md space-y-3 rounded-md border bg-card p-4" onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+        <h2 id="reject-title">Reject proposal</h2>
+        <label htmlFor="reject-code">Reason code</label>
+        <select id="reject-code" value={code} onChange={(e) => onCode(e.target.value)} autoFocus>
+          <option value="">Select a reason</option>
+          {REJECTION_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <label htmlFor="reject-text">Explanation (1–280 characters)</label>
+        <textarea id="reject-text" value={text} maxLength={280} onChange={(e) => onText(e.target.value)} aria-describedby="reject-count" />
+        <p id="reject-count" aria-live="polite">{length}/280</p>
+        {error ? <p role="alert">{error}</p> : null}
+        <button type="button" onClick={onSubmit} disabled={!code || !text.trim() || length > 280}>Reject proposal</button>
+        <button type="button" onClick={onClose}>Cancel</button>
+      </div>
     </div>
   );
 }

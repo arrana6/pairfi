@@ -330,7 +330,7 @@ function TerminalBoardInner() {
             {offset === 0 ? (
               <span className="text-muted-foreground" aria-disabled="true">Previous</span>
             ) : (
-              <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className="text-primary">
+              <Link href={href({ offset: offset - limit > 0 ? String(offset - limit) : undefined })} className="text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70">
                 Previous
               </Link>
             )}
@@ -340,7 +340,7 @@ function TerminalBoardInner() {
             {data.nextOffset == null ? (
               <span className="text-muted-foreground" aria-disabled="true">Next</span>
             ) : (
-              <Link href={href({ offset: String(data.nextOffset) })} className="text-primary">
+              <Link href={href({ offset: String(data.nextOffset) })} className="text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70">
                 Next
               </Link>
             )}
@@ -711,11 +711,11 @@ function searchHref(market: NonNullable<ReturnType<typeof useSearch>["data"]>["m
 }
 
 function chip(active: boolean) {
-  return cn("inline-flex min-h-9 shrink-0 items-center rounded-md border px-2.5 text-xs transition-colors duration-150 motion-reduce:transition-none", active ? "border-white/30 bg-white/10 text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:bg-white/[0.04] hover:text-[#F8FAFC]");
+  return cn("inline-flex min-h-9 shrink-0 items-center rounded-md border px-2.5 text-xs transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 motion-reduce:transition-none", active ? "border-white/30 bg-white/10 text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:bg-white/[0.04] hover:text-[#F8FAFC]");
 }
 
 function tab(active: boolean) {
-  return cn("inline-flex min-h-10 shrink-0 items-center border-b-2 px-3 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none", active ? "border-white text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:text-[#F8FAFC]");
+  return cn("inline-flex min-h-10 shrink-0 items-center border-b-2 px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 motion-reduce:transition-none", active ? "border-white text-[#F8FAFC]" : "border-transparent text-[#A0A6AF] hover:text-[#F8FAFC]");
 }
 
 function dash(value: string | number | null | undefined, format?: (value: string | number) => string) {

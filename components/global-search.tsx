@@ -147,7 +147,7 @@ export function GlobalSearch({
           role="combobox"
           aria-label={terminalScope ? "Search Robinhood Chain markets" : "Search markets"}
           aria-expanded={open}
-          aria-controls={open ? listId : undefined}
+          aria-controls={open && debounced ? listId : undefined}
           aria-haspopup="listbox"
           aria-autocomplete="list"
           aria-activedescendant={open ? activeId : undefined}
@@ -157,7 +157,7 @@ export function GlobalSearch({
         <kbd className="hidden rounded border border-pf-line px-1 text-[10px] text-pf-fg-3 md:inline">/</kbd>
       </div>
       {open && !debounced && (
-        <div id={listId} role="status" className={cn(panelClass, "p-3 pf-t-xs")}>
+        <div role="status" className={cn(panelClass, "p-3 pf-t-xs")}>
           <p className="pf-t-micro uppercase tracking-[0.12em] text-pf-fg-3">Search</p>
           <p className="mt-1">{idleHint}</p>
         </div>
@@ -383,6 +383,7 @@ function Row({ children, onClick, active, id }: { children: React.ReactNode; onC
       id={id}
       type="button"
       role="option"
+      tabIndex={-1}
       aria-selected={active}
       onClick={onClick}
       className={cn("flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-[var(--pf-radius)] px-2 py-1.5 text-left text-sm hover:bg-pf-ink-2", active && "bg-pf-ink-2")}

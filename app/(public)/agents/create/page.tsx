@@ -28,12 +28,15 @@ function templateFromQuery(value: string | string[] | undefined) {
 export default async function CreateAgentPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!await readAgentOwnerId()) {
     return (
-      <PersonalAccess
-        title="Create Agent"
-        body="Sign in to create an agent. Saving an agent does not submit a transaction."
-      >
-        <p className="text-sm text-muted-foreground">Sign in to create an agent.</p>
-      </PersonalAccess>
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Create Agent</h1>
+        <PersonalAccess
+          title="Create Agent"
+          body="Sign in to create an agent. Saving an agent does not submit a transaction."
+        >
+          <p className="text-sm text-muted-foreground">Sign in to create an agent.</p>
+        </PersonalAccess>
+      </div>
     );
   }
   const initial = templateFromQuery((await searchParams).template);

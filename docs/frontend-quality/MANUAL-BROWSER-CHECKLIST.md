@@ -58,7 +58,10 @@ Use phone (~375px), tablet (~768px), and desktop (~1280px) widths.
 
 - [ ] Visible focus on nav, search, footer links, and watchlist actions.
 - [ ] Search results are announced as a list of options. Status and contract identity copy sit outside that list.
-- [ ] Header search shows a visible keyboard focus ring.
+- [ ] Header search shows a visible keyboard focus ring. Arrow keys move the active option; Tab does not walk each result.
+- [ ] Homepage board tabs and venue chips show a visible keyboard focus ring.
+- [ ] Root error page, if forced, still shows header, footer, and Try again.
+- [ ] Reject proposal, if opened, stays in a modal until Cancel or Escape.
 - [ ] Discovery asset page uses hairline rows. Quote prices without USD still say USD is unavailable.
 - [ ] Compare, watchlist, and homepage search show a visible keyboard focus ring.
 - [ ] Discovery market history tabs and Intelligence tabs move with arrow keys.

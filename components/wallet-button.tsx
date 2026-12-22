@@ -37,7 +37,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   }
   return (
     <>
-      <Button size="sm" variant={connected ? "outline" : "default"} onClick={() => { setNotice(null); setOpen(true); }}>
+      <Button size="sm" variant={connected ? "outline" : "default"} className="h-11" onClick={() => { setNotice(null); setOpen(true); }}>
         {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : walletMismatch ? "Choose wallet" : session?.busy ? "Signing in…" : "Sign In"}
       </Button>
       {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Account action interrupted. Open Sign In to retry.</span>}

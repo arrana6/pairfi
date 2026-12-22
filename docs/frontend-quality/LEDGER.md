@@ -26,6 +26,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-14 | Transactions sign-in copy, wallet mismatch label, pair/markets write honesty, last-received trades on refresh failure, agent tab panels, mobile Intelligence dialog focus | transactions, wallet button, markets, pair page, trading panel presentation, token agents, market workspace | P1 | typecheck, hosted trading lock, pair layout, native V1 | Agent 2 for any later execution work |
 | FQ-15 | Restore Layer 1 focus rings, Discovery asset hairlines, and Discovery intelligence panel chrome | compare, watchlist, homepage search, discovery asset, Why Now, Ask, Pool Watcher, hunters | P2 | typecheck, pair-graph, layer1 market detail | none |
 | FQ-16 | Keep search status copy outside the results listbox; align position balance with the selected wallet | global search, your-position, watchlist filter | P2 | typecheck, contract search, terminal search | none |
+| FQ-17 | Combobox listbox ownership, homepage board focus rings, root error chrome, reject-dialog overlay, create-agent H1, Sign In touch target | search, terminal board, root error, proposal review, create agent, wallet button | P2 | typecheck, contract search, pair-graph, agents-human-review, `pnpm build:safe` | Agent 2 for later review-flow changes |
 
 ## Blocked
 
@@ -46,6 +47,7 @@ Status values: `open`, `in_progress`, `completed`, `blocked`, `needs_review`.
 | FQ-A4 | Set `metadataBase` to a public origin | Planned DEXOMO hosts must not be used until the domain is owned and configured |
 | FQ-A5 | Whether Terminal `/` should stay chainwide or pin to 4663 | Accepted `/api/terminal/markets` is a chainwide native + Discovery board; the header banner still says Discovery only. Changing either is product direction. |
 | FQ-A6 | Rename Agents section `Auto Pilot` to `Autonomous Trader` | `validate-shell-nav` locks the current label |
+| FQ-A7 | Replace leftover `app/icon.png` color mark with the accepted mono DEXOMO icon | Metadata already points at `/favicon.ico` and `/dexomo-icon-mono.png`; swapping the file-convention icon is a branding asset change |
 
 ## Remaining after this pass
 
