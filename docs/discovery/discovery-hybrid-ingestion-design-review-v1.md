@@ -169,3 +169,7 @@ None of these steps is approved by this review.
 - No safety limit lifted.
 - Search worktree not modified.
 - `.local-awsk-rds-proxy.json` not opened.
+
+## Addendum: local architecture without Alchemy credits
+
+The review findings above are preserved. Alchemy meeting and credit approval are optional commercial acceleration. They are not a blocker for local provider-independent architecture. The later implementation note is `docs/discovery/discovery-provider-independent-ingestion-implementation-v1.md`. Production activation tasks are not reordered. Writer flags stay false.

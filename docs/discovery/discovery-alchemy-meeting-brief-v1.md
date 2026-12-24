@@ -188,3 +188,7 @@ Required later approvals, each separate:
 5. Any approved historical catalog, V2 event, V4 retention, liquidity, or candle job, each with its own coverage report.
 6. V3 start-block proof and live-ingest gate, if V3 is later requested.
 7. Writer activation.
+
+## Addendum: credits are optional acceleration
+
+DEXOMO will receive no Alchemy startup credits. This brief remains a discussion list for an optional commercial meeting. Local provider-independent architecture, adapters, routing, and offline validation do not depend on that meeting or on Alchemy credits. Writer limits stay at today's safe defaults until a later capability probe and a separate writer-limit approval.

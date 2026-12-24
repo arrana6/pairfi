@@ -402,3 +402,7 @@ Follow-on documentation, still review only:
 - `docs/discovery/discovery-alchemy-meeting-brief-v1.md` — meeting questions and credit/throughput requirements.
 
 Current live catch-up at the new head is no longer a 5.28M CU Free job. Both live venues are more than 10,000 blocks behind, so V2 catch-up reads factory `PairCreated` only and V4 catch-up reads PoolManager `Initialize` and `Swap`. V3 coverage remains unknown. Writer hostname defaults and activation flags are unchanged. No stream, pipeline, webhook, sink, writer, or limit lift is authorized by this addendum.
+
+## Addendum: provider independence without Alchemy credits
+
+The evaluation above is preserved. Engineering proceeds on available Alchemy, QuickNode, and Goldsky resources. Alchemy startup credits will not be received and are not an engineering dependency. Local adapter and offline-validation work is recorded in `docs/discovery/discovery-provider-independent-ingestion-implementation-v1.md`. Production activation remains a later approval.

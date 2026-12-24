@@ -169,3 +169,9 @@ Same-provider topic scan remains residual risk until an independent receipt or s
 - It does not treat raw logs as verified liquidity, complete contract identification, or trading eligibility.
 - It does not skip missing history to reach the tip.
 - It does not treat previously accepted checkpoint hashes or probe totals as re-verified in this design-review pass.
+
+## Addendum: local offline implementation
+
+The design above is preserved. A later local engineering pass implemented the smallest shared adapter, capability, routing, and in-memory staging layer, plus fixture-only validation. See `docs/discovery/discovery-provider-independent-ingestion-implementation-v1.md`.
+
+That implementation does not authorize a production staging schema, a webhook receiver, a stream, a pipeline, a writer start, or a writer-limit lift. Missing capability settings still fail closed to today's 10-block and 300 CU/s defaults. Alchemy credits remain optional commercial acceleration, not an engineering dependency.

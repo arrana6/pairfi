@@ -1,0 +1,219 @@
+/**
+ * Explicit provider capability contracts.
+ *
+ * Availability is limited to previously accepted dashboard or writer facts,
+ * plus provider-neutral RPC methods. Unprobed paid ranges stay unprobed.
+ * Missing coverage is reported unavailable. It is not fabricated.
+ */
+import { ALCHEMY_FREE_CU_PER_MONTH, ALCHEMY_FREE_CU_PER_SECOND, ALCHEMY_FREE_GETLOGS_BLOCKS } from "../writer-rpc";
+import type {
+  CapabilityAvailability,
+  DataCapability,
+  IngestProviderId,
+  ProviderCapabilityContract,
+} from "./types";
+import { DATA_CAPABILITIES, DISCOVERY_INGEST_CHAIN_ID } from "./types";
+
+const MAX_LOGS = 10_000;
+
+function cap(
+  availability: CapabilityAvailability,
+  method: string,
+  notes: string,
+): ProviderCapabilityContract["capabilities"][DataCapability] {
+  return { availability, method, notes };
+}
+
+export const ALCHEMY_RPC_CONTRACT: ProviderCapabilityContract = {
+  provider: "alchemy-rpc",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: true,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {
+    alchemy_getAssetTransfers: "unavailable",
+    alchemy_getTokenMetadata: "unavailable",
+  },
+  capabilities: {
+    historicalIngestion: cap(
+      "available",
+      "eth_getLogs+eth_getBlockByNumber",
+      "Supported writer polling path. Free default remains 10-block getLogs until an explicit capability setting is approved.",
+    ),
+    liveIngestion: cap(
+      "available",
+      "eth_getLogs+eth_getBlockByNumber",
+      "Optimized RPC polling remains a supported live method. Stay-live on Free 300 CU/s is not claimed.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "eth_getLogs+eth_getCode",
+      "No Alchemy proprietary contract API is required. Factory logs plus bytecode reads are the provider-neutral path.",
+    ),
+    stateVerification: cap(
+      "available",
+      "eth_getBlockByNumber+eth_call",
+      "Headers, V2 getReserves, and V4 StateView reads stay on dedicated DISCOVERY_RPC_URL.",
+    ),
+    tokenMetadata: cap(
+      "fallback",
+      "eth_call",
+      "alchemy_getTokenMetadata is not a Discovery dependency. ERC-20 eth_call is the provider-neutral fallback.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: ALCHEMY_FREE_GETLOGS_BLOCKS,
+    cuPerSecond: ALCHEMY_FREE_CU_PER_SECOND,
+    monthlyCuCap: ALCHEMY_FREE_CU_PER_MONTH,
+    maxLogs: MAX_LOGS,
+  },
+};
+
+export const QUICKNODE_BLOCK_RECEIPTS_CONTRACT: ProviderCapabilityContract = {
+  provider: "quicknode-block-receipts",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: true,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {
+    quicknodeStreams: "unprobed",
+  },
+  capabilities: {
+    historicalIngestion: cap(
+      "unprobed",
+      "block-with-receipts",
+      "Block with Receipts is listed. Historical backfill range, credits, and RPC getLogs were not live-probed.",
+    ),
+    liveIngestion: cap(
+      "available",
+      "block-with-receipts",
+      "Dashboard fact: Robinhood Mainnet Block with Receipts is available. No stream is authorized.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "receipt-logs+verification-rpc",
+      "Streams do not identify contracts. Factory or PoolManager logs plus verification RPC are required.",
+    ),
+    stateVerification: cap(
+      "unavailable",
+      "none",
+      "Block with Receipts does not serve getReserves or StateView. State verification stays on DISCOVERY_RPC_URL.",
+    ),
+    tokenMetadata: cap(
+      "unavailable",
+      "none",
+      "Block with Receipts does not serve ERC-20 metadata. Metadata stays on verification RPC eth_call.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: null,
+    cuPerSecond: null,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
+export const GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT: ProviderCapabilityContract = {
+  provider: "goldsky-raw-blocks-logs",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: true,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {
+    goldskyErc20Transfers: "unavailable",
+    goldskyPipeline: "unprobed",
+  },
+  capabilities: {
+    historicalIngestion: cap(
+      "unprobed",
+      "raw-blocks+raw-logs",
+      "Raw Blocks and raw_logs 1.1.0 are listed. No pipeline is authorized. Historical density was not measured.",
+    ),
+    liveIngestion: cap(
+      "available",
+      "raw-blocks+raw-logs",
+      "Both datasets are required. Raw Logs alone omit empty blocks and cannot advance checkpoints.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "raw-logs+verification-rpc",
+      "Goldsky ERC-20 transfers are not V2/V3/V4 coverage. Contract identification uses venue logs plus verification RPC.",
+    ),
+    stateVerification: cap(
+      "unavailable",
+      "none",
+      "Raw logs are not verified liquidity. StateView and getReserves stay on DISCOVERY_RPC_URL.",
+    ),
+    tokenMetadata: cap(
+      "unavailable",
+      "none",
+      "Raw Blocks and Raw Logs do not serve token metadata.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: null,
+    cuPerSecond: null,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
+export const SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
+  provider: "self-hosted-node",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: true,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {},
+  capabilities: {
+    historicalIngestion: cap(
+      "unprobed",
+      "eth_getLogs+eth_getBlockReceipts",
+      "Self-hosted profile is a stub. Archive depth, range, and receipts must be declared before use.",
+    ),
+    liveIngestion: cap(
+      "unprobed",
+      "eth_getBlockByNumber+eth_getBlockReceipts",
+      "No self-hosted node is provisioned. The adapter only normalizes standard JSON-RPC fixtures.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "eth_getLogs+eth_getCode",
+      "Provider-neutral factory logs and bytecode reads, once the node capability is declared.",
+    ),
+    stateVerification: cap(
+      "unprobed",
+      "eth_call+eth_getBlockByNumber",
+      "Requires an independently reachable node on chain 4663. Not provisioned.",
+    ),
+    tokenMetadata: cap(
+      "fallback",
+      "eth_call",
+      "ERC-20 eth_call against the declared node.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: ALCHEMY_FREE_GETLOGS_BLOCKS,
+    cuPerSecond: ALCHEMY_FREE_CU_PER_SECOND,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
+export const PROVIDER_CAPABILITY_CONTRACTS: Record<IngestProviderId, ProviderCapabilityContract> = {
+  "alchemy-rpc": ALCHEMY_RPC_CONTRACT,
+  "quicknode-block-receipts": QUICKNODE_BLOCK_RECEIPTS_CONTRACT,
+  "goldsky-raw-blocks-logs": GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT,
+  "self-hosted-node": SELF_HOSTED_NODE_CONTRACT,
+};
+
+export function capabilityContract(provider: IngestProviderId): ProviderCapabilityContract {
+  return PROVIDER_CAPABILITY_CONTRACTS[provider];
+}
+
+export function declaredCapabilities(provider: IngestProviderId): DataCapability[] {
+  return DATA_CAPABILITIES.filter((capability) => {
+    const availability = PROVIDER_CAPABILITY_CONTRACTS[provider].capabilities[capability].availability;
+    return availability === "available" || availability === "fallback";
+  });
+}

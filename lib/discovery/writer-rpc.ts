@@ -5,6 +5,10 @@
  * Robinhood endpoint are never inherited. Missing, invalid, or public
  * configuration fails closed before a socket is opened. The URL itself is
  * never included in error text.
+ *
+ * Range and CU/s limits prefer explicit capability settings. Missing settings
+ * fail closed to today's defaults and do not lift the Alchemy Free 10-block
+ * cap or the 300 CU/s pacer.
  */
 import { isPublicRobinhoodRpc } from "./venues";
 
@@ -98,11 +102,24 @@ function configuredWriterRpcUrl(env: Record<string, string | undefined>): string
   return dedicated || null;
 }
 
-/** Inclusive block count. Null means the provider has no writer-enforced range cap. */
+function parsePositiveIntSetting(raw: string, label: string): number {
+  if (!/^[1-9][0-9]*$/.test(raw)) {
+    throw new DiscoveryWriterRpcConfigError(`${label} must be a positive base-10 integer.`);
+  }
+  return Number(raw);
+}
+
+/**
+ * Inclusive block count. Null means the provider has no writer-enforced range cap.
+ *
+ * Explicit capability settings win. Missing settings fail closed to today's
+ * defaults: Alchemy hostname still caps at 10 blocks. A non-Alchemy URL with
+ * no capability setting keeps the historical uncapped writer behavior.
+ */
 export function discoveryGetLogsBlockLimit(
   env: Record<string, string | undefined> = process.env,
 ): bigint | null {
-  const override = env.DISCOVERY_GETLOGS_MAX_BLOCKS?.trim();
+  const override = env.DISCOVERY_GETLOGS_MAX_BLOCKS?.trim() || env.DISCOVERY_RPC_GETLOGS_MAX_BLOCKS?.trim();
   if (override) {
     if (!/^[1-9][0-9]*$/.test(override)) {
       throw new DiscoveryWriterRpcConfigError(
@@ -111,16 +128,31 @@ export function discoveryGetLogsBlockLimit(
     }
     return BigInt(override);
   }
+  const provider = env.DISCOVERY_RPC_PROVIDER?.trim();
+  if (provider) {
+    return ALCHEMY_FREE_GETLOGS_BLOCKS;
+  }
   const url = configuredWriterRpcUrl(env);
   if (!url || !isAlchemyRpcUrl(url)) return null;
   return ALCHEMY_FREE_GETLOGS_BLOCKS;
 }
 
+export function discoveryRpcCuPerSecond(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const override = env.DISCOVERY_RPC_CU_PER_SECOND?.trim();
+  if (!override) return ALCHEMY_FREE_CU_PER_SECOND;
+  return parsePositiveIntSetting(override, "DISCOVERY_RPC_CU_PER_SECOND");
+}
+
 export function alchemyFreeCuBudgetEnabled(
   url: string,
-  _env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): boolean {
-  void _env;
+  if (env.DISCOVERY_RPC_CU_PER_SECOND?.trim()) return true;
+  const provider = env.DISCOVERY_RPC_PROVIDER?.trim();
+  if (provider === "alchemy") return true;
+  if (provider && provider !== "alchemy") return isAlchemyRpcUrl(url);
   return isAlchemyRpcUrl(url);
 }
 
@@ -194,11 +226,14 @@ export function discoveryWriterFetch(
   budget: AlchemyCuBudget = processBudget,
 ): FetchLike {
   const paced = alchemyFreeCuBudgetEnabled(url, env);
+  const cuPerSecond = discoveryRpcCuPerSecond(env);
+  const activeBudget =
+    budget === processBudget && cuPerSecond !== ALCHEMY_FREE_CU_PER_SECOND ? new AlchemyCuBudget(cuPerSecond) : budget;
   return async (input, init) => {
     if (paced) {
       const methods = jsonRpcMethods(init?.body);
       const cost = methods.length === 0 ? DEFAULT_CU_COST : methods.reduce((sum, method) => sum + alchemyCuCost(method), 0);
-      await budget.take(cost);
+      await activeBudget.take(cost);
     }
     return fetchImpl(input, init);
   };
