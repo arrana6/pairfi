@@ -158,6 +158,52 @@ export const GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT: ProviderCapabilityContract = {
   },
 };
 
+export const GRAPH_SUBSTREAMS_CONTRACT: ProviderCapabilityContract = {
+  provider: "graph-substreams",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: false,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {
+    graphSubstreams: "unprobed",
+    graphHostedSink: "unavailable",
+    graphTokenApi: "unavailable",
+  },
+  capabilities: {
+    historicalIngestion: cap(
+      "unprobed",
+      "substreams-filtered-blocks",
+      "Robinhood Substreams EXTENDED is listed. No stream, sink, or hosted store is authorized. Historical completeness was not measured.",
+    ),
+    liveIngestion: cap(
+      "unavailable",
+      "substreams-filtered-blocks",
+      "The stream remains unauthorized, so live ingestion is unavailable.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "filtered-venue-logs+verification-rpc",
+      "Substreams output is not contract proof. Venue creation logs plus verification RPC are required.",
+    ),
+    stateVerification: cap(
+      "unavailable",
+      "none",
+      "Substreams does not serve getReserves or StateView. State verification stays on DISCOVERY_RPC_URL.",
+    ),
+    tokenMetadata: cap(
+      "unavailable",
+      "none",
+      "Substreams does not serve ERC-20 metadata. Metadata stays on verification RPC eth_call.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: null,
+    cuPerSecond: null,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
 export const UNPROVISIONED_SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
   provider: "self-hosted-node",
   chainId: DISCOVERY_INGEST_CHAIN_ID,
@@ -246,6 +292,7 @@ export const PROVIDER_CAPABILITY_CONTRACTS: Record<IngestProviderId, ProviderCap
   "alchemy-rpc": ALCHEMY_RPC_CONTRACT,
   "quicknode-block-receipts": QUICKNODE_BLOCK_RECEIPTS_CONTRACT,
   "goldsky-raw-blocks-logs": GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT,
+  "graph-substreams": GRAPH_SUBSTREAMS_CONTRACT,
   "self-hosted-node": SELF_HOSTED_NODE_CONTRACT,
 };
 

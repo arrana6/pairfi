@@ -20,23 +20,34 @@ import { WRITER_FENCING_MIGRATION_APPLIED } from "../lib/discovery/writer-fence"
 import {
   DiscoveryIngestBudget,
   DiscoveryIngestError,
+  HistoricalCoverageLedger,
+  IngestProviderHealthTracker,
   MemoryIngestStaging,
+  ProviderQuotaLedger,
   adapterCanonicalWriteGuard,
   assertTradingRpcIsolation,
   consumeStagedWindow,
   detectReorg,
+  documentedFreeQuotaPolicies,
+  failClosedIfCoverageUnavailable,
   normalizeAlchemyRpcWindow,
   normalizeGoldskyRawBlocksAndLogs,
+  normalizeGraphSubstreamsWindow,
   normalizeQuickNodeBlockWithReceipts,
   normalizeSelfHostedNodeBlock,
+  preserveCheckpointOnFailover,
   preserveCheckpointOnFailure,
   projectorFingerprint,
   recordContentFingerprint,
   recordFingerprint,
+  refuseUnauthorizedOverageWorkarounds,
+  refuseUnauthorizedSubstreamsActivation,
   configuredVerificationProvider,
   resolveAllCapabilityRoutes,
   resolveCapabilityRoute,
   resolveIngestRouting,
+  scheduleIngestWork,
+  selectEligibleProvider,
   verifyNormalizedWindow,
   type IngestCheckpoint,
   type NormalizedBlockRecord,
@@ -193,10 +204,50 @@ function matchingGoldskyReceipts(window: FixtureBlock[]) {
           transaction_hash: txFor(block.number + index),
           block_number: block.number,
           block_hash: hashFor(block.number),
+          _gs_op: "i" as const,
         },
       ],
     })),
   );
+}
+
+function graphSubstreamsRecords(
+  delivery = "ss-1",
+  window: FixtureBlock[] = WINDOW,
+  receipts = true,
+): NormalizedBlockRecord[] {
+  return normalizeGraphSubstreamsWindow({
+    blocks: window.map((block) => ({
+      number: block.number,
+      hash: hashFor(block.number),
+      parentHash: hashFor(block.number - 1),
+      timestamp: 1_700_000_000 + block.number,
+      transactions: block.logs.map((_, index) => ({ hash: txFor(block.number + index), from: SENDER, to: PAIR })),
+      logs: block.logs.map((log, index) => ({
+        ...log,
+        logIndex: index,
+        transactionHash: txFor(block.number + index),
+        blockNumber: block.number,
+        blockHash: hashFor(block.number),
+      })),
+      receipts: receipts
+        ? block.logs.map((log, index) => ({
+            transactionHash: txFor(block.number + index),
+            logs: [
+              {
+                ...log,
+                logIndex: index,
+                transactionHash: txFor(block.number + index),
+                blockNumber: block.number,
+                blockHash: hashFor(block.number),
+              },
+            ],
+          }))
+        : undefined,
+    })),
+    deliveryId: delivery,
+    observedAt: OBSERVED,
+  });
 }
 
 function selfHostedRecords(delivery = "node-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
@@ -592,15 +643,18 @@ async function case8EquivalentNormalizedDataAndProjectors() {
   const alchemy = alchemyRecords("eq-a");
   const quicknode = quicknodeRecords("eq-q");
   const goldsky = goldskyRecords("eq-g");
+  const substreams = graphSubstreamsRecords("eq-s");
   const node = selfHostedRecords("eq-n");
   assert.equal(goldsky.every((record) => record.receiptsPresent), false);
   assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(quicknode));
   assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(goldsky));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(substreams));
   assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(node));
   assert.notDeepEqual(fingerprints(alchemy), fingerprints(goldsky));
   const projected = projectorFingerprint(alchemy);
   assert.equal(projectorFingerprint(quicknode), projected);
   assert.equal(projectorFingerprint(goldsky), projected);
+  assert.equal(projectorFingerprint(substreams), projected);
   assert.equal(projectorFingerprint(node), projected);
   assert.match(projected, /"pair":"0x00000000000000000000000000000000000000b1"/i);
 }
@@ -791,6 +845,8 @@ async function case10ReorgsAndIndependentCompleteness() {
   });
   assert.equal(ok.parentLinked, true);
   assert.equal(ok.independentSourceMatch, true);
+  const substreams = graphSubstreamsRecords("reorg-ss");
+  assert.deepEqual(contentFingerprints(records), contentFingerprints(substreams));
   const shallow = detectReorg({
     stored: { number: 102n, hash: hashFor(102), parentHash: hashFor(101) },
     observed: { number: 102n, hash: hashFor(202), parentHash: hashFor(101) },
@@ -818,6 +874,398 @@ async function case10ReorgsAndIndependentCompleteness() {
   );
 }
 
+async function case11QuotaThresholdsResetsExpiryAndConcurrency() {
+  const alchemy = documentedFreeQuotaPolicies().find((policy) => policy.provider === "alchemy-rpc")!;
+  const ledger = new ProviderQuotaLedger("discovery", { ...alchemy, hardLimit: 100, uncertaintyBps: 0 }, new Date("2026-12-01T00:00:00.000Z"));
+  const first = ledger.reserve({ amount: 70, priority: "P2", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") });
+  ledger.commit(first.id);
+  assert.equal(ledger.snapshot(new Date("2026-12-01T00:00:00.000Z")).band, "reduce-low-priority");
+  assert.throws(
+    () => ledger.reserve({ amount: 1, priority: "P4", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "priority-throttled",
+  );
+  const essential = ledger.reserve({ amount: 15, priority: "P1", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") });
+  ledger.commit(essential.id);
+  assert.equal(ledger.snapshot(new Date("2026-12-01T00:00:00.000Z")).band, "reserve-essential");
+  assert.throws(
+    () => ledger.reserve({ amount: 1, priority: "P2", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "priority-throttled",
+  );
+  const cutoff = ledger.reserve({ amount: 15, priority: "P0", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") });
+  ledger.commit(cutoff.id);
+  assert.equal(ledger.snapshot(new Date("2026-12-01T00:00:00.000Z")).band, "hard-cutoff");
+  assert.throws(
+    () => ledger.reserve({ amount: 1, priority: "P0", domain: "discovery", now: new Date("2026-12-01T00:00:00.000Z") }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "budget-exhausted",
+  );
+  const reset = ledger.snapshot(new Date("2027-01-01T00:00:00.000Z"));
+  assert.equal(reset.used, 0);
+  assert.equal(reset.band, "normal");
+
+  const expiring = new ProviderQuotaLedger(
+    "discovery",
+    { ...alchemy, hardLimit: 100, creditExpiresAt: "2026-12-15T00:00:00.000Z", monthlyReset: false },
+    new Date("2026-12-01T00:00:00.000Z"),
+  );
+  assert.throws(
+    () => expiring.reserve({ amount: 1, priority: "P0", domain: "discovery", now: new Date("2026-12-15T00:00:00.000Z") }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "credit-expired",
+  );
+
+  const concurrent = new ProviderQuotaLedger(
+    "discovery",
+    { ...alchemy, hardLimit: 100, maxConcurrentWorkers: 1, uncertaintyBps: 0 },
+    new Date("2026-12-01T00:00:00.000Z"),
+  );
+  const inflight = concurrent.reserve({ amount: 10, priority: "P1", domain: "discovery" });
+  assert.throws(
+    () => concurrent.reserve({ amount: 10, priority: "P1", domain: "discovery" }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "concurrency-limit",
+  );
+  concurrent.release(inflight.id);
+  const restarted = concurrent.reserve({ amount: 10, priority: "P1", domain: "discovery" });
+  concurrent.commit(restarted.id);
+  concurrent.recoverAfterRestart({ used: 10, period: "2026-12" });
+  assert.equal(concurrent.used, 10);
+  concurrent.applyProviderReport(40);
+  assert.equal(concurrent.used, 40);
+  concurrent.applyProviderReport(12);
+  assert.equal(concurrent.used, 40);
+
+  const streams = new ProviderQuotaLedger(
+    "discovery",
+    {
+      ...documentedFreeQuotaPolicies().find((policy) => policy.provider === "graph-substreams" && policy.unit === "processed-blocks")!,
+      hardLimit: 100,
+      uncertaintyBps: 0,
+    },
+  );
+  const streamA = streams.reserve({ amount: 1, priority: "P2", domain: "discovery", workers: 2, streams: 1 });
+  const streamB = streams.reserve({ amount: 1, priority: "P2", domain: "discovery", workers: 2, streams: 1 });
+  assert.equal(streams.snapshot().streams, 2);
+  assert.throws(
+    () => streams.reserve({ amount: 1, priority: "P2", domain: "discovery", streams: 1 }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "concurrency-limit",
+  );
+  streams.commit(streamA.id);
+  streams.release(streamB.id);
+  assert.equal(streams.snapshot().streams, 0);
+  assert.equal(streams.snapshot().workers, 0);
+  const overage = streams.reserve({ amount: 1, priority: "P0", domain: "discovery" });
+  assert.throws(
+    () => streams.commit(overage.id, 200),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "budget-exhausted",
+  );
+  streams.release(overage.id);
+  const concurrentCutoff = new ProviderQuotaLedger("discovery", { ...alchemy, hardLimit: 100, uncertaintyBps: 0 });
+  const holdA = concurrentCutoff.reserve({ amount: 50, priority: "P0", domain: "discovery" });
+  const holdB = concurrentCutoff.reserve({ amount: 50, priority: "P0", domain: "discovery" });
+  assert.throws(
+    () => concurrentCutoff.commit(holdA.id, 60),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "budget-exhausted",
+  );
+  concurrentCutoff.release(holdA.id);
+  concurrentCutoff.release(holdB.id);
+
+  const unestablished = new ProviderQuotaLedger(
+    "discovery",
+    documentedFreeQuotaPolicies().find((policy) => policy.provider === "quicknode-block-receipts")!,
+  );
+  assert.throws(
+    () => unestablished.reserve({ amount: 1, priority: "P0", domain: "discovery" }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "hard-limit-unestablished",
+  );
+  assert.throws(() => refuseUnauthorizedOverageWorkarounds("public-rpc-fallback"), /workaround/);
+}
+
+async function case12IsolatedDiscoveryAndTradingBudgets() {
+  const alchemy = documentedFreeQuotaPolicies().find((policy) => policy.provider === "alchemy-rpc")!;
+  const discovery = new ProviderQuotaLedger("discovery", { ...alchemy, hardLimit: 50, uncertaintyBps: 0 });
+  const trading = new ProviderQuotaLedger("trading", { ...alchemy, hardLimit: 50, uncertaintyBps: 0 });
+  const reserved = discovery.reserve({ amount: 10, priority: "P0", domain: "discovery" });
+  discovery.commit(reserved.id);
+  assert.throws(
+    () => discovery.reserve({ amount: 1, priority: "P0", domain: "trading" }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "budget-domain-mismatch",
+  );
+  const tradingReserved = trading.reserve({ amount: 10, priority: "P0", domain: "trading" });
+  trading.commit(tradingReserved.id);
+  assert.equal(discovery.used, 10);
+  assert.equal(trading.used, 10);
+}
+
+async function case13HealthFailoverAndDisconnect() {
+  const health = new IngestProviderHealthTracker(["alchemy-rpc", "quicknode-block-receipts", "graph-substreams"]);
+  health.recordSuccess("alchemy-rpc", OBSERVED);
+  health.recordFailure("quicknode-block-receipts", OBSERVED, "provider-error", "fixture disconnect");
+  health.recordFailure("quicknode-block-receipts", OBSERVED, "provider-error", "fixture disconnect");
+  health.recordFailure("quicknode-block-receipts", OBSERVED, "provider-error", "fixture disconnect");
+  assert.equal(health.get("quicknode-block-receipts").status, "disconnected");
+  const alchemy = documentedFreeQuotaPolicies().find((policy) => policy.provider === "alchemy-rpc")!;
+  const quicknode = documentedFreeQuotaPolicies().find((policy) => policy.provider === "quicknode-block-receipts")!;
+  const selected = selectEligibleProvider({
+    capability: "historicalIngestion",
+    priority: "P2",
+    health,
+    env: { DISCOVERY_INGEST_PROFILE: "multi-provider", DISCOVERY_RPC_URL: DISCOVERY },
+    candidates: [
+      { provider: "quicknode-block-receipts", quota: new ProviderQuotaLedger("discovery", { ...quicknode, hardLimit: 100 }) },
+      { provider: "alchemy-rpc", quota: new ProviderQuotaLedger("discovery", alchemy) },
+    ],
+  });
+  assert.equal(selected, "alchemy-rpc");
+  health.recordSuccess("graph-substreams", OBSERVED);
+  assert.throws(
+    () =>
+      selectEligibleProvider({
+        capability: "stateVerification",
+        priority: "P0",
+        health,
+        env: {
+          DISCOVERY_INGEST_PROFILE: "alternative-provider",
+          DISCOVERY_RPC_URL: DISCOVERY,
+        },
+        candidates: [
+          {
+            provider: "graph-substreams",
+            quota: new ProviderQuotaLedger(
+              "discovery",
+              documentedFreeQuotaPolicies().find((policy) => policy.provider === "graph-substreams" && policy.unit === "processed-blocks")!,
+            ),
+          },
+        ],
+      }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "no-eligible-provider",
+  );
+  const start = checkpoint();
+  const preserved = preserveCheckpointOnFailover(start, () => {
+    throw new DiscoveryIngestError("provider-error", "disconnected");
+  });
+  assert.equal(preserved.checkpoint.lastBlock, 99n);
+  assert.ok(preserved.error);
+}
+
+async function case14CoverageFreshnessAndFailClosedDownstream() {
+  const coverage = new HistoricalCoverageLedger();
+  coverage.advanceHistoricalCursor({ lastBlock: 102n, hash: hashFor(102) });
+  coverage.advanceNearHeadCursor({ lastBlock: 200n, hash: hashFor(200) });
+  coverage.markComplete(100n, 101n);
+  coverage.recordGap(102n, 102n);
+  const report = coverage.report({
+    nowMs: Date.parse(OBSERVED),
+    lastObservedMs: Date.parse(OBSERVED),
+    staleAfterMs: 60_000,
+    requiredFrom: 100n,
+    requiredTo: 102n,
+  });
+  assert.equal(report.cursorAdvanced, true);
+  assert.equal(report.completeCoverage, false);
+  assert.equal(report.freshness, "gap");
+  assert.equal(coverage.historical?.lastBlock, 102n);
+  assert.equal(coverage.nearHead?.lastBlock, 200n);
+  assert.throws(() => failClosedIfCoverageUnavailable(report, "terminal"), /fails closed/);
+  assert.throws(() => coverage.markComplete(102n, 102n), /cannot hide a recorded gap/);
+  coverage.recoverGap(102n, 102n);
+  assert.equal(coverage.gaps().length, 0);
+  assert.equal(coverage.covers(100n, 102n), true);
+  const stale = coverage.report({
+    nowMs: Date.parse(OBSERVED) + 120_000,
+    lastObservedMs: Date.parse(OBSERVED),
+    staleAfterMs: 60_000,
+    requiredFrom: 100n,
+    requiredTo: 101n,
+  });
+  assert.equal(stale.freshness, "stale");
+}
+
+async function case15SchedulerPauseAndSubstreamsFailClosed() {
+  const health = new IngestProviderHealthTracker(["alchemy-rpc", "graph-substreams"]);
+  health.recordSuccess("alchemy-rpc", OBSERVED);
+  const alchemy = documentedFreeQuotaPolicies().find((policy) => policy.provider === "alchemy-rpc")!;
+  const quota = new ProviderQuotaLedger("discovery", { ...alchemy, hardLimit: 100, uncertaintyBps: 0 });
+  const reserved = quota.reserve({ amount: 100, priority: "P0", domain: "discovery" });
+  quota.commit(reserved.id);
+  const coverage = new HistoricalCoverageLedger();
+  const paused = scheduleIngestWork({
+    work: { kind: "historical", priority: "P2", from: 100n, to: 102n },
+    provider: "alchemy-rpc",
+    quota,
+    health,
+    checkpoint: checkpoint(),
+    coverage,
+  });
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.status === "paused" && paused.checkpoint.lastBlock, 99n);
+  assert.equal(coverage.gaps().length, 1);
+  coverage.recoverGap(100n, 102n);
+  assert.equal(coverage.covers(100n, 102n), true);
+
+  const live = resolveCapabilityRoute("liveIngestion", {
+    DISCOVERY_INGEST_PROFILE: "alternative-provider",
+    DISCOVERY_INGEST_LIVE_PROVIDER: "graph-substreams",
+  });
+  assert.equal(live.status, "unavailable");
+  const historical = resolveCapabilityRoute("historicalIngestion", {
+    DISCOVERY_INGEST_PROFILE: "alternative-provider",
+    DISCOVERY_INGEST_HISTORICAL_PROVIDER: "graph-substreams",
+  });
+  assert.equal(historical.status, "unavailable");
+  assert.throws(() => refuseUnauthorizedSubstreamsActivation("hosted sink"), /unauthorized/);
+  assert.throws(
+    () =>
+      normalizeGraphSubstreamsWindow({
+        blocks: [],
+        deliveryId: "empty",
+        observedAt: OBSERVED,
+        liveStream: true,
+      }),
+    /unauthorized/,
+  );
+  const unproven = graphSubstreamsRecords("ss-unproven", WINDOW, false);
+  assert.equal(unproven.every((record) => record.receiptsPresent), false);
+  const dummyReceipts = normalizeGraphSubstreamsWindow({
+    blocks: [
+      {
+        number: 100,
+        hash: hashFor(100),
+        parentHash: hashFor(99),
+        timestamp: 1_700_000_100,
+        logs: [
+          {
+            ...pairCreated,
+            logIndex: 0,
+            transactionHash: txFor(100),
+            blockNumber: 100,
+            blockHash: hashFor(100),
+          },
+        ],
+        receipts: [
+          {
+            transactionHash: txFor(100),
+            logs: [
+              {
+                ...pairCreated,
+                data: "0xdead",
+                logIndex: 0,
+                transactionHash: txFor(100),
+                blockNumber: 100,
+                blockHash: hashFor(100),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    deliveryId: "ss-dummy",
+    observedAt: OBSERVED,
+  });
+  assert.equal(dummyReceipts[0]?.receiptsPresent, false);
+  assert.throws(
+    () =>
+      normalizeGraphSubstreamsWindow({
+        blocks: [{ number: 100, hash: hashFor(100), parentHash: hashFor(99), timestamp: 1, logs: undefined as unknown as [] }],
+        deliveryId: "missing-logs",
+        observedAt: OBSERVED,
+      }),
+    /missing required/,
+  );
+  const staging = new MemoryIngestStaging();
+  for (const record of unproven) staging.write(record);
+  assert.throws(
+    () =>
+      consumeStagedWindow({
+        staging,
+        chainId: 4663,
+        from: 100n,
+        to: 102n,
+        checkpoint: checkpoint(),
+        verificationHeaders: headersFor(unproven),
+      }),
+    /receiptsPresent or independent verification/,
+  );
+  const proven = graphSubstreamsRecords("ss-proven");
+  const provenStaging = new MemoryIngestStaging();
+  for (const record of proven) provenStaging.write(record);
+  const consumed = consumeStagedWindow({
+    staging: provenStaging,
+    chainId: 4663,
+    from: 100n,
+    to: 102n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(proven),
+    independent: alchemyRecords("ss-ind"),
+  });
+  assert.equal(consumed.nextCheckpoint.lastBlock, 102n);
+  assert.deepEqual(contentFingerprints(proven), contentFingerprints(alchemyRecords("ss-cmp")));
+}
+
+async function case16OutOfOrderDuplicateAndMissingBlocks() {
+  const records = alchemyRecords("ooo");
+  const staging = new MemoryIngestStaging();
+  staging.write(records[2]!);
+  staging.write(records[0]!);
+  const duplicate = staging.write(records[0]!);
+  assert.equal(duplicate.duplicate, true);
+  const missing = preserveCheckpointOnFailure(checkpoint(), () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 100n,
+      to: 102n,
+      checkpoint: checkpoint(),
+      verificationHeaders: headersFor(records),
+    }),
+  );
+  assert.equal(missing.checkpoint.lastBlock, 99n);
+  assert.ok(missing.error);
+  staging.write(records[1]!);
+  const recovered = consumeStagedWindow({
+    staging,
+    chainId: 4663,
+    from: 100n,
+    to: 102n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(records),
+  });
+  assert.equal(recovered.nextCheckpoint.lastBlock, 102n);
+  assert.throws(
+    () =>
+      normalizeGraphSubstreamsWindow({
+        blocks: [{ number: 100, hash: hashFor(100), parentHash: hashFor(99), timestamp: 1, logs: [] }].map((block) => ({
+          ...block,
+          hash: "",
+        })),
+        deliveryId: "incomplete",
+        observedAt: OBSERVED,
+      }),
+    /incomplete|malformed|missing required/,
+  );
+  assert.throws(
+    () =>
+      normalizeGraphSubstreamsWindow({
+        blocks: [
+          { number: 100, hash: hashFor(100), parentHash: hashFor(99), timestamp: 1, logs: [] },
+          { number: 102, hash: hashFor(102), parentHash: hashFor(101), timestamp: 2, logs: [] },
+        ],
+        deliveryId: "gap-window",
+        observedAt: OBSERVED,
+      }),
+    /contiguous and parent-linked/,
+  );
+}
+
+async function case17AlchemyOnlyAndMultiProviderUnchanged() {
+  const alchemyOnly = resolveIngestRouting({ DISCOVERY_INGEST_PROFILE: "alchemy-only" });
+  assert.deepEqual(Object.values(alchemyOnly), ["alchemy-rpc", "alchemy-rpc", "alchemy-rpc", "alchemy-rpc", "alchemy-rpc"]);
+  const multi = resolveIngestRouting({ DISCOVERY_INGEST_PROFILE: "multi-provider" });
+  assert.equal(multi.historicalIngestion, "alchemy-rpc");
+  assert.equal(multi.liveIngestion, "quicknode-block-receipts");
+  assert.throws(
+    () => resolveIngestRouting({ DISCOVERY_INGEST_PROFILE: "alchemy-only", DISCOVERY_INGEST_LIVE_PROVIDER: "graph-substreams" }),
+    /alchemy-only/,
+  );
+}
+
 async function main() {
   assert.equal(WRITER_FENCING_MIGRATION_APPLIED, false);
   assert.equal(WRITER_COMMIT_FENCE_MIGRATION_APPLIED, false);
@@ -834,6 +1282,13 @@ async function main() {
     ["8 equivalent normalized data and projector outputs", case8EquivalentNormalizedDataAndProjectors],
     ["9 provider capability mismatch and fail-closed behavior", case9CapabilityMismatchAndFailClosed],
     ["10 reorgs and independent completeness verification", case10ReorgsAndIndependentCompleteness],
+    ["11 quota thresholds, resets, expiry, and concurrency", case11QuotaThresholdsResetsExpiryAndConcurrency],
+    ["12 isolated discovery and trading budgets", case12IsolatedDiscoveryAndTradingBudgets],
+    ["13 health, failover, and disconnect", case13HealthFailoverAndDisconnect],
+    ["14 coverage, freshness, and fail-closed downstream", case14CoverageFreshnessAndFailClosedDownstream],
+    ["15 scheduler pause and Substreams fail-closed", case15SchedulerPauseAndSubstreamsFailClosed],
+    ["16 out-of-order, duplicate, and missing blocks", case16OutOfOrderDuplicateAndMissingBlocks],
+    ["17 alchemy-only and multi-provider routing", case17AlchemyOnlyAndMultiProviderUnchanged],
   ];
 
   for (const [name, run] of cases) {

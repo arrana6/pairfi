@@ -20,9 +20,9 @@ function contractOptions(env: DiscoveryIngestEnv) {
   return { selfHostedNodeConfigured: selfHostedNodeConfigured(env) };
 }
 
-/** Goldsky Raw Blocks plus Raw Logs is not a verification RPC provider. */
+/** Stream and dataset providers are not verification RPC providers. */
 function isVerificationRpcProvider(provider: IngestProviderId): boolean {
-  return provider !== "goldsky-raw-blocks-logs";
+  return provider !== "goldsky-raw-blocks-logs" && provider !== "graph-substreams";
 }
 
 function verificationRpcFallbackProvider(

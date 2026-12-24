@@ -11,6 +11,7 @@ export const INGEST_PROVIDER_IDS = [
   "alchemy-rpc",
   "quicknode-block-receipts",
   "goldsky-raw-blocks-logs",
+  "graph-substreams",
   "self-hosted-node",
 ] as const;
 

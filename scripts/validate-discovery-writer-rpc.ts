@@ -397,7 +397,7 @@ async function testWriterRpcRuntimeGuards() {
         getChainId: async () => {
           throw transferLeak;
         },
-      }) as PublicClient,
+      }) as unknown as PublicClient,
     });
   } catch (error) {
     transferCrash = error;
