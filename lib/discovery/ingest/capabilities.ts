@@ -85,9 +85,9 @@ export const QUICKNODE_BLOCK_RECEIPTS_CONTRACT: ProviderCapabilityContract = {
       "Block with Receipts is listed. Historical backfill range, credits, and RPC getLogs were not live-probed.",
     ),
     liveIngestion: cap(
-      "available",
+      "unavailable",
       "block-with-receipts",
-      "Dashboard fact: Robinhood Mainnet Block with Receipts is available. No stream is authorized.",
+      "Dashboard lists Robinhood Mainnet Block with Receipts. The stream remains unauthorized, so live ingestion is unavailable.",
     ),
     contractIdentification: cap(
       "fallback",
@@ -116,7 +116,7 @@ export const QUICKNODE_BLOCK_RECEIPTS_CONTRACT: ProviderCapabilityContract = {
 export const GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT: ProviderCapabilityContract = {
   provider: "goldsky-raw-blocks-logs",
   chainId: DISCOVERY_INGEST_CHAIN_ID,
-  receiptsPresent: true,
+  receiptsPresent: false,
   emptyBlocks: true,
   archiveHeaders: "unprobed",
   proprietaryApis: {
@@ -130,9 +130,9 @@ export const GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT: ProviderCapabilityContract = {
       "Raw Blocks and raw_logs 1.1.0 are listed. No pipeline is authorized. Historical density was not measured.",
     ),
     liveIngestion: cap(
-      "available",
+      "unavailable",
       "raw-blocks+raw-logs",
-      "Both datasets are required. Raw Logs alone omit empty blocks and cannot advance checkpoints.",
+      "Both datasets are listed. The pipeline remains unauthorized, so live ingestion is unavailable. Raw Logs alone omit empty blocks.",
     ),
     contractIdentification: cap(
       "fallback",
@@ -158,6 +158,48 @@ export const GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT: ProviderCapabilityContract = {
   },
 };
 
+export const UNPROVISIONED_SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
+  provider: "self-hosted-node",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: false,
+  emptyBlocks: false,
+  archiveHeaders: "unavailable",
+  proprietaryApis: {},
+  capabilities: {
+    historicalIngestion: cap(
+      "unavailable",
+      "eth_getLogs+eth_getBlockReceipts",
+      "No self-hosted node URL is configured. Historical ingestion fails closed.",
+    ),
+    liveIngestion: cap(
+      "unavailable",
+      "eth_getBlockByNumber+eth_getBlockReceipts",
+      "No self-hosted node URL is configured. Live ingestion fails closed.",
+    ),
+    contractIdentification: cap(
+      "unavailable",
+      "eth_getLogs+eth_getCode",
+      "No self-hosted node URL is configured. Contract identification fails closed.",
+    ),
+    stateVerification: cap(
+      "unavailable",
+      "eth_call+eth_getBlockByNumber",
+      "No self-hosted node URL is configured. State verification fails closed.",
+    ),
+    tokenMetadata: cap(
+      "unavailable",
+      "eth_call",
+      "No self-hosted node URL is configured. Token metadata fails closed.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: ALCHEMY_FREE_GETLOGS_BLOCKS,
+    cuPerSecond: ALCHEMY_FREE_CU_PER_SECOND,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
 export const SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
   provider: "self-hosted-node",
   chainId: DISCOVERY_INGEST_CHAIN_ID,
@@ -169,27 +211,27 @@ export const SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
     historicalIngestion: cap(
       "unprobed",
       "eth_getLogs+eth_getBlockReceipts",
-      "Self-hosted profile is a stub. Archive depth, range, and receipts must be declared before use.",
+      "Self-hosted node URL is configured. Archive depth, range, and receipts remain unprobed.",
     ),
     liveIngestion: cap(
       "unprobed",
       "eth_getBlockByNumber+eth_getBlockReceipts",
-      "No self-hosted node is provisioned. The adapter only normalizes standard JSON-RPC fixtures.",
+      "Self-hosted node URL is configured. Live capability remains unprobed until a bounded probe is approved.",
     ),
     contractIdentification: cap(
       "fallback",
       "eth_getLogs+eth_getCode",
-      "Provider-neutral factory logs and bytecode reads, once the node capability is declared.",
+      "Provider-neutral factory logs and bytecode reads, once the node URL is configured.",
     ),
     stateVerification: cap(
       "unprobed",
       "eth_call+eth_getBlockByNumber",
-      "Requires an independently reachable node on chain 4663. Not provisioned.",
+      "Requires an independently reachable node on chain 4663. Capability remains unprobed.",
     ),
     tokenMetadata: cap(
       "fallback",
       "eth_call",
-      "ERC-20 eth_call against the declared node.",
+      "ERC-20 eth_call against the configured node.",
     ),
   },
   limits: {
@@ -207,13 +249,26 @@ export const PROVIDER_CAPABILITY_CONTRACTS: Record<IngestProviderId, ProviderCap
   "self-hosted-node": SELF_HOSTED_NODE_CONTRACT,
 };
 
-export function capabilityContract(provider: IngestProviderId): ProviderCapabilityContract {
+export function capabilityContract(
+  provider: IngestProviderId,
+  options?: { selfHostedNodeConfigured?: boolean },
+): ProviderCapabilityContract {
+  if (provider === "self-hosted-node" && options?.selfHostedNodeConfigured !== true) {
+    return UNPROVISIONED_SELF_HOSTED_NODE_CONTRACT;
+  }
   return PROVIDER_CAPABILITY_CONTRACTS[provider];
 }
 
-export function declaredCapabilities(provider: IngestProviderId): DataCapability[] {
+export function declaredCapabilities(
+  provider: IngestProviderId,
+  options?: { selfHostedNodeConfigured?: boolean },
+): DataCapability[] {
+  const contract = capabilityContract(provider, options);
   return DATA_CAPABILITIES.filter((capability) => {
-    const availability = PROVIDER_CAPABILITY_CONTRACTS[provider].capabilities[capability].availability;
+    const availability = contract.capabilities[capability].availability;
     return availability === "available" || availability === "fallback";
   });
 }
+
+/** Provider-neutral JSON-RPC methods used by dedicated verification RPC. */
+export const PROVIDER_NEUTRAL_VERIFICATION_CAPABILITIES = ALCHEMY_RPC_CONTRACT.capabilities;

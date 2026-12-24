@@ -22,6 +22,7 @@ import {
   alchemyFreeCuBudgetEnabled,
   approvedWriterTransportUrls,
   discoveryGetLogsBlockLimit,
+  discoveryRpcCuPerSecond,
   requireDiscoveryWriterRpcUrl,
 } from "../lib/discovery/writer-rpc";
 import { PUBLIC_RH_RPC } from "../lib/data/config";
@@ -206,6 +207,10 @@ async function testAlchemyBatchingAndBudget() {
   withEnv({ DISCOVERY_RPC_URL: DEDICATED, DISCOVERY_GETLOGS_MAX_BLOCKS: undefined }, () => {
     assert.equal(discoveryGetLogsBlockLimit(), ALCHEMY_FREE_GETLOGS_BLOCKS);
   });
+  assert.equal(discoveryRpcCuPerSecond({}), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_URL: DEDICATED }), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_URL: TRADING }), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_CU_PER_SECOND: "450" }), 450);
   withEnv({ DISCOVERY_RPC_URL: TRADING, DISCOVERY_GETLOGS_MAX_BLOCKS: undefined }, () => {
     assert.equal(discoveryGetLogsBlockLimit(), null);
   });

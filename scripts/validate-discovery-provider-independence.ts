@@ -31,6 +31,7 @@ import {
   normalizeSelfHostedNodeBlock,
   preserveCheckpointOnFailure,
   projectorFingerprint,
+  recordContentFingerprint,
   recordFingerprint,
   resolveAllCapabilityRoutes,
   resolveCapabilityRoute,
@@ -85,16 +86,22 @@ const WINDOW: FixtureBlock[] = [
   { number: 102, logs: [swap] },
 ];
 
-function alchemyRecords(delivery = "alchemy-1"): NormalizedBlockRecord[] {
+const NEXT_WINDOW: FixtureBlock[] = [
+  { number: 103, logs: [swap] },
+  { number: 104, logs: [] },
+  { number: 105, logs: [pairCreated] },
+];
+
+function alchemyRecords(delivery = "alchemy-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
   return normalizeAlchemyRpcWindow({
-    blocks: WINDOW.map((block) => ({
+    blocks: window.map((block) => ({
       number: block.number,
       hash: hashFor(block.number),
       parentHash: hashFor(block.number - 1),
       timestamp: 1_700_000_000 + block.number,
       transactions: block.logs.map((_, index) => ({ hash: txFor(block.number + index), from: SENDER, to: PAIR })),
     })),
-    logs: WINDOW.flatMap((block) =>
+    logs: window.flatMap((block) =>
       block.logs.map((log, index) => ({
         ...log,
         logIndex: index,
@@ -109,8 +116,8 @@ function alchemyRecords(delivery = "alchemy-1"): NormalizedBlockRecord[] {
   });
 }
 
-function quicknodeRecords(delivery = "qn-1"): NormalizedBlockRecord[] {
-  return WINDOW.map((block) =>
+function quicknodeRecords(delivery = "qn-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
+  return window.map((block) =>
     normalizeQuickNodeBlockWithReceipts({
       block: {
         number: block.number,
@@ -137,16 +144,16 @@ function quicknodeRecords(delivery = "qn-1"): NormalizedBlockRecord[] {
   );
 }
 
-function goldskyRecords(delivery = "gs-1"): NormalizedBlockRecord[] {
+function goldskyRecords(delivery = "gs-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
   return normalizeGoldskyRawBlocksAndLogs({
-    blocks: WINDOW.map((block) => ({
+    blocks: window.map((block) => ({
       block_number: block.number,
       block_hash: hashFor(block.number),
       parent_hash: hashFor(block.number - 1),
       timestamp: 1_700_000_000 + block.number,
       _gs_op: "i",
     })),
-    logs: WINDOW.flatMap((block) =>
+    logs: window.flatMap((block) =>
       block.logs.map((log, index) => ({
         ...log,
         log_index: index,
@@ -161,8 +168,8 @@ function goldskyRecords(delivery = "gs-1"): NormalizedBlockRecord[] {
   });
 }
 
-function selfHostedRecords(delivery = "node-1"): NormalizedBlockRecord[] {
-  return WINDOW.map((block) =>
+function selfHostedRecords(delivery = "node-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
+  return window.map((block) =>
     normalizeSelfHostedNodeBlock({
       block: {
         number: block.number,
@@ -188,9 +195,9 @@ function selfHostedRecords(delivery = "node-1"): NormalizedBlockRecord[] {
   );
 }
 
-function headersFor(records: NormalizedBlockRecord[]) {
+function headersFor(records: NormalizedBlockRecord[], previous = 99) {
   const map = new Map<string, { number: bigint; hash: string; parentHash: string }>();
-  map.set("99", { number: 99n, hash: hashFor(99), parentHash: hashFor(98) });
+  map.set(String(previous), { number: BigInt(previous), hash: hashFor(previous), parentHash: hashFor(previous - 1) });
   for (const record of records) {
     map.set(record.number.toString(), {
       number: record.number,
@@ -211,6 +218,25 @@ function stageAll(staging: MemoryIngestStaging, records: NormalizedBlockRecord[]
 
 function fingerprints(records: NormalizedBlockRecord[]) {
   return records.map((record) => recordFingerprint({ ...record, source: "alchemy-rpc", deliveryId: "cmp", observedAt: OBSERVED }));
+}
+
+function contentFingerprints(records: NormalizedBlockRecord[]) {
+  return records.map((record) => recordContentFingerprint({ ...record, source: "alchemy-rpc", deliveryId: "cmp", observedAt: OBSERVED }));
+}
+
+type OfflineFixtureAccount = {
+  label: string;
+  rpcUrl: string;
+  provider: NormalizedBlockRecord["source"];
+  records: (delivery: string, window?: FixtureBlock[]) => NormalizedBlockRecord[];
+};
+
+function alchemyAccount(rpcUrl: string, label: string): OfflineFixtureAccount {
+  return { label, rpcUrl, provider: "alchemy-rpc", records: alchemyRecords };
+}
+
+function goldskyAccount(rpcUrl: string, label: string): OfflineFixtureAccount {
+  return { label, rpcUrl, provider: "goldsky-raw-blocks-logs", records: goldskyRecords };
 }
 
 async function case1MultiProvider() {
@@ -274,65 +300,104 @@ async function case2AlchemyOnly() {
 
 async function case3ProviderAndAccountSwitching() {
   const start = checkpoint();
-  const alchemy = alchemyRecords("switch-a");
-  const quicknode = quicknodeRecords("switch-b");
+  const accountA = alchemyAccount(DISCOVERY, "account-a");
+  const accountB = goldskyAccount(DISCOVERY_ROTATED, "account-b");
+  assertTradingRpcIsolation({ DISCOVERY_RPC_URL: accountA.rpcUrl, PAIRFI_LIVE_RPC_URL: TRADING });
+  const firstRecords = accountA.records("switch-a");
   const staging = new MemoryIngestStaging();
-  stageAll(staging, alchemy);
+  stageAll(staging, firstRecords);
   const first = consumeStagedWindow({
     staging,
     chainId: 4663,
     from: 100n,
     to: 102n,
     checkpoint: start,
-    verificationHeaders: headersFor(alchemy),
+    verificationHeaders: headersFor(firstRecords),
   });
-  const switched = resolveIngestRouting({
+  assert.equal(first.records.every((record) => record.source === accountA.provider), true);
+  assert.equal(first.nextCheckpoint.lastBlock, 102n);
+
+  const switchedEnv = {
     DISCOVERY_INGEST_PROFILE: "alternative-provider",
     DISCOVERY_INGEST_LIVE_PROVIDER: "goldsky-raw-blocks-logs",
-    DISCOVERY_RPC_URL: DISCOVERY_ROTATED,
-  });
+    DISCOVERY_RPC_URL: accountB.rpcUrl,
+    PAIRFI_LIVE_RPC_URL: TRADING,
+  };
+  assertTradingRpcIsolation(switchedEnv);
+  const switched = resolveIngestRouting(switchedEnv);
   assert.equal(switched.liveIngestion, "goldsky-raw-blocks-logs");
-  const goldsky = goldskyRecords("switch-c");
-  const staging2 = new MemoryIngestStaging();
-  stageAll(staging2, goldsky);
+  assert.notEqual(accountA.rpcUrl, accountB.rpcUrl);
+  assert.notEqual(accountA.provider, accountB.provider);
+
+  const continued = accountB.records("switch-b", NEXT_WINDOW);
+  const independent = alchemyRecords("switch-b-ind", NEXT_WINDOW);
+  assert.equal(continued.every((record) => record.source === "goldsky-raw-blocks-logs"), true);
+  assert.equal(continued.every((record) => record.receiptsPresent), false);
+  stageAll(staging, continued);
+  const replayOld = staging.write(accountA.records("switch-a")[0]!);
+  assert.equal(replayOld.duplicate, true);
   const second = consumeStagedWindow({
-    staging: staging2,
+    staging,
     chainId: 4663,
-    from: 100n,
-    to: 102n,
-    checkpoint: start,
-    verificationHeaders: headersFor(goldsky),
+    from: 103n,
+    to: 105n,
+    checkpoint: first.nextCheckpoint,
+    verificationHeaders: headersFor([...firstRecords, ...continued, ...independent], 99),
+    independent,
   });
-  assert.equal(first.nextCheckpoint.hash, second.nextCheckpoint.hash);
+  assert.equal(second.records.every((record) => record.source === accountB.provider), true);
+  assert.equal(second.nextCheckpoint.lastBlock, 105n);
+  assert.equal(second.nextCheckpoint.hash, hashFor(105));
+  assert.equal(first.nextCheckpoint.lastBlock, 102n);
   assert.equal(start.lastBlock, 99n);
   assert.equal(start.hash, hashFor(99));
 }
 
 async function case4CredentialRotation() {
+  const accountBefore = alchemyAccount(DISCOVERY, "cred-a");
+  const accountAfter = alchemyAccount(DISCOVERY_ROTATED, "cred-b");
   const before = {
-    DISCOVERY_RPC_URL: DISCOVERY,
+    DISCOVERY_RPC_URL: accountBefore.rpcUrl,
     PAIRFI_LIVE_RPC_URL: TRADING,
   };
   const after = {
-    DISCOVERY_RPC_URL: DISCOVERY_ROTATED,
+    DISCOVERY_RPC_URL: accountAfter.rpcUrl,
     PAIRFI_LIVE_RPC_URL: TRADING,
   };
   assertTradingRpcIsolation(before);
   assertTradingRpcIsolation(after);
+  assert.notEqual(accountBefore.rpcUrl, accountAfter.rpcUrl);
   const start = checkpoint();
-  const records = alchemyRecords("rotate");
+  const firstRecords = accountBefore.records("rotate-a");
   const staging = new MemoryIngestStaging();
-  stageAll(staging, records);
-  const consumed = consumeStagedWindow({
+  stageAll(staging, firstRecords);
+  const first = consumeStagedWindow({
     staging,
     chainId: 4663,
     from: 100n,
     to: 102n,
     checkpoint: start,
-    verificationHeaders: headersFor(records),
+    verificationHeaders: headersFor(firstRecords),
   });
+  assert.equal(first.nextCheckpoint.hash, hashFor(102));
+
+  const rotatedRecords = accountAfter.records("rotate-b", NEXT_WINDOW);
+  stageAll(staging, rotatedRecords);
+  const duplicate = staging.write(accountBefore.records("rotate-a")[1]!);
+  assert.equal(duplicate.duplicate, true);
+  const second = consumeStagedWindow({
+    staging,
+    chainId: 4663,
+    from: 103n,
+    to: 105n,
+    checkpoint: first.nextCheckpoint,
+    verificationHeaders: headersFor([...firstRecords, ...rotatedRecords]),
+  });
+  assert.equal(second.records.every((record) => record.source === "alchemy-rpc"), true);
+  assert.equal(second.nextCheckpoint.lastBlock, 105n);
+  assert.equal(first.nextCheckpoint.lastBlock, 102n);
   assert.equal(start.hash, hashFor(99));
-  assert.equal(consumed.nextCheckpoint.hash, hashFor(102));
+  assert.equal(after.PAIRFI_LIVE_RPC_URL, TRADING);
   assert.throws(() => assertTradingRpcIsolation({ DISCOVERY_RPC_URL: TRADING, PAIRFI_LIVE_RPC_URL: TRADING }), /isolated/);
 }
 
@@ -353,6 +418,9 @@ async function case5CreditExhaustionAndBudget() {
   assert.ok(preserved.error);
   assert.equal(discoveryGetLogsBlockLimit({ DISCOVERY_RPC_URL: "https://robinhood-mainnet.g.alchemy.com/v2/x" }), 10n);
   assert.equal(discoveryRpcCuPerSecond({}), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_URL: "https://robinhood-mainnet.g.alchemy.com/v2/x" }), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_URL: DISCOVERY }), ALCHEMY_FREE_CU_PER_SECOND);
+  assert.equal(discoveryRpcCuPerSecond({ DISCOVERY_RPC_CU_PER_SECOND: "500" }), 500);
   assert.equal(alchemyFreeCuBudgetEnabled("https://robinhood-mainnet.g.alchemy.com/v2/x", {}), true);
 }
 
@@ -385,6 +453,20 @@ async function case6CheckpointPreservationAndMissingDataRecovery() {
   });
   assert.equal(recovered.nextCheckpoint.lastBlock, 102n);
   assert.equal(staging.lastDurableBlock(4663), 102n);
+
+  const discontinuous = preserveCheckpointOnFailure({ lastBlock: 50n, safeBlock: 50n, hash: hashFor(50) }, () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 100n,
+      to: 100n,
+      checkpoint: { lastBlock: 50n, safeBlock: 50n, hash: hashFor(50) },
+      verificationHeaders: headersFor(records),
+    }),
+  );
+  assert.equal(discontinuous.checkpoint.lastBlock, 50n);
+  assert.ok(discontinuous.error);
+  assert.match(String(discontinuous.error), /lastBlock \+ 1/);
 }
 
 async function case7DuplicatePreventionDuringMigration() {
@@ -399,7 +481,7 @@ async function case7DuplicatePreventionDuringMigration() {
   assert.equal(staging.size(), 6);
   const alchemyWindow = staging.contiguous(4663, 100n, 102n, "alchemy-rpc");
   const quicknodeWindow = staging.contiguous(4663, 100n, 102n, "quicknode-block-receipts");
-  assert.deepEqual(fingerprints(alchemyWindow), fingerprints(quicknodeWindow));
+  assert.deepEqual(contentFingerprints(alchemyWindow), contentFingerprints(quicknodeWindow));
   const logs = alchemyWindow.flatMap((record) => record.logs.map((log) => `${log.transactionHash}:${log.logIndex}`));
   assert.equal(new Set(logs).size, logs.length);
 }
@@ -409,9 +491,11 @@ async function case8EquivalentNormalizedDataAndProjectors() {
   const quicknode = quicknodeRecords("eq-q");
   const goldsky = goldskyRecords("eq-g");
   const node = selfHostedRecords("eq-n");
-  assert.deepEqual(fingerprints(alchemy), fingerprints(quicknode));
-  assert.deepEqual(fingerprints(alchemy), fingerprints(goldsky));
-  assert.deepEqual(fingerprints(alchemy), fingerprints(node));
+  assert.equal(goldsky.every((record) => record.receiptsPresent), false);
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(quicknode));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(goldsky));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(node));
+  assert.notDeepEqual(fingerprints(alchemy), fingerprints(goldsky));
   const projected = projectorFingerprint(alchemy);
   assert.equal(projectorFingerprint(quicknode), projected);
   assert.equal(projectorFingerprint(goldsky), projected);
@@ -431,16 +515,33 @@ async function case9CapabilityMismatchAndFailClosed() {
   });
   assert.equal(alternative.stateVerification.status, "fallback");
   assert.equal(alternative.tokenMetadata.status, "fallback");
+  assert.equal(alternative.stateVerification.status === "fallback" && alternative.stateVerification.provider !== "alchemy-rpc", true);
+  assert.equal(alternative.tokenMetadata.status === "fallback" && alternative.tokenMetadata.provider !== "alchemy-rpc", true);
+  assert.equal(alternative.liveIngestion.status, "unavailable");
   const goldskyLive = resolveCapabilityRoute("liveIngestion", {
     DISCOVERY_INGEST_PROFILE: "alternative-provider",
     DISCOVERY_INGEST_LIVE_PROVIDER: "goldsky-raw-blocks-logs",
   });
-  assert.equal(goldskyLive.status, "available");
-  const selfHostedHistorical = resolveCapabilityRoute("historicalIngestion", {
+  assert.equal(goldskyLive.status, "unavailable");
+  const quicknodeLive = resolveCapabilityRoute("liveIngestion", {
+    DISCOVERY_INGEST_PROFILE: "multi-provider",
+  });
+  assert.equal(quicknodeLive.status, "unavailable");
+  const selfHostedEnv = {
     DISCOVERY_INGEST_PROFILE: "self-hosted",
     DISCOVERY_RPC_URL: DISCOVERY,
-  });
+  };
+  const selfHostedHistorical = resolveCapabilityRoute("historicalIngestion", selfHostedEnv);
+  const selfHostedMetadata = resolveCapabilityRoute("tokenMetadata", selfHostedEnv);
+  const selfHostedContracts = resolveCapabilityRoute("contractIdentification", selfHostedEnv);
   assert.equal(selfHostedHistorical.status, "unavailable");
+  assert.equal(selfHostedMetadata.status, "unavailable");
+  assert.equal(selfHostedContracts.status, "unavailable");
+  const selfHostedConfigured = resolveCapabilityRoute("tokenMetadata", {
+    ...selfHostedEnv,
+    DISCOVERY_SELF_HOSTED_NODE_URL: "https://self-hosted-node.example.invalid/rpc",
+  });
+  assert.equal(selfHostedConfigured.status, "fallback");
   const missingVerify = resolveCapabilityRoute("stateVerification", {
     DISCOVERY_INGEST_PROFILE: "alternative-provider",
   });
@@ -455,6 +556,33 @@ async function case9CapabilityMismatchAndFailClosed() {
       }),
     /Raw Blocks/,
   );
+  const unprovenGoldsky = goldskyRecords("unproven");
+  assert.equal(unprovenGoldsky.every((record) => record.receiptsPresent), false);
+  const goldskyStaging = new MemoryIngestStaging();
+  stageAll(goldskyStaging, unprovenGoldsky);
+  assert.throws(
+    () =>
+      consumeStagedWindow({
+        staging: goldskyStaging,
+        chainId: 4663,
+        from: 100n,
+        to: 102n,
+        checkpoint: checkpoint(),
+        verificationHeaders: headersFor(unprovenGoldsky),
+      }),
+    /receiptsPresent or independent verification/,
+  );
+  const verifiedGoldsky = consumeStagedWindow({
+    staging: goldskyStaging,
+    chainId: 4663,
+    from: 100n,
+    to: 102n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(unprovenGoldsky),
+    independent: alchemyRecords("goldsky-ind"),
+  });
+  assert.equal(verifiedGoldsky.completeness.independentSourceMatch, true);
+  assert.equal(verifiedGoldsky.nextCheckpoint.lastBlock, 102n);
   assert.throws(
     () =>
       normalizeAlchemyRpcWindow({

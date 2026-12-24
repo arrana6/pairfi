@@ -44,10 +44,17 @@ function isDelete(op: string | undefined): boolean {
   return (op ?? "i").toLowerCase() === "d" || (op ?? "").toLowerCase() === "delete";
 }
 
+export type GoldskyReceiptFixture = {
+  transactionHash?: string;
+  transaction_hash?: string;
+  logs?: GoldskyRawLogFixture[];
+};
+
 export function normalizeGoldskyRawBlocksAndLogs(input: {
   chainId?: number;
   blocks: GoldskyRawBlockFixture[];
   logs: GoldskyRawLogFixture[];
+  receipts?: GoldskyReceiptFixture[] | null;
   deliveryId: string;
   observedAt: string;
 }): NormalizedBlockRecord[] {
@@ -68,6 +75,8 @@ export function normalizeGoldskyRawBlocksAndLogs(input: {
       return `${number}:${hash}:${tx}:${index}`;
     }),
   );
+
+  const receiptsPresent = Array.isArray(input.receipts);
 
   return liveBlocks.map((block, index) => {
     const number = parseBlockNumber(block.number ?? block.block_number ?? "");
@@ -102,7 +111,7 @@ export function normalizeGoldskyRawBlocksAndLogs(input: {
       parentHash,
       timestamp: parseTimestamp(block.timestamp),
       logs: sortLogs(logs),
-      receiptsPresent: true,
+      receiptsPresent,
       source: "goldsky-raw-blocks-logs",
       deliveryId: `${input.deliveryId}:${index}`,
       observedAt: input.observedAt,

@@ -1,5 +1,13 @@
-import { capabilityContract } from "./capabilities";
-import { resolveIngestRouting, type DiscoveryIngestEnv } from "./config";
+import { isAlchemyRpcUrl } from "../writer-rpc";
+import { PROVIDER_NEUTRAL_VERIFICATION_CAPABILITIES, capabilityContract } from "./capabilities";
+import {
+  configuredVerificationRpcUrl,
+  parseIngestProfile,
+  parseIngestProviderId,
+  resolveIngestRouting,
+  selfHostedNodeConfigured,
+  type DiscoveryIngestEnv,
+} from "./config";
 import type {
   CapabilityRouteResult,
   DataCapability,
@@ -8,17 +16,47 @@ import type {
 } from "./types";
 import { DATA_CAPABILITIES } from "./types";
 
-const VERIFICATION_RPC: IngestProviderId = "alchemy-rpc";
+function contractOptions(env: DiscoveryIngestEnv) {
+  return { selfHostedNodeConfigured: selfHostedNodeConfigured(env) };
+}
 
-function verificationProvider(env: DiscoveryIngestEnv, routing: IngestRoutingTable): IngestProviderId {
-  if (env.DISCOVERY_VERIFY_RPC_URL?.trim() || env.DISCOVERY_RPC_URL?.trim()) {
-    const profile = env.DISCOVERY_INGEST_PROFILE?.trim();
-    if (profile === "self-hosted") return "self-hosted-node";
-    if (profile === "alternative-provider" && !env.DISCOVERY_RPC_URL?.includes("alchemy.com")) {
-      return routing.stateVerification === "self-hosted-node" ? "self-hosted-node" : VERIFICATION_RPC;
+export function configuredVerificationProvider(
+  env: DiscoveryIngestEnv,
+  routing: IngestRoutingTable = resolveIngestRouting(env),
+): IngestProviderId {
+  const url = configuredVerificationRpcUrl(env);
+  if (url && isAlchemyRpcUrl(url)) return "alchemy-rpc";
+
+  const rpcProvider = env.DISCOVERY_RPC_PROVIDER?.trim().toLowerCase();
+  if (rpcProvider === "alchemy") return "alchemy-rpc";
+  if (rpcProvider === "quicknode") return "quicknode-block-receipts";
+
+  const profile = parseIngestProfile(env.DISCOVERY_INGEST_PROFILE);
+  if (profile === "self-hosted") return "self-hosted-node";
+
+  const explicitState = parseIngestProviderId(env.DISCOVERY_INGEST_STATE_PROVIDER);
+  if (explicitState && explicitState !== "goldsky-raw-blocks-logs") {
+    if (explicitState !== "alchemy-rpc" || !url || isAlchemyRpcUrl(url) || profile === "alchemy-only") {
+      return explicitState;
     }
   }
-  return VERIFICATION_RPC;
+
+  if (profile === "alternative-provider") {
+    if (routing.stateVerification === "self-hosted-node") return "self-hosted-node";
+    if (routing.stateVerification !== "alchemy-rpc") return routing.stateVerification;
+    return "quicknode-block-receipts";
+  }
+
+  if (profile === "alchemy-only") return "alchemy-rpc";
+
+  if (url && !isAlchemyRpcUrl(url) && routing.stateVerification === "alchemy-rpc") {
+    if (routing.liveIngestion !== "goldsky-raw-blocks-logs" && routing.liveIngestion !== "alchemy-rpc") {
+      return routing.liveIngestion;
+    }
+    return "quicknode-block-receipts";
+  }
+
+  return routing.stateVerification;
 }
 
 export function resolveCapabilityRoute(
@@ -27,7 +65,14 @@ export function resolveCapabilityRoute(
   routing: IngestRoutingTable = resolveIngestRouting(env),
 ): CapabilityRouteResult {
   const preferred = routing[capability];
-  const contract = capabilityContract(preferred);
+  if (preferred === "self-hosted-node" && !selfHostedNodeConfigured(env)) {
+    return {
+      status: "unavailable",
+      capability,
+      reason: "self-hosted-node is unprovisioned. Fail closed until DISCOVERY_SELF_HOSTED_NODE_URL is configured.",
+    };
+  }
+  const contract = capabilityContract(preferred, contractOptions(env));
   const declared = contract.capabilities[capability];
 
   if (declared.availability === "available") {
@@ -51,13 +96,19 @@ export function resolveCapabilityRoute(
     };
   }
 
-  const fallbackProvider = verificationProvider(env, routing);
-  const fallbackContract = capabilityContract(fallbackProvider);
-  const fallbackDeclared = fallbackContract.capabilities[capability];
-  const verificationConfigured = Boolean(env.DISCOVERY_VERIFY_RPC_URL?.trim() || env.DISCOVERY_RPC_URL?.trim());
+  const verificationFallbackCapabilities: DataCapability[] = [
+    "contractIdentification",
+    "stateVerification",
+    "tokenMetadata",
+  ];
+  const fallbackProvider = configuredVerificationProvider(env, routing);
+  const fallbackDeclared = PROVIDER_NEUTRAL_VERIFICATION_CAPABILITIES[capability];
+  const verificationConfigured = Boolean(configuredVerificationRpcUrl(env));
+  const selfHostedBlocked = fallbackProvider === "self-hosted-node" && !selfHostedNodeConfigured(env);
   if (
+    verificationFallbackCapabilities.includes(capability) &&
     verificationConfigured &&
-    preferred !== fallbackProvider &&
+    !selfHostedBlocked &&
     (fallbackDeclared.availability === "available" || fallbackDeclared.availability === "fallback")
   ) {
     return {

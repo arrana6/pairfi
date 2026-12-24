@@ -66,7 +66,9 @@ Do not run live catch-up, full history, or stay-live indexing as a pilot. Those 
 - QuickNode RPC `eth_getLogs` range, receipts, archive, and CU/s are unprobed. A URL change is not a verified QuickNode RPC switch.
 - Goldsky has no verification RPC. Alternative-provider mode still needs a separate state and metadata transport.
 - Goldsky Starter cannot run the required Raw Blocks + Raw Logs pair.
-- Self-hosted mode is a stub. No node, archive proof, or receipt path exists.
+- Self-hosted mode is a stub. No node, archive proof, or receipt path exists. Unprovisioned capabilities stay unavailable until a node URL is configured.
+- Production switching is not live. Writer entrypoints remain `DISCOVERY_RPC_URL` polling until durable staging, a receiver, and writer consumption are approved.
+- QuickNode streams and Goldsky pipelines remain unauthorized, so live stream capabilities stay unavailable.
 - Alchemy paid range and CU/s remain unprobed. Hostname defaults stay at Free limits.
 - Same-provider topic-scan completeness remains residual risk until an independent receipt or second-provider comparison exists.
 - V4 absolute liquidity still needs StateView `eth_call`. Raw logs are not verified liquidity.

@@ -159,6 +159,21 @@ export function requireDiscoveryVerifyRpcUrl(env: DiscoveryIngestEnv = process.e
   return requireDiscoveryWriterRpcUrl(env);
 }
 
+export function configuredSelfHostedNodeUrl(env: DiscoveryIngestEnv = process.env): string | null {
+  const raw = env.DISCOVERY_SELF_HOSTED_NODE_URL?.trim();
+  if (!raw) return null;
+  return httpsDedicatedUrl(raw, "DISCOVERY_SELF_HOSTED_NODE_URL");
+}
+
+export function selfHostedNodeConfigured(env: DiscoveryIngestEnv = process.env): boolean {
+  return configuredSelfHostedNodeUrl(env) != null;
+}
+
+export function configuredVerificationRpcUrl(env: DiscoveryIngestEnv = process.env): string | null {
+  const dedicated = env.DISCOVERY_VERIFY_RPC_URL?.trim() || env.DISCOVERY_RPC_URL?.trim();
+  return dedicated || null;
+}
+
 export function assertTradingRpcIsolation(env: DiscoveryIngestEnv = process.env): void {
   const discovery = env.DISCOVERY_RPC_URL?.trim() ?? "";
   if (!discovery) {

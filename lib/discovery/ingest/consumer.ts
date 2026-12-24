@@ -6,7 +6,7 @@
  * move production checkpoints.
  */
 import { CANONICAL_REORG_BOUND, headersLinked } from "@/lib/indexer/canonical";
-import { recordFingerprint } from "./normalize";
+import { recordContentFingerprint } from "./normalize";
 import { projectorFingerprint } from "./project";
 import { refuseCanonicalWrite, type MemoryIngestStaging } from "./staging";
 import {
@@ -40,11 +40,24 @@ export function verifyNormalizedWindow(input: {
   if (input.records.length === 0) {
     throw new DiscoveryIngestError("empty-window", "Writer consumer refuses an empty staged window.");
   }
+  const receiptsUnproven = input.records.some((record) => !record.receiptsPresent);
+  if (receiptsUnproven && !input.independent) {
+    throw new DiscoveryIngestError(
+      "incomplete-receipts",
+      "Checkpoint advancement requires receiptsPresent or independent verification.",
+    );
+  }
+  if (receiptsUnproven && input.independent?.some((record) => !record.receiptsPresent)) {
+    throw new DiscoveryIngestError(
+      "incomplete-receipts",
+      "Independent verification must itself include receipts before an unproven source can advance.",
+    );
+  }
   for (const record of input.records) {
     if (record.chainId !== DISCOVERY_INGEST_CHAIN_ID) {
       throw new DiscoveryIngestError("wrong-chain", "Staged record is not chain 4663.");
     }
-    if (!record.receiptsPresent) {
+    if (!record.receiptsPresent && !input.independent) {
       throw new DiscoveryIngestError("incomplete-receipts", "Checkpoint advancement requires receiptsPresent.");
     }
     const verified = input.verificationHeaders.get(record.number.toString());
@@ -81,7 +94,7 @@ export function verifyNormalizedWindow(input: {
       throw new DiscoveryIngestError("completeness-mismatch", "Independent source length disagrees.");
     }
     independentSourceMatch = input.records.every(
-      (record, index) => recordFingerprint(record) === recordFingerprint(input.independent![index]!),
+      (record, index) => recordContentFingerprint(record) === recordContentFingerprint(input.independent![index]!),
     );
     if (!independentSourceMatch) {
       throw new DiscoveryIngestError("completeness-mismatch", "Independent source logs or headers disagree.");
@@ -91,7 +104,7 @@ export function verifyNormalizedWindow(input: {
     contiguous: true,
     headersMatch: true,
     emptyBlocksPresent: input.records.every((record) => Array.isArray(record.logs)),
-    receiptsPresent: input.records.every((record) => record.receiptsPresent),
+    receiptsPresent: input.records.every((record) => record.receiptsPresent) || Boolean(input.independent?.every((record) => record.receiptsPresent)),
     parentLinked,
     independentSourceMatch,
   };
@@ -114,8 +127,11 @@ export function consumeStagedWindow(input: {
   if (input.chainId !== DISCOVERY_INGEST_CHAIN_ID) {
     throw new DiscoveryIngestError("wrong-chain", "Writer consumer refuses a chain other than 4663.");
   }
-  if (input.from !== input.checkpoint.safeBlock + 1n && input.from !== input.checkpoint.lastBlock + 1n) {
-    // Resume remains checkpoint-based. Tests pass from = lastBlock + 1 for the offline window.
+  if (input.from !== input.checkpoint.lastBlock + 1n) {
+    throw new DiscoveryIngestError(
+      "checkpoint-discontinuity",
+      "Writer consumer refuses a staged window that does not continue lastBlock + 1.",
+    );
   }
   const records = input.staging.contiguous(input.chainId, input.from, input.to);
   const previous = input.verificationHeaders.get(input.checkpoint.lastBlock.toString()) ?? {
@@ -126,7 +142,7 @@ export function consumeStagedWindow(input: {
   const completeness = verifyNormalizedWindow({
     records,
     verificationHeaders: input.verificationHeaders,
-    previous: input.from === input.checkpoint.lastBlock + 1n ? previous : null,
+    previous,
     independent: input.independent,
   });
   const last = records[records.length - 1]!;

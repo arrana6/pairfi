@@ -121,12 +121,8 @@ export function assertNormalizedRecord(record: NormalizedBlockRecord): Normalize
   if (!record.deliveryId.trim()) {
     throw new DiscoveryIngestError("malformed", "deliveryId is required.");
   }
-  if (!record.receiptsPresent && record.logs.length > 0) {
-    throw new DiscoveryIngestError(
-      "incomplete-receipts",
-      "A logs payload without receiptsPresent cannot advance a checkpoint.",
-    );
-  }
+  // Staging may hold a source payload whose receipts are unproven.
+  // Checkpoint advancement still requires receiptsPresent or independent verification.
   const seen = new Set<string>();
   for (const log of record.logs) {
     if (log.blockNumber !== record.number || log.blockHash !== record.hash) {
@@ -148,6 +144,11 @@ export function logIdentity(log: NormalizedLog): string {
 export function recordFingerprint(record: NormalizedBlockRecord): string {
   const logs = sortLogs(record.logs).map(logIdentity).join("|");
   return `${record.chainId}:${record.number}:${record.hash}:${record.parentHash}:${record.timestamp}:${record.receiptsPresent}:${logs}`;
+}
+
+export function recordContentFingerprint(record: NormalizedBlockRecord): string {
+  const logs = sortLogs(record.logs).map(logIdentity).join("|");
+  return `${record.chainId}:${record.number}:${record.hash}:${record.parentHash}:${record.timestamp}:${logs}`;
 }
 
 export function sourceLabel(source: IngestProviderId): IngestProviderId {
