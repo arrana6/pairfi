@@ -33,6 +33,7 @@ import {
   projectorFingerprint,
   recordContentFingerprint,
   recordFingerprint,
+  configuredVerificationProvider,
   resolveAllCapabilityRoutes,
   resolveCapabilityRoute,
   resolveIngestRouting,
@@ -144,28 +145,58 @@ function quicknodeRecords(delivery = "qn-1", window: FixtureBlock[] = WINDOW): N
   );
 }
 
-function goldskyRecords(delivery = "gs-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
-  return normalizeGoldskyRawBlocksAndLogs({
-    blocks: window.map((block) => ({
+function goldskyLogs(window: FixtureBlock[]) {
+  return window.flatMap((block) =>
+    block.logs.map((log, index) => ({
+      ...log,
+      log_index: index,
+      transaction_hash: txFor(block.number + index),
       block_number: block.number,
       block_hash: hashFor(block.number),
-      parent_hash: hashFor(block.number - 1),
-      timestamp: 1_700_000_000 + block.number,
-      _gs_op: "i",
+      _gs_op: "i" as const,
     })),
-    logs: window.flatMap((block) =>
-      block.logs.map((log, index) => ({
-        ...log,
-        log_index: index,
-        transaction_hash: txFor(block.number + index),
-        block_number: block.number,
-        block_hash: hashFor(block.number),
-        _gs_op: "i",
-      })),
-    ),
+  );
+}
+
+function goldskyBlocks(window: FixtureBlock[]) {
+  return window.map((block) => ({
+    block_number: block.number,
+    block_hash: hashFor(block.number),
+    parent_hash: hashFor(block.number - 1),
+    timestamp: 1_700_000_000 + block.number,
+    _gs_op: "i" as const,
+  }));
+}
+
+function goldskyRecords(
+  delivery = "gs-1",
+  window: FixtureBlock[] = WINDOW,
+  receipts?: Array<{ transactionHash?: string; logs?: ReturnType<typeof goldskyLogs> }>,
+): NormalizedBlockRecord[] {
+  return normalizeGoldskyRawBlocksAndLogs({
+    blocks: goldskyBlocks(window),
+    logs: goldskyLogs(window),
+    receipts,
     deliveryId: delivery,
     observedAt: OBSERVED,
   });
+}
+
+function matchingGoldskyReceipts(window: FixtureBlock[]) {
+  return window.flatMap((block) =>
+    block.logs.map((log, index) => ({
+      transactionHash: txFor(block.number + index),
+      logs: [
+        {
+          ...log,
+          log_index: index,
+          transaction_hash: txFor(block.number + index),
+          block_number: block.number,
+          block_hash: hashFor(block.number),
+        },
+      ],
+    })),
+  );
 }
 
 function selfHostedRecords(delivery = "node-1", window: FixtureBlock[] = WINDOW): NormalizedBlockRecord[] {
@@ -351,6 +382,55 @@ async function case3ProviderAndAccountSwitching() {
   assert.equal(first.nextCheckpoint.lastBlock, 102n);
   assert.equal(start.lastBlock, 99n);
   assert.equal(start.hash, hashFor(99));
+
+  // Offline fixture switching only. Production writer entrypoints stay unwired.
+  const skipped = preserveCheckpointOnFailure(first.nextCheckpoint, () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 104n,
+      to: 105n,
+      checkpoint: first.nextCheckpoint,
+      verificationHeaders: headersFor([...firstRecords, ...continued, ...independent], 99),
+      independent,
+    }),
+  );
+  assert.equal(skipped.checkpoint.lastBlock, 102n);
+  assert.ok(skipped.error);
+  assert.match(String(skipped.error), /lastBlock \+ 1/);
+
+  const replayAfterSwitch = preserveCheckpointOnFailure(first.nextCheckpoint, () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 100n,
+      to: 102n,
+      checkpoint: first.nextCheckpoint,
+      verificationHeaders: headersFor(firstRecords),
+    }),
+  );
+  assert.equal(replayAfterSwitch.checkpoint.lastBlock, 102n);
+  assert.ok(replayAfterSwitch.error);
+  assert.match(String(replayAfterSwitch.error), /lastBlock \+ 1/);
+
+  const unprovenAfterSwitch = preserveCheckpointOnFailure(first.nextCheckpoint, () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 103n,
+      to: 105n,
+      checkpoint: first.nextCheckpoint,
+      verificationHeaders: headersFor([...firstRecords, ...continued], 99),
+    }),
+  );
+  assert.equal(unprovenAfterSwitch.checkpoint.lastBlock, 102n);
+  assert.ok(unprovenAfterSwitch.error);
+  assert.match(String(unprovenAfterSwitch.error), /receiptsPresent or independent verification/);
+
+  const duplicateContinue = staging.write(accountB.records("switch-b", NEXT_WINDOW)[0]!);
+  assert.equal(duplicateContinue.duplicate, true);
+  assert.equal(staging.size(), 6);
+  assert.equal(second.nextCheckpoint.lastBlock, 105n);
 }
 
 async function case4CredentialRotation() {
@@ -399,6 +479,28 @@ async function case4CredentialRotation() {
   assert.equal(start.hash, hashFor(99));
   assert.equal(after.PAIRFI_LIVE_RPC_URL, TRADING);
   assert.throws(() => assertTradingRpcIsolation({ DISCOVERY_RPC_URL: TRADING, PAIRFI_LIVE_RPC_URL: TRADING }), /isolated/);
+
+  // Offline credential rotation only. Production writer entrypoints stay unwired.
+  const skipped = preserveCheckpointOnFailure(first.nextCheckpoint, () =>
+    consumeStagedWindow({
+      staging,
+      chainId: 4663,
+      from: 104n,
+      to: 105n,
+      checkpoint: first.nextCheckpoint,
+      verificationHeaders: headersFor([...firstRecords, ...rotatedRecords]),
+    }),
+  );
+  assert.equal(skipped.checkpoint.lastBlock, 102n);
+  assert.ok(skipped.error);
+  assert.match(String(skipped.error), /lastBlock \+ 1/);
+
+  const replayRotated = staging.write(accountAfter.records("rotate-b", NEXT_WINDOW)[2]!);
+  assert.equal(replayRotated.duplicate, true);
+  const replayBeforeRotation = staging.write(accountBefore.records("rotate-a")[0]!);
+  assert.equal(replayBeforeRotation.duplicate, true);
+  assert.equal(staging.size(), 6);
+  assert.equal(second.nextCheckpoint.hash, hashFor(105));
 }
 
 async function case5CreditExhaustionAndBudget() {
@@ -546,6 +648,36 @@ async function case9CapabilityMismatchAndFailClosed() {
     DISCOVERY_INGEST_PROFILE: "alternative-provider",
   });
   assert.equal(missingVerify.status, "unavailable");
+
+  const goldskyStateEnv = {
+    DISCOVERY_INGEST_PROFILE: "alternative-provider",
+    DISCOVERY_INGEST_STATE_PROVIDER: "goldsky-raw-blocks-logs",
+    DISCOVERY_RPC_URL: DISCOVERY,
+  };
+  const goldskyStateRouting = resolveIngestRouting(goldskyStateEnv);
+  assert.equal(goldskyStateRouting.stateVerification, "goldsky-raw-blocks-logs");
+  const goldskyStateFallback = resolveCapabilityRoute("stateVerification", goldskyStateEnv, goldskyStateRouting);
+  assert.equal(goldskyStateFallback.status, "fallback");
+  assert.equal(
+    goldskyStateFallback.status === "fallback" && goldskyStateFallback.provider !== "goldsky-raw-blocks-logs",
+    true,
+  );
+  assert.equal(configuredVerificationProvider(goldskyStateEnv, goldskyStateRouting) !== "goldsky-raw-blocks-logs", true);
+  const goldskyMetadataFallback = resolveCapabilityRoute("tokenMetadata", {
+    ...goldskyStateEnv,
+    DISCOVERY_INGEST_METADATA_PROVIDER: "goldsky-raw-blocks-logs",
+  });
+  assert.equal(goldskyMetadataFallback.status, "fallback");
+  assert.equal(
+    goldskyMetadataFallback.status === "fallback" && goldskyMetadataFallback.provider !== "goldsky-raw-blocks-logs",
+    true,
+  );
+  const goldskyStateNoRpc = resolveCapabilityRoute("stateVerification", {
+    DISCOVERY_INGEST_PROFILE: "alternative-provider",
+    DISCOVERY_INGEST_STATE_PROVIDER: "goldsky-raw-blocks-logs",
+  });
+  assert.equal(goldskyStateNoRpc.status, "unavailable");
+
   assert.throws(
     () =>
       normalizeGoldskyRawBlocksAndLogs({
@@ -558,6 +690,28 @@ async function case9CapabilityMismatchAndFailClosed() {
   );
   const unprovenGoldsky = goldskyRecords("unproven");
   assert.equal(unprovenGoldsky.every((record) => record.receiptsPresent), false);
+  const emptyReceiptGoldsky = goldskyRecords("empty-receipts", WINDOW, []);
+  assert.equal(emptyReceiptGoldsky.every((record) => record.receiptsPresent), false);
+  const dummyReceiptGoldsky = goldskyRecords("dummy-receipts", WINDOW, [{}]);
+  assert.equal(dummyReceiptGoldsky.every((record) => record.receiptsPresent), false);
+  const provenLogsOnlyWindow: FixtureBlock[] = [
+    { number: 100, logs: [pairCreated] },
+    { number: 101, logs: [swap] },
+  ];
+  const provenReceiptGoldsky = goldskyRecords("proven-receipts", provenLogsOnlyWindow, matchingGoldskyReceipts(provenLogsOnlyWindow));
+  assert.equal(provenReceiptGoldsky.every((record) => record.receiptsPresent), true);
+  const provenReceiptStaging = new MemoryIngestStaging();
+  stageAll(provenReceiptStaging, provenReceiptGoldsky);
+  const provenReceiptConsumed = consumeStagedWindow({
+    staging: provenReceiptStaging,
+    chainId: 4663,
+    from: 100n,
+    to: 101n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(provenReceiptGoldsky),
+  });
+  assert.equal(provenReceiptConsumed.nextCheckpoint.lastBlock, 101n);
+  assert.equal(provenReceiptConsumed.completeness.receiptsPresent, true);
   const goldskyStaging = new MemoryIngestStaging();
   stageAll(goldskyStaging, unprovenGoldsky);
   assert.throws(
@@ -569,6 +723,34 @@ async function case9CapabilityMismatchAndFailClosed() {
         to: 102n,
         checkpoint: checkpoint(),
         verificationHeaders: headersFor(unprovenGoldsky),
+      }),
+    /receiptsPresent or independent verification/,
+  );
+  const emptyReceiptStaging = new MemoryIngestStaging();
+  stageAll(emptyReceiptStaging, emptyReceiptGoldsky);
+  assert.throws(
+    () =>
+      consumeStagedWindow({
+        staging: emptyReceiptStaging,
+        chainId: 4663,
+        from: 100n,
+        to: 102n,
+        checkpoint: checkpoint(),
+        verificationHeaders: headersFor(emptyReceiptGoldsky),
+      }),
+    /receiptsPresent or independent verification/,
+  );
+  const dummyReceiptStaging = new MemoryIngestStaging();
+  stageAll(dummyReceiptStaging, dummyReceiptGoldsky);
+  assert.throws(
+    () =>
+      consumeStagedWindow({
+        staging: dummyReceiptStaging,
+        chainId: 4663,
+        from: 100n,
+        to: 102n,
+        checkpoint: checkpoint(),
+        verificationHeaders: headersFor(dummyReceiptGoldsky),
       }),
     /receiptsPresent or independent verification/,
   );

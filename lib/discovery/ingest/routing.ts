@@ -20,6 +20,38 @@ function contractOptions(env: DiscoveryIngestEnv) {
   return { selfHostedNodeConfigured: selfHostedNodeConfigured(env) };
 }
 
+/** Goldsky Raw Blocks plus Raw Logs is not a verification RPC provider. */
+function isVerificationRpcProvider(provider: IngestProviderId): boolean {
+  return provider !== "goldsky-raw-blocks-logs";
+}
+
+function verificationRpcFallbackProvider(
+  env: DiscoveryIngestEnv,
+  routing: IngestRoutingTable,
+  url: string | null,
+): IngestProviderId {
+  if (url && isAlchemyRpcUrl(url)) return "alchemy-rpc";
+  const rpcProvider = env.DISCOVERY_RPC_PROVIDER?.trim().toLowerCase();
+  if (rpcProvider === "alchemy") return "alchemy-rpc";
+  if (rpcProvider === "quicknode") return "quicknode-block-receipts";
+  const profile = parseIngestProfile(env.DISCOVERY_INGEST_PROFILE);
+  if (profile === "self-hosted") return "self-hosted-node";
+  if (profile === "alchemy-only") return "alchemy-rpc";
+  if (url && !isAlchemyRpcUrl(url)) {
+    if (
+      isVerificationRpcProvider(routing.liveIngestion) &&
+      routing.liveIngestion !== "alchemy-rpc"
+    ) {
+      return routing.liveIngestion;
+    }
+    return "quicknode-block-receipts";
+  }
+  if (isVerificationRpcProvider(routing.stateVerification) && routing.stateVerification !== "alchemy-rpc") {
+    return routing.stateVerification;
+  }
+  return "alchemy-rpc";
+}
+
 export function configuredVerificationProvider(
   env: DiscoveryIngestEnv,
   routing: IngestRoutingTable = resolveIngestRouting(env),
@@ -35,7 +67,7 @@ export function configuredVerificationProvider(
   if (profile === "self-hosted") return "self-hosted-node";
 
   const explicitState = parseIngestProviderId(env.DISCOVERY_INGEST_STATE_PROVIDER);
-  if (explicitState && explicitState !== "goldsky-raw-blocks-logs") {
+  if (explicitState && isVerificationRpcProvider(explicitState)) {
     if (explicitState !== "alchemy-rpc" || !url || isAlchemyRpcUrl(url) || profile === "alchemy-only") {
       return explicitState;
     }
@@ -43,17 +75,26 @@ export function configuredVerificationProvider(
 
   if (profile === "alternative-provider") {
     if (routing.stateVerification === "self-hosted-node") return "self-hosted-node";
-    if (routing.stateVerification !== "alchemy-rpc") return routing.stateVerification;
+    if (routing.stateVerification !== "alchemy-rpc" && isVerificationRpcProvider(routing.stateVerification)) {
+      return routing.stateVerification;
+    }
     return "quicknode-block-receipts";
   }
 
   if (profile === "alchemy-only") return "alchemy-rpc";
 
-  if (url && !isAlchemyRpcUrl(url) && routing.stateVerification === "alchemy-rpc") {
-    if (routing.liveIngestion !== "goldsky-raw-blocks-logs" && routing.liveIngestion !== "alchemy-rpc") {
+  if (url && !isAlchemyRpcUrl(url) && (routing.stateVerification === "alchemy-rpc" || !isVerificationRpcProvider(routing.stateVerification))) {
+    if (
+      isVerificationRpcProvider(routing.liveIngestion) &&
+      routing.liveIngestion !== "alchemy-rpc"
+    ) {
       return routing.liveIngestion;
     }
     return "quicknode-block-receipts";
+  }
+
+  if (!isVerificationRpcProvider(routing.stateVerification)) {
+    return verificationRpcFallbackProvider(env, routing, url);
   }
 
   return routing.stateVerification;

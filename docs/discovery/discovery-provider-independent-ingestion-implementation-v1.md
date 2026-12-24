@@ -62,7 +62,9 @@ Per-capability overrides:
 - `DISCOVERY_INGEST_STATE_PROVIDER`
 - `DISCOVERY_INGEST_METADATA_PROVIDER`
 
-Unprobed capabilities fail closed. Unauthorized QuickNode streams and Goldsky pipelines stay unavailable. Missing verification RPC makes stream-only state and metadata unavailable. Goldsky Raw Blocks plus Raw Logs do not prove receipts; `receiptsPresent` stays false unless receipts are supplied, and checkpoint advancement then requires independent verification.
+Unprobed capabilities fail closed. Unauthorized QuickNode streams and Goldsky pipelines stay unavailable. Missing verification RPC makes stream-only state and metadata unavailable. Explicit Goldsky state or metadata routing cannot label verification fallback as `goldsky-raw-blocks-logs`. Goldsky has no verification RPC. Fallback uses a configured verification RPC provider. If no verification RPC is configured, the route stays unavailable.
+
+Goldsky Raw Blocks plus Raw Logs do not prove receipts. `receiptsPresent` stays false for omitted receipts, `receipts: []`, and dummy receipts. Array presence is not receipt proof. Checkpoint advancement requires actual receipt evidence that covers the block logs, or independent verification.
 
 ## Writer capability defaults
 
@@ -98,13 +100,14 @@ Explicitly unavailable, not fabricated:
 
 ## Offline validation
 
-`pnpm validate:discovery-provider-independence` covers the ten required cases with fixtures only.
+`pnpm validate:discovery-provider-independence` covers the ten required cases with fixtures only. Cases 3 and 4 remain offline fixture switches. They assert that routing, account, and credential changes do not skip checkpoints or duplicate writes.
 
 Existing writer RPC, startup, controls, and Alchemy request-count validators remain the safety baseline.
 
 ## Remaining switching limitations
 
-- Production writer entrypoints are not wired to the ingest layer.
+- Production switching remains offline. Production writer entrypoints are not wired to the ingest layer.
+- Offline cases 3 and 4 switch fixture routing, accounts, and credentials only. They prove checkpoints are not skipped and writes are not duplicated. They do not perform a live provider or account cutover.
 - Production indexing remains `DISCOVERY_RPC_URL` polling.
 - Durable staging, a non-API receiver, and writer consumption of staged windows still need later approval.
 - QuickNode streams and Goldsky pipelines remain unauthorized.

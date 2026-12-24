@@ -52,4 +52,4 @@ Unchanged production sequence, not reordered:
 
 Shared offline ingestion architecture, capability contracts, configurable routing, provider-neutral fallbacks or explicit unavailable status, and fixture-only validation. See `docs/discovery/discovery-provider-independent-ingestion-implementation-v1.md` and `docs/discovery/discovery-provider-resource-requirements-pilots-v1.md`.
 
-Production switching is not live. Writer entrypoints stay on `DISCOVERY_RPC_URL` polling. Durable staging, receiver, and writer consumption remain later approvals.
+Production switching remains offline. Writer entrypoints stay on `DISCOVERY_RPC_URL` polling. Durable staging, receiver, and writer consumption remain later approvals. Offline fixture switching does not wire production ingest.
