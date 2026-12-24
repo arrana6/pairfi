@@ -53,3 +53,13 @@ Unchanged production sequence, not reordered:
 Shared offline ingestion architecture, capability contracts, configurable routing, provider-neutral fallbacks or explicit unavailable status, and fixture-only validation. See `docs/discovery/discovery-provider-independent-ingestion-implementation-v1.md` and `docs/discovery/discovery-provider-resource-requirements-pilots-v1.md`.
 
 Production switching remains offline. Writer entrypoints stay on `DISCOVERY_RPC_URL` polling. Durable staging, receiver, and writer consumption remain later approvals. Offline fixture switching does not wire production ingest.
+
+## Free-first continuation, December 24, 2026
+
+This continuation does not reorder the production sequence. It adds local quota, health, coverage, failover, and a fixture-only Substreams adapter. See:
+
+- `docs/discovery/discovery-free-first-quota-coverage-v1.md`
+- `docs/discovery/discovery-substreams-fit-v1.md`
+- `docs/discovery/discovery-additional-provider-feasibility-v1.md`
+
+Self-hosted node implementation remains deferred. Additional RPC providers are documented only. No live probe, stream, pipeline, or production write was authorized or performed.

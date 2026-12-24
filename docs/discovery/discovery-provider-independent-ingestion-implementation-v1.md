@@ -26,6 +26,7 @@ Normalized adapters:
 - `alchemy-rpc`
 - `quicknode-block-receipts`
 - `goldsky-raw-blocks-logs`
+- `graph-substreams` fixture adapter
 - `self-hosted-node` stub/profile
 
 Every adapter emits the reviewed normalized block record: chain 4663, number, hash, parent hash, timestamp, logs, optional transactions, `receiptsPresent`, source, delivery id, observed time. Adapters do not decode Uniswap events.
@@ -41,6 +42,7 @@ Declared in `lib/discovery/ingest/capabilities.ts`.
 | Alchemy RPC | available, Free 10-block default | available polling | fallback: factory logs + `eth_getCode` | available on `DISCOVERY_RPC_URL` | fallback: ERC-20 `eth_call` |
 | QuickNode Block with Receipts | unprobed | unavailable: stream unauthorized | fallback: receipt logs + verification RPC | unavailable on the stream; fallback to verification RPC | unavailable on the stream; fallback to verification RPC |
 | Goldsky Raw Blocks + Raw Logs | unprobed | unavailable: pipeline unauthorized | fallback: venue logs + verification RPC | unavailable | unavailable |
+| Graph Substreams | unprobed | unavailable: stream unauthorized | fallback: venue logs + verification RPC | unavailable | unavailable |
 | Self-hosted node | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured |
 
 Proprietary APIs without a Discovery equivalent are marked unavailable: `alchemy_getAssetTransfers`, `alchemy_getTokenMetadata`, Goldsky ERC-20 transfers as DEX coverage.
@@ -100,7 +102,7 @@ Explicitly unavailable, not fabricated:
 
 ## Offline validation
 
-`pnpm validate:discovery-provider-independence` covers the ten required cases with fixtures only. Cases 3 and 4 remain offline fixture switches. They assert that routing, account, and credential changes do not skip checkpoints or duplicate writes.
+`pnpm validate:discovery-provider-independence` covers the original ten cases plus quota, isolated budgets, health and failover, coverage reporting, Substreams fail-closed behavior, out-of-order delivery, and unchanged Alchemy-only / multi-provider routing. Cases 3 and 4 remain offline fixture switches. They assert that routing, account, and credential changes do not skip checkpoints or duplicate writes.
 
 Existing writer RPC, startup, controls, and Alchemy request-count validators remain the safety baseline.
 
