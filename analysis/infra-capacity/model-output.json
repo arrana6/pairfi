@@ -1,0 +1,702 @@
+{
+  "meta": {
+    "analysis_date": "2026-12-25",
+    "inventory_date": "2026-12-23",
+    "baseline": "6ae758d",
+    "finalized_head": 144795056,
+    "confirmed_head": 144795048,
+    "head_is_current_live_observation": false,
+    "obsolete_head_not_used": 122049283,
+    "obsolete_pair_count_not_used_as_current": 44783,
+    "current_v2_pair_count": 498,
+    "writer_started": false,
+    "live_provider_requests": false
+  },
+  "reconstruction": {
+    "v2": {
+      "windows": 11461,
+      "catchup_windows": 11417,
+      "near_windows": 44,
+      "getlogs": 6854760,
+      "header_reads": 756426,
+      "timestamp_reads": 31534,
+      "head_reads": 11461,
+      "scanned_slots": 22840500,
+      "near_slots": 8700
+    },
+    "v4": {
+      "windows": 11591,
+      "catchup_windows": 11547,
+      "near_windows": 44,
+      "getlogs": 6930165,
+      "header_reads": 765006,
+      "timestamp_reads": 31835,
+      "head_reads": 11591,
+      "scanned_slots": 23100541,
+      "near_slots": 8741
+    },
+    "v2_cu": 427274020,
+    "v4_cu": 432153380,
+    "combined_cu": 859427400,
+    "accepted_combined_cu": 859427280,
+    "reconstruction_delta_cu": 120,
+    "note": "V4 accepted getLogs 6,930,163 matches a single combined Initialize+Swap query kind, not two separate getLogs. Reconstruction is +120 CU versus the accepted 859,427,280 because V4 getLogs reconstruct as 6,930,165."
+  },
+  "range_scenarios": [
+    {
+      "getlogs_cap": 10,
+      "cu": 859427400,
+      "getlogs": 13784925,
+      "fits_alchemy_free_month": false,
+      "hours_300": 795.7661111111111,
+      "hours_1000": 238.72983333333335,
+      "hours_2000": 119.36491666666667,
+      "hours_10000": 23.872983333333334,
+      "payg_usd": 401.74,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 100,
+      "cu": 115041540,
+      "getlogs": 1378494,
+      "fits_alchemy_free_month": false,
+      "hours_300": 106.51994444444445,
+      "hours_1000": 31.955983333333332,
+      "hours_2000": 15.977991666666666,
+      "hours_10000": 3.1955983333333333,
+      "payg_usd": 57.52,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 200,
+      "cu": 73686900,
+      "getlogs": 689250,
+      "fits_alchemy_free_month": false,
+      "hours_300": 68.2286111111111,
+      "hours_1000": 20.46858333333333,
+      "hours_2000": 10.234291666666666,
+      "hours_10000": 2.0468583333333332,
+      "payg_usd": 36.84,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 500,
+      "cu": 48888660,
+      "getlogs": 275946,
+      "fits_alchemy_free_month": false,
+      "hours_300": 45.26727777777778,
+      "hours_1000": 13.580183333333334,
+      "hours_2000": 6.790091666666667,
+      "hours_10000": 1.3580183333333333,
+      "payg_usd": 24.44,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 1000,
+      "cu": 40622340,
+      "getlogs": 138174,
+      "fits_alchemy_free_month": false,
+      "hours_300": 37.613277777777775,
+      "hours_1000": 11.283983333333332,
+      "hours_2000": 5.641991666666666,
+      "hours_10000": 1.1283983333333334,
+      "payg_usd": 20.31,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 2000,
+      "cu": 36489180,
+      "getlogs": 69288,
+      "fits_alchemy_free_month": false,
+      "hours_300": 33.78627777777778,
+      "hours_1000": 10.135883333333334,
+      "hours_2000": 5.067941666666667,
+      "hours_10000": 1.0135883333333333,
+      "payg_usd": 18.24,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": 10000,
+      "cu": 36489180,
+      "getlogs": 69288,
+      "fits_alchemy_free_month": false,
+      "hours_300": 33.78627777777778,
+      "hours_1000": 10.135883333333334,
+      "hours_2000": 5.067941666666667,
+      "hours_10000": 1.0135883333333333,
+      "payg_usd": 18.24,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    },
+    {
+      "getlogs_cap": null,
+      "cu": 36489180,
+      "getlogs": 69288,
+      "fits_alchemy_free_month": false,
+      "hours_300": 33.78627777777778,
+      "hours_1000": 10.135883333333334,
+      "hours_2000": 5.067941666666667,
+      "hours_10000": 1.0135883333333333,
+      "payg_usd": 18.24,
+      "label": "estimate reconstructed from writer windowing; paid ranges unprobed"
+    }
+  ],
+  "accepted_paid_2000_cu": 36489160,
+  "reconstructed_paid_2000_cu": 36489180,
+  "staylive": {
+    "blocks_per_day": 561000,
+    "getlogs_only_10block_cu_s": 350.625,
+    "getlogs_only_10block_cu_month": 908820000,
+    "full_staylive_10block_cu_s": 827.22,
+    "full_staylive_10block_cu_day": 71471400,
+    "full_staylive_10block_cu_month": 2144142000,
+    "overhead_cu_s": 476.595,
+    "accepted_paid_200_staylive_cu_s": 494.12,
+    "reconciled_paid_200_full_staylive_cu_s": 494.12625,
+    "paid_200_reconciliation": "Accepted 494.12 CU/s equals full 10-block stay-live overhead 476.595 plus 200-block getLogs-only 17.53125.",
+    "range_scaled": {
+      "10": {
+        "provider_cap": 10,
+        "staylive_page_blocks": 10,
+        "getlogs_only_cu_s": 350.625,
+        "full_staylive_cu_s_if_overhead_unchanged": 827.22,
+        "full_staylive_cu_month_if_overhead_unchanged": 2144154240
+      },
+      "100": {
+        "provider_cap": 100,
+        "staylive_page_blocks": 100,
+        "getlogs_only_cu_s": 35.0625,
+        "full_staylive_cu_s_if_overhead_unchanged": 511.6575,
+        "full_staylive_cu_month_if_overhead_unchanged": 1326216240
+      },
+      "200": {
+        "provider_cap": 200,
+        "staylive_page_blocks": 200,
+        "getlogs_only_cu_s": 17.53125,
+        "full_staylive_cu_s_if_overhead_unchanged": 494.12625,
+        "full_staylive_cu_month_if_overhead_unchanged": 1280775240
+      },
+      "500": {
+        "provider_cap": 500,
+        "staylive_page_blocks": 200,
+        "getlogs_only_cu_s": 17.53125,
+        "full_staylive_cu_s_if_overhead_unchanged": 494.12625,
+        "full_staylive_cu_month_if_overhead_unchanged": 1280775240
+      },
+      "1000": {
+        "provider_cap": 1000,
+        "staylive_page_blocks": 200,
+        "getlogs_only_cu_s": 17.53125,
+        "full_staylive_cu_s_if_overhead_unchanged": 494.12625,
+        "full_staylive_cu_month_if_overhead_unchanged": 1280775240
+      },
+      "2000": {
+        "provider_cap": 2000,
+        "staylive_page_blocks": 200,
+        "getlogs_only_cu_s": 17.53125,
+        "full_staylive_cu_s_if_overhead_unchanged": 494.12625,
+        "full_staylive_cu_month_if_overhead_unchanged": 1280775240
+      }
+    },
+    "fits_alchemy_free_300_cu_s": false,
+    "fits_alchemy_free_30m_month": false,
+    "every_block_header_cu_month": 336600000
+  },
+  "catalog_worst_case": {
+    "rows": [
+      {
+        "venue": "v2",
+        "start": 8928,
+        "span": 144786121,
+        "cap": 10,
+        "pages": 14478613,
+        "getlogs": 43435839,
+        "cu": 2606150340,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v2",
+        "start": 8928,
+        "span": 144786121,
+        "cap": 100,
+        "pages": 1447862,
+        "getlogs": 4343586,
+        "cu": 260615160,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v2",
+        "start": 8928,
+        "span": 144786121,
+        "cap": 200,
+        "pages": 723931,
+        "getlogs": 2171793,
+        "cu": 130307580,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v2",
+        "start": 8928,
+        "span": 144786121,
+        "cap": 2000,
+        "pages": 72394,
+        "getlogs": 217182,
+        "cu": 13030920,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v2",
+        "start": 8928,
+        "span": 144786121,
+        "cap": 500000,
+        "pages": 290,
+        "getlogs": 870,
+        "cu": 52200,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v4",
+        "start": 9070,
+        "span": 144785979,
+        "cap": 10,
+        "pages": 14478598,
+        "getlogs": 43435794,
+        "cu": 2606147640,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v4",
+        "start": 9070,
+        "span": 144785979,
+        "cap": 100,
+        "pages": 1447860,
+        "getlogs": 4343580,
+        "cu": 260614800,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v4",
+        "start": 9070,
+        "span": 144785979,
+        "cap": 200,
+        "pages": 723930,
+        "getlogs": 2171790,
+        "cu": 130307400,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v4",
+        "start": 9070,
+        "span": 144785979,
+        "cap": 2000,
+        "pages": 72393,
+        "getlogs": 217179,
+        "cu": 13030740,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      },
+      {
+        "venue": "v4",
+        "start": 9070,
+        "span": 144785979,
+        "cap": 500000,
+        "pages": 290,
+        "getlogs": 870,
+        "cu": 52200,
+        "label": "worst case; history cursors absent; not a rebuild plan"
+      }
+    ]
+  },
+  "v2_trade_replay_worst_case": {
+    "label": "worst-case labels, not remaining-job measurements",
+    "events_cursor": "absent",
+    "historical_v2_event_rows": 0,
+    "obsolete_44783_pair_free_10block_live_gap": {
+      "windows": 113745,
+      "getlogs": 7643664000,
+      "cu": 458619840000,
+      "accepted_cu": 458616211200,
+      "note": "Accepted catch-up note used 44,783 pairs. Current catalog is 498."
+    },
+    "current_498_pair_free_10block_live_gap": {
+      "windows": 113745,
+      "getlogs": 88721100,
+      "cu": 5323266000
+    },
+    "current_498_pair_assumed_200block_live_gap": {
+      "windows": 113745,
+      "getlogs": 4436055,
+      "cu": 266163300
+    },
+    "topic_scan_alternative": "If topic scan is later proven complete, V2 trade replay can avoid per-chunk address filters. Topic-scan completeness is unproven."
+  },
+  "liquidity_and_metrics": {
+    "liquidity_snapshot_rows": 0,
+    "v2_reserves_null": 498,
+    "v4_liquidity_usd_null": 1586,
+    "one_shot_catalog_eth_call_cu": 41680,
+    "catalog_snapshot_v2_reserves_v4_slot0_liquidity_cu": 73400,
+    "candles": "retained only 2026-11-23/24",
+    "v2_metric_buckets": 241,
+    "v4_metric_buckets": 0,
+    "label": "41,680 CU is a one-call-per-market lower bound. 73,400 CU is V2 getReserves plus V4 getSlot0 and getLiquidity. Historical rebuild unmeasured."
+  },
+  "contract_identification": {
+    "assumed_lookups_per_day": 200,
+    "cu_per_lookup": 105,
+    "cu_per_day": 21000,
+    "cu_per_month": 630000,
+    "methods": [
+      "eth_chainId",
+      "eth_blockNumber",
+      "eth_getCode",
+      "eth_call"
+    ],
+    "label": "assumption from alchemy-catchup-budget.ts SEARCH_LOOKUPS_PER_DAY; not a measured production rate",
+    "isolation": "read-path identification; must not share trading send quota"
+  },
+  "user_facing_and_trading": {
+    "research_graph_passport_portfolio": {
+      "primary_source": "canonical PostgreSQL read path",
+      "chain_rpc": "not required for ordinary reads if coverage is complete",
+      "freshness_depends_on": "writer catch-up and stay-live; currently writer unstarted",
+      "label": "product requirement; live user traffic unmeasured"
+    },
+    "trading_autopilot_agents": {
+      "isolation": "trading quota domain separate from discovery",
+      "uniswap_api_rps": 6,
+      "uniswap_role": "optional trading API, not discovery infrastructure",
+      "discovery_rpc_must_not_inherit": [
+        "ROBINHOOD_MAINNET_RPC_URL",
+        "PAIRFI_LIVE_RPC_URL",
+        "public Robinhood RPC"
+      ],
+      "label": "planned product workload; production trading not claimed"
+    }
+  },
+  "providers": {
+    "alchemy_free": {
+      "unit": "compute-units",
+      "monthly": 30000000,
+      "getlogs_if_all_cu_spent_on_getlogs": 500000,
+      "guaranteed": true,
+      "live_capabilities": "previously bounded-validated dedicated discovery RPC; Free 10-block and 300 CU/s remain writer defaults"
+    },
+    "drpc_free": {
+      "unit": "compute-units",
+      "monthly": 50000000,
+      "guaranteed": false,
+      "reason": "cutoff and method capabilities unconfirmed"
+    },
+    "validation_cloud_free": {
+      "unit": "compute-units",
+      "monthly": 50000000,
+      "documented_getlogs_cu": 80,
+      "getlogs_if_all_cu_spent_on_getlogs": 625000,
+      "guaranteed": false,
+      "reason": "cutoff and method capabilities unconfirmed"
+    },
+    "chainstack_free": {
+      "unit": "request-units",
+      "monthly": 3000000,
+      "extra_usage": "disabled",
+      "archive": "full node; archive paid Growth",
+      "guaranteed": "limited documented Developer allocation; 100-block getLogs and 25 RPS still need confirmation"
+    },
+    "graph_free": {
+      "unit": "processed-blocks",
+      "monthly_blocks": 7000000,
+      "monthly_egress_bytes": 5368709120,
+      "days_of_chain_at_561k": 12.48,
+      "days_if_0_1s_blocks": 8.1,
+      "share_of_monthly_chain_growth": 0.4159,
+      "guaranteed": "documented Free plan; live stream unverified; processing multipliers unverified"
+    },
+    "pinax_free": {
+      "unit": "usd-shared",
+      "monthly_usd": 25.0,
+      "blocks_if_all_usd_on_processing_egress_ignored": 14285714,
+      "rpc_requests_if_all_usd_on_rpc": 4166666,
+      "guaranteed": false,
+      "reason": "fixture adapters only; live RPC/Substreams unverified"
+    },
+    "quicknode": {
+      "guaranteed": false,
+      "reason": "remaining credits, expiry, hard limits unconfirmed"
+    },
+    "goldsky": {
+      "guaranteed": false,
+      "reason": "expiry and consumption limits unconfirmed; starter cannot run Raw Blocks + Raw Logs together"
+    },
+    "uniswap": {
+      "unit": "requests-per-second",
+      "rps": 6,
+      "role": "optional trading only"
+    }
+  },
+  "alchemy_runway": {
+    "credits_granted": false,
+    "ledger_status": "previous ledger recorded Alchemy startup credits as unavailable; this model prices hypothetical $5,000 and $10,000 scenarios only",
+    "staylive_payg_usd_month": 979.86,
+    "staylive_faq_usd_month": 1125.67,
+    "catchup_10block_payg_usd": 401.74,
+    "catchup_2000_payg_usd": 18.24,
+    "free_month_cannot_finish_catchup": true,
+    "credit_scenarios": [
+      {
+        "credits_usd": 5000,
+        "support_months": 6,
+        "monthly_credit_budget_usd": 833.33,
+        "covers_10block_staylive_payg": false,
+        "staylive_months_if_all_credits_on_staylive": 5.1,
+        "status": "hypothetical credits; not granted"
+      },
+      {
+        "credits_usd": 5000,
+        "support_months": 12,
+        "monthly_credit_budget_usd": 416.67,
+        "covers_10block_staylive_payg": false,
+        "staylive_months_if_all_credits_on_staylive": 5.1,
+        "status": "hypothetical credits; not granted"
+      },
+      {
+        "credits_usd": 10000,
+        "support_months": 6,
+        "monthly_credit_budget_usd": 1666.67,
+        "covers_10block_staylive_payg": true,
+        "staylive_months_if_all_credits_on_staylive": 10.21,
+        "status": "hypothetical credits; not granted"
+      },
+      {
+        "credits_usd": 10000,
+        "support_months": 12,
+        "monthly_credit_budget_usd": 833.33,
+        "covers_10block_staylive_payg": false,
+        "staylive_months_if_all_credits_on_staylive": 10.21,
+        "status": "hypothetical credits; not granted"
+      }
+    ],
+    "throughput_scenarios": [
+      {
+        "cu_s": 300,
+        "hours_free_10block_catchup": 795.77,
+        "hours_assumed_2000_catchup": 33.79,
+        "monthly_cu_if_saturated": 777600000,
+        "staylive_headroom_cu_s": -527.22
+      },
+      {
+        "cu_s": 1000,
+        "hours_free_10block_catchup": 238.73,
+        "hours_assumed_2000_catchup": 10.14,
+        "monthly_cu_if_saturated": 2592000000,
+        "staylive_headroom_cu_s": 172.78
+      },
+      {
+        "cu_s": 2000,
+        "hours_free_10block_catchup": 119.36,
+        "hours_assumed_2000_catchup": 5.07,
+        "monthly_cu_if_saturated": 5184000000,
+        "staylive_headroom_cu_s": 1172.78
+      },
+      {
+        "cu_s": 10000,
+        "hours_free_10block_catchup": 23.87,
+        "hours_assumed_2000_catchup": 1.01,
+        "monthly_cu_if_saturated": 25920000000,
+        "staylive_headroom_cu_s": 9172.78
+      }
+    ],
+    "six_month_staylive_payg_usd": 5879.18,
+    "twelve_month_staylive_payg_usd": 11758.37,
+    "note": "CU/s changes duration, not the CU bill of a fixed job. Credit runway is a CU and dollar question."
+  },
+  "paid_expansion": {
+    "rows": [
+      {
+        "budget_usd_month": 50,
+        "alchemy_payg_cu": 100000000,
+        "alchemy_covers_10block_staylive": false,
+        "pinax_pro_available": true,
+        "pinax_pro_blocks_if_all_included_on_processing": 114285714,
+        "chainstack_growth_archive_available": true,
+        "graph_scaling_price": "unknown; not in repository evidence"
+      },
+      {
+        "budget_usd_month": 100,
+        "alchemy_payg_cu": 200000000,
+        "alchemy_covers_10block_staylive": false,
+        "pinax_pro_available": true,
+        "pinax_pro_blocks_if_all_included_on_processing": 114285714,
+        "chainstack_growth_archive_available": true,
+        "graph_scaling_price": "unknown; not in repository evidence"
+      },
+      {
+        "budget_usd_month": 250,
+        "alchemy_payg_cu": 522222222,
+        "alchemy_covers_10block_staylive": false,
+        "pinax_pro_available": true,
+        "pinax_pro_blocks_if_all_included_on_processing": 114285714,
+        "chainstack_growth_archive_available": true,
+        "graph_scaling_price": "unknown; not in repository evidence"
+      },
+      {
+        "budget_usd_month": 500,
+        "alchemy_payg_cu": 1077777777,
+        "alchemy_covers_10block_staylive": false,
+        "pinax_pro_available": true,
+        "pinax_pro_blocks_if_all_included_on_processing": 114285714,
+        "chainstack_growth_archive_available": true,
+        "graph_scaling_price": "unknown; not in repository evidence"
+      }
+    ],
+    "staylive_10block_payg_usd": 979.86,
+    "first_paid_upgrade_if_funding": {
+      "historical_extraction": "Pinax Pro $49 / $200 included, after live capability verification; Graph Scaling price unknown",
+      "rpc_staylive": "No $50-$500 Alchemy PAYG budget covers 2.144B CU 10-block stay-live (~$980). Range lift plus overhead reduction is required before a sub-$500 RPC stay-live budget is plausible.",
+      "archive_verification": "Chainstack Growth $49 documented for archive; live archive still unprobed",
+      "purchases_authorized": false
+    }
+  },
+  "growth_sensitivity": {
+    "label": "MODEL GROWTH, not an observed 2026-12-25 head",
+    "days_since_inventory": 2,
+    "assumed_growth_blocks": 1122000,
+    "modeled_confirmed_head": 145917048,
+    "accepted_snapshot_unchanged": {
+      "finalized_head": 144795056,
+      "confirmed_head": 144795048,
+      "live_catchup_cu": 859427280
+    },
+    "sensitivity_10block_cu": 901584680,
+    "sensitivity_2000block_cu": 38286320
+  },
+  "workloads": [
+    {
+      "id": 1,
+      "name": "Existing historical backlog",
+      "class": "immediate",
+      "v2_span": 22748820,
+      "v4_span": 23007821,
+      "alchemy_cu_free_10block": 859427280,
+      "alchemy_cu_assumed_2000": 36489160,
+      "evidence": "accepted offline recalculation at confirmed head 144795048; inventory 2026-12-23"
+    },
+    {
+      "id": 2,
+      "name": "Complete protocol history from verified deployment starts",
+      "class": "immediate coverage gap; product requirement for completeness",
+      "v2_start": 8928,
+      "v4_start": 9070,
+      "v3_start": null,
+      "span_from_8928": 144786121,
+      "processed_blocks_if_one_shared_pass": 144786121,
+      "evidence": "starts proven; pre-121266000 coverage unproven in database"
+    },
+    {
+      "id": 3,
+      "name": "Continuous near-head indexing",
+      "class": "immediate once writer activation is separately approved",
+      "cu_s": 827.22,
+      "cu_month": 2144142000,
+      "evidence": "offline stay-live model; independent of obsolete 122.05M head"
+    },
+    {
+      "id": 4,
+      "name": "Canonical block/header verification",
+      "class": "immediate integrity requirement",
+      "every_block_header_cu_month": 336600000,
+      "stored_canonical_rows": 219026,
+      "evidence": "inventory sparse CanonicalBlock sample; parent-link walk skipped"
+    },
+    {
+      "id": 5,
+      "name": "Uniswap V2/V3/V4 market discovery and event ingestion",
+      "class": "immediate for V2/V4 discovery; V3 planned/off",
+      "catalog": {
+        "v2": 498,
+        "v3": 0,
+        "v4": 1586
+      },
+      "v3_cost": "unknown; start block unproven; not estimated",
+      "evidence": "inventory catalog counts; live catch-up does not complete V2 trades"
+    },
+    {
+      "id": 6,
+      "name": "Historical replay and recovery gaps",
+      "class": "immediate gaps",
+      "v2_events_cursor": "absent",
+      "v4_retention_gap_after": 121514685,
+      "v4_unretained_later_swaps": 87904,
+      "uncovered_prefixes": {
+        "v2": 122499,
+        "v4": 49378
+      },
+      "evidence": "inventory; remaining V2 trade work unmeasured"
+    },
+    {
+      "id": 7,
+      "name": "Liquidity, prices, candles and market metrics",
+      "class": "immediate rebuild; planned continuous metrics",
+      "one_shot_eth_call_cu": 41680,
+      "catalog_snapshot_v2_reserves_v4_slot0_liquidity_cu": 73400,
+      "evidence": "snapshots empty; candles only 2026-11-23/24"
+    },
+    {
+      "id": 8,
+      "name": "Contract-address identification",
+      "class": "planned/read-path",
+      "model": {
+        "assumed_lookups_per_day": 200,
+        "cu_per_lookup": 105,
+        "cu_per_day": 21000,
+        "cu_per_month": 630000,
+        "methods": [
+          "eth_chainId",
+          "eth_blockNumber",
+          "eth_getCode",
+          "eth_call"
+        ],
+        "label": "assumption from alchemy-catchup-budget.ts SEARCH_LOOKUPS_PER_DAY; not a measured production rate",
+        "isolation": "read-path identification; must not share trading send quota"
+      }
+    },
+    {
+      "id": 9,
+      "name": "User-facing research, Graph, Passport and portfolio",
+      "class": "planned product",
+      "model": {
+        "primary_source": "canonical PostgreSQL read path",
+        "chain_rpc": "not required for ordinary reads if coverage is complete",
+        "freshness_depends_on": "writer catch-up and stay-live; currently writer unstarted",
+        "label": "product requirement; live user traffic unmeasured"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Isolated trading, autopilot and agent RPC",
+      "class": "planned product; isolated from discovery",
+      "model": {
+        "isolation": "trading quota domain separate from discovery",
+        "uniswap_api_rps": 6,
+        "uniswap_role": "optional trading API, not discovery infrastructure",
+        "discovery_rpc_must_not_inherit": [
+          "ROBINHOOD_MAINNET_RPC_URL",
+          "PAIRFI_LIVE_RPC_URL",
+          "public Robinhood RPC"
+        ],
+        "label": "planned product workload; production trading not claimed"
+      }
+    }
+  ],
+  "zero_paid_coverage": {
+    "can_finish_live_catchup_on_alchemy_free": false,
+    "can_stay_live_on_alchemy_free": false,
+    "graph_free_covers_monthly_chain_growth": false,
+    "unverified_providers_excluded_from_guarantee": [
+      "drpc",
+      "validation-cloud",
+      "pinax",
+      "quicknode",
+      "goldsky"
+    ],
+    "meaningful_zero_paid": "Development, offline validation, bounded probes after approval, and slow incomplete historical slices. Not complete V2/V3/V4 history, not unrestricted stay-live indexing, not trading eligibility."
+  }
+}
