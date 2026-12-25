@@ -1,0 +1,43 @@
+{
+  "analysis_date": "2026-12-25",
+  "accepted_rpc_baseline_commit": "e3a3349",
+  "notes": "Null Agent 4/5 fields keep labeled defaults. Fill measured values later without rebuilding the RPC baseline.",
+  "chain_rate": {
+    "writer_blocks_per_day": 561000,
+    "writer_blocks_per_month": 16830000,
+    "graph_dashboard_blocks_per_month": 24000000,
+    "active_scenario": "both"
+  },
+  "agent4_substreams": {
+    "processing_multiplier": null,
+    "default_processing_multiplier": 1.0,
+    "egress_bytes_per_block": null,
+    "default_egress_bytes_per_block": 1000,
+    "replay_overhead_fraction": null,
+    "default_replay_overhead_fraction": 0.05,
+    "shared_module_billed_once": null,
+    "default_shared_module_billed_once": true,
+    "source": "unmeasured; Agent 4 findings slot"
+  },
+  "agent5_providers": {
+    "graph_scaling_independently_verified": false,
+    "graph_scaling_usd_month": 100,
+    "graph_scaling_processed_blocks": 155000000,
+    "graph_scaling_egress_gib": 500,
+    "graph_scaling_workers": 15,
+    "graph_scaling_streams": 5,
+    "graph_scaling_evidence": "owner-reported Graph Market dashboard; not independently verified commercial terms",
+    "pinax_pro_usd_month": 49,
+    "pinax_pro_included_usd": 200,
+    "pinax_pro_overage_semantics": "unknown",
+    "pinax_live_verified": false,
+    "pinax_free_live_verified": false,
+    "source": "Agent 5 findings slot"
+  },
+  "verification": {
+    "every_block_header_cu": 20,
+    "sample_rate": 0.10,
+    "sample_rate_status": "assumption; unchosen for adoption",
+    "alchemy_free_cu_month": 30000000
+  }
+}

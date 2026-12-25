@@ -35,12 +35,28 @@ Two days of modeled chain growth after the inventory, at `561,000` blocks/day, i
 | `analysis/infra-capacity/model.py` | Reproducible model |
 | `analysis/infra-capacity/validate_model.py` | Offline numerical checks |
 | `analysis/infra-capacity/model-output.json` | Last model output |
+| `docs/infra-capacity/hybrid-strategy-v2.md` | Supplementary hybrid capacity and cost |
+| `docs/infra-capacity/canonical-verification-cost-v2.md` | Verification cost drivers and safe optimizations |
+| `docs/infra-capacity/alchemy-credit-runway-v2.md` | `$5K` / `$10K` / `$15K` runway, current and optimized |
+| `docs/infra-capacity/alchemy-meeting-brief-v3.md` | Meeting brief with optimized scenarios |
+| `docs/infra-capacity/numerical-review-v2.md` | Independent review of the supplementary model |
+| `analysis/infra-capacity/hybrid_model.py` | Hybrid model; preserves `e3a3349` RPC figures |
+| `analysis/infra-capacity/sensitivity-inputs.json` | Agent 4 / Agent 5 finding slots |
+| `analysis/infra-capacity/validate_hybrid.py` | Offline hybrid checks |
+| `analysis/infra-capacity/hybrid-model-output.json` | Last hybrid model output |
 
-Reproduce:
+Reproduce the accepted RPC baseline:
 
 ```bash
 python3 analysis/infra-capacity/model.py
 python3 analysis/infra-capacity/validate_model.py
+```
+
+Reproduce the supplementary hybrid model:
+
+```bash
+python3 analysis/infra-capacity/hybrid_model.py
+python3 analysis/infra-capacity/validate_hybrid.py
 ```
 
 ## Headline findings

@@ -1,0 +1,706 @@
+{
+  "meta": {
+    "analysis_date": "2026-12-25",
+    "accepted_rpc_baseline_commit": "e3a3349",
+    "inventory_date": "2026-12-23",
+    "finalized_head": 144795056,
+    "confirmed_head": 144795048,
+    "head_is_current_live_observation": false,
+    "live_provider_requests": false,
+    "accepted_rpc_figures_preserved": {
+      "live_catchup_cu": 859427280,
+      "paid_2000_catchup_cu": 36489160,
+      "staylive_cu_month": 2144142000,
+      "staylive_cu_s": 827.22,
+      "staylive_200_cu_month": 1280763000
+    }
+  },
+  "inputs": {
+    "analysis_date": "2026-12-25",
+    "accepted_rpc_baseline_commit": "e3a3349",
+    "notes": "Null Agent 4/5 fields keep labeled defaults. Fill measured values later without rebuilding the RPC baseline.",
+    "chain_rate": {
+      "writer_blocks_per_day": 561000,
+      "writer_blocks_per_month": 16830000,
+      "graph_dashboard_blocks_per_month": 24000000,
+      "active_scenario": "both"
+    },
+    "agent4_substreams": {
+      "processing_multiplier": null,
+      "default_processing_multiplier": 1.0,
+      "egress_bytes_per_block": null,
+      "default_egress_bytes_per_block": 1000,
+      "replay_overhead_fraction": null,
+      "default_replay_overhead_fraction": 0.05,
+      "shared_module_billed_once": null,
+      "default_shared_module_billed_once": true,
+      "source": "unmeasured; Agent 4 findings slot"
+    },
+    "agent5_providers": {
+      "graph_scaling_independently_verified": false,
+      "graph_scaling_usd_month": 100,
+      "graph_scaling_processed_blocks": 155000000,
+      "graph_scaling_egress_gib": 500,
+      "graph_scaling_workers": 15,
+      "graph_scaling_streams": 5,
+      "graph_scaling_evidence": "owner-reported Graph Market dashboard; not independently verified commercial terms",
+      "pinax_pro_usd_month": 49,
+      "pinax_pro_included_usd": 200,
+      "pinax_pro_overage_semantics": "unknown",
+      "pinax_live_verified": false,
+      "pinax_free_live_verified": false,
+      "source": "Agent 5 findings slot"
+    },
+    "verification": {
+      "every_block_header_cu": 20,
+      "sample_rate": 0.1,
+      "sample_rate_status": "assumption; unchosen for adoption",
+      "alchemy_free_cu_month": 30000000
+    }
+  },
+  "resolved_agent4_defaults": {
+    "processing_multiplier": 1.0,
+    "processing_multiplier_source": "default assumption",
+    "egress_bytes_per_block": 1000,
+    "egress_source": "default assumption",
+    "replay_overhead_fraction": 0.05,
+    "replay_source": "default assumption",
+    "shared_module_billed_once": true,
+    "shared_source": "default assumption"
+  },
+  "chain_scenarios": [
+    {
+      "id": "writer_561k",
+      "blocks_per_day": 561000,
+      "blocks_per_month": 16830000,
+      "evidence": "accepted writer/offline model rate"
+    },
+    {
+      "id": "dashboard_24m",
+      "blocks_per_day": 800000.0,
+      "blocks_per_month": 24000000,
+      "evidence": "Graph dashboard / feasibility note ~24M blocks/month; owner-reported network growth, not a 2026-12-25 live measurement"
+    }
+  ],
+  "accepted_staylive_reconstruction": {
+    "blocks_per_day": 561000,
+    "getlogs_cap": 10,
+    "windows": 2805,
+    "getlogs_cu": 30294000,
+    "window_header_cu": 7293000,
+    "head_cu": 224400,
+    "timestamp_cu": 22440000,
+    "v4_tx_cu": 11220000,
+    "daily_cu": 71471400,
+    "cu_s": 827.2152777777778,
+    "month_cu": 2144142000,
+    "payg_usd": 979.86
+  },
+  "accepted_200block_staylive_reconstruction": {
+    "blocks_per_day": 561000,
+    "getlogs_cap": 200,
+    "windows": 2805,
+    "getlogs_cu": 1514700,
+    "window_header_cu": 7293000,
+    "head_cu": 224400,
+    "timestamp_cu": 22440000,
+    "v4_tx_cu": 11220000,
+    "daily_cu": 42692100,
+    "cu_s": 494.12152777777777,
+    "month_cu": 1280763000,
+    "payg_usd": 591.34
+  },
+  "dashboard_rate_staylive_sensitivity": {
+    "note": "Sensitivity only. Does not replace accepted 827.22 CU/s writer-rate stay-live.",
+    "10block": {
+      "blocks_per_day": 800000,
+      "getlogs_cap": 10,
+      "windows": 4000,
+      "getlogs_cu": 43200000,
+      "window_header_cu": 10400000,
+      "head_cu": 320000,
+      "timestamp_cu": 32000000,
+      "v4_tx_cu": 16000000,
+      "daily_cu": 101920000,
+      "cu_s": 1179.6296296296296,
+      "month_cu": 3057600000,
+      "payg_usd": 1390.92
+    },
+    "200block": {
+      "blocks_per_day": 800000,
+      "getlogs_cap": 200,
+      "windows": 4000,
+      "getlogs_cu": 2160000,
+      "window_header_cu": 10400000,
+      "head_cu": 320000,
+      "timestamp_cu": 32000000,
+      "v4_tx_cu": 16000000,
+      "daily_cu": 60880000,
+      "cu_s": 704.6296296296297,
+      "month_cu": 1826400000,
+      "payg_usd": 836.88
+    }
+  },
+  "optimized_rpc_sensitivity": {
+    "base": {
+      "blocks_per_day": 561000,
+      "getlogs_cap": 10,
+      "windows": 2805,
+      "getlogs_cu": 30294000,
+      "window_header_cu": 7293000,
+      "head_cu": 224400,
+      "timestamp_cu": 22440000,
+      "v4_tx_cu": 11220000,
+      "daily_cu": 71471400,
+      "cu_s": 827.2152777777778,
+      "month_cu": 2144142000,
+      "payg_usd": 979.86
+    },
+    "rows": [
+      {
+        "case": "accepted_current",
+        "daily_cu": 71471400,
+        "cu_s": 827.2152777777778,
+        "month_cu": 2144142000,
+        "payg_usd": 979.86,
+        "status": "accepted baseline"
+      },
+      {
+        "case": "hash_checked_timestamp_coalesce",
+        "daily_cu": 60251400,
+        "cu_s": 697.3541666666666,
+        "month_cu": 1807542000,
+        "payg_usd": 828.39,
+        "status": "DISCUSSION REQUIRED; not adopted"
+      },
+      {
+        "case": "plus_coalesced_window_headers",
+        "daily_cu": 56604900,
+        "cu_s": 655.1493055555555,
+        "month_cu": 1698147000,
+        "payg_usd": 779.17,
+        "status": "DISCUSSION REQUIRED; not adopted"
+      },
+      {
+        "case": "plus_receipt_from_after_identity_proof",
+        "daily_cu": 45384900,
+        "cu_s": 525.2881944444445,
+        "month_cu": 1361547000,
+        "payg_usd": 627.7,
+        "status": "DISCUSSION REQUIRED; not adopted"
+      }
+    ]
+  },
+  "history_blocks": 144786121,
+  "egress_sensitivity": [
+    {
+      "bytes_per_block": 200,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 26843545.6,
+        "binding_blocks": 7000000,
+        "binds_on": "processed-blocks",
+        "bytes_per_block": 200
+      },
+      "graph_scaling": {
+        "processed_block_cap": 155000000,
+        "egress_block_cap": 2684354560.0,
+        "binding_blocks": 155000000,
+        "binds_on": "processed-blocks",
+        "bytes_per_block": 200
+      },
+      "history_egress_bytes": 28957224200,
+      "history_egress_gib": 26.96851659566164,
+      "pinax_history_egress_usd": 3.9505,
+      "pinax_free_mixed_blocks": 14066400,
+      "pinax_pro_mixed_blocks": 112531202
+    },
+    {
+      "bytes_per_block": 1000,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 5368709.12,
+        "binding_blocks": 5368709.12,
+        "binds_on": "egress",
+        "bytes_per_block": 1000
+      },
+      "graph_scaling": {
+        "processed_block_cap": 155000000,
+        "egress_block_cap": 536870912.0,
+        "binding_blocks": 155000000,
+        "binds_on": "processed-blocks",
+        "bytes_per_block": 1000
+      },
+      "history_egress_bytes": 144786121000,
+      "history_egress_gib": 134.8425829783082,
+      "pinax_history_egress_usd": 19.7523,
+      "pinax_free_mixed_blocks": 13252586,
+      "pinax_pro_mixed_blocks": 106020692
+    },
+    {
+      "bytes_per_block": 4000,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 1342177.28,
+        "binding_blocks": 1342177.28,
+        "binds_on": "egress",
+        "bytes_per_block": 4000
+      },
+      "graph_scaling": {
+        "processed_block_cap": 155000000,
+        "egress_block_cap": 134217728.0,
+        "binding_blocks": 134217728.0,
+        "binds_on": "egress",
+        "bytes_per_block": 4000
+      },
+      "history_egress_bytes": 579144484000,
+      "history_egress_gib": 539.3703319132328,
+      "pinax_history_egress_usd": 79.0093,
+      "pinax_free_mixed_blocks": 10889939,
+      "pinax_pro_mixed_blocks": 87119517
+    },
+    {
+      "bytes_per_block": 16000,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 335544.32,
+        "binding_blocks": 335544.32,
+        "binds_on": "egress",
+        "bytes_per_block": 16000
+      },
+      "graph_scaling": {
+        "processed_block_cap": 155000000,
+        "egress_block_cap": 33554432.0,
+        "binding_blocks": 33554432.0,
+        "binds_on": "egress",
+        "bytes_per_block": 16000
+      },
+      "history_egress_bytes": 2316577936000,
+      "history_egress_gib": 2157.481327652931,
+      "pinax_history_egress_usd": 316.0373,
+      "pinax_free_mixed_blocks": 6356814,
+      "pinax_pro_mixed_blocks": 50854517
+    }
+  ],
+  "replay_sensitivity": [
+    {
+      "replay": 0.0,
+      "billed_history": 144786121.0
+    },
+    {
+      "replay": 0.05,
+      "billed_history": 152025427.05
+    },
+    {
+      "replay": 0.1,
+      "billed_history": 159264733.10000002
+    },
+    {
+      "replay": 0.25,
+      "billed_history": 180982651.25
+    }
+  ],
+  "multiplier_sensitivity": [
+    {
+      "multiplier": 1.0,
+      "billed_history": 144786121.0
+    },
+    {
+      "multiplier": 1.5,
+      "billed_history": 217179181.5
+    },
+    {
+      "multiplier": 2.0,
+      "billed_history": 289572242.0
+    },
+    {
+      "multiplier": 3.0,
+      "billed_history": 434358363.0
+    }
+  ],
+  "verification": {
+    "writer_rate": {
+      "blocks_per_month": 16830000,
+      "every_block_header_cu": 336600000,
+      "every_block_header_payg_usd": 166.47,
+      "sample_rate": 0.1,
+      "sampled_header_cu": 33660000,
+      "sampled_header_payg_usd": 16.83,
+      "alchemy_free_header_reads": 1500000,
+      "alchemy_free_every_block_share": 0.08912655971479501,
+      "every_block_fits_alchemy_free": false,
+      "sampled_fits_alchemy_free": false,
+      "history_every_block_header_cu": 2895722420,
+      "history_sampled_header_cu": 289572240,
+      "label": "RPC verification cost; separate from Substreams processed blocks"
+    },
+    "dashboard_rate": {
+      "blocks_per_month": 24000000,
+      "every_block_header_cu": 480000000,
+      "every_block_header_payg_usd": 231.0,
+      "sample_rate": 0.1,
+      "sampled_header_cu": 48000000,
+      "sampled_header_payg_usd": 24.0,
+      "alchemy_free_header_reads": 1500000,
+      "alchemy_free_every_block_share": 0.0625,
+      "every_block_fits_alchemy_free": false,
+      "sampled_fits_alchemy_free": false,
+      "history_every_block_header_cu": 2895722420,
+      "history_sampled_header_cu": 289572240,
+      "label": "RPC verification cost; separate from Substreams processed blocks"
+    }
+  },
+  "free_first": [
+    {
+      "scenario": "writer_561k",
+      "bytes_per_block": 1000,
+      "multiplier": 1.0,
+      "replay": 0.05,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 5368709.12,
+        "binding_blocks": 5368709.12,
+        "binds_on": "egress",
+        "bytes_per_block": 1000
+      },
+      "pinax_free_processing_cap_egress_ignored": 14285714,
+      "pinax_free_mixed_cap": 13252586,
+      "combined_mixed_blocks": 18621295.12,
+      "combined_mixed_covers_near_head": true,
+      "pinax_free_egress_usd_at_processing_cap": 1.9489,
+      "pinax_free_processing_cap_fits_with_egress": false,
+      "allocation": {
+        "graph_historical_blocks": 5368709.12,
+        "pinax_historical_blocks": 13252586,
+        "graph_near_head_blocks": 0.0,
+        "pinax_near_head_blocks": 0.0,
+        "duplicate_ranges": false
+      },
+      "billed_history_blocks": 152025427.05,
+      "billed_near_head_blocks": 17671500.0,
+      "history_remaining_after_one_free_month": 133404131.93,
+      "near_head_covered": false,
+      "reason_near_head_uncovered": "Free-first allocation reserves Graph and Pinax for non-overlapping historical slices. Combined free capacity still cannot honestly cover continuous near-head plus remaining history.",
+      "pinax_guaranteed": false,
+      "label": "theoretical free-first capacity; Pinax live unverified"
+    },
+    {
+      "scenario": "dashboard_24m",
+      "bytes_per_block": 1000,
+      "multiplier": 1.0,
+      "replay": 0.05,
+      "graph_free": {
+        "processed_block_cap": 7000000,
+        "egress_block_cap": 5368709.12,
+        "binding_blocks": 5368709.12,
+        "binds_on": "egress",
+        "bytes_per_block": 1000
+      },
+      "pinax_free_processing_cap_egress_ignored": 14285714,
+      "pinax_free_mixed_cap": 13252586,
+      "combined_mixed_blocks": 18621295.12,
+      "combined_mixed_covers_near_head": false,
+      "pinax_free_egress_usd_at_processing_cap": 1.9489,
+      "pinax_free_processing_cap_fits_with_egress": false,
+      "allocation": {
+        "graph_historical_blocks": 5368709.12,
+        "pinax_historical_blocks": 13252586,
+        "graph_near_head_blocks": 0.0,
+        "pinax_near_head_blocks": 0.0,
+        "duplicate_ranges": false
+      },
+      "billed_history_blocks": 152025427.05,
+      "billed_near_head_blocks": 25200000.0,
+      "history_remaining_after_one_free_month": 133404131.93,
+      "near_head_covered": false,
+      "reason_near_head_uncovered": "Free-first allocation reserves Graph and Pinax for non-overlapping historical slices. Combined free capacity still cannot honestly cover continuous near-head plus remaining history.",
+      "pinax_guaranteed": false,
+      "label": "theoretical free-first capacity; Pinax live unverified"
+    }
+  ],
+  "history_capacity": [
+    {
+      "scenario": "writer_561k",
+      "plan": "graph_free",
+      "capacity_blocks": 7000000,
+      "cash_usd": 0.0,
+      "evidence": "documented Free allowance; stream unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 17671500.0,
+      "history_months_if_dedicated": 21.717918150000003,
+      "covers_near_head": false,
+      "history_months_after_reserving_near_head": null
+    },
+    {
+      "scenario": "writer_561k",
+      "plan": "pinax_free",
+      "capacity_blocks": 14285714,
+      "cash_usd": 0.0,
+      "evidence": "documented Free shared USD; live unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 17671500.0,
+      "history_months_if_dedicated": 10.641780106335602,
+      "covers_near_head": false,
+      "history_months_after_reserving_near_head": null
+    },
+    {
+      "scenario": "writer_561k",
+      "plan": "combined_free",
+      "capacity_blocks": 21285714,
+      "cash_usd": 0.0,
+      "evidence": "theoretical; Pinax unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 17671500.0,
+      "history_months_if_dedicated": 7.142134252578984,
+      "covers_near_head": true,
+      "history_months_after_reserving_near_head": 42.063205734358846
+    },
+    {
+      "scenario": "writer_561k",
+      "plan": "graph_scaling",
+      "capacity_blocks": 155000000,
+      "cash_usd": 100.0,
+      "evidence": "owner dashboard evidence",
+      "billed_history": 152025427.05,
+      "billed_near_head": 17671500.0,
+      "history_months_if_dedicated": 0.9808092067741936,
+      "covers_near_head": true,
+      "history_months_after_reserving_near_head": 1.1070202255904638
+    },
+    {
+      "scenario": "writer_561k",
+      "plan": "pinax_pro",
+      "capacity_blocks": 114285714,
+      "cash_usd": 49.0,
+      "evidence": "owner-reported / feasibility; live unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 17671500.0,
+      "history_months_if_dedicated": 1.3302224900130564,
+      "covers_near_head": true,
+      "history_months_after_reserving_near_head": 1.5735306509868208
+    },
+    {
+      "scenario": "dashboard_24m",
+      "plan": "graph_free",
+      "capacity_blocks": 7000000,
+      "cash_usd": 0.0,
+      "evidence": "documented Free allowance; stream unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 25200000.0,
+      "history_months_if_dedicated": 21.717918150000003,
+      "covers_near_head": false,
+      "history_months_after_reserving_near_head": null
+    },
+    {
+      "scenario": "dashboard_24m",
+      "plan": "pinax_free",
+      "capacity_blocks": 14285714,
+      "cash_usd": 0.0,
+      "evidence": "documented Free shared USD; live unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 25200000.0,
+      "history_months_if_dedicated": 10.641780106335602,
+      "covers_near_head": false,
+      "history_months_after_reserving_near_head": null
+    },
+    {
+      "scenario": "dashboard_24m",
+      "plan": "combined_free",
+      "capacity_blocks": 21285714,
+      "cash_usd": 0.0,
+      "evidence": "theoretical; Pinax unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 25200000.0,
+      "history_months_if_dedicated": 7.142134252578984,
+      "covers_near_head": false,
+      "history_months_after_reserving_near_head": null
+    },
+    {
+      "scenario": "dashboard_24m",
+      "plan": "graph_scaling",
+      "capacity_blocks": 155000000,
+      "cash_usd": 100.0,
+      "evidence": "owner dashboard evidence",
+      "billed_history": 152025427.05,
+      "billed_near_head": 25200000.0,
+      "history_months_if_dedicated": 0.9808092067741936,
+      "covers_near_head": true,
+      "history_months_after_reserving_near_head": 1.171228251540832
+    },
+    {
+      "scenario": "dashboard_24m",
+      "plan": "pinax_pro",
+      "capacity_blocks": 114285714,
+      "cash_usd": 49.0,
+      "evidence": "owner-reported / feasibility; live unverified",
+      "billed_history": 152025427.05,
+      "billed_near_head": 25200000.0,
+      "history_months_if_dedicated": 1.3302224900130564,
+      "covers_near_head": true,
+      "history_months_after_reserving_near_head": 1.7065073649182405
+    }
+  ],
+  "cost_comparison": [
+    {
+      "architecture": "Current Alchemy RPC-only",
+      "cash_usd_month": 979.86,
+      "native": {
+        "alchemy_cu_month": 2144142000
+      },
+      "covers_near_head": false,
+      "note": "Accepted 10-block stay-live. Free cannot run it. PAYG cash assumes paid monthly CU."
+    },
+    {
+      "architecture": "Optimized larger-range Alchemy RPC",
+      "cash_usd_month": 591.34,
+      "native": {
+        "alchemy_cu_month": 1280763000
+      },
+      "covers_near_head": false,
+      "note": "Accepted 200-block stay-live. Near-head batch binds. Paid range unprobed."
+    },
+    {
+      "architecture": "Graph Substreams plus Alchemy verification",
+      "cash_usd_month": 100.0,
+      "native": {
+        "graph_processed_blocks": 155000000,
+        "alchemy_every_block_header_cu": 336600000
+      },
+      "covers_near_head": true,
+      "note": "Uses owner-reported Scaling $100. Free Graph cannot cover tip. Verification CU remains. Stream unverified."
+    },
+    {
+      "architecture": "Pinax Substreams plus Alchemy verification",
+      "cash_usd_month": 49.0,
+      "native": {
+        "pinax_included_usd": 200.0,
+        "pinax_blocks_if_all_processing": 114285714,
+        "alchemy_every_block_header_cu": 336600000
+      },
+      "covers_near_head": true,
+      "note": "Pinax live unverified. Shared $200 must also pay egress and any Pinax RPC. Overage unknown. Full history exceeds one Pro month at multiplier 1."
+    },
+    {
+      "architecture": "Graph and Pinax combined free-first extraction",
+      "cash_usd_month": 0,
+      "native": {
+        "graph_free_blocks": 7000000,
+        "pinax_free_blocks_if_all_processing": 14285714
+      },
+      "covers_near_head": false,
+      "note": "Theoretical combined 21.29M processed blocks. Pinax excluded from guarantee. Incomplete by design."
+    }
+  ],
+  "paid_hybrid_budgets": [
+    {
+      "budget_usd": 0,
+      "config": "Graph Free historical slices + Pinax Free remaining history if later verified + Alchemy Free sampled verification",
+      "cash_usd": 0,
+      "covers_history_one_month": false,
+      "covers_near_head": false,
+      "alchemy_role": "verification RPC within 30M CU; Free supports about 8.9% writer-rate header sample, not a 10% sample"
+    },
+    {
+      "budget_usd": 50,
+      "config": "Pinax Pro $49 if later verified; Alchemy Free verification",
+      "cash_usd": 49,
+      "covers_history_dedicated_month": false,
+      "covers_near_head_dedicated_month": true,
+      "covers_history_and_near_head_same_month": false,
+      "note": "Pinax Pro 114.3M processed blocks covers writer-rate or 24M tip, not full 144.8M history in one month at multiplier 1. Live unverified. Overage unknown."
+    },
+    {
+      "budget_usd": 100,
+      "config": "Graph Scaling $100 owner-reported; Alchemy Free/PAYG verification",
+      "cash_usd": 100,
+      "covers_history_dedicated_month": true,
+      "covers_near_head_dedicated_month": true,
+      "covers_history_and_near_head_same_month": false,
+      "note": "155M processed blocks covers 144.8M dedicated history at multiplier 1, or near-head, but 144.8M + 16.83M exceeds 155M. Dashboard evidence only."
+    },
+    {
+      "budget_usd": 250,
+      "config": "Graph Scaling $100 + Pinax Pro $49 + leftover Alchemy PAYG verification",
+      "cash_usd": 250,
+      "leftover_usd": 101,
+      "covers_history_dedicated_month": true,
+      "covers_near_head_dedicated_month": true,
+      "covers_history_and_near_head_same_month": true,
+      "note": "Non-overlapping: Graph history, Pinax near-head, Alchemy verification. Combined 155M+114.3M covers history and tip at multiplier 1 if both plans are live. Scaling plus every-block header PAYG with Free offset is $252.97 and does not fit $250. Purchases unauthorized."
+    },
+    {
+      "budget_usd": 500,
+      "config": "Graph Scaling $100 + Pinax Pro $49 + Alchemy PAYG verification and residual RPC",
+      "cash_usd": 500,
+      "leftover_usd": 351,
+      "covers_history_dedicated_month": true,
+      "covers_near_head_dedicated_month": true,
+      "covers_history_and_near_head_same_month": true,
+      "every_block_headers_payg_usd": 166.47,
+      "note": "Leftover $351 still cannot fund current 10-block RPC stay-live. Hybrid verification can fit."
+    }
+  ],
+  "credit_runway": {
+    "credits_granted": false,
+    "current_10block_payg_usd": 979.86,
+    "optimized_200block_payg_usd": 591.34,
+    "hybrid_header_payg_usd": 166.47,
+    "catchup_10block_payg_usd": 401.74,
+    "catchup_2000_payg_usd": 18.24,
+    "rows": [
+      {
+        "credits_usd": 5000,
+        "status": "hypothetical; not granted",
+        "current_10block_staylive_months": 5.1,
+        "optimized_200block_staylive_months": 8.46,
+        "hybrid_every_block_header_months": 30.04,
+        "current_after_10block_catchup_months": 4.69,
+        "optimized_after_2000block_catchup_months": 8.42,
+        "covers_6_current_months": false,
+        "covers_12_current_months": false,
+        "covers_6_optimized_months": true,
+        "covers_12_optimized_months": false
+      },
+      {
+        "credits_usd": 10000,
+        "status": "hypothetical; not granted",
+        "current_10block_staylive_months": 10.21,
+        "optimized_200block_staylive_months": 16.91,
+        "hybrid_every_block_header_months": 60.07,
+        "current_after_10block_catchup_months": 9.8,
+        "optimized_after_2000block_catchup_months": 16.88,
+        "covers_6_current_months": true,
+        "covers_12_current_months": false,
+        "covers_6_optimized_months": true,
+        "covers_12_optimized_months": true
+      },
+      {
+        "credits_usd": 15000,
+        "status": "hypothetical; not granted",
+        "current_10block_staylive_months": 15.31,
+        "optimized_200block_staylive_months": 25.37,
+        "hybrid_every_block_header_months": 90.11,
+        "current_after_10block_catchup_months": 14.9,
+        "optimized_after_2000block_catchup_months": 25.34,
+        "covers_6_current_months": true,
+        "covers_12_current_months": true,
+        "covers_6_optimized_months": true,
+        "covers_12_optimized_months": true
+      }
+    ],
+    "future_workload_exclusions": [
+      "complete protocol history",
+      "V2 trade replay",
+      "V3",
+      "liquidity and candles",
+      "trading/autopilot/agent RPC"
+    ]
+  },
+  "evidence_classes": {
+    "theoretical_capacity": "arithmetic from allowances and assumed multipliers/egress",
+    "documented_allowance": "Graph Free, Pinax Free prices in 2026-12-24 feasibility note, Alchemy Free",
+    "owner_dashboard_evidence": "Graph Scaling $100 / 155M / 500 GiB / 15 workers / 5 streams; Pinax Pro $49 / $200",
+    "offline_tested": "accepted RPC writer model and fixture Substreams adapters",
+    "live_verified": "none in this supplementary pass"
+  }
+}
