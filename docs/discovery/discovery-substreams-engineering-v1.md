@@ -104,7 +104,7 @@ These results are offline-tested. They are not live-verified.
 | --- | --- | --- |
 | Robinhood mainnet | Documented Extended Full Archive, `eip155:4663` | Documented Extended Substreams |
 | Documented endpoint | `mainnet.robinhood.streamingfast.io:443` via StreamingFast on The Graph Market | `robinhood.substreams.pinax.network:443` |
-| Robinhood Sepolia Substreams | Not established in this pass | Documented RPC only; Substreams refused |
+| Robinhood Sepolia Substreams | Documented unavailable on Graph registry listings | Documented RPC only; Substreams refused |
 | Free allocation | 7M processed blocks, 5 GiB egress, 5 workers, 2 streams, no extra usage | `$25` shared monthly usage, cutoff |
 | Paid reference | Scaling `$100`, 155M blocks, 500 GiB, overage `$3`/M blocks and `$175`/TiB | `$1.75`/M processed blocks, `$150`/TiB egress |
 | Workers | Plan worker cap documented | Free: 5 workers per stream, fixed; header ignored |
@@ -120,17 +120,21 @@ November 2026 Graph Market figures documented about 24.0M new Robinhood blocks a
 
 Do not execute until a later approval names provider, credential handle, package hash, start block, stop block, processed-block cap, egress cap, time cap, and cost cap.
 
-A bounded probe is enforceable only with all of the following local controls:
+Public docs bill processed blocks and egress, not source-range length. Processed blocks are documented as module execution over blocks, including history before the requested start, and can multiply by execution stages. `--stop-block` is exclusive and bounds delivered chain range only.
+
+A bounded probe can reduce risk, but the proposed envelopes are not hard-enforceable from documented CLI flags alone. A later authorized run would still need all of the following:
 
 1. Development mode, not production mode.
-2. Explicit start and stop blocks. Stop-block bounds source height only.
+2. Explicit start and exclusive stop blocks.
 3. Module `initialBlock` equal to the request start block. Otherwise Substreams back-processing can bill history before the requested range.
-4. Local processed-block and egress counters, including replay.
-5. Client timeout.
-6. No `substreams estimate` sample unless that sample is inside the same caps.
-7. Paid upgrade refused.
+4. `--limit-processed-blocks` set to the envelope cap. The CLI default is 10,000, which would not enforce 1,000 or 100. Docs describe this as a preflight estimate reject, not a mid-stream kill.
+5. Local processed-block and egress counters, including replay. Progress messages count as egress. There is no documented max-egress flag.
+6. `--max-retries 0`.
+7. An external process timeout. There is no documented `substreams run` wall-clock timeout.
+8. No `substreams estimate` sample unless that sample is inside the same caps.
+9. Paid upgrade refused.
 
-Pinax Free 1-worker request is not assumed enforceable, because docs say Free workers are fixed at 5 per stream.
+Pinax Free 1-worker request is not enforceable: docs say Free workers are fixed at 5 per stream and the header is ignored. Graph Market Free honor of a 1-worker request is unverified. Pinax Free concurrent-stream cap is documented as 10 per team; one stream is only a client choice.
 
 ### The Graph
 
@@ -144,7 +148,7 @@ Pinax Free 1-worker request is not assumed enforceable, because docs say Free wo
 | Mode | development |
 | Spend | `$0`, Free plan only |
 
-Enforceable locally: start/stop, timeout, local counters, development mode, initialBlock alignment. Provider hard cutoff is documented, not live-verified. Actual processed-block multiplier remains unverified.
+Risk-reducing local controls: exclusive start/stop, `--limit-processed-blocks 1000`, retries 0, one client stream, external timeout, local counters, development mode, initialBlock alignment. These do not prove a hard 1,000 processed-block, 16 MiB, 1-worker, or 10-minute provider stop. Graph Free has no published overage; exact cutoff mechanics remain unverified. Actual processed-block multiplier remains unverified.
 
 ### Pinax
 
@@ -158,7 +162,7 @@ Enforceable locally: start/stop, timeout, local counters, development mode, init
 | Time | 10 minutes |
 | Spend | `$0` paid; included credit only |
 
-100 processed blocks at `$1.75`/M is 175 usd-micro if the 1:1 assumption holds. Back-processing, 5 fixed workers, or replay can exceed that. The `$0.01` cap is therefore a local usd-micro ceiling, not a provider guarantee. Pinax Free cutoff is documented as checked about once a minute, with usage lag of a few minutes, so local abort is required.
+100 processed blocks at `$1.75`/M is 175 usd-micro if the 1:1 assumption holds. Four MiB egress is negligible at `$150`/TiB if billed units stay at those figures. Back-processing, stages, 5 fixed workers, retries, or shared RPC use can exceed `$0.01`. The `$0.01` cap is a local usd-micro ceiling, not a Pinax plan setting. Pinax Free cutoff is the shared `$25` monthly allowance, checked about once a minute, with usage lag of a few minutes, so local abort is required. A later authorized run would also need `--limit-processed-blocks 100`.
 
 ## Integration handoff for Agent 1
 
@@ -177,7 +181,9 @@ Enforceable locally: start/stop, timeout, local counters, development mode, init
 - Live Graph validation approval under the envelope above.
 - Live Pinax validation approval, coordinated with Agent 1 on shared credit.
 - Confirmation of Graph Free cutoff behavior under an actual stream.
-- Measurement of processed-block multipliers, including Pinax Free 5-worker execution.
+- Measurement of processed-block multipliers, including stage count, store backfill, and Pinax Free 5-worker execution.
+- Confirmation whether Graph Market honors `X-Substreams-Parallel-Workers: 1`.
+- Confirmation whether `--limit-processed-blocks` can still be exceeded after a request is accepted.
 - Independent completeness versus verification RPC.
 - Production staging migration, receiver activation, and writer start remain later approvals.
 

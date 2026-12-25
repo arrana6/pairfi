@@ -31,7 +31,7 @@ export function describeGraphTransport(network: SubstreamsNetwork = "robinhood-m
   if (network === "robinhood-sepolia") {
     throw new DiscoveryIngestError(
       "capability-unavailable",
-      "Graph Robinhood Sepolia Substreams availability is unestablished. Discovery ingest stays on chain 4663.",
+      "Graph Robinhood Sepolia Substreams is unavailable on documented listings. Discovery ingest stays on chain 4663.",
     );
   }
   return {

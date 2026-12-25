@@ -123,6 +123,10 @@ export function describeEnvelopeEnforcement(envelope: SubstreamsEnvelope): {
       "Module initialBlock must equal the request start block, or Substreams back-processing can bill blocks before the requested range.",
       "Development mode is required for a bounded probe. Production mode can forward-process beyond the requested range.",
       "Pinax Free documents 5 workers per stream as fixed; a 1-worker request may be ignored.",
+      "Graph Market Free honor of a 1-worker request is unverified.",
+      "CLI --limit-processed-blocks defaults to 10,000 and is a preflight estimate reject, not a documented mid-stream kill.",
+      "CLI --stop-block is exclusive. There is no documented substreams run wall-clock timeout or max-egress flag.",
+      "A later authorized probe should set --max-retries 0. Progress messages count as egress.",
       "Provider free-plan cutoff remains documented, not live-verified. Pinax Free cutoff is checked about once a minute and usage can lag.",
     ],
   };

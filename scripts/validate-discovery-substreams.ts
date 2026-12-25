@@ -341,7 +341,7 @@ async function caseMalformedQuotaAndCanonicalRefusal() {
   assert.throws(() => openLiveSubstreamsTransport(describeGraphTransport()), /unauthorized/);
   assert.throws(() => refuseCredentialFileRead(".env"), /credential retrieval/);
   assert.throws(() => describePinaxTransport("robinhood-sepolia"), /Sepolia/);
-  assert.throws(() => describeGraphTransport("robinhood-sepolia"), /unestablished|4663/);
+  assert.throws(() => describeGraphTransport("robinhood-sepolia"), /unavailable|4663/);
 
   const limited = new OfflineSubstreamsSession({
     provider: "graph-substreams",
