@@ -30,9 +30,10 @@ import {
   type NormalizedBlockRecord,
 } from "../lib/discovery/ingest";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
-import { openWriterDatabase, type SessionLockHandle } from "../lib/discovery/writer-lock";
+import { WriterLockDenied, openWriterDatabase, type SessionLockHandle } from "../lib/discovery/writer-lock";
 import {
   WriterFenceStale,
+  WriterSessionLost,
   bindWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
@@ -335,18 +336,152 @@ async function main() {
     "102",
   );
   assert.equal((await recovered.readCheckpoint(4663, "staging"))?.lastBlock, 108n);
-  await restarted.query("UPDATE discovery_writer_fence SET epoch = 8");
+  await assert.rejects(
+    () => openWriterDatabase(url),
+    (error: unknown) => error instanceof WriterLockDenied,
+  );
+  for (const record of records("compete", [103, 104])) {
+    assert.equal((await recovered.write(record)).inserted, true);
+  }
+  assert.equal((await recovered.contiguous(4663, 103n, 105n, "alchemy-rpc")).length, 3);
+  const competeHeaders = new Map(
+    [102, 103, 104, 105].map((number) => [
+      String(number),
+      { number: BigInt(number), hash: hashFor(number), parentHash: hashFor(number - 1) },
+    ]),
+  );
+  const competing = await Promise.allSettled([
+    bindWriterFence(fence, () =>
+      writer.prisma.$transaction((tx) =>
+        consumeStagedWindowThroughFence({
+          staging: recovered,
+          chainId: 4663,
+          from: 103n,
+          to: 105n,
+          checkpoint: { lastBlock: 102n, safeBlock: 102n, hash: hashFor(102) },
+          verificationHeaders: competeHeaders,
+          venueId: "uniswap-v2",
+          tx,
+          source: "alchemy-rpc",
+        }),
+      ),
+    ),
+    bindWriterFence(fence, () =>
+      writer.prisma.$transaction((tx) =>
+        consumeStagedWindowThroughFence({
+          staging: recovered,
+          chainId: 4663,
+          from: 103n,
+          to: 105n,
+          checkpoint: { lastBlock: 102n, safeBlock: 102n, hash: hashFor(102) },
+          verificationHeaders: competeHeaders,
+          venueId: "uniswap-v2",
+          tx,
+          source: "alchemy-rpc",
+        }),
+      ),
+    ),
+  ]);
+  const competingWrites = competing.flatMap((result) => (result.status === "fulfilled" ? [result.value.canonicalWrites] : []));
+  assert.equal(competingWrites.filter((count) => count === 3).length, 1);
+  assert.equal(competingWrites.reduce((sum, count) => sum + count, 0), 3);
+  assert.equal(Number((await restarted.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 7);
+  assert.equal(
+    (await restarted.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]
+      .lastBlock,
+    "105",
+  );
+  for (const number of [106, 107, 108]) {
+    const written = await recovered.write({ ...records(`disconnect-${number}`, [number])[0]!, deliveryId: `disconnect-${number}` });
+    assert.equal(written.inserted || written.duplicate, true);
+  }
+  assert.equal((await recovered.contiguous(4663, 106n, 108n, "alchemy-rpc")).length, 3);
+  const disconnectHeaders = new Map(
+    [105, 106, 107, 108].map((number) => [
+      String(number),
+      { number: BigInt(number), hash: hashFor(number), parentHash: hashFor(number - 1) },
+    ]),
+  );
   await assert.rejects(
     () =>
       bindWriterFence(fence, () =>
-        writer.prisma.$transaction((tx) =>
+        writer.prisma.$transaction(async (tx) => {
+          await consumeStagedWindowThroughFence({
+            staging: recovered,
+            chainId: 4663,
+            from: 106n,
+            to: 108n,
+            checkpoint: { lastBlock: 105n, safeBlock: 105n, hash: hashFor(105) },
+            verificationHeaders: disconnectHeaders,
+            venueId: "uniswap-v2",
+            tx,
+            source: "alchemy-rpc",
+          });
+          await restarted.query("SELECT pg_terminate_backend($1::integer)", [writer.lock.backendPid]);
+        }),
+      ),
+    (error: unknown) =>
+      error instanceof WriterSessionLost ||
+      error instanceof WriterFenceStale ||
+      (error instanceof Error && /terminat|disconnect|ECONN|Connection|closed|session/i.test(error.message)),
+  );
+  assert.equal(Number((await restarted.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 7);
+  assert.equal(
+    (await restarted.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]
+      .lastBlock,
+    "105",
+  );
+  assert.equal((await recovered.readCheckpoint(4663, "staging"))?.lastBlock, 108n);
+  await writer.prisma.$disconnect().catch(() => undefined);
+  writerLock = undefined;
+  const recoveredWriter = await openWriterDatabase(url);
+  writerLock = recoveredWriter.lock;
+  await restarted.query(
+    "UPDATE discovery_writer_fence SET owner_pid = $1, epoch = 7 WHERE chain_id = 4663 AND role = 'discovery-4663'",
+    [recoveredWriter.lock.backendPid],
+  );
+  setDiscoveryDatabaseForTests(recoveredWriter.prisma);
+  const recoveredFence: WriterFence = {
+    chainId: 4663,
+    role: "discovery-4663",
+    epoch: 7n,
+    ownerPid: recoveredWriter.lock.backendPid,
+  };
+  const resumed = await bindWriterFence(recoveredFence, () =>
+    recoveredWriter.prisma.$transaction((tx) =>
+      consumeStagedWindowThroughFence({
+        staging: recovered,
+        chainId: 4663,
+        from: 106n,
+        to: 108n,
+        checkpoint: { lastBlock: 105n, safeBlock: 105n, hash: hashFor(105) },
+        verificationHeaders: disconnectHeaders,
+        venueId: "uniswap-v2",
+        tx,
+        source: "alchemy-rpc",
+      }),
+    ),
+  );
+  assert.equal(resumed.canonicalWrites, 3);
+  assert.equal(resumed.nextCheckpoint.lastBlock, 108n);
+  assert.equal(Number((await restarted.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 10);
+  assert.equal(
+    (await restarted.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]
+      .lastBlock,
+    "108",
+  );
+  await restarted.query("UPDATE discovery_writer_fence SET epoch = 8");
+  await assert.rejects(
+    () =>
+      bindWriterFence(recoveredFence, () =>
+        recoveredWriter.prisma.$transaction((tx) =>
           consumeStagedWindowThroughFence({
             staging: recovered,
             chainId: 4663,
-            from: 100n,
-            to: 102n,
-            checkpoint: { lastBlock: 99n, safeBlock: 99n, hash: hashFor(99) },
-            verificationHeaders: headers,
+            from: 106n,
+            to: 108n,
+            checkpoint: { lastBlock: 105n, safeBlock: 105n, hash: hashFor(105) },
+            verificationHeaders: disconnectHeaders,
             venueId: "uniswap-v2",
             tx,
             source: "alchemy-rpc",
@@ -355,32 +490,32 @@ async function main() {
       ),
     (error: unknown) => error instanceof WriterFenceStale,
   );
-  assert.equal(Number((await restarted.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 4);
+  assert.equal(Number((await restarted.query(`SELECT count(*) FROM "CanonicalBlock"`)).rows[0].count), 10);
   assert.equal((await recovered.readCheckpoint(4663, "staging"))?.lastBlock, 108n);
   assert.equal(
     (await restarted.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]
       .lastBlock,
-    "102",
+    "108",
   );
   await restarted.query("UPDATE discovery_writer_fence SET epoch = 7");
   const badParent = {
-    ...records("reorg", [103])[0]!,
+    ...records("reorg", [109])[0]!,
     parentHash: hashFor(1),
     deliveryId: "reorg:0",
   };
   await recovered.write(badParent);
-  const reorgHeaders = new Map(headers);
-  reorgHeaders.set("103", { number: 103n, hash: hashFor(103), parentHash: hashFor(1) });
+  const reorgHeaders = new Map(disconnectHeaders);
+  reorgHeaders.set("109", { number: 109n, hash: hashFor(109), parentHash: hashFor(1) });
   await assert.rejects(
     () =>
-      bindWriterFence(fence, () =>
-        writer.prisma.$transaction((tx) =>
+      bindWriterFence(recoveredFence, () =>
+        recoveredWriter.prisma.$transaction((tx) =>
           consumeStagedWindowThroughFence({
             staging: recovered,
             chainId: 4663,
-            from: 103n,
-            to: 103n,
-            checkpoint: { lastBlock: 102n, safeBlock: 102n, hash: hashFor(102) },
+            from: 109n,
+            to: 109n,
+            checkpoint: { lastBlock: 108n, safeBlock: 108n, hash: hashFor(108) },
             verificationHeaders: reorgHeaders,
             venueId: "uniswap-v2",
             tx,
@@ -393,13 +528,13 @@ async function main() {
   assert.equal(
     (await restarted.query(`SELECT "lastBlock"::text FROM "DiscoveryIndexerState" WHERE id = '4663:uniswap-v2'`)).rows[0]
       .lastBlock,
-    "102",
+    "108",
   );
-  await writer.prisma.$disconnect();
-  await writer.release();
+  await recoveredWriter.prisma.$disconnect();
+  await recoveredWriter.release();
   await restarted.end();
   await other.end();
-  console.log("PASS disposable PostgreSQL 16 ingest staging, bound receiver auth, crash recovery, concurrent dedupe, and fenced writer consume");
+  console.log("PASS disposable PostgreSQL 16 ingest staging, bound receiver auth, crash recovery, concurrent dedupe, competing writers, lock-session disconnect, and fenced writer consume");
 }
 
 main()

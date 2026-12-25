@@ -43,6 +43,9 @@ The SQL refuses port 5432, Unix-socket sessions, PostgreSQL versions other than 
 - Local writer consumption requires the current writer fence, verifies headers, refuses a canonical reorg, writes `CanonicalBlock` through `persistCanonicalBlocks`, and advances `DiscoveryIndexerState` only through that fenced writer path.
 - Staging cursors remain separate from `DiscoveryIndexerState`.
 - A stale fence refuses the commit and leaves staging checkpoints and `DiscoveryIndexerState` unchanged.
+- A second writer session is refused while the first holds the advisory lock.
+- Competing fenced consumes of the same staged window keep one canonical advance.
+- Terminating the writer lock session during an open consume transaction aborts the commit and leaves `CanonicalBlock` and `DiscoveryIndexerState` unchanged. A replacement writer can resume from the preserved cursor.
 
 ## Status
 
