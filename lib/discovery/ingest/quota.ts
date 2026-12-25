@@ -11,9 +11,11 @@ import { DiscoveryIngestError, type IngestProviderId } from "./types";
 export const QUOTA_UNITS = [
   "compute-units",
   "api-requests",
+  "request-units",
   "processed-blocks",
   "egress-bytes",
   "credits",
+  "usd-micro",
 ] as const;
 export type QuotaUnit = (typeof QUOTA_UNITS)[number];
 
@@ -86,6 +88,8 @@ export function priorityAllowed(priority: RuntimePriority, band: QuotaBand): boo
   return true;
 }
 
+const PINAX_SHARED_LEDGER = Symbol("pinax-shared-ledger");
+
 export class ProviderQuotaLedger {
   used = 0;
   reserved = 0;
@@ -100,7 +104,14 @@ export class ProviderQuotaLedger {
     readonly domain: QuotaDomain,
     readonly policy: ProviderQuotaPolicy,
     now: Date = new Date(),
+    pinaxSharedToken?: typeof PINAX_SHARED_LEDGER,
   ) {
+    if ((policy.provider === "pinax-rpc" || policy.provider === "pinax-substreams") && pinaxSharedToken !== PINAX_SHARED_LEDGER) {
+      throw new DiscoveryIngestError(
+        "shared-allowance-required",
+        "Pinax Free uses one shared $25 allowance. Use sharedPinaxQuotaLedger().",
+      );
+    }
     this.period = periodKey(now);
   }
 
@@ -353,7 +364,125 @@ export function documentedFreeQuotaPolicies(): ProviderQuotaPolicy[] {
       maxConcurrentStreams: null,
       uncertaintyBps: 0,
     },
+    {
+      provider: "drpc-rpc",
+      unit: "compute-units",
+      hardLimit: 50_000_000,
+      monthlyReset: true,
+      creditExpiresAt: null,
+      maxConcurrentWorkers: null,
+      maxConcurrentStreams: null,
+      uncertaintyBps: 0,
+    },
+    {
+      provider: "validation-cloud-rpc",
+      unit: "compute-units",
+      hardLimit: 50_000_000,
+      monthlyReset: true,
+      creditExpiresAt: null,
+      maxConcurrentWorkers: null,
+      maxConcurrentStreams: null,
+      uncertaintyBps: 0,
+    },
+    {
+      provider: "chainstack-rpc",
+      unit: "request-units",
+      hardLimit: 3_000_000,
+      monthlyReset: true,
+      creditExpiresAt: null,
+      maxConcurrentWorkers: null,
+      maxConcurrentStreams: null,
+      uncertaintyBps: 0,
+    },
+    pinaxSharedAllowancePolicy(),
   ];
+}
+
+export function quotaPolicyForProvider(provider: IngestProviderId | "uniswap-api"): ProviderQuotaPolicy {
+  if (provider === "pinax-rpc" || provider === "pinax-substreams") {
+    throw new DiscoveryIngestError(
+      "shared-allowance-required",
+      "Pinax Free uses one shared $25 allowance. Use sharedPinaxQuotaLedger().",
+    );
+  }
+  const policy = documentedFreeQuotaPolicies().find((row) => row.provider === provider);
+  if (!policy) {
+    throw new DiscoveryIngestError("unknown-provider", `No documented quota policy for ${provider}.`);
+  }
+  return policy;
+}
+
+/** Pinax Free allowance is $25 shared across RPC, Substreams blocks, and egress. Units are not interchangeable with CU. */
+export const PINAX_FREE_USD_MICRO = 25_000_000;
+export const PINAX_RPC_USD_MICRO_PER_REQUEST = 6;
+export const PINAX_BLOCK_USD_MICRO_PER_BLOCK = 1.75;
+export const PINAX_EGRESS_USD_MICRO_PER_TIB = 150_000_000;
+
+export function pinaxUsdMicroForRpcRequests(requests: number): number {
+  return Math.ceil(requests * PINAX_RPC_USD_MICRO_PER_REQUEST);
+}
+
+export function pinaxUsdMicroForProcessedBlocks(blocks: number): number {
+  return Math.ceil(blocks * PINAX_BLOCK_USD_MICRO_PER_BLOCK);
+}
+
+export function pinaxUsdMicroForEgressBytes(bytes: number): number {
+  const tib = bytes / 1024 ** 4;
+  return Math.ceil(tib * PINAX_EGRESS_USD_MICRO_PER_TIB);
+}
+
+export function pinaxSharedAllowancePolicy(provider: "pinax-rpc" | "pinax-substreams" = "pinax-rpc"): ProviderQuotaPolicy {
+  return {
+    provider,
+    unit: "usd-micro",
+    hardLimit: PINAX_FREE_USD_MICRO,
+    monthlyReset: true,
+    creditExpiresAt: null,
+    maxConcurrentWorkers: 10,
+    maxConcurrentStreams: 1,
+    uncertaintyBps: 0,
+  };
+}
+
+/** One Free $25 ledger shared by Pinax RPC, Substreams blocks, and egress. */
+export class PinaxSharedQuotaLedger {
+  readonly ledger: ProviderQuotaLedger;
+
+  constructor(domain: QuotaDomain = "discovery", now: Date = new Date(), factoryToken?: typeof PINAX_SHARED_LEDGER) {
+    if (factoryToken !== PINAX_SHARED_LEDGER) {
+      throw new DiscoveryIngestError(
+        "shared-allowance-required",
+        "Pinax Free uses one shared $25 allowance. Use sharedPinaxQuotaLedger().",
+      );
+    }
+    this.ledger = new ProviderQuotaLedger(domain, pinaxSharedAllowancePolicy(), now, PINAX_SHARED_LEDGER);
+  }
+
+  reserveRpc(requests: number, priority: RuntimePriority) {
+    return this.ledger.reserve({ amount: pinaxUsdMicroForRpcRequests(requests), priority, domain: this.ledger.domain });
+  }
+
+  reserveProcessedBlocks(blocks: number, priority: RuntimePriority) {
+    return this.ledger.reserve({ amount: pinaxUsdMicroForProcessedBlocks(blocks), priority, domain: this.ledger.domain });
+  }
+
+  reserveEgress(bytes: number, priority: RuntimePriority) {
+    return this.ledger.reserve({ amount: pinaxUsdMicroForEgressBytes(bytes), priority, domain: this.ledger.domain });
+  }
+}
+
+const pinaxSharedLedgers = new Map<QuotaDomain, PinaxSharedQuotaLedger>();
+
+export function sharedPinaxQuotaLedger(domain: QuotaDomain = "discovery"): PinaxSharedQuotaLedger {
+  const existing = pinaxSharedLedgers.get(domain);
+  if (existing) return existing;
+  const created = new PinaxSharedQuotaLedger(domain, new Date(), PINAX_SHARED_LEDGER);
+  pinaxSharedLedgers.set(domain, created);
+  return created;
+}
+
+export function resetPinaxSharedQuotaLedgersForTests(): void {
+  pinaxSharedLedgers.clear();
 }
 
 export function refuseUnauthorizedOverageWorkarounds(action: string): never {

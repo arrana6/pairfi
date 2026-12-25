@@ -8,13 +8,22 @@
 import { CANONICAL_REORG_BOUND, headersLinked } from "@/lib/indexer/canonical";
 import { recordContentFingerprint } from "./normalize";
 import { projectorFingerprint } from "./project";
-import { refuseCanonicalWrite, type MemoryIngestStaging } from "./staging";
+import { MemoryIngestStaging, refuseCanonicalWrite } from "./staging";
 import {
   DISCOVERY_INGEST_CHAIN_ID,
   DiscoveryIngestError,
   type IngestCheckpoint,
   type NormalizedBlockRecord,
 } from "./types";
+
+export type IngestStagingWindowSource = {
+  contiguous(
+    chainId: number,
+    from: bigint,
+    to: bigint,
+    source?: NormalizedBlockRecord["source"],
+  ): NormalizedBlockRecord[] | Promise<NormalizedBlockRecord[]>;
+};
 
 export type VerificationHeader = {
   number: bigint;
@@ -178,6 +187,35 @@ export function preserveCheckpointOnFailure<T>(checkpoint: IngestCheckpoint, run
   } catch (error) {
     return { checkpoint, error };
   }
+}
+
+export async function consumeDurableStagedWindow(input: {
+  staging: IngestStagingWindowSource;
+  chainId: number;
+  from: bigint;
+  to: bigint;
+  checkpoint: IngestCheckpoint;
+  verificationHeaders: ReadonlyMap<string, VerificationHeader>;
+  independent?: readonly NormalizedBlockRecord[] | null;
+  source?: NormalizedBlockRecord["source"];
+}): Promise<{
+  records: NormalizedBlockRecord[];
+  nextCheckpoint: IngestCheckpoint;
+  projector: string;
+  completeness: IndependentCompletenessReport;
+}> {
+  const records = await input.staging.contiguous(input.chainId, input.from, input.to, input.source);
+  const memory = new MemoryIngestStaging();
+  for (const record of records) memory.write(record);
+  return consumeStagedWindow({
+    staging: memory,
+    chainId: input.chainId,
+    from: input.from,
+    to: input.to,
+    checkpoint: input.checkpoint,
+    verificationHeaders: input.verificationHeaders,
+    independent: input.independent,
+  });
 }
 
 export function adapterCanonicalWriteGuard(): never {

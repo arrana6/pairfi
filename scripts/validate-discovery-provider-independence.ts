@@ -22,19 +22,34 @@ import {
   DiscoveryIngestError,
   HistoricalCoverageLedger,
   IngestProviderHealthTracker,
+  defaultIngestHealthTracker,
   MemoryIngestStaging,
   ProviderQuotaLedger,
   adapterCanonicalWriteGuard,
   assertTradingRpcIsolation,
   consumeStagedWindow,
+  consumeStagedWindowThroughFence,
   detectReorg,
   documentedFreeQuotaPolicies,
   failClosedIfCoverageUnavailable,
+  INGEST_RECEIVER_ACTIVATION_APPROVED,
+  INGEST_STAGING_MIGRATION_APPLIED,
   normalizeAlchemyRpcWindow,
+  normalizeChainstackRpcWindow,
+  normalizeDrpcRpcWindow,
   normalizeGoldskyRawBlocksAndLogs,
   normalizeGraphSubstreamsWindow,
+  normalizePinaxRpcWindow,
+  normalizePinaxSubstreamsWindow,
   normalizeQuickNodeBlockWithReceipts,
   normalizeSelfHostedNodeBlock,
+  normalizeValidationCloudRpcWindow,
+  PinaxSharedQuotaLedger,
+  pinaxSharedAllowancePolicy,
+  quotaPolicyForProvider,
+  resetPinaxSharedQuotaLedgersForTests,
+  sharedPinaxQuotaLedger,
+  pinaxUsdMicroForProcessedBlocks,
   preserveCheckpointOnFailover,
   preserveCheckpointOnFailure,
   projectorFingerprint,
@@ -1264,6 +1279,225 @@ async function case17AlchemyOnlyAndMultiProviderUnchanged() {
     () => resolveIngestRouting({ DISCOVERY_INGEST_PROFILE: "alchemy-only", DISCOVERY_INGEST_LIVE_PROVIDER: "graph-substreams" }),
     /alchemy-only/,
   );
+  assert.throws(
+    () => resolveIngestRouting({ DISCOVERY_INGEST_PROFILE: "alchemy-only", DISCOVERY_INGEST_LIVE_PROVIDER: "validation-cloud-rpc" }),
+    /alchemy-only/,
+  );
+}
+
+function rpcWindow(sourceRecords: (input: {
+  blocks: Array<{ number: number; hash: string; parentHash: string; timestamp: number; transactions?: Array<{ hash: string; from: string; to?: string | null }> }>;
+  logs: Array<typeof pairCreated & { logIndex: number; transactionHash: string; blockNumber: number; blockHash: string }>;
+  receiptsPresent: boolean;
+  deliveryId: string;
+  observedAt: string;
+}) => NormalizedBlockRecord[], delivery: string): NormalizedBlockRecord[] {
+  return sourceRecords({
+    blocks: WINDOW.map((block) => ({
+      number: block.number,
+      hash: hashFor(block.number),
+      parentHash: hashFor(block.number - 1),
+      timestamp: 1_700_000_000 + block.number,
+      transactions: block.logs.map((_, index) => ({ hash: txFor(block.number + index), from: SENDER, to: PAIR })),
+    })),
+    logs: WINDOW.flatMap((block) =>
+      block.logs.map((log, index) => ({
+        ...log,
+        logIndex: index,
+        transactionHash: txFor(block.number + index),
+        blockNumber: block.number,
+        blockHash: hashFor(block.number),
+      })),
+    ),
+    receiptsPresent: true,
+    deliveryId: delivery,
+    observedAt: OBSERVED,
+  });
+}
+
+async function case18NewProviderFixturesAndFailClosedRoutes() {
+  const alchemy = alchemyRecords("eq-new");
+  const drpc = rpcWindow(normalizeDrpcRpcWindow, "drpc");
+  const validation = rpcWindow(normalizeValidationCloudRpcWindow, "vc");
+  const chainstack = rpcWindow(normalizeChainstackRpcWindow, "cs");
+  const pinaxRpc = rpcWindow(normalizePinaxRpcWindow, "pinax-rpc");
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(drpc));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(validation));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(chainstack));
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(pinaxRpc));
+  const pinaxSubstreams = normalizePinaxSubstreamsWindow({
+    blocks: WINDOW.map((block) => ({
+      number: block.number,
+      hash: hashFor(block.number),
+      parentHash: hashFor(block.number - 1),
+      timestamp: 1_700_000_000 + block.number,
+      logs: block.logs.map((log, index) => ({
+        ...log,
+        logIndex: index,
+        transactionHash: txFor(block.number + index),
+        blockNumber: block.number,
+        blockHash: hashFor(block.number),
+      })),
+    })),
+    deliveryId: "pinax-ss",
+    observedAt: OBSERVED,
+  });
+  assert.deepEqual(contentFingerprints(alchemy), contentFingerprints(pinaxSubstreams));
+  assert.throws(() => normalizePinaxSubstreamsWindow({ blocks: [], deliveryId: "sep", observedAt: OBSERVED, network: "robinhood-sepolia" }), /Sepolia/);
+  for (const provider of ["drpc-rpc", "validation-cloud-rpc", "chainstack-rpc", "pinax-rpc"] as const) {
+    for (const capability of ["historicalIngestion", "liveIngestion", "contractIdentification", "stateVerification", "tokenMetadata"] as const) {
+      const route = resolveCapabilityRoute(capability, {
+        DISCOVERY_INGEST_PROFILE: "alternative-provider",
+        DISCOVERY_INGEST_HISTORICAL_PROVIDER: provider,
+        DISCOVERY_INGEST_LIVE_PROVIDER: provider,
+        DISCOVERY_INGEST_CONTRACT_PROVIDER: provider,
+        DISCOVERY_INGEST_STATE_PROVIDER: provider,
+        DISCOVERY_INGEST_METADATA_PROVIDER: provider,
+      });
+      assert.equal(route.status, "unavailable");
+    }
+  }
+  const pinaxLive = resolveCapabilityRoute("liveIngestion", {
+    DISCOVERY_INGEST_PROFILE: "alternative-provider",
+    DISCOVERY_INGEST_LIVE_PROVIDER: "pinax-substreams",
+  });
+  assert.equal(pinaxLive.status, "unavailable");
+}
+
+async function case19ProviderSpecificQuotaUnitsAreNotInterchangeable() {
+  const drpc = new ProviderQuotaLedger(
+    "discovery",
+    documentedFreeQuotaPolicies().find((policy) => policy.provider === "drpc-rpc")!,
+  );
+  const chainstack = new ProviderQuotaLedger(
+    "discovery",
+    documentedFreeQuotaPolicies().find((policy) => policy.provider === "chainstack-rpc")!,
+  );
+  const documentedPinax = documentedFreeQuotaPolicies().filter((policy) => policy.unit === "usd-micro");
+  assert.equal(documentedPinax.length, 1);
+  assert.equal(documentedPinax[0]?.hardLimit, 25_000_000);
+  assert.throws(
+    () => quotaPolicyForProvider("pinax-rpc"),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "shared-allowance-required",
+  );
+  assert.throws(
+    () => quotaPolicyForProvider("pinax-substreams"),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "shared-allowance-required",
+  );
+  assert.throws(
+    () => new ProviderQuotaLedger("discovery", pinaxSharedAllowancePolicy()),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "shared-allowance-required",
+  );
+  assert.throws(
+    () => new ProviderQuotaLedger("discovery", pinaxSharedAllowancePolicy("pinax-substreams")),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "shared-allowance-required",
+  );
+  assert.throws(
+    () => new PinaxSharedQuotaLedger(),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "shared-allowance-required",
+  );
+  resetPinaxSharedQuotaLedgersForTests();
+  const sharedPinax = sharedPinaxQuotaLedger();
+  assert.equal(sharedPinaxQuotaLedger(), sharedPinax);
+  const rpcHold = sharedPinax.reserveRpc(1, "P0");
+  sharedPinax.ledger.commit(rpcHold.id);
+  const blockHold = sharedPinax.reserveProcessedBlocks(1, "P0");
+  sharedPinax.ledger.commit(blockHold.id);
+  assert.equal(sharedPinax.ledger.used, 8);
+  assert.equal(sharedPinaxQuotaLedger().ledger.used, 8);
+  const drpcHold = drpc.reserve({ amount: 20, priority: "P0", domain: "discovery" });
+  drpc.commit(drpcHold.id);
+  const chainHold = chainstack.reserve({ amount: 1, priority: "P0", domain: "discovery" });
+  chainstack.commit(chainHold.id);
+  assert.equal(drpc.snapshot().unit, "compute-units");
+  assert.equal(chainstack.snapshot().unit, "request-units");
+  assert.equal(sharedPinax.ledger.snapshot().unit, "usd-micro");
+  assert.equal(drpc.used, 20);
+  assert.equal(chainstack.used, 1);
+  assert.equal(sharedPinax.ledger.used, 8);
+  assert.equal(pinaxUsdMicroForProcessedBlocks(1), 2);
+  const quicknode = new ProviderQuotaLedger(
+    "discovery",
+    documentedFreeQuotaPolicies().find((policy) => policy.provider === "quicknode-block-receipts")!,
+  );
+  assert.throws(
+    () => quicknode.reserve({ amount: 1, priority: "P0", domain: "discovery" }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "hard-limit-unestablished",
+  );
+  const goldsky = new ProviderQuotaLedger(
+    "discovery",
+    documentedFreeQuotaPolicies().find((policy) => policy.provider === "goldsky-raw-blocks-logs")!,
+  );
+  assert.throws(
+    () => goldsky.reserve({ amount: 1, priority: "P0", domain: "discovery" }),
+    (error: unknown) => error instanceof DiscoveryIngestError && error.code === "hard-limit-unestablished",
+  );
+}
+
+async function case21AlchemyOnlyAndMultiProviderIdenticalOutputs() {
+  const alchemyOnly = alchemyRecords("profile-alchemy");
+  const alchemyStaging = new MemoryIngestStaging();
+  stageAll(alchemyStaging, alchemyOnly);
+  const alchemyConsumed = consumeStagedWindow({
+    staging: alchemyStaging,
+    chainId: 4663,
+    from: 100n,
+    to: 102n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(alchemyOnly),
+  });
+
+  const multiHistorical = alchemyRecords("profile-multi");
+  const multiLive = quicknodeRecords("profile-live");
+  const multiStaging = new MemoryIngestStaging();
+  stageAll(multiStaging, multiHistorical);
+  for (const record of multiLive) multiStaging.write(record);
+  const multiConsumed = consumeStagedWindow({
+    staging: multiStaging,
+    chainId: 4663,
+    from: 100n,
+    to: 102n,
+    checkpoint: checkpoint(),
+    verificationHeaders: headersFor(multiHistorical),
+    independent: multiLive,
+  });
+  assert.deepEqual(contentFingerprints(alchemyConsumed.records), contentFingerprints(multiConsumed.records));
+  assert.equal(alchemyConsumed.nextCheckpoint.hash, multiConsumed.nextCheckpoint.hash);
+  assert.equal(alchemyConsumed.projector, multiConsumed.projector);
+
+  const preserved = preserveCheckpointOnFailover(alchemyConsumed.nextCheckpoint, () => {
+    throw new Error("provider failed");
+  });
+  assert.equal(preserved.checkpoint.hash, alchemyConsumed.nextCheckpoint.hash);
+  assert.equal(preserved.checkpoint.lastBlock, 102n);
+
+  const health = defaultIngestHealthTracker();
+  for (const provider of ["drpc-rpc", "validation-cloud-rpc", "chainstack-rpc", "pinax-rpc", "pinax-substreams"] as const) {
+    assert.equal(health.get(provider).status, "unknown");
+    assert.equal(health.eligible(provider), false);
+  }
+}
+
+async function case20StagingFlagsRemainOff() {
+  assert.equal(INGEST_STAGING_MIGRATION_APPLIED, false);
+  assert.equal(INGEST_RECEIVER_ACTIVATION_APPROVED, false);
+  const records = alchemyRecords("fence");
+  const staging = new MemoryIngestStaging();
+  for (const record of records) staging.write(record);
+  await assert.rejects(
+    () =>
+      consumeStagedWindowThroughFence({
+        staging,
+        chainId: 4663,
+        from: 100n,
+        to: 102n,
+        checkpoint: checkpoint(),
+        verificationHeaders: headersFor(records),
+        venueId: "uniswap-v2",
+        tx: {} as never,
+      }),
+    /fence|WriterFenceRequired|required/i,
+  );
 }
 
 async function main() {
@@ -1289,6 +1523,10 @@ async function main() {
     ["15 scheduler pause and Substreams fail-closed", case15SchedulerPauseAndSubstreamsFailClosed],
     ["16 out-of-order, duplicate, and missing blocks", case16OutOfOrderDuplicateAndMissingBlocks],
     ["17 alchemy-only and multi-provider routing", case17AlchemyOnlyAndMultiProviderUnchanged],
+    ["18 new provider fixtures and fail-closed routes", case18NewProviderFixturesAndFailClosedRoutes],
+    ["19 provider-specific quota units are not interchangeable", case19ProviderSpecificQuotaUnitsAreNotInterchangeable],
+    ["20 staging and receiver flags remain off", case20StagingFlagsRemainOff],
+    ["21 alchemy-only and multi-provider identical outputs", case21AlchemyOnlyAndMultiProviderIdenticalOutputs],
   ];
 
   for (const [name, run] of cases) {

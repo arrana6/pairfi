@@ -4,7 +4,11 @@
  * Health is local observation of fixture or later authorized probes.
  * It never fabricates availability and never writes canonical tables.
  */
-import type { IngestProviderId } from "./types";
+import { INGEST_PROVIDER_IDS, type IngestProviderId } from "./types";
+
+export function defaultIngestHealthTracker(): IngestProviderHealthTracker {
+  return new IngestProviderHealthTracker(INGEST_PROVIDER_IDS);
+}
 
 export type ProviderHealthStatus = "unknown" | "healthy" | "degraded" | "disconnected" | "exhausted" | "disabled";
 

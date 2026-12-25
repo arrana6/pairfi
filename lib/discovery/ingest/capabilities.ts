@@ -288,11 +288,133 @@ export const SELF_HOSTED_NODE_CONTRACT: ProviderCapabilityContract = {
   },
 };
 
+function unprobedRpcContract(
+  provider: IngestProviderId,
+  notes: { historical: string; live: string; archive: CapabilityAvailability; getLogsMaxBlocks: bigint | null; monthlyCuCap: number | null },
+): ProviderCapabilityContract {
+  return {
+    provider,
+    chainId: DISCOVERY_INGEST_CHAIN_ID,
+    receiptsPresent: true,
+    emptyBlocks: true,
+    archiveHeaders: notes.archive,
+    proprietaryApis: {},
+    capabilities: {
+      historicalIngestion: cap("unprobed", "eth_getLogs+eth_getBlockByNumber", notes.historical),
+      liveIngestion: cap("unprobed", "eth_getLogs+eth_getBlockByNumber", notes.live),
+      contractIdentification: cap(
+        "unprobed",
+        "eth_getLogs+eth_getCode",
+        "Contract identification remains unprobed until a bounded capability probe is approved.",
+      ),
+      stateVerification: cap(
+        "unprobed",
+        "eth_call+eth_getBlockByNumber",
+        "State verification remains unprobed until a bounded capability probe is approved.",
+      ),
+      tokenMetadata: cap(
+        "unprobed",
+        "eth_call",
+        "Token metadata remains unprobed until a bounded capability probe is approved.",
+      ),
+    },
+    limits: {
+      getLogsMaxBlocks: notes.getLogsMaxBlocks,
+      cuPerSecond: null,
+      monthlyCuCap: notes.monthlyCuCap,
+      maxLogs: MAX_LOGS,
+    },
+  };
+}
+
+export const DRPC_RPC_CONTRACT = unprobedRpcContract("drpc-rpc", {
+  historical: "dRPC Free 50M CU/month is documented. Archive access, log range, and cutoff remain unverified.",
+  live: "dRPC live polling remains unprobed. No live request is authorized.",
+  archive: "unprobed",
+  getLogsMaxBlocks: null,
+  monthlyCuCap: 50_000_000,
+});
+
+export const VALIDATION_CLOUD_RPC_CONTRACT = unprobedRpcContract("validation-cloud-rpc", {
+  historical: "Validation Cloud Free 50M CU and archive HTTPS/WSS are documented. Live range and cutoff remain unverified.",
+  live: "Validation Cloud live polling remains unprobed. No live request is authorized.",
+  archive: "unprobed",
+  getLogsMaxBlocks: null,
+  monthlyCuCap: 50_000_000,
+});
+
+export const CHAINSTACK_RPC_CONTRACT = unprobedRpcContract("chainstack-rpc", {
+  historical: "Chainstack Developer documents 3M RU/month, 25 RPS, and a 100-block getLogs range. Those limits still require capability confirmation.",
+  live: "Chainstack live polling remains unprobed. Extra usage is disabled. No live request is authorized.",
+  archive: "unavailable",
+  getLogsMaxBlocks: 100n,
+  monthlyCuCap: null,
+});
+
+export const PINAX_RPC_CONTRACT = unprobedRpcContract("pinax-rpc", {
+  historical: "Pinax RPC is listed. Free shared $25 allowance and 120 RPC calls/minute remain unprobed.",
+  live: "Pinax live RPC remains unprobed. No live request is authorized.",
+  archive: "unprobed",
+  getLogsMaxBlocks: null,
+  monthlyCuCap: null,
+});
+
+export const PINAX_SUBSTREAMS_CONTRACT: ProviderCapabilityContract = {
+  provider: "pinax-substreams",
+  chainId: DISCOVERY_INGEST_CHAIN_ID,
+  receiptsPresent: false,
+  emptyBlocks: true,
+  archiveHeaders: "unprobed",
+  proprietaryApis: {
+    pinaxSubstreams: "unprobed",
+    pinaxHostedSink: "unavailable",
+    pinaxSepoliaSubstreams: "unavailable",
+  },
+  capabilities: {
+    historicalIngestion: cap(
+      "unprobed",
+      "substreams-filtered-blocks",
+      "Pinax Robinhood Mainnet Extended Substreams is listed. No stream is authorized. Completeness was not measured.",
+    ),
+    liveIngestion: cap(
+      "unavailable",
+      "substreams-filtered-blocks",
+      "The Pinax stream remains unauthorized, so live ingestion is unavailable.",
+    ),
+    contractIdentification: cap(
+      "fallback",
+      "filtered-venue-logs+verification-rpc",
+      "Pinax Substreams output is not contract proof. Venue creation logs plus verification RPC are required.",
+    ),
+    stateVerification: cap(
+      "unavailable",
+      "none",
+      "Pinax Substreams does not serve getReserves or StateView. State verification stays on DISCOVERY_RPC_URL.",
+    ),
+    tokenMetadata: cap(
+      "unavailable",
+      "none",
+      "Pinax Substreams does not serve ERC-20 metadata.",
+    ),
+  },
+  limits: {
+    getLogsMaxBlocks: null,
+    cuPerSecond: null,
+    monthlyCuCap: null,
+    maxLogs: MAX_LOGS,
+  },
+};
+
 export const PROVIDER_CAPABILITY_CONTRACTS: Record<IngestProviderId, ProviderCapabilityContract> = {
   "alchemy-rpc": ALCHEMY_RPC_CONTRACT,
   "quicknode-block-receipts": QUICKNODE_BLOCK_RECEIPTS_CONTRACT,
   "goldsky-raw-blocks-logs": GOLDSKY_RAW_BLOCKS_LOGS_CONTRACT,
   "graph-substreams": GRAPH_SUBSTREAMS_CONTRACT,
+  "drpc-rpc": DRPC_RPC_CONTRACT,
+  "validation-cloud-rpc": VALIDATION_CLOUD_RPC_CONTRACT,
+  "chainstack-rpc": CHAINSTACK_RPC_CONTRACT,
+  "pinax-rpc": PINAX_RPC_CONTRACT,
+  "pinax-substreams": PINAX_SUBSTREAMS_CONTRACT,
   "self-hosted-node": SELF_HOSTED_NODE_CONTRACT,
 };
 

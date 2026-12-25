@@ -28,7 +28,7 @@ const VERIFICATION_CAPABILITIES: DataCapability[] = [
 ];
 
 function isVerificationRpcProvider(provider: IngestProviderId): boolean {
-  return provider !== "goldsky-raw-blocks-logs" && provider !== "graph-substreams";
+  return provider !== "goldsky-raw-blocks-logs" && provider !== "graph-substreams" && provider !== "pinax-substreams";
 }
 
 export function selectEligibleProvider(input: {

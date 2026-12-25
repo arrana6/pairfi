@@ -18,8 +18,8 @@ import {
   requireTxHash,
   sortLogs,
 } from "../normalize";
-import type { NormalizedBlockRecord, NormalizedLog } from "../types";
-import { DISCOVERY_INGEST_CHAIN_ID, DiscoveryIngestError } from "../types";
+import type { IngestProviderId, NormalizedBlockRecord, NormalizedLog } from "../types";
+import { DISCOVERY_INGEST_CHAIN_ID, DiscoveryIngestError, SUBSTREAMS_INGEST_PROVIDERS } from "../types";
 
 export type GraphSubstreamsLogFixture = {
   address: string;
@@ -94,13 +94,18 @@ function receiptsProveBlock(
   return true;
 }
 
-export function normalizeGraphSubstreamsWindow(input: {
+export function normalizeSubstreamsWindow(input: {
+  source?: IngestProviderId;
   chainId?: number;
   blocks: GraphSubstreamsBlockFixture[];
   deliveryId: string;
   observedAt: string;
   liveStream?: boolean;
 }): NormalizedBlockRecord[] {
+  const source = input.source ?? "graph-substreams";
+  if (!(SUBSTREAMS_INGEST_PROVIDERS as readonly string[]).includes(source)) {
+    throw new DiscoveryIngestError("wrong-provider", `${source} is not a Substreams ingest provider.`);
+  }
   if (input.liveStream) {
     refuseUnauthorizedSubstreamsActivation("live stream");
   }
@@ -136,7 +141,7 @@ export function normalizeGraphSubstreamsWindow(input: {
       logs,
       transactions: block.transactions?.map((tx) => normalizeTransaction(tx)),
       receiptsPresent: receiptsProveBlock(block.receipts, { number, hash }, logs),
-      source: "graph-substreams",
+      source,
       deliveryId: `${input.deliveryId}:${index}`,
       observedAt: input.observedAt,
     };
@@ -148,4 +153,14 @@ export function normalizeGraphSubstreamsWindow(input: {
     }
   }
   return records;
+}
+
+export function normalizeGraphSubstreamsWindow(input: {
+  chainId?: number;
+  blocks: GraphSubstreamsBlockFixture[];
+  deliveryId: string;
+  observedAt: string;
+  liveStream?: boolean;
+}): NormalizedBlockRecord[] {
+  return normalizeSubstreamsWindow({ ...input, source: "graph-substreams" });
 }

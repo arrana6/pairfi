@@ -22,7 +22,7 @@ function contractOptions(env: DiscoveryIngestEnv) {
 
 /** Stream and dataset providers are not verification RPC providers. */
 function isVerificationRpcProvider(provider: IngestProviderId): boolean {
-  return provider !== "goldsky-raw-blocks-logs" && provider !== "graph-substreams";
+  return provider !== "goldsky-raw-blocks-logs" && provider !== "graph-substreams" && provider !== "pinax-substreams";
 }
 
 function verificationRpcFallbackProvider(

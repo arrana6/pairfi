@@ -12,7 +12,29 @@ export const INGEST_PROVIDER_IDS = [
   "quicknode-block-receipts",
   "goldsky-raw-blocks-logs",
   "graph-substreams",
+  "drpc-rpc",
+  "validation-cloud-rpc",
+  "chainstack-rpc",
+  "pinax-rpc",
+  "pinax-substreams",
   "self-hosted-node",
+] as const;
+
+export const JSON_RPC_INGEST_PROVIDERS = [
+  "alchemy-rpc",
+  "drpc-rpc",
+  "validation-cloud-rpc",
+  "chainstack-rpc",
+  "pinax-rpc",
+  "self-hosted-node",
+] as const;
+
+export const SUBSTREAMS_INGEST_PROVIDERS = ["graph-substreams", "pinax-substreams"] as const;
+
+export const STAGING_ONLY_PROVIDERS = [
+  "goldsky-raw-blocks-logs",
+  "graph-substreams",
+  "pinax-substreams",
 ] as const;
 
 export type IngestProviderId = (typeof INGEST_PROVIDER_IDS)[number];
