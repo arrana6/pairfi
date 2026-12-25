@@ -57,7 +57,7 @@ Documented free Graph Substreams allocation:
 - hard cutoff when quota is exhausted
 - monthly reset
 
-The local quota ledger records processed-block and concurrency limits. Egress accounting is designed but not live-measured. Pinax is a separate $25 Substreams allowance and is not implemented.
+The local quota ledger records processed-block and concurrency limits. Egress accounting is designed but not live-measured. Pinax has a fixture Substreams adapter and shares the Free $25 allowance with Pinax RPC. No live stream is authorized.
 
 ## What remains unverified
 

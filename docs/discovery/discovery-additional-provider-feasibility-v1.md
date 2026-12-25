@@ -4,6 +4,24 @@ Documentation-only research on December 24, 2026. No accounts were created. No l
 
 This note does not authorize implementation of every listed provider. It records which providers could later add capacity, quality, or redundancy after owner-managed account setup and a separate approval.
 
+## Owner onboarding update, December 25, 2026
+
+Owner onboarding for this phase is complete. Fixture adapters now exist for dRPC, Validation Cloud, Chainstack, and Pinax. Live capabilities remain unverified. Bounded probe proposals are in `docs/discovery/discovery-bounded-capability-probe-proposals-v1.md`. No live request was made.
+
+| Provider | Owner inventory | Local engineering status |
+| --- | --- | --- |
+| Alchemy | 30M CU/month | Existing dedicated discovery RPC. No new live probe. |
+| QuickNode | Account available; remaining credits, expiry, and hard limits unconfirmed | Remains disabled. |
+| Goldsky | $100 starter credits; expiry and consumption limits unconfirmed | Remains disabled. |
+| The Graph Market | Free strict plan, 7M processed blocks/month, 5 GiB egress, 5 workers, 2 concurrent streams | Fixture adapter only. No stream. |
+| dRPC | Free 50M CU/month; archive, log range, and cutoff unverified | Fixture RPC adapter. Routes fail closed. |
+| Validation Cloud | Free 50M CU; Robinhood mainnet HTTPS/WSS provisioned; live capabilities unverified | Fixture RPC adapter. Routes fail closed. |
+| Pinax | Free $25 shared monthly allowance, hard cutoff, 3 API keys, 120 RPC/minute, 5 Substreams workers per stream and 10 per team | Fixture RPC and Substreams adapters. Sepolia Substreams unavailable. |
+| Chainstack | Developer plan, Robinhood mainnet Full node, extra usage disabled; 3M RU, 25 RPS, 100-block free getLogs require confirmation | Fixture RPC adapter. Archive unavailable. Routes fail closed. |
+| Uniswap | Development API key, 6 RPS | Optional trading adapter under Agent 2 boundaries. |
+
+Blockdaemon and further provider onboarding remain deferred. Self-hosted nodes remain deferred until funding.
+
 ## Current inventory, unchanged
 
 | Provider | Documented free allocation | Live status |
@@ -30,7 +48,7 @@ This note does not authorize implementation of every listed provider. It records
 - Startup programs: not documented on the fetched page.
 - Potential contribution: additional verification RPC capacity and a wider free `eth_getLogs` window than Alchemy Free.
 - Integration complexity: low for an RPC adapter. Archive and debug remain paid.
-- Status: confirmed docs. Not implemented. Not live-verified.
+- Status: confirmed docs. Fixture RPC adapter implemented. Not live-verified.
 
 ### dRPC
 
@@ -45,7 +63,7 @@ This note does not authorize implementation of every listed provider. It records
 - Startup programs: not documented.
 - Potential contribution: additional RPC CU pool if Free archive and `eth_getLogs` range are later verified.
 - Integration complexity: low for RPC. Free archive and range remain unprobed.
-- Status: confirmed docs for mainnet RPC and Free CU/RPS. Archive and Free cutoff unknown. Not implemented.
+- Status: confirmed docs for mainnet RPC and Free CU/RPS. Fixture RPC adapter implemented. Archive and Free cutoff unknown. Not live-verified.
 
 ### Ankr
 
@@ -71,7 +89,7 @@ This note does not authorize implementation of every listed provider. It records
 - Hard spending limits: Free plan stops at $25. Pro is $49 with $200 included usage.
 - Potential contribution: alternative Substreams capacity beside The Graph Market. Combined free Substreams still cannot cover ~24M new blocks/month plus full history.
 - Integration complexity: medium. Same normalized adapter family as `graph-substreams`. No tooling installed.
-- Status: confirmed docs. Not implemented. Not live-verified.
+- Status: confirmed docs. Fixture RPC and Substreams adapters implemented. Not live-verified.
 
 ### SQD / Subsquid
 
@@ -159,7 +177,7 @@ This note does not authorize implementation of every listed provider. It records
 - Hard spending limits: Free includes 50M CU. Scale is pay-as-you-go above 50M at $0.50 per additional 1M CU down to $0.35. Free overage is not the Scale plan; keep a local hard cap at 50M CU if later approved.
 - Potential contribution: meaningful additional archive RPC capacity for verification and targeted historical reads.
 - Integration complexity: low for an RPC adapter.
-- Status: confirmed docs. Not implemented. Not live-verified.
+- Status: confirmed docs. Fixture RPC adapter implemented. Not live-verified.
 
 ## Other providers
 

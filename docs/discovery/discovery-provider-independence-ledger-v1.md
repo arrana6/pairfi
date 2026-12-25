@@ -36,7 +36,7 @@ Reclassified, not removed:
 | Alchemy meeting | Optional commercial discussion. Not a blocker for local architecture. |
 | Alchemy startup credits | Unavailable. Not required for adapter, routing, or offline validation work. |
 | Paid Alchemy PAYG probe | Still required before any writer-limit lift. Not required to keep Free defaults. |
-| Hybrid staging schema and non-API receiver | Still a later production approval. This pass implements offline adapters and in-memory staging only. |
+| Hybrid staging schema and non-API receiver | Production migration and activation remain later approvals. Local disposable PostgreSQL staging and a receiver contract are implemented offline. |
 | Stream / pipeline / webhook / sink activation | Still unauthorized. |
 | Writer-limit lift | Still unauthorized. Missing capability settings keep today's safe defaults. |
 | Writer activation | Still unauthorized. Flags stay false. |
@@ -63,3 +63,23 @@ This continuation does not reorder the production sequence. It adds local quota,
 - `docs/discovery/discovery-additional-provider-feasibility-v1.md`
 
 Self-hosted node implementation remains deferred. Additional RPC providers are documented only. No live probe, stream, pipeline, or production write was authorized or performed.
+
+## Owner onboarding continuation, December 25, 2026
+
+This continuation does not reorder the production sequence. Owner provider onboarding for this phase is complete. Local engineering added durable disposable staging, an authenticated receiver contract, local fenced-writer consumption, fixture adapters for dRPC, Validation Cloud, Chainstack, and Pinax, and provider-specific quota accounting.
+
+See:
+
+- `docs/discovery/discovery-durable-ingest-staging-v1.md`
+- `docs/discovery/discovery-bounded-capability-probe-proposals-v1.md`
+
+Unchanged restrictions:
+
+- No live RPC or capability probe.
+- No hosted stream, pipeline, sink, or webhook.
+- No production staging migration or receiver activation.
+- Writer remains unstarted. Activation flags stay false.
+- QuickNode and Goldsky stay disabled until hard limits exist.
+- Blockdaemon, further onboarding, and self-hosted nodes remain deferred.
+
+Production durable staging, live probes, and writer activation remain later approvals. Local disposable PostgreSQL proof is not production readiness.

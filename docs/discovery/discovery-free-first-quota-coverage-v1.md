@@ -25,7 +25,9 @@ Added in this pass:
 - freshness and completeness reporting with fail-closed downstream behavior
 - fixture-only `graph-substreams` adapter
 
-Durable PostgreSQL staging remains a later approval. Production writer entrypoints remain unwired.
+Durable PostgreSQL staging remains a later production approval. Local disposable staging is recorded in `docs/discovery/discovery-durable-ingest-staging-v1.md`. Production writer entrypoints remain unwired.
+
+December 25 continuation added request-unit and usd-micro accounting. Pinax Free uses one shared $25 allowance for RPC, Substreams blocks, and egress. Independent `ProviderQuotaLedger` and `PinaxSharedQuotaLedger` construction for Pinax is refused; callers must use `sharedPinaxQuotaLedger()`. dRPC and Validation Cloud account documented 50M CU. Chainstack accounts documented 3M request units. These units are not interchangeable.
 
 ## Quota rules
 

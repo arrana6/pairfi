@@ -14,7 +14,7 @@ This note extends, and does not discard:
 ## Architecture
 
 ```text
-Provider adapter  ->  in-memory staging  ->  offline writer consumer
+Provider adapter  ->  in-memory or disposable PostgreSQL staging  ->  offline writer consumer
                                               |
                                               +--> verification headers
                                               +--> existing V2/V3/V4 decoders
@@ -27,11 +27,13 @@ Normalized adapters:
 - `quicknode-block-receipts`
 - `goldsky-raw-blocks-logs`
 - `graph-substreams` fixture adapter
+- `drpc-rpc`, `validation-cloud-rpc`, `chainstack-rpc`, `pinax-rpc` fixture adapters
+- `pinax-substreams` fixture adapter
 - `self-hosted-node` stub/profile
 
 Every adapter emits the reviewed normalized block record: chain 4663, number, hash, parent hash, timestamp, logs, optional transactions, `receiptsPresent`, source, delivery id, observed time. Adapters do not decode Uniswap events.
 
-Production writer entrypoints are unchanged. Production switching is not live. Production indexing remains `DISCOVERY_RPC_URL` polling until a later durable staging, receiver, and writer-consumption approval. Durable PostgreSQL staging and a non-API receiver remain later approvals.
+Production writer entrypoints are unchanged. Production switching is not live. Production indexing remains `DISCOVERY_RPC_URL` polling. Local disposable PostgreSQL staging, an authenticated receiver contract, and local fenced-writer consumption are recorded in `docs/discovery/discovery-durable-ingest-staging-v1.md`. Production staging migration, receiver activation, and writer start remain later approvals.
 
 ## Capability contracts
 
@@ -43,6 +45,11 @@ Declared in `lib/discovery/ingest/capabilities.ts`.
 | QuickNode Block with Receipts | unprobed | unavailable: stream unauthorized | fallback: receipt logs + verification RPC | unavailable on the stream; fallback to verification RPC | unavailable on the stream; fallback to verification RPC |
 | Goldsky Raw Blocks + Raw Logs | unprobed | unavailable: pipeline unauthorized | fallback: venue logs + verification RPC | unavailable | unavailable |
 | Graph Substreams | unprobed | unavailable: stream unauthorized | fallback: venue logs + verification RPC | unavailable | unavailable |
+| dRPC RPC | unprobed | unprobed | unprobed | unprobed | unprobed |
+| Validation Cloud RPC | unprobed | unprobed | unprobed | unprobed | unprobed |
+| Chainstack RPC | unprobed | unprobed | unprobed | unprobed | unprobed |
+| Pinax RPC | unprobed | unprobed | unprobed | unprobed | unprobed |
+| Pinax Substreams | unprobed | unavailable: stream unauthorized | fallback: venue logs + verification RPC | unavailable | unavailable |
 | Self-hosted node | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured | unavailable until a node URL is configured |
 
 Proprietary APIs without a Discovery equivalent are marked unavailable: `alchemy_getAssetTransfers`, `alchemy_getTokenMetadata`, Goldsky ERC-20 transfers as DEX coverage.
