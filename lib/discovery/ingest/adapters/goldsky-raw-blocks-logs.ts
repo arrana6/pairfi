@@ -138,6 +138,20 @@ export function normalizeGoldskyRawBlocksAndLogs(input: {
     );
   }
   const liveBlocks = input.blocks.filter((block) => !isDelete(block._gs_op));
+  for (let index = 1; index < liveBlocks.length; index += 1) {
+    const previous = liveBlocks[index - 1]!;
+    const current = liveBlocks[index]!;
+    const previousNumber = parseBlockNumber(previous.number ?? previous.block_number ?? "");
+    const currentNumber = parseBlockNumber(current.number ?? current.block_number ?? "");
+    const previousHash = requireHash(previous.hash ?? previous.block_hash ?? "", "Goldsky block hash");
+    const currentParent = requireHash(current.parentHash ?? current.parent_hash ?? "", "Goldsky parent hash");
+    if (currentNumber !== previousNumber + 1n || currentParent !== previousHash) {
+      throw new DiscoveryIngestError(
+        "incomplete-response",
+        "Goldsky Raw Blocks window is not contiguous and parent-linked.",
+      );
+    }
+  }
   const deletedLogs = new Set(
     input.logs.filter((log) => isDelete(log._gs_op)).map((log) => {
       const number = parseBlockNumber(log.block_number ?? log.blockNumber ?? 0);
