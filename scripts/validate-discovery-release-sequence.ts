@@ -187,6 +187,8 @@ async function main(): Promise<void> {
   await migrator.query(sql("discovery-v2-history-v1-production.sql"));
   await configure(migrator, "dexomo-v2-metrics-migration", "dexomo.v2_metrics_target", "dexomo.v2_metrics_confirm", "apply-v2-metrics");
   await migrator.query(sql("discovery-v2-metrics-v1-production.sql"));
+  await configure(migrator, "dexomo-v2-liquidity-migration", "dexomo.v2_liquidity_target", "dexomo.v2_liquidity_confirm", "apply-v2-mint-burn-v4-liquidity");
+  await migrator.query(sql("discovery-v2-mint-burn-v4-liquidity-v1-production.sql"));
 
   await configure(migrator, "dexomo-commit-fence-migration", "dexomo.commit_fence_target", "dexomo.commit_fence_confirm", "apply-commit-fence-production");
   await migrator.query(WRITER_COMMIT_FENCE_PRODUCTION_SQL);

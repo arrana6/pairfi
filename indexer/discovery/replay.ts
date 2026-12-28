@@ -208,7 +208,8 @@ export async function runDiscoveryHistoricalReplay(input: {
       catalogScanned: true,
     }),
     materialize: (logs) => materializeLogs(input.client, chainId, logs, verifiedPairs),
-    commit: (checkpoint, events, canonical) => commitVerifiedReplayWindow({ checkpoint, events, canonical }),
+    commit: (checkpoint, events, canonical, liquidityEvents) =>
+      commitVerifiedReplayWindow({ checkpoint, events, canonical, liquidityEvents }),
     commitLiquidity: (rows) => {
       for (const row of rows) {
         const written = liquidityStore.write(row);

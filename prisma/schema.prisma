@@ -747,6 +747,52 @@ model HistoricalV2Event {
   @@index([chainId, blockNumber, logIndex])
 }
 
+/// Long-lived Uniswap V2 Mint and Burn logs. Not reserves and not LiquiditySnapshot.
+/// DDL: docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1.sql. Not applied to production.
+model HistoricalV2LiquidityEvent {
+  id          String   @id
+  chainId     Int
+  venueId     String
+  poolAddress String
+  kind        String
+  blockNumber BigInt
+  blockHash   String
+  txHash      String
+  logIndex    Int
+  timestamp   DateTime
+  sender      String
+  recipient   String?
+  amount0     Decimal  @db.Decimal(78, 0)
+  amount1     Decimal  @db.Decimal(78, 0)
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([chainId, poolAddress, blockNumber, logIndex])
+  @@index([chainId, blockNumber, logIndex])
+}
+
+/// Long-lived Uniswap V4 ModifyLiquidity logs. Signed deltas, not absolute liquidity.
+/// DDL: docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1.sql. Not applied to production.
+model HistoricalV4LiquidityEvent {
+  id             String   @id
+  chainId        Int
+  venueId        String
+  poolId         String
+  blockNumber    BigInt
+  blockHash      String
+  txHash         String
+  logIndex       Int
+  timestamp      DateTime
+  sender         String
+  tickLower      Int
+  tickUpper      Int
+  liquidityDelta Decimal  @db.Decimal(78, 0)
+  salt           String
+
+  @@unique([chainId, txHash, logIndex])
+  @@index([chainId, poolId, blockNumber, logIndex])
+  @@index([chainId, blockNumber, logIndex])
+}
+
 /// Raw historical V2 aggregates. Not quote volume, not USD, and not a buy/sell split.
 /// DiscoveryMetricBucket cannot store this without pretending raw token units are quote amounts.
 /// DDL: docs/discovery/discovery-v2-metrics-v1.sql. Not applied to production.

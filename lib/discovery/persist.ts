@@ -24,6 +24,13 @@ import {
   persistHistoricalV2Events,
   type HistoricalV2EventDraft,
 } from "./historical-store";
+import {
+  invalidateHistoricalLiquidityFork,
+  persistHistoricalV2LiquidityEvents,
+  persistHistoricalV4LiquidityEvents,
+  type HistoricalV4LiquidityDraft,
+} from "./historical-liquidity-store";
+import type { HistoricalV2LiquidityDraft } from "./v2";
 import { rewindHistoricalV2Metrics } from "./historical-metric-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
@@ -312,6 +319,8 @@ export async function commitVerifiedReplayWindow(input: {
   checkpoint: DiscoveryCheckpoint;
   events: HistoricalV2EventDraft[];
   canonical: CanonicalRecord[];
+  liquidityEvents?: HistoricalV2LiquidityDraft[];
+  v4LiquidityEvents?: HistoricalV4LiquidityDraft[];
 }): Promise<void> {
   assertDiscoveryFencePresent();
   const fence = currentWriterFence();
@@ -327,6 +336,8 @@ export async function commitVerifiedReplayWindow(input: {
     }
     await assertLiveProjectorAgrees(tx, input.checkpoint.chainId, input.canonical);
     if (input.events.length) await persistHistoricalV2Events(tx, input.events);
+    if (input.liquidityEvents?.length) await persistHistoricalV2LiquidityEvents(tx, input.liquidityEvents);
+    if (input.v4LiquidityEvents?.length) await persistHistoricalV4LiquidityEvents(tx, input.v4LiquidityEvents);
     await writeClient.run(tx, () => persistCheckpointRow(input.checkpoint));
     await guardWriterFence(tx, fence);
   });
@@ -345,6 +356,11 @@ export async function commitHistoricalRewind(input: {
   await prisma.$transaction(async (tx) => {
     await guardWriterFence(tx, fence);
     await invalidateHistoricalV2Fork(tx, {
+      chainId: input.checkpoint.chainId,
+      ancestorNumber: input.ancestorNumber,
+      ancestorHash: input.ancestorHash,
+    });
+    await invalidateHistoricalLiquidityFork(tx, {
       chainId: input.checkpoint.chainId,
       ancestorNumber: input.ancestorNumber,
       ancestorHash: input.ancestorHash,

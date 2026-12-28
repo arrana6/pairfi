@@ -78,6 +78,7 @@
     "validate:discovery-write-fence": "tsx scripts/validate-discovery-write-fence.ts",
     "validate:discovery-canonical-pg": "tsx scripts/validate-discovery-canonical-pg.ts",
     "validate:discovery-v2-schema": "tsx scripts/validate-discovery-v2-schema.ts",
+    "validate:discovery-v2-liquidity-schema": "tsx scripts/validate-discovery-v2-liquidity-schema.ts",
     "discovery:backfill": "tsx indexer/discovery/backfill.ts",
     "discovery:replay": "tsx indexer/discovery/replay.ts",
     "discovery:historical-metrics": "tsx indexer/discovery/historical-metrics.ts",

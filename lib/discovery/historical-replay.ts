@@ -190,8 +190,13 @@ export type ReplayLoopInput = {
   ) => Promise<{ rewound: boolean; ancestor: bigint | null; ancestorHash: string | null; record: CanonicalRecord[] }>;
   scan: (pairs: readonly string[], from: bigint, to: bigint) => Promise<HistoricalScan>;
   materialize: (logs: Log[]) => Promise<ReplayMaterial>;
-  commit: (checkpoint: DiscoveryCheckpoint, events: HistoricalV2EventDraft[], canonical: CanonicalRecord[]) => Promise<void>;
-  /** In-memory Mint/Burn only. Durable persist needs a later schema. */
+  commit: (
+    checkpoint: DiscoveryCheckpoint,
+    events: HistoricalV2EventDraft[],
+    canonical: CanonicalRecord[],
+    liquidityEvents?: HistoricalV2LiquidityDraft[],
+  ) => Promise<void>;
+  /** In-memory Mint/Burn cache. Durable persist is commit() via HistoricalV2LiquidityEvent. */
   commitLiquidity?: (events: HistoricalV2LiquidityDraft[]) => Promise<void> | void;
   rewind: (checkpoint: DiscoveryCheckpoint, ancestorNumber: bigint, ancestorHash: string) => Promise<void>;
   rewindLiquidity?: (ancestorNumber: bigint, ancestorHash: string) => Promise<void> | void;
@@ -309,7 +314,7 @@ export async function runHistoricalReplayLoop(input: ReplayLoopInput): Promise<R
       startBlock: cursor?.startBlock ?? input.controls.from,
       toBlock: plan.to,
     });
-    await input.commit(checkpoint, materialized.events, linked.headers);
+    await input.commit(checkpoint, materialized.events, linked.headers, liquidityEvents);
     await input.commitLiquidity?.(liquidityEvents);
     input.recordCanonical?.(canonical.record);
     cursor = checkpoint;

@@ -248,7 +248,13 @@ export async function ingestV4Range(
     if (catchUp) continue;
     const liq = decodeV4ModifyLiquidity(log);
     if (liq) {
-      engine.ingestV4Liquidity(chainId, liq, { timestamp: ts, blockNumber: log.blockNumber });
+      engine.ingestV4Liquidity(chainId, liq, {
+        timestamp: ts,
+        blockNumber: log.blockNumber,
+        blockHash: log.blockHash ?? undefined,
+        txHash: log.transactionHash ?? undefined,
+        logIndex: log.logIndex ?? undefined,
+      });
     } else {
       engine.stats.skippedMalformedLogs += 1;
     }

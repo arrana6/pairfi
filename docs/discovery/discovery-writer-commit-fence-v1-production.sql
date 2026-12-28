@@ -17,7 +17,10 @@
 --      HistoricalV2Event exists and is owned by discovery_migrator.
 --   4. docs/discovery/discovery-v2-metrics-v1-production.sql
 --      HistoricalV2MetricBucket exists and is owned by discovery_migrator.
---   5. This file. It attaches the deferred commit trigger. It does not create
+--   5. docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1-production.sql
+--      HistoricalV2LiquidityEvent and HistoricalV4LiquidityEvent exist and
+--      are owned by discovery_migrator.
+--   6. This file. It attaches the deferred commit trigger. It does not create
 --      tables, roles, or rows, and it does not edit the files above.
 --
 -- Session, before this file:
@@ -33,6 +36,7 @@
 --   Fenced writer tables, required. A missing one aborts the transaction:
 --     discovery_writer_fence, DiscoveryIndexerState, DiscoveryMetricCursor,
 --     CanonicalBlock, HistoricalV2Event, HistoricalV2MetricBucket,
+--     HistoricalV2LiquidityEvent, HistoricalV4LiquidityEvent,
 --     DiscoveredMarket, DiscoveredAsset, DiscoveredSwap, DiscoveredCandle,
 --     DiscoveryMetricBucket, LiquiditySnapshot, MarketVenue.
 --   Fenced only when already present. Absence does not fail this rollout.
@@ -71,6 +75,8 @@ DECLARE
     'CanonicalBlock',
     'HistoricalV2Event',
     'HistoricalV2MetricBucket',
+    'HistoricalV2LiquidityEvent',
+    'HistoricalV4LiquidityEvent',
     'DiscoveredMarket',
     'DiscoveredAsset',
     'DiscoveredSwap',

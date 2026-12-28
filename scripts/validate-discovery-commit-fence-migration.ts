@@ -28,6 +28,8 @@ const required = [
   "CanonicalBlock",
   "HistoricalV2Event",
   "HistoricalV2MetricBucket",
+  "HistoricalV2LiquidityEvent",
+  "HistoricalV4LiquidityEvent",
   "DiscoveredMarket",
   "DiscoveredAsset",
   "DiscoveredSwap",
@@ -188,6 +190,12 @@ async function main(): Promise<void> {
   await migrator.query(`DROP TABLE public."HistoricalV2MetricBucket"`);
   await expectRefusal(migrator, "apply-commit-fence-production", database, /HistoricalV2MetricBucket is absent/);
   await migrator.query(`CREATE TABLE public."HistoricalV2MetricBucket" (id integer PRIMARY KEY)`);
+  await migrator.query(`DROP TABLE public."HistoricalV2LiquidityEvent"`);
+  await expectRefusal(migrator, "apply-commit-fence-production", database, /HistoricalV2LiquidityEvent is absent/);
+  await migrator.query(`CREATE TABLE public."HistoricalV2LiquidityEvent" (id integer PRIMARY KEY)`);
+  await migrator.query(`DROP TABLE public."HistoricalV4LiquidityEvent"`);
+  await expectRefusal(migrator, "apply-commit-fence-production", database, /HistoricalV4LiquidityEvent is absent/);
+  await migrator.query(`CREATE TABLE public."HistoricalV4LiquidityEvent" (id integer PRIMARY KEY)`);
   await migrator.query(`DROP TABLE public."CanonicalRecovery"`);
   await expectRefusal(migrator, "apply-commit-fence-production", database, /CanonicalRecovery is absent/);
   await migrator.query(`

@@ -7,6 +7,7 @@ import { discoveryStoragePolicy, derivedWrites, selectRawSwapsForPersist, DISCOV
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
 import { persistCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
+import { persistHistoricalV4LiquidityEvents } from "./historical-liquidity-store";
 import { humanAmount, isUsdPegQuote } from "./pricing";
 
 export type LiveStorageWindow = { from: bigint; fromTime: Date; toTime: Date; complete: boolean };
@@ -72,8 +73,12 @@ export async function applyLiveWindow(tx: Prisma.TransactionClient, store: Memor
   const snapshots = [...store.snapshots].filter((row) =>
     row.marketId.startsWith(id + ":") && row.blockNumber >= window.from && row.blockNumber <= next.lastBlock
     && (!cursor || row.blockNumber > cursor.lastBlock));
-    await persistV2LiquiditySnapshots(tx, snapshots);
-    await persistCanonicalBlocks(tx, { chainId: next.chainId, venueId: next.venueId, blocks: canonicalBlocks });
+  await persistV2LiquiditySnapshots(tx, snapshots);
+  const v4Liquidity = store.v4LiquidityEvents.filter((row) =>
+    row.blockNumber >= window.from && row.blockNumber <= next.lastBlock
+    && (!cursor || row.blockNumber > cursor.lastBlock));
+  if (v4Liquidity.length) await persistHistoricalV4LiquidityEvents(tx, v4Liquidity);
+  await persistCanonicalBlocks(tx, { chainId: next.chainId, venueId: next.venueId, blocks: canonicalBlocks });
     const metric = nextMetricCursorState({
       cursor: cursor ? { lastBlock: cursor.lastBlock, since: cursor.since, through: cursor.through } : null,
       eventComplete: complete,

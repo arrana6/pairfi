@@ -3,6 +3,7 @@ import { prisma } from "@/lib/discovery/db";
 import { checkpointId } from "@/lib/discovery/identity";
 import { rewindHistoricalV2Metrics } from "@/lib/discovery/historical-metric-store";
 import { invalidateHistoricalV2Fork } from "@/lib/discovery/historical-store";
+import { invalidateHistoricalLiquidityFork } from "@/lib/discovery/historical-liquidity-store";
 import { discoveryProjector, type CanonicalHeader } from "@/lib/indexer/canonical";
 import { rebuildOverlappingAggregates, replaceRebuiltAggregates, type RebuildSwap } from "./canonical-rebuild";
 import { rewindContractsIfEnabled } from "@/lib/discovery/contract-runtime";
@@ -192,6 +193,13 @@ export async function commitCanonicalRewind(input: {
         ancestorNumber: input.ancestor.number,
         ancestorHash: input.ancestor.hash,
       });
+    }
+    await invalidateHistoricalLiquidityFork(tx, {
+      chainId: input.chainId,
+      ancestorNumber: input.ancestor.number,
+      ancestorHash: input.ancestor.hash,
+    });
+    if (historical?.rel) {
       await rewindHistoricalV2Metrics(tx, {
         chainId: input.chainId,
         ancestorNumber: input.ancestor.number,

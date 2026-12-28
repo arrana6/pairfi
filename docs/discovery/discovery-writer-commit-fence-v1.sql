@@ -27,6 +27,8 @@ DECLARE
     'CanonicalBlock',
     'HistoricalV2Event',
     'HistoricalV2MetricBucket',
+    'HistoricalV2LiquidityEvent',
+    'HistoricalV4LiquidityEvent',
     'DiscoveredSwap',
     'ContractDiscoveryCursor'
   ];

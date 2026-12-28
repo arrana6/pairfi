@@ -251,4 +251,5 @@ export const FENCED_WRITER_FILES = [
   "lib/discovery/canonical-recovery.ts",
   "lib/discovery/liquidity-evidence.ts",
   "lib/discovery/contract-pg.ts",
+  "lib/discovery/historical-liquidity-store.ts",
 ] as const;

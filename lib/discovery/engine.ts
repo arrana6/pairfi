@@ -103,6 +103,20 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
   markets = new Map<string, DiscoveryMarketRecord>();
   swaps = new Map<string, DiscoverySwapRecord>();
   snapshots: LiquiditySnapshotRecord[] = [];
+  v4LiquidityEvents: Array<{
+    chainId: number;
+    poolId: string;
+    blockNumber: bigint;
+    blockHash: string;
+    txHash: string;
+    logIndex: number;
+    timestamp: Date;
+    sender: string;
+    tickLower: number;
+    tickUpper: number;
+    liquidityDelta: string;
+    salt: string;
+  }> = [];
   candles = new Map<string, DiscoveryCandleRecord>();
   checkpoints = new Map<string, DiscoveryCheckpoint>();
   dirtyVenues = new Set<string>();
@@ -399,12 +413,34 @@ export class DiscoveryEngine {
   ingestV4Liquidity(
     chainId: number,
     event: V4ModifyLiquidityDecoded,
-    ctx: DiscoveryLogContext & { blockNumber: bigint },
+    ctx: DiscoveryLogContext & { blockNumber: bigint; blockHash?: string; txHash?: string; logIndex?: number },
   ): void {
     const market = this.store.getMarketByPool(chainId, "uniswap-v4", event.poolId);
     if (!market) return;
     this.stats.snapshots += 1;
-    // In-memory delta only. Persistence drops this source; it is not absolute liquidity.
+    // Snapshot persistence still drops this source. Durable history is HistoricalV4LiquidityEvent.
+    if (
+      ctx.blockHash &&
+      ctx.txHash &&
+      ctx.logIndex != null &&
+      "v4LiquidityEvents" in this.store &&
+      Array.isArray((this.store as MemoryDiscoveryStore).v4LiquidityEvents)
+    ) {
+      (this.store as MemoryDiscoveryStore).v4LiquidityEvents.push({
+        chainId,
+        poolId: event.poolId.toLowerCase(),
+        blockNumber: ctx.blockNumber,
+        blockHash: ctx.blockHash.toLowerCase(),
+        txHash: ctx.txHash.toLowerCase(),
+        logIndex: ctx.logIndex,
+        timestamp: ctx.timestamp,
+        sender: event.sender.toLowerCase(),
+        tickLower: event.tickLower,
+        tickUpper: event.tickUpper,
+        liquidityDelta: event.liquidityDelta.toString(),
+        salt: event.salt.toLowerCase(),
+      });
+    }
     this.store.upsertSnapshot({
       marketId: market.id,
       blockNumber: ctx.blockNumber,

@@ -58,6 +58,9 @@ function offline(): void {
   assert.doesNotMatch(WRITER_COMMIT_FENCE_PRODUCTION_SQL, /~\* 'pairfi'/);
   assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("discovery-v2-history-v1-production.sql"), true);
   assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("discovery-v2-metrics-v1-production.sql"), true);
+  assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("discovery-v2-mint-burn-v4-liquidity-v1-production.sql"), true);
+  assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("HistoricalV2LiquidityEvent"), true);
+  assert.equal(WRITER_COMMIT_FENCE_PRODUCTION_SQL.includes("HistoricalV4LiquidityEvent"), true);
   const ancestor = `0x${"aa".repeat(32)}`;
   const later = `0x${"bb".repeat(32)}`;
   assert.equal(hashAtAncestor([{ number: 80n, hash: ancestor }, { number: 90n, hash: later }], 80n), ancestor);
@@ -137,6 +140,8 @@ async function runLive(connectionString: string, database: string): Promise<void
     await admin.query(`DROP TABLE IF EXISTS discovery_writer_fence`);
     await admin.query(DISCOVERY_FENCE_TABLE_SQL);
     await admin.query(`
+      DROP TABLE IF EXISTS "HistoricalV4LiquidityEvent";
+      DROP TABLE IF EXISTS "HistoricalV2LiquidityEvent";
       DROP TABLE IF EXISTS "HistoricalV2MetricBucket";
       DROP TABLE IF EXISTS "HistoricalV2Event";
       DROP TABLE IF EXISTS "CanonicalBlock";
@@ -167,6 +172,8 @@ async function runLive(connectionString: string, database: string): Promise<void
         reserve0 numeric, reserve1 numeric,
         UNIQUE ("chainId", "txHash", "logIndex")
       );
+      CREATE TABLE "HistoricalV2LiquidityEvent" (id text PRIMARY KEY);
+      CREATE TABLE "HistoricalV4LiquidityEvent" (id text PRIMARY KEY);
       CREATE TABLE "HistoricalV2MetricBucket" (
         "chainId" integer NOT NULL, "poolAddress" text NOT NULL, interval text NOT NULL, "openTime" timestamptz NOT NULL,
         "swapCount" integer NOT NULL, volume0 numeric NOT NULL, volume1 numeric NOT NULL, "syncCount" integer NOT NULL,
