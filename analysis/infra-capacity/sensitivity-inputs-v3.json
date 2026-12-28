@@ -1,0 +1,64 @@
+{
+  "analysis_date": "2026-12-28",
+  "accepted_rpc_baseline_commit": "e3a3349",
+  "accepted_hybrid_baseline_commit": "1a096d1",
+  "notes": "Additive Agent 4/5 findings for the no-credit free-first pass. Does not mutate sensitivity-inputs.json or accepted hybrid defaults.",
+  "alchemy": {
+    "partnership_support": false,
+    "startup_credits_granted": false,
+    "commercial_discounts_assumed": false,
+    "engineering_assistance_assumed": false,
+    "payg_optional_comparison": true,
+    "free_rpc_previously_live_verified": true,
+    "role": "optional RPC adapter and verification path"
+  },
+  "agent4_substreams": {
+    "source": "/Users/arcrypto/Documents/Projects/pairfi-dexomo-substreams/docs/discovery/discovery-substreams-engineering-v1.md",
+    "shared_package": "dexomo-discovery-filtered-v1",
+    "offline_tested": true,
+    "live_verified": false,
+    "shared_vs_separate_processed_blocks_per_1000_source": {
+      "shared": 1000,
+      "separate": 3000,
+      "label": "offline estimator; billing multipliers unverified"
+    },
+    "processing_multiplier": null,
+    "default_processing_multiplier": 1.0,
+    "egress_bytes_per_block": null,
+    "default_egress_bytes_per_block": 1000,
+    "replay_overhead_fraction": null,
+    "default_replay_overhead_fraction": 0.05,
+    "graph_endpoint": "mainnet.robinhood.streamingfast.io:443",
+    "pinax_endpoint": "robinhood.substreams.pinax.network:443",
+    "pinax_sepolia_substreams": "refused",
+    "back_processing_can_bill_history_before_start": true,
+    "limit_processed_blocks_is_preflight_not_midstream_kill": true,
+    "pinax_free_workers_fixed": 5,
+    "graph_scaling_overage_usd_per_m_blocks": 3.0,
+    "graph_scaling_overage_usd_per_tib": 175.0,
+    "graph_scaling_overage_evidence": "Agent 4 documented paid reference; not independently verified commercial terms; not live-verified",
+    "november_2026_graph_market_blocks": 24000000,
+    "november_2026_graph_market_avg_block_ms": 108,
+    "substreams_is_self_hosted_substitute": false
+  },
+  "agent5_providers": {
+    "source": "/Users/arcrypto/Documents/Projects/pairfi-discovery-agent5-provider-validation/docs/discovery/discovery-remaining-provider-capability-validation-v1.md",
+    "retrieved": "2026-12-25",
+    "drpc_free_archive": false,
+    "drpc_free_key_robinhood_access": "conflicting",
+    "drpc_free_cutoff": "unknown",
+    "validation_cloud_documented_archive": true,
+    "validation_cloud_documented_getlogs_blocks": 2000,
+    "validation_cloud_documented_getlogs_cu": 80,
+    "validation_cloud_free_cutoff": "unknown",
+    "validation_cloud_live_probed": false,
+    "quicknode_enabled": false,
+    "goldsky_enabled": false,
+    "goldsky_starter_raw_blocks_plus_raw_logs": "unknown; cannot be assumed",
+    "chainstack_pinax_rpc_agent1_live_validation_note": "not found in this pass"
+  },
+  "self_host": {
+    "monthly_cost_usd": null,
+    "status": "unknown; no invoice, disk quote, or bandwidth measurement"
+  }
+}

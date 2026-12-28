@@ -1,0 +1,552 @@
+{
+  "meta": {
+    "analysis_date": "2026-12-28",
+    "accepted_rpc_baseline_commit": "e3a3349",
+    "accepted_hybrid_baseline_commit": "1a096d1",
+    "inventory_date": "2026-12-23",
+    "finalized_head": 144795056,
+    "confirmed_head": 144795048,
+    "head_is_current_live_observation": false,
+    "live_provider_requests": false,
+    "alchemy_credits_assumed": false,
+    "alchemy_partnership_assumed": false,
+    "modeled_growth_sensitivity_not_a_live_head": {
+      "days_after_inventory": 5,
+      "writer_blocks": 2805000,
+      "dashboard_blocks": 4000000
+    },
+    "accepted_rpc_figures_preserved": {
+      "live_catchup_cu": 859427280,
+      "paid_2000_catchup_cu": 36489160,
+      "staylive_cu_month": 2144142000,
+      "staylive_cu_s": 827.22,
+      "staylive_200_cu_month": 1280763000
+    },
+    "accepted_hybrid_figures_preserved": {
+      "history_blocks": 144786121,
+      "combined_mixed_1000b": 18621295.12,
+      "graph_scaling_usd": 100.0,
+      "pinax_pro_usd": 49.0
+    }
+  },
+  "inputs": {
+    "analysis_date": "2026-12-28",
+    "accepted_rpc_baseline_commit": "e3a3349",
+    "accepted_hybrid_baseline_commit": "1a096d1",
+    "notes": "Additive Agent 4/5 findings for the no-credit free-first pass. Does not mutate sensitivity-inputs.json or accepted hybrid defaults.",
+    "alchemy": {
+      "partnership_support": false,
+      "startup_credits_granted": false,
+      "commercial_discounts_assumed": false,
+      "engineering_assistance_assumed": false,
+      "payg_optional_comparison": true,
+      "free_rpc_previously_live_verified": true,
+      "role": "optional RPC adapter and verification path"
+    },
+    "agent4_substreams": {
+      "source": "/Users/arcrypto/Documents/Projects/pairfi-dexomo-substreams/docs/discovery/discovery-substreams-engineering-v1.md",
+      "shared_package": "dexomo-discovery-filtered-v1",
+      "offline_tested": true,
+      "live_verified": false,
+      "shared_vs_separate_processed_blocks_per_1000_source": {
+        "shared": 1000,
+        "separate": 3000,
+        "label": "offline estimator; billing multipliers unverified"
+      },
+      "processing_multiplier": null,
+      "default_processing_multiplier": 1.0,
+      "egress_bytes_per_block": null,
+      "default_egress_bytes_per_block": 1000,
+      "replay_overhead_fraction": null,
+      "default_replay_overhead_fraction": 0.05,
+      "graph_endpoint": "mainnet.robinhood.streamingfast.io:443",
+      "pinax_endpoint": "robinhood.substreams.pinax.network:443",
+      "pinax_sepolia_substreams": "refused",
+      "back_processing_can_bill_history_before_start": true,
+      "limit_processed_blocks_is_preflight_not_midstream_kill": true,
+      "pinax_free_workers_fixed": 5,
+      "graph_scaling_overage_usd_per_m_blocks": 3.0,
+      "graph_scaling_overage_usd_per_tib": 175.0,
+      "graph_scaling_overage_evidence": "Agent 4 documented paid reference; not independently verified commercial terms; not live-verified",
+      "november_2026_graph_market_blocks": 24000000,
+      "november_2026_graph_market_avg_block_ms": 108,
+      "substreams_is_self_hosted_substitute": false
+    },
+    "agent5_providers": {
+      "source": "/Users/arcrypto/Documents/Projects/pairfi-discovery-agent5-provider-validation/docs/discovery/discovery-remaining-provider-capability-validation-v1.md",
+      "retrieved": "2026-12-25",
+      "drpc_free_archive": false,
+      "drpc_free_key_robinhood_access": "conflicting",
+      "drpc_free_cutoff": "unknown",
+      "validation_cloud_documented_archive": true,
+      "validation_cloud_documented_getlogs_blocks": 2000,
+      "validation_cloud_documented_getlogs_cu": 80,
+      "validation_cloud_free_cutoff": "unknown",
+      "validation_cloud_live_probed": false,
+      "quicknode_enabled": false,
+      "goldsky_enabled": false,
+      "goldsky_starter_raw_blocks_plus_raw_logs": "unknown; cannot be assumed",
+      "chainstack_pinax_rpc_agent1_live_validation_note": "not found in this pass"
+    },
+    "self_host": {
+      "monthly_cost_usd": null,
+      "status": "unknown; no invoice, disk quote, or bandwidth measurement"
+    }
+  },
+  "accepted_staylive_reconstruction": {
+    "blocks_per_day": 561000,
+    "getlogs_cap": 10,
+    "windows": 2805,
+    "getlogs_cu": 30294000,
+    "window_header_cu": 7293000,
+    "head_cu": 224400,
+    "timestamp_cu": 22440000,
+    "v4_tx_cu": 11220000,
+    "daily_cu": 71471400,
+    "cu_s": 827.2152777777778,
+    "month_cu": 2144142000,
+    "payg_usd": 979.86
+  },
+  "accepted_200block_staylive_reconstruction": {
+    "blocks_per_day": 561000,
+    "getlogs_cap": 200,
+    "windows": 2805,
+    "getlogs_cu": 1514700,
+    "window_header_cu": 7293000,
+    "head_cu": 224400,
+    "timestamp_cu": 22440000,
+    "v4_tx_cu": 11220000,
+    "daily_cu": 42692100,
+    "cu_s": 494.12152777777777,
+    "month_cu": 1280763000,
+    "payg_usd": 591.34
+  },
+  "guaranteed_free": {
+    "alchemy_free_cu": 30000000,
+    "alchemy_free_header_reads": 1500000,
+    "alchemy_free_live_verified": true,
+    "graph_free": {
+      "processed_block_cap": 7000000,
+      "egress_block_cap": 5368709.12,
+      "binding_blocks": 5368709.12,
+      "binds_on": "egress",
+      "bytes_per_block": 1000
+    },
+    "graph_free_guaranteed": false,
+    "graph_free_status": "documented quota; stream unverified",
+    "chainstack_free_ru": 3000000,
+    "chainstack_guaranteed": false,
+    "chainstack_status": "limited documented RU; extra usage disabled; confirmation pending",
+    "pinax_counted": false,
+    "drpc_counted": false,
+    "validation_cloud_counted": false,
+    "quicknode_counted": false,
+    "goldsky_counted": false,
+    "label": "Live-verified free capacity is Alchemy Free RPC. Graph Free is a documented quota used only as a planning bind. Unverified allowances excluded."
+  },
+  "theoretical_free": {
+    "graph_free_binding_blocks": 5368709.12,
+    "pinax_free_mixed_blocks": 13252586,
+    "combined_mixed_blocks": 18621295.12,
+    "pinax_guaranteed": false,
+    "label": "theoretical; Pinax live unverified"
+  },
+  "coverage_gap": {
+    "writer_561k": {
+      "scenario_near_head_blocks": 16830000,
+      "bytes_per_block": 1000,
+      "history_blocks": 144786121,
+      "documented_graph_free_history_capacity_one_month": 5368709.12,
+      "documented_graph_free_history_gap_one_month": 139417411.88,
+      "documented_graph_free_history_months_at_binding": 26.96851659566164,
+      "documented_graph_free_near_head_if_history_first": 0.0,
+      "documented_graph_free_near_head_gap_if_history_first": 16830000.0,
+      "documented_graph_free_near_head_if_tip_first": 5368709.12,
+      "documented_graph_free_near_head_gap_if_tip_first": 11461290.879999999,
+      "graph_free_guaranteed": false,
+      "graph_free_gap_label": "documented Graph Free bind; stream unverified; not guaranteed capacity",
+      "theoretical_combined_mixed_blocks": 18621295.12,
+      "theoretical_combined_covers_near_head": true,
+      "theoretical_history_gap_one_month": 126164825.88,
+      "every_block_header_cu": 336600000,
+      "alchemy_free_header_reads": 1500000,
+      "every_block_header_gap_cu": 306600000,
+      "alchemy_free_header_share": 0.08912655971479501
+    },
+    "dashboard_24m": {
+      "scenario_near_head_blocks": 24000000,
+      "bytes_per_block": 1000,
+      "history_blocks": 144786121,
+      "documented_graph_free_history_capacity_one_month": 5368709.12,
+      "documented_graph_free_history_gap_one_month": 139417411.88,
+      "documented_graph_free_history_months_at_binding": 26.96851659566164,
+      "documented_graph_free_near_head_if_history_first": 0.0,
+      "documented_graph_free_near_head_gap_if_history_first": 24000000.0,
+      "documented_graph_free_near_head_if_tip_first": 5368709.12,
+      "documented_graph_free_near_head_gap_if_tip_first": 18631290.88,
+      "graph_free_guaranteed": false,
+      "graph_free_gap_label": "documented Graph Free bind; stream unverified; not guaranteed capacity",
+      "theoretical_combined_mixed_blocks": 18621295.12,
+      "theoretical_combined_covers_near_head": false,
+      "theoretical_history_gap_one_month": 126164825.88,
+      "every_block_header_cu": 480000000,
+      "alchemy_free_header_reads": 1500000,
+      "every_block_header_gap_cu": 450000000,
+      "alchemy_free_header_share": 0.0625
+    }
+  },
+  "zero_paid_workloads": {
+    "can_run_at_zero_paid": [
+      "offline engineering and fixture validation",
+      "incomplete historical slices within documented Graph Free quota after later stream approval",
+      "sparse Alchemy Free verification within 30M CU/month and 300 CU/s",
+      "explicit incomplete coverage and gap accounting",
+      "development and disposable staging proofs"
+    ],
+    "cannot_run_at_zero_paid": [
+      "complete protocol history in one month",
+      "continuous near-head coverage at 16.83M or 24M blocks/month",
+      "dated live V2/V4 catch-up of 859,427,280 CU",
+      "current 10-block stay-live at 827.22 CU/s",
+      "every-block header verification",
+      "complete V2/V3/V4 market coverage"
+    ],
+    "unverified_excluded": [
+      "Pinax Free",
+      "dRPC Free",
+      "Validation Cloud Free",
+      "QuickNode",
+      "Goldsky"
+    ]
+  },
+  "minimum_spend": {
+    "guaranteed_zero_paid_complete": false,
+    "documented_extraction_cheapest_monthly_usd": 49.0,
+    "documented_extraction_cheapest_monthly_note": "Pinax Pro $49 if later verified. History needs two mixed months at 1,000 B/block. Live unverified. Overage unknown.",
+    "documented_extraction_one_month_history_usd": 100.0,
+    "documented_extraction_sequenced_usd": 100.0,
+    "documented_extraction_sequenced_note": "Graph Scaling $100 if dashboard/Agent 4 terms later verify. Dedicated history month, then tip months. Pinax Pro $49 cannot finish history in one month.",
+    "documented_extraction_simultaneous_without_overage_usd": 149.0,
+    "documented_extraction_simultaneous_without_overage_note": "Scaling 155M < 144.8M + 16.83M. Scaling + Pinax Pro $149 if both later verify.",
+    "documented_extraction_simultaneous_with_scaling_overage_writer": {
+      "extra_processed_blocks": 6616121,
+      "extra_egress_bytes": 0.0,
+      "block_overage_usd": 19.8484,
+      "egress_overage_usd": 0.0,
+      "total_overage_usd": 19.8484,
+      "cash_usd_if_base_plan": 119.8484
+    },
+    "documented_extraction_simultaneous_with_scaling_overage_dashboard": {
+      "extra_processed_blocks": 13786121,
+      "extra_egress_bytes": 0.0,
+      "block_overage_usd": 41.3584,
+      "egress_overage_usd": 0.0,
+      "total_overage_usd": 41.3584,
+      "cash_usd_if_base_plan": 141.3584
+    },
+    "overage_evidence": "Agent 4 documented paid reference $3/M blocks and $175/TiB; not independently verified; not live-verified",
+    "canonical_complete_sequenced_tip_month_usd": 252.97,
+    "canonical_complete_simultaneous_usd": 301.97,
+    "canonical_complete_simultaneous_with_scaling_overage_writer_usd": 272.82,
+    "verification_every_block_payg_usd": 166.47,
+    "verification_every_block_payg_free_offset_usd": 152.97,
+    "verification_dashboard_every_block_payg_usd": 231.0,
+    "verification_dashboard_every_block_payg_free_offset_usd": 217.5,
+    "history_every_block_header_cu": 2895722420,
+    "history_every_block_header_payg_usd": 1318.08,
+    "history_every_block_header_payg_free_offset_usd": 1304.58,
+    "history_month_scaling_plus_every_block_headers_usd": 1404.58,
+    "pinax_pro_mixed_1000b_blocks": 106020692,
+    "pinax_pro_two_mixed_months_cover_history": true,
+    "canonical_note": "Canonical complete rows price continuous every-block headers. History every-block headers are a separate CU bill. Sampled historical verification remains DISCUSSION REQUIRED.",
+    "optional_alchemy_rpc_only_staylive_usd": 979.86,
+    "optional_alchemy_rpc_catalog_worst_case_payg_usd": 1187.77,
+    "optional_alchemy_rpc_note": "PAYG remains an optional comparison. Account capabilities unprobed. Not a partnership or credit path.",
+    "purchases_authorized": false
+  },
+  "monthly_scenarios": [
+    {
+      "id": "zero_paid",
+      "cash_usd": 0.0,
+      "covers_complete_history": false,
+      "covers_continuous": false,
+      "covers_every_block_verification": false,
+      "note": "Development, incomplete Graph Free slices, sparse Alchemy Free verification, explicit gaps."
+    },
+    {
+      "id": "extraction_pinax_pro_sequenced",
+      "cash_usd": 49.0,
+      "covers_complete_history": true,
+      "covers_continuous": true,
+      "same_month_history_and_tip": false,
+      "covers_every_block_verification": false,
+      "note": "Pinax Pro if later verified. History needs two mixed months at 1,000 B/block. Live unverified."
+    },
+    {
+      "id": "extraction_sequenced",
+      "cash_usd": 100.0,
+      "covers_complete_history": true,
+      "covers_continuous": true,
+      "same_month_history_and_tip": false,
+      "covers_every_block_verification": false,
+      "note": "Graph Scaling if terms later verify. History month, then continuous months. Verification remains incomplete on Alchemy Free."
+    },
+    {
+      "id": "extraction_simultaneous",
+      "cash_usd": 149.0,
+      "covers_complete_history": true,
+      "covers_continuous": true,
+      "same_month_history_and_tip": true,
+      "covers_every_block_verification": false,
+      "note": "Graph Scaling + Pinax Pro at multiplier 1 if both later verify. Pinax overage unknown."
+    },
+    {
+      "id": "canonical_sequenced_tip_month",
+      "cash_usd": 252.97,
+      "covers_complete_history": true,
+      "covers_continuous": true,
+      "same_month_history_and_tip": false,
+      "covers_every_block_verification": true,
+      "verification_cu": 336600000,
+      "note": "Scaling $100 plus every-block header PAYG with Free offset. Optional Alchemy PAYG comparison."
+    },
+    {
+      "id": "canonical_simultaneous",
+      "cash_usd": 301.97,
+      "covers_complete_history": true,
+      "covers_continuous": true,
+      "same_month_history_and_tip": true,
+      "covers_every_block_verification": true,
+      "verification_cu": 336600000,
+      "note": "Scaling + Pinax Pro + every-block header PAYG with Free offset."
+    },
+    {
+      "id": "optional_alchemy_rpc_only",
+      "cash_usd": 979.86,
+      "covers_complete_history": false,
+      "covers_continuous": true,
+      "covers_every_block_verification": true,
+      "note": "Accepted 10-block stay-live PAYG. History remains a separate job. No credits assumed."
+    }
+  ],
+  "provider_evaluation": [
+    {
+      "provider": "The Graph",
+      "native_unit": "processed blocks + egress",
+      "documented": "Free 7M blocks, 5 GiB, 5 workers, 2 streams. Scaling $100 / 155M / 500 GiB documented paid reference. Agent 4 overage $3/M and $175/TiB.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Primary shared Substreams historical and near-head extraction after later approval. Free quota is documented, stream unverified.",
+      "blockers": "Live stream, multipliers, Free cutoff, worker-header honor, independently verified Scaling terms."
+    },
+    {
+      "provider": "Pinax",
+      "native_unit": "shared USD",
+      "documented": "Free $25 shared. Pro $49 / $200 included. $1.75/M blocks, $150/TiB, RPC $6/M.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Optional second Substreams path after live verification. Shared ledger with Pinax RPC.",
+      "blockers": "Live unverified. Pro overage unknown. Free workers fixed at 5. Agent 1 Pinax RPC live note not found."
+    },
+    {
+      "provider": "Chainstack",
+      "native_unit": "RU",
+      "documented": "Free 3M RU, extra usage disabled. Growth $49 archive.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Limited documented full-node RPC pending confirmation. Archive is paid Growth.",
+      "blockers": "100-block getLogs and 25 RPS still need confirmation. Agent 1 live-validation note not found. 3M RU cannot every-block verify 16.83M headers if 1 RU/header."
+    },
+    {
+      "provider": "dRPC",
+      "native_unit": "CU",
+      "documented": "Free 50M CU. Agent 5: Free archive No; Free-key Robinhood access conflicting; cutoff unknown.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Excluded from guaranteed coverage.",
+      "blockers": "Access conflict, archive No, cutoff unknown, Robinhood getLogs range unknown."
+    },
+    {
+      "provider": "Validation Cloud",
+      "native_unit": "CU",
+      "documented": "Free 50M CU. Documented archive, 2,000-block logs, getLogs 80 CU, header 40 CU. Free cutoff unknown.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Stronger documented RPC candidate than dRPC Free. Still unprobed and excluded from guarantee.",
+      "blockers": "Free cutoff unknown. Free-plan archive assumed from chain table. Unprobed."
+    },
+    {
+      "provider": "QuickNode",
+      "native_unit": "credits",
+      "documented": "Trial 10M credits. Remaining credits, expiry, and hard limits unconfirmed.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Disabled until hard limits exist.",
+      "blockers": "Account plan unknown. Paid overage documented. No stream authorized."
+    },
+    {
+      "provider": "Goldsky",
+      "native_unit": "credits",
+      "documented": "Starter $100 one-time. Pause at zero. Remaining and expiry unknown.",
+      "live_verified": false,
+      "guaranteed_for_coverage": false,
+      "honest_role": "Disabled. Starter cannot be assumed to run Raw Blocks plus Raw Logs.",
+      "blockers": "Remaining credits unknown. Size-S fitness unmeasured. Insert letter conflicting."
+    },
+    {
+      "provider": "Alchemy",
+      "native_unit": "CU",
+      "documented": "Free 30M CU, 10-block getLogs, 300 CU/s. PAYG $0.50/M then $0.45/M; FAQ $0.525/M.",
+      "live_verified": true,
+      "guaranteed_for_coverage": true,
+      "honest_role": "Optional RPC adapter and verification path. No credits, partnership, discounts, or engineering assistance.",
+      "blockers": "Free cannot catch up or stay live. PAYG account capabilities unprobed."
+    }
+  ],
+  "self_host_break_even": {
+    "self_host_monthly_cost_usd": null,
+    "status": "unknown; no node invoice, disk quote, or bandwidth measurement",
+    "inequalities": {
+      "versus_pinax_pro_extraction": "S < 49 and same incomplete job",
+      "versus_extraction_sequenced": "S < 100",
+      "versus_extraction_simultaneous": "S < 149",
+      "versus_canonical_sequenced": "S < 252.97",
+      "versus_canonical_simultaneous": "S < 301.97",
+      "versus_history_headers": "S < 1304.58 and headers only",
+      "versus_rpc_200block_staylive": "S < 591.34",
+      "versus_rpc_staylive": "S < 979.86"
+    },
+    "hosted_comparison_usd": {
+      "zero_paid_incomplete": 0.0,
+      "extraction_pinax_pro_sequenced": 49.0,
+      "extraction_sequenced": 100.0,
+      "extraction_simultaneous": 149.0,
+      "canonical_sequenced_tip_month": 252.97,
+      "canonical_simultaneous": 301.97,
+      "history_every_block_headers": 1304.58,
+      "optional_alchemy_rpc_200block_staylive": 591.34,
+      "optional_alchemy_rpc_staylive": 979.86
+    },
+    "assumption_bands": [
+      {
+        "assumed_self_host_usd_month": 50,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": true,
+        "below_extraction_simultaneous": true,
+        "below_canonical_sequenced": true,
+        "below_canonical_simultaneous": true,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": true,
+        "below_rpc_staylive": true
+      },
+      {
+        "assumed_self_host_usd_month": 100,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": false,
+        "below_extraction_simultaneous": true,
+        "below_canonical_sequenced": true,
+        "below_canonical_simultaneous": true,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": true,
+        "below_rpc_staylive": true
+      },
+      {
+        "assumed_self_host_usd_month": 150,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": false,
+        "below_extraction_simultaneous": false,
+        "below_canonical_sequenced": true,
+        "below_canonical_simultaneous": true,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": true,
+        "below_rpc_staylive": true
+      },
+      {
+        "assumed_self_host_usd_month": 250,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": false,
+        "below_extraction_simultaneous": false,
+        "below_canonical_sequenced": true,
+        "below_canonical_simultaneous": true,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": true,
+        "below_rpc_staylive": true
+      },
+      {
+        "assumed_self_host_usd_month": 500,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": false,
+        "below_extraction_simultaneous": false,
+        "below_canonical_sequenced": false,
+        "below_canonical_simultaneous": false,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": true,
+        "below_rpc_staylive": true
+      },
+      {
+        "assumed_self_host_usd_month": 1000,
+        "label": "assumption, not a quote",
+        "below_pinax_pro_extraction": false,
+        "below_extraction_sequenced": false,
+        "below_extraction_simultaneous": false,
+        "below_canonical_sequenced": false,
+        "below_canonical_simultaneous": false,
+        "below_history_headers": true,
+        "below_rpc_200block_staylive": false,
+        "below_rpc_staylive": false
+      }
+    ],
+    "must_measure": [
+      "Robinhood Chain 4663 node software and sync source",
+      "archive depth from blocks 8928 and 9070",
+      "eth_getLogs range, receipts, and eth_call",
+      "reorg and checkpoint behavior versus hosted RPC",
+      "hardware, disk, and bandwidth for chain growth",
+      "hosting, backups, monitoring, and isolation from trading RPC",
+      "operator on-call and upgrade path",
+      "actual monthly invoice"
+    ],
+    "agent4_note": "Substreams is not a self-hosted substitute.",
+    "recommendation": "Keep Plan C deferred unless a later quote shows S below the cheapest sustainable hosted complete-coverage cost."
+  },
+  "recommendation": {
+    "primary_strategy": "provider-independent free-first architecture",
+    "priority": [
+      "Verified free-provider capacity: Alchemy Free RPC as optional verification adapter",
+      "Documented Graph Free historical slices after later stream approval",
+      "Shared Substreams package dexomo-discovery-filtered-v1 for history and near-head",
+      "Provider diversification and capability-based routing",
+      "Minimum-cost paid expansion only after capability verification",
+      "Self-hosted infrastructure as a longer-term alternative after quotes exist"
+    ],
+    "cheapest_sustainable": {
+      "now_zero_paid": "$0 incomplete coverage with explicit gaps",
+      "first_paid_extraction_if_verified": "Pinax Pro $49 sequenced across two history months, or Graph Scaling $100 if one-month history is required",
+      "simultaneous_extraction_if_verified": "Graph Scaling + Pinax Pro $149, or Scaling plus documented overage if later verified",
+      "canonical_complete": "extraction plus every-block header verification; Alchemy PAYG is optional",
+      "do_not_use": "Alchemy credits, partnership discounts, or unverified free allowances"
+    },
+    "activation_sequence_changed": false,
+    "discussion_required": true
+  },
+  "optional_alchemy_payg_comparison": {
+    "staylive_10block_usd": 979.86,
+    "staylive_10block_faq_usd": 1125.67,
+    "staylive_200block_usd": 591.34,
+    "every_block_headers_usd": 166.47,
+    "credits_usd": 0
+  },
+  "evidence_classes": {
+    "theoretical_capacity": "arithmetic from allowances and labeled assumptions",
+    "documented_allowance": "Graph Free, Pinax prices, Alchemy Free/PAYG, Agent 4/5 docs",
+    "owner_dashboard_evidence": "Graph Scaling $100 / 155M / 500 GiB; Pinax Pro $49 / $200",
+    "agent4_paid_reference": "Graph Scaling overage $3/M blocks and $175/TiB",
+    "offline_tested": "accepted RPC/hybrid models and Agent 4 shared package fixtures",
+    "live_verified": "Alchemy Free RPC from the earlier accepted pass; no new live verification in this pass"
+  }
+}
