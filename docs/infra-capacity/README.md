@@ -1,8 +1,47 @@
+# DEXOMO infrastructure capacity, cost, and coverage
+
+Offline assessments on branch `feat/dexomo-infra-capacity-cost`. Accepted RPC baseline `e3a3349`. Accepted hybrid baseline `1a096d1`. Latest supplementary strategy dated **2026-12-28**.
+
+This note does not authorize live RPC, provider probes, streams, pipelines, production database access, writer start, quota-policy changes, paid upgrades, push, or deployment.
+
+## 2026-12-28 strategy update
+
+Owner decision: the Alchemy partnership meeting is cancelled, and Alchemy will not support DEXOMO. Commercial assumptions change. Accepted RPC and hybrid technical baselines stay in force.
+
+Primary strategy: sustainable provider-independent, free-first architecture. Alchemy may remain an optional RPC adapter. Startup credits, partnership support, commercial discounts, and engineering assistance are not funding assumptions. Alchemy PAYG remains an optional cost comparison.
+
+| File | Purpose |
+| --- | --- |
+| `docs/infra-capacity/free-first-strategy-v3.md` | Primary free-first strategy, gap, minimum spend, recommendation |
+| `docs/infra-capacity/provider-verified-capacity-v3.md` | Provider evaluation by verified capability |
+| `docs/infra-capacity/monthly-operating-cost-v3.md` | Monthly scenarios without credits |
+| `docs/infra-capacity/self-host-break-even-v3.md` | Self-host break-even with unknown `S` |
+| `docs/infra-capacity/agent-1-integration-v3.md` | Agent 1 supplement; ledger unchanged |
+| `docs/infra-capacity/numerical-review-v3.md` | Independent review of the no-credit model |
+| `analysis/infra-capacity/free_first_model.py` | No-credit model; preserves `e3a3349` and `1a096d1` |
+| `analysis/infra-capacity/sensitivity-inputs-v3.json` | Agent 4 / Agent 5 findings for this pass |
+| `analysis/infra-capacity/validate_free_first.py` | Offline no-credit checks |
+| `analysis/infra-capacity/free-first-model-output.json` | Last no-credit model output |
+
+Reproduce the no-credit model:
+
+```bash
+python3 analysis/infra-capacity/free_first_model.py
+python3 analysis/infra-capacity/validate_free_first.py
+```
+
+Headline findings for 2026-12-28:
+
+- `$0` guaranteed coverage remains incomplete. Live-verified free capacity is Alchemy Free RPC. Graph Free is a documented quota with an unverified stream.
+- Complete historical and continuous extraction needs paid expansion after capability verification. Cheapest monthly cash is Pinax Pro `$49` sequenced across two history months if later verified. One-month history needs Graph Scaling `$100` if terms verify. Same-month extraction is `$149` without overage, or `$119.85` if Agent 4 Scaling overage later verifies.
+- Canonical coverage still needs verification. Writer-rate continuous every-block headers are `$152.97` PAYG after Free offset. History every-block headers are a separate `$1,304.58` PAYG bill after Free offset.
+- Unverified Pinax, dRPC, Validation Cloud, QuickNode, and Goldsky allowances are excluded from guaranteed capacity.
+- Self-host monthly cost remains unknown. Plan C stays deferred.
+- Existing engineering ledger and activation sequence are preserved.
+
 # DEXOMO infrastructure capacity, cost, and coverage v1
 
 Offline assessment dated **2026-12-25**. Baseline `6ae758d` on branch `feat/dexomo-infra-capacity-cost`.
-
-This note does not authorize live RPC, provider probes, streams, pipelines, production database access, writer start, quota-policy changes, paid upgrades, push, or deployment.
 
 ## Snapshot dating
 
@@ -12,10 +51,13 @@ This note does not authorize live RPC, provider probes, streams, pipelines, prod
 | Catch-up recalculation | 2026-12-23 | same heads; live catch-up `859,427,280` CU | No. |
 | Provider feasibility | 2026-12-24 | documented free allocations | Docs only. |
 | Owner inventory / this assessment | 2026-12-25 | uses the 2026-12-23 heads | Analysis date only. |
+| Free-first strategy update | 2026-12-28 | uses the 2026-12-23 heads | Analysis date only. Not a live head. |
 | Obsolete fixture head | recorded earlier | `122049283` | Must not be used as current. |
 | Obsolete V2 pair count | 2026-09-22 | `44,783` | Current catalog is `498`. |
 
 Two days of modeled chain growth after the inventory, at `561,000` blocks/day, is `1,122,000` blocks. That figure is a sensitivity, not an observed 2026-12-25 head.
+
+Five days of modeled chain growth after the inventory is `2,805,000` writer-rate blocks or `4,000,000` dashboard-rate blocks. That figure is a sensitivity, not an observed 2026-12-28 head.
 
 ## Deliverables
 
