@@ -54,6 +54,7 @@
     "validate:discovery-writer-rpc": "tsx scripts/validate-discovery-writer-rpc.ts",
     "validate:discovery-provider-independence": "tsx scripts/validate-discovery-provider-independence.ts",
     "validate:discovery-remaining-providers": "tsx scripts/validate-discovery-remaining-providers.ts",
+    "validate:discovery-substreams": "tsx scripts/validate-discovery-substreams.ts",
     "validate:discovery-ingest-staging-pg": "tsx scripts/validate-discovery-ingest-staging-pg.ts",
     "validate:discovery-liquidity": "tsx scripts/validate-discovery-liquidity.ts",
     "validate:discovery-canonical": "tsx scripts/validate-discovery-canonical.ts",
