@@ -10,6 +10,8 @@ export * from "./writer-consume";
 export * from "./controls";
 export * from "./budget";
 export * from "./quota";
+export * from "./provider-weights";
+export * from "./capability-probe";
 export * from "./health";
 export * from "./coverage";
 export * from "./scheduler";

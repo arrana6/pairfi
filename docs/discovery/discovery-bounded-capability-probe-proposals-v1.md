@@ -15,7 +15,7 @@ These probes do not start a writer, lift writer limits, activate streams, pipeli
 | Credentials | Owner-injected at runtime. Never copied into source control. |
 | Writer | Unstarted |
 | Production database | Untouched |
-| Success criterion | Record method availability, range, archive, and cutoff. Do not ingest history. |
+| Success criterion | Record method availability, range, and cutoff. Record archive only when the provider plan documents archive. Do not ingest history. |
 
 If a documented free hard limit is missing, the probe stays refused.
 
@@ -39,7 +39,7 @@ No stream, sink, or worker activation. A later approved fixture-range completene
 
 ## dRPC
 
-Purpose: confirm Free archive access, `eth_getLogs` range, and cutoff behavior.
+Purpose: confirm Free-key Robinhood access, near-head headers, a small `eth_getLogs` window, and receipts. Current plans docs say Free Archive, Debug & Trace, and WebSocket are unavailable. Do not request archive, debug, or WSS on Free.
 
 | Bound | Value |
 | --- | --- |
@@ -49,9 +49,9 @@ Purpose: confirm Free archive access, `eth_getLogs` range, and cutoff behavior.
 | Time | 10 minutes |
 | Cost | $0 on Free, subject to later cutoff confirmation |
 
-Proposed calls: `eth_chainId`, `eth_blockNumber`, `eth_getBlockByNumber` at head and an older archive height, `eth_getLogs` for 1, 10, and 11 blocks, `eth_getBlockReceipts` if documented.
+Proposed calls: `eth_chainId`, `eth_blockNumber`, `eth_getBlockByNumber` at head and head-32, `eth_getLogs` for 1, 10, and 11 blocks, `eth_getBlockReceipts` if documented.
 
-Fail closed if archive, range, or cutoff cannot be established.
+Fail closed if Free-key Robinhood access, range, or cutoff cannot be established. Do not exhaust the 50M pool to test cutoff.
 
 ## Validation Cloud
 
@@ -59,13 +59,13 @@ Purpose: confirm the provisioned Robinhood mainnet HTTPS/WSS endpoint, archive, 
 
 | Bound | Value |
 | --- | --- |
-| Requests | 12 HTTPS; 1 WSS `eth_subscribe` newHeads then unsubscribe |
+| Requests | 12 HTTPS; 1 WSS `eth_subscribe` newHeads then unsubscribe; at most 8 notifications |
 | Compute units | 2,000 of the documented 50M monthly pool |
 | Blocks touched | finalized head, head-32, and one 10-block log window |
 | Time | 10 minutes |
 | Cost | $0 on Free, subject to later cutoff confirmation |
 
-Fail closed if the endpoint is not chain 4663 or if archive/range/cutoff remain unknown.
+Fail closed if the endpoint is not chain 4663 or if archive/range/cutoff remain unknown. Each WSS notification is documented at 10 CU, so the notification cap is required.
 
 ## Chainstack
 
