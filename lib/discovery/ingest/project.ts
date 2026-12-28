@@ -3,6 +3,8 @@
  * Adapters do not decode Uniswap events. This module is the shared handoff.
  */
 import {
+  decodeV2Burn,
+  decodeV2Mint,
   decodeV2PairCreated,
   decodeV2Swap,
   decodeV2Sync,
@@ -22,6 +24,8 @@ export type ProjectedDiscoveryLog = {
   v2PairCreated: ReturnType<typeof decodeV2PairCreated>;
   v2Swap: ReturnType<typeof decodeV2Swap>;
   v2Sync: ReturnType<typeof decodeV2Sync>;
+  v2Mint: ReturnType<typeof decodeV2Mint>;
+  v2Burn: ReturnType<typeof decodeV2Burn>;
   v3PoolCreated: ReturnType<typeof decodeV3PoolCreated>;
   v3Swap: ReturnType<typeof decodeV3Swap>;
   v4Initialize: ReturnType<typeof decodeV4Initialize>;
@@ -47,6 +51,8 @@ export function projectNormalizedLog(log: NormalizedLog): ProjectedDiscoveryLog 
     v2PairCreated: decodeV2PairCreated(decoded),
     v2Swap: decodeV2Swap(decoded),
     v2Sync: decodeV2Sync(decoded),
+    v2Mint: decodeV2Mint(decoded),
+    v2Burn: decodeV2Burn(decoded),
     v3PoolCreated: decodeV3PoolCreated(decoded),
     v3Swap: decodeV3Swap(decoded),
     v4Initialize: decodeV4Initialize(decoded),
@@ -69,6 +75,8 @@ export function projectorFingerprint(records: readonly NormalizedBlockRecord[]):
       v2PairCreated: row.v2PairCreated,
       v2Swap: row.v2Swap,
       v2Sync: row.v2Sync,
+      v2Mint: row.v2Mint,
+      v2Burn: row.v2Burn,
       v3PoolCreated: row.v3PoolCreated,
       v3Swap: row.v3Swap,
       v4Initialize: row.v4Initialize,

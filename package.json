@@ -58,6 +58,7 @@
     "validate:discovery-ingest-staging-pg": "tsx scripts/validate-discovery-ingest-staging-pg.ts",
     "validate:discovery-liquidity": "tsx scripts/validate-discovery-liquidity.ts",
     "validate:discovery-canonical": "tsx scripts/validate-discovery-canonical.ts",
+    "validate:discovery-v2-mint-burn": "tsx scripts/validate-discovery-v2-mint-burn.ts",
     "validate:discovery-v3": "tsx scripts/validate-discovery-v3.ts",
     "validate:discovery-identity": "tsx scripts/validate-discovery-identity.ts",
     "validate:discovery-contracts": "tsx scripts/validate-discovery-contracts.ts",

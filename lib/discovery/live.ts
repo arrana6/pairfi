@@ -10,6 +10,8 @@ import {
   decodeV4Swap,
   v2PairCreatedSkipReason,
   V2_PAIR_CREATED_EVENT,
+  V2_BURN_EVENT,
+  V2_MINT_EVENT,
   V2_SWAP_EVENT,
   V2_SYNC_EVENT,
   V4_INITIALIZE_EVENT,
@@ -482,11 +484,11 @@ export async function getV2PairLogs(
   pairs: `0x${string}`[],
   fromBlock: bigint,
   toBlock: bigint,
-  opts: { skipSync?: boolean; maxLogs?: number } = {},
+  opts: { skipSync?: boolean; includeLiquidity?: boolean; maxLogs?: number } = {},
 ): Promise<Log[]> {
   if (pairs.length === 0) return [];
   const out: Log[] = [];
-  const events = opts.skipSync ? [V2_SWAP_EVENT] : [V2_SWAP_EVENT, V2_SYNC_EVENT];
+  const events = v2PairLogEvents(opts);
   for (let i = 0; i < pairs.length; i += V2_PAIR_LOG_CHUNK) {
     const chunk = pairs.slice(i, i + V2_PAIR_LOG_CHUNK);
     if (chunk.length === 0) continue;
@@ -524,6 +526,12 @@ async function readV2PairChunk(
   }
 }
 
+function v2PairLogEvents(opts: { skipSync?: boolean; includeLiquidity?: boolean }): unknown[] {
+  const events: unknown[] = opts.skipSync ? [V2_SWAP_EVENT] : [V2_SWAP_EVENT, V2_SYNC_EVENT];
+  if (opts.includeLiquidity) events.push(V2_MINT_EVENT, V2_BURN_EVENT);
+  return events;
+}
+
 export function v2NearHeadUsesTopicScan(pairCount: number, env: Record<string, string | undefined> = process.env): boolean {
   return discoveryGetLogsBlockLimit(env) != null && pairCount > V2_PAIR_LOG_CHUNK;
 }
@@ -551,13 +559,13 @@ export async function getV2NearHeadPairLogs(
   pairs: `0x${string}`[],
   fromBlock: bigint,
   toBlock: bigint,
-  opts: { skipSync?: boolean; maxLogs?: number } = {},
+  opts: { skipSync?: boolean; includeLiquidity?: boolean; maxLogs?: number } = {},
 ): Promise<Log[]> {
   if (pairs.length === 0) return [];
   if (!v2NearHeadUsesTopicScan(pairs.length)) {
     return getV2PairLogs(client, pairs, fromBlock, toBlock, opts);
   }
-  const events = opts.skipSync ? [V2_SWAP_EVENT] : [V2_SWAP_EVENT, V2_SYNC_EVENT];
+  const events = v2PairLogEvents(opts);
   try {
     const logs = await getLogsSafe(client, {
       events,

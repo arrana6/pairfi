@@ -46,6 +46,8 @@ export function discoveryVenueRegistry(): readonly DiscoveryVenueRegistration[] 
         "PairCreated(address,address,address,uint256)",
         "Swap(address,uint256,uint256,uint256,uint256,address)",
         "Sync(uint112,uint112)",
+        "Mint(address,uint256,uint256)",
+        "Burn(address,uint256,uint256,address)",
       ],
       decoder: "v2",
       livePoller: true,

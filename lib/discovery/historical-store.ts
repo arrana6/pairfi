@@ -117,6 +117,13 @@ export function canonicalHeadersForEvents(
   verified: readonly CanonicalRecord[],
   events: readonly HistoricalV2EventDraft[],
 ): { ok: true; headers: CanonicalRecord[] } | { ok: false; reason: "unverified-block-hash" | "canonical-hash-mismatch" } {
+  return canonicalHeadersForLinkedEvents(verified, events);
+}
+
+export function canonicalHeadersForLinkedEvents(
+  verified: readonly CanonicalRecord[],
+  events: readonly { blockNumber: bigint; blockHash: string; parentHash: string; timestamp: Date }[],
+): { ok: true; headers: CanonicalRecord[] } | { ok: false; reason: "unverified-block-hash" | "canonical-hash-mismatch" } {
   const headers = new Map<string, CanonicalRecord>();
   for (const header of verified) headers.set(header.number.toString(), header);
   for (const event of events) {

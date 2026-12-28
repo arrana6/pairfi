@@ -207,6 +207,19 @@ export type V2SyncDecoded = {
   reserve1: bigint;
 };
 
+export type V2MintDecoded = {
+  sender: Address;
+  amount0: bigint;
+  amount1: bigint;
+};
+
+export type V2BurnDecoded = {
+  sender: Address;
+  to: Address;
+  amount0: bigint;
+  amount1: bigint;
+};
+
 export type V3PoolCreatedDecoded = {
   token0: Address;
   token1: Address;

@@ -18,9 +18,10 @@ import {
 } from "./historical-anchor";
 import {
   assertHistoricalCanonicalContinuity,
-  canonicalHeadersForEvents,
+  canonicalHeadersForLinkedEvents,
   type HistoricalV2EventDraft,
 } from "./historical-store";
+import type { HistoricalV2LiquidityDraft } from "./v2";
 import { discoveryStoragePolicy, selectRawSwapsForPersist, type StoragePolicy } from "./storage-policy";
 import type { DiscoveryCheckpoint } from "./types";
 import { WriterConfigError } from "./writer-controls";
@@ -70,11 +71,13 @@ export type ReplayReport = {
 
 export type ReplayMaterial = {
   events: HistoricalV2EventDraft[];
+  liquidityEvents?: HistoricalV2LiquidityDraft[];
   unmapped: number;
 };
 
 const EMPTY_MATERIAL: ReplayMaterial = {
   events: [],
+  liquidityEvents: [],
   unmapped: 0,
 };
 
@@ -139,6 +142,7 @@ export function classifyReplayEvidence(input: {
   scanComplete: boolean;
   scanReason?: string;
   events: readonly HistoricalV2EventDraft[];
+  liquidityEvents?: readonly HistoricalV2LiquidityDraft[];
   unmapped: number;
   now: Date;
   policy?: StoragePolicy;
@@ -146,8 +150,9 @@ export function classifyReplayEvidence(input: {
   const swaps = input.events.filter((event) => event.kind === "swap");
   const kept = selectRawSwapsForPersist(swaps, input.now, input.policy);
   const syncs = input.events.length - swaps.length;
+  const liquidity = input.liquidityEvents ?? [];
   const evidence: ReplayEvidence = {
-    observed: input.events.length + input.unmapped,
+    observed: input.events.length + liquidity.length + input.unmapped,
     durable: 0,
     excludedByRetention: swaps.length - kept.length,
     syncsObserved: syncs,
@@ -158,12 +163,14 @@ export function classifyReplayEvidence(input: {
   };
   if (!input.scanComplete) return evidence;
   if (input.unmapped > 0) return { ...evidence, reason: "unmapped-swap" };
-  if (input.events.length === 0) return { ...evidence, coverage: "verified-empty", reason: "no-events" };
+  if (input.events.length === 0 && liquidity.length === 0) {
+    return { ...evidence, coverage: "verified-empty", reason: "no-events" };
+  }
   return {
     ...evidence,
     durable: input.events.length,
     coverage: "verified-persisted",
-    reason: "historical-events-persisted",
+    reason: liquidity.length && input.events.length === 0 ? "historical-liquidity-decoded" : "historical-events-persisted",
   };
 }
 
@@ -184,7 +191,10 @@ export type ReplayLoopInput = {
   scan: (pairs: readonly string[], from: bigint, to: bigint) => Promise<HistoricalScan>;
   materialize: (logs: Log[]) => Promise<ReplayMaterial>;
   commit: (checkpoint: DiscoveryCheckpoint, events: HistoricalV2EventDraft[], canonical: CanonicalRecord[]) => Promise<void>;
+  /** In-memory Mint/Burn only. Durable persist needs a later schema. */
+  commitLiquidity?: (events: HistoricalV2LiquidityDraft[]) => Promise<void> | void;
   rewind: (checkpoint: DiscoveryCheckpoint, ancestorNumber: bigint, ancestorHash: string) => Promise<void>;
+  rewindLiquidity?: (ancestorNumber: bigint, ancestorHash: string) => Promise<void> | void;
   recordCanonical?: (headers: CanonicalRecord[]) => void;
   /**
    * Reviewed hash for the first window's start block. Omitted calls use the
@@ -253,6 +263,7 @@ export async function runHistoricalReplayLoop(input: ReplayLoopInput): Promise<R
         await input.rewind(next, canonical.ancestor, canonical.ancestorHash);
         cursor = next;
       }
+      await input.rewindLiquidity?.(canonical.ancestor, canonical.ancestorHash);
       return report("reorg", "canonical-reorg", latest, windows, cursor);
     }
     if (!cursor) {
@@ -268,9 +279,11 @@ export async function runHistoricalReplayLoop(input: ReplayLoopInput): Promise<R
       return report("scan-incomplete", scan.reason, null, windows, cursor);
     }
     const materialized = scan.logs.length ? await input.materialize(scan.logs) : EMPTY_MATERIAL;
+    const liquidityEvents = materialized.liquidityEvents ?? [];
     const evidence = classifyReplayEvidence({
       scanComplete: true,
       events: materialized.events,
+      liquidityEvents,
       unmapped: materialized.unmapped,
       now: input.now(),
       policy,
@@ -289,7 +302,7 @@ export async function runHistoricalReplayLoop(input: ReplayLoopInput): Promise<R
     if (!continuity.ok) {
       return report("not-durable", continuity.reason, { ...evidence, durable: 0, coverage: "unverified", reason: continuity.reason }, windows, cursor);
     }
-    const linked = canonicalHeadersForEvents(canonical.record, materialized.events);
+    const linked = canonicalHeadersForLinkedEvents(canonical.record, [...materialized.events, ...liquidityEvents]);
     if (!linked.ok) return report("not-durable", linked.reason, { ...evidence, durable: 0, coverage: "unverified", reason: linked.reason }, windows, cursor);
     const checkpoint = historicalEventCheckpoint({
       chainId: input.chainId,
@@ -297,6 +310,7 @@ export async function runHistoricalReplayLoop(input: ReplayLoopInput): Promise<R
       toBlock: plan.to,
     });
     await input.commit(checkpoint, materialized.events, linked.headers);
+    await input.commitLiquidity?.(liquidityEvents);
     input.recordCanonical?.(canonical.record);
     cursor = checkpoint;
   }

@@ -35,6 +35,8 @@ import type {
   LiquiditySnapshotRecord,
   ResolvedTokenMetadata,
   TokenMetadataInput,
+  V2BurnDecoded,
+  V2MintDecoded,
   V2PairCreatedDecoded,
   V2SwapDecoded,
   V2SyncDecoded,
@@ -547,6 +549,22 @@ export class DiscoveryEngine {
       sqrtPriceX96: null,
       source: v2SyncSnapshotSource(ctx.logIndex),
     });
+  }
+
+  /**
+   * Mint amounts are token deposits, not reserves and not USD liquidity.
+   * Unknown pairs are ignored. Durable history needs a later schema.
+   */
+  ingestV2Mint(chainId: number, pair: string, _event: V2MintDecoded): boolean {
+    return this.store.getMarketByPool(chainId, "uniswap-v2", pair) != null;
+  }
+
+  /**
+   * Burn amounts are token withdrawals, not reserves and not USD liquidity.
+   * Unknown pairs are ignored. Durable history needs a later schema.
+   */
+  ingestV2Burn(chainId: number, pair: string, _event: V2BurnDecoded): boolean {
+    return this.store.getMarketByPool(chainId, "uniswap-v2", pair) != null;
   }
 
   async ingestV3PoolCreated(

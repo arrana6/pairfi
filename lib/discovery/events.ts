@@ -7,6 +7,8 @@ import {
   type Hex,
 } from "viem";
 import type {
+  V2BurnDecoded,
+  V2MintDecoded,
   V2PairCreatedDecoded,
   V2SwapDecoded,
   V2SyncDecoded,
@@ -50,6 +52,16 @@ export const V2_SWAP_EVENT = parseAbiItem(
 
 export const V2_SYNC_EVENT = parseAbiItem(
   "event Sync(uint112 reserve0, uint112 reserve1)",
+);
+
+/** Official Uniswap V2 pair Mint. Amounts are token deposits, not reserves. */
+export const V2_MINT_EVENT = parseAbiItem(
+  "event Mint(address indexed sender, uint256 amount0, uint256 amount1)",
+);
+
+/** Official Uniswap V2 pair Burn. Amounts are token withdrawals, not reserves. */
+export const V2_BURN_EVENT = parseAbiItem(
+  "event Burn(address indexed sender, uint256 amount0, uint256 amount1, address indexed to)",
 );
 
 export const V3_POOL_CREATED_EVENT = parseAbiItem(
@@ -324,6 +336,27 @@ export function decodeV2Swap(log: { data: Hex; topics: readonly Hex[] }): V2Swap
 export function decodeV2Sync(log: { data: Hex; topics: readonly Hex[] }): V2SyncDecoded | null {
   const args = decode<{ reserve0: bigint; reserve1: bigint }>([V2_SYNC_EVENT], log, "Sync");
   if (!args) return null;
+  return args;
+}
+
+export function decodeV2Mint(log: { data: Hex; topics: readonly Hex[] }): V2MintDecoded | null {
+  const args = decode<{
+    sender: V2MintDecoded["sender"];
+    amount0: bigint;
+    amount1: bigint;
+  }>([V2_MINT_EVENT], log, "Mint");
+  if (!args || !isAddress(args.sender)) return null;
+  return args;
+}
+
+export function decodeV2Burn(log: { data: Hex; topics: readonly Hex[] }): V2BurnDecoded | null {
+  const args = decode<{
+    sender: V2BurnDecoded["sender"];
+    amount0: bigint;
+    amount1: bigint;
+    to: V2BurnDecoded["to"];
+  }>([V2_BURN_EVENT], log, "Burn");
+  if (!args || !isAddress(args.sender) || !isAddress(args.to)) return null;
   return args;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Explicit historical V2 Swap/Sync replay.
+ * Explicit historical V2 Swap/Sync/Mint/Burn replay.
  * Invoked only by `pnpm discovery:replay`. The live indexer does not start it.
  * It boots through the same writer lock, fence, and activation constants.
  * With those constants false, this process exits before RPC or the database.
@@ -10,7 +10,7 @@ import type { Log, PublicClient } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { CanonicalAdvanceRefused, assessIndexerWindow } from "@/lib/discovery/canonical-advance";
 import { canonicalJournal } from "@/lib/discovery/canonical-journal";
-import { decodeV2Swap, decodeV2Sync } from "@/lib/discovery/events";
+import { decodeV2Burn, decodeV2Mint, decodeV2Swap, decodeV2Sync } from "@/lib/discovery/events";
 import { completeCanonicalHeaders, type HistoricalV2EventDraft } from "@/lib/discovery/historical-store";
 import type { CanonicalRecord } from "@/lib/discovery/canonical-store";
 import {
@@ -27,6 +27,12 @@ import { V2_EVENT_VENUE_ID, scanV2HistoricalEvents } from "@/lib/discovery/histo
 import { liveCatalogReader } from "@/lib/discovery/live-catalog-db";
 import { createDiscoveryClient } from "@/lib/discovery/live";
 import { commitHistoricalRewind, commitVerifiedReplayWindow, loadCheckpoint } from "@/lib/discovery/persist";
+import {
+  MemoryV2LiquidityStore,
+  liquidityDraftFromLog,
+  verifiedV2PairSet,
+  type HistoricalV2LiquidityDraft,
+} from "@/lib/discovery/v2";
 import { formatRpcError, withRpcRetry } from "@/lib/discovery/rpc";
 import { historyCheckpointVenueId, provenVenueStartBlock } from "@/lib/discovery/start-blocks";
 import { discoveryProjector } from "@/lib/indexer/canonical";
@@ -55,9 +61,15 @@ async function loadReplayPairs(chainId: number): Promise<{ pairs: string[]; comp
   return { pairs, complete: true };
 }
 
-async function materializeLogs(client: PublicClient, chainId: number, logs: Log[]): Promise<ReplayMaterial> {
+async function materializeLogs(
+  client: PublicClient,
+  chainId: number,
+  logs: Log[],
+  verifiedPairs: ReadonlySet<string>,
+): Promise<ReplayMaterial> {
   const headers = new Map<bigint, { timestamp: Date; hash: string; parentHash: string }>();
   const events: HistoricalV2EventDraft[] = [];
+  const liquidityEvents: HistoricalV2LiquidityDraft[] = [];
   for (const log of logs) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null || typeof log.data !== "string" || !log.topics) {
       throw new Error("Historical replay received a log the scanner had already accepted.");
@@ -66,7 +78,9 @@ async function materializeLogs(client: PublicClient, chainId: number, logs: Log[
     const body = { data: log.data, topics: log.topics };
     const swap = decodeV2Swap(body);
     const sync = swap ? null : decodeV2Sync(body);
-    if (!swap && !sync) throw new Error("Historical replay could not decode a log the scanner accepted.");
+    const mint = swap || sync ? null : decodeV2Mint(body);
+    const burn = swap || sync || mint ? null : decodeV2Burn(body);
+    if (!swap && !sync && !mint && !burn) throw new Error("Historical replay could not decode a log the scanner accepted.");
     const base = {
       chainId,
       poolAddress: log.address.toLowerCase(),
@@ -103,9 +117,28 @@ async function materializeLogs(client: PublicClient, chainId: number, logs: Log[
         reserve0: sync.reserve0.toString(),
         reserve1: sync.reserve1.toString(),
       });
+    } else {
+      const draft = liquidityDraftFromLog({
+        chainId,
+        log: {
+          address: log.address,
+          data: log.data,
+          topics: log.topics,
+          blockNumber: log.blockNumber,
+          blockHash: header.hash,
+          parentHash: header.parentHash,
+          logIndex: log.logIndex,
+          transactionHash: log.transactionHash,
+          timestamp: header.timestamp,
+        },
+        parentHash: header.parentHash,
+        verifiedPairs,
+      });
+      if (!draft) throw new Error("Historical replay refused a Mint or Burn from an unverified pair.");
+      liquidityEvents.push(draft);
     }
   }
-  return { events, unmapped: 0 };
+  return { events, liquidityEvents, unmapped: 0 };
 }
 
 export async function runDiscoveryHistoricalReplay(input: {
@@ -126,6 +159,8 @@ export async function runDiscoveryHistoricalReplay(input: {
     loadCheckpoint(chainId, historyCheckpointVenueId("uniswap-v2")),
     loadCheckpoint(chainId, V2_EVENT_VENUE_ID),
   ]);
+  const liquidityStore = new MemoryV2LiquidityStore();
+  let verifiedPairs = verifiedV2PairSet([]);
   return runHistoricalReplayLoop({
     chainId,
     controls: input.controls,
@@ -133,7 +168,11 @@ export async function runDiscoveryHistoricalReplay(input: {
     eventCheckpoint: events ?? null,
     now: () => new Date(),
     assertHeld: input.assertHeld,
-    loadPairs: () => loadReplayPairs(chainId),
+    loadPairs: async () => {
+      const loaded = await loadReplayPairs(chainId);
+      verifiedPairs = verifiedV2PairSet(loaded.pairs);
+      return loaded;
+    },
     assess: async (from, to, checkpointBlock) => {
       const assessed = await assessIndexerWindow({
         chainId,
@@ -168,13 +207,24 @@ export async function runDiscoveryHistoricalReplay(input: {
       toBlock: to,
       catalogScanned: true,
     }),
-    materialize: (logs) => materializeLogs(input.client, chainId, logs),
+    materialize: (logs) => materializeLogs(input.client, chainId, logs, verifiedPairs),
     commit: (checkpoint, events, canonical) => commitVerifiedReplayWindow({ checkpoint, events, canonical }),
+    commitLiquidity: (rows) => {
+      for (const row of rows) {
+        const written = liquidityStore.write(row);
+        if (written === "conflict") {
+          throw new Error(`Historical V2 liquidity event ${row.txHash}:${row.logIndex} conflicts with the stored row.`);
+        }
+      }
+    },
     rewind: (checkpoint, ancestorNumber, ancestorHash) => commitHistoricalRewind({
       checkpoint,
       ancestorNumber,
       ancestorHash,
     }).then(() => undefined),
+    rewindLiquidity: (ancestorNumber, ancestorHash) => {
+      liquidityStore.invalidateFork({ chainId, ancestorNumber, ancestorHash });
+    },
     recordCanonical: (headers) => {
       canonicalJournal.record(discoveryProjector(chainId, V2_EVENT_VENUE_ID), headers);
     },

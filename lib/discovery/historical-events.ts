@@ -1,5 +1,5 @@
 /**
- * Historical V2 Swap/Sync coverage.
+ * Historical V2 Swap/Sync/Mint/Burn coverage.
  *
  * `uniswap-v2` and `uniswap-v2-history` record how far factory PairCreated
  * was scanned. They do not mean trades were indexed. Trade coverage is
@@ -10,7 +10,7 @@ import type { Log, PublicClient } from "viem";
 
 import { CacheCapacityError } from "./lru";
 import { LIVE_CACHE_LIMITS } from "./live-catalog";
-import { decodeV2Swap, decodeV2Sync } from "./events";
+import { decodeV2Burn, decodeV2Mint, decodeV2Swap, decodeV2Sync } from "./events";
 import { checkpointId } from "./identity";
 import { dedupeV2PairAddresses, getV2PairLogs, V2PairAddressInvalid } from "./live";
 import type { DiscoveryCheckpoint } from "./types";
@@ -148,9 +148,10 @@ function ordered(logs: Log[]): Log[] {
 }
 
 /**
- * Address-filtered Swap and Sync. An empty pair list is complete only when the
- * caller has already scanned pool discovery for this window. Failures and
- * undecodable logs do not look like an empty range.
+ * Address-filtered Swap, Sync, Mint, and Burn. An empty pair list is complete
+ * only when the caller has already scanned pool discovery for this window.
+ * Failures and undecodable logs do not look like an empty range. Mint and Burn
+ * are accepted only from the requested factory-created pair list.
  */
 export async function scanV2HistoricalEvents(input: {
   client: PublicClient;
@@ -178,6 +179,7 @@ export async function scanV2HistoricalEvents(input: {
   try {
     logs = await getV2PairLogs(input.client, pairs, input.fromBlock, input.toBlock, {
       maxLogs: input.maxLogs ?? LIVE_CACHE_LIMITS.logs,
+      includeLiquidity: true,
     });
   } catch (error) {
     return {
@@ -199,7 +201,13 @@ export async function scanV2HistoricalEvents(input: {
     const body = { data: log.data as `0x${string}`, topics: log.topics as readonly `0x${string}`[] };
     const swap = decodeV2Swap(body);
     const sync = swap ? null : decodeV2Sync(body);
-    if (!swap && !sync) return { status: "incomplete", reason: "undecodable", logs: [], ids: [] };
+    const mint = swap || sync ? null : decodeV2Mint(body);
+    const burn = swap || sync || mint ? null : decodeV2Burn(body);
+    if (!swap && !sync && !mint && !burn) return { status: "incomplete", reason: "undecodable", logs: [], ids: [] };
+    const pair = typeof log.address === "string" ? log.address.toLowerCase() : "";
+    if ((mint || burn) && !pairs.some((known) => known.toLowerCase() === pair)) {
+      return { status: "incomplete", reason: "undecodable", logs: [], ids: [] };
+    }
     ids.push(historicalEventId(input.chainId, log.transactionHash, log.logIndex));
   }
   return { status: "complete", reason: "indexed", logs: sorted, ids };

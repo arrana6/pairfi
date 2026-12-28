@@ -6,13 +6,15 @@
  * stays in the existing writer path. Deployment addresses and start blocks
  * come only from the existing venue registry.
  */
-import { parseAbiItem, toEventSelector } from "viem";
+import { toEventSelector } from "viem";
 import {
   ROBINHOOD_V2_VENUE,
   ROBINHOOD_V3_FACTORY_DOCUMENTED,
   ROBINHOOD_V4_VENUE,
 } from "../../constants";
 import {
+  V2_BURN_EVENT,
+  V2_MINT_EVENT,
   V2_PAIR_CREATED_TOPIC,
   V2_SWAP_EVENT,
   V2_SYNC_EVENT,
@@ -29,10 +31,7 @@ import { DISCOVERY_INGEST_CHAIN_ID, DiscoveryIngestError } from "../types";
 
 export const SHARED_SUBSTREAMS_PACKAGE_ID = "dexomo-discovery-filtered-v1";
 
-export const V2_MINT_EVENT = parseAbiItem("event Mint(address indexed sender, uint256 amount0, uint256 amount1)");
-export const V2_BURN_EVENT = parseAbiItem(
-  "event Burn(address indexed sender, uint256 amount0, uint256 amount1, address indexed to)",
-);
+export { V2_BURN_EVENT, V2_MINT_EVENT };
 
 export const SHARED_SUBSTREAMS_TOPICS = {
   v2PairCreated: V2_PAIR_CREATED_TOPIC.toLowerCase(),
