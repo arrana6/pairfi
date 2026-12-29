@@ -14,19 +14,31 @@ import {
 import { applyLiveWindow, commitLiveWindow } from "@/lib/discovery/live-storage";
 import { rewindDiscoveryEvidence } from "@/lib/discovery/canonical-rewind";
 import { quotePerBaseFromSqrt } from "@/lib/discovery/pricing";
-import { applyV3Logs, type V3IndexedLog } from "@/lib/discovery/v3";
+import {
+  applyStagedV3Window,
+  applyV3Logs,
+  MemoryV3LiquidityStore,
+  projectStagedV3Liquidity,
+  rewindOfflineV3Writer,
+  verifiedV3PoolSet,
+  type V3IndexedLog,
+} from "@/lib/discovery/v3";
+import { v3LiquidityRows } from "@/lib/discovery/liquidity-evidence";
+import type { NormalizedBlockRecord } from "@/lib/discovery/ingest/types";
 import {
   discoveryMarketStatus,
   discoveryVenueRegistry,
   livePollerEnabled,
+  offlineWriterEnabled,
   resolveDiscoveryMarketRoute,
 } from "@/lib/discovery/venue-registry";
-import { LIVE_VENUE_IDS, WriterConfigError, resolveLiveWriterControls } from "@/lib/discovery/writer-controls";
+import { LIVE_PRODUCTION_ACTIVATION_APPROVED, LIVE_VENUE_IDS, WriterConfigError, resolveLiveWriterControls } from "@/lib/discovery/writer-controls";
 import {
   bindWriterFence,
   requireDiscoveryFence,
   resetDiscoveryFenceForTests,
   WriterFenceRequired,
+  WRITER_FENCING_MIGRATION_APPLIED,
   type WriterFence,
 } from "@/lib/discovery/writer-fence";
 
@@ -51,12 +63,18 @@ function topicAddress(value: Address): Hex {
 function encoded(selector: string, topics: Hex[], data: Hex) {
   return { topics: [selector as Hex, ...topics], data };
 }
+const HASH_10 = `0x${"0a".repeat(32)}`;
+const HASH_11 = `0x${"0b".repeat(32)}`;
+const PARENT = `0x${"09".repeat(32)}`;
+
 function log(event: { topics: Hex[]; data: Hex }, blockNumber: bigint, logIndex: number, address: Address): V3IndexedLog {
   return {
     address,
     data: event.data,
     topics: event.topics,
     blockNumber,
+    blockHash: blockNumber === 10n ? HASH_10 : HASH_11,
+    parentHash: blockNumber === 10n ? PARENT : HASH_10,
     logIndex,
     transactionHash: `0x${(1000 + logIndex).toString(16).padStart(64, "0")}` as Hex,
     timestamp: new Date(Date.UTC(2026, 5, 1, 0, blockNumber === 10n ? 0 : 5, logIndex)),
@@ -266,6 +284,63 @@ async function main() {
   assert.equal(resolveDiscoveryMarketRoute({ chainId: 4663, venueId: "uniswap-v3", poolId: "pool" }).ok, false);
 
   assert.equal(Q96_PRICE, "1");
+
+  const unknown = "0x00000000000000000000000000000000000000b9" as Address;
+  const gated = harness();
+  const liquidityStore = new MemoryV3LiquidityStore();
+  const unknownMint = await applyV3Logs(gated.discovered, 4663, [log(mint, 10n, 5, unknown)], liquidityStore);
+  assert.equal(unknownMint.unknownPool, 1);
+  assert.equal(unknownMint.applied, 0);
+  const wrongFactory = await applyV3Logs(gated.discovered, 4663, [log(created, 10n, 1, token0)], liquidityStore);
+  assert.equal(wrongFactory.ignoredFactory, 1);
+  const malformed = await applyV3Logs(gated.discovered, 4663, [{
+    ...log(created, 10n, 1, ROBINHOOD_V3_FACTORY_DOCUMENTED),
+    topics: [toEventSelector(V3_SWAP_EVENT) as Hex],
+    data: "0x",
+  }], liquidityStore);
+  assert.equal(malformed.malformed, 1);
+  await applyV3Logs(gated.discovered, 4663, [
+    log(created, 10n, 1, ROBINHOOD_V3_FACTORY_DOCUMENTED),
+    log(mint, 10n, 5, pool),
+    log(burn, 11n, 6, pool),
+  ], liquidityStore);
+  assert.equal(liquidityStore.size(), 2);
+  const staged: NormalizedBlockRecord = {
+    chainId: 4663,
+    number: 10n,
+    hash: HASH_10,
+    parentHash: PARENT,
+    timestamp: 1_780_272_000n,
+    receiptsPresent: true,
+    source: "alchemy-rpc",
+    deliveryId: "v3-offline",
+    observedAt: "2026-06-01T00:00:00.000Z",
+    logs: [
+      { address: ROBINHOOD_V3_FACTORY_DOCUMENTED, topics: created.topics, data: created.data, logIndex: 1, transactionHash: `0x${(1001).toString(16).padStart(64, "0")}`, blockNumber: 10n, blockHash: HASH_10 },
+      { address: pool, topics: mint.topics, data: mint.data, logIndex: 5, transactionHash: `0x${(1005).toString(16).padStart(64, "0")}`, blockNumber: 10n, blockHash: HASH_10 },
+    ],
+    transactions: [],
+  };
+  const stagedEngine = harness();
+  const stagedStore = new MemoryV3LiquidityStore();
+  const stagedApplied = await applyStagedV3Window(stagedEngine.discovered, [staged], stagedStore);
+  assert.equal(stagedApplied.applied, 2);
+  assert.equal(projectStagedV3Liquidity([staged], verifiedV3PoolSet([pool])).length, 1);
+  assert.equal(projectStagedV3Liquidity([staged], verifiedV3PoolSet([])).length, 0);
+  assert.equal(v3LiquidityRows(gated.store.snapshots).length, 2);
+  const rewound = rewindOfflineV3Writer(gated.store, liquidityStore, {
+    chainId: 4663,
+    ancestorNumber: 10n,
+    ancestorHash: HASH_10,
+    orphanNotBefore: new Date(Date.UTC(2026, 5, 1, 0, 5, 0)),
+  });
+  assert.equal(rewound.liquidity, 1);
+  assert.equal(liquidityStore.size(), 1);
+  assert.equal(gated.store.listSnapshots(gated.discovered.store.getMarketByPool(4663, "uniswap-v3", pool)!.id).some((row) => row.blockNumber === 11n), false);
+
+  assert.equal(LIVE_PRODUCTION_ACTIVATION_APPROVED, false);
+  assert.equal(WRITER_FENCING_MIGRATION_APPLIED, false);
+  assert.equal(offlineWriterEnabled(v3!), true);
   console.log("validate-discovery-v3: ok (fixtures only, poller disabled, no PostgreSQL)");
 }
 

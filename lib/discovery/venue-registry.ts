@@ -34,6 +34,11 @@ const V3_REGISTRATION: DiscoveryVenueRegistration = {
   marketRoute: "/api/discovery/markets/4663/uniswap-v3/{pool}",
 };
 
+/** Offline writer inclusion. Live polling stays off while startBlock is null. */
+export function offlineWriterEnabled(entry: DiscoveryVenueRegistration): boolean {
+  return entry.decoder === "v3" && entry.factory != null && entry.startBlock == null && entry.livePoller === false;
+}
+
 export function discoveryVenueRegistry(): readonly DiscoveryVenueRegistration[] {
   return [
     {

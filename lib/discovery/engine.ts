@@ -693,9 +693,9 @@ export class DiscoveryEngine {
     kind: "mint" | "burn",
     event: V3LiquidityDecoded,
     ctx: DiscoveryLogContext & { blockNumber: bigint; logIndex: number },
-  ): void {
+  ): boolean {
     const market = this.store.getMarketByPool(chainId, "uniswap-v3", pool);
-    if (!market) return;
+    if (!market) return false;
     this.stats.snapshots += 1;
     this.store.upsertSnapshot({
       marketId: market.id,
@@ -710,6 +710,7 @@ export class DiscoveryEngine {
       sqrtPriceX96: null,
       source: `v3-${kind}:${ctx.logIndex}`,
     });
+    return true;
   }
 
   ingestPairFiNativeMarket(input: {

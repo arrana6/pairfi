@@ -8,6 +8,8 @@ import {
   decodeV2PairCreated,
   decodeV2Swap,
   decodeV2Sync,
+  decodeV3Burn,
+  decodeV3Mint,
   decodeV3PoolCreated,
   decodeV3Swap,
   decodeV4Initialize,
@@ -28,6 +30,8 @@ export type ProjectedDiscoveryLog = {
   v2Burn: ReturnType<typeof decodeV2Burn>;
   v3PoolCreated: ReturnType<typeof decodeV3PoolCreated>;
   v3Swap: ReturnType<typeof decodeV3Swap>;
+  v3Mint: ReturnType<typeof decodeV3Mint>;
+  v3Burn: ReturnType<typeof decodeV3Burn>;
   v4Initialize: ReturnType<typeof decodeV4Initialize>;
   v4Swap: ReturnType<typeof decodeV4Swap>;
   v4ModifyLiquidity: ReturnType<typeof decodeV4ModifyLiquidity>;
@@ -55,6 +59,8 @@ export function projectNormalizedLog(log: NormalizedLog): ProjectedDiscoveryLog 
     v2Burn: decodeV2Burn(decoded),
     v3PoolCreated: decodeV3PoolCreated(decoded),
     v3Swap: decodeV3Swap(decoded),
+    v3Mint: decodeV3Mint(decoded),
+    v3Burn: decodeV3Burn(decoded),
     v4Initialize: decodeV4Initialize(decoded),
     v4Swap: decodeV4Swap(decoded),
     v4ModifyLiquidity: decodeV4ModifyLiquidity(decoded),
@@ -79,6 +85,8 @@ export function projectorFingerprint(records: readonly NormalizedBlockRecord[]):
       v2Burn: row.v2Burn,
       v3PoolCreated: row.v3PoolCreated,
       v3Swap: row.v3Swap,
+      v3Mint: row.v3Mint,
+      v3Burn: row.v3Burn,
       v4Initialize: row.v4Initialize,
       v4Swap: row.v4Swap,
       v4ModifyLiquidity: row.v4ModifyLiquidity,

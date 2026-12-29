@@ -32,7 +32,7 @@ import {
 } from "./historical-liquidity-store";
 import type { HistoricalV2LiquidityDraft } from "./v2";
 import { rewindHistoricalV2Metrics } from "./historical-metric-store";
-import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
+import { persistV2LiquiditySnapshots, persistV3LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
 import type {
   DiscoveryAssetRecord,
@@ -155,7 +155,10 @@ async function persistEngineOnce(
   });
   const swaps = selectRawSwapsForPersist([...store.swaps.values()], new Date());
   if (swaps.length && !opts.skipSwaps) await persistSwaps(swaps);
-  if (!opts.skipSnapshots && !opts.liveWindow) await persistV2LiquiditySnapshots(writes(), [...store.snapshots]);
+  if (!opts.skipSnapshots && !opts.liveWindow) {
+    await persistV2LiquiditySnapshots(writes(), [...store.snapshots]);
+    await persistV3LiquiditySnapshots(writes(), [...store.snapshots]);
+  }
   if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpoint(cp);
   if (!opts.deferClear) store.clearDirty();
 }

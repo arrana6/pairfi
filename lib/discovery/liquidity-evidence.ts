@@ -13,6 +13,7 @@ export const V4_ABSOLUTE_LIQUIDITY_NEXT =
   "StateView absolute liquidity read; ModifyLiquidity deltas stay unpersisted";
 
 const V2_SYNC_SOURCE = /^v2-sync:(\d+)$/;
+const V3_LIQUIDITY_SOURCE = /^v3-(mint|burn):(\d+)$/;
 
 /** One Sync log. The table unique key is (marketId, blockNumber, source) and has no log index column. */
 export function v2SyncSnapshotSource(logIndex: number): string {
@@ -25,6 +26,11 @@ export function v2SyncSnapshotSource(logIndex: number): string {
 export function v2SyncLogIndex(source: string): number | null {
   const match = V2_SYNC_SOURCE.exec(source);
   return match ? Number(match[1]) : null;
+}
+
+export function v3LiquidityLogIndex(source: string): number | null {
+  const match = V3_LIQUIDITY_SOURCE.exec(source);
+  return match ? Number(match[2]) : null;
 }
 
 /**
@@ -138,6 +144,94 @@ export async function persistV2LiquiditySnapshots(
         liquidityUsd: row.liquidityUsd,
         liquidity: null,
         sqrtPriceX96: null,
+      },
+    });
+  }
+  return writes.length;
+}
+
+export type V3SnapshotWrite = {
+  marketId: string;
+  blockNumber: bigint;
+  timestamp: Date;
+  liquidity: string;
+  reserveBase: null;
+  reserveQuote: null;
+  token0Amount: string;
+  token1Amount: string;
+  liquidityUsd: null;
+  sqrtPriceX96: null;
+  source: string;
+};
+
+function rawAmount(value: string | null): string | null {
+  if (value == null || !/^\d+$/.test(value)) return null;
+  const fitted = fitSqlDecimal(value, 78, 0);
+  if (fitted == null || !/^\d+$/.test(fitted)) return null;
+  return fitted;
+}
+
+/** Mint/Burn position deltas only. Swap liquidity rows stay unpersisted. */
+export function v3SnapshotWrite(row: LiquiditySnapshotRecord): V3SnapshotWrite | null {
+  if (v3LiquidityLogIndex(row.source) == null) return null;
+  const liquidity = rawAmount(row.liquidity);
+  const token0Amount = rawAmount(row.token0Amount);
+  const token1Amount = rawAmount(row.token1Amount);
+  if (!liquidity || !token0Amount || !token1Amount) return null;
+  return {
+    marketId: row.marketId,
+    blockNumber: row.blockNumber,
+    timestamp: row.timestamp,
+    liquidity,
+    reserveBase: null,
+    reserveQuote: null,
+    token0Amount,
+    token1Amount,
+    liquidityUsd: null,
+    sqrtPriceX96: null,
+    source: row.source,
+  };
+}
+
+export function v3LiquidityRows(rows: LiquiditySnapshotRecord[]): V3SnapshotWrite[] {
+  return rows
+    .map(v3SnapshotWrite)
+    .filter((row): row is V3SnapshotWrite => row != null)
+    .sort((a, b) => {
+      if (a.blockNumber !== b.blockNumber) return a.blockNumber < b.blockNumber ? -1 : 1;
+      return (v3LiquidityLogIndex(a.source) ?? 0) - (v3LiquidityLogIndex(b.source) ?? 0);
+    });
+}
+
+type V3SnapshotUpsert = {
+  where: { marketId_blockNumber_source: { marketId: string; blockNumber: bigint; source: string } };
+  create: V3SnapshotWrite;
+  update: Pick<V3SnapshotWrite, "timestamp" | "liquidity" | "token0Amount" | "token1Amount">;
+};
+
+/** Persists V3 Mint/Burn snapshots on the existing LiquiditySnapshot table. */
+export async function persistV3LiquiditySnapshots(
+  tx: { liquiditySnapshot: { upsert: (args: V3SnapshotUpsert) => Promise<unknown> } },
+  rows: LiquiditySnapshotRecord[],
+): Promise<number> {
+  assertDiscoveryFencePresent();
+  if (!transactionHoldsWriterFence(tx)) {
+    throw new WriterFenceRequired(
+      "Discovery snapshot writes require the transaction that already holds the fence row lock.",
+    );
+  }
+  const writes = v3LiquidityRows(rows);
+  for (const row of writes) {
+    await tx.liquiditySnapshot.upsert({
+      where: {
+        marketId_blockNumber_source: { marketId: row.marketId, blockNumber: row.blockNumber, source: row.source },
+      },
+      create: row,
+      update: {
+        timestamp: row.timestamp,
+        liquidity: row.liquidity,
+        token0Amount: row.token0Amount,
+        token1Amount: row.token1Amount,
       },
     });
   }
