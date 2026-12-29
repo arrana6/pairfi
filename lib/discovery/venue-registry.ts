@@ -81,7 +81,7 @@ export function registeredVenue(venueId: string): DiscoveryVenueRegistration | n
   return discoveryVenueRegistry().find((entry) => entry.venueId === venueId) ?? null;
 }
 
-/** V3 stays out of the poller until an approved start block exists. */
+/** V3 fetching is on the poller path. Live polling stays off until an approved start block exists. */
 export function livePollerEnabled(entry: DiscoveryVenueRegistration): boolean {
   return entry.livePoller && entry.factory != null && entry.startBlock != null;
 }

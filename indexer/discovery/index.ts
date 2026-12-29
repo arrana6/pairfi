@@ -13,8 +13,10 @@ import {
   createDiscoveryClient,
   createDiscoveryEngine,
   fetchV2RangeLogs,
+  fetchV3RangeLogs,
   fetchV4RangeLogs,
   ingestV2Range,
+  ingestV3Range,
   ingestV4Range,
   isLiveCatchUp,
   liveCatchUpBatch,
@@ -315,7 +317,9 @@ async function runVenue(input: {
       const fetchRange = input.io.fetchRange ?? ((venueId, rpc, store, rangeFrom, rangeTo, rangeCatchUp) =>
         venueId === "uniswap-v4"
           ? fetchV4RangeLogs(rpc, rangeFrom, rangeTo, rangeCatchUp)
-          : fetchV2RangeLogs(rpc, store, rangeFrom, rangeTo, rangeCatchUp));
+          : (venueId as string) === "uniswap-v3"
+            ? fetchV3RangeLogs(rpc, store, rangeFrom, rangeTo, rangeCatchUp)
+            : fetchV2RangeLogs(rpc, store, rangeFrom, rangeTo, rangeCatchUp));
       const reuse =
         prefetch && prefetchFrom === from && prefetchTo === to
           ? prefetch
@@ -336,7 +340,9 @@ async function runVenue(input: {
       const ingestRange = input.io.ingestRange ?? ((venueId, engine, rpc, rangeFrom, rangeTo, rangeCatchUp, rangeTimings, prefetched) =>
         venueId === "uniswap-v4"
           ? ingestV4Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched })
-          : ingestV2Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched }));
+          : (venueId as string) === "uniswap-v3"
+            ? ingestV3Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched })
+            : ingestV2Range(engine, rpc, rangeFrom, rangeTo, { catchUp: rangeCatchUp, timings: rangeTimings, prefetched }));
       const logs = await ingestRange(input.venueId, input.engine, input.client, from, to, catchUp, timings, fetched);
       input.window.observe(logs, to - from + 1n);
       const lastReceiptBlock = await storedContractReceiptBlock();

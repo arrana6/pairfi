@@ -1,10 +1,14 @@
 import { createPublicClient, defineChain, fallback, getAddress, http, type Log, type PublicClient, type Transport } from "viem";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
-import { ROBINHOOD_V2_VENUE, ROBINHOOD_V4_VENUE } from "./constants";
+import { ROBINHOOD_V2_VENUE, ROBINHOOD_V3_FACTORY_DOCUMENTED, ROBINHOOD_V4_VENUE } from "./constants";
 import {
   decodeV2PairCreated,
   decodeV2Swap,
   decodeV2Sync,
+  decodeV3Burn,
+  decodeV3Mint,
+  decodeV3PoolCreated,
+  decodeV3Swap,
   decodeV4Initialize,
   decodeV4ModifyLiquidity,
   decodeV4Swap,
@@ -14,10 +18,15 @@ import {
   V2_MINT_EVENT,
   V2_SWAP_EVENT,
   V2_SYNC_EVENT,
+  V3_BURN_EVENT,
+  V3_MINT_EVENT,
+  V3_POOL_CREATED_EVENT,
+  V3_SWAP_EVENT,
   V4_INITIALIZE_EVENT,
   V4_MODIFY_LIQUIDITY_EVENT,
   V4_SWAP_EVENT,
 } from "./events";
+import { v3PoolCreatedFromKnownFactory } from "./v3";
 import { LiveCatalogStore, LIVE_CACHE_LIMITS } from "./live-catalog";
 import { BoundedLru, CacheCapacityError } from "./lru";
 import { DiscoveryEngine, type DiscoveryStore } from "./engine";
@@ -405,6 +414,163 @@ export async function ingestV2Range(
     opts.timings.ingestMs = Date.now() - tIngest;
   }
   return created.length + pairLogs.length;
+}
+
+export const V3_POOL_LOG_CHUNK = 40;
+
+async function collectV3PoolAddresses(store: DiscoveryStore, created: Log[]): Promise<string[]> {
+  const found: string[] = [];
+  for (const market of store.listMarkets()) {
+    if (market.venueId === "uniswap-v3" && market.poolAddress != null) found.push(market.poolAddress);
+  }
+  for (const log of created) {
+    const decoded = decodeV3PoolCreated(log);
+    if (decoded && v3PoolCreatedFromKnownFactory(log.address)) found.push(decoded.pool);
+  }
+  return found;
+}
+
+export async function getV3PoolLogs(
+  client: PublicClient,
+  pools: `0x${string}`[],
+  fromBlock: bigint,
+  toBlock: bigint,
+  opts: { includeLiquidity?: boolean; maxLogs?: number } = {},
+): Promise<Log[]> {
+  if (pools.length === 0) return [];
+  const events: unknown[] = [V3_SWAP_EVENT];
+  if (opts.includeLiquidity !== false) events.push(V3_MINT_EVENT, V3_BURN_EVENT);
+  const out: Log[] = [];
+  for (let i = 0; i < pools.length; i += V3_POOL_LOG_CHUNK) {
+    const chunk = pools.slice(i, i + V3_POOL_LOG_CHUNK);
+    const chunkLogs = await getLogsSafe(client, {
+      address: chunk,
+      events,
+      fromBlock,
+      toBlock,
+      ...(opts.maxLogs != null ? { maxLogs: opts.maxLogs } : {}),
+    });
+    out.push(...chunkLogs);
+    if (opts.maxLogs != null && out.length > opts.maxLogs) throw new CacheCapacityError();
+  }
+  return out;
+}
+
+export async function fetchV3RangeLogs(
+  client: PublicClient,
+  store: DiscoveryStore,
+  fromBlock: bigint,
+  toBlock: bigint,
+  catchUp: boolean,
+): Promise<PrefetchedRange> {
+  const tLogs = Date.now();
+  const created = await getLogsSafe(client, {
+    maxLogs: store instanceof LiveCatalogStore ? LIVE_CACHE_LIMITS.logs : undefined,
+    address: ROBINHOOD_V3_FACTORY_DOCUMENTED,
+    events: [V3_POOL_CREATED_EVENT],
+    fromBlock,
+    toBlock,
+  });
+  created.sort(compareLogs);
+  let pairLogs: Log[] = [];
+  if (!catchUp) {
+    const pools = dedupeV2PairAddresses(await collectV3PoolAddresses(store, created));
+    pairLogs = pools.length === 0
+      ? []
+      : await getV3PoolLogs(client, pools, fromBlock, toBlock, { maxLogs: LIVE_CACHE_LIMITS.logs });
+    pairLogs.sort(compareLogs);
+  }
+  const getLogsMs = Date.now() - tLogs;
+  const timestamps = new Map<bigint, Date>();
+  const tTs = Date.now();
+  await fillRangeTimestamps(client, timestamps, [...created, ...pairLogs], fromBlock, toBlock, catchUp);
+  return {
+    from: fromBlock,
+    to: toBlock,
+    logs: created,
+    pairLogs,
+    timestamps,
+    getLogsMs,
+    timestampsMs: Date.now() - tTs,
+  };
+}
+
+export async function ingestV3Range(
+  engine: DiscoveryEngine,
+  client: PublicClient,
+  fromBlock: bigint,
+  toBlock: bigint,
+  opts: LiveIngestOptions = {},
+): Promise<number> {
+  const chainId = discoveryChainId();
+  const catchUp = Boolean(opts.catchUp);
+  const fetched = opts.prefetched ?? (await fetchV3RangeLogs(client, engine.store, fromBlock, toBlock, catchUp));
+  const timestamps = fetched.timestamps;
+  for (const log of fetched.logs) {
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
+    if (!v3PoolCreatedFromKnownFactory(log.address)) continue;
+    const decoded = decodeV3PoolCreated(log);
+    if (!decoded) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
+    const ts = await blockTime(client, timestamps, log.blockNumber);
+    await engine.ingestV3PoolCreated(chainId, decoded, {
+      timestamp: ts,
+      txHash: log.transactionHash,
+      logIndex: log.logIndex,
+      blockNumber: log.blockNumber,
+    });
+  }
+  const poolLogs = fetched.pairLogs ?? [];
+  const tIngest = Date.now();
+  for (const log of poolLogs) {
+    if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
+      engine.stats.skippedMalformedLogs += 1;
+      continue;
+    }
+    const ts = await blockTime(client, timestamps, log.blockNumber);
+    const swap = decodeV3Swap(log);
+    if (swap) {
+      engine.ingestV3Swap(chainId, log.address, swap, {
+        timestamp: ts,
+        txHash: log.transactionHash,
+        logIndex: log.logIndex,
+        blockNumber: log.blockNumber,
+      });
+      continue;
+    }
+    if (catchUp) continue;
+    const mint = decodeV3Mint(log);
+    if (mint) {
+      engine.ingestV3Liquidity(chainId, log.address, "mint", mint, {
+        timestamp: ts,
+        blockNumber: log.blockNumber,
+        logIndex: log.logIndex,
+      });
+      continue;
+    }
+    const burn = decodeV3Burn(log);
+    if (burn) {
+      engine.ingestV3Liquidity(chainId, log.address, "burn", burn, {
+        timestamp: ts,
+        blockNumber: log.blockNumber,
+        logIndex: log.logIndex,
+      });
+      continue;
+    }
+    engine.stats.skippedMalformedLogs += 1;
+  }
+  if (opts.timings) {
+    opts.timings.getLogsMs = fetched.getLogsMs;
+    opts.timings.timestampsMs = fetched.timestampsMs;
+    opts.timings.txFromMs = 0;
+    opts.timings.ingestMs = Date.now() - tIngest;
+  }
+  return fetched.logs.length + poolLogs.length;
 }
 
 export function nextCheckpoint(input: {
