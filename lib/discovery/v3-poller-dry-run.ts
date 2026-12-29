@@ -60,10 +60,10 @@ function flag(argv: readonly string[], name: string): string | null {
 
 export function resolveV3DryRunRequestCap(requested?: number): number {
   if (requested == null) return V3_DRY_RUN_REQUEST_CAP;
-  if (!Number.isFinite(requested) || requested < 1) {
-    throw new V3DryRunError(`V3 poller dry run request cap must be a positive integer no larger than ${V3_DRY_RUN_REQUEST_CAP}.`);
+  if (!Number.isSafeInteger(requested) || requested < 1) {
+    throw new V3DryRunError(`V3 poller dry run request cap must be a positive safe integer no larger than ${V3_DRY_RUN_REQUEST_CAP}.`);
   }
-  return Math.min(Math.floor(requested), V3_DRY_RUN_REQUEST_CAP);
+  return Math.min(requested, V3_DRY_RUN_REQUEST_CAP);
 }
 
 export function capDiscoveryClient(client: PublicClient, cap: number): { client: PublicClient; requests: () => number } {

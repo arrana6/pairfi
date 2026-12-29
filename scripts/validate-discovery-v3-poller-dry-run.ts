@@ -39,12 +39,12 @@ function topicAddress(value: Address): Hex {
   return `0x${value.toLowerCase().slice(2).padStart(64, "0")}` as Hex;
 }
 
-function createdLog() {
+function createdLog(blockNumber = 10n) {
   return {
     address: ROBINHOOD_V3_FACTORY_DOCUMENTED,
     topics: [toEventSelector(V3_POOL_CREATED_EVENT), topicAddress(token0), topicAddress(token1), word(3000n)] as Hex[],
     data: encodeAbiParameters([{ type: "int24" }, { type: "address" }], [60, pool]),
-    blockNumber: 10n,
+    blockNumber,
     blockHash: HASH,
     transactionHash: `0x${"33".repeat(32)}` as Hex,
     logIndex: 0,
@@ -53,22 +53,48 @@ function createdLog() {
   };
 }
 
-function mockClient(logs: ReturnType<typeof createdLog>[]): PublicClient {
+type RpcCallCounts = {
+  getChainId: number;
+  getLogs: number;
+  getBlockReceipts: number;
+  getBlock: number;
+  getBlockNumber: number;
+};
+
+function mockClient(logs: ReturnType<typeof createdLog>[], calls?: RpcCallCounts): PublicClient {
   return {
-    getChainId: async () => 4663,
+    getChainId: async () => {
+      if (calls) calls.getChainId += 1;
+      return 4663;
+    },
     getLogs: async ({ address }: { address?: Address | Address[] }) => {
+      if (calls) calls.getLogs += 1;
       if (address == null) return logs;
       const wanted = new Set((Array.isArray(address) ? address : [address]).map((value) => value.toLowerCase()));
       return logs.filter((log) => wanted.has(log.address.toLowerCase()));
     },
-    getBlockReceipts: async () => [{ logs }],
-    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
-      number: blockNumber,
-      hash: HASH,
-      parentHash: PARENT,
-      timestamp: 1_780_272_000n,
-    }),
+    getBlockReceipts: async () => {
+      if (calls) calls.getBlockReceipts += 1;
+      return [{ logs }];
+    },
+    getBlock: async ({ blockNumber }: { blockNumber: bigint }) => {
+      if (calls) calls.getBlock += 1;
+      return {
+        number: blockNumber,
+        hash: HASH,
+        parentHash: PARENT,
+        timestamp: 1_780_272_000n,
+      };
+    },
+    getBlockNumber: async () => {
+      if (calls) calls.getBlockNumber += 1;
+      return 10n;
+    },
   } as unknown as PublicClient;
+}
+
+function totalRpcCalls(calls: RpcCallCounts): number {
+  return calls.getChainId + calls.getLogs + calls.getBlockReceipts + calls.getBlock + calls.getBlockNumber;
 }
 
 async function main() {
@@ -95,7 +121,10 @@ async function main() {
   assert.equal(resolveV3DryRunRequestCap(), 24);
   assert.equal(resolveV3DryRunRequestCap(1), 1);
   assert.equal(resolveV3DryRunRequestCap(100), 24);
-  assert.throws(() => resolveV3DryRunRequestCap(0), /request cap/);
+  assert.throws(() => resolveV3DryRunRequestCap(0), /positive safe integer/);
+  assert.throws(() => resolveV3DryRunRequestCap(1.5), /positive safe integer/);
+  assert.throws(() => resolveV3DryRunRequestCap(Number.NaN), /positive safe integer/);
+  assert.throws(() => resolveV3DryRunRequestCap(Number.POSITIVE_INFINITY), /positive safe integer/);
 
   const logs = [createdLog()];
   const fetched = await fetchV3RangeLogs(mockClient(logs), new MemoryDiscoveryStore(), 10n, 10n, true);
@@ -132,6 +161,24 @@ async function main() {
   const oversized = await runV3PollerDryRun({ client: mockClient(logs), from: 10n, to: 10n, requestCap: 100 });
   assert.ok(oversized.requests <= V3_DRY_RUN_REQUEST_CAP);
   assert.equal(oversized.wrote, false);
+
+  const countedLogs = [createdLog(21n)];
+  const nearHeadCalls: RpcCallCounts = { getChainId: 0, getLogs: 0, getBlockReceipts: 0, getBlock: 0, getBlockNumber: 0 };
+  const nearHead = await runV3PollerDryRun({ client: mockClient(countedLogs, nearHeadCalls), from: 21n, to: 21n });
+  assert.equal(nearHead.requests, totalRpcCalls(nearHeadCalls));
+  assert.equal(nearHeadCalls.getChainId, 1);
+  assert.ok(nearHeadCalls.getLogs >= 1);
+  assert.ok(nearHeadCalls.getBlockReceipts >= 1);
+  assert.ok(nearHeadCalls.getBlock >= 1);
+
+  const catchUpLogs = [createdLog(22n)];
+  const catchUpCalls: RpcCallCounts = { getChainId: 0, getLogs: 0, getBlockReceipts: 0, getBlock: 0, getBlockNumber: 0 };
+  const catchUpClient = capDiscoveryClient(mockClient(catchUpLogs, catchUpCalls), V3_DRY_RUN_REQUEST_CAP);
+  await fetchV3RangeLogs(catchUpClient.client, new MemoryDiscoveryStore(), 22n, 22n, true);
+  assert.equal(catchUpClient.requests(), totalRpcCalls(catchUpCalls));
+  assert.ok(catchUpCalls.getLogs >= 1);
+  assert.ok(catchUpCalls.getBlockReceipts >= 1);
+  assert.ok(catchUpCalls.getBlock >= 1);
   console.log("validate-discovery-v3-poller-dry-run: ok (offline, poller off, no writes)");
 }
 
