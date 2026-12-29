@@ -2,6 +2,7 @@
  * Offline V3 poller dry-run checks. No RPC, no database, no live poller.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { encodeAbiParameters, toEventSelector, type Address, type Hex, type PublicClient } from "viem";
 import { ROBINHOOD_V3_FACTORY_DOCUMENTED, USDG_ADDRESS } from "../lib/discovery/constants";
 import { V3_POOL_CREATED_EVENT } from "../lib/discovery/events";
@@ -19,7 +20,9 @@ import {
   V3_DRY_RUN_MAX_SPAN,
   V3_DRY_RUN_REQUEST_CAP,
   V3DryRunError,
+  capDiscoveryClient,
   parseV3DryRunRange,
+  resolveV3DryRunRequestCap,
   runV3PollerDryRun,
 } from "../lib/discovery/v3-poller-dry-run";
 
@@ -85,6 +88,14 @@ async function main() {
   assert.deepEqual(parseV3DryRunRange(["--from", "10", "--to", "12"]), { from: 10n, to: 12n });
   assert.equal(V3_DRY_RUN_MAX_SPAN, 8n);
   assert.equal(V3_DRY_RUN_REQUEST_CAP, 24);
+  const entry = readFileSync(new URL("./discovery-v3-poller-dry-run.ts", import.meta.url), "utf8");
+  assert.match(entry, /import ["']dotenv\/config["']/);
+  assert.match(entry, /createDiscoveryClient\(\)/);
+  assert.doesNotMatch(entry, /ROBINHOOD_MAINNET_RPC_URL|PAIRFI_LIVE_RPC_URL|PUBLIC_RH_RPC/);
+  assert.equal(resolveV3DryRunRequestCap(), 24);
+  assert.equal(resolveV3DryRunRequestCap(1), 1);
+  assert.equal(resolveV3DryRunRequestCap(100), 24);
+  assert.throws(() => resolveV3DryRunRequestCap(0), /request cap/);
 
   const logs = [createdLog()];
   const fetched = await fetchV3RangeLogs(mockClient(logs), new MemoryDiscoveryStore(), 10n, 10n, true);
@@ -113,6 +124,14 @@ async function main() {
     () => runV3PollerDryRun({ client: mockClient(logs), from: 10n, to: 10n, requestCap: 1 }),
     /hard request cap/,
   );
+  const overrideClient = capDiscoveryClient(mockClient(logs), 100);
+  for (let i = 0; i < V3_DRY_RUN_REQUEST_CAP; i += 1) await overrideClient.client.getChainId();
+  await assert.rejects(async () => {
+    await overrideClient.client.getChainId();
+  }, /hard request cap of 24/);
+  const oversized = await runV3PollerDryRun({ client: mockClient(logs), from: 10n, to: 10n, requestCap: 100 });
+  assert.ok(oversized.requests <= V3_DRY_RUN_REQUEST_CAP);
+  assert.equal(oversized.wrote, false);
   console.log("validate-discovery-v3-poller-dry-run: ok (offline, poller off, no writes)");
 }
 

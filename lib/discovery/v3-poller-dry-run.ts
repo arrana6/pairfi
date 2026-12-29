@@ -58,11 +58,20 @@ function flag(argv: readonly string[], name: string): string | null {
   return argv[index + 1] ?? null;
 }
 
+export function resolveV3DryRunRequestCap(requested?: number): number {
+  if (requested == null) return V3_DRY_RUN_REQUEST_CAP;
+  if (!Number.isFinite(requested) || requested < 1) {
+    throw new V3DryRunError(`V3 poller dry run request cap must be a positive integer no larger than ${V3_DRY_RUN_REQUEST_CAP}.`);
+  }
+  return Math.min(Math.floor(requested), V3_DRY_RUN_REQUEST_CAP);
+}
+
 export function capDiscoveryClient(client: PublicClient, cap: number): { client: PublicClient; requests: () => number } {
+  const effectiveCap = resolveV3DryRunRequestCap(cap);
   let used = 0;
   const count = () => {
     used += 1;
-    if (used > cap) throw new V3DryRunError(`V3 poller dry run exceeded the hard request cap of ${cap}.`);
+    if (used > effectiveCap) throw new V3DryRunError(`V3 poller dry run exceeded the hard request cap of ${effectiveCap}.`);
   };
   const wrapped = new Proxy(client, {
     get(target, prop, receiver) {
@@ -98,7 +107,7 @@ export async function runV3PollerDryRun(input: {
   if (input.to < input.from || span > V3_DRY_RUN_MAX_SPAN) {
     throw new V3DryRunError(`V3 poller dry run refuses a span above ${V3_DRY_RUN_MAX_SPAN.toString()} blocks.`);
   }
-  const cap = input.requestCap ?? V3_DRY_RUN_REQUEST_CAP;
+  const cap = resolveV3DryRunRequestCap(input.requestCap);
   const capped = capDiscoveryClient(input.client, cap);
   const now = input.now ?? Date.now;
   const started = now();

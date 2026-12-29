@@ -1,7 +1,8 @@
 /**
- * Read-only V3 poller dry run. Does not load .env, write a database, or start the live poller.
+ * Read-only V3 poller dry run. Loads dotenv for DISCOVERY_RPC_URL, writes no database, and does not start the live poller.
  * Requires an explicit --from/--to range because V3 startBlock is null.
  */
+import "dotenv/config";
 import { pathToFileURL } from "node:url";
 import { createDiscoveryClient } from "../lib/discovery/live";
 import { parseV3DryRunRange, runV3PollerDryRun } from "../lib/discovery/v3-poller-dry-run";
