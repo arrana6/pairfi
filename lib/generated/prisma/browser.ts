@@ -168,6 +168,18 @@ export type LiquiditySnapshot = Prisma.LiquiditySnapshotModel
  */
 export type HistoricalV2Event = Prisma.HistoricalV2EventModel
 /**
+ * Model HistoricalV2LiquidityEvent
+ * Long-lived Uniswap V2 Mint and Burn logs. Not reserves and not LiquiditySnapshot.
+ * DDL: docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1.sql. Not applied to production.
+ */
+export type HistoricalV2LiquidityEvent = Prisma.HistoricalV2LiquidityEventModel
+/**
+ * Model HistoricalV4LiquidityEvent
+ * Long-lived Uniswap V4 ModifyLiquidity logs. Signed deltas, not absolute liquidity.
+ * DDL: docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1.sql. Not applied to production.
+ */
+export type HistoricalV4LiquidityEvent = Prisma.HistoricalV4LiquidityEventModel
+/**
  * Model HistoricalV2MetricBucket
  * Raw historical V2 aggregates. Not quote volume, not USD, and not a buy/sell split.
  * DiscoveryMetricBucket cannot store this without pretending raw token units are quote amounts.

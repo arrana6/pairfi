@@ -1,3 +1,4 @@
+import type { HistoricalV2LiquidityDraft } from "./v2";
 import { absInt, mapSwapDeltas } from "@/lib/indexer/v4-swap";
 import { CHART_INTERVALS } from "@/lib/chart/config";
 import {
@@ -117,6 +118,9 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
     liquidityDelta: string;
     salt: string;
   }> = [];
+
+  v2LiquidityEvents: HistoricalV2LiquidityDraft[] = [];
+
   candles = new Map<string, DiscoveryCandleRecord>();
   checkpoints = new Map<string, DiscoveryCheckpoint>();
   dirtyVenues = new Set<string>();
@@ -213,6 +217,8 @@ export class MemoryDiscoveryStore implements DiscoveryStore {
     this.swaps.clear();
     this.snapshots = [];
     this.candles.clear();
+    this.v2LiquidityEvents = [];
+    this.v4LiquidityEvents = [];
   }
   clearDirty() {
     this.dirtyVenues.clear();

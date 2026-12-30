@@ -426,6 +426,8 @@ export const ModelName = {
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   HistoricalV2Event: 'HistoricalV2Event',
+  HistoricalV2LiquidityEvent: 'HistoricalV2LiquidityEvent',
+  HistoricalV4LiquidityEvent: 'HistoricalV4LiquidityEvent',
   HistoricalV2MetricBucket: 'HistoricalV2MetricBucket',
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
@@ -463,7 +465,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "historicalV2Event" | "historicalV2MetricBucket" | "discoveredCandle" | "discoveryIndexerState" | "canonicalBlock" | "discoveredContract" | "contractDiscoveryHeader" | "contractDiscoveryCursor" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation"
+    modelProps: "asset" | "token" | "tokenMetadata" | "pair" | "pairV4Graduation" | "trade" | "holder" | "position" | "priceSnapshot" | "oracleSnapshot" | "protocolState" | "feeChange" | "treasuryTransaction" | "protocolFeeEvent" | "indexerState" | "narrative" | "pairNarrative" | "adminUser" | "adminSession" | "adminNonce" | "adminAction" | "riskAlert" | "multisigProposal" | "discoveredAsset" | "marketVenue" | "discoveredMarket" | "discoveredSwap" | "liquiditySnapshot" | "historicalV2Event" | "historicalV2LiquidityEvent" | "historicalV4LiquidityEvent" | "historicalV2MetricBucket" | "discoveredCandle" | "discoveryIndexerState" | "canonicalBlock" | "discoveredContract" | "contractDiscoveryHeader" | "contractDiscoveryCursor" | "discoveryMetricBucket" | "discoveryMetricCursor" | "tokenTransfer" | "walletTokenBalance" | "holderSnapshot" | "walletObservation" | "tokenTransferCursor" | "agentSuggestion" | "agentPairProposal" | "agentDefinition" | "agentRun" | "agentSignal" | "agentActivity" | "assetObservation" | "poolObservation"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2610,6 +2612,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.HistoricalV2EventCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.HistoricalV2EventCountAggregateOutputType> | number
+        }
+      }
+    }
+    HistoricalV2LiquidityEvent: {
+      payload: Prisma.$HistoricalV2LiquidityEventPayload<ExtArgs>
+      fields: Prisma.HistoricalV2LiquidityEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.HistoricalV2LiquidityEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.HistoricalV2LiquidityEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        findFirst: {
+          args: Prisma.HistoricalV2LiquidityEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.HistoricalV2LiquidityEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        findMany: {
+          args: Prisma.HistoricalV2LiquidityEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>[]
+        }
+        create: {
+          args: Prisma.HistoricalV2LiquidityEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        createMany: {
+          args: Prisma.HistoricalV2LiquidityEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.HistoricalV2LiquidityEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>[]
+        }
+        delete: {
+          args: Prisma.HistoricalV2LiquidityEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        update: {
+          args: Prisma.HistoricalV2LiquidityEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.HistoricalV2LiquidityEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.HistoricalV2LiquidityEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.HistoricalV2LiquidityEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.HistoricalV2LiquidityEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV2LiquidityEventPayload>
+        }
+        aggregate: {
+          args: Prisma.HistoricalV2LiquidityEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateHistoricalV2LiquidityEvent>
+        }
+        groupBy: {
+          args: Prisma.HistoricalV2LiquidityEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HistoricalV2LiquidityEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.HistoricalV2LiquidityEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HistoricalV2LiquidityEventCountAggregateOutputType> | number
+        }
+      }
+    }
+    HistoricalV4LiquidityEvent: {
+      payload: Prisma.$HistoricalV4LiquidityEventPayload<ExtArgs>
+      fields: Prisma.HistoricalV4LiquidityEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.HistoricalV4LiquidityEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.HistoricalV4LiquidityEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        findFirst: {
+          args: Prisma.HistoricalV4LiquidityEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.HistoricalV4LiquidityEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        findMany: {
+          args: Prisma.HistoricalV4LiquidityEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>[]
+        }
+        create: {
+          args: Prisma.HistoricalV4LiquidityEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        createMany: {
+          args: Prisma.HistoricalV4LiquidityEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.HistoricalV4LiquidityEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>[]
+        }
+        delete: {
+          args: Prisma.HistoricalV4LiquidityEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        update: {
+          args: Prisma.HistoricalV4LiquidityEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.HistoricalV4LiquidityEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.HistoricalV4LiquidityEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.HistoricalV4LiquidityEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.HistoricalV4LiquidityEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$HistoricalV4LiquidityEventPayload>
+        }
+        aggregate: {
+          args: Prisma.HistoricalV4LiquidityEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateHistoricalV4LiquidityEvent>
+        }
+        groupBy: {
+          args: Prisma.HistoricalV4LiquidityEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HistoricalV4LiquidityEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.HistoricalV4LiquidityEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.HistoricalV4LiquidityEventCountAggregateOutputType> | number
         }
       }
     }
@@ -4807,6 +4957,46 @@ export const HistoricalV2EventScalarFieldEnum = {
 export type HistoricalV2EventScalarFieldEnum = (typeof HistoricalV2EventScalarFieldEnum)[keyof typeof HistoricalV2EventScalarFieldEnum]
 
 
+export const HistoricalV2LiquidityEventScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolAddress: 'poolAddress',
+  kind: 'kind',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  timestamp: 'timestamp',
+  sender: 'sender',
+  recipient: 'recipient',
+  amount0: 'amount0',
+  amount1: 'amount1'
+} as const
+
+export type HistoricalV2LiquidityEventScalarFieldEnum = (typeof HistoricalV2LiquidityEventScalarFieldEnum)[keyof typeof HistoricalV2LiquidityEventScalarFieldEnum]
+
+
+export const HistoricalV4LiquidityEventScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  timestamp: 'timestamp',
+  sender: 'sender',
+  tickLower: 'tickLower',
+  tickUpper: 'tickUpper',
+  liquidityDelta: 'liquidityDelta',
+  salt: 'salt'
+} as const
+
+export type HistoricalV4LiquidityEventScalarFieldEnum = (typeof HistoricalV4LiquidityEventScalarFieldEnum)[keyof typeof HistoricalV4LiquidityEventScalarFieldEnum]
+
+
 export const HistoricalV2MetricBucketScalarFieldEnum = {
   chainId: 'chainId',
   poolAddress: 'poolAddress',
@@ -5844,6 +6034,8 @@ export type GlobalOmitConfig = {
   discoveredSwap?: Prisma.DiscoveredSwapOmit
   liquiditySnapshot?: Prisma.LiquiditySnapshotOmit
   historicalV2Event?: Prisma.HistoricalV2EventOmit
+  historicalV2LiquidityEvent?: Prisma.HistoricalV2LiquidityEventOmit
+  historicalV4LiquidityEvent?: Prisma.HistoricalV4LiquidityEventOmit
   historicalV2MetricBucket?: Prisma.HistoricalV2MetricBucketOmit
   discoveredCandle?: Prisma.DiscoveredCandleOmit
   discoveryIndexerState?: Prisma.DiscoveryIndexerStateOmit

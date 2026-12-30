@@ -80,6 +80,8 @@ export const ModelName = {
   DiscoveredSwap: 'DiscoveredSwap',
   LiquiditySnapshot: 'LiquiditySnapshot',
   HistoricalV2Event: 'HistoricalV2Event',
+  HistoricalV2LiquidityEvent: 'HistoricalV2LiquidityEvent',
+  HistoricalV4LiquidityEvent: 'HistoricalV4LiquidityEvent',
   HistoricalV2MetricBucket: 'HistoricalV2MetricBucket',
   DiscoveredCandle: 'DiscoveredCandle',
   DiscoveryIndexerState: 'DiscoveryIndexerState',
@@ -645,6 +647,46 @@ export const HistoricalV2EventScalarFieldEnum = {
 } as const
 
 export type HistoricalV2EventScalarFieldEnum = (typeof HistoricalV2EventScalarFieldEnum)[keyof typeof HistoricalV2EventScalarFieldEnum]
+
+
+export const HistoricalV2LiquidityEventScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolAddress: 'poolAddress',
+  kind: 'kind',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  timestamp: 'timestamp',
+  sender: 'sender',
+  recipient: 'recipient',
+  amount0: 'amount0',
+  amount1: 'amount1'
+} as const
+
+export type HistoricalV2LiquidityEventScalarFieldEnum = (typeof HistoricalV2LiquidityEventScalarFieldEnum)[keyof typeof HistoricalV2LiquidityEventScalarFieldEnum]
+
+
+export const HistoricalV4LiquidityEventScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  venueId: 'venueId',
+  poolId: 'poolId',
+  blockNumber: 'blockNumber',
+  blockHash: 'blockHash',
+  txHash: 'txHash',
+  logIndex: 'logIndex',
+  timestamp: 'timestamp',
+  sender: 'sender',
+  tickLower: 'tickLower',
+  tickUpper: 'tickUpper',
+  liquidityDelta: 'liquidityDelta',
+  salt: 'salt'
+} as const
+
+export type HistoricalV4LiquidityEventScalarFieldEnum = (typeof HistoricalV4LiquidityEventScalarFieldEnum)[keyof typeof HistoricalV4LiquidityEventScalarFieldEnum]
 
 
 export const HistoricalV2MetricBucketScalarFieldEnum = {

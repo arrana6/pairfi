@@ -4,6 +4,8 @@ import { ROBINHOOD_V2_VENUE, ROBINHOOD_V3_FACTORY_DOCUMENTED, ROBINHOOD_V4_VENUE
 import {
   decodeV2PairCreated,
   decodeV2Swap,
+  decodeV2Mint,
+  decodeV2Burn,
   decodeV2Sync,
   decodeV3Burn,
   decodeV3Mint,
@@ -26,6 +28,8 @@ import {
   V4_MODIFY_LIQUIDITY_EVENT,
   V4_SWAP_EVENT,
 } from "./events";
+import { MemoryDiscoveryStore } from "./engine";
+import { liquidityDraftFromLog, verifiedPairsFromEngine } from "./v2";
 import { v3PoolCreatedFromKnownFactory } from "./v3";
 import { LiveCatalogStore, LIVE_CACHE_LIMITS } from "./live-catalog";
 import { BoundedLru, CacheCapacityError } from "./lru";
@@ -302,7 +306,10 @@ export async function fetchV2RangeLogs(
     const pairs = dedupeV2PairAddresses(await collectV2PairAddresses(store, created));
     pairLogs = pairs.length === 0
       ? []
-      : await getV2NearHeadPairLogs(client, pairs, fromBlock, toBlock, { maxLogs: LIVE_CACHE_LIMITS.logs });
+      : await getV2NearHeadPairLogs(client, pairs, fromBlock, toBlock, {
+          maxLogs: LIVE_CACHE_LIMITS.logs,
+          includeLiquidity: true,
+        });
     pairLogs.sort(compareLogs);
   }
   const getLogsMs = Date.now() - tLogs;
@@ -377,6 +384,7 @@ export async function ingestV2Range(
     }
   }
   const pairLogs = fetched.pairLogs ?? [];
+  const verifiedV2Pairs = verifiedPairsFromEngine(engine, chainId);
   const tIngest = Date.now();
   for (const log of pairLogs) {
     if (log.blockNumber == null || log.transactionHash == null || log.logIndex == null) {
@@ -402,6 +410,37 @@ export async function ingestV2Range(
         blockNumber: log.blockNumber,
         logIndex: log.logIndex,
       });
+      continue;
+    }
+    const mint = decodeV2Mint(log);
+    const burn = mint ? null : decodeV2Burn(log);
+    if (mint || burn) {
+      if (log.blockHash == null) {
+        engine.stats.skippedMalformedLogs += 1;
+        continue;
+      }
+      if (verifiedV2Pairs.has(log.address.toLowerCase())) {
+        const ZERO_HASH = "0x0000000000000000000000000000000000000000000000000000000000000000";
+        const draft = liquidityDraftFromLog({
+          chainId,
+          log: {
+            address: log.address,
+            data: log.data,
+            topics: log.topics,
+            blockNumber: log.blockNumber,
+            blockHash: log.blockHash,
+            parentHash: ZERO_HASH,
+            logIndex: log.logIndex,
+            transactionHash: log.transactionHash,
+            timestamp: ts,
+          },
+          parentHash: ZERO_HASH,
+          verifiedPairs: verifiedV2Pairs,
+        });
+        if (draft && engine.store instanceof MemoryDiscoveryStore) {
+          engine.store.v2LiquidityEvents.push(draft);
+        }
+      }
       continue;
     }
     if (catchUp) continue;
