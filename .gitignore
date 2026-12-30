@@ -52,3 +52,6 @@ next-env.d.ts
 
 # local pnpm store created during agent install
 .pnpm-store/
+
+# Prisma generated client (regenerate via: corepack pnpm exec prisma generate)
+lib/generated/
