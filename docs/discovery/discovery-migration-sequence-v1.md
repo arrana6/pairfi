@@ -1,5 +1,7 @@
 # Discovery migration sequence
 
+2026-12-30 note: the "stay unapplied" line below is historical for `docs/discovery/discovery-writer-fence-v1.sql`, which was applied to `pairfi_discovery` on December 16, 2026. `docs/discovery/discovery-canonical-block-v1.sql` remains a disposable-database proof and still refuses `pairfi_discovery`. Later production applies on December 22, 2026 created `HistoricalV2Event` and `HistoricalV2MetricBucket` and attached the commit fence. Verified 2026-12-30: the public schema has 19 tables and 15 deferred commit-fence triggers after the V2/V4 liquidity migration. Activation flags stay false. This note does not authorize a live apply.
+
 Review only. Nothing in this document is authorization to connect, apply SQL, or start the writer.
 
 Both existing artifacts stay unapplied:

@@ -1,5 +1,7 @@
 # Canonical blockTimestamp migration
 
+2026-12-30 note: the "Not applied" line below is historical. Read-only production evidence recorded `CanonicalBlock.blockTimestamp` as `timestamp(3)`, nullable, with no default, on December 21, 2026. This file still does not authorize a production session.
+
 Not applied. This file does not authorize a production session.
 
 `docs/discovery/discovery-canonical-timestamp-v1.sql` adds nullable `blockTimestamp TIMESTAMP(3)` to the existing `CanonicalBlock` table. It does not create that table and it does not run `discovery-canonical-block-v1.sql`.

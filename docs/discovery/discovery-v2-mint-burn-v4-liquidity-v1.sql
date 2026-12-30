@@ -1,5 +1,5 @@
 -- discovery_v2_mint_burn_v4_liquidity_v1
--- NOT APPLIED to pairfi_discovery, AWS, or port 5432.
+-- Disposable-only variant. This file still refuses pairfi_discovery, AWS, and port 5432. Production pairfi_discovery was applied via docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1-production.sql (verified 2026-12-30).
 -- Adds HistoricalV2LiquidityEvent and HistoricalV4LiquidityEvent only.
 -- It does not ALTER HistoricalV2Event, LiquiditySnapshot, CanonicalBlock, or any cursor.
 -- Disposable proof database: dexomo_probe_v2_liquidity.

@@ -1,5 +1,5 @@
 -- discovery_writer_commit_fence_v1_production
--- NOT APPLIED. Do not run this until a separate production approval.
+-- APPLIED to pairfi_discovery on December 22, 2026 (13 deferred triggers at that apply). Verified 2026-12-30: 15 deferred commit-fence triggers after the V2/V4 liquidity migration added 2 more. Do not reapply without a separate production approval.
 -- This is not docs/discovery/discovery-writer-commit-fence-v1.sql. That file
 -- is a disposable proof: it refuses every database whose name contains pairfi,
 -- refuses port 5432, and is the only SQL the writer test loader reads.

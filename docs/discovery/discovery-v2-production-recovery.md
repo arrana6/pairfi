@@ -1,5 +1,7 @@
 # V2 history and metrics production recovery
 
+2026-12-30 note: the line below is historical. `docs/discovery/discovery-v2-history-v1-production.sql` and `docs/discovery/discovery-v2-metrics-v1-production.sql` were applied to `pairfi_discovery` on December 22, 2026. Verified 2026-12-30: `HistoricalV2Event` and `HistoricalV2MetricBucket` are present. The V2/V4 liquidity migration was applied between December 22 and December 30, 2026. Activation flags stay false. This note does not authorize a live apply.
+
 These files are not applied. `WRITER_FENCING_MIGRATION_APPLIED` and `LIVE_PRODUCTION_ACTIVATION_APPROVED` stay false. Do not run the scripts against a live database from this review.
 
 ## Order, after a separate approval

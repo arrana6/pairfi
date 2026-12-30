@@ -1,5 +1,17 @@
 # Discovery release-candidate manifest
 
+## 2026-12-30 addendum
+
+Verified production truth on 2026-12-30 for `pairfi_discovery`. This addendum records the current catalog. It does not rewrite the dated sections below, which remain the recorded state at those times. This documentation update did not query production. Activation flags stay false. This is not a deployment approval.
+
+- The public schema has 19 tables. After the December 22, 2026 applies this manifest recorded 17 tables.
+- 15 deferred commit-fence triggers are installed. The December 22, 2026 commit-fence apply recorded 13.
+- `HistoricalV2LiquidityEvent` is present.
+- `HistoricalV4LiquidityEvent` is present.
+- `HistoricalV2Event` is present (already recorded after the December 22, 2026 history apply).
+- `HistoricalV2MetricBucket` is present (already recorded after the December 22, 2026 metrics apply).
+- The V2/V4 liquidity migration was applied between December 22 and December 30, 2026.
+
 Not a deployment approval. The V2 history, V2 metrics, and commit-fence migrations were applied to `pairfi_discovery` on December 22, 2026.
 Local commits on `feat/discovery-consolidation` include `10fd7684cba1b09516c35e530c309d8b507aff76` (seven reviewed files), `7532034b559d5c1859a3ed8722a41b026cae0b55` (`.gitignore` exclusion of the protected filename), `5df62c5a51acccabd2755218b1dd3052a103a317` (release-manifest reconciliation), and `39c944fd12a2427da8636c9e66e3ba78809e5208` (inert release artifact identity). Working tree porcelain was clean at `39c944f` before this documentation update. This work is local only and is not a deployment approval.
 `WRITER_FENCING_MIGRATION_APPLIED`, `WRITER_COMMIT_FENCE_MIGRATION_APPLIED`, `LIVE_PRODUCTION_ACTIVATION_APPROVED`, `CONTRACT_SEARCH_READER_CONFIGURED`, `CONTRACT_DISCOVERY_INDEXER_ENABLED`, and `DISCOVERY_HEAD_PUBLICATION_ENABLED` stay false. `DISCOVERY_CA_CHAIN_LOOKUP` stays disabled. Trading stays disabled.

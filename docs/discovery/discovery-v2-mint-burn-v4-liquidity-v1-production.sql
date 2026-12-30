@@ -1,5 +1,5 @@
 -- discovery_v2_mint_burn_v4_liquidity_v1_production
--- NOT APPLIED. Do not run this until a separate production approval.
+-- APPLIED to pairfi_discovery (verified 2026-12-30). HistoricalV2LiquidityEvent and HistoricalV4LiquidityEvent are present. Do not reapply without a separate production approval.
 -- Apply only after docs/discovery/discovery-v2-history-v1-production.sql and
 -- docs/discovery/discovery-v2-metrics-v1-production.sql commit.
 -- This is not docs/discovery/discovery-v2-mint-burn-v4-liquidity-v1.sql.
