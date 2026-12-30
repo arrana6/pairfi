@@ -139,8 +139,8 @@ async function main() {
 
   const production = readSql("discovery-v2-mint-burn-v4-liquidity-v1-production.sql");
   const disposableSql = readSql("discovery-v2-mint-burn-v4-liquidity-v1.sql");
-  assert.match(production, /NOT APPLIED/);
-  assert.match(disposableSql, /NOT APPLIED/);
+  assert.match(production, /APPLIED to pairfi_discovery/);
+  assert.match(disposableSql, /applied/i);
   assert.match(production, /current_user IS DISTINCT FROM 'discovery_migrator'/);
   assert.match(production, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\."HistoricalV2LiquidityEvent" TO discovery_writer/);
   assert.match(production, /GRANT SELECT ON TABLE public\."HistoricalV2LiquidityEvent" TO discovery_reader/);
