@@ -45,7 +45,7 @@ export function selectEligibleProvider(input: {
       continue;
     }
     const snapshot = candidate.quota.snapshot(input.now);
-    if (snapshot.band === "unestablished" || snapshot.band === "hard-cutoff") continue;
+    if (snapshot.band === "unestablished" || snapshot.band === "hard-cutoff" || snapshot.remaining === 0) continue;
     if (!priorityAllowed(input.priority, snapshot.band)) continue;
     let route;
     try {

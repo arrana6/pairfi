@@ -28,12 +28,27 @@ export class DiscoveryIngestBudget {
     if (this.exhausted) {
       throw new DiscoveryIngestError("budget-exhausted", "Discovery ingest budget is exhausted. Checkpoint was not moved.");
     }
+    if (this.monthlyCap === 0) {
+      this.exhausted = true;
+      throw new DiscoveryIngestError("budget-exhausted", "Discovery ingest monthly CU cap is zero. Checkpoint was not moved.");
+    }
     const cost = ingestMethodCu(this.provider, method) * count;
     if (this.monthlyCap != null && this.usedCu + cost > this.monthlyCap) {
       this.exhausted = true;
       throw new DiscoveryIngestError("budget-exhausted", "Discovery ingest monthly CU cap would be exceeded. Checkpoint was not moved.");
     }
     this.usedCu += cost;
+  }
+
+  snapshot() {
+    return {
+      provider: this.provider,
+      unit: "compute-units" as const,
+      used: this.usedCu,
+      remaining: this.remaining(),
+      monthlyCap: this.monthlyCap,
+      exhausted: this.exhausted || this.monthlyCap === 0,
+    };
   }
 
   remaining(): number | null {

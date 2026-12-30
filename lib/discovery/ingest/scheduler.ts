@@ -35,9 +35,10 @@ export function scheduleIngestWork(input: {
     !input.health.eligible(input.provider) ||
     snapshot.band === "unestablished" ||
     snapshot.band === "hard-cutoff" ||
+    snapshot.remaining === 0 ||
     !priorityAllowed(input.work.priority, band);
   if (blocked) {
-    if (input.work.kind === "historical") {
+    if (input.work.kind === "historical" || input.work.kind === "near-head") {
       input.coverage.recordGap(input.work.from, input.work.to);
     }
     return {

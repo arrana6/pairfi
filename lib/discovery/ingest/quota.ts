@@ -73,7 +73,7 @@ function conservativeAmount(amount: number, uncertaintyBps: number): number {
 
 export function quotaBand(usedRatio: number | null): QuotaBand {
   if (usedRatio == null) return "unestablished";
-  if (usedRatio >= PROPOSED_QUOTA_THRESHOLDS.hardCutoff) return "hard-cutoff";
+  if (!Number.isFinite(usedRatio) || usedRatio >= PROPOSED_QUOTA_THRESHOLDS.hardCutoff) return "hard-cutoff";
   if (usedRatio >= PROPOSED_QUOTA_THRESHOLDS.stopNonessential) return "stop-nonessential";
   if (usedRatio >= PROPOSED_QUOTA_THRESHOLDS.reserveEssential) return "reserve-essential";
   if (usedRatio >= PROPOSED_QUOTA_THRESHOLDS.reduceLowPriority) return "reduce-low-priority";
@@ -118,7 +118,8 @@ export class ProviderQuotaLedger {
   snapshot(now: Date = new Date()) {
     this.rollPeriod(now);
     const committed = this.used + this.reserved;
-    const ratio = this.policy.hardLimit == null ? null : committed / this.policy.hardLimit;
+    const ratio =
+      this.policy.hardLimit == null ? null : this.policy.hardLimit === 0 ? Number.POSITIVE_INFINITY : committed / this.policy.hardLimit;
     return {
       domain: this.domain,
       provider: this.policy.provider,
@@ -127,7 +128,7 @@ export class ProviderQuotaLedger {
       used: this.used,
       reserved: this.reserved,
       remaining: this.policy.hardLimit == null ? null : Math.max(0, this.policy.hardLimit - committed),
-      band: this.expired(now) ? ("hard-cutoff" as const) : quotaBand(ratio),
+      band: this.expired(now) || this.policy.hardLimit === 0 ? ("hard-cutoff" as const) : quotaBand(ratio),
       period: this.period,
       workers: this.workers,
       streams: this.streams,
@@ -141,6 +142,13 @@ export class ProviderQuotaLedger {
       throw new DiscoveryIngestError(
         "hard-limit-unestablished",
         `${this.policy.provider} has no established hard spending limit. The provider stays disabled.`,
+      );
+    }
+    if (this.policy.hardLimit === 0) {
+      this.exhausted = true;
+      throw new DiscoveryIngestError(
+        "budget-exhausted",
+        `${this.policy.provider} quota is at the hard local cutoff. Checkpoint was not moved.`,
       );
     }
     if (this.expired(now)) {
@@ -483,6 +491,37 @@ export function sharedPinaxQuotaLedger(domain: QuotaDomain = "discovery"): Pinax
 
 export function resetPinaxSharedQuotaLedgersForTests(): void {
   pinaxSharedLedgers.clear();
+}
+
+export type QuotaVisibilitySnapshot = ReturnType<ProviderQuotaLedger["snapshot"]>;
+
+/** Discovery and trading stay in separate lists. Units are never summed together. */
+export function quotaVisibilityByDomain(ledgers: readonly ProviderQuotaLedger[]): {
+  discovery: QuotaVisibilitySnapshot[];
+  trading: QuotaVisibilitySnapshot[];
+} {
+  const discovery: QuotaVisibilitySnapshot[] = [];
+  const trading: QuotaVisibilitySnapshot[] = [];
+  for (const ledger of ledgers) {
+    const snapshot = ledger.snapshot();
+    if (snapshot.domain === "trading") trading.push(snapshot);
+    else discovery.push(snapshot);
+  }
+  return { discovery, trading };
+}
+
+/** Units stay in separate buckets. CU, RU, processed blocks, egress, and USD are never summed. */
+export function quotaVisibilityByUnit(
+  ledgers: readonly ProviderQuotaLedger[],
+): Partial<Record<QuotaUnit, QuotaVisibilitySnapshot[]>> {
+  const grouped: Partial<Record<QuotaUnit, QuotaVisibilitySnapshot[]>> = {};
+  for (const ledger of ledgers) {
+    const snapshot = ledger.snapshot();
+    const bucket = grouped[snapshot.unit] ?? [];
+    bucket.push(snapshot);
+    grouped[snapshot.unit] = bucket;
+  }
+  return grouped;
 }
 
 export function refuseUnauthorizedOverageWorkarounds(action: string): never {
