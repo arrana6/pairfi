@@ -122,6 +122,7 @@ async function main() {
     CREATE TABLE "DiscoveryIndexerState" (
       id text PRIMARY KEY, "chainId" integer NOT NULL, "venueId" text NOT NULL,
       "lastBlock" bigint NOT NULL, "safeBlock" bigint NOT NULL, "startBlock" bigint NOT NULL,
+      "lastBlockHash" text, "lastParentHash" text,
       "updatedAt" timestamp(3) NOT NULL DEFAULT now(), UNIQUE ("chainId", "venueId")
     );
     CREATE TABLE discovery_writer_fence (

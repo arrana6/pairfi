@@ -7,6 +7,8 @@
  */
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
+import type { PrismaClient } from "../lib/generated/prisma/client";
+import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 
 const VALID_ADDR = "0x1111111111111111111111111111111111111111";
 const VALID_POOL = "0x2222222222222222222222222222222222222222";
@@ -23,7 +25,22 @@ function model(): object {
     },
   });
 }
-(globalThis as { prisma?: object }).prisma = new Proxy({}, { get: () => model() });
+
+function fakeClient(): object {
+  return new Proxy({}, {
+    get(_t, prop) {
+      if (prop === "$transaction") {
+        return async (fn: (tx: object) => Promise<unknown>) => fn(fakeClient());
+      }
+      if (prop === "$queryRaw" || prop === "$queryRawUnsafe") return async () => [];
+      return model();
+    },
+  });
+}
+
+const fake = fakeClient();
+(globalThis as { prisma?: object }).prisma = fake;
+setDiscoveryDatabaseForTests(fake as PrismaClient);
 
 const netCalls: string[] = [];
 const originalFetch = globalThis.fetch;
@@ -39,7 +56,9 @@ function req(path: string): NextRequest {
 async function main(): Promise<void> {
   delete process.env.PAIRFI_DISCOVERY_API_URL;
   delete process.env.PAIRFI_NATIVE_API_URL;
-  delete process.env.DISCOVERY_DATABASE_URL;
+  // Local catalog reads fail closed without a URL. The test override above
+  // keeps this dummy from opening a socket.
+  process.env.DISCOVERY_DATABASE_URL = "postgresql://127.0.0.1:1/pairfi_discovery";
 
   // 1. status — 200 with venues + documented arrays
   {
@@ -114,4 +133,5 @@ async function main(): Promise<void> {
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
   globalThis.fetch = originalFetch;
+  setDiscoveryDatabaseForTests(null);
 });

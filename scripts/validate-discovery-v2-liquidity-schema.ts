@@ -244,6 +244,9 @@ async function main() {
         PRIMARY KEY (projector, "chainId", number)
       );
     `);
+    // Frontend canonical_indexing creates CanonicalBlock without blockTimestamp.
+    // CREATE TABLE IF NOT EXISTS is then a no-op, so add the discovery column.
+    await admin.query(`ALTER TABLE "CanonicalBlock" ADD COLUMN IF NOT EXISTS "blockTimestamp" timestamp(3)`);
     await admin.query(DISCOVERY_FENCE_TABLE_SQL);
     await admin.query(`
       CREATE ROLE ${migratorRole} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
