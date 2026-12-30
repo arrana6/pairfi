@@ -4,7 +4,7 @@ import type { DiscoveryMarketView } from "@/lib/discovery/view";
 import { venueChipLabel } from "@/lib/discovery/graph-model";
 export function discoveryRow(
   view: DiscoveryMarketView,
-  extras: { change24hPct?: string | null } = {},
+  extras: { change24hPct?: string | null; volumeQuote?: string | null; liquidityQuote?: string | null } = {},
 ): HomeMarketRow {
   return {
     id: `discovery:${view.marketKey}`,
@@ -17,7 +17,9 @@ export function discoveryRow(
     priceQuote: view.priceQuote,
     change24hPct: extras.change24hPct ?? null,
     liquidityUsd: view.liquidityUsd,
+    liquidityQuote: extras.liquidityQuote ?? null,
     volume24hUsd: view.volume24hUsd,
+    volumeQuote: extras.volumeQuote ?? null,
     trades: view.tradeCount,
     trades24h: view.trades24h,
     metricsCoverage: view.metricsCoverage,

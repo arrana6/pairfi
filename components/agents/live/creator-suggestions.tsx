@@ -30,8 +30,8 @@ export function CreatorSuggestions({ wallet }: { wallet: string }) {
   }, [wallet]);
 
   return (
-    <section className="space-y-3" aria-label="PairFi AI Suggestions">
-      <h2 className="text-lg font-semibold">PairFi AI Suggestions</h2>
+    <section className="space-y-3" aria-label="DEXOMO AI Suggestions">
+      <h2 className="text-lg font-semibold">DEXOMO AI Suggestions</h2>
       {failed || (feed && !feed.available) ? <p className="text-sm text-muted-foreground">Suggestions are unavailable. Your launches are unchanged.</p> : null}
       {!feed && !failed ? <p className="text-sm text-muted-foreground">Loading suggestions for your tokens…</p> : null}
       {feed?.available && feed.suggestions.length === 0 ? <p className="text-sm text-muted-foreground">No Pair Scout suggestion for your tokens right now.</p> : null}

@@ -2,7 +2,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { addPlain, formatPlain, parsePlain } from "@/lib/decimal-plain";
 import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles, bucketStartUtc } from "./candles";
-import { DISCOVERY_CHART_INTERVALS } from "./storage-policy";
+import { DISCOVERY_STORED_INTERVALS } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoverySwapRecord } from "./types";
 
 const INTERVAL_MS: Record<string, number> = { "5m": 300_000, "1h": 3_600_000, "1d": 86_400_000 };
@@ -129,7 +129,7 @@ export function rebuildOverlappingAggregates(input: {
         });
       }
     }
-    for (const interval of DISCOVERY_CHART_INTERVALS) {
+    for (const interval of DISCOVERY_STORED_INTERVALS) {
       const open = overlappingOpen(input.orphanNotBefore, interval);
       if (!open) continue;
       const covered = input.coverageSince != null && input.coverageSince.getTime() <= open.getTime();

@@ -226,8 +226,11 @@ assert.equal(displayProposalStatus("AWAITING_CREATOR", true, false), "READY_TO_C
 assert.equal(displayProposalStatus("AWAITING_CREATOR", true, true), "CREATED");
 
 assert.equal(DYOR_MODE, "read-only");
-assert.match(dyorRoute, /gatherDyorReport/);
-assert.match(dyorRoute, /loadDyorBundle/);
+// Hosted public DYOR must use the validated remote boundary; the old local
+// loader assertion would require restoring the forbidden web-tier DB path.
+assert.match(dyorRoute, /readRemoteDyorReport/);
+assert.match(dyorRoute, /parseReportRequest/);
+assert.doesNotMatch(dyorRoute, /gatherDyorReport|loadDyorBundle|lib\/db|prisma/i);
 assert.doesNotMatch(dyorRoute, /writeContract|sendTransaction|privateKey/);
 const context = dyorContextFromQuery({ baseToken: base, quoteAsset: usdg, pairId: "pair-1", proposalId: "proposal-1" });
 assert.equal(context.baseToken, base);
@@ -241,12 +244,19 @@ assert.match(agentsPage, /AgentsDirectory/);
 assert.match(home, /TerminalAgents/);
 assert.match(readFileSync(new URL("../components/terminal/terminal-agents.tsx", import.meta.url), "utf8"), /SuggestionCard/);
 assert.match(creatorPage, /CreatorSuggestions/);
-assert.match(header, /href: "\/", label: "Terminal"/);
-assert.match(header, /href: "\/markets", label: "Markets"/);
+const shellNav = readFileSync(new URL("../lib/product/shell-nav.ts", import.meta.url), "utf8");
+assert.match(header, /SHELL_NAV/);
+assert.match(header, /TERMINAL_HOME_HREF/);
+assert.match(shellNav, /id: "terminal", href: "\/", label: "Terminal"/);
+assert.match(shellNav, /href: "\/markets"/);
+assert.match(shellNav, /label: "Markets"/);
 assert.match(readFileSync(new URL("../app/(public)/markets/page.tsx", import.meta.url), "utf8"), /href: "\/launch"/);
-assert.match(header, /href: "\/agents", label: "Agents"/);
-assert.match(header, /href: "\/portfolio", label: "Portfolio"/);
-assert.match(header, /href: "\/docs", label: "Docs"/);
+assert.match(shellNav, /href: "\/agents", label: "Agents"/);
+assert.match(shellNav, /href: "\/portfolio", label: "Portfolio"/);
+assert.match(shellNav, /href: "\/docs", label: "Docs"/);
+assert.match(shellNav, /href: "\/launchpad"/);
+assert.match(shellNav, /label: "Launchpad"/);
+assert.match(shellNav, /href: "\/more", label: "More"/);
 assert.doesNotMatch(header, /Create Pair|Instant Pair|href: "\/create-pair"/);
 assert.match(scoutPanel, /Potential secondary pair/);
 assert.match(scoutPanel, /Run DYOR/);

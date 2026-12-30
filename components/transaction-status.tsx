@@ -18,6 +18,23 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
   const failed = state.stage === "failed";
   const confirmed = state.stage === "confirmed";
   const currentIdx = STAGES.findIndex((s) => s.key === state.stage);
+  const unknown = state.chainStatus === "unknown";
+  const indexingDelayed = confirmed && state.indexing === "delayed";
+  const indexingPending = confirmed && state.indexing === "pending";
+  const incomplete = state.workflow === "incomplete";
+  const headline = failed && incomplete
+    ? "Operation incomplete"
+    : failed
+    ? state.chainStatus === "replaced"
+      ? "Transaction replaced"
+      : state.chainStatus === "reverted"
+        ? "Transaction reverted"
+        : "Transaction failed"
+    : confirmed
+      ? "Transaction confirmed"
+      : unknown
+        ? "Confirmation status unknown"
+        : state.label ?? "Working…";
 
   return (
     <div className={cn("rounded-md border bg-card/60 p-3 text-sm", failed && "border-rose-500/30", confirmed && "border-emerald-500/30", className)}>
@@ -34,7 +51,7 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
           <Loader2 className="size-4 animate-spin text-primary" />
         )}
         <span className="font-medium">
-          {failed ? "Transaction failed" : confirmed ? "Transaction confirmed" : state.label ?? "Working…"}
+          {headline}
         </span>
       </div>
       {!failed && (
@@ -52,10 +69,22 @@ export function TransactionStatus({ state, onDismiss, onRetry, className }: { st
         </ol>
       )}
       {failed && <p className="mt-2 text-rose-300">{state.error}</p>}
+      {incomplete && (
+        <p className="mt-2 text-amber-300">
+          Earlier step(s) confirmed on-chain ({state.steps?.filter((s) => s.status === "confirmed").map((s) => s.label).join(", ")}); the operation itself did not complete.
+        </p>
+      )}
+      {unknown && !failed && <p className="mt-2 text-amber-300">{state.message}</p>}
+      {(indexingDelayed || indexingPending) && (
+        <p className={cn("mt-2", indexingDelayed ? "text-amber-300" : "text-muted-foreground")}>
+          {indexingDelayed ? "Confirmed on-chain. DEXOMO is still indexing the result; history may update shortly." : "Confirmed on-chain. Updating DEXOMO…"}
+        </p>
+      )}
+      {confirmed && state.error && <p className="mt-2 text-amber-300">{state.error}</p>}
       <div className="mt-2 flex items-center justify-between gap-2">
         {state.hash ? <ExplorerLink value={state.hash} kind="tx" label="View on Explorer" /> : <span />}
         <div className="flex gap-2">
-          {failed && onRetry && (
+          {failed && onRetry && state.canRetry !== false && (
             <Button size="xs" variant="outline" onClick={onRetry}>
               Retry
             </Button>

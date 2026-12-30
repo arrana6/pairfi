@@ -1,5 +1,7 @@
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
+import type { AssetIntelligence, MarketIntelligence } from "@/lib/intel/terminal/types";
 import { clampScore, type AgentSignal, type CompiledStrategy, type SignalType } from "@/lib/agents/strategy/types";
+import { discoveryMarketHrefFrom, marketRefFrom } from "@/lib/terminal/market-ref";
 
 export function buildSignals(input: {
   observation: ChainObservation;
@@ -29,17 +31,49 @@ export function buildSignals(input: {
 }
 
 function withCoverage(type: SignalType, observation: ChainObservation, evidence: Record<string, unknown>): Record<string, unknown> {
+  let market: MarketIntelligence | undefined;
+  if (type === "VOLUME_GROWTH") {
+    const intelligence = observation.evidence.intelligence as AssetIntelligence | undefined;
+    market = Array.isArray(intelligence?.markets) ? intelligence.markets.find(row => row.market.assetSide === "base") : undefined;
+    const measuredWindow = observation.window ?? "24h";
+    const measurement = market?.windows[measuredWindow]?.vsPrevious.volumeUsd.percent;
+    const raw = measurement?.value;
+    const numeric = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+    const measured = measurement?.availability === "available" && Number.isFinite(numeric);
+    if (market && measurement && measured) {
+      const ids = new Set(measurement.evidenceIds);
+      evidence = { ...evidence, marketKey: market.market.key, window: measuredWindow, measurement, provenance: market.provenance.filter(row => ids.has(row.id)) };
+    } else if (market) {
+      evidence = { ...evidence, marketKey: market.market.key, coverage: "unavailable", volumeUsd: null };
+    }
+  }
   const key =
     type === "HOLDER_GROWTH"
       ? "holderCoverage"
-      : type === "WHALE_ACCUMULATION" || type === "WHALE_DISTRIBUTION" || type === "WALLET_ACTIVITY_SPIKE"
+      : type === "WALLET_CONVERGENCE" || type === "WHALE_ACCUMULATION" || type === "WHALE_DISTRIBUTION" || type === "WALLET_ACTIVITY_SPIKE"
         ? "walletCoverage"
         : type === "TRANSFER_VELOCITY"
           ? "transferCoverage"
           : null;
+  if (observation.evidence.appliedScope && typeof observation.evidence.appliedScope === "object") {
+    evidence = { ...evidence, appliedScope: observation.evidence.appliedScope };
+  }
   const coverage = key ? observation.evidence[key] : undefined;
-  if (typeof coverage !== "string") return evidence;
-  return { ...evidence, coverage };
+  if (typeof coverage === "string") evidence = { ...evidence, coverage };
+  const scope = observation.evidence.appliedScope;
+  const scopeRecord = scope && typeof scope === "object" && !Array.isArray(scope) ? scope as Record<string, unknown> : null;
+  const chainId = observation.chainId ?? (typeof scopeRecord?.chainId === "number" || typeof scopeRecord?.chainId === "string" ? scopeRecord.chainId : market?.chainId);
+  const venueId = observation.venueId ?? (typeof scopeRecord?.venueId === "string" ? scopeRecord.venueId : market?.market.venue);
+  const poolId = observation.poolId ?? (typeof scopeRecord?.poolId === "string" ? scopeRecord.poolId : market?.market.poolId);
+  const storedKey = typeof evidence.marketKey === "string" ? evidence.marketKey : null;
+  const hrefFromKey = storedKey ? discoveryMarketHrefFrom(storedKey) : null;
+  if (hrefFromKey) evidence = { ...evidence, href: hrefFromKey };
+  else if (chainId != null && venueId && poolId) {
+    const ref = marketRefFrom({ chainId, venueId, poolId });
+    const href = ref ? discoveryMarketHrefFrom(ref) : null;
+    if (href && ref) evidence = { ...evidence, ...(storedKey ? {} : { marketKey: ref.marketKey }), href };
+  }
+  return evidence;
 }
 
 function measure(type: SignalType, observation: ChainObservation, strategy: CompiledStrategy): { value: number | null; score: number; available: boolean; evidence: Record<string, unknown> } {
@@ -62,6 +96,8 @@ function measure(type: SignalType, observation: ChainObservation, strategy: Comp
       return age(observation.ageHours, strategy.maxAgeHours);
     case "PAIR_MISSING_ON_PAIRFI":
       return listed(observation.listedOnPairFi);
+    case "WALLET_CONVERGENCE":
+      return finite(observation.walletConvergence ?? null, { wallets: observation.evidence.walletConvergence ?? [] }, (value) => clampScore(value / 3 * 100));
     case "WALLET_ACTIVITY_SPIKE":
       return spike(observation.walletActivitySpike);
     default:

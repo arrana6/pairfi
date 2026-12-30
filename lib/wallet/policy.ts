@@ -12,7 +12,7 @@ export function assertWalletUnchanged(expected: string, actual?: string, chainId
     throw new Error("Your active wallet changed. Review the account and try again.");
   }
   if (expectedChainId != null && chainId !== expectedChainId) {
-    throw new Error("Wrong network. Switch to the PairFi transaction network and try again.");
+    throw new Error("Wrong network. Switch to the DEXOMO transaction network and try again.");
   }
 }
 export function walletError(error: unknown): string {

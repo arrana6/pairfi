@@ -18,7 +18,7 @@ export function canonicalPoolOrderSql(now = new Date()) {
  * This is not the headline pool: canonicalPoolOrderSql independently chooses that
  * pool for the bounded returned page. Changing headline pools cannot duplicate pairs. */
 export function pairRankRepresentativeSql(venue?: string) {
-  const venueFilter=venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty;
+  const venueFilter=venue==='uniswap-v2'||venue==='uniswap-v4'||venue==='uniswap-v3'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty;
   if(venue==='uniswap-v2')return Prisma.sql`true`; // One pair per token set in this single V2 factory.
   return Prisma.sql`NOT EXISTS (
     SELECT 1 FROM (SELECT * FROM "DiscoveredMarket" WHERE "chainId"=m."chainId" AND "liquidityUsd" IS NOT NULL AND "liquidityUsd">coalesce(m."liquidityUsd",-1) ORDER BY "liquidityUsd" DESC OFFSET 0) p

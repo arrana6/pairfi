@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 
 const HISTORICAL_46630_FACTORY = "0x9e0b74ac246b2c085420e68e46093de605d30788";
 
@@ -11,7 +11,17 @@ const HISTORICAL_46630_FACTORY = "0x9e0b74ac246b2c085420e68e46093de605d30788";
  */
 function addressesFromDeployment(): Record<string, string> {
   const onVercel = process.env.VERCEL === "1";
-  const chainId = process.env.NEXT_PUBLIC_CHAIN_ID ?? (onVercel ? "46630" : "31337");
+  // A sensitive Preview value can arrive as "". Number("") is chain 0, which
+  // prerenders /_not-found without a wagmi public client.
+  const configuredChain = process.env.NEXT_PUBLIC_CHAIN_ID?.trim();
+  const chainId = configuredChain || (onVercel ? "46630" : "31337");
+  if (!configuredChain) process.env.NEXT_PUBLIC_CHAIN_ID = chainId;
+  if (chainId === "46630") {
+    if (!process.env.NEXT_PUBLIC_RPC_URL?.trim()) process.env.NEXT_PUBLIC_RPC_URL = "https://rpc.testnet.chain.robinhood.com";
+    if (!process.env.NEXT_PUBLIC_EXPLORER_URL?.trim()) process.env.NEXT_PUBLIC_EXPLORER_URL = "https://explorer.testnet.chain.robinhood.com";
+    if (!process.env.NEXT_PUBLIC_CHAIN_NAME?.trim()) process.env.NEXT_PUBLIC_CHAIN_NAME = "Robinhood Chain Testnet";
+    if (!process.env.NEXT_PUBLIC_NATIVE_SYMBOL?.trim()) process.env.NEXT_PUBLIC_NATIVE_SYMBOL = "ETH";
+  }
   if (onVercel && chainId === "31337") {
     throw new Error(
       "Hosted Vercel builds must not fall back to Anvil 31337. Set NEXT_PUBLIC_CHAIN_ID=46630 on Preview.",
@@ -71,8 +81,54 @@ function addressesFromDeployment(): Record<string, string> {
 
 const inDocker = process.env.PAIRFI_DOCKER === "1" || process.env.CI === "true";
 
+/**
+ * A node_modules symlink into another checkout sits outside Turbopack's project root
+ * and panics the build. Widen `turbopack.root` to the common parent only in that case.
+ * A real node_modules inside this repo (including Vercel) leaves root unset.
+ */
+function turbopackRootForLinkedModules(): string | undefined {
+  const link = join(process.cwd(), "node_modules");
+  let stat: ReturnType<typeof lstatSync>;
+  try {
+    stat = lstatSync(link);
+  } catch {
+    return undefined;
+  }
+  if (!stat.isSymbolicLink()) return undefined;
+  let realModules: string;
+  let repo: string;
+  try {
+    realModules = realpathSync(link);
+    repo = realpathSync(process.cwd());
+  } catch {
+    return undefined;
+  }
+  const rel = relative(repo, realModules);
+  const outside = rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+  if (!outside) return undefined;
+  const repoParts = repo.split(sep);
+  const moduleParts = realModules.split(sep);
+  const common: string[] = [];
+  for (let i = 0; i < repoParts.length && i < moduleParts.length; i++) {
+    if (repoParts[i] !== moduleParts[i]) break;
+    common.push(repoParts[i]);
+  }
+  if (common.length === 0) return sep;
+  if (common.length === 1 && common[0] === "") return sep;
+  return common.join(sep);
+}
+
+const turbopackRoot = turbopackRootForLinkedModules();
+
+// Client signing cannot read VERCEL. Publish the hosted lock into the browser bundle.
+const hostedTradingLockEnv =
+  process.env.VERCEL === "1" ? { NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK: "true" } : {};
+if (hostedTradingLockEnv.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK) {
+  process.env.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK = "true";
+}
+
 const nextConfig: NextConfig = {
-  env: addressesFromDeployment(),
+  env: { ...addressesFromDeployment(), ...hostedTradingLockEnv },
   // Optional for migration-free verification on machines with limited disk space.
   webpack: process.env.PAIRFI_BUILD_MEMORY_CACHE === "1" ? (config) => {
     config.cache = Object.freeze({ type: "memory" });
@@ -111,6 +167,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
+  ...(turbopackRoot ? { turbopack: { root: turbopackRoot } } : {}),
 };
 
 export default nextConfig;

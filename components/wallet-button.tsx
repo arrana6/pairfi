@@ -26,6 +26,7 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   if (isAdminPath(path)) return <ExternalWalletButton {...props} />;
   if (!session && isConnected) return <ExternalWalletButton {...props} />;
   const connected = isConnected && address && (!session || session.selectedAddress?.toLowerCase() === address.toLowerCase());
+  const walletMismatch = Boolean(isConnected && address && session && session.selectedAddress?.toLowerCase() !== address.toLowerCase());
   const embedded = session?.wallets.find((wallet) => wallet.address.toLowerCase() === address?.toLowerCase())?.embedded;
   const wrongNetwork = connected && chainId !== activeChain.id;
   const explorer = address && (chainId === 46630 || chainId === 4663 || chainId === activeChain.id) ? explorerUrl("address", address, chainId) : null;
@@ -36,14 +37,14 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
   }
   return (
     <>
-      <Button size="sm" variant={connected ? "outline" : "default"} onClick={() => { setNotice(null); setOpen(true); }}>
-        {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : session?.busy ? "Signing in…" : "Sign In"}
+      <Button size="sm" variant={connected ? "outline" : "default"} className="h-11" onClick={() => { setNotice(null); setOpen(true); }}>
+        {connected ? <><span className="size-2 rounded-full bg-emerald-400" />{props.switchLabel ?? shortAddress(address)}<ChevronDown className="size-3" /></> : walletMismatch ? "Choose wallet" : session?.busy ? "Signing in…" : "Sign In"}
       </Button>
-      {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Sign-in interrupted. Open Sign In to retry.</span>}
+      {session?.error && !open && <span role="alert" className="max-w-48 text-xs text-amber-300">Account action interrupted. Open Sign In to retry.</span>}
       <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (!value) { setReceive(false); setSecurity(false); } }}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogTitle>{connected ? "Your PairFi account" : "Welcome to PairFi"}</DialogTitle>
-          <DialogDescription>{connected ? "Active wallet for transactions" : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
+          <DialogTitle>{connected ? "Your DEXOMO account" : "Welcome to DEXOMO"}</DialogTitle>
+          <DialogDescription>{connected ? "Connected wallet for this session. Trading stays locked unless a market and this preview allow it." : walletMismatch ? "A wallet is connected, but it is not the selected account for this session." : "Sign in to get your wallet. Explore markets anytime."}</DialogDescription>
           {connected ? (
             <div className="space-y-3">
               <p className="break-all rounded-md border p-3 font-mono text-xs" data-testid="active-wallet-address">{address}</p>
@@ -56,11 +57,11 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
                 <Button variant="outline" onClick={() => setReceive(!receive)}>Receive / deposit</Button>
               </div>
               <CreatorAccountLinks wallet={address} onNavigate={() => setOpen(false)} />
-              {receive && <p className="rounded border p-3 text-xs">Receive at the address above on {activeChain.name}. PairFi actions currently use testnet assets on 46630. Do not send mainnet funds for testnet trading.</p>}
+              {receive && <p className="rounded border p-3 text-xs">Receive at the address above on {activeChain.name}. DEXOMO actions currently use testnet assets on 46630. Do not send mainnet funds for testnet trading.</p>}
               <Button className="w-full" variant="outline" onClick={() => session && closeFor(session.connect)}>Connect another wallet</Button>
               {session && session.wallets.length > 1 && <div className="space-y-2"><p className="text-xs">Select active wallet</p>{session.wallets.map((wallet) => <Button key={wallet.address} variant={wallet.address.toLowerCase() === address.toLowerCase() ? "secondary" : "outline"} className="w-full text-xs" onClick={() => void session.select(wallet.address)}>{wallet.embedded ? "Embedded" : "External"} · Use {shortAddress(wallet.address)}</Button>)}</div>}
               {embedded && <Button className="w-full" variant="outline" onClick={() => setSecurity(!security)}><ShieldCheck className="size-3" />Wallet security / backup</Button>}
-              {security && <div className="space-y-2 rounded border p-3 text-xs"><p>Privy manages your backup in its secure window. Set up multi-factor authentication first; verification is required before export. PairFi cannot read your wallet keys.</p><Button variant="outline" className="w-full" onClick={() => session && closeFor(() => void session.security())}>Continue to secure backup</Button></div>}
+              {security && <div className="space-y-2 rounded border p-3 text-xs"><p>Privy manages your backup in its secure window. Set up multi-factor authentication first; verification is required before export. DEXOMO cannot read your wallet keys.</p><Button variant="outline" className="w-full" onClick={() => session && closeFor(() => void session.security())}>Continue to secure backup</Button></div>}
               <Button className="w-full" variant="outline" disabled={session?.busy} onClick={() => void session?.logout()}>Sign out</Button>
             </div>
           ) : (
@@ -73,11 +74,11 @@ export function WalletButton(props: { compact?: boolean; connectLabel?: string; 
               <div className="border-t pt-3">
                 {session ? <Button variant="outline" className="w-full" disabled={!session.ready} onClick={() => closeFor(session.connect)}>Connect existing wallet</Button> : <ExternalWalletButton connectLabel="Connect existing wallet" />}
               </div>
-              {session?.authenticated && <Button variant="ghost" className="w-full" onClick={() => void session.logout()}>Sign out</Button>}
+              {(session?.authenticated || session?.signOutIncomplete) && <Button variant="ghost" className="w-full" disabled={session.busy} onClick={() => void session.logout()}>{session.signOutIncomplete ? "Retry sign out" : "Sign out"}</Button>}
             </div>
           )}
           {(notice || session?.error) && <p role="alert" className="text-xs text-amber-300">{notice || session?.error}</p>}
-          <p className="text-[11px] text-muted-foreground">PairFi transactions: {activeChain.name} ({activeChain.id}). Robinhood Mainnet (4663) is planned and is not an active V1 market.</p>
+          <p className="text-[11px] text-muted-foreground">DEXOMO transactions: {activeChain.name} ({activeChain.id}). Robinhood Mainnet (4663) is planned and is not an active V1 market.</p>
           {connected && session && <Button variant="ghost" size="sm" onClick={() => closeFor(session.fallback)}>Use independent external wallet connection</Button>}
         </DialogContent>
       </Dialog>

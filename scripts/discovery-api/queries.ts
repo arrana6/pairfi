@@ -1,27 +1,64 @@
 import { tokenAmount } from "@/lib/discovery/terminal";
 import { aggregateDiscoveryCandles } from "@/lib/discovery/candles";
 import { humanAmount, mulPrice } from "@/lib/discovery/pricing";
-import { pairRankRepresentativeSql, canonicalPoolOrderSql } from "@/lib/discovery/pair-sql";
+import { pairRankRepresentativeSql } from "@/lib/discovery/pair-sql";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { PoolClient } from "pg";
 import { rows, sqlRows } from "./db";
+import { homePoolsQuery } from "./home-pools";
 import { homeCatalogQuery, type CatalogPage, type NativeRankRow } from "@/lib/home/catalog-query";
-import { clampHomeLimit, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
+import { clampHomeLimit, isDiscoveryScreenerVenue, parseHomeBoard, parseHomeVenue } from "@/lib/home/ranking";
 import { discoveryRow } from "@/lib/home/discovery-row";
 import { rollingMetricsQuery, metricWindow, type RollingMetrics } from "@/lib/discovery/rolling-metrics";
-import { marketView, serializeCandle, serializeSwap, searchDiscovery } from "@/lib/discovery/view";
+import { marketView, poolAddressForms, serializeCandle, serializeSwap, searchDiscovery, wantsNewMarketsFilter } from "@/lib/discovery/view";
+import { readTerminalWindows, type TerminalWindowsRow } from "@/lib/discovery/terminal-metrics-sql";
 import { percentChange } from "@/lib/home/change";
 import { freshnessFromCheckpoints } from "@/lib/discovery/chain-freshness";
 import { discoveryFreshnessLabels, readContractCoverage, readDiscoveredContract, readIndexedMarket, readLastSwapBlock } from "@/lib/discovery/read-api";
 import { isUsdPegQuote } from "@/lib/discovery/pricing";
 import { USDG_ADDRESS, WETH_ADDRESS, NATIVE_ETH_ADDRESS } from "@/lib/discovery/constants";
+import { filterLargeTrades, swapNotionalUsd } from "@/lib/discovery/terminal-trades";
+import { assertInterval, parseMarketsQuery } from "./params";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord, DiscoverySwapRecord, DiscoveryCandleRecord } from "@/lib/discovery/types";
 
 const chainId = 4663;
 const bounded = (value: unknown, fallback = 25, max = 50) => Math.max(1, Math.min(max, Math.floor(Number(value) || fallback)));
 export type HomeInput = {board?: string; venue?: string; offset?: number; limit?: number; nativeRows?: NativeRankRow[]};
 
-async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = new Date()) {
+type LastSwapRow={id:string;swapId:string;timestamp:Date;baseAmount:string;quoteAmount:string;priceQuote:string;priceUsd:string|null;prevPriceQuote:string|null};
+/** A last swap below this USD notional is dust: it can set a price but says nothing about where the market trades. */
+export const DUST_SWAP_USD=1;
+/** A price this many times above/below the previous swap's price is a discontinuity. */
+export const PRICE_DISCONTINUITY_RATIO=10;
+/**
+ * Where a market's USD price came from and how far to trust it. ADDITIVE and descriptive only: the raw
+ * priceQuote / priceUsd / liquidityUsd are never altered, and no price or liquidity is invented. "unreliable"
+ * means the displayed price comes from a dust-sized last swap that jumped away from the previous price.
+ * The API never certifies a price, so the best grade is "unverified".
+ */
+export function priceProvenance(market:DiscoveryMarketRecord,base:DiscoveryAssetRecord|undefined,quote:DiscoveryAssetRecord|undefined,last:LastSwapRow|undefined) {
+  if(market.priceUsd==null)return {basis:null,usdBasis:null,observedAt:market.lastSwapAt?.toISOString()??null,lastSwapNotionalUsd:null,reliability:'unavailable' as const,reasons:['no_usd_price']};
+  const usdPeg=!!quote&&isUsdPegQuote(quote.normalizedAddress);
+  const reasons:string[]=[];
+  const same=last&&Number.isFinite(Number(last.priceQuote))&&Number(last.priceQuote)===Number(market.priceQuote);
+  let notional:string|null=null;
+  if(last){
+    notional=swapNotionalUsd({baseAmount:last.baseAmount,priceUsd:last.priceUsd} as never,base?.decimals)??(usdPeg&&quote?.decimals!=null?humanAmount(BigInt(last.quoteAmount),quote.decimals):null);
+  } else reasons.push('no_indexed_swap');
+  if(market.liquidityUsd==null)reasons.push('no_liquidity_data');
+  const dust=notional!=null&&Number.isFinite(Number(notional))&&Number(notional)<DUST_SWAP_USD;
+  if(dust)reasons.push('dust_last_swap');
+  const ratio=last?.prevPriceQuote!=null?Number(last.priceQuote)/Number(last.prevPriceQuote):null;
+  const diverges=ratio!=null&&Number.isFinite(ratio)&&ratio>0&&(ratio>=PRICE_DISCONTINUITY_RATIO||ratio<=1/PRICE_DISCONTINUITY_RATIO);
+  if(diverges)reasons.push('diverges_from_prior_swap');
+  return {basis:same?'last_indexed_swap' as const:'indexed_market_state' as const,usdBasis:usdPeg?'usd_peg_quote' as const:'indexer_derived' as const,
+    observedAt:(last?.timestamp?new Date(last.timestamp):market.lastSwapAt)?.toISOString()??null,lastSwapNotionalUsd:notional,
+    reliability:dust&&(last?.prevPriceQuote==null||diverges)?'unreliable' as const:'unverified' as const,reasons};
+}
+
+// `windows` adds the Layer 1 5m/1h metrics (one grouped statement, lib/discovery/terminal-metrics-sql.ts) to
+// list, search and detail rows. Home and asset rows never ask for it.
+async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = new Date(), options: { windows?: boolean } = {}) {
   if (!markets.length) return [];
   const ids = markets.map(m => m.id);
   const assets = await rows<DiscoveryAssetRecord>(db, 'SELECT * FROM "DiscoveredAsset" WHERE id = ANY($1::text[])', [[...new Set(markets.flatMap(m => [m.baseAssetId, m.quoteAssetId]))]]);
@@ -39,14 +76,31 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
   const anchorMap = new Map(anchors.map(a=>[`${a.id}:${a.minutes}`,a.priceQuote]));
   const reserves=await rows<{id:string;reserveBase:string|null;reserveQuote:string|null}>(db,`SELECT m.id,s."reserveBase"::text,s."reserveQuote"::text FROM "DiscoveredMarket" m LEFT JOIN LATERAL (SELECT "reserveBase","reserveQuote" FROM "LiquiditySnapshot" WHERE "marketId"=m.id AND timestamp>=now()-interval '5 minutes' AND (m."lastSwapAt" IS NULL OR timestamp>=m."lastSwapAt") ORDER BY "blockNumber" DESC LIMIT 1) s ON true WHERE m.id=ANY($1::text[])`,[ids]);
   const reserveMap=new Map(reserves.map(r=>[r.id,r]));
+  // metricsAsOf is the venue's CERTIFIED metrics watermark (DiscoveryMetricCursor.through) capped at the last closed
+  // 5-minute boundary: the same definition as `freshness.metricsAsOf`. It is never the request time. A venue with no
+  // cursor has no trustworthy timestamp, so the value is null. Issued before the terminal read (see below).
+  const windowEnd=metricWindow(now).end.getTime();
+  const cursors=await rows<{id:string;through:Date|string|null}>(db,'SELECT id,through FROM "DiscoveryMetricCursor" WHERE id=ANY($1::text[])',[[...new Set(markets.map(m=>`${m.chainId}:${m.venueId}`))]]);
+  const certified=new Map(cursors.map(c=>[c.id,c.through==null?null:new Date(Math.min(new Date(c.through).getTime(),windowEnd)).toISOString()]));
+  // The last two indexed swaps of every market that shows a USD price, to say where that price came from.
+  const priced=markets.filter(m=>m.priceUsd!=null).map(m=>m.id);
+  const lastSwaps=priced.length?await rows<LastSwapRow>(db,`SELECT m.id,l.id AS "swapId",l.timestamp,l."baseAmount",l."quoteAmount",l."priceQuote",l."priceUsd",p."priceQuote" AS "prevPriceQuote"
+    FROM "DiscoveredMarket" m
+    CROSS JOIN LATERAL (SELECT id,timestamp,"baseAmount","quoteAmount","priceQuote","priceUsd" FROM "DiscoveredSwap" WHERE "marketId"=m.id ORDER BY timestamp DESC,"blockNumber" DESC,"logIndex" DESC LIMIT 1) l
+    LEFT JOIN LATERAL (SELECT "priceQuote" FROM "DiscoveredSwap" WHERE "marketId"=m.id ORDER BY timestamp DESC,"blockNumber" DESC,"logIndex" DESC OFFSET 1 LIMIT 1) p ON true
+    WHERE m.id=ANY($1::text[])`,[priced]):[];
+  const lastSwapMap=new Map(lastSwaps.map(r=>[r.id,r]));
+  // Issued LAST: a failed read aborts the request's single transaction, so nothing may follow it.
+  const terminal=options.windows?await readTerminalWindows(q=>sqlRows<TerminalWindowsRow>(db,q),markets,assetMap,now):undefined;
   return markets.map(m => {
     const metric = metricMap.get(m.id);
     const quote = assetMap.get(m.quoteAssetId);
     return {...marketView(m, assetMap, venueMap, {
       volume24hQuote:metric?.quote, volume24hUsd:quote && isUsdPegQuote(quote.normalizedAddress) ? metric?.quote : null,
       trades24h:metric?.trades, buys24h:metric?.buys, sells24h:metric?.sells, metricsComplete:metric?.complete,
-      metricsAsOf:metricWindow(now).end.toISOString(),
-    }),liquidityBase:tokenAmount(reserveMap.get(m.id)?.reserveBase,assetMap.get(m.baseAssetId)?.decimals),
+      metricsAsOf:certified.get(`${m.chainId}:${m.venueId}`)??null, ...terminal?.get(m.id),
+    }),priceProvenance:priceProvenance(m,assetMap.get(m.baseAssetId),quote,lastSwapMap.get(m.id)),
+      liquidityBase:tokenAmount(reserveMap.get(m.id)?.reserveBase,assetMap.get(m.baseAssetId)?.decimals),
       liquidityQuote:tokenAmount(reserveMap.get(m.id)?.reserveQuote,quote?.decimals),change5mPct:percentChange(anchorMap.get(`${m.id}:5`)??null,m.priceQuote),
       change1hPct:percentChange(anchorMap.get(`${m.id}:60`)??null,m.priceQuote),
       change6hPct:percentChange(anchorMap.get(`${m.id}:360`)??null,m.priceQuote),
@@ -57,8 +111,8 @@ async function hydrate(db: PoolClient, markets: DiscoveryMarketRecord[], now = n
 // The top K of a union is contained in the union of each partition's top K.
 // Select IDs using existing indexes BEFORE shared ranking SQL; never hydrate K rows.
 async function candidates(db:PoolClient, board:string, venue:string, k:number, now:Date):Promise<string[]|undefined> {
-  const venueSql=venue==='uniswap-v4'||venue==='uniswap-v2'?Prisma.sql`AND m."venueId"=${venue}`:Prisma.empty;
-  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${venue==='uniswap-v2'||venue==='uniswap-v4'?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:pairRankRepresentativeSql(venue)} ORDER BY ${order} LIMIT ${k}`);
+  const venueSql=isDiscoveryScreenerVenue(venue)?Prisma.sql`AND m."venueId"=${venue}`:Prisma.empty;
+  const select=async (where:Prisma.Sql,order:Prisma.Sql) => sqlRows<{id:string}>(db,Prisma.sql`SELECT m.id FROM "DiscoveredMarket" m WHERE m."chainId"=4663 ${venueSql} ${where} AND ${board==='new'?Prisma.sql`NOT EXISTS (SELECT 1 FROM (SELECT id,"baseAssetId","quoteAssetId","venueId","createdAt" FROM "DiscoveredMarket" WHERE "chainId"=4663 AND "createdAt">=${new Date(now.getTime()-7*86400000)} AND "createdAt">=m."createdAt" ORDER BY "createdAt" DESC OFFSET 0) p WHERE p."baseAssetId"=m."baseAssetId" AND p."quoteAssetId"=m."quoteAssetId" ${isDiscoveryScreenerVenue(venue)?Prisma.sql`AND p."venueId"=${venue}`:Prisma.empty} AND (p."createdAt",p.id)>(m."createdAt",m.id))`:pairRankRepresentativeSql(venue)} ORDER BY ${order} LIMIT ${k}`);
   if(board==='new')return (await select(Prisma.sql`AND m."createdAt">=${new Date(now.getTime()-7*86400000)}`,Prisma.sql`m."createdAt" DESC,m.id`)).map(r=>r.id);
   if(board==='liquidity') {
     const high=await select(Prisma.sql`AND m."liquidityUsd" IS NOT NULL`,Prisma.sql`m."liquidityUsd" DESC,m.id`);
@@ -83,8 +137,21 @@ async function candidates(db:PoolClient, board:string, venue:string, k:number, n
   return [...active,...traded,...empty].map(r=>r.id);
 }
 
+/**
+ * /home cannot rank by price change: the catalog SQL has no gainers/losers ordering, so those boards run the
+ * recency-ordered All SQL. They are therefore reported as 'all' (what the deployed API did) and the unavailable
+ * ranking is stated in `rankingError`, an existing optional HomeMarketsResult field the client passes through to
+ * its warnings. No percent change is computed or invented here.
+ */
+export const HOME_RANKING_UNAVAILABLE: Readonly<Record<string, string>> = {
+  gainers: 'Gainers ranking is not available from this endpoint; showing the recency-ordered All board.',
+  losers: 'Losers ranking is not available from this endpoint; showing the recency-ordered All board.',
+};
 export async function home(db: PoolClient, input: HomeInput) {
-  const board=parseHomeBoard(input.board), venue=parseHomeVenue(input.venue), limit=clampHomeLimit(input.limit);
+  const requested=parseHomeBoard(input.board);
+  const rankingError=HOME_RANKING_UNAVAILABLE[requested]??null;
+  const board=rankingError?'all' as const:requested;
+  const venue=parseHomeVenue(input.venue), limit=clampHomeLimit(input.limit);
   const offset=Math.max(0, Math.min(1000000, Math.floor(Number(input.offset)||0)));
   const nativeRows=(venue==='all'||venue==='pairfi') ? input.nativeRows??[] : [];
   const now=new Date();
@@ -93,20 +160,15 @@ export async function home(db: PoolClient, input: HomeInput) {
   const hasMore=page.entries.length>limit;
   page.entries=page.entries.slice(0,limit);
   const ids=page.entries.filter(e=>e.source==='discovery').map(e=>e.id);
-  const markets=ids.length ? await sqlRows<DiscoveryMarketRecord & {representativeId?:string}>(db,
-    Prisma.sql`SELECT p.*,m.id AS "representativeId" FROM "DiscoveredMarket" m CROSS JOIN LATERAL (
-      SELECT p.* FROM (SELECT * FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p
-      WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND (${venue}::text='all' OR p."venueId"=${venue})
-      ORDER BY ${canonicalPoolOrderSql(now)} LIMIT 1
-    ) p WHERE m.id=ANY(${ids}::text[])`) : [];
+  const markets=ids.length ? await sqlRows<DiscoveryMarketRecord & {representativeId:string;poolCount:number}>(db,
+    homePoolsQuery(ids,venue,now)) : [];
+  if(markets.length!==ids.length||markets.some(m=>!Number.isInteger(m.poolCount)||m.poolCount<1))throw new Error('discovery_home_pools_unavailable');
   const views=await hydrate(db,markets,now);
-  const counts=ids.length?await rows<{id:string;count:number}>(db,`SELECT m.id,(SELECT count(*)::int FROM (SELECT "chainId","quoteAssetId","venueId" FROM "DiscoveredMarket" peer WHERE peer."baseAssetId"=m."baseAssetId" OFFSET 0) p WHERE p."chainId"=m."chainId" AND p."quoteAssetId"=m."quoteAssetId" AND ($2::text='all' OR p."venueId"=$2)) count FROM "DiscoveredMarket" m WHERE m.id=ANY($1::text[])`,[ids,venue]):[];
-  const countMap=new Map(counts.map(c=>[c.id,c.count]));
-  const byId=new Map(views.map((v,i)=>[markets[i].representativeId??v.marketKey,{...discoveryRow(v,{change24hPct:v.change24hPct}),poolCount:countMap.get(markets[i].representativeId??v.marketKey)??1}]));
+  const byId=new Map(views.map((v,i)=>[markets[i].representativeId,{...discoveryRow(v,{change24hPct:v.change24hPct}),poolCount:markets[i].poolCount}]));
   const count=null;
   return {markets:page.entries.map(e=>e.source==='pairfi'?{id:`pairfi:${e.id}`,source:'pairfi'}:byId.get(e.id)),
     count,nextOffset:hasMore?offset+page.entries.length:null,
-    pairFiCount:page.pairFiCount,discoveryCount:null,nativeError:null,discoveryError:null,board,venue};
+    pairFiCount:page.pairFiCount,discoveryCount:null,nativeError:null,discoveryError:null,board,venue,...(rankingError?{rankingError}:{})};
 }
 
 export async function search(db: PoolClient, raw: string) {
@@ -140,7 +202,10 @@ export async function search(db: PoolClient, raw: string) {
     assets=[...new Map(pairAssets.map(a=>[a.id,a])).values()];
   }
   const ids=assets.map(a=>a.id);
-  const match=pairAssetGroups.length===2?Prisma.sql`(("baseAssetId"=ANY(${pairAssetGroups[0]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[1]}::text[])) OR ("baseAssetId"=ANY(${pairAssetGroups[1]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[0]}::text[])))`:Prisma.sql`("poolId"=${lower} OR "poolAddress"=${lower} OR "baseAssetId"=ANY(${ids}::text[]) OR "quoteAssetId"=ANY(${ids}::text[]))`;
+  // poolAddress is stored checksummed (V2) while poolId is lowercase: compare every spelling of an address query.
+  // A V4 PoolId (64 hex) is matched by "poolId" and has no poolAddress.
+  const poolForms=poolAddressForms(lower);
+  const match=pairAssetGroups.length===2?Prisma.sql`(("baseAssetId"=ANY(${pairAssetGroups[0]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[1]}::text[])) OR ("baseAssetId"=ANY(${pairAssetGroups[1]}::text[]) AND "quoteAssetId"=ANY(${pairAssetGroups[0]}::text[])))`:Prisma.sql`("poolId"=${lower} OR "poolAddress"=ANY(${poolForms}::text[]) OR "baseAssetId"=ANY(${ids}::text[]) OR "quoteAssetId"=ANY(${ids}::text[]))`;
   const common=pairAssetGroups.length!==2&&ids.some(id=>[USDG_ADDRESS,WETH_ADDRESS,NATIVE_ETH_ADDRESS].some(a=>id===`4663:${a.toLowerCase()}`));
   const source=common?Prisma.sql`"DiscoveredMarket"`:Prisma.sql`(SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663 AND ${match} OFFSET 0) matched`;
   const active=await sqlRows<DiscoveryMarketRecord>(db,Prisma.sql`SELECT * FROM ${source} WHERE "chainId"=4663 AND "lastSwapAt" IS NOT NULL AND ${match}
@@ -149,16 +214,28 @@ export async function search(db: PoolClient, raw: string) {
     ORDER BY "createdBlock" DESC,id LIMIT ${50-active.length}`):[];
   const markets=[...active,...inactive];
   const found=searchDiscovery({q,assets,markets});
-  return {assets:found.assets.map(a=>({address:a.address,symbol:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.symbol,name:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.name,metadataStatus:a.metadataStatus})),markets:await hydrate(db,found.markets)};
+  return {assets:found.assets.map(a=>({address:a.address,symbol:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.symbol,name:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.name,metadataStatus:a.metadataStatus})),markets:await hydrate(db,found.markets,new Date(),{windows:true})};
 }
-export async function swaps(db: PoolClient,id:string,cursor:string|null,limit:number) {
+export async function swaps(db: PoolClient,id:string,cursor:string|null,limit:number,minUsd?:number|null) {
   const take=bounded(limit);
+  const threshold=minUsd!=null&&Number.isFinite(minUsd)&&minUsd>0?minUsd:null;
+  // With a USD threshold, scan a bounded wider retained window then filter (same rule as the local read path:
+  // never invent rows). Without one the page is exactly as before.
+  const scan=threshold!=null?Math.min(Math.max(take*4,take),200):take;
   const items=await rows<DiscoverySwapRecord>(db,`SELECT * FROM "DiscoveredSwap" WHERE "marketId"=$1
     AND ($2::text IS NULL OR (timestamp,id)<(SELECT timestamp,id FROM "DiscoveredSwap" WHERE id=$2 AND "marketId"=$1))
-    ORDER BY timestamp DESC,id DESC LIMIT $3`,[id,cursor,take+1]);
-  return {swaps:items.slice(0,take).map(serializeSwap),nextCursor:items.length>take?items[take-1].id:null};
+    ORDER BY timestamp DESC,id DESC LIMIT $3`,[id,cursor,scan+1]);
+  if(threshold==null)return {swaps:items.slice(0,take).map(serializeSwap),nextCursor:items.length>take?items[take-1].id:null};
+  const scanned=items.slice(0,scan).map(serializeSwap);
+  const [base]=await rows<{decimals:number|null}>(db,'SELECT a.decimals FROM "DiscoveredMarket" m JOIN "DiscoveredAsset" a ON a.id=m."baseAssetId" WHERE m.id=$1',[id]);
+  const large=filterLargeTrades(scanned,base?.decimals??null,threshold);
+  const page=large.trades.slice(0,take);
+  // The cursor continues the SCAN, so rows past the scanned window are never skipped.
+  const nextCursor=large.trades.length>take?page[page.length-1].id:items.length>scan?scanned[scanned.length-1].id:null;
+  return {swaps:page,nextCursor,minUsd:threshold,largeTradeUnavailableReason:large.unavailableReason};
 }
 export async function candles(db:PoolClient,id:string,interval:string,limit:number) {
+  assertInterval(interval); // an unknown interval is rejected, never coerced to 5m
   const take=bounded(limit,400,1000);
   const items=await rows<DiscoveryCandleRecord>(db,'SELECT * FROM "DiscoveredCandle" WHERE "marketId"=$1 AND interval=$2 ORDER BY "openTime" DESC LIMIT $3',[id,interval,take]);
   // Unknown pools can invalidate the venue coverage watermark while known swaps
@@ -185,8 +262,9 @@ export async function detail(db:PoolClient,id:string) {
   if(!market)return null;
   const related=await rows<DiscoveryMarketRecord>(db,`SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663 AND id<>$1 AND "baseAssetId"=$2 AND "quoteAssetId"=$3
     ORDER BY "liquidityUsd" DESC NULLS LAST,"lastSwapAt" DESC NULLS LAST,id LIMIT 20`,[id,market.baseAssetId,market.quoteAssetId]);
-  const views=await hydrate(db,[market,...related]);
+  // Swaps first: hydrate ends with the window-metrics read, after which the transaction may be aborted.
   const trades=await swaps(db,id,null,25);
+  const views=await hydrate(db,[market,...related],new Date(),{windows:true});
   return {market:views[0],relatedMarkets:views.slice(1),swaps:trades.swaps,nextSwapCursor:trades.nextCursor,analyticsOnly:true,chainLabel:'Robinhood Chain Mainnet · 4663'};
 }
 export async function asset(db:PoolClient,address:string) {
@@ -198,14 +276,18 @@ export async function asset(db:PoolClient,address:string) {
   return {asset,marketCount:count,markets:await hydrate(db,markets),truncated:count>markets.length};
 }
 export async function list(db:PoolClient,sp:URLSearchParams) {
+  // Chain isolation: Discovery is chain 4663 only. A request for any other chain, or a malformed chainId, is refused
+  // before any SQL; it is never answered with 4663 rows.
+  const params=parseMarketsQuery(sp);
   if(sp.get('q')||sp.get('search')) {const found=await search(db,sp.get('q')??sp.get('search')??'');return {...found,count:found.markets.length,nextCursor:null};}
-  const venue=sp.get('venue'),cursor=sp.get('cursor'),limit=bounded(sp.get('limit'),50),recent=sp.get('new')==='1'||sp.get('sort')==='new';
+  // `sort=new` is only the ordering below (newest first); the seven-day filter is the explicit `new=1`.
+  const {venue,cursor,limit}=params,recent=wantsNewMarketsFilter(sp);
   const markets=await rows<DiscoveryMarketRecord>(db,`SELECT * FROM "DiscoveredMarket" WHERE "chainId"=4663
     AND ($1::text IS NULL OR "venueId"=$1) AND ($2::text IS NULL OR ("createdBlock","createdAt",id)<(SELECT "createdBlock","createdAt",id FROM "DiscoveredMarket" WHERE id=$2))
     AND (NOT $3::boolean OR "createdAt">=now()-interval '7 days')
     AND ($4::text IS NULL OR "baseAssetId"=$4) AND ($5::text IS NULL OR "quoteAssetId"=$5)
-    ORDER BY "createdBlock" DESC,"createdAt" DESC,id DESC LIMIT $6`,[venue,cursor,recent,sp.get('base')?`4663:${sp.get('base')!.toLowerCase()}`:null,sp.get('quote')?`4663:${sp.get('quote')!.toLowerCase()}`:null,limit+1]);
-  return {markets:await hydrate(db,markets.slice(0,limit)),nextCursor:markets.length>limit?markets[limit-1].id:null,count:Math.min(markets.length,limit)};
+    ORDER BY "createdBlock" DESC,"createdAt" DESC,id DESC LIMIT $6`,[venue,cursor,recent,params.base?`4663:${params.base}`:null,params.quote?`4663:${params.quote}`:null,limit+1]);
+  return {markets:await hydrate(db,markets.slice(0,limit),new Date(),{windows:true}),nextCursor:markets.length>limit?markets[limit-1].id:null,count:Math.min(markets.length,limit)};
 }
 export async function status(db:PoolClient) {
   const checkpoints=await rows<{venueId:string;startBlock:string;lastBlock:string;safeBlock:string;updatedAt:Date}>(db,'SELECT "venueId","startBlock","lastBlock","safeBlock","updatedAt" FROM "DiscoveryIndexerState" WHERE "chainId"=4663');
@@ -213,13 +295,17 @@ export async function status(db:PoolClient) {
   const coverage=(venue:string,start:number)=>{
     const shards=checkpoints.filter(c=>c.venueId.startsWith(venue+'-history-s'));
     const covered=shards.reduce((n,c)=>n+Math.max(0,Number(c.lastBlock)-Number(c.startBlock)+1),0);
-    return {complete:target>0&&covered>=target-start+1,percent:target?Math.min(100,covered/(target-start+1)*100):0};
+    // No target or no shard rows means coverage is UNKNOWN (null), not 0%: a restored/partial checkpoint table must not read as "0% history".
+    if(!(target>0)||!shards.length||!(target-start+1>0))return {complete:false,percent:null as number|null,status:'unavailable' as const};
+    const complete=covered>=target-start+1;
+    return {complete,percent:Math.min(100,covered/(target-start+1)*100),status:complete?'complete' as const:'partial' as const};
   };
+  const v4=coverage('uniswap-v4',9070),v2=coverage('uniswap-v2',8928);
   return {chainId,markets:null,assets:null,swaps:null,marketsByVenue:{},countsUnavailable:true,
-    earliestCreatedBlock:null,latestCreatedBlock:null,history:{targetEnd:String(target),
+    earliestCreatedBlock:null,latestCreatedBlock:null,history:{targetEnd:target>0?String(target):null,
       v4Last:checkpoints.find(c=>c.venueId==='uniswap-v4-history-s0')?.lastBlock??null,
       v2Last:checkpoints.find(c=>c.venueId==='uniswap-v2-history-s3')?.lastBlock??null,
-      v4Complete:coverage('uniswap-v4',9070).complete,v2Complete:coverage('uniswap-v2',8928).complete,v4CoveragePercent:coverage('uniswap-v4',9070).percent},
+      v4Complete:v4.complete,v2Complete:v2.complete,v4CoveragePercent:v4.percent,v4CoverageStatus:v4.status,v2CoverageStatus:v2.status},
     checkpoints,freshness:freshnessFromCheckpoints(checkpoints.map(c=>({venueId:c.venueId,lastBlock:c.lastBlock,safeBlock:c.safeBlock,updatedAt:c.updatedAt}))),readOnly:true,
     ...discoveryFreshnessLabels(),contractDiscovery:await readContractCoverage(db),lastSwapBlock:await readLastSwapBlock(db)};
 }

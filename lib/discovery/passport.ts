@@ -56,7 +56,7 @@ export const PASSPORT_FUTURE_ENRICHMENT = [
 export type PassportFutureField = (typeof PASSPORT_FUTURE_ENRICHMENT)[number];
 
 export const VENUE_CLASSIFICATION_LABEL: Record<DiscoveryClassification, string> = {
-  PAIRFI_NATIVE: "PairFi",
+  PAIRFI_NATIVE: "DEXOMO",
   UNISWAP_V4: "Uniswap V4",
   OTHER_SUPPORTED_DEX: "Other supported DEX",
 };
@@ -437,7 +437,7 @@ export function passportStatusIndicators(input: {
     out.push({ id: "market_active", label: "Market active ✓", present: true });
   }
   if (isPairFiNativeClassification(input.classification)) {
-    out.push({ id: "pairfi_native", label: "PairFi-native", present: true });
+    out.push({ id: "pairfi_native", label: "DEXOMO-native", present: true });
   } else {
     out.push({ id: "external_venue", label: "External venue", present: true });
   }

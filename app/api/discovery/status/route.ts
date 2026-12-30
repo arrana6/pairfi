@@ -1,10 +1,12 @@
 import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { discoveryStatus } from "@/lib/discovery/queries";
+import { discoveryFailure } from "@/lib/discovery/remote";
 import { documentedButDisabledVenues, venueSpecs } from "@/lib/discovery/venues";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function publicGET(_req: Request) {
   try {
     const status = await discoveryStatus();
     return json({
@@ -13,6 +15,9 @@ export async function GET() {
       documented: documentedButDisabledVenues(),
     });
   } catch (e) {
-    return error(e instanceof Error ? e.message : "Discovery status unavailable", 503);
+    const failure = discoveryFailure(e, "Discovery status unavailable");
+    return error(failure.message, 503);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

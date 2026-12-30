@@ -1,4 +1,8 @@
-import { createAgentOwnerId, isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
+import { durableResultsReader, parseResultId } from "@/lib/agents/definitions/private-results";
+import { durableFeedbackReader, recordOwnerFeedback } from "@/lib/agents/feedback";
+import { listNotifications, readNotification } from "@/lib/agents/runtime/notifications";
+import { isAuthenticatedOwnerId } from "@/lib/auth/privy-session";
+import { AgentLimitError } from "@/lib/agents/runtime/limits";
 import {
   AgentDefinitionError,
   createAgent,
@@ -21,18 +25,38 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
   const definition = url.pathname.match(/^\/api\/agents\/definitions\/([^/]+)$/);
   const run = url.pathname.match(/^\/api\/agents\/runs\/([^/]+)$/);
   try {
+    const feedback = url.pathname.match(/^\/api\/agents\/my\/([^/]+)\/feedback$/);
+    if (method === "POST" && feedback) {
+      const result = await recordOwnerFeedback(requireOwner(ownerHeader), decodeURIComponent(feedback[1]), jsonBody(body));
+      return { status: result.status, body: result.body };
+    }
+    if (method === "GET" && url.pathname === "/api/agents/notifications") return { status: 200, body: { notifications: await listNotifications(requireOwner(ownerHeader)) } };
+    const notification = url.pathname.match(/^\/api\/agents\/notifications\/([^/]+)$/);
+    if (method === "PATCH" && notification) {
+      const ownerId = requireOwner(ownerHeader);
+      const payload = jsonBody(body);
+      if (typeof payload.read !== "boolean") return { status: 400, body: { error: "read must be a boolean." } };
+      return await readNotification(ownerId, decodeURIComponent(notification[1]), payload.read) ? { status: 200, body: { ok: true } } : { status: 404, body: { error: "Notification not found." } };
+    }
     if (method === "GET" && (url.pathname === "/api/agents/definitions" || url.pathname === "/api/agents/my")) {
       const ownerId = requireOwner(ownerHeader);
-      return { status: 200, body: { ownerId, agents: await listMyAgentCards(await getAgentDefinitionStore(), ownerId) } };
+      return { status: 200, body: { ownerId, agents: await listMyAgentCards(await getAgentDefinitionStore(), ownerId, undefined, durableResultsReader()) } };
     }
     if (method === "POST" && url.pathname === "/api/agents/definitions") {
-      const ownerId = ownerHeader && isAgentOwnerId(ownerHeader) ? ownerHeader : createAgentOwnerId();
+      const ownerId = requireOwner(ownerHeader);
       const agent = await createAgent(await getAgentDefinitionStore(), { ...jsonBody(body), ownerId });
       return { status: 200, body: { ownerId, agent } };
     }
     if (method === "GET" && definition) {
       const ownerId = requireOwner(ownerHeader);
-      const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]));
+      const suggestion = url.searchParams.get("suggestion");
+      const agent = await getMyAgentDetail(await getAgentDefinitionStore(), ownerId, decodeURIComponent(definition[1]), undefined, {
+        resultsReader: durableResultsReader(),
+        feedbackReader: durableFeedbackReader(),
+        suggestionId: parseResultId(suggestion),
+        suggestionRequested: suggestion !== null,
+        cursor: url.searchParams.get("cursor"),
+      });
       return agent ? { status: 200, body: { ownerId, agent } } : { status: 404, body: { error: "Agent not found." } };
     }
     if (method === "POST" && definitionAction?.[2] === "update") {
@@ -80,7 +104,8 @@ export async function handleAgentApplication(method: string, url: URL, body: Buf
     }
     return null;
   } catch (error) {
-    if (error instanceof OwnerRequiredError) return { status: 400, body: { error: error.message } };
+    if (error instanceof AgentLimitError) return { status: 429, body: { error: error.message } };
+    if (error instanceof OwnerRequiredError) return { status: 401, body: { error: error.message } };
     if (error instanceof AgentDefinitionError || error instanceof StrategyRejectedError) return { status: 400, body: { error: error.message } };
     if (error instanceof AgentBusyError) return { status: 409, body: { error: error.message } };
     if (error instanceof SyntaxError) return { status: 400, body: { error: "Invalid JSON." } };
@@ -96,7 +121,7 @@ class OwnerRequiredError extends Error {
 }
 
 function requireOwner(ownerHeader: string) {
-  if (!isAgentOwnerId(ownerHeader)) throw new OwnerRequiredError();
+  if (!isAuthenticatedOwnerId(ownerHeader)) throw new OwnerRequiredError();
   return ownerHeader;
 }
 

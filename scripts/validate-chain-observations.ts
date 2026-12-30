@@ -111,7 +111,7 @@ function transferLog(input: { blockNumber: bigint; logIndex: number; txHash: `0x
     blockNumber: input.blockNumber,
     transactionHash: input.txHash,
     logIndex: input.logIndex,
-    blockHash: `0x${"ab".repeat(32)}`,
+    blockHash: `0x${input.blockNumber.toString(16).padStart(64, "0")}`,
     removed: false,
     transactionIndex: 0,
   } as Log;
@@ -119,6 +119,7 @@ function transferLog(input: { blockNumber: bigint; logIndex: number; txHash: `0x
 
 async function main() {
 const signals = deriveWalletSignals({
+  historyComplete: true,
   transfers: [
     transfer({ from: ZERO, to: ALICE, tokens: 20, hoursAgo: 30, i: 1 }),
     transfer({ from: ZERO, to: ALICE, tokens: 20, hoursAgo: 2, i: 2 }),
@@ -234,6 +235,7 @@ assert.equal(nativePools[0]?.liquidityUsd, "80");
 assert.equal(nativePools[0]?.metadata?.buyCount, 2);
 
 const observed = catalog({
+  transferCoverage: { historyComplete: true, windowComplete: true, coveredFrom: hoursAgo(48), coveredTo: NOW.toISOString(), truncated: false },
   availability: { discovery: "available", native: "available", transfers: "available", snapshots: "available" },
   pools: [v4, v2, external, ...nativePools],
   assets: [{ chainId: CHAIN, token: TOKEN, sourceType: OBSERVATION_SOURCE.ROBINHOOD_V4, symbol: "BASE", name: "Base", symbolReliable: true, firstSeenAt: hoursAgo(10), category: "CRYPTO" }],
@@ -306,7 +308,7 @@ const logs = [
 const client: TransferReadClient & { sendTransaction?: () => void; sendRawTransaction?: () => void } = {
   getChainId: async () => CHAIN,
   getBlockNumber: async () => head,
-  getBlock: async ({ blockNumber }) => ({ timestamp: 1_700_000_000n + blockNumber }),
+  getBlock: async ({ blockNumber }) => ({ timestamp: 1_700_000_000n + blockNumber, hash: `0x${blockNumber.toString(16).padStart(64, "0")}` }),
   getLogs: async ({ fromBlock, toBlock }) => {
     calls.push({ from: fromBlock, to: toBlock });
     return logs.filter((log) => log.blockNumber != null && log.blockNumber >= fromBlock && log.blockNumber <= toBlock);
@@ -374,8 +376,8 @@ const reorg = await runTransferScan({
   now: NOW,
 });
 assert.equal(reorg.rewound, true);
-assert.equal(reorg.fullRescan, false);
-assert.equal(calls.length, 0);
+assert.equal(reorg.fullRescan, true);
+assert.equal(calls.length, 1);
 assert.equal(store.snapshot().cursor?.startBlock, 1000n);
 assert.equal(store.snapshot().cursor?.indexedToBlock, 1004n);
 assert.equal(store.snapshot().transfers.some((row) => row.blockNumber === "1010"), false);
@@ -415,7 +417,7 @@ const marketsPage = readFileSync(path.join(root, "app/(public)/markets/page.tsx"
 const homeRoute = readFileSync(path.join(root, "app/api/home/markets/route.ts"), "utf8");
 assert.match(marketsPage, /HomeMarkets/);
 assert.doesNotMatch(marketsPage, /observations|uniswap-v4|discovery/);
-assert.match(homeRoute, /PairFi-launched markets only/);
+assert.match(homeRoute, /DEXOMO-launched markets only/);
 assert.doesNotMatch(homeRoute, /loadObservationCatalog|agentObservations/);
 const changed = execSync("git diff --name-only && git ls-files --others --exclude-standard", { cwd: root, encoding: "utf8" });
 assert.doesNotMatch(changed, /^contracts\//m);

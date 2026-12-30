@@ -1,0 +1,20 @@
+{
+  "classification": "LIVE",
+  "observedAt": "2026-10-13T13:11:44Z",
+  "host": "Oracle Discovery",
+  "memoryMiB": {
+    "total": 952,
+    "available": 75,
+    "swapUsed": 323
+  },
+  "loadAverage": [
+    13.7,
+    6.59,
+    3.73
+  ],
+  "vmstatCpuStealPercent": [
+    80,
+    80
+  ],
+  "interpretation": "Resource pressure observed during diagnostics; not a candidate latency guarantee. No service/resource configuration changed."
+}

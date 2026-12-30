@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) return agentJson({ error: "Owner is required." }, 400);
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   const { id } = await ctx.params;
   try {
     const draft = await req.json().catch(() => ({}));

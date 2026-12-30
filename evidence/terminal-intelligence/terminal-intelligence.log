@@ -1,0 +1,2 @@
+$ node --import tsx scripts/validate-terminal-intelligence.ts
+terminal intelligence: all windows, arithmetic, coverage, provenance, transport, provider and route checks passed

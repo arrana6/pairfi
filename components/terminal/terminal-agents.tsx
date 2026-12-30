@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AgentCapabilities } from "@/components/home/agent-capabilities";
 import { SuggestionCard } from "@/components/agents/live/pair-scout-panel";
 import { PersonalAccess } from "@/components/terminal/personal-access";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
@@ -53,18 +54,24 @@ export function TerminalAgents() {
   }, []);
 
   return (
-    <section className="space-y-4" aria-label="Terminal agents">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">Agents</h2>
-          <p className="text-sm text-muted-foreground">Pair Scout suggestions and your agent activity. No new strategy is created from this board.</p>
+    <section id="agents" className="min-w-0 scroll-mt-20 space-y-2" aria-label="Terminal agents">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="text-base font-semibold tracking-tight text-[#F8FAFC]">Agents &amp; scanners</h2>
+          <p className="truncate text-[11px] text-muted-foreground">Saved scans read Discovery and flag matches to your inbox only when the agents worker is enabled. Never sign or trade.</p>
         </div>
-        <Link href="/agents" className="text-sm text-primary">Open Agents</Link>
+        <div className="flex items-center gap-1.5">
+          <Link href="/agents" className="inline-flex min-h-9 items-center rounded-md border border-[#282D35] bg-[#20242B] px-2.5 text-xs text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] motion-reduce:transition-none">All agents</Link>
+          <Link href="/agents/create" className="inline-flex min-h-9 items-center rounded-md bg-white px-2.5 text-xs font-medium text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none">Create agent</Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h3 className="text-sm font-medium">Pair Scout</h3>
+      <div className="grid min-w-0 gap-3 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-1">
+          <AgentCapabilities />
+        </div>
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-xs font-medium text-[#A0A6AF]">Pair Scout · latest</h3>
           {suggestionsFailed || (suggestions && !suggestions.available) ? <p className="text-sm text-muted-foreground">No data available. Pair Scout is unavailable.</p> : null}
           {!suggestions && !suggestionsFailed ? <p className="text-sm text-muted-foreground">Loading Pair Scout suggestions…</p> : null}
           {suggestions?.available && suggestions.suggestions.length === 0 ? <p className="text-sm text-muted-foreground">Data scanned, no opportunity matched. Pair Scout will not invent a pair.</p> : null}
@@ -72,12 +79,12 @@ export function TerminalAgents() {
             <SuggestionCard key={suggestion.id} suggestion={suggestion} compact />
           )) : null}
         </div>
-        <div className="space-y-3">
-          <h3 className="text-sm font-medium">My Agents</h3>
-          <PersonalAccess title="My Agents" body="Sign in to see watches saved in this browser.">
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-xs font-medium text-[#A0A6AF]">My agents</h3>
+          <PersonalAccess title="My Agents" body="Sign in to see agents saved for your account.">
           {mineFailed ? <p className="text-sm text-muted-foreground">No data available. Your agents could not be loaded.</p> : null}
           {!mine && !mineFailed ? <p className="text-sm text-muted-foreground">Loading your agents…</p> : null}
-          {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">No agents are saved in this browser yet.</p> : null}
+          {mine && !mine.ownerId ? <p className="text-sm text-muted-foreground">Sign in to load agents for your account.</p> : null}
           {mine?.ownerId && mine.agents.length === 0 ? <p className="text-sm text-muted-foreground">No agents yet. <Link href="/agents/create" className="text-primary">Create agent</Link></p> : null}
           {mine?.agents.slice(0, 3).map((agent) => (
             <article key={agent.id} className="rounded-md border bg-card p-4">

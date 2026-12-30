@@ -38,6 +38,13 @@ export function humanAmount(raw: bigint, decimals: number | null | undefined): s
   }
 }
 
+/** Trade size for a candle. Buy and sell amounts must not cancel. */
+export function unsignedHumanAmount(raw: bigint | string, decimals: number | null | undefined): string | null {
+  const value = typeof raw === "bigint" ? raw : BigInt(raw);
+  const human = humanAmount(value < 0n ? -value : value, decimals);
+  return human?.startsWith("-") ? human.slice(1) : human ?? null;
+}
+
 /**
  * Uniswap V4/V3 sqrtPriceX96 is token1 per token0 in Q64.96.
  * Returns a decimal string, never a JS number.

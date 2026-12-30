@@ -335,5 +335,35 @@
     "methods": [
       "GET"
     ]
+  },
+  {
+    "file": "app/api/intelligence/investigations/route.ts",
+    "path": "/api/intelligence/investigations",
+    "methods": ["GET", "POST"]
+  },
+  {
+    "file": "app/api/intelligence/investigations/[id]/route.ts",
+    "path": "/api/intelligence/investigations/[id]",
+    "methods": ["GET"]
+  },
+  {
+    "file": "app/api/intelligence/investigations/[id]/evidence/route.ts",
+    "path": "/api/intelligence/investigations/[id]/evidence",
+    "methods": ["GET"]
+  },
+  {
+    "file": "app/api/intelligence/investigations/[id]/follow-up/route.ts",
+    "path": "/api/intelligence/investigations/[id]/follow-up",
+    "methods": ["POST"]
+  },
+  {
+    "file": "app/api/intelligence/monitoring/route.ts",
+    "path": "/api/intelligence/monitoring",
+    "methods": ["GET", "POST"]
+  },
+  {
+    "file": "app/api/intelligence/monitoring/[id]/evaluate/route.ts",
+    "path": "/api/intelligence/monitoring/[id]/evaluate",
+    "methods": ["POST"]
   }
 ]

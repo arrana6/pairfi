@@ -18,7 +18,7 @@ export function LaunchApprovedQuotes({ className }: { className?: string }) {
           <h2 className="mt-1 text-lg font-semibold tracking-tight">Reusable quotes from the Asset Registry</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             These contracts stay available for later launches unless the protocol pauses or deprecates them. The list is
-            read from PairFi&apos;s on-chain registry — it is not a hardcoded ticker sheet.
+            read from DEXOMO&apos;s on-chain registry — it is not a hardcoded ticker sheet.
           </p>
         </div>
         <span className="rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">

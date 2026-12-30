@@ -33,7 +33,7 @@ export function HomePairIdeas() {
     <section className="space-y-3" aria-label="AI Pair Ideas">
       <div>
         <h2 className="text-lg font-semibold">AI Pair Ideas</h2>
-        <p className="text-sm text-muted-foreground">A few Pair Scout ideas from indexed PairFi activity.</p>
+        <p className="text-sm text-muted-foreground">A few Pair Scout ideas from indexed DEXOMO activity.</p>
       </div>
       {failed || (feed && !feed.available) ? <p className="text-sm text-muted-foreground">Pair ideas are unavailable. Markets are unchanged.</p> : null}
       {!feed && !failed ? <p className="text-sm text-muted-foreground">Loading pair ideas…</p> : null}

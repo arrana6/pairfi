@@ -1,31 +1,19 @@
+import { agentRequestIdentity } from "@/lib/agents/live/identity-context";
 /** Server-only proxy. The browser never receives PAIRFI_AGENTS_API_TOKEN. */
 
-export function agentsApiConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return agentsApiBase(env) != null;
-}
-
-export function agentsApiBase(env: Record<string, string | undefined> = process.env): URL | null {
-  const raw = env.PAIRFI_AGENTS_API_URL?.trim();
-  const token = env.PAIRFI_AGENTS_API_TOKEN ?? "";
-  if (!raw || token.length < 32) return null;
-  try {
-    const url = new URL(raw);
-    if (url.protocol === "https:") return url;
-    if (url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost")) return url;
-    return null;
-  } catch {
-    return null;
-  }
-}
+import { agentsApiBase, agentsApiConfigured } from "./api-client";
+export { agentsApiBase, agentsApiConfigured, callAgentsApi } from "./api-client";
 
 export function withAgentsApi<R extends Request, A extends unknown[]>(handler: (req: R, ...args: A) => Promise<Response>) {
   return async (req: R, ...args: A): Promise<Response> => {
-    if (!agentsApiConfigured()) return handler(req, ...args);
-    return proxyAgentsApi(req);
+    const { readAgentOwnerId } = await import("@/lib/agents/definitions/owner");
+    const ownerId = await readAgentOwnerId();
+    if (!agentsApiConfigured()) return agentRequestIdentity.run(ownerId, () => handler(req, ...args));
+    return proxyAgentsApi(req, { ownerId });
   };
 }
 
-export async function proxyAgentsApi(req: Request, options: { adminWallet?: string; ownerId?: string | null; timeoutMs?: number } = {}): Promise<Response> {
+export async function proxyAgentsApi(req: Request, options: { adminWallet?: string; ownerId?: string | null; timeoutMs?: number; reviewerContext?: string; requestId?: string } = {}): Promise<Response> {
   const base = agentsApiBase();
   const token = process.env.PAIRFI_AGENTS_API_TOKEN ?? "";
   if (!base || token.length < 32) {
@@ -38,6 +26,9 @@ export async function proxyAgentsApi(req: Request, options: { adminWallet?: stri
   });
   if (options.adminWallet) headers.set("x-pairfi-admin-wallet", options.adminWallet);
   if (options.ownerId) headers.set("x-pairfi-agent-owner", options.ownerId);
+  // Signed, request-bound reviewer context. A bare wallet header is never review authority.
+  if (options.reviewerContext) headers.set("x-pairfi-reviewer-context", options.reviewerContext);
+  if (options.requestId) headers.set("x-pairfi-request-id", options.requestId);
   const contentType = req.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   try {
@@ -54,44 +45,6 @@ export async function proxyAgentsApi(req: Request, options: { adminWallet?: stri
       headers: { "content-type": "application/json", "cache-control": "no-store" },
     });
   } catch {
-    return Response.json({ error: "PairFi Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" }, { status: 503 });
-  }
-}
-
-/** Server-side Oracle call. The bearer is attached here and is not returned to the browser. */
-export async function callAgentsApi(input: {
-  method: string;
-  path: string;
-  previewHost: string;
-  ownerId?: string | null;
-  body?: unknown;
-  timeoutMs?: number;
-}): Promise<{ status: number; body: unknown }> {
-  const base = agentsApiBase();
-  const token = process.env.PAIRFI_AGENTS_API_TOKEN ?? "";
-  if (!base || token.length < 32) {
-    return { status: 503, body: { error: "Agents API is not configured", code: "AGENTS_API_NOT_CONFIGURED" } };
-  }
-  const headers = new Headers({
-    authorization: `Bearer ${token}`,
-    "x-pairfi-preview-host": input.previewHost,
-    accept: "application/json",
-  });
-  if (input.ownerId) headers.set("x-pairfi-agent-owner", input.ownerId);
-  const hasBody = input.body !== undefined && input.method !== "GET" && input.method !== "HEAD";
-  if (hasBody) headers.set("content-type", "application/json");
-  try {
-    const response = await fetch(new URL(input.path, base), {
-      method: input.method,
-      headers,
-      body: hasBody ? JSON.stringify(input.body) : undefined,
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(input.timeoutMs ?? 8000),
-    });
-    const text = await response.text();
-    return { status: response.status, body: text ? JSON.parse(text) as unknown : null };
-  } catch {
-    return { status: 503, body: { error: "PairFi Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" } };
+    return Response.json({ error: "DEXOMO Agents service is temporarily unavailable", code: "AGENTS_API_UNAVAILABLE" }, { status: 503 });
   }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { QueryStatus } from "@/components/public-query-state";
 import Link from "next/link";
 import { useLeaderboard } from "@/hooks/use-api";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,17 +11,20 @@ import { formatCount, formatPercent, formatUsd, trendClass } from "@/lib/format"
 import { cn } from "@/lib/utils";
 
 export default function LeaderboardPage() {
-  const { data, isLoading } = useLeaderboard();
+  const query = useLeaderboard();
+  const { data, view } = query;
+  const [tab, setTab] = useState("traders");
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Leaderboard</h1>
         <p className="text-sm text-muted-foreground">Rankings derived from indexed trades and positions. Boards with insufficient data are hidden rather than shown misleadingly.</p>
       </div>
-      {isLoading || !data ? (
+      <QueryStatus view={view} label="Leaderboard" retry={query.retry} />
+      {view.state === "LOADING" ? (
         <Skeleton className="h-96" />
-      ) : (
-        <Tabs defaultValue="traders">
+      ) : data ? (
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="traders">Top traders</TabsTrigger>
             <TabsTrigger value="creators">Top creators</TabsTrigger>
@@ -47,9 +52,7 @@ export default function LeaderboardPage() {
               rows={data.topCreators}
               columns={["Creator", "Markets", "Volume", "Liquidity", "Holders"]}
               render={(r) => [
-                <Link key="w" href={`/markets?creator=${r.wallet}`} className="hover:underline">
-                  <ExplorerLink value={r.wallet} />
-                </Link>,
+                <span key="w" className="flex flex-wrap items-center gap-2"><Link href={`/markets?creator=${r.wallet.toLowerCase()}`} className="hover:underline">Creator markets</Link><ExplorerLink value={r.wallet} /></span>,
                 <span key="m" className="tabular">{r.markets}</span>,
                 <span key="v" className="tabular">{formatUsd(r.volumeUsd)}</span>,
                 <span key="l" className="tabular">{formatUsd(r.liquidityUsd)}</span>,
@@ -101,12 +104,13 @@ export default function LeaderboardPage() {
             />
           </TabsContent>
         </Tabs>
-      )}
+      ) : null}
     </div>
   );
 }
 
-function Board<T>({ rows, columns, render, empty }: { rows: T[]; columns: string[]; render: (r: T) => React.ReactNode[]; empty: string }) {
+function Board<T>({ rows, columns, render, empty }: { rows?: T[]; columns: string[]; render: (r: T) => React.ReactNode[]; empty: string }) {
+  if (!rows) return <p role="status">This ranking board is temporarily unavailable.</p>;
   if (!rows.length) return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">{empty}</div>;
   return (
     <div className="overflow-x-auto rounded-md border">

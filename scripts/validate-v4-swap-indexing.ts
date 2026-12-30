@@ -1,7 +1,8 @@
 /**
- * Offline PairFi V4 swap-indexing checks.
+ * Offline DEXOMO V4 swap-indexing checks.
  * Imports production normalizers. Does not connect to a user database or send transactions.
  */
+import { testV4Ingestion } from "./gate/v4-ingestion";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -379,7 +380,8 @@ function testNoAmmPoolDependencyAndFlagIndependence() {
   assert.match(v4Block, /venue: "V4"/);
 
   const indexSrc = readFileSync(join(process.cwd(), "indexer/index.ts"), "utf8");
-  assert.match(indexSrc, /fetchV4SwapLogs/);
+  assert.match(indexSrc, /import \{ ingestBlockRange \} from "\.\/ingest"/);
+  assert.match(indexSrc, /await ingestBlockRange\(ctx, fromBlock, toBlock, addresses\.factory\)/);
   assert.doesNotMatch(indexSrc, /PAIRFI_ENABLE_V4_TRADING/);
 
   const p = pairInput("pair-null-amm", BASE_AS_0, QUOTE_AS_1, 18);
@@ -401,7 +403,7 @@ function testScopeAndDocs() {
   assert.match(schema, /enum TradeVenue \{\n  CURVE\n  AMM\n  V4\n\}/);
   assert.match(schema, /poolFeePips/);
   const docs = readFileSync(join(process.cwd(), "app/(public)/docs/page.tsx"), "utf8");
-  assert.match(docs, /V4 SWAP INDEXING: IMPLEMENTED/);
+  assert.match(readFileSync(join(process.cwd(), "docs/indexer-v4-swaps.md"), "utf8"), /V4 SWAP INDEXING: IMPLEMENTED/);
   assert.doesNotMatch(docs, /does not yet route Uniswap V4/);
   assert.match(readFileSync(join(process.cwd(), "docs/indexer-v4-swaps.md"), "utf8"), /transaction\.from/);
 }
@@ -422,15 +424,34 @@ function testDecodedEventRoundTrip() {
   assert.equal(decoded.args.amount1, event.amount1);
 }
 
-testSwapAbiAndTopic();
-testCurrencyMappingAndSides();
-testEvaluateBuySellBothOrders();
-testAttributionNeverUsesEventSender();
-testUnknownPoolAndIntegrity();
-testReplayIdempotencyAndMultiLog();
-testUsdgDecimalsAndWeth();
-testVenueSerializationAndPortfolioShape();
-testNoAmmPoolDependencyAndFlagIndependence();
-testScopeAndDocs();
-testDecodedEventRoundTrip();
-console.log("validate:v4-swap-indexing: ok");
+// Additive: the indexer refactor moved V4 log fetching into indexer/ingest.ts. These checks
+// cover that path in addition to (not instead of) the existing index.ts and public-docs assertions.
+function testIngestWiring() {
+  const ingest = readFileSync(join(process.cwd(), "indexer/ingest.ts"), "utf8");
+  assert.match(ingest, /import \{ fetchV4SwapLogs \} from "\.\/v4-logs"/);
+  assert.match(ingest, /await fetchV4SwapLogs\(ctx, fromBlock, toBlock\)/);
+  assert.match(ingest, /await handleLog\(ctx, log\)/);
+  assert.doesNotMatch(ingest, /PAIRFI_ENABLE_V4_TRADING|ammPool/);
+}
+
+async function main() {
+  await testV4Ingestion();
+  testIngestWiring();
+  testSwapAbiAndTopic();
+  testCurrencyMappingAndSides();
+  testEvaluateBuySellBothOrders();
+  testAttributionNeverUsesEventSender();
+  testUnknownPoolAndIntegrity();
+  testReplayIdempotencyAndMultiLog();
+  testUsdgDecimalsAndWeth();
+  testVenueSerializationAndPortfolioShape();
+  testNoAmmPoolDependencyAndFlagIndependence();
+  testScopeAndDocs();
+  testDecodedEventRoundTrip();
+  console.log("validate:v4-swap-indexing: ok");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

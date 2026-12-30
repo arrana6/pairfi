@@ -1,0 +1,19 @@
+[
+  {
+    "suite": "live-agents-v1",
+    "exitCode": 0,
+    "adaptation": "Replace obsolete local DYOR loader assertions with validated remote route and no-DB assertions."
+  },
+  {
+    "suite": "native-v1-core",
+    "exitCode": 0
+  },
+  {
+    "suite": "market-stats",
+    "exitCode": 0
+  },
+  {
+    "suite": "multi-pair",
+    "exitCode": 0
+  }
+]

@@ -1,5 +1,5 @@
 /**
- * Targeted removal of PairFi Preview seed fixtures (0xf1eed0… / PVC, PV2, PV4).
+ * Targeted removal of DEXOMO Preview seed fixtures (0xf1eed0… / PVC, PV2, PV4).
  * Does not wipe Pair/Token/Trade tables and does not touch official 46630 WETH/USDG.
  */
 import type { PrismaClient } from "@/lib/generated/prisma/client";

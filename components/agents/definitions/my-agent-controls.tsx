@@ -3,8 +3,8 @@
 import Link from "next/link";
 
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground sm:w-auto";
-const secondary = "inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm disabled:opacity-50 sm:w-auto";
+  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-white px-3 text-sm text-[#07090D] transition-colors duration-150 hover:bg-[#E7E9ED] active:bg-[#D8DCE2] motion-reduce:transition-none sm:w-auto";
+const secondary = "inline-flex h-10 w-full items-center justify-center rounded-lg border border-[#282D35] bg-[#20242B] px-3 text-sm text-[#F8FAFC] transition-colors duration-150 hover:bg-[#1B1F26] disabled:opacity-50 motion-reduce:transition-none sm:w-auto";
 
 export function MyAgentControlRow({
   id,

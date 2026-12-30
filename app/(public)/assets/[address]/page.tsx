@@ -3,7 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import { useAsset } from "@/hooks/use-api";
+import { ApiError, useAsset } from "@/hooks/use-api";
 import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel, Pill } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
@@ -14,10 +14,22 @@ import { formatCount, formatUsd, timeAgo } from "@/lib/format";
 
 export default function AssetPage({ params }: { params: Promise<{ address: string }> }) {
   const { address } = use(params);
-  const { data, isLoading, isError } = useAsset(address);
+  const { data, error, isLoading, isError, refetch } = useAsset(address);
+  const status = error instanceof ApiError ? error.status : undefined;
 
-  if (isLoading) return <Skeleton className="h-96" />;
-  if (isError || !data) return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">Asset not found in the registry.</div>;
+  if (isLoading) return <div aria-busy="true"><h1 className="sr-only">Quote asset</h1><Skeleton className="h-96" /></div>;
+  if (isError && (status === 404 || status === 400)) {
+    return <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground"><h1 className="sr-only">Quote asset</h1>Asset not found in the registry.</div>;
+  }
+  if (isError || !data) {
+    return (
+      <div role="alert" className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
+        <h1 className="sr-only">Quote asset</h1>
+        This quote asset could not be loaded. No price was filled in.{" "}
+        <button type="button" className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
+      </div>
+    );
+  }
   const a = data.asset;
   const history = data.oracleHistory.map((h) => ({ t: new Date(h.timestamp).getTime(), p: Number(h.priceUsd) }));
 
@@ -91,7 +103,7 @@ export default function AssetPage({ params }: { params: Promise<{ address: strin
           </div>
           <div className="rounded-md border bg-card p-4 text-[11px] text-muted-foreground">
             {a.type === "STOCK_TOKEN"
-              ? `${a.symbol} Stock Token is issued by a third party and provides economic exposure to the underlying security. PairFi composes with the canonical token contract and never issues or mints it. Corporate actions such as splits are reflected through the issuer's on-chain multiplier. Availability and trading may be restricted by jurisdiction.`
+              ? `${a.symbol} Stock Token is issued by a third party and provides economic exposure to the underlying security. DEXOMO composes with the canonical token contract and never issues or mints it. Corporate actions such as splits are reflected through the issuer's on-chain multiplier. Availability and trading may be restricted by jurisdiction.`
               : "Quote assets are curated by the protocol Asset Registry. Reference prices come from the configured oracle and are used for valuation and analytics, not execution."}
           </div>
           <Button asChild className="w-full">

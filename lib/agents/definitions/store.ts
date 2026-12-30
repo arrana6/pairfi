@@ -71,10 +71,14 @@ export function setAgentDefinitionStoreForTests(store: AgentDefinitionStore | nu
 
 export async function getAgentDefinitionStore(): Promise<AgentDefinitionStore> {
   if (testOverride) return testOverride;
+  if (process.env.VERCEL === "1") {
+    throw new Error("Hosted Preview agents storage is remote-only.");
+  }
   if (process.env.AGENTS_DATABASE_URL?.trim()) {
     const loaded = await import("./prisma-store");
     return loaded.createPrismaAgentDefinitionStore();
   }
+  if (process.env.NODE_ENV === "production") throw new Error("AGENTS_DATABASE_URL is required for persistent agents.");
   const globalStore = globalThis as typeof globalThis & { [GLOBAL_KEY]?: AgentDefinitionStore };
   globalStore[GLOBAL_KEY] ??= createMemoryAgentDefinitionStore();
   return globalStore[GLOBAL_KEY];

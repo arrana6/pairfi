@@ -2,12 +2,12 @@ import { cn } from "@/lib/utils";
 import { sanitizeLogoUrl } from "@/lib/token-links";
 
 const PALETTE = [
-  "from-violet-500/60 to-indigo-500/40",
-  "from-emerald-500/60 to-teal-500/40",
-  "from-amber-500/60 to-orange-500/40",
-  "from-sky-500/60 to-cyan-500/40",
-  "from-rose-500/60 to-pink-500/40",
-  "from-lime-500/60 to-green-500/40",
+  "from-white/40 to-white/10",
+  "from-white/25 to-white/5",
+  "from-zinc-300/45 to-zinc-600/25",
+  "from-white/30 to-white/5",
+  "from-zinc-200/35 to-zinc-500/20",
+  "from-white/15 to-transparent",
 ];
 
 function hashColor(s: string) {

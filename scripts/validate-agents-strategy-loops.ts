@@ -6,7 +6,7 @@ import { setAgentsChainReaderForTests } from "../lib/agents/live/service";
 import { setNativeCatalogForTests } from "../lib/agents/live/native-catalog";
 import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
 import { compileInstructions, compileStrategy, inferStrategyType } from "../lib/agents/strategy/compile";
-import { createMockObservationProvider, createPendingRobinhoodObservationAdapter, type ChainObservation, type ObservationBatch } from "../lib/agents/strategy/observations";
+import { blankObservationQuery, createMockObservationProvider, createPendingRobinhoodObservationAdapter, type ChainObservation, type ObservationBatch } from "../lib/agents/strategy/observations";
 import { createPairBuilderGateway } from "../lib/agents/strategy/proposals";
 import { explainOpportunity } from "../lib/agents/strategy/reasoning";
 import { scoreSignals } from "../lib/agents/strategy/score";
@@ -189,7 +189,7 @@ assert.equal(explained.headline, "Opportunity score: 90");
 assert.ok(explained.reasons.includes("holder growth +18%"));
 assert.ok(explained.reasons.includes("liquidity healthy"));
 assert.ok(explained.reasons.includes("24h volume accelerating"));
-assert.ok(explained.reasons.includes("3 significant wallets accumulating"));
+assert.ok(explained.reasons.includes("3 observed wallets accumulating"));
 assert.ok(explained.missing.includes("external sentiment unavailable"));
 
 const missingSignals = buildSignals({
@@ -207,13 +207,11 @@ assert.ok(missingExplanation.missing.includes("liquidity unavailable"));
 assert.equal(missingExplanation.reasons.some((reason) => reason.startsWith("holder growth")), false);
 assert.equal(JSON.stringify(missingExplanation).includes("holder growth +"), false);
 
-const pending = await createPendingRobinhoodObservationAdapter().load({
-  universe: "ROBINHOOD_CHAIN",
+const pending = await createPendingRobinhoodObservationAdapter().load(blankObservationQuery(now.toISOString(), {
   assetTypes: ["TOKEN"],
   maxAgeHours: 72,
   limit: 10,
-  now: now.toISOString(),
-});
+}));
 assert.deepEqual(pending.observations, []);
 assert.match(pending.reason ?? "", /Agent B/);
 
@@ -304,6 +302,8 @@ assert.equal((await paused.scheduler.tick()).length, 0);
 assert.equal((await paused.store.listActivity(pausedAgent.id)).some((event) => event.type === "AGENT_PAUSED"), true);
 await paused.scheduler.resume(pausedAgent.id);
 assert.equal((await paused.store.listActivity(pausedAgent.id)).some((event) => event.type === "AGENT_RESUMED"), true);
+assert.equal((await paused.scheduler.tick()).length, 0);
+pausedClock.advance(60 * 60_000);
 const resumed = await paused.scheduler.tick();
 assert.equal(resumed.length, 1);
 assert.equal(resumed[0]?.status, "COMPLETED");
@@ -370,12 +370,12 @@ const retryAgent = await retry.register({
   schedule: "5m",
 });
 await retryStore.updateDefinition(retryAgent.id, { nextRunAt: new Date(now.getTime() - 1_000).toISOString() });
-await retry.tick();
-await retry.tick();
 const failed = await retry.tick();
-assert.equal(failures, 3);
+assert.equal((await retry.tick()).length, 0);
+assert.equal((await retry.tick()).length, 0);
+assert.equal(failures, 1);
 assert.equal(failed[0]?.status, "FAILED");
-assert.equal(failed[0]?.attempt, 3);
+assert.equal(failed[0]?.attempt, 1);
 assert.match(failed[0]?.errorSummary ?? "", /observation provider unavailable/);
 assert.equal((await retryStore.listRuns(retryAgent.id)).length, 1);
 assert.equal((await retryStore.listActivity(retryAgent.id)).some((event) => event.type === "RUN_FAILED"), true);
@@ -385,7 +385,7 @@ await assert.rejects(
   /5m, 15m, 1h, 6h, or 24h/,
 );
 assert.deepEqual(SCHEDULE_PRESETS[0], "5m");
-assert.throws(() => schedule.scheduler.start(60_000), /5 minutes/);
+assert.throws(() => schedule.scheduler.start(0), /at least one second/);
 const loop = schedule.scheduler.start(5 * 60 * 1000);
 loop.stop();
 
@@ -411,7 +411,10 @@ async function assertPairBuilderPath() {
   const suggestions = new Map<string, Record<string, unknown>>();
   const proposals = new Map<string, Record<string, unknown>>();
   let chainReads = 0;
+  const ownerId = "usr_" + "a".repeat(64);
   const database = {
+    agentDefinition: { async findUnique() { return { ownerId }; }, async findFirst() { return { ownerId }; }, async update() { return { ownerId }; } },
+    agentRun: { async findUnique() { return { status: "RUNNING", attempt: 1 }; } },
     agentSuggestion: {
       async findUnique({ where }: { where: { id: string } }) {
         return suggestions.get(where.id) ?? null;
@@ -434,13 +437,12 @@ async function assertPairBuilderPath() {
       },
     },
     agentPairProposal: {
-      async findUnique() {
-        return null;
-      },
-      async create({ data }: { data: Record<string, unknown> }) {
+      async findUnique({ where }: { where: { id: string } }) { return proposals.get(where.id) ?? null; },
+      async findUniqueOrThrow({ where }: { where: { id: string } }) { return proposals.get(where.id)!; },
+      async createMany({ data }: { data: Record<string, unknown> }) {
         const row = { ...data, createdAt: now, updatedAt: now, executedTxHash: null, executedPairId: null, approvedBy: null, rejectedBy: null, rejectionReason: null, suggestion: suggestions.get(String(data.suggestionId)) ?? null };
         proposals.set(String(data.id), row);
-        return row;
+        return { count: 1 };
       },
       async update() {
         throw new Error("Strategy test must not update a proposal into an executed transaction.");

@@ -62,11 +62,19 @@ export const ROBINHOOD_V2_VENUE = {
   ],
 } as const;
 
-/**
- * Uniswap V3 factory is documented on 4663. Phase 1 does not enable a V3 adapter
- * until Initialize/Swap ingestion for per-pool contracts is separately validated.
- */
+/** Official Uniswap V3 factory on Robinhood 4663 (Uniswap/contracts deployments/4663.md). */
 export const ROBINHOOD_V3_FACTORY_DOCUMENTED = getAddress("0x1f7d7550B1b028f7571E69A784071F0205FD2EfA");
+
+export const ROBINHOOD_V3_VENUE = {
+  chainId: DISCOVERY_CHAIN_ID,
+  venueId: "uniswap-v3",
+  name: "Uniswap V3",
+  protocol: "UNISWAP_V3",
+  version: "3",
+  classification: "OTHER_SUPPORTED_DEX",
+  factory: ROBINHOOD_V3_FACTORY_DOCUMENTED,
+  sources: ["https://github.com/Uniswap/contracts/blob/main/deployments/4663.md"],
+} as const;
 
 export const PAIRFI_NATIVE_VENUE_ID = "pairfi-native";
 

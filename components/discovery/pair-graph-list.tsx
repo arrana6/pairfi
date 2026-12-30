@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import { ClientTime } from "@/components/client-time";
-import { pairGraphHref, type GraphEdge } from "@/lib/discovery/graph-model";
+import { type GraphEdge } from "@/lib/discovery/graph-model";
 import { formatUsd } from "@/lib/format";
 
 export function PairGraphList({
   edges,
-  routeBase,
   hasMore,
   onLoadMore,
   emptyMessage,
@@ -53,16 +52,14 @@ export function PairGraphList({
                   </Link>
                 </td>
                 <td className="px-3 py-2">
-                  <Link href={pairGraphHref(edge.counterparty.address, routeBase)} className="hover:underline">
-                    {edge.counterparty.symbol}
-                  </Link>
+                  <span>{edge.counterparty.symbol}</span>
                 </td>
                 <td className="px-3">
                   <VenueBadge classification={edge.classification} venueName={edge.venueName} venueId={edge.venueId} />
                 </td>
-                <td className="tabular px-3 text-right">{edge.liquidityUsd ? formatUsd(edge.liquidityUsd) : edge.liquidity ?? "—"}</td>
+                <td className="tabular px-3 text-right">{edge.liquidityUsd ? formatUsd(edge.liquidityUsd) : edge.liquidity ? `${edge.liquidity} · USD unavailable` : "—"}</td>
                 <td className="tabular px-3 text-right">{edge.volume24hUsd ? formatUsd(edge.volume24hUsd) : "—"}</td>
-                <td className="tabular px-3 text-right">{edge.priceUsd ? formatUsd(edge.priceUsd, false) : edge.priceQuote ?? "—"}</td>
+                <td className="tabular px-3 text-right">{edge.priceUsd ? formatUsd(edge.priceUsd, false) : edge.priceQuote ? `${edge.priceQuote} quote · USD unavailable` : "—"}</td>
                 <td className="tabular px-3 text-right text-muted-foreground">
                   {edge.createdAt ? <ClientTime date={edge.createdAt} /> : "—"}
                 </td>

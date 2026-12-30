@@ -1,0 +1,5 @@
+PASS Privy signature, issuer-scoped subject, audience, expiry, and forged identity rejection
+PASS balance deltas, accumulation/distribution, positions, convergence, windows, deduplication, self-transfers, and incomplete history
+PASS same-height reorg and empty-range checkpoint coverage
+PASS all schedule presets, automatic polling, overlap, pause/resume, terminal failure and no hot loop
+PASS deterministic suggestion retry identity and qualification policy

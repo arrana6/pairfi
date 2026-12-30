@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
-  title: "Agents",
+  title: "Agentic Terminal",
   description:
-    "Build agents that watch Robinhood Chain. Pair Scout, DYOR Agent, and Pair Builder stay live. Trade Copilot and Autonomous Trader are not available in V1.",
+    "DEXOMO Agentic Terminal: Watchers & Hunters, Pair Scout, DYOR, and Pair Builder. Create agents that observe Discovery markets with evidence. Trade Copilot and Autonomous Trader are not available in V1. Execute stays locked.",
 };
 
 export default async function AgentsPage() {
@@ -22,7 +22,7 @@ export default async function AgentsPage() {
   return (
     <AgentsDirectory
       personal={
-        <PersonalAccess
+        <PersonalAccess ownerId={ownerId}
           title="My Agents"
           body="Sign in to view your watches, edit them, run them, pause them, or open their history. Pair Scout, DYOR, and Pair Builder stay available without an account."
         >

@@ -1,5 +1,5 @@
 /**
- * Offline PairFi preview-seed checks.
+ * Offline DEXOMO preview-seed checks.
  * Does not connect to a database, send transactions, or read private keys.
  */
 import assert from "node:assert/strict";
@@ -288,7 +288,7 @@ function testSearchNeedles() {
   assert.ok(needles.includes("PVC"));
   assert.ok(needles.includes("PV2"));
   assert.ok(needles.includes("PV4"));
-  assert.ok(needles.includes("PairFi Preview Curve"));
+  assert.ok(needles.includes("DEXOMO Preview Curve"));
   assert.ok(needles.includes(PREVIEW_MARKETS.v4.pairId));
 }
 

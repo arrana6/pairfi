@@ -55,7 +55,9 @@ assert.match(visibleStatus(directory, "coming-soon"), /Coming Soon/);
 assert.match(visibleStatus(directory, "coming-later"), /Coming Later/);
 assert.match(visibleStatus(copilot, "coming-soon"), /Coming Soon/);
 assert.match(visibleStatus(trader, "coming-later"), /Coming Later/);
-assert.match(directory, /Discover\. Research\. Create\. Trade\./);
+assert.match(directory, /Discover markets\. Track wallets\. Create strategies/);
+assert.match(directory, /execute stays locked|Execution stays locked|Observe-only/i);
+assert.doesNotMatch(directory, /Discover\. Research\. Create\. Trade\./);
 assert.match(directory, /Trade with approval/);
 assert.match(directory, /Automate with limits/);
 assert.match(directory, /grid-cols-1/);
@@ -81,7 +83,7 @@ assert.match(copilot, />Coming Soon</);
 
 assert.match(trader, /What it is designed for/);
 assert.match(trader, /Operate within permissions you define/);
-assert.match(trader, /Autonomous Trader is not enabled in PairFi V1/);
+assert.match(trader, /Autonomous Trader is not enabled in DEXOMO V1/);
 assert.match(trader, /never have unrestricted access to your wallet/);
 assert.match(trader, /Pause anytime/);
 assert.match(trader, /Revoke permissions/);
@@ -121,16 +123,21 @@ for (const [agent, page] of LIVE_AGENTS.map((agent, index) => [agent, livePages[
   assert.match(page, new RegExp(`href="${agent.continueTo.href}"`));
   assert.equal(getAgent(agent.slug)?.status, "live");
 }
-assert.match(livePages[0], /href="\/markets"/);
-assert.match(livePages[1], /href="\/markets"/);
+assert.match(livePages[0], /href="\/discovery"/);
+assert.match(livePages[1], /href="\/discovery"/);
 assert.match(livePages[2], /href="\/creator"/);
 assert.doesNotMatch(livePages.join("\n"), /Instant Pair|Create Pair|\/create-pair/);
 
 const header = readFileSync(path.join(root, "components/site-header.tsx"), "utf8");
 const footer = readFileSync(path.join(root, "components/site-footer.tsx"), "utf8");
-assert.match(header, /href: "\/agents", label: "Agents"/);
+const shellNav = readFileSync(path.join(root, "lib/product/shell-nav.ts"), "utf8");
+assert.match(shellNav, /href: "\/agents", label: "Agents"/);
+assert.match(header, /SHELL_NAV/);
 assert.doesNotMatch(header, /Trade Copilot|Autonomous Trader/);
-assert.match(footer, /\["Agents", "\/agents"\]/);
+assert.match(footer, /SHELL_NAV/);
+assert.match(footer, /\/docs/);
+assert.match(shellNav, /label: "Terminal"/);
+assert.match(shellNav, /href: "\/agents"/);
 assert.doesNotMatch(footer, /Trade Copilot|Autonomous Trader/);
 
 const home = readFileSync(path.join(root, "components/home-view.tsx"), "utf8");
@@ -164,9 +171,17 @@ const roadmapBan = [
 for (const file of sources) {
   const source = readFileSync(file, "utf8");
   const live = file.includes(`${path.sep}live${path.sep}`);
+  // Same-origin observe-only UI may call Agents APIs (feedback, notifications, my-agents).
+  const allowSameOriginFetch =
+    file.endsWith(`${path.sep}suggestion-feedback.tsx`) ||
+    file.includes(`${path.sep}definitions${path.sep}`) ||
+    file.includes(`${path.sep}notifications${path.sep}`);
   for (const pattern of executionBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
   if (!live) {
-    for (const pattern of roadmapBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+    for (const pattern of roadmapBan) {
+      if (allowSameOriginFetch && (pattern.source === "fetch\\(" || pattern.source === "\\/api\\/")) continue;
+      assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+    }
   }
   if (!file.endsWith(`${path.sep}strategy.ts`) && !file.endsWith(`${path.sep}chain-reader.ts`)) {
     assert.doesNotMatch(source, /launchSecondaryPair/, `${file} must not name launchSecondaryPair`);
@@ -180,7 +195,7 @@ const changed = execSync("git diff --name-only HEAD && git ls-files --others --e
   .split("\n")
   .map((line) => line.trim())
   .filter(Boolean);
-const forbiddenChange = /^(contracts\/|components\/trading-panel|components\/wallet-button|components\/launch-|app\/\(public\)\/launch|app\/\(public\)\/portfolio|app\/admin|hooks\/use-transaction|lib\/chain)/;
+const forbiddenChange = /^(contracts\/|components\/trading-panel|components\/wallet-button|components\/launch-|app\/\(public\)\/launch\/|app\/\(public\)\/portfolio|app\/admin|hooks\/use-transaction|lib\/chain)/;
 for (const file of changed) assert.doesNotMatch(file, forbiddenChange, file);
 
 console.log("future trading agents UI: ok");

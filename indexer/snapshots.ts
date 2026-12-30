@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { BUCKETS, bucketStart } from "@/lib/analytics/math";
+import { snapshotWritePlan, type HistoryGapStamp } from "@/lib/indexer/chart-gaps";
 
 const TRADE_BUCKETS = Object.keys(BUCKETS);
 
@@ -20,8 +21,10 @@ export async function recordTradeSnapshot(
     where: { pairId },
     select: { marketCapUsd: true, liquidityUsd: true },
   });
+  const gaps = await loadGaps(pairId);
   for (const bucket of TRADE_BUCKETS) {
     const start = bucketStart(ts, bucket);
+    if (snapshotWritePlan(bucket, start, gaps) === "skip-gapped") continue;
     const key = { pairId_bucket_timestamp: { pairId, bucket, timestamp: start } };
     const existing = await prisma.priceSnapshot.findUnique({ where: key });
     if (!existing) {
@@ -74,8 +77,10 @@ export async function recordHeartbeat(
   marketCapUsd: Prisma.Decimal,
   liquidityUsd: Prisma.Decimal,
 ) {
+  const gaps = await loadGaps(pairId);
   for (const bucket of ["1m", "5m", "15m", "1h", "4h", "1d"]) {
     const start = bucketStart(ts, bucket);
+    if (snapshotWritePlan(bucket, start, gaps) === "skip-gapped") continue;
     const key = { pairId_bucket_timestamp: { pairId, bucket, timestamp: start } };
     const existing = await prisma.priceSnapshot.findUnique({ where: key });
     if (!existing) {
@@ -102,4 +107,8 @@ export async function recordHeartbeat(
       });
     }
   }
+}
+
+async function loadGaps(pairId: string): Promise<HistoryGapStamp[]> {
+  return prisma.priceHistoryGap.findMany({ where: { pairId }, select: { bucket: true, openTime: true } });
 }

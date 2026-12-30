@@ -28,6 +28,8 @@ export type LaunchedTokenRecord = {
 export async function upsertLaunchedToken(record: LaunchedTokenRecord, opts?: { fromEvent?: boolean }): Promise<{ created: boolean }> {
   const address = normalizeTokenAddress(record.address);
   const creator = normalizeTokenAddress(record.creator);
+  const quarantine = await prisma.tokenQuarantine.findUnique({ where: { tokenAddress: address } });
+  if (quarantine && quarantine.releasedAt == null) return { created: false };
   const existing = await prisma.token.findUnique({ where: { address } });
   if (existing) {
     if (opts?.fromEvent) {

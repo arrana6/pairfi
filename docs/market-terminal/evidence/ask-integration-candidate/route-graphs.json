@@ -1,0 +1,51 @@
+[
+  {
+    "route": "ask",
+    "localModules": [
+      "lib/intel/constants.ts",
+      "lib/intel/report-contract.ts",
+      "lib/decimal-plain.ts",
+      "lib/intel/math.ts",
+      "lib/intel/ask.ts",
+      "lib/intel/policy.ts",
+      "lib/agents/live/api-client.ts",
+      "lib/intel/remote-report.ts",
+      "app/api/intel/ask/[chainId]/[address]/route.ts"
+    ],
+    "externalImports": [
+      {
+        "path": "zod",
+        "kind": "require-call",
+        "external": true
+      },
+      {
+        "path": "viem",
+        "kind": "require-call",
+        "external": true
+      }
+    ]
+  },
+  {
+    "route": "dyor",
+    "localModules": [
+      "lib/intel/constants.ts",
+      "lib/intel/policy.ts",
+      "lib/intel/report-contract.ts",
+      "lib/agents/live/api-client.ts",
+      "lib/intel/remote-report.ts",
+      "app/api/intel/dyor/[chainId]/[address]/route.ts"
+    ],
+    "externalImports": [
+      {
+        "path": "viem",
+        "kind": "require-call",
+        "external": true
+      },
+      {
+        "path": "zod",
+        "kind": "require-call",
+        "external": true
+      }
+    ]
+  }
+]

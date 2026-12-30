@@ -1,8 +1,10 @@
+import { parseNativeFilters, nativeFilterQuery, nativeMarketPredicate, nativeMarketOrder, type NativeFilters } from "@/lib/home/filters";
 import { relativePerformance } from "@/lib/analytics/relative";
 import { ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
 import { CLASSIFICATION } from "@/lib/discovery/constants";
 import { prisma } from "@/lib/db";
 import { PUBLIC_COPY, publicMarketStatusLabel } from "@/lib/home/public-copy";
+import { isQuarantineStorageError, publicNativePairWhere, QUARANTINE_PUBLIC_UNAVAILABLE } from "@/lib/indexer/public-quarantine";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
 import { overviewLiquidityUsd } from "@/lib/markets/stats";
 
@@ -83,28 +85,24 @@ export type PublicNativeMarketsResult = {
   markets: PublicNativeMarketRow[];
   count: number | null;
   nextOffset: number | null;
-  pairFiCount: number;
+  pairFiCount: number | null;
   discoveryCount: number | null;
   discoveryError: null;
   nativeError: string | null;
+  filters?: NativeFilters;
+  publicData?: { available: boolean; source: string; coverage: "complete"; scope: string; asOf: null };
   board: "pairfi";
   venue: "pairfi";
 };
 
 const DAY_MS = 86_400_000;
 
-function clamp(limit: number | undefined) {
-  const n = Number(limit ?? 25);
-  if (!Number.isFinite(n)) return 25;
-  return Math.min(50, Math.max(1, Math.floor(n)));
-}
-
 function empty(nativeError: string | null, count = 0): PublicNativeMarketsResult {
   return {
     markets: [],
     count: nativeError ? null : count,
     nextOffset: null,
-    pairFiCount: nativeError ? 0 : count,
+    pairFiCount: nativeError ? null : count,
     discoveryCount: 0,
     discoveryError: null,
     nativeError,
@@ -114,31 +112,33 @@ function empty(nativeError: string | null, count = 0): PublicNativeMarketsResult
 }
 
 /**
- * Public V1 market list. PairFi-launched rows only.
+ * Public V1 market list. DEXOMO-launched rows only.
  * Does not read the external discovery catalog or the discovery oracle.
  */
-export async function listPublicNativeMarkets(params: { offset?: number; limit?: number } = {}): Promise<PublicNativeMarketsResult> {
-  const limit = clamp(params.limit);
-  const rawOffset = Number(params.offset ?? 0);
-  const offset = Number.isSafeInteger(rawOffset) && rawOffset > 0 ? rawOffset : 0;
+export async function listPublicNativeMarkets(params: Partial<NativeFilters> = {}): Promise<PublicNativeMarketsResult> {
+  const filters = parseNativeFilters(new URLSearchParams(Object.entries(params).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])));
+  const { limit, offset } = filters;
+  const finish = (result: PublicNativeMarketsResult): PublicNativeMarketsResult => ({
+    ...result, filters,
+    publicData: { available: !result.nativeError, source: "DEXOMO Native · 46630", coverage: "complete", scope: `Native markets page · ${nativeFilterQuery(filters)}`, asOf: null },
+  });
   try {
     const follows = await indexerFollowsLiveFactory({ throwOnError: true });
     if (!follows) {
-      const leftover = await prisma.pair.count({ where: { hidden: false } });
-      return empty(leftover > 0 ? PUBLIC_COPY.nativeUnavailable : null, 0);
+      return finish(empty(PUBLIC_COPY.nativeUnavailable));
     }
-    const where = { hidden: false };
+    const where = publicNativePairWhere(nativeMarketPredicate(filters));
     const [count, pairs] = await Promise.all([
       prisma.pair.count({ where }),
       prisma.pair.findMany({
         where,
         include: { base: true, quote: true },
-        orderBy: [{ createdAt: "desc" }],
+        orderBy: nativeMarketOrder,
         skip: offset,
         take: limit,
       }),
     ]);
-    if (pairs.length === 0) return empty(null, count);
+    if (pairs.length === 0) return finish(empty(null, count));
     const since = new Date(Date.now() - DAY_MS);
     const ids = pairs.map((p) => p.pairId);
     const [tradeCounts, changes] = await Promise.all([
@@ -176,11 +176,11 @@ export async function listPublicNativeMarkets(params: { offset?: number; limit?:
         trades: p.tradeCount,
         trades24h: trades24h.get(p.pairId) ?? 0,
         metricsCoverage: change == null && olderThanDay && p.tradeCount > 0 ? "incomplete" : "complete",
-        metricsAsOf: new Date().toISOString(),
+        metricsAsOf: null, // Fetch time is not indexer observation time.
         createdAt: p.createdAt.toISOString(),
         lastTradeAt: p.lastTradeAt?.toISOString() ?? null,
         venueId: "pairfi-native",
-        venueLabel: "PairFi",
+        venueLabel: "DEXOMO",
         classification: CLASSIFICATION.PAIRFI_NATIVE,
         chainId: ROBINHOOD_TESTNET_CHAIN_ID,
         chainLabel: "Robinhood Chain Testnet · 46630",
@@ -191,7 +191,7 @@ export async function listPublicNativeMarkets(params: { offset?: number; limit?:
       };
     });
     const nextOffset = offset + markets.length < count ? offset + markets.length : null;
-    return {
+    return finish({
       markets,
       count,
       nextOffset,
@@ -201,8 +201,9 @@ export async function listPublicNativeMarkets(params: { offset?: number; limit?:
       nativeError: null,
       board: "pairfi",
       venue: "pairfi",
-    };
-  } catch {
-    return empty(PUBLIC_COPY.nativeUnavailable);
+    });
+  } catch (err) {
+    if (isQuarantineStorageError(err)) return finish(empty(QUARANTINE_PUBLIC_UNAVAILABLE));
+    return finish(empty(PUBLIC_COPY.nativeUnavailable));
   }
 }

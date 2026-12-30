@@ -1,0 +1,88 @@
+TAP version 13
+# Subtest: external signer resolves address and switches to testnet through real wagmi actions, without a transaction
+ok 1 - external signer resolves address and switches to testnet through real wagmi actions, without a transaction
+  ---
+  duration_ms: 15.934042
+  type: 'test'
+  ...
+# Subtest: rejected switch fails without an add-chain retry
+ok 2 - rejected switch fails without an add-chain retry
+  ---
+  duration_ms: 4.551709
+  type: 'test'
+  ...
+# Subtest: account mismatch and wrong chain fail before signing
+ok 3 - account mismatch and wrong chain fail before signing
+  ---
+  duration_ms: 1.740209
+  type: 'test'
+  ...
+# Subtest: wallet selection cannot fall through from an absent external wallet to embedded
+ok 4 - wallet selection cannot fall through from an absent external wallet to embedded
+  ---
+  duration_ms: 0.348584
+  type: 'test'
+  ...
+# Subtest: admin routes are isolated while public browsing remains outside admin
+ok 5 - admin routes are isolated while public browsing remains outside admin
+  ---
+  duration_ms: 0.698458
+  type: 'test'
+  ...
+# Subtest: errors do not leak arbitrary provider details
+ok 6 - errors do not leak arbitrary provider details
+  ---
+  duration_ms: 1.187875
+  type: 'test'
+  ...
+# Subtest: Buy, Sell, Launch and fee claims reach the selected EVM signing interface
+ok 7 - Buy, Sell, Launch and fee claims reach the selected EVM signing interface
+  ---
+  duration_ms: 34.301834
+  type: 'test'
+  ...
+# Subtest: external wallet sign out clears the remembered wallet
+ok 8 - external wallet sign out clears the remembered wallet
+  ---
+  duration_ms: 2.182541
+  type: 'test'
+  ...
+# Subtest: embedded wallet sign out clears the embedded session without destroying it
+ok 9 - embedded wallet sign out clears the embedded session without destroying it
+  ---
+  duration_ms: 3.002667
+  type: 'test'
+  ...
+# Subtest: mixed session sign out removes both wallets from PairFi
+ok 10 - mixed session sign out removes both wallets from PairFi
+  ---
+  duration_ms: 2.072833
+  type: 'test'
+  ...
+# Subtest: the same Google or email login restores the same embedded wallet
+ok 11 - the same Google or email login restores the same embedded wallet
+  ---
+  duration_ms: 0.798334
+  type: 'test'
+  ...
+# Subtest: an external wallet can be connected again after logout
+ok 12 - an external wallet can be connected again after logout
+  ---
+  duration_ms: 1.81
+  type: 'test'
+  ...
+# Subtest: admin wallet storage and routing stay unchanged by public logout
+ok 13 - admin wallet storage and routing stay unchanged by public logout
+  ---
+  duration_ms: 3.591166
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9377.001458

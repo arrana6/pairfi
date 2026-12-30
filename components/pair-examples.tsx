@@ -10,7 +10,7 @@ export function PairExamples({ className }: { className?: string }) {
           <p className="kicker">Pair-centric markets</p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight">Every market is a TOKEN / QUOTE relationship</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            These structures show how PairFi names a market. They are illustrative only — they are not registered assets
+            These structures show how DEXOMO names a market. They are illustrative only — they are not registered assets
             and they are not live pairs.
           </p>
         </div>

@@ -1,22 +1,26 @@
 import { Prisma } from "@/lib/generated/prisma/client";
-import { prisma } from "@/lib/db";
-import { normalizeDiscoveryAddress, parseMarketKey } from "./identity";
+import { prisma as nativePrisma } from "@/lib/db";
+import { prisma } from "@/lib/discovery/db";
+import { invalidHexMarketQuery, normalizeDiscoveryAddress, parseMarketKey } from "./identity";
+import { indexedActivityRange, type CatalogBounds } from "@/lib/home/ranking";
 import { isUsdPegQuote } from "./pricing";
 import { CLASSIFICATION } from "./constants";
 import { buildMarketPassport, type PairFiNativePassport } from "./passport";
-import { clampLimit, marketView, pairGraph, pairPassport, searchDiscovery, serializeCandle, serializeSwap } from "./view";
-import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-plan";
-import { configuredContractSearchReader, identifySearchQuery, type SearchIdentityResult } from "./ca-search-integration";
-import type { LookupEnv, ReadOnlyChainProvider } from "./ca-chain-lookup";
-import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
-import { readContractCoverage } from "./read-api";
-import { freshnessFromCheckpoints } from "./chain-freshness";
+import { clampLimit, marketView, pairGraph, pairPassport, poolAddressForms, searchDiscovery, serializeCandle, serializeSwap } from "./view";
+import { readTerminalWindows, type TerminalWindowsRow } from "./terminal-metrics-sql";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import { readRollingMetrics } from "./rolling-metrics";
-import { percentChange } from "@/lib/home/change";
+import { isWindowAnchor, percentChange } from "@/lib/home/change";
+import { filterLargeTrades } from "./terminal-trades";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord, DiscoveryVenueRecord } from "./types";
+import { configuredContractSearchReader, identifySearchQuery } from "./ca-search-integration";
+import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-plan";
+import type { LookupEnv, ReadOnlyChainProvider } from "./ca-chain-lookup";
+import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
+import { readContractCoverage } from "./read-api";
+import { freshnessFromCheckpoints } from "./chain-freshness";
 
 const NEW_MARKET_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -121,22 +125,54 @@ export async function volume24h(markets: DiscoveryMarketRecord[], assets: Map<st
   return result;
 }
 
-export async function listDiscoveryMarkets(params: {
+/**
+ * Layer 1 window metrics (`windows` + `freshness`) for every market on a page: ONE grouped read,
+ * shared with the hosted Discovery API through terminal-metrics-sql.ts. Pass the same `now` as the
+ * 24h metrics so both describe the same instant.
+ */
+export async function terminalWindows(markets: DiscoveryMarketRecord[], assets: Map<string, DiscoveryAssetRecord>, db: Prisma.TransactionClient = prisma, now = new Date()) {
+  return readTerminalWindows((sql) => db.$queryRaw<TerminalWindowsRow[]>(sql), markets, assets, now);
+}
+
+export type DiscoveryListFilter = {
   venue?: string | null;
   base?: string | null;
   quote?: string | null;
   q?: string | null;
+  /** The explicit `new=1` filter (created in the last seven days). Ordering is always newest first. */
   neu?: boolean;
   limit?: number;
   cursor?: string | null;
+  offset?: number | null;
   chainId?: number;
-}) {
+  /** Ranked terminal board. The list query ignores it; the dispatcher ranks locally. */
+  board?: "new" | "volume" | "trending" | "gainers" | "losers" | null;
+  /** Known USD liquidity only. Null liquidity does not pass. */
+  minLiquidityUsd?: string | null;
+  /** Maximum age in hours, from createdAt. */
+  maxAgeHours?: number | null;
+  /** Post-catalog bounds. Null liquidity, volume, and last swap fail the comparison. */
+  bounds?: CatalogBounds;
+};
+
+/** Shared Discovery list predicate. Null liquidity never satisfies `minLiquidityUsd`. */
+export async function discoveryListWhere(params: DiscoveryListFilter): Promise<Prisma.DiscoveredMarketWhereInput> {
   const chainId = params.chainId ?? discoveryChainId();
-  const take = clampLimit(String(params.limit ?? 50));
   const where: Prisma.DiscoveredMarketWhereInput = { chainId };
   if (params.venue) where.venueId = params.venue;
-  if (params.neu) {
-    where.createdAt = { gte: new Date(Date.now() - NEW_MARKET_MS) };
+  let createdGte: Date | undefined;
+  if (params.neu) createdGte = new Date(Date.now() - NEW_MARKET_MS);
+  if (params.maxAgeHours != null && params.maxAgeHours > 0) {
+    const age = new Date(Date.now() - params.maxAgeHours * 60 * 60 * 1000);
+    createdGte = createdGte && createdGte > age ? createdGte : age;
+  }
+  if (createdGte) where.createdAt = { gte: createdGte };
+  if (params.minLiquidityUsd) where.liquidityUsd = { not: null, gte: params.minLiquidityUsd };
+  if (params.bounds?.active) {
+    const now = new Date();
+    const range = indexedActivityRange(now, params.bounds.active);
+    // gte/lte excludes null lastSwapAt. Pool existence alone is not activity.
+    where.lastSwapAt = { gte: range.since, lte: range.until };
   }
   if (params.base) {
     const addr = normalizeDiscoveryAddress(params.base);
@@ -169,7 +205,8 @@ export async function listDiscoveryMarkets(params: {
       { marketKey: { contains: q.toLowerCase() } },
       ...(addr
         ? [
-            { poolAddress: addr },
+            // poolAddress is stored checksummed; a lowercase equality never matched.
+            { poolAddress: { in: poolAddressForms(q) } },
             { baseAssetId: `${chainId}:${addr}` },
             { quoteAssetId: `${chainId}:${addr}` },
           ]
@@ -178,6 +215,22 @@ export async function listDiscoveryMarkets(params: {
       ...(assetIds.length ? [{ baseAssetId: { in: assetIds } }, { quoteAssetId: { in: assetIds } }] : []),
     ];
   }
+  return where;
+}
+
+export async function findDiscoveryMarketIds(params: DiscoveryListFilter, take = 5001): Promise<string[]> {
+  const where = await discoveryListWhere(params);
+  const rows = await prisma.discoveredMarket.findMany({ where, select: { id: true }, take });
+  return rows.map((row) => row.id);
+}
+
+export async function listDiscoveryMarkets(params: DiscoveryListFilter) {
+  if (params.q && invalidHexMarketQuery(params.q)) {
+    return { markets: [], nextCursor: null, count: 0, queryStatus: "invalid_address" as const };
+  }
+  const chainId = params.chainId ?? discoveryChainId();
+  const take = clampLimit(String(params.limit ?? 50));
+  const where = await discoveryListWhere(params);
   const rows = await prisma.discoveredMarket.findMany({
     where,
     orderBy: [{ createdBlock: "desc" }, { createdAt: "desc" }, { id: "desc" }],
@@ -192,7 +245,11 @@ export async function listDiscoveryMarkets(params: {
   const page = rows.slice(0, take);
   const markets = page.map((r) => asMarket(r)!);
   const { assets, venues } = await maps(chainId, markets);
-  const vols = await volume24h(markets, assets);
+  const now = new Date();
+  const [vols, terminal] = await Promise.all([
+    volume24h(markets, assets, prisma, now),
+    terminalWindows(markets, assets, prisma, now),
+  ]);
   return {
     markets: markets.map((m) =>
       marketView(m, assets, venues, {
@@ -203,6 +260,7 @@ export async function listDiscoveryMarkets(params: {
         metricsAsOf: vols.get(m.id)?.asOf ?? null,
         buys24h: vols.get(m.id)?.buys ?? null,
         sells24h: vols.get(m.id)?.sells ?? null,
+        ...terminal.get(m.id),
       }),
     ),
     nextCursor: rows.length > take ? page[page.length - 1]?.id ?? null : null,
@@ -227,7 +285,9 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
   const related = relatedRows.map((r) => asMarket(r)!).filter(Boolean);
   const metricMarkets = [market, ...related.filter(m => m.id !== market.id)];
   const { assets, venues } = await maps(chainId, metricMarkets);
-  const vols = await volume24h(metricMarkets, assets);
+  const now = new Date();
+  const vols = await volume24h(metricMarkets, assets, prisma, now);
+  const terminal = await terminalWindows(metricMarkets, assets, prisma, now);
   const since = new Date(Date.now() - 86_400_000);
   const [swaps, priceAnchor] = await Promise.all([
     prisma.discoveredSwap.findMany({
@@ -238,7 +298,7 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
     prisma.discoveredSwap.findFirst({
       where: { marketId: market.id, timestamp: { lte: since } },
       orderBy: { timestamp: "desc" },
-      select: { priceQuote: true },
+      select: { priceQuote: true, timestamp: true },
     }),
   ]);
   const view = marketView(market, assets, venues, {
@@ -249,8 +309,11 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
     metricsAsOf: vols.get(market.id)?.asOf ?? null,
     buys24h: vols.get(market.id)?.buys ?? null,
     sells24h: vols.get(market.id)?.sells ?? null,
+    ...terminal.get(market.id),
   });
-  const change24hPct = percentChange(priceAnchor?.priceQuote.toFixed() ?? null, market.priceQuote);
+  const change24hPct = priceAnchor && isWindowAnchor(priceAnchor.timestamp.getTime(), now.getTime())
+    ? percentChange(priceAnchor.priceQuote.toFixed(), market.priceQuote)
+    : null;
   const swapPage = swaps.map((s) =>
     serializeSwap({
       id: s.id,
@@ -287,6 +350,7 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
           metricsAsOf: vols.get(m.id)?.asOf ?? null,
           buys24h: vols.get(m.id)?.buys ?? null,
           sells24h: vols.get(m.id)?.sells ?? null,
+          ...terminal.get(m.id),
         }),
       ),
     analyticsOnly: market.classification !== CLASSIFICATION.PAIRFI_NATIVE,
@@ -294,40 +358,69 @@ export async function getDiscoveryMarket(chainId: number, venueId: string, poolI
   };
 }
 
-export async function getDiscoverySwaps(chainId: number, venueId: string, poolId: string, cursor?: string | null, limit = 25) {
+export async function getDiscoverySwaps(
+  chainId: number,
+  venueId: string,
+  poolId: string,
+  cursor?: string | null,
+  limit = 25,
+  minUsd?: number | null,
+) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   // Read indexed data only. Ingestion belongs to explicitly started workers.
   const take = Math.min(Math.max(limit, 1), 50);
+  const threshold =
+    minUsd != null && Number.isFinite(minUsd) && minUsd > 0 ? minUsd : null;
+  // When filtering by USD size, scan a wider retained window then trim — never invent rows.
+  const scan = threshold != null ? Math.min(Math.max(take * 4, take), 200) : take;
   const swaps = await prisma.discoveredSwap.findMany({
     where: { marketId: key },
     orderBy: { timestamp: "desc" },
-    take: take + 1,
+    take: scan + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
   });
-  const page = swaps.slice(0, take);
+  const scanned = swaps.slice(0, scan);
+  const mapped = scanned.map((s) =>
+    serializeSwap({
+      id: s.id,
+      marketId: s.marketId,
+      txHash: s.txHash,
+      logIndex: s.logIndex,
+      blockNumber: s.blockNumber,
+      timestamp: s.timestamp,
+      trader: s.trader,
+      sender: s.sender,
+      amount0: s.amount0.toFixed(),
+      amount1: s.amount1.toFixed(),
+      baseAmount: s.baseAmount.toFixed(),
+      quoteAmount: s.quoteAmount.toFixed(),
+      priceQuote: s.priceQuote.toFixed(),
+      priceUsd: s.priceUsd?.toFixed() ?? null,
+      side: s.side as never,
+      sqrtPriceX96: s.sqrtPriceX96,
+      liquidity: s.liquidity,
+    }),
+  );
+
+  if (threshold == null) {
+    const page = mapped.slice(0, take);
+    return {
+      swaps: page,
+      nextCursor: swaps.length > take ? page[page.length - 1]?.id ?? null : null,
+    };
+  }
+
+  const market = await prisma.discoveredMarket.findUnique({ where: { id: key }, select: { baseAssetId: true } });
+  const base = market
+    ? await prisma.discoveredAsset.findUnique({ where: { id: market.baseAssetId }, select: { decimals: true } })
+    : null;
+  const large = filterLargeTrades(mapped, base?.decimals ?? null, threshold);
+  const page = large.trades.slice(0, take);
   return {
-    swaps: page.map((s) =>
-      serializeSwap({
-        id: s.id,
-        marketId: s.marketId,
-        txHash: s.txHash,
-        logIndex: s.logIndex,
-        blockNumber: s.blockNumber,
-        timestamp: s.timestamp,
-        trader: s.trader,
-        sender: s.sender,
-        amount0: s.amount0.toFixed(),
-        amount1: s.amount1.toFixed(),
-        baseAmount: s.baseAmount.toFixed(),
-        quoteAmount: s.quoteAmount.toFixed(),
-        priceQuote: s.priceQuote.toFixed(),
-        priceUsd: s.priceUsd?.toFixed() ?? null,
-        side: s.side as never,
-        sqrtPriceX96: s.sqrtPriceX96,
-        liquidity: s.liquidity,
-      }),
-    ),
-    nextCursor: swaps.length > take ? page[page.length - 1]?.id ?? null : null,
+    swaps: page,
+    nextCursor: large.trades.length > take || swaps.length > scan ? page[page.length - 1]?.id ?? null : null,
+    minUsd: threshold,
+    largeTradeUnavailableReason: large.unavailableReason,
   };
 }
 
@@ -344,6 +437,10 @@ export async function getDiscoveryCandles(chainId: number, venueId: string, pool
   const rows = newest.reverse();
   return {
     interval,
+    completeness: undefined as undefined | "canonical" | "incomplete" | "unverified" | "expired",
+    firstOpenTime: rows[0]?.openTime.toISOString() ?? null,
+    lastOpenTime: rows.at(-1)?.openTime.toISOString() ?? null,
+    retentionHours: null as number | null,
     candles: rows.map((c) =>
       serializeCandle({
         marketId: c.marketId,
@@ -404,6 +501,9 @@ export type DiscoverySearchOptions = {
   reader?: ReadOnlyChainProvider | null;
   now?: () => string;
   clock?: () => number;
+  clientId?: string;
+  nowMs?: () => number;
+  admissionStore?: import("./ca-rpc-admission").RpcAdmissionStore | null;
   /** Offline tests supply rows. Production omits this and reads the index. */
   index?: {
     assets: DiscoveryAssetRecord[];
@@ -420,38 +520,39 @@ function searchReader(options: DiscoverySearchOptions | undefined, env: LookupEn
 async function finishDiscoverySearch(input: {
   q: string;
   chainId: number;
-  assets: DiscoveryAssetRecord[];
-  markets: DiscoveryMarketRecord[];
-  assetMap: Map<string, DiscoveryAssetRecord>;
-  venues: Map<string, DiscoveryVenueRecord>;
+  assets: Array<{ address: string; symbol: string | null; name: string | null; metadataStatus: string }>;
+  markets: ReturnType<typeof marketView>[];
+  indexedMarkets: Array<{ venueId: string; poolId: string }>;
+  queryStatus?: "invalid_address";
   env: LookupEnv;
   reader: ReadOnlyChainProvider | null;
   now?: () => string;
   clock?: () => number;
+  clientId?: string;
+  nowMs?: () => number;
+  admissionStore?: DiscoverySearchOptions["admissionStore"];
 }) {
-  for (const asset of input.assets) input.assetMap.set(asset.id, asset);
   const annotated = annotateIndexedSearch(
-    { assets: input.assets, markets: input.markets },
+    { assets: input.assets, markets: input.markets, ...(input.queryStatus ? { queryStatus: input.queryStatus } : {}) },
     { q: input.q, chainId: input.chainId },
   );
   const identity = await identifySearchQuery({
     q: input.q,
     chainId: input.chainId,
-    indexedMarkets: input.markets.map((market) => ({ venue: market.venueId, poolId: market.poolId })),
+    indexedMarkets: input.indexedMarkets.map((market) => ({ venue: market.venueId, poolId: market.poolId })),
     env: input.env,
     reader: input.reader,
     now: input.now,
     clock: input.clock,
+    clientId: input.clientId,
+    nowMs: input.nowMs,
+    admissionStore: input.admissionStore,
   });
   return {
-    assets: input.assets.map((asset) => ({
-      address: asset.address,
-      symbol: asset.symbol,
-      name: asset.name,
-      metadataStatus: asset.metadataStatus,
-    })),
-    markets: input.markets.map((market) => marketView(market, input.assetMap, input.venues)),
+    assets: input.assets,
+    markets: input.markets,
     caSearch: annotated.caSearch,
+    ...(input.queryStatus ? { queryStatus: input.queryStatus } : {}),
     identity,
   };
 }
@@ -460,39 +561,86 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
   const query = q.trim();
   const env: LookupEnv = options?.env ?? process.env;
   const reader = searchReader(options, env);
-  if (!query) return { assets: [], markets: [], identity: null as SearchIdentityResult | null };
-  const blocked = discoverySearchShortCircuit({ q: query, chainId });
-  if (blocked) {
-    const identity = await identifySearchQuery({
+  if (invalidHexMarketQuery(query)) {
+    return finishDiscoverySearch({
       q: query,
       chainId,
+      assets: [],
+      markets: [],
+      indexedMarkets: [],
+      queryStatus: "invalid_address",
       env,
       reader,
       now: options?.now,
       clock: options?.clock,
+      clientId: options?.clientId,
+      nowMs: options?.nowMs,
+      admissionStore: options?.admissionStore,
     });
-    return { assets: [], markets: [], caSearch: blocked.caSearch, queryStatus: blocked.queryStatus, identity };
+  }
+  const blocked = discoverySearchShortCircuit({ q: query, chainId });
+  if (blocked) {
+    return finishDiscoverySearch({
+      q: query,
+      chainId,
+      assets: [],
+      markets: [],
+      indexedMarkets: [],
+      queryStatus: blocked.queryStatus,
+      env,
+      reader,
+      now: options?.now,
+      clock: options?.clock,
+      clientId: options?.clientId,
+      nowMs: options?.nowMs,
+      admissionStore: options?.admissionStore,
+    });
+  }
+  if (!query || (!normalizeDiscoveryAddress(query) && !/^0x[a-fA-F0-9]{64}$/.test(query) && query.length < 2)) {
+    return finishDiscoverySearch({
+      q: query,
+      chainId,
+      assets: [],
+      markets: [],
+      indexedMarkets: [],
+      env,
+      reader,
+      now: options?.now,
+      clock: options?.clock,
+      clientId: options?.clientId,
+      nowMs: options?.nowMs,
+      admissionStore: options?.admissionStore,
+    });
   }
   const addr = normalizeDiscoveryAddress(query);
   const poolId = /^0x[a-fA-F0-9]{64}$/.test(query) ? query.toLowerCase() : null;
-  if (!addr && !poolId && query.length < 2) return { assets: [], markets: [], identity: null as SearchIdentityResult | null };
   if (options?.index) {
     const found = searchDiscovery({
       q: query,
       assets: options.index.assets,
       markets: options.index.markets,
     });
+    const assetMap = new Map(options.index.assets.map((asset) => [asset.id, asset]));
+    for (const asset of found.assets) assetMap.set(asset.id, asset);
+    const venues = new Map((options.index.venues ?? []).map((venue) => [venue.id, venue]));
     return finishDiscoverySearch({
       q: query,
       chainId,
-      assets: found.assets,
-      markets: found.markets,
-      assetMap: new Map(options.index.assets.map((asset) => [asset.id, asset])),
-      venues: new Map((options.index.venues ?? []).map((venue) => [venue.id, venue])),
+      assets: found.assets.map((asset) => ({
+        address: asset.address,
+        symbol: asset.symbol,
+        name: asset.name,
+        metadataStatus: asset.metadataStatus,
+      })),
+      markets: found.markets.map((market) => marketView(market, assetMap, venues)),
+      indexedMarkets: found.markets,
       env,
       reader,
       now: options.now,
       clock: options.clock,
+      clientId: options.clientId,
+      nowMs: options.nowMs,
+      admissionStore: options.admissionStore,
     });
   }
   const pairParts = query
@@ -524,7 +672,8 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
   const assetIds = assets.map((a) => a.id);
   const marketOr = [
     ...(poolId ? [{ poolId }] : []),
-    ...(addr ? [{ poolAddress: addr }, { poolId: addr }, { baseAssetId: `${chainId}:${addr}` }, { quoteAssetId: `${chainId}:${addr}` }] : []),
+    // poolAddress is stored checksummed; a lowercase equality never matched, so compare every spelling.
+    ...(addr ? [{ poolAddress: { in: poolAddressForms(query) } }, { poolId: addr }, { baseAssetId: `${chainId}:${addr}` }, { quoteAssetId: `${chainId}:${addr}` }] : []),
     ...(assetIds.length ? [{ baseAssetId: { in: assetIds } }, { quoteAssetId: { in: assetIds } }] : []),
   ];
   const markets = marketOr.length
@@ -540,17 +689,26 @@ export async function searchDiscoveryApi(q: string, chainId = discoveryChainId()
     markets: markets.map((m) => asMarket(m)!),
   });
   const { assets: assetMap, venues } = await maps(chainId, found.markets);
+  for (const a of found.assets) assetMap.set(a.id, a);
+  const terminal = await terminalWindows(found.markets, assetMap);
   return finishDiscoverySearch({
     q: query,
     chainId,
-    assets: found.assets,
-    markets: found.markets,
-    assetMap,
-    venues,
+    assets: found.assets.map((a) => ({
+      address: a.address,
+      symbol: a.symbol,
+      name: a.name,
+      metadataStatus: a.metadataStatus,
+    })),
+    markets: found.markets.map((m) => marketView(m, assetMap, venues, { ...terminal.get(m.id) })),
+    indexedMarkets: found.markets,
     env,
     reader,
     now: options?.now,
     clock: options?.clock,
+    clientId: options?.clientId,
+    nowMs: options?.nowMs,
+    admissionStore: options?.admissionStore,
   });
 }
 
@@ -584,7 +742,7 @@ export async function getPairPassport(chainId: number, address: string) {
   assets.set(asset.id, asset);
   let pairFi: Parameters<typeof pairPassport>[0]["pairFi"] = null;
   try {
-    const token = await prisma.token.findUnique({
+    const token = await nativePrisma.token.findUnique({
       where: { address: addr },
       include: { pairs: { select: { pairId: true, quoteAsset: true, status: true, bondingCurve: true, creator: true } } },
     });
@@ -625,7 +783,7 @@ async function pairFiNativeExtras(
   if (market.classification !== CLASSIFICATION.PAIRFI_NATIVE) return null;
   try {
     const [token, protocol] = await Promise.all([
-      prisma.token.findUnique({
+      nativePrisma.token.findUnique({
         where: { address: baseAddress },
         include: {
           pairs: {
@@ -633,7 +791,7 @@ async function pairFiNativeExtras(
           },
         },
       }),
-      prisma.protocolState.findUnique({ where: { id: 1 } }),
+      nativePrisma.protocolState.findUnique({ where: { id: 1 } }),
     ]);
     const pair =
       token?.pairs.find((p) => p.pairId.toLowerCase() === market.poolId.toLowerCase()) ??
@@ -701,7 +859,7 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
     prisma.discoveredSwap.findFirst({
       where: { marketId: market.id, timestamp: { lte: since } },
       orderBy: { timestamp: "desc" },
-      select: { priceQuote: true },
+      select: { priceQuote: true, timestamp: true },
     }),
     Promise.resolve(assets.get(market.baseAssetId) ?? null),
   ]);
@@ -716,40 +874,39 @@ export async function getMarketPassport(chainId: number, venueId: string, poolId
     volumes: vols,
     uniqueTraders,
     candleCount,
-    price24hAgoQuote: priceAnchor ? priceAnchor.priceQuote.toFixed() : null,
+    price24hAgoQuote: priceAnchor && isWindowAnchor(priceAnchor.timestamp.getTime(), since.getTime() + 86_400_000)
+      ? priceAnchor.priceQuote.toFixed()
+      : null,
     pairFi,
   });
 }
 
 export async function discoveryStatus() {
   const chainId = discoveryChainId();
-  const [markets, assets, swaps, checkpoints, venueGroups, bounds] = await Promise.all([
-    prisma.discoveredMarket.count({ where: { chainId } }),
-    prisma.discoveredAsset.count({ where: { chainId } }),
-    prisma.discoveredSwap.count({ where: { market: { chainId } } }),
-    prisma.discoveryIndexerState.findMany({ where: { chainId } }),
-    prisma.discoveredMarket.groupBy({
+  // One connection for the whole status read. Six parallel counts were starving the
+  // two-slot pool and turning a healthy catalog into HTTP 503 checkout timeouts.
+  const [markets, assets, swaps, checkpoints, venueGroups, bounds] = await prisma.$transaction(async (tx) => {
+    const markets = await tx.discoveredMarket.count({ where: { chainId } });
+    const assets = await tx.discoveredAsset.count({ where: { chainId } });
+    const swaps = await tx.discoveredSwap.count({ where: { market: { chainId } } });
+    const checkpoints = await tx.discoveryIndexerState.findMany({ where: { chainId } });
+    const venueGroups = await tx.discoveredMarket.groupBy({
       by: ["venueId"],
       where: { chainId },
       _count: { id: true },
-    }),
-    prisma.discoveredMarket.aggregate({
+    });
+    const bounds = await tx.discoveredMarket.aggregate({
       where: { chainId },
       _min: { createdBlock: true },
       _max: { createdBlock: true },
-    }),
-  ]);
+    });
+    return [markets, assets, swaps, checkpoints, venueGroups, bounds] as const;
+  }, { maxWait: 3_000, timeout: 8_000 });
   const marketsByVenue = Object.fromEntries(venueGroups.map((g) => [g.venueId, g._count.id]));
   const target = checkpoints.find((c) => c.venueId === CATALOG_TARGET_VENUE);
   const v4History = checkpoints.find((c) => c.venueId === "uniswap-v4-history");
   const v2History = checkpoints.find((c) => c.venueId === "uniswap-v2-history");
   const cap = target?.lastBlock ?? 0n;
-  const contractCoverage = await readContractCoverage({
-    async query<T>(text: string, params: readonly unknown[] = []) {
-      const rows = await prisma.$queryRawUnsafe<T[]>(text, ...params);
-      return { rows };
-    },
-  });
   return {
     chainId,
     markets,
@@ -784,7 +941,14 @@ export async function discoveryStatus() {
     contractDiscovery: {
       indexerEnabled: CONTRACT_DISCOVERY_INDEXER_ENABLED,
       pollerReads: contractPollerReads(),
-      coverage: contractCoverage.coverage,
+      coverage: (
+        await readContractCoverage({
+          async query<T>(text: string, params: readonly unknown[] = []) {
+            const rows = await prisma.$queryRawUnsafe<T[]>(text, ...params);
+            return { rows };
+          },
+        })
+      ).coverage,
     },
   };
 }

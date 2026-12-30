@@ -34,6 +34,7 @@ import type { HistoricalV2LiquidityDraft } from "./v2";
 import { rewindHistoricalV2Metrics } from "./historical-metric-store";
 import { persistV2LiquiditySnapshots, persistV3LiquiditySnapshots } from "./liquidity-evidence";
 import { checkpointId } from "./identity";
+import { seedVenueRecords } from "./venues";
 import type {
   DiscoveryAssetRecord,
   DiscoveryCheckpoint,
@@ -161,6 +162,25 @@ async function persistEngineOnce(
   }
   if (!opts.liveWindow) for (const cp of checkpoints) await persistCheckpoint(cp);
   if (!opts.deferClear) store.clearDirty();
+}
+
+/** Parent `MarketVenue` rows for markets about to be upserted, including rows that are not dirty. */
+export function marketVenueParents(
+  store: Pick<MemoryDiscoveryStore, "getVenue">,
+  markets: readonly Pick<DiscoveryMarketRecord, "venueRowId" | "chainId">[],
+): DiscoveryVenueRecord[] {
+  const byId = new Map<string, DiscoveryVenueRecord>();
+  for (const market of markets) {
+    if (byId.has(market.venueRowId)) continue;
+    const stored = store.getVenue(market.venueRowId);
+    if (stored) {
+      byId.set(stored.id, stored);
+      continue;
+    }
+    const seeded = seedVenueRecords(market.chainId).find((row) => row.id === market.venueRowId);
+    if (seeded) byId.set(seeded.id, seeded);
+  }
+  return [...byId.values()];
 }
 
 export async function persistVenue(row: DiscoveryVenueRecord) {

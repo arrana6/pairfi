@@ -1,12 +1,12 @@
 /**
- * Deterministic PairFi preview/demo fixtures.
+ * Deterministic DEXOMO preview/demo fixtures.
  *
  * PREVIEW DEMO ONLY — NOT ON-CHAIN DEPLOYMENTS.
  * These rows are not blockchain history and must never be presented as live
- * Robinhood 4663 PairFi deployment data.
+ * Robinhood 4663 DEXOMO deployment data.
  *
  * Addresses use the 0xF1EED0… namespace so they are valid EVM strings and
- * cannot collide with 46630 PairFi, PFTL, or official 4663 Uniswap infrastructure.
+ * cannot collide with 46630 DEXOMO, PFTL, or official 4663 Uniswap infrastructure.
  */
 import { encodePacked, getAddress, isAddress, keccak256, toBytes, type Address, type Hex } from "viem";
 import { classifyGraduationKind, sortedCurrencies } from "@/lib/graduation";
@@ -15,7 +15,7 @@ import { derivePoolId, reconstructPoolKey, type V4PoolKey } from "@/lib/trading/
 
 export const PREVIEW_DEMO_NOTICE = "PREVIEW DEMO ONLY — NOT ON-CHAIN DEPLOYMENTS";
 export const PREVIEW_DEMO_ADDRESS_POLICY =
-  "DEMO / NON-PRODUCTION — valid EVM address strings for UI formatting only. Not public PairFi deployments.";
+  "DEMO / NON-PRODUCTION — valid EVM address strings for UI formatting only. Not public DEXOMO deployments.";
 
 /** Fixture metadata only. Not a claim that preview markets are deployed on this chain. */
 export const PREVIEW_SEED_CHAIN_ID = 31337;
@@ -176,7 +176,7 @@ function market(input: {
 export const PREVIEW_MARKETS: Record<PreviewSeedMarketKey, PreviewSeedMarket> = {
   curve: market({
     key: "curve",
-    name: "PairFi Preview Curve",
+    name: "DEXOMO Preview Curve",
     symbol: "PVC",
     token: DEMO.pvc,
     bondingCurve: DEMO.curvePvc,
@@ -187,7 +187,7 @@ export const PREVIEW_MARKETS: Record<PreviewSeedMarketKey, PreviewSeedMarket> = 
   }),
   v2: market({
     key: "v2",
-    name: "PairFi Preview V2",
+    name: "DEXOMO Preview V2",
     symbol: "PV2",
     token: DEMO.pv2,
     bondingCurve: DEMO.curvePv2,
@@ -198,7 +198,7 @@ export const PREVIEW_MARKETS: Record<PreviewSeedMarketKey, PreviewSeedMarket> = 
   }),
   v4: market({
     key: "v4",
-    name: "PairFi Preview V4",
+    name: "DEXOMO Preview V4",
     symbol: "PV4",
     token: DEMO.pv4,
     bondingCurve: DEMO.curvePv4,
@@ -280,5 +280,5 @@ export function previewSearchNeedles(): string[] {
 }
 
 export function demoTokenDescription(name: string): string {
-  return `${PREVIEW_DEMO_NOTICE}. ${name} is preview fixture data for UI inspection, not a publicly deployed PairFi market.`;
+  return `${PREVIEW_DEMO_NOTICE}. ${name} is preview fixture data for UI inspection, not a publicly deployed DEXOMO market.`;
 }

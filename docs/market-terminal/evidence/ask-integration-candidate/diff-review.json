@@ -1,0 +1,55 @@
+{
+  "base": "c000cf54f52c14289a2b68ee639f2ef79acce107",
+  "preExistingFailures": [
+    {
+      "suite": "pair-layout",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /Token CA/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "components/pair-hero.tsx",
+      "sourceIdentical": true,
+      "candidateLog": "pair-layout.txt",
+      "baseLog": "baseline-pair-layout.txt"
+    },
+    {
+      "suite": "pair-graph",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /getPairGraph/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "app/api/discovery/graph/[address]/route.ts",
+      "sourceIdentical": true,
+      "candidateLog": "pair-graph.txt",
+      "baseLog": "baseline-pair-graph.txt"
+    },
+    {
+      "suite": "pair-passport",
+      "classification": "PRE-EXISTING",
+      "assertion": "The input did not match the regular expression /No trade history yet/. Input:",
+      "sameAssertionOnVerifiedBase": true,
+      "file": "app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx",
+      "sourceIdentical": false,
+      "candidateLog": "pair-passport.txt",
+      "baseLog": "baseline-pair-passport.txt"
+    }
+  ],
+  "protectedPathsUnchanged": [
+    "lib/db.ts",
+    "lib/agents/db.ts",
+    "lib/intel/transfers/db.ts",
+    "lib/auth",
+    "lib/agents/strategy",
+    "prisma",
+    "lib/trading",
+    "contracts",
+    "next.config.ts",
+    "pnpm-lock.yaml",
+    "app/(public)/portfolio",
+    "app/(public)/launch",
+    "components/agents/live/pair-builder-panel.tsx"
+  ],
+  "sourceFeatureCodeDifference": [
+    "scripts/validate-ask-trader-ui.ts",
+    "scripts/validate-live-agents-v1.ts"
+  ],
+  "additionalEvidenceChanges": "New candidate validation artifacts; whitespace-only normalization of inherited UI build/lint/typecheck logs."
+}

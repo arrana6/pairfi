@@ -1,0 +1,21 @@
+{
+  "classification": "STATIC / CODE REVIEW",
+  "integrationAutoDeploy": false,
+  "nativeTransport": "UNCHANGED",
+  "terminalFederation": "UNCHANGED",
+  "statementTimeoutMs": 3500,
+  "apiDeadlineMs": 4800,
+  "dbPoolMax": 1,
+  "dbDefaultReadOnly": true,
+  "productionDatabaseWrites": 0,
+  "oracleDatabaseWrites": 0,
+  "awsChanges": 0,
+  "vercelEnvironmentChanges": 0,
+  "existingBearerTokenChanges": 0,
+  "blockchainTransactions": 0,
+  "universalIndexerWork": false,
+  "hostedAcceptance": "NOT RUN",
+  "deployment": "NOT RUN",
+  "schemaValidation": "PASS",
+  "fixtureIndexValid": true
+}

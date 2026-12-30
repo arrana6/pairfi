@@ -113,8 +113,9 @@ export function venueChipLabel(input: {
   venueId?: string | null;
 }): string {
   const raw = venueLabel(input);
-  if (raw === "PAIRFI") return "PairFi";
+  if (raw === "PAIRFI") return "DEXOMO";
   if (raw === "UNISWAP V4") return "Uniswap V4";
+  if (raw === "UNISWAP V3") return "Uniswap V3";
   if (raw === "UNISWAP V2") return "Uniswap V2";
   return raw;
 }
@@ -133,6 +134,12 @@ export function venueLabel(input: {
   }
   if (classification === CLASSIFICATION.UNISWAP_V4 || venueId === "uniswap-v4" || nameUpper.includes("UNISWAP V4")) {
     return "UNISWAP V4";
+  }
+  if (venueId === "uniswap-v3" || nameUpper.includes("UNISWAP V3")) {
+    return "UNISWAP V3";
+  }
+  if (venueId === "uniswap-v3" || nameUpper.includes("UNISWAP V3")) {
+    return "UNISWAP V3";
   }
   if (classification === "UNISWAP_V2" || venueId === "uniswap-v2" || nameUpper.includes("UNISWAP V2")) {
     return "UNISWAP V2";

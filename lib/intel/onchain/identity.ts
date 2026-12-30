@@ -13,7 +13,7 @@ export function buildTokenIdentity(
   if (!asset && !pairFi) {
     return {
       availability: AVAILABILITY.NOT_AVAILABLE,
-      unavailableReason: "Token identity is not present in the PairFi index.",
+      unavailableReason: "Token identity is not present in the DEXOMO index.",
       chainId: bundle.chainId,
       address: bundle.tokenAddress,
       checksumAddress: safeChecksum(bundle.tokenAddress),
@@ -49,7 +49,7 @@ export function buildTokenIdentity(
     blockNumber: createdBlock ?? undefined,
     timestamp: createdAt ?? undefined,
     txHash: createdTxHash ?? undefined,
-    title: "Token identity from PairFi index",
+    title: "Token identity from DEXOMO index",
     rawFact: `Indexed token ${checksum}${name ? ` name=${name}` : ""}${symbol ? ` symbol=${symbol}` : ""}${decimals != null ? ` decimals=${decimals}` : ""}${totalSupply ? ` totalSupply=${totalSupply}` : ""}.`,
     structuredFact: {
       address,

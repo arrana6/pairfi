@@ -1,0 +1,12 @@
+[
+  {
+    "suite": "build-safe",
+    "command": [
+      "pnpm",
+      "build:safe"
+    ],
+    "exitCode": 0,
+    "seconds": 92.24,
+    "log": "build-safe.txt"
+  }
+]

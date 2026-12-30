@@ -37,6 +37,7 @@ export function createReadOnlyContractReader(input: {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
         signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
       });
       if (!response.ok) throw new Error("rpc http status");
       const parsed = JSON.parse(await readLimitedBody(response, maxBodyBytes)) as {

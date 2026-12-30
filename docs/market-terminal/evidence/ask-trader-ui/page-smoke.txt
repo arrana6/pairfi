@@ -1,0 +1,2 @@
+PASS [FIXTURE] Built native market page → visible Ask entry → exact chain 46630 → evidence, anonymous
+PASS [FIXTURE] Built v4 market page → visible Ask entry → exact chain 4663 → evidence, anonymous

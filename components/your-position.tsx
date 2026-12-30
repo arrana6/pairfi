@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { useAccount } from "wagmi";
+import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { formatUnits, type Address } from "viem";
 import type { Market } from "@/lib/api/types";
 import { usePairPosition } from "@/hooks/use-api";
@@ -18,9 +18,9 @@ import { cn } from "@/lib/utils";
 const USD_SCALE = 18;
 
 export function YourPosition({ market: m, className }: { market: Market; className?: string }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, walletMismatch } = useTransactionWallet();
   const { data, isFetching } = usePairPosition(m.pairId, address);
-  const { data: onChain } = useTokenBalance(m.base.address as Address);
+  const { data: onChain } = useTokenBalance(address ? (m.base.address as Address) : undefined, address);
 
   const view = useMemo(() => {
     if (!isConnected || !address) return null;
@@ -39,7 +39,7 @@ export function YourPosition({ market: m, className }: { market: Market; classNa
     <div className={cn("flex flex-col gap-2 rounded-md border bg-card p-3", className)}>
       <p className="kicker">Your position</p>
       {!isConnected || !address ? (
-        <p className="text-sm text-muted-foreground">Connect wallet to view your position.</p>
+        <p className="text-sm text-muted-foreground">{walletMismatch ? "Choose wallet to view your position." : "Sign in to view your position."}</p>
       ) : !view || (view.kind === "empty" && onChain === undefined && !data) ? (
         <p className="text-sm text-muted-foreground">Loading position…</p>
       ) : view.kind === "empty" ? (

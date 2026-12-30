@@ -21,7 +21,7 @@ function deploymentPath(chainId: number, cwd = process.cwd()): string {
 
 export function missingDeploymentMessage(chainId: number): string {
   return (
-    `Missing PairFi deployment artifact for chain ${chainId}. ` +
+    `Missing DEXOMO deployment artifact for chain ${chainId}. ` +
     `Expected contracts/deployments/${chainId}.json with real addresses deployed on that chain. ` +
     `Do not fall back to Anvil (31337). Local development remains available with NEXT_PUBLIC_CHAIN_ID=31337.`
   );

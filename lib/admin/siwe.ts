@@ -2,7 +2,7 @@ import { getAddress, type Address, type Hex } from "viem";
 import { createSiweMessage } from "viem/siwe";
 
 export const ADMIN_SIWE_STATEMENT =
-  "Sign in to the PairFi admin control center. This signature does not send a transaction.";
+  "Sign in to the DEXOMO admin control center. This signature does not send a transaction.";
 
 export const ADMIN_NONCE_PATTERN = /^[a-zA-Z0-9]{8,}$/;
 
@@ -182,7 +182,7 @@ export function userMessageForAuthCode(code: AdminAuthFailCode | string): string
     case "SIGNER_MISMATCH":
       return "Connected wallet changed. Please reconnect.";
     case "CHAIN_MISMATCH":
-      return "Wrong network. Switch your wallet to the configured PairFi chain and try again.";
+      return "Wrong network. Switch your wallet to the configured DEXOMO chain and try again.";
     default:
       return "Admin authentication failed.";
   }
@@ -230,7 +230,7 @@ export function mapAdminLoginError(err: unknown): string {
     return "Connected wallet changed. Please reconnect.";
   }
   if (/ConnectorChainMismatch|chain mismatch|wrong network|ChainMismatch/i.test(combined)) {
-    return "Wrong network. Switch your wallet to the configured PairFi chain and try again.";
+    return "Wrong network. Switch your wallet to the configured DEXOMO chain and try again.";
   }
   if (/Unable to request wallet signature|no_wallet_client/i.test(combined)) {
     return "Unable to request wallet signature.";

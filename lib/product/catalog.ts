@@ -102,7 +102,7 @@ export const ILLUSTRATIVE_PAIRS = [
  */
 export const RELATIVE_FORMULA_PREVIEW = {
   label: "Formula preview",
-  disclaimer: "Illustrative numbers for the PairFi identity. Not a live market and not indexed data.",
+  disclaimer: "Illustrative numbers for the DEXOMO identity. Not a live market and not indexed data.",
   token: { symbol: "PEPE", returnPct: 42.8 },
   quote: { symbol: "NVDA", returnPct: 8.4 },
   relativePct: 34.4,

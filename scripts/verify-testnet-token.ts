@@ -1,5 +1,5 @@
 /**
- * Verify a PairFi-created token on Robinhood Chain Testnet Blockscout.
+ * Verify a DEXOMO-created token on Robinhood Chain Testnet Blockscout.
  *
  * Read-only wrt chain state: no wallet, no private key, no broadcast.
  * Explorer verification is an HTTP API call, not a transaction.

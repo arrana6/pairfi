@@ -41,7 +41,7 @@ export default function AdminAssets() {
       <PageHeader title="Quote assets" description="Lifecycle: add (ASSET_MANAGER) → PENDING → approve (RISK_MANAGER) → ACTIVE. Pause/unpause by RISK_MANAGER; deprecate and oracle changes by the timelocked super admin.">
         <AddAssetDialog onDone={() => refetch()} />
       </PageHeader>
-      <Panel title="Launched PairFi tokens" className="mb-5">
+      <Panel title="Launched DEXOMO tokens" className="mb-5">
         <AdminTable columns={["Token", "Contract", "Creator", "Markets"]} minWidth={720}>
           {isLoading && <EmptyRow colSpan={4}>Loading…</EmptyRow>}
           {!isLoading && !(data?.launchedTokens?.length) && <EmptyRow colSpan={4}>No launched tokens indexed yet.</EmptyRow>}

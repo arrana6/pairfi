@@ -21,6 +21,10 @@ import type { ChainRead } from "../lib/agents/live/builder/chain-reader";
 import type { ChainSnapshot } from "../lib/agents/live/builder/preflight";
 import type { QuoteCandidate } from "../lib/agents/live/scout/signals";
 import { agentsHealthBody, handleAgentsRequest } from "./agents/server";
+import { reviewerFromAdmin, signReviewerContext } from "../lib/agents/live/review/authority";
+import { setReviewDepsForTests } from "../lib/agents/live/review/service";
+import { createMemoryReviewStore } from "../lib/agents/live/review/store";
+import { action as reviewAction, BASE_2 as REVIEW_BASE_2, createHarness as createReviewHarness, manualInput as reviewManualInput } from "./agents-human-review/fixtures";
 
 /**
  * Exact Prisma delegate names. A trailing word boundary keeps `asset` from
@@ -237,7 +241,8 @@ function memoryDatabase() {
         const row = proposals.find((item) => item.id === args.where.id);
         return row ? { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null } : null;
       },
-      async create(args: { data: ProposalRow }) {
+      async findUniqueOrThrow(args: { where: { id: string } }) { const row = proposals.find((item) => item.id === args.where.id)!; return { ...row, suggestion: suggestions.find((item) => item.id === row.suggestionId) ?? null }; },
+      async createMany(args: { data: ProposalRow }) {
         const row = {
           ...args.data,
           createdAt: args.data.createdAt ?? now,
@@ -245,7 +250,7 @@ function memoryDatabase() {
           suggestion: suggestions.find((item) => item.id === args.data.suggestionId) ?? null,
         };
         proposals.push(row);
-        return row;
+        return { count: 1 };
       },
       async update(args: { where: { id: string }; data: Partial<ProposalRow> }) {
         const row = proposals.find((item) => item.id === args.where.id);
@@ -325,29 +330,105 @@ try {
   assert.notEqual((blocked?.report.checks.find((check) => check.id === "primary-graduated")?.state), "pass");
 
   setAgentsChainReaderForTests(async () => chain());
+  // A30 (human review journey): legacy approve/reject routes share the authenticated, versioned review
+  // service. A syntactically valid x-pairfi-admin-wallet header is no longer authority by itself.
+  setReviewDepsForTests({ store: createMemoryReviewStore() });
+  const serviceEnv = { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" };
   const denied = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${suggestionId}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
-  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
+  }), Buffer.from("{}"), serviceEnv);
   assert.equal(denied.status, 403);
-  const approved = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
+  const walletOnly = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
     "x-pairfi-admin-wallet": admin,
-  }), Buffer.from("{}"), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(approved.status, 200);
-  assert.equal((approved.body as { storedStatus: string }).storedStatus, "AWAITING_CREATOR");
-
-  const second = await startPairBuilder({ baseToken: base, quoteAsset: usdg, caller: creator, now });
-  const rejected = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(second.id)}/reject`, {
+  }), Buffer.from("{}"), serviceEnv);
+  assert.equal(walletOnly.status, 403);
+  assert.equal((walletOnly.body as { code: string }).code, "REVIEWER_CONTEXT_REQUIRED");
+  const reviewerCtx = reviewerFromAdmin({ wallet: admin, sessionId: "validator-session", onChainRoles: { ASSET_MANAGER_ROLE: true } }, new Date());
+  const signedFor = (proposalId: string, operation: string, requestId: string) => signReviewerContext(reviewerCtx, { proposalId, operation, requestId }, token, new Date());
+  const missingPreconditions = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/approve`, {
     authorization: `Bearer ${token}`,
     "x-pairfi-preview-host": "127.0.0.1:4192",
-    "x-pairfi-admin-wallet": admin,
-  }), Buffer.from(JSON.stringify({ reason: "Not this quote." })), { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
-  assert.equal(rejected.status, 200);
-  assert.equal((rejected.body as { storedStatus: string }).storedStatus, "REJECTED");
+    "x-pairfi-request-id": "req-legacy-approve",
+    "x-pairfi-reviewer-context": signedFor(proposal.id, "legacy-approve", "req-legacy-approve"),
+  }), Buffer.from("{}"), serviceEnv);
+  assert.equal(missingPreconditions.status, 428);
+  const wrongBinding = await handleAgentsRequest(request("POST", `/api/agents/suggestions/${encodeURIComponent(proposal.id)}/reject`, {
+    authorization: `Bearer ${token}`,
+    "x-pairfi-preview-host": "127.0.0.1:4192",
+    "x-pairfi-request-id": "req-legacy-reject",
+    "x-pairfi-reviewer-context": signedFor(proposal.id, "legacy-approve", "req-legacy-reject"),
+  }), Buffer.from(JSON.stringify({ reason: "Not this quote." })), serviceEnv);
+  assert.equal(wrongBinding.status, 403);
+  // No legacy bypass: the stored Pair Builder row is unchanged by any of these calls.
+  assert.equal(memory.proposals.find((row) => row.id === proposal.id)?.status, "AWAITING_APPROVAL");
 
-  setNativeCatalogForTests(async () => ({ available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] }));
+  // Positive server boundary: a signed, request-bound reviewer context plus a valid versioned envelope decides a
+  // proposal through handleAgentsRequest(). The store is seeded through the same boundary (owner submission and
+  // reviewer revalidation). x-pairfi-admin-wallet is sent with a different wallet and must be ignored.
+  {
+    const harness = createReviewHarness();
+    setReviewDepsForTests(harness.deps);
+    const reviewOwner = `usr_${"b".repeat(64)}`;
+    const decoyWallet = "0xdec0000000000000000000000000000000000001";
+    let seq = 0;
+    const call = async (method: string, path: string, operation: string | null, proposalId: string | null, payload?: unknown, extra: Record<string, string> = {}) => {
+      const requestId = `req-boundary-${++seq}`;
+      const headers: Record<string, string> = { authorization: `Bearer ${token}`, "x-pairfi-preview-host": "127.0.0.1:4192", "x-pairfi-request-id": requestId, ...extra };
+      if (operation) headers["x-pairfi-reviewer-context"] = signedFor(proposalId as string, operation, requestId);
+      return handleAgentsRequest(request(method, path, headers), payload === undefined ? undefined : Buffer.from(JSON.stringify(payload)), serviceEnv);
+    };
+    const signedProposalCall = (method: string, id: string, suffix: string, operation: string, payload?: unknown, extra?: Record<string, string>) =>
+      call(method, `/api/agents/proposals/${encodeURIComponent(id)}${suffix}`, operation, id, payload, extra);
+    const submit = async (overrides: Parameters<typeof reviewManualInput>[0]) => {
+      const res = await call("POST", "/api/agents/proposals", null, null, reviewManualInput(overrides), { "x-pairfi-agent-owner": reviewOwner });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return (res.body as { proposalId: string }).proposalId;
+    };
+    type Detail = { decision: string; stateVersion: number; evidenceDigest: string; latestValidation: { id: string } | null };
+    const detail = async (id: string) => {
+      const res = await signedProposalCall("GET", id, "?revision=1", "detail");
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body as Detail;
+    };
+
+    // A) APPROVED
+    const approveId = await submit({});
+    const revalidated = await signedProposalCall("POST", approveId, "/revalidate", "revalidate", { revision: 1 });
+    assert.equal(revalidated.status, 200, JSON.stringify(revalidated.body));
+    const before = await detail(approveId);
+    assert.equal(before.decision, "PENDING");
+    assert.ok(before.latestValidation, "a passing validation of this revision exists");
+    const envelope = { revision: 1, expectedVersion: before.stateVersion, evidenceDigest: before.evidenceDigest, validationId: before.latestValidation!.id, idempotencyKey: "boundary-approve-1" };
+    const approved = await signedProposalCall("POST", approveId, "/approve", "approve", envelope, { "x-pairfi-admin-wallet": decoyWallet });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    assert.equal((approved.body as { decision: string }).decision, "APPROVED");
+    assert.equal((approved.body as { signing: unknown }).signing, null, "approval never returns signing authority");
+    assert.equal((await detail(approveId)).decision, "APPROVED");
+    const approvedEvents = Object.values(harness.store.snapshot().events).filter((e) => e.proposalId === approveId && e.action === "APPROVED");
+    assert.equal(approvedEvents.length, 1, "exactly one APPROVED audit event");
+    assert.equal(approvedEvents[0].actor, reviewerCtx.wallet, "decision attributed to the signed context, not x-pairfi-admin-wallet");
+    // The envelope bound to approve cannot be replayed as a reject.
+    const replay = await call("POST", `/api/agents/proposals/${encodeURIComponent(approveId)}/reject`, null, null, { revision: 1, expectedVersion: before.stateVersion, idempotencyKey: "x", reasonCode: "OTHER", reason: "no" }, { "x-pairfi-reviewer-context": signedFor(approveId, "approve", "req-replay"), "x-pairfi-request-id": "req-replay" });
+    assert.equal(replay.status, 403);
+
+    // B) REJECTED
+    const rejectId = await submit({ action: reviewAction({ baseToken: REVIEW_BASE_2 }) });
+    const pending = await detail(rejectId);
+    assert.equal(pending.decision, "PENDING");
+    const rejected = await signedProposalCall("POST", rejectId, "/reject", "reject", { revision: 1, expectedVersion: pending.stateVersion, idempotencyKey: "boundary-reject-1", reasonCode: "MARKET_NOT_SUITABLE", reason: "Quote liquidity is too thin." }, { "x-pairfi-admin-wallet": decoyWallet });
+    assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+    assert.equal((rejected.body as { decision: string }).decision, "REJECTED");
+    assert.equal((await detail(rejectId)).decision, "REJECTED");
+    const rejectedEvents = Object.values(harness.store.snapshot().events).filter((e) => e.proposalId === rejectId && e.action === "REJECTED");
+    assert.equal(rejectedEvents.length, 1);
+    assert.equal(rejectedEvents[0].actor, reviewerCtx.wallet);
+  }
+  setReviewDepsForTests(null);
+
+  setNativeCatalogForTests(async () => ({ available: false, reason: "DEXOMO native API is unavailable.", pairs: [], quotes: [] }));
   const unavailable = await listSuggestions({ now });
   assert.equal(unavailable.available, false);
   assert.equal(unavailable.suggestions.length, 0);
@@ -357,12 +438,11 @@ try {
     "x-pairfi-preview-host": "127.0.0.1:4192",
   }), undefined, { ...process.env, PAIRFI_AGENTS_API_TOKEN: token, PAIRFI_AGENTS_LOCAL_TEST: "1" });
   assert.equal(dyor.status, 200);
-  assert.equal((dyor.body as { invented: boolean }).invented, false);
-  assert.equal((dyor.body as { dataAvailability: { holderConcentration: string } }).dataAvailability.holderConcentration, "unavailable");
+  assert.equal((dyor.body as { source: string }).source, "unavailable");
   assert.equal(JSON.stringify(dyor.body).includes("0.2"), false);
 
   const template = getTemplate("rwa-scout");
-  const owner = "own_11111111-1111-4111-8111-111111111111";
+  const owner = "usr_" + "1".repeat(64);
   const draft = {
     templateId: template.id,
     name: "Early RWA Hunter",

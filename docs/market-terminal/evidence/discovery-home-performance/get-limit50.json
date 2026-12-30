@@ -1,0 +1,32 @@
+{
+  "classification": "HISTORICAL REPLAY",
+  "results": [
+    {
+      "venue": "all",
+      "status": 200,
+      "rows": 50,
+      "ms": 27.910415999940597,
+      "v2": 3,
+      "v4": 47,
+      "nextOffset": 50
+    },
+    {
+      "venue": "uniswap-v2",
+      "status": 200,
+      "rows": 50,
+      "ms": 52.43579199668602,
+      "v2": 50,
+      "v4": 0,
+      "nextOffset": 50
+    },
+    {
+      "venue": "uniswap-v4",
+      "status": 200,
+      "rows": 50,
+      "ms": 15.035709002404474,
+      "v2": 0,
+      "v4": 50,
+      "nextOffset": 50
+    }
+  ]
+}

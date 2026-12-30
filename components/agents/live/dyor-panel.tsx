@@ -40,7 +40,7 @@ export function DyorAgentPanel({ context }: { context: DyorContext }) {
       setReport(body as DyorReport);
     } catch (err) {
       setReport(null);
-      setMessage(err instanceof Error ? err.message : "DYOR is unavailable. PairFi stays usable.");
+      setMessage(err instanceof Error ? err.message : "DYOR is unavailable. DEXOMO stays usable.");
     } finally {
       setLoading(false);
     }

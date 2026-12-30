@@ -1,7 +1,9 @@
+import { getIndexedAnalytics, indexedScope } from "@/lib/analytics/indexed";
+import { scope, observedSum, weightedReturn, type MetricCoverage } from "@/lib/analytics/coverage";
 import { prisma } from "@/lib/db";
 import { serializeTrade } from "@/lib/api/serialize";
 import { classifyGraduationKind, holderProtocolLabel, matchesGraduationSearch, protocolExcludedWallets } from "@/lib/graduation";
-import { listMarkets as listIndexerMarkets, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
+import { listMarkets as listIndexerMarkets, marketWhere, marketQueryPlan, pairInclude, sortMarkets, summarize, type MarketSort } from "@/lib/api/markets";
 import { getHomeStats as getIndexerStats } from "@/lib/api/stats";
 import { correlation, normalizedSeries, relativePerformance } from "@/lib/analytics/relative";
 import { marketHealth } from "@/lib/analytics/health";
@@ -12,6 +14,25 @@ import { readOnchainRegistryAssets } from "@/lib/chain/registry-assets.server";
 import { liveChainId, liveExplorerUrl, WETH_ROBINHOOD } from "@/lib/data/config";
 import { dataMode, isLiveData, previewLockTrading, v4TradingEnabled } from "@/lib/data/mode";
 import { indexerFollowsLiveFactory } from "@/lib/indexer/live-factory";
+import {
+  chartHistoryAfterSuppression,
+  combinedRecoveryView,
+  recoveryHidesPostAncestor,
+  recoveryViewFromRow,
+  suppressGappedCandles,
+  tradeFallsInGap,
+  tradeIsCanonical,
+  type HistoryGapStamp,
+  type RecoveryView,
+} from "@/lib/indexer/chart-gaps";
+import {
+  activeTokenQuarantineExclusion,
+  isQuarantineStorageError,
+  publicNativePairWhere,
+  QUARANTINE_PUBLIC_UNAVAILABLE,
+  quarantineHidesMarket,
+  QuarantineUnavailableError,
+} from "@/lib/indexer/public-quarantine";
 import { findLaunchedToken, normalizeTokenAddress, TOKEN_NOT_FOUND_MESSAGE } from "@/lib/indexer/launched-token";
 import { cached, cacheKey } from "@/lib/data/cache";
 import { geckoListPools, geckoOhlcv, geckoPool, geckoSearchPools, geckoToken, geckoTrades, coingeckoTokenPrices, coingeckoSimplePrice } from "@/lib/data/providers/coingecko";
@@ -21,7 +42,7 @@ import { blockscoutTokenHolders } from "@/lib/data/providers/blockscout";
 import { CHART_CANDLE_LIMIT, CHART_TRADE_FETCH_LIMIT } from "@/lib/chart/config";
 import { chartHistory } from "@/lib/chart/history";
 import { aggregateOhlcv, ohlcvToApiCandle } from "@/lib/chart/ohlcv";
-import { NARRATIVE_DEFS, isStableSymbol } from "@/lib/data/classify";
+import { NARRATIVE_DEFS } from "@/lib/data/classify";
 import { gtTradesToTrades, livePoolToMarket, liveTokenToAsset, mergePools, ohlcvToCandles, relativeFromChanges } from "@/lib/data/normalize";
 import type {
   AssetDetailResult,
@@ -45,6 +66,24 @@ const ZERO = "0x0000000000000000000000000000000000000000";
 
 function meta(sources: string[], warnings: string[] = []): DataMeta {
   return { mode: dataMode(), sources, generatedAt: new Date().toISOString(), warnings, chainId: isLiveData() ? liveChainId() : Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID) };
+}
+
+
+async function nativeVisibility(pairId: string): Promise<"visible" | "hidden" | "absent" | "unavailable"> {
+  try {
+    const pair = await prisma.pair.findUnique({
+      where: { pairId },
+      select: {
+        quarantine: { select: { releasedAt: true } },
+        base: { select: { quarantine: { select: { releasedAt: true } } } },
+      },
+    });
+    if (!pair) return "absent";
+    return quarantineHidesMarket(pair.quarantine, pair.base.quarantine) ? "hidden" : "visible";
+  } catch (err) {
+    if (isQuarantineStorageError(err)) return "unavailable";
+    throw err;
+  }
 }
 
 function demoMeta(): DataMeta {
@@ -158,7 +197,6 @@ async function enrichQuoteMetrics(pools: LivePool[], sources: string[]): Promise
     if (p.change24h === null && bp?.usd_24h_change !== undefined) p.change24h = bp.usd_24h_change;
     if (p.quotePriceUsd === null && qp) p.quotePriceUsd = qp.usd;
     if (p.quoteChange24h === null && qp?.usd_24h_change !== undefined) p.quoteChange24h = qp.usd_24h_change;
-    if (p.quoteChange24h === null && isStableSymbol(p.quote.symbol)) p.quoteChange24h = 0;
     if (isWethAddress(p.quote.address) && ethRow) {
       if (p.quoteChange24h === null && ethRow.usd_24h_change !== undefined) p.quoteChange24h = ethRow.usd_24h_change;
       if (p.quotePriceUsd === null && Number.isFinite(ethRow.usd)) p.quotePriceUsd = ethRow.usd;
@@ -172,6 +210,7 @@ function cmcApiNote(): boolean {
 
 async function liveMarkets(): Promise<{ markets: Market[]; sources: string[]; warnings: string[] }> {
   const { pools, sources, warnings } = await loadLiveCatalog();
+  if (!pools.length && (warnings.length || sources.includes("none"))) throw new Error("Live market data is unavailable");
   return { markets: pools.map(livePoolToMarket), sources, warnings };
 }
 
@@ -223,14 +262,20 @@ export async function serviceListMarkets(opts: {
 }): Promise<MarketListResult> {
   if (!isLiveData()) {
     const markets = withSource(await listIndexerMarkets(opts));
-    return { markets, count: markets.length, meta: demoMeta() };
+    const totalMatching = await prisma.pair.count({ where: marketWhere(opts) });
+    const plan = marketQueryPlan(opts);
+    const coverage = indexedScope("Current state / 24h", markets.length, totalMatching, "SAMPLED",
+      plan.databaseOrder ? "Display page ordered across all matching indexed markets; count is returned rows, totalMatching is the denominator."
+        : `Ranked within at most ${plan.take} highest-volume candidates; not a global ranking.`);
+    return { markets, count: markets.length, totalMatching, meta: { ...demoMeta(), coverage } };
   }
   const { markets, sources, warnings } = await liveMarkets();
   if (!markets.length && sources.includes("none")) {
     throw new Error("Live market data is unavailable. Robinhood providers returned no pairs.");
   }
   const filtered = filterSort(markets, opts);
-  return { markets: filtered, count: filtered.length, meta: meta(sources, warnings) };
+  return { markets: filtered, count: filtered.length, meta: { ...meta(sources, warnings),
+    coverage: scope("SOURCE_LIMITED", sources.join(", "), "Returned provider catalog", "Provider observation", filtered.length, null, "Bounded provider catalog; protocol-wide coverage is unknown.") } };
 }
 
 async function findLivePool(pairId: string): Promise<LivePool | null> {
@@ -239,7 +284,7 @@ async function findLivePool(pairId: string): Promise<LivePool | null> {
   const hit = catalog.pools.find((p) => p.pairId === id || p.address === id);
   if (hit) return hit;
   const fresh = await geckoPool(id);
-  if (!fresh) return null;
+  if (!fresh) throw new Error("Market lookup is unavailable");
   const sources = [...catalog.sources];
   await enrichQuoteMetrics([fresh], sources);
   return fresh;
@@ -248,6 +293,9 @@ async function findLivePool(pairId: string): Promise<LivePool | null> {
 export async function serviceGetMarket(pairId: string): Promise<MarketDetailResult | null> {
   const id = pairId.toLowerCase();
   if (!isLiveData()) {
+    const visibility = await nativeVisibility(id);
+    if (visibility === "unavailable") throw new QuarantineUnavailableError();
+    if (visibility !== "visible") return null;
     const pair = await prisma.pair.findUnique({ where: { pairId: id }, include: pairInclude });
     if (!pair) return null;
     const [summary, sinceLaunch, corr, tradesLast24h] = await Promise.all([
@@ -301,12 +349,15 @@ export async function serviceGetMarket(pairId: string): Promise<MarketDetailResu
   };
 }
 
-export async function serviceChart(pairId: string, bucket: string, limit: number): Promise<ChartResult | { error: string }> {
+export async function serviceChart(pairId: string, bucket: string, limit: number): Promise<ChartResult | { error: string; status?: number }> {
   if (!BUCKETS[bucket]) return { error: `Unsupported bucket. Use one of ${Object.keys(BUCKETS).join(", ")}` };
   const id = pairId.toLowerCase();
   const cap = Math.min(Math.max(limit, 1), CHART_CANDLE_LIMIT * 5);
   if (!isLiveData()) {
-    const [rows, trades, pair] = await Promise.all([
+    const visibility = await nativeVisibility(id);
+    if (visibility === "unavailable") return { error: QUARANTINE_PUBLIC_UNAVAILABLE, status: 503 };
+    if (visibility === "hidden") return { error: "This market is not on the canonical chain." };
+    const [rows, trades, pair, gapRows, recoveryRows] = await Promise.all([
       prisma.priceSnapshot.findMany({
         where: { pairId: id, bucket },
         orderBy: { timestamp: "desc" },
@@ -316,22 +367,41 @@ export async function serviceChart(pairId: string, bucket: string, limit: number
         where: { pairId: id },
         orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
         take: CHART_TRADE_FETCH_LIMIT,
-        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true, venue: true },
+        select: { timestamp: true, priceQuote: true, priceUsd: true, valueUsd: true, venue: true, blockNumber: true },
       }),
       prisma.pair.findUnique({ where: { pairId: id }, select: { tradeCount: true } }),
+      prisma.priceHistoryGap.findMany({ where: { pairId: id, bucket } }),
+      prisma.canonicalRecovery.findMany({
+        where: { projector: "native", chainId: LOCAL_CHAIN_ID, status: { not: "refused" } },
+        orderBy: { recordedAt: "desc" },
+      }),
     ]);
+    if (!pair) return { error: "Market lookup is unavailable" };
     rows.reverse();
-    const chronological = trades.slice().reverse();
+    const recovery: RecoveryView | null = combinedRecoveryView(recoveryRows.map(recoveryViewFromRow));
+    const gaps: HistoryGapStamp[] = gapRows.map((gap) => ({ bucket: gap.bucket, openTime: gap.openTime }));
+    const canonicalTrades = trades.filter((trade) => tradeIsCanonical(trade.blockNumber, recovery) && !tradeFallsInGap(trade.timestamp, gaps));
+    const chronological = canonicalTrades.slice().reverse();
     // Curve fills and later V4/V2 swaps share this pair id. Later venues extend the same series.
-    const tradeCandles = aggregateOhlcv(chronological, bucket).slice(-cap).map(ohlcvToApiCandle);
-    const history = chartHistory({
-      candleCount: tradeCandles.length,
-      indexedTrades: pair?.tradeCount ?? chronological.length,
-      fetchedTrades: chronological.length,
+    const aggregated = aggregateOhlcv(chronological, bucket).slice(-cap).map(ohlcvToApiCandle);
+    const tradeCandles = suppressGappedCandles(bucket, aggregated, gaps);
+    const hidden = new Set(gaps.map((gap) => gap.openTime.getTime()));
+    const visibleRows = rows.filter((row) => !hidden.has(row.timestamp.getTime()));
+    const suppressed = chartHistoryAfterSuppression({
+      gaps: gaps.length,
+      recoveryOpen: recoveryHidesPostAncestor(recovery),
+      dropped: canonicalTrades.length !== trades.length || tradeCandles.length !== aggregated.length,
     });
+    const history = suppressed === "incomplete"
+      ? "incomplete"
+      : chartHistory({
+          candleCount: tradeCandles.length,
+          indexedTrades: pair?.tradeCount ?? chronological.length,
+          fetchedTrades: chronological.length,
+        });
     return {
       bucket,
-      candles: rows.map((r) => ({
+      candles: visibleRows.map((r) => ({
         t: r.timestamp.toISOString(),
         o: r.open.toString(),
         h: r.high.toString(),
@@ -388,7 +458,7 @@ export async function serviceRelative(pairId: string, period: string): Promise<{
 
   const pool = await findLivePool(id);
   const token24 = pool?.change24h ?? null;
-  const quote24 = pool?.quoteChange24h ?? (pool && isStableSymbol(pool.quote.symbol) ? 0 : null);
+  const quote24 = pool?.quoteChange24h ?? null;
   const bucket = period === "1h" || period === "4h" ? "1h" : period === "24h" ? "1h" : "1d";
   const spec = bucket === "1h" ? ({ tf: "hour" as const, agg: 1 }) : ({ tf: "day" as const, agg: 1 });
   const rows = await geckoOhlcv(id, spec.tf, spec.agg, 400);
@@ -412,12 +482,34 @@ export async function serviceRelative(pairId: string, period: string): Promise<{
 export async function serviceTrades(pairId: string, limit: number): Promise<TradesResult> {
   const id = pairId.toLowerCase();
   if (!isLiveData()) {
-    const trades = await prisma.trade.findMany({
-      where: { pairId: id },
-      orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
-      take: limit,
+    const visibility = await nativeVisibility(id);
+    if (visibility === "unavailable") throw new QuarantineUnavailableError();
+    if (visibility === "hidden") return { trades: [], history: "incomplete", meta: demoMeta() };
+    const [trades, gapRows, recoveryRows] = await Promise.all([
+      prisma.trade.findMany({
+        where: { pairId: id },
+        orderBy: [{ timestamp: "desc" }, { logIndex: "desc" }],
+        take: limit,
+      }),
+      prisma.priceHistoryGap.findMany({ where: { pairId: id } }),
+      prisma.canonicalRecovery.findMany({
+        where: { projector: "native", chainId: LOCAL_CHAIN_ID, status: { not: "refused" } },
+        orderBy: { recordedAt: "desc" },
+      }),
+    ]);
+    const recovery: RecoveryView | null = combinedRecoveryView(recoveryRows.map(recoveryViewFromRow));
+    const gaps: HistoryGapStamp[] = gapRows.map((gap) => ({ bucket: gap.bucket, openTime: gap.openTime }));
+    const visible = trades.filter((trade) => tradeIsCanonical(trade.blockNumber, recovery) && !tradeFallsInGap(trade.timestamp, gaps));
+    const suppressed = chartHistoryAfterSuppression({
+      gaps: gaps.length,
+      recoveryOpen: recoveryHidesPostAncestor(recovery),
+      dropped: visible.length !== trades.length,
     });
-    return { trades: trades.map(serializeTrade), meta: demoMeta() };
+    return {
+      trades: visible.map(serializeTrade),
+      ...(suppressed === "incomplete" ? { history: "incomplete" as const } : {}),
+      meta: demoMeta(),
+    };
   }
   const pool = await findLivePool(id);
   const rows = await geckoTrades(id);
@@ -428,6 +520,9 @@ export async function serviceTrades(pairId: string, limit: number): Promise<Trad
 export async function serviceHolders(pairId: string, limit: number): Promise<HoldersResult | { error: string; status: number }> {
   const id = pairId.toLowerCase();
   if (!isLiveData()) {
+    const visibility = await nativeVisibility(id);
+    if (visibility === "unavailable") return { error: QUARANTINE_PUBLIC_UNAVAILABLE, status: 503 };
+    if (visibility === "hidden") return { error: "This market is not on the canonical chain.", status: 404 };
     const pair = await prisma.pair.findUnique({
       where: { pairId: id },
       select: { baseToken: true, bondingCurve: true, ammPool: true, totalSupply: true, v4Graduation: { select: { locker: true } } },
@@ -524,7 +619,7 @@ function filterAssets(assets: Asset[], status?: string | null, type?: string | n
 }
 
 /**
- * PairFi quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
+ * DEXOMO quote assets from the on-chain Asset Registry, enriched with indexer aggregates.
  * Used for Launch and for demo/testnet `/api/assets`. Never invents ticker cards.
  */
 async function serviceRegistryAssets(status?: string | null, type?: string | null): Promise<AssetListResult> {
@@ -571,9 +666,12 @@ async function serviceRegistryAssets(status?: string | null, type?: string | nul
     }
   }
 
+  const assets = filterAssets([...byAddress.values()], status, type);
   return {
-    assets: filterAssets([...byAddress.values()], status, type),
-    meta: meta(sources.length ? sources : ["none"], warnings),
+    assets,
+    meta: { ...meta(sources.length ? sources : ["none"], warnings),
+      coverage: scope("SOURCE_LIMITED", sources.join(", "), "Returned registry assets", "Latest registry/oracle observation",
+        assets.filter((a) => a.priceUsd !== null).length, assets.length, `Priced assets in this response. ${warnings.join(" ")}`) },
   };
 }
 
@@ -630,7 +728,9 @@ export async function serviceAssets(
   if (status) assets = assets.filter((a) => a.status === status);
   if (type) assets = assets.filter((a) => a.type === type);
   assets.sort((a, b) => Number(b.volumeTotalUsd) - Number(a.volumeTotalUsd));
-  return { assets, meta: meta(sources, warnings) };
+  return { assets, meta: { ...meta(sources, warnings), coverage: scope("SOURCE_LIMITED", sources.join(", "),
+    "Quote assets in the returned provider catalog", "Latest provider observation", assets.filter((a) => a.priceUsd !== null).length, null,
+    `Priced assets out of ${assets.length} returned quotes; full registry coverage unknown. ${warnings.join(" ")}`) } };
 }
 
 export async function serviceAsset(address: string): Promise<AssetDetailResult | { error: string; status: number }> {
@@ -836,81 +936,113 @@ export async function serviceCreator(wallet: string) {
   };
 }
 
-export async function serviceNarratives(): Promise<NarrativeListResult> {
-  if (!isLiveData()) {
-    const narratives = await prisma.narrative.findMany({ include: { pairs: true }, orderBy: { name: "asc" } });
-    const result: Narrative[] = [];
-    for (const n of narratives) {
-      const markets = await listIndexerMarkets({ narrative: n.slug, sort: "volume" });
-      const totalLiq = markets.reduce((s, m) => s + Number(m.liquidityUsd), 0);
-      let index: number | null = null;
-      if (markets.length && totalLiq > 0) {
-        index = markets.reduce((s, m) => s + (Number(m.change24h ?? 0) * Number(m.liquidityUsd)) / totalLiq, 0);
-      } else if (markets.length) {
-        index = markets.reduce((s, m) => s + Number(m.change24h ?? 0), 0) / markets.length;
-      }
-      result.push({
-        slug: n.slug,
-        name: n.name,
-        description: n.description,
-        marketCount: markets.length,
-        volume24hUsd: markets.reduce((s, m) => s + Number(m.volume24hUsd), 0),
-        liquidityUsd: totalLiq,
-        index24h: index,
-        topMarkets: withSource(markets.slice(0, 4)),
-      });
-    }
-    return { narratives: result, meta: demoMeta() };
-  }
-
-  const { markets, sources, warnings } = await liveMarkets();
-  const result: Narrative[] = NARRATIVE_DEFS.map((n) => {
-    const members = markets.filter((m) => m.narratives.includes(n.slug));
-    const totalLiq = members.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
-    let index: number | null = null;
-    const withChg = members.filter((m) => m.change24h !== null);
-    if (withChg.length && totalLiq > 0) {
-      index = withChg.reduce((s, m) => s + ((m.change24h ?? 0) * Number(m.liquidityUsd ?? 0)) / totalLiq, 0);
-    } else if (withChg.length) {
-      index = withChg.reduce((s, m) => s + (m.change24h ?? 0), 0) / withChg.length;
-    }
-    return {
-      slug: n.slug,
-      name: n.name,
-      description: n.description,
-      marketCount: members.length,
-      volume24hUsd: members.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0),
-      liquidityUsd: totalLiq,
-      index24h: index,
-      topMarkets: members.slice(0, 4),
-    };
-  });
-  return { narratives: result, meta: meta(sources, warnings) };
+function groupMetrics(group: string, count: number, liquidityCovered: number, volumeCovered: number, indexCovered?: number): Record<string, MetricCoverage> {
+  const volume = indexedScope("24h retained trades", volumeCovered, count, "RETENTION_LIMITED", "Full retained window is not verified.");
+  volume.completeness = volumeCovered === 0 && count > 0 ? "unavailable" : "unknown";
+  const metrics = {
+    marketCount: indexedScope("Current indexed state", count),
+    volume24hUsd: volume,
+    liquidityUsd: indexedScope("Latest indexed valuation", liquidityCovered, count, "SOURCE_LIMITED"),
+    ...(indexCovered === undefined ? {} : { index24h: indexedScope("24h", indexCovered, count, "RETENTION_LIMITED", "Liquidity-weighted return of full-window members with positive known liquidity. Unknown returns are excluded from both numerator and denominator.") }),
+    topMarkets: indexedScope("24h indexed volume counter", Math.min(count, 5), count, "SAMPLED", "Display list ordered across the full indexed group."),
+  };
+  for (const metric of Object.values(metrics)) metric.universe += `; ${group}`;
+  return metrics;
 }
 
-export async function serviceStats(): Promise<StatsResult> {
+function providerGroupMetrics(members: Market[], sources: string[], warnings: string[]) {
+  const metrics: Record<string, MetricCoverage> = {};
+  for (const key of ["marketCount", "assetCount", "volume24hUsd", "liquidityUsd", "index24h", "topMarkets"]) {
+    const included = key === "volume24hUsd" || key === "liquidityUsd" ? members.filter((m) => m[key] !== null).length
+      : key === "index24h" ? weightedReturn(members).included : members.length;
+    metrics[key] = scope("SOURCE_LIMITED", sources.join(", "), "Returned provider catalog members", key === "volume24hUsd" || key === "index24h" ? "Provider 24h window" : "Latest provider observation", included, null,
+      `${included}/${members.length} catalog members observed; protocol-wide coverage unknown. ${warnings.join(" ")}`);
+    if (warnings.length || included < members.length) metrics[key].completeness = "partial";
+    if (included === 0 && members.length > 0) metrics[key].completeness = "unavailable";
+  }
+  return metrics;
+}
+
+export async function serviceCategories() {
   if (!isLiveData()) {
-    const stats = await getIndexerStats();
+    const raw = await getIndexedAnalytics();
+    const categories = await Promise.all(raw.categories.map(async (c) => ({ ...c,
+      topMarkets: withSource(await listIndexerMarkets({ type: c.type, sort: "volume", limit: 5 })),
+      metrics: { ...groupMetrics(`Category ${c.type}`, c.marketCount, c.liquidityCovered, c.volumeCovered), assetCount: { ...indexedScope("Current indexed state", c.assetCount), universe: `Distinct quote assets used by visible markets in category ${c.type}` } },
+    })));
+    return { categories, meta: demoMeta() };
+  }
+  const { markets, sources, warnings } = await liveMarkets();
+  const categories = [...new Set(markets.map((m) => m.quote.type))].map((type) => {
+    const members = markets.filter((m) => m.quote.type === type);
+    return { type, marketCount: members.length, assetCount: new Set(members.map((m) => m.quote.address)).size,
+      volume24hUsd: observedSum(members.map((m) => m.volume24hUsd)), liquidityUsd: observedSum(members.map((m) => m.liquidityUsd)),
+      topMarkets: sortMarkets([...members], "volume").slice(0, 5), metrics: providerGroupMetrics(members, sources, warnings) };
+  });
+  return { categories, meta: meta(sources, warnings) };
+}
+
+export async function serviceNarratives(): Promise<NarrativeListResult> {
+  if (!isLiveData()) {
+    const raw = await getIndexedAnalytics();
+    const narratives: Narrative[] = await Promise.all(raw.narratives.map(async (n) => ({ ...n,
+      topMarkets: withSource(await listIndexerMarkets({ narrative: n.slug, sort: "volume", limit: 4 })),
+      metrics: { ...groupMetrics(`Narrative ${n.slug}`, n.marketCount, n.liquidityCovered, n.volumeCovered, n.indexCovered),
+        topMarkets: indexedScope("24h volume", Math.min(n.marketCount, 4), n.marketCount, "SAMPLED", "Display list ordered across the full indexed narrative.") },
+    })));
+    return { narratives, meta: demoMeta() };
+  }
+  const { markets, sources, warnings } = await liveMarkets();
+  // Public Data UX: partial provider catalogs are reported unavailable rather than served as narrative totals.
+  if (sources.includes("none") || warnings.length) throw new Error("Narrative source data is unavailable");
+  const narratives: Narrative[] = NARRATIVE_DEFS.map((n) => {
+    const members = markets.filter((m) => m.narratives.includes(n.slug));
+    return { slug: n.slug, name: n.name, description: n.description, marketCount: members.length,
+      volume24hUsd: observedSum(members.map((m) => m.volume24hUsd)), liquidityUsd: observedSum(members.map((m) => m.liquidityUsd)),
+      index24h: weightedReturn(members).value, topMarkets: sortMarkets([...members], "volume").slice(0, 4),
+      metrics: providerGroupMetrics(members, sources, warnings) };
+  });
+  return { narratives, meta: meta(sources, warnings) };
+}
+
+export async function serviceStats(options: { analyticsOnly?: boolean } = {}): Promise<StatsResult> {
+  if (!isLiveData()) {
+    const stats = await getIndexerStats(options);
     return { ...stats, trending: withSource(stats.trending), newMarkets: withSource(stats.newMarkets), topVolume: withSource(stats.topVolume), relativeWinners: withSource(stats.relativeWinners), meta: demoMeta() };
   }
   const { markets, sources, warnings } = await liveMarkets();
   const byVolume = [...markets].sort((a, b) => Number(b.volume24hUsd ?? 0) - Number(a.volume24hUsd ?? 0));
   const byNew = [...markets].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const byRelative = [...markets].filter((m) => m.relative24h !== null).sort((a, b) => Number(b.relative24h) - Number(a.relative24h));
-  const vol = markets.reduce((s, m) => s + Number(m.volume24hUsd ?? 0), 0);
-  const tvl = markets.reduce((s, m) => s + Number(m.liquidityUsd ?? 0), 0);
+  const vol = observedSum(markets.map((m) => m.volume24hUsd));
+  const tvl = observedSum(markets.map((m) => m.liquidityUsd));
   const quotes = new Set(markets.map((m) => m.quote.address));
   const tokens = new Set(markets.map((m) => m.base.address));
   const { assets } = await serviceAssets("ACTIVE");
   return {
     totals: {
-      volume24hUsd: markets.some((m) => m.volume24hUsd !== null) ? vol : null,
+      volume24hUsd: vol,
       volumeTotalUsd: null,
-      tvlUsd: markets.some((m) => m.liquidityUsd !== null) ? tvl : null,
+      tvlUsd: tvl,
       markets: markets.length,
       tokens: tokens.size,
       traders: null,
       quoteAssets: quotes.size,
+    },
+    analytics: {
+      metrics: Object.fromEntries(["volume24hUsd", "volumeTotalUsd", "tvlUsd", "markets", "tokens", "traders", "quoteAssets", "lifecycle", "byQuote", "relative", "quoteHealth", "discoveryLists"].map((key) => {
+        const field = key === "tvlUsd" ? "liquidityUsd" : key === "relative" ? "relative24h" : key === "volume24hUsd" ? key : null;
+        const included = field ? markets.filter((m) => m[field] !== null).length : markets.length;
+        const coverage = scope("SOURCE_LIMITED", sources.join(", "), "Returned provider catalog", key.includes("24h") || key === "relative" ? "Provider 24h window" : "Latest provider observation", included, null,
+          `${included}/${markets.length} catalog markets observed; protocol-wide coverage unknown. ${warnings.join(" ")}`);
+        if (warnings.length || included < markets.length) coverage.completeness = "partial";
+        if ((field && included === 0 && markets.length > 0) || key === "volumeTotalUsd" || key === "traders") coverage.completeness = "unavailable";
+        if (key === "lifecycle") coverage.note += " Provider DEX pools are mapped to GRADUATED; native lifecycle coverage is unavailable.";
+        return [key, coverage];
+      })),
+      lifecycle: markets.reduce<Record<string, number>>((out, m) => { out[m.status] = (out[m.status] ?? 0) + 1; return out; }, {}),
+      byQuote: [...quotes].map((address) => ({ address, symbol: markets.find((m) => m.quote.address === address)!.quote.symbol, markets: markets.filter((m) => m.quote.address === address).length })),
+      relative: byRelative.slice(0, 8).map((m) => ({ pairId: m.pairId, baseSymbol: m.base.symbol, quoteSymbol: m.quote.symbol, change24h: m.change24h!, quoteChange24h: m.quoteChange24h!, relative24h: m.relative24h! })),
     },
     protocol: await prisma.protocolState
       .findUnique({ where: { id: 1 } })
@@ -957,7 +1089,7 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
     const [markets, assets, tokens, narratives, creators] = await Promise.all([
       follow
         ? prisma.pair.findMany({
-        where: {
+        where: publicNativePairWhere({
           hidden: false,
           OR: [
             ...pairMatch,
@@ -976,7 +1108,7 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
               : []),
             ...(isBytes32 ? [{ pairId: lower }, { v4Graduation: { is: { poolId: lower } } }] : []),
           ],
-        },
+        }),
         include: { base: true, quote: true, v4Graduation: true },
         orderBy: { volume24hUsd: "desc" },
         take: 10,
@@ -995,10 +1127,15 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
       follow
         ? prisma.token.findMany({
         where: {
-          OR: [
-            { symbol: { contains: q, mode: "insensitive" } },
-            { name: { contains: q, mode: "insensitive" } },
-            ...(isAddr ? [{ address: lower }] : []),
+          AND: [
+            activeTokenQuarantineExclusion(),
+            {
+              OR: [
+                { symbol: { contains: q, mode: "insensitive" } },
+                { name: { contains: q, mode: "insensitive" } },
+                ...(isAddr ? [{ address: lower }] : []),
+              ],
+            },
           ],
         },
         include: { _count: { select: { pairs: true } } },
@@ -1006,7 +1143,7 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
       })
         : Promise.resolve([]),
       prisma.narrative.findMany({ where: { name: { contains: q, mode: "insensitive" } }, take: 4 }),
-      follow && isAddr ? prisma.pair.groupBy({ by: ["creator"], where: { creator: lower }, _count: { _all: true } }) : Promise.resolve([]),
+      follow && isAddr ? prisma.pair.groupBy({ by: ["creator"], where: publicNativePairWhere({ creator: lower, hidden: false }), _count: { _all: true } }) : Promise.resolve([]),
     ]);
     const payload = {
       markets: markets.map((m) => ({
@@ -1022,7 +1159,7 @@ export async function serviceSearch(q: string, options: { discovery?: boolean; n
         priceUsd: m.priceUsd.toString(),
         volume24hUsd: m.volume24hUsd.toString(),
         href: `/pairs/${m.pairId}`,
-        venueLabel: "PairFi",
+        venueLabel: "DEXOMO",
         source: "pairfi" as const,
         baseAddress: m.base.address,
         quoteAddress: m.quote.address,

@@ -7,6 +7,7 @@ import {
   CrosshairMode,
   HistogramSeries,
   LineStyle,
+  PriceScaleMode,
   createChart,
   type IChartApi,
   type IPriceLine,
@@ -15,11 +16,12 @@ import {
   type BarPrice,
 } from "lightweight-charts";
 import type { Candle } from "@/lib/api/types";
-import { formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
+import { chartPriceMinMove, formatAxisTickPrices, formatChartAxisPrice } from "@/lib/chart/axis";
 import { PRICE_SCALE_MARGINS, VOLUME_PANE_FRACTION, VOLUME_SCALE_MARGINS } from "@/lib/chart/config";
 import type { OhlcValues } from "@/lib/chart/ohlc-header";
 import { formatOhlcvPrice, formatOhlcvVolume } from "@/lib/chart/ohlcv";
 import { parsePlain, formatPlain } from "@/lib/decimal-plain";
+import { compactAxisLabel, formatCompactAxisTicks, formatCompactPrice } from "@/lib/terminal/compact-price";
 import { cn } from "@/lib/utils";
 
 type Unit = "usd" | "quote";
@@ -41,6 +43,9 @@ type HoverState = {
 function chartNumber(value: string): number {
   const d = parsePlain(value);
   if (!d) return 0;
+  // Number() keeps the magnitude of sub-1e-18 prices; an 18-digit plain string would round them to 0.
+  const direct = Number(value.trim());
+  if (Number.isFinite(direct)) return direct;
   const n = Number(formatPlain(d, { maxFrac: 18, grouping: false }));
   return Number.isFinite(n) ? n : 0;
 }
@@ -80,18 +85,39 @@ export function CandleChart({
   unit,
   quoteSymbol,
   volumeSymbol,
+  showVolume = true,
   currentPrice,
   onHoverOhlc,
+  compactPrices = false,
+  logScale = false,
+  priceLineTitle = "",
+  resetSignal = 0,
   className,
 }: {
   candles: Candle[];
   unit: Unit;
   quoteSymbol: string;
   volumeSymbol?: string;
+  /** When false, the histogram is omitted. Missing volume must not be plotted as zero. */
+  showVolume?: boolean;
   currentPrice?: string | null;
   onHoverOhlc?: (ohlc: OhlcValues | null) => void;
+  /** Prices below 0.0001 use subscript zeros (0.0₁₂7422) on the axis and in the tooltip. */
+  compactPrices?: boolean;
+  logScale?: boolean;
+  /** Axis label beside the last-price line. */
+  priceLineTitle?: string;
+  /** Increment to refit the visible range. */
+  resetSignal?: number;
   className?: string;
 }) {
+  const compactRef = useRef(compactPrices);
+  const compactSigRef = useRef(4);
+  useEffect(() => {
+    compactRef.current = compactPrices;
+  }, [compactPrices]);
+  const fmtPrice = (value: string, priceUnit: Unit, symbol: string) =>
+    compactPrices ? formatCompactPrice(value, priceUnit, priceUnit === "quote" ? symbol : undefined) : formatOhlcvPrice(value, priceUnit, symbol);
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -108,44 +134,49 @@ export function CandleChart({
     onHoverRef.current = onHoverOhlc;
   }, [onHoverOhlc]);
 
-  const rows = useMemo(
-    () =>
-      candles.map((c) => {
-        const open = pick(c, unit, "o");
-        const high = pick(c, unit, "h");
-        const low = pick(c, unit, "l");
-        const close = pick(c, unit, "c");
-        const openN = chartNumber(open);
-        const closeN = chartNumber(close);
-        const up = closeN >= openN;
-        return {
-          time: Math.floor(new Date(c.t).getTime() / 1000) as UTCTimestamp,
-          iso: c.t,
-          open,
-          high,
-          low,
-          close,
-          volume: c.v,
-          trades: c.n,
-          openN,
-          highN: chartNumber(high),
-          lowN: chartNumber(low),
-          closeN,
-          volumeN: chartNumber(c.v),
-          up,
-        };
-      }),
-    [candles, unit],
-  );
+  const rows = useMemo(() => {
+    const byTime = new Map<number, ChartRow>();
+    for (const c of candles) {
+      const time = Math.floor(new Date(c.t).getTime() / 1000);
+      if (!Number.isFinite(time)) continue;
+      const open = pick(c, unit, "o");
+      const high = pick(c, unit, "h");
+      const low = pick(c, unit, "l");
+      const close = pick(c, unit, "c");
+      const openN = chartNumber(open);
+      const closeN = chartNumber(close);
+      byTime.set(time, {
+        time: time as UTCTimestamp,
+        iso: c.t,
+        open,
+        high,
+        low,
+        close,
+        volume: c.v,
+        trades: c.n,
+        openN,
+        highN: chartNumber(high),
+        lowN: chartNumber(low),
+        closeN,
+        volumeN: chartNumber(c.v),
+        up: closeN >= openN,
+      });
+    }
+    return [...byTime.values()].sort((a, b) => a.time - b.time);
+  }, [candles, unit]);
 
   const last = rows.at(-1);
   const summary = last
-    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}, volume ${volumeSymbol ? formatOhlcvPrice(last.volume, 'quote', volumeSymbol) : formatOhlcvVolume(last.volume)}, ${last.trades} trades.`
+    ? `Candlestick chart. Last candle open ${formatOhlcvPrice(last.open, unit, quoteSymbol)}, high ${formatOhlcvPrice(last.high, unit, quoteSymbol)}, low ${formatOhlcvPrice(last.low, unit, quoteSymbol)}, close ${formatOhlcvPrice(last.close, unit, quoteSymbol)}${showVolume ? `, volume ${volumeSymbol ? formatOhlcvPrice(last.volume, "quote", volumeSymbol) : formatOhlcvVolume(last.volume)}` : ""}, ${last.trades} trades.`
     : "Candlestick chart. No trades in this interval.";
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
+    const axisLabel = (price: number) =>
+      compactRef.current && Math.abs(price) < 0.0001
+        ? compactAxisLabel(price, unit, compactSigRef.current + 1)
+        : formatChartAxisPrice(price, unit, axisDigitsRef.current);
 
     const chart = createChart(el, {
       autoSize: true,
@@ -176,11 +207,20 @@ export function CandleChart({
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true },
       localization: {
-        priceFormatter: (price: number) => formatChartAxisPrice(price, unit, axisDigitsRef.current),
+        priceFormatter: (price: number) => axisLabel(price),
         tickmarksPriceFormatter: (prices: BarPrice[]) => {
-          const { labels, digits } = formatAxisTickPrices(prices, unit);
-          axisDigitsRef.current = digits;
-          return labels;
+          const compact = compactRef.current ? formatCompactAxisTicks(prices, unit) : null;
+          let labels: string[];
+          if (compact) {
+            compactSigRef.current = compact.significant;
+            labels = compact.labels;
+          } else {
+            const formatted = formatAxisTickPrices(prices, unit);
+            axisDigitsRef.current = formatted.digits;
+            labels = formatted.labels;
+          }
+          // Ticks in the padding below zero are not prices.
+          return compactRef.current ? labels.map((label, i) => (prices[i]! < 0 ? "" : label)) : labels;
         },
       },
     });
@@ -194,18 +234,26 @@ export function CandleChart({
       wickDownColor: "#fb7185",
       priceLineVisible: false,
       lastValueVisible: false,
-      priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => formatChartAxisPrice(p, unit, axisDigitsRef.current) },
+      priceFormat: { type: "custom", minMove: 1e-12, formatter: (p: number) => axisLabel(p) },
+      // Scale padding must not draw negative prices below a crash candle.
+      autoscaleInfoProvider: (original: () => { priceRange: { minValue: number; maxValue: number } | null } | null) => {
+        const info = original();
+        if (info?.priceRange && info.priceRange.minValue < 0) info.priceRange.minValue = 0;
+        return info;
+      },
     });
-    const volumeSeries = chart.addSeries(HistogramSeries, {
+    const volumeSeries = showVolume ? chart.addSeries(HistogramSeries, {
       priceScaleId: "volume",
       priceFormat: { type: "volume" },
       lastValueVisible: false,
       priceLineVisible: false,
-    });
-    chart.priceScale("volume").applyOptions({
-      scaleMargins: { ...VOLUME_SCALE_MARGINS },
-      borderVisible: false,
-    });
+    }) : null;
+    if (volumeSeries) {
+      chart.priceScale("volume").applyOptions({
+        scaleMargins: { ...VOLUME_SCALE_MARGINS },
+        borderVisible: false,
+      });
+    }
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.point || param.time == null) {
@@ -250,14 +298,24 @@ export function CandleChart({
       volumeSeriesRef.current = null;
       priceLineRef.current = null;
     };
-  }, [unit, quoteSymbol]);
+  }, [unit, quoteSymbol, showVolume]);
 
   useEffect(() => {
     const candleSeries = candleSeriesRef.current;
     const volumeSeries = volumeSeriesRef.current;
     const chart = chartRef.current;
     byTimeRef.current = new Map(rows.map((r) => [r.time, r]));
-    if (!candleSeries || !volumeSeries || !chart) return;
+    if (!candleSeries || !chart) return;
+    candleSeries.applyOptions({
+      priceFormat: {
+        type: "custom",
+        minMove: chartPriceMinMove(rows.flatMap((row) => [row.openN, row.highN, row.lowN, row.closeN])),
+        formatter: (price: number) =>
+          compactRef.current && Math.abs(price) < 0.0001
+            ? compactAxisLabel(price, unit, compactSigRef.current + 1)
+            : formatChartAxisPrice(price, unit, axisDigitsRef.current),
+      },
+    });
     const previous = priorRowsRef.current;
     const candleData = (r: ChartRow) => ({time:r.time,open:r.openN,high:r.highN,low:r.lowN,close:r.closeN});
     const volumeData = (r: ChartRow) => ({time:r.time,value:r.volumeN,color:r.up ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 113, 133, 0.4)"});
@@ -265,18 +323,43 @@ export function CandleChart({
     if (incremental) {
       for (const row of rows.slice(previous.length-1)) {
         candleSeries.update(candleData(row));
-        volumeSeries.update(volumeData(row));
+        volumeSeries?.update(volumeData(row));
       }
     } else {
       candleSeries.setData(rows.map(candleData));
-      volumeSeries.setData(rows.map(volumeData));
+      volumeSeries?.setData(rows.map(volumeData));
     }
     priorRowsRef.current = rows;
     if (!fittedRef.current && rows.length > 0) {
       chart.timeScale().fitContent();
       fittedRef.current = true;
     }
-  }, [rows]);
+  }, [rows, unit]);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    const chart = chartRef.current;
+    if (!el || !chart || rows.length === 0) return;
+    let seen = el.clientWidth > 0 && el.clientHeight > 0;
+    const observer = new ResizeObserver(() => {
+      const visible = el.clientWidth > 0 && el.clientHeight > 0;
+      if (visible && !seen) {
+        seen = true;
+        chart.timeScale().fitContent();
+      }
+      if (!visible) seen = false;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [rows.length]);
+
+  useEffect(() => {
+    chartRef.current?.priceScale("right").applyOptions({ mode: logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
+  }, [logScale, unit, quoteSymbol, showVolume]);
+
+  useEffect(() => {
+    if (resetSignal > 0) chartRef.current?.timeScale().fitContent();
+  }, [resetSignal]);
 
   useEffect(() => {
     const series = candleSeriesRef.current;
@@ -300,7 +383,7 @@ export function CandleChart({
       lineStyle: LineStyle.Dashed,
       lineVisible: true,
       axisLabelVisible: true,
-      title: "",
+      title: priceLineTitle,
       axisLabelColor: color,
       axisLabelTextColor: "#0c0c0f",
     };
@@ -309,7 +392,7 @@ export function CandleChart({
     } else {
       priceLineRef.current.applyOptions(opts);
     }
-  }, [currentPrice, rows]);
+  }, [currentPrice, rows, priceLineTitle]);
 
   return (
     <div
@@ -336,15 +419,19 @@ export function CandleChart({
           </p>
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular">
             <dt className="text-muted-foreground">Open</dt>
-            <dd className="text-right font-medium">{formatOhlcvPrice(hover.open, unit, quoteSymbol)}</dd>
+            <dd className="text-right font-medium">{fmtPrice(hover.open, unit, quoteSymbol)}</dd>
             <dt className="text-muted-foreground">High</dt>
-            <dd className="text-right font-medium">{formatOhlcvPrice(hover.high, unit, quoteSymbol)}</dd>
+            <dd className="text-right font-medium">{fmtPrice(hover.high, unit, quoteSymbol)}</dd>
             <dt className="text-muted-foreground">Low</dt>
-            <dd className="text-right font-medium">{formatOhlcvPrice(hover.low, unit, quoteSymbol)}</dd>
+            <dd className="text-right font-medium">{fmtPrice(hover.low, unit, quoteSymbol)}</dd>
             <dt className="text-muted-foreground">Close</dt>
-            <dd className="text-right font-medium">{formatOhlcvPrice(hover.close, unit, quoteSymbol)}</dd>
-            <dt className="text-muted-foreground">Volume</dt>
-            <dd className="text-right font-medium">{volumeSymbol ? formatOhlcvPrice(hover.volume, 'quote', volumeSymbol) : formatOhlcvVolume(hover.volume)}</dd>
+            <dd className="text-right font-medium">{fmtPrice(hover.close, unit, quoteSymbol)}</dd>
+            {showVolume ? (
+              <>
+                <dt className="text-muted-foreground">Volume</dt>
+                <dd className="text-right font-medium">{volumeSymbol ? formatOhlcvPrice(hover.volume, "quote", volumeSymbol) : formatOhlcvVolume(hover.volume)}</dd>
+              </>
+            ) : null}
             <dt className="text-muted-foreground">Trades</dt>
             <dd className="text-right font-medium">{hover.trades}</dd>
           </dl>

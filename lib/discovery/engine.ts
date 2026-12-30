@@ -801,7 +801,7 @@ export class DiscoveryEngine {
     blockNumber: bigint;
     timestamp: Date;
   }): DiscoverySwapRecord | null {
-    const id = swapId(input.txHash, input.logIndex);
+    const id = swapId(input.market.chainId, input.txHash, input.logIndex);
     if (this.store.getSwap(id)) {
       this.stats.swapsDuplicate += 1;
       return this.store.getSwap(id) ?? null;

@@ -35,7 +35,7 @@ type FlowState = {
 };
 
 const primary =
-  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-[linear-gradient(135deg,oklch(0.74_0.08_228),oklch(0.52_0.11_235))] px-3 text-sm text-primary-foreground disabled:opacity-50 sm:w-auto";
+  "inline-flex h-10 w-full items-center justify-center rounded-lg bg-white hover:bg-[#E7E9ED] px-3 text-sm text-[#07090D] disabled:opacity-50 sm:w-auto";
 const secondary = "inline-flex h-10 w-full items-center justify-center rounded-lg border px-3 text-sm sm:w-auto";
 const fieldClass = "h-10 w-full rounded-lg border bg-transparent px-2.5 text-base md:text-sm";
 
@@ -44,21 +44,26 @@ export function CreateAgentFlow({
   initialStep = 1,
   initial,
   submit,
+  notice = null,
 }: {
   mode?: "create" | "edit";
   initialStep?: Step;
   initial?: Partial<FlowState>;
   submit?: (draft: unknown) => Promise<{ ok: false; error: string } | void>;
+  notice?: string | null;
 }) {
-  const [state, setState] = useState<FlowState>(() => ({
-    step: initialStep,
-    templateId: initial?.templateId ?? "",
-    name: initial?.name ?? "",
-    instructions: initial?.instructions ?? "",
-    strategy: initial?.strategy ?? getTemplate("custom").strategyConfig,
-    schedulePreset: initial?.schedulePreset ?? "",
-    enabled: initial?.enabled ?? true,
-  }));
+  const [state, setState] = useState<FlowState>(() => {
+    const seeded = initial?.templateId ? getTemplate(initial.templateId) : null;
+    return {
+      step: initialStep,
+      templateId: initial?.templateId ?? "",
+      name: initial?.name ?? seeded?.title ?? "",
+      instructions: initial?.instructions ?? seeded?.instructions ?? "",
+      strategy: initial?.strategy ?? seeded?.strategyConfig ?? getTemplate("custom").strategyConfig,
+      schedulePreset: initial?.schedulePreset ?? seeded?.schedulePreset ?? "",
+      enabled: initial?.enabled ?? true,
+    };
+  });
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const step = STEPS.find((item) => item.id === state.step) ?? STEPS[0];
@@ -154,6 +159,7 @@ export function CreateAgentFlow({
           Step {state.step} of {STEPS.length}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">{step.title}</h1>
+        {notice ? <p className="text-sm text-muted-foreground" data-pool-watcher-notice="true">{notice}</p> : null}
       </header>
 
       {state.step === 1 ? (
@@ -284,7 +290,7 @@ export function CreateAgentFlow({
           />
           <SelectField
             id="pairfi-market"
-            label="PairFi market existence"
+            label="DEXOMO market existence"
             value={state.strategy.pairFiMarket}
             options={PAIRFI_MARKET_OPTIONS}
             onChange={(pairFiMarket) => setState((current) => ({ ...current, strategy: { ...current.strategy, pairFiMarket } }))}

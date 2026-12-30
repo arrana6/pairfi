@@ -19,7 +19,7 @@ import { D, ZERO, ammPriceQuote, curvePriceQuote, rawToDecimal, v4TradePriceQuot
 import { PAIRFI_LAUNCHED_TOKEN_DECIMALS } from "@/lib/trading/v4/constants";
 import { decideFromOnChainGraduation, protocolExcludedWallets } from "@/lib/graduation";
 import { decodePoolManagerSwap, evaluateV4Swap } from "@/lib/indexer/v4-swap";
-import { lower, client } from "./client";
+import { lower, client, CHAIN_ID } from "./client";
 import { currenciesFromBaseQuote, lockerAddress, markV4Graduated, readOnChainGraduation, upsertV4Graduation } from "./graduation";
 import { recordTradeSnapshot } from "./snapshots";
 import { registerV4Pool, transactionFrom } from "./v4-logs";
@@ -170,6 +170,32 @@ function tryDecode<TAbi extends readonly unknown[]>(abi: TAbi, log: IndexedLog) 
 }
 
 /** Dispatch a single log to the right handler. Logs must be processed in (block, logIndex) order. */
+/** Addresses that become log sources only after the static logs in this range are applied. */
+export function dynamicAddressesForLogs(ctx: Context, logs: IndexedLog[]): Address[] {
+  const extra = new Set<Address>();
+  for (const log of logs) {
+    const address = lower(log.address);
+    if (address === lower(ctx.addresses.factory)) {
+      const decoded = tryDecode(PairFiFactoryAbi, log);
+      if (decoded?.eventName === "PairCreated") {
+        extra.add(lower(decoded.args.bondingCurve as string));
+        extra.add(lower(decoded.args.baseToken as string));
+      }
+    }
+    if (address === lower(ctx.addresses.pairRegistry)) {
+      const decoded = tryDecode(PairRegistryAbi, log);
+      if (decoded?.eventName === "MarketGraduated") {
+        const pool = String(decoded.args.ammPool ?? "");
+        if (pool && pool !== zeroAddress) extra.add(lower(pool));
+      }
+      if (decoded?.eventName === "V4GraduationRecorded") {
+        registerV4Pool(ctx, String(decoded.args.pairId), String(decoded.args.poolId));
+      }
+    }
+  }
+  return [...new Set<Address>([...ctx.curves, ...ctx.tokens, ...ctx.pools, ...extra])];
+}
+
 export async function handleLog(ctx: Context, log: IndexedLog): Promise<void> {
   const address = lower(log.address);
   const a = ctx.addresses;
@@ -293,6 +319,8 @@ async function handleFactory(ctx: Context, log: IndexedLog) {
     const metadataURI = (args.metadataURI as string) || null;
 
     const existing = await prisma.pair.findUnique({ where: { pairId } });
+    const quarantine = await prisma.pairQuarantine.findUnique({ where: { pairId } });
+    if (quarantine && quarantine.releasedAt == null) return;
     if (!existing) {
       const tokenRow = await prisma.token.findUnique({ where: { address: base } });
       if (!tokenRow) {
@@ -498,16 +526,20 @@ async function handleFeeManager(ctx: Context, log: IndexedLog) {
   const feeType = FEE_TYPES[(args.feeType as string).toLowerCase()] ?? (args.feeType as string);
   const current = (args.current as bigint).toString();
 
-  await prisma.feeChange.create({
-    data: {
+  if (log.transactionHash == null || log.logIndex == null) return;
+  await prisma.feeChange.upsert({
+    where: { txHash_logIndex: { txHash: log.transactionHash, logIndex: log.logIndex } },
+    create: {
       feeType,
       previous: (args.previous as bigint).toString(),
       current,
       changedBy: lower(args.by as string),
-      txHash: log.transactionHash!,
+      txHash: log.transactionHash,
+      logIndex: log.logIndex,
       blockNumber: log.blockNumber!,
       timestamp: ts,
     },
+    update: {},
   });
   const data: Record<string, unknown> = {};
   if (feeType === "CREATOR_FEE_BPS") data.creatorFeeBps = Number(current);
@@ -875,13 +907,29 @@ async function handleTokenTransfer(ctx: Context, log: IndexedLog, token: Address
   const pairs = ctx.tokenToPairs.get(token);
   if (!pairs || pairs.size === 0) return;
   const { from, to, value } = decoded.args;
-  if (value === 0n) return;
+  if (value === 0n || lower(from) === lower(to)) return;
+  if (log.transactionHash == null || log.logIndex == null || log.blockNumber == null) return;
+  const already = await prisma.nativeHolderDelta.findFirst({
+    where: { chainId: CHAIN_ID, txHash: log.transactionHash, logIndex: log.logIndex },
+  });
+  if (already) return;
   const delta = D(value.toString());
   const primaryPairId = ctx.tokenPrimaryPair.get(token) ?? [...pairs][0];
 
   const apply = async (wallet: Address, sign: 1 | -1) => {
     const w = lower(wallet);
     if (w === zeroAddress) return;
+    await prisma.nativeHolderDelta.create({
+      data: {
+        chainId: CHAIN_ID,
+        txHash: log.transactionHash!,
+        logIndex: log.logIndex!,
+        wallet: w,
+        tokenAddress: token,
+        delta: sign === 1 ? delta : delta.neg(),
+        blockNumber: log.blockNumber!,
+      },
+    });
     await prisma.holder.upsert({
       where: { tokenAddress_wallet: { tokenAddress: token, wallet: w } },
       create: { tokenAddress: token, pairId: primaryPairId, wallet: w, balance: sign === 1 ? delta : delta.neg() },

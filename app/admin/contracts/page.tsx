@@ -88,21 +88,21 @@ function GraduationArchitecture({ chainId }: { chainId: number }) {
   }
   if (chainId === ROBINHOOD_CHAIN_ID) {
     return (
-      <Panel title="Graduation architecture" description="PairFi is not publicly deployed on Robinhood 4663. The production target is Uniswap V4. Local-fork addresses are not shown here.">
+      <Panel title="Graduation architecture" description="DEXOMO is not publicly deployed on Robinhood 4663. The production target is Uniswap V4. Local-fork addresses are not shown here.">
         <dl>
-          <KV k="PairFi deployment" v="Not deployed" />
+          <KV k="DEXOMO deployment" v="Not deployed" />
           <KV k="Uniswap V4 PoolManager" v={<ExplorerLink value={OFFICIAL_UNISWAP_V4_POOL_MANAGER_4663} full />} />
           <KV k="PairFiGraduationHook" v="Not deployed" />
           <KV k="GraduationLocker" v="Not deployed" />
           <KV k="V4LiquidityManager" v="Not deployed" />
         </dl>
-        <p className="mt-3 text-[11px] text-muted-foreground">PoolManager above is Uniswap&apos;s official 4663 contract, not a PairFi deployment.</p>
+        <p className="mt-3 text-[11px] text-muted-foreground">PoolManager above is Uniswap&apos;s official 4663 contract, not a DEXOMO deployment.</p>
       </Panel>
     );
   }
   if (chainId === LOCAL_CHAIN_ID) {
     return (
-      <Panel title="Graduation architecture" description="Local Anvil only. Addresses on this machine are not a public PairFi deployment. Fork-only V4 addresses are not listed as production contracts.">
+      <Panel title="Graduation architecture" description="Local Anvil only. Addresses on this machine are not a public DEXOMO deployment. Fork-only V4 addresses are not listed as production contracts.">
         <dl>
           <KV k="Environment" v="Local Anvil" />
           <KV k="Legacy path" v="V2 mock AMM / LiquidityManager when configured" />
@@ -112,9 +112,9 @@ function GraduationArchitecture({ chainId }: { chainId: number }) {
     );
   }
   return (
-    <Panel title="Graduation architecture" description="PairFi remains dual-path. Do not treat this environment as a public 4663 deployment.">
+    <Panel title="Graduation architecture" description="DEXOMO remains dual-path. Do not treat this environment as a public 4663 deployment.">
       <dl>
-        <KV k="PairFi V4 contracts" v="Not deployed" />
+        <KV k="DEXOMO V4 contracts" v="Not deployed" />
       </dl>
     </Panel>
   );

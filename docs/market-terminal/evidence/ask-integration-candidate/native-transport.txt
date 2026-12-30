@@ -1,0 +1,1 @@
+PASS fixed native loopback discovery API, SSRF rejection, Vercel HTTPS separation and missing credential denial

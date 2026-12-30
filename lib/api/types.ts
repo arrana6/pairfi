@@ -1,3 +1,4 @@
+import type { AnalyticsBoards, MetricCoverage } from "@/lib/analytics/coverage";
 import type { GraduationKind, V4Graduation } from "@/lib/graduation";
 
 export type { GraduationKind, V4Graduation };
@@ -80,9 +81,9 @@ export type Market = {
   health: number;
   trendingScore: number;
   narratives: string[];
-  /** True for the first PairFi market created for this base token. */
+  /** True for the first DEXOMO market created for this base token. */
   isPrimary: boolean;
-  /** indexer = PairFi Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
+  /** indexer = DEXOMO Anvil/Postgres; live = Robinhood Chain providers. Never mixed. */
   dataSource?: "indexer" | "live";
   dex?: string | null;
 };
@@ -133,7 +134,7 @@ export type Trade = {
   timestamp: string;
   wallet: string;
   side: "BUY" | "SELL";
-  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = PairFi PoolManager Swap. */
+  /** CURVE = bonding curve. AMM = Uniswap V2 pool only. V4 = DEXOMO PoolManager Swap. */
   venue: "CURVE" | "AMM" | "V4";
   amountIn: string;
   amountOut: string;
@@ -202,9 +203,13 @@ export type AppConfig = {
   liveChainId: number;
   protocolConfigured?: boolean;
   deploymentError?: string | null;
+  /** False when this process has no Native 46630 database. Omitted by older responses. */
+  nativeAvailable?: boolean;
+  nativeUnavailableReason?: string | null;
 };
 
 export type Stats = {
+  analytics?: AnalyticsBoards;
   totals: { volume24hUsd: number | null; volumeTotalUsd: number | null; tvlUsd: number | null; markets: number; tokens: number; traders: number | null; quoteAssets: number };
   protocol: ProtocolState;
   trending: Market[];
@@ -274,12 +279,13 @@ export type Portfolio = {
 };
 
 export type Narrative = {
+  metrics?: Record<string, MetricCoverage>;
   slug: string;
   name: string;
   description: string | null;
   marketCount: number;
-  volume24hUsd: number;
-  liquidityUsd: number;
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
   index24h: number | null;
   topMarkets: Market[];
 };

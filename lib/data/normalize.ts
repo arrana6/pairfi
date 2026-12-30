@@ -4,7 +4,7 @@ import { computeTrendingScore } from "@/lib/api/markets";
 import type { Asset, Candle, Market, RelativePerformance, Trade } from "@/lib/api/types";
 import { ZERO_ADDRESS } from "@/lib/chain/addresses";
 import { liveChainId } from "@/lib/data/config";
-import { classifyAssetType, classifyNarratives, isStableSymbol } from "@/lib/data/classify";
+import { classifyAssetType, classifyNarratives } from "@/lib/data/classify";
 import type { LivePool, LiveToken } from "@/lib/data/types";
 
 function usdString(n: number | null | undefined): string | null {
@@ -33,8 +33,8 @@ export function livePoolToMarket(p: LivePool): Market {
   const tradesLast24h = p.tx24h ?? 0;
   const unique = (p.buyers24h ?? 0) + (p.sellers24h ?? 0);
   const relative =
-    p.change24h !== null && p.quoteChange24h !== null ? p.change24h - p.quoteChange24h : p.change24h !== null && isStableSymbol(p.quote.symbol) ? p.change24h : null;
-  const quoteReturn = p.quoteChange24h !== null ? p.quoteChange24h : isStableSymbol(p.quote.symbol) ? 0 : null;
+    p.change24h !== null && p.quoteChange24h !== null ? p.change24h - p.quoteChange24h : null;
+  const quoteReturn = p.quoteChange24h;
   const health = marketHealth({
     liquidityUsd: p.liquidityUsd ?? 0,
     volume24hUsd: p.volume24hUsd ?? 0,

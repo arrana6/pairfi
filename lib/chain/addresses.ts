@@ -74,7 +74,7 @@ export const isProtocolConfigured = addresses.factory !== ZERO && addresses.pair
 export function protocolNotReadyReason(chainId: number): string | null {
   if (isProtocolConfigured) return null;
   return (
-    `PairFi contracts are not configured for chain ${chainId}. ` +
+    `DEXOMO contracts are not configured for chain ${chainId}. ` +
     `Load real addresses from contracts/deployments/${chainId}.json (or NEXT_PUBLIC_*_ADDRESS). ` +
     `Refusing to send transactions until the factory and Asset Registry are present.`
   );

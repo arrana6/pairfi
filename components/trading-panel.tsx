@@ -16,6 +16,7 @@ import { formatTokenAmount, formatUsd, safeParseUnits } from "@/lib/format";
 import { useTokenBalance, useAllowance, usePermit2Allowance } from "@/hooks/use-token";
 import { useTransaction } from "@/hooks/use-transaction";
 import { useConfig } from "@/hooks/use-api";
+import { tradingPathLocked } from "@/lib/preview/hosted-trading-lock";
 import { useV4ExactInputQuote } from "@/hooks/use-v4-quote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ import {
   unpackPermit2Allowance,
   validateV4Execution,
 } from "@/lib/trading/v4";
+import { pairSurfaceMayWrite, type TradeWriteSurface } from "@/lib/product/pair-execution";
 import { cn } from "@/lib/utils";
 
 type Mode = "buy" | "sell";
@@ -57,7 +59,16 @@ function unixNowSeconds(): bigint {
   return BigInt(Math.floor(Date.now() / 1000));
 }
 
-export function TradingPanel({ market: m, className }: { market: Market; className?: string }) {
+export function TradingPanel({
+  market: m,
+  className,
+  writeSurface = "protocol",
+}: {
+  market: Market;
+  className?: string;
+  writeSurface?: TradeWriteSurface;
+}) {
+  const writesLocked = !pairSurfaceMayWrite(writeSurface);
   const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
   const { switchChainAsync } = useSwitchChain();
   const queryClient = useQueryClient();
@@ -84,7 +95,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   const graduating = m.status === "GRADUATING";
   const halted = m.status === "PAUSED" || m.status === "DEPRECATED";
   const tradingPaused = config?.protocol?.tradingPaused ?? false;
-  const previewLocked = config?.previewLockTrading ?? false;
+  const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const liveDiscovery = m.dataSource === "live";
   const quoteInactive = m.quote.status !== "ACTIVE";
 
@@ -240,12 +251,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
     return isQuote ? n * quoteUsd : n * Number(m.priceUsd);
   };
 
-  const disabledReason = previewLocked
+  const disabledReason = writesLocked
+    ? "Trading stays off on this page."
+    : previewLocked
     ? "Trading is locked in this preview"
     : liveDiscovery
       ? "Live Robinhood pools are discovery-only here"
     : !isProtocolConfigured
-      ? "PairFi contracts are not configured for this network"
+      ? "DEXOMO contracts are not configured for this network"
     : !isConnected
     ? PUBLIC_COPY.walletRequired
     : walletChainId != null && walletChainId !== activeChain.id
@@ -281,6 +294,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const submit = async () => {
+    if (writesLocked) return;
     if (!canExecuteTrade(venue, previewLocked, m.status, { v4TradingEnabled: v4Enabled })) return;
     if (!spender) return;
     if (!amountIn || !quoteResult || !address) return;
@@ -366,12 +380,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
   };
 
   const graduate = async () => {
+    if (writesLocked) return;
     if (previewLocked || !isProtocolConfigured) return;
     const hash = await tx.run([{ label: "Finalize graduation", address: curve, abi: BondingCurveAbi, functionName: "graduate", args: [] }] as never);
     if (hash) await refreshAll();
   };
 
   const faucet = async () => {
+    if (writesLocked) return;
     const hash = await tx.run([{ label: `Claim test ${m.quote.symbol}`, address: quote, abi: MockERC20Abi, functionName: "faucet", args: [] }] as never);
     if (hash) await refetchBalIn();
   };
@@ -406,14 +422,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
 
   if (onV4 && !showV4Trading) {
     const v4DisabledReason = !v4Enabled
-      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public PairFi V4 trading is not enabled. PairFi does not send this market back to the bonding curve or the V2 router."
+      ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. Public DEXOMO V4 trading is not enabled. DEXOMO does not send this market back to the bonding curve or the V2 router."
       : !v4Gate.ok && v4Gate.code === "WRONG_CHAIN"
         ? "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. V4 trading is only available on Robinhood Chain."
         : !v4Gate.ok && v4Gate.code === "POOL_ID_MISMATCH"
           ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTE_MISMATCH}`
           : !v4Gate.ok && v4Gate.code === "METADATA_UNAVAILABLE"
             ? `This market graduated to Uniswap V4. Graduation liquidity is permanently locked. ${V4_ROUTING_METADATA_UNAVAILABLE}`
-            : "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. PairFi does not send this market back to the bonding curve or the V2 router.";
+            : "This market graduated to Uniswap V4. Graduation liquidity is permanently locked. DEXOMO does not send this market back to the bonding curve or the V2 router.";
     return (
       <div className={cn("flex flex-col gap-3 rounded-md border bg-card p-4", className)}>
         <div className="flex items-center justify-between gap-2">
@@ -451,7 +467,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           </div>
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">Routing</dt>
-            <dd>Implemented · fork-validated · not publicly enabled</dd>
+            <dd>Not enabled. Fork validation is not a public trading path.</dd>
           </div>
         </dl>
         <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200">
@@ -471,7 +487,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           <MarketStatusBadge market={m} />
         </div>
         <p className="text-xs text-muted-foreground">
-          This market has left the bonding curve. PairFi is not offering a trade route for it here.
+          This market has left the bonding curve. DEXOMO is not offering a trade route for it here.
         </p>
       </div>
     );
@@ -506,8 +522,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
         decimals={inDecimals}
         onPct={applyPct}
       >
-        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-0" />
-        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "$0.00"}</p>
+        <Input aria-label="Amount" inputMode="decimal" placeholder="0.00" value={input} onChange={(e) => setInput(e.target.value)} className="h-10 border-0 bg-transparent px-0 text-xl shadow-none focus-visible:ring-2 focus-visible:ring-ring/50" />
+        <p className="tabular text-xs text-muted-foreground">{amountIn ? formatUsd(usdValue(amountIn, inDecimals, mode === "buy"), false) : "—"}</p>
       </Field>
 
       <div className="-my-1 flex justify-center">
@@ -517,8 +533,8 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       </div>
 
       <Field label="You receive" symbol={outSymbol} balance={balanceOut} decimals={outDecimals}>
-        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "0.00"}</p>
-        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "$0.00"}</p>
+        <p className="tabular h-10 text-xl leading-10">{quoteResult ? formatTokenAmount(quoteResult.amountOut, outDecimals, 8) : "—"}</p>
+        <p className="tabular text-xs text-muted-foreground">{quoteResult ? formatUsd(usdValue(quoteResult.amountOut, outDecimals, mode === "sell"), false) : "—"}</p>
       </Field>
 
       {quoteResult && (
@@ -534,7 +550,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             label="Fee"
             hint={
               showV4Trading
-                ? "Uniswap V4 pool fee paid to liquidity providers. PairFi does not add a post-graduation trading fee."
+                ? "Uniswap V4 pool fee paid to liquidity providers. DEXOMO does not add a post-graduation trading fee."
                 : onAmm
                   ? "Legacy Uniswap V2 pool fee (0.30%) paid to liquidity providers."
                   : "Estimated fee deducted from this trade."
@@ -585,7 +601,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
                 setSlippage(s);
                 setCustomSlippage("");
               }}
-              className={cn("rounded border px-1.5 py-0.5", slippage === s && !customSlippage ? "border-primary text-foreground" : "hover:text-foreground")}
+              className={cn("rounded border px-1.5 py-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", slippage === s && !customSlippage ? "border-primary text-foreground" : "hover:text-foreground")}
             >
               {s}%
             </button>
@@ -599,13 +615,13 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
             }}
             aria-label="Custom slippage"
             placeholder="Custom"
-            className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus:border-primary"
+            className="w-14 rounded border bg-transparent px-1.5 py-0.5 text-right outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         </div>
       </div>
 
       {wrongNetwork && (
-        <Button className="w-full" variant="destructive" onClick={() => void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined)}>
+        <Button className="w-full" variant="destructive" disabled={writesLocked} onClick={() => { if (writesLocked) return; void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined); }}>
           Switch to {activeChain.name}
         </Button>
       )}
@@ -616,14 +632,14 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
           <p className="text-xs text-amber-200/80">
             Curve trading is disabled. Anyone can finalize graduation: remaining supply and collected {m.quote.symbol} migrate to external liquidity with permanently locked principal.
           </p>
-          <Button className="w-full" onClick={graduate} disabled={tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
+          <Button className="w-full" onClick={graduate} disabled={writesLocked || tx.busy || !isConnected || previewLocked || !isProtocolConfigured}>
             {previewLocked ? "Graduation locked in this preview" : "Finalize graduation"}
           </Button>
         </div>
       ) : (
         <Button
           className={cn("h-11 w-full text-base font-semibold", mode === "buy" ? "bg-emerald-500 text-black hover:bg-emerald-400" : "bg-rose-500 text-black hover:bg-rose-400")}
-          disabled={Boolean(disabledReason) || tx.busy}
+          disabled={writesLocked || Boolean(disabledReason) || tx.busy}
           onClick={submit}
         >
           {tx.busy || tx.state.stage === "confirmed" ? busyLabel : disabledReason ?? submitLabel}
@@ -631,7 +647,7 @@ export function TradingPanel({ market: m, className }: { market: Market; classNa
       )}
 
       {isMockFaucetAsset && mode === "buy" && (
-        <Button variant="outline" size="sm" onClick={faucet} disabled={tx.busy || !isConnected}>
+        <Button variant="outline" size="sm" onClick={faucet} disabled={writesLocked || tx.busy || !isConnected}>
           <Droplets className="size-3.5" /> Get 1,000 test {m.quote.symbol} (testnet faucet)
         </Button>
       )}

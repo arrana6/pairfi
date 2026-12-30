@@ -9,7 +9,8 @@ const MISSING_LABEL: Record<SignalType, string> = {
   WHALE_DISTRIBUTION: "wallet distribution unavailable",
   BUY_SELL_IMBALANCE: "buy/sell counts unavailable",
   MARKET_AGE: "market age unavailable",
-  PAIR_MISSING_ON_PAIRFI: "PairFi listing unavailable",
+  PAIR_MISSING_ON_PAIRFI: "DEXOMO listing unavailable",
+  WALLET_CONVERGENCE: "wallet convergence unavailable",
   WALLET_ACTIVITY_SPIKE: "wallet activity unavailable",
 };
 
@@ -48,21 +49,22 @@ function reasonLine(signal: AgentSignal): string | null {
     case "LIQUIDITY_HEALTH":
       return signal.normalizedScore >= 100 ? "liquidity healthy" : `liquidity $${metric}`;
     case "VOLUME_GROWTH":
-      return signal.value > 0 ? "24h volume accelerating" : `24h volume growth ${metric}%`;
+      const windowLabel = typeof signal.evidence.window === "string" ? signal.evidence.window : "24h";
+      return signal.value > 0 ? `${windowLabel} volume accelerating` : `${windowLabel} volume growth ${metric}%`;
     case "WHALE_ACCUMULATION":
       if (signal.evidence.coverage === "partial") {
         return signal.value > 0
           ? "Observed net wallet accumulation in the indexed window."
           : "No net wallet accumulation was observed in the indexed window.";
       }
-      return `${metric} significant wallets accumulating`;
+      return `${metric} observed wallets accumulating`;
     case "WHALE_DISTRIBUTION":
       if (signal.evidence.coverage === "partial") {
         return signal.value > 0
           ? "Observed net wallet distribution in the indexed window."
           : "No net wallet distribution was observed in the indexed window.";
       }
-      return `${metric} significant wallets distributing`;
+      return `${metric} observed wallets distributing`;
     case "TRANSFER_VELOCITY":
       return `transfer velocity ${metric}`;
     case "BUY_SELL_IMBALANCE":
@@ -70,7 +72,9 @@ function reasonLine(signal: AgentSignal): string | null {
     case "MARKET_AGE":
       return `market age ${metric}h`;
     case "PAIR_MISSING_ON_PAIRFI":
-      return signal.value > 0 ? "pair missing on PairFi" : "pair already listed on PairFi";
+      return signal.value > 0 ? "pair missing on DEXOMO" : "pair already listed on DEXOMO";
+    case "WALLET_CONVERGENCE":
+      return `${metric} observed addresses with positive net inflow into the same asset; common ownership is unknown.`;
     case "WALLET_ACTIVITY_SPIKE":
       return signal.value > 0 ? "wallet activity spike" : "wallet activity quiet";
     default:

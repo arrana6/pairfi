@@ -347,7 +347,7 @@ function printReport(args: {
   documented: TestAsset[];
   tokenResults: Record<"WETH" | "USDG", Awaited<ReturnType<typeof verifyOfficialToken>>>;
 }): void {
-  console.log("PairFi testnet quote verification (read-only, chain 46630)");
+  console.log("DEXOMO testnet quote verification (read-only, chain 46630)");
   console.log("Official tokens: contracts/deployments/46630.test-assets.json (officialToken=true)");
   printSection("Checks");
   for (const check of args.checks) {

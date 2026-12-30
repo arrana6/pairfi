@@ -1,10 +1,12 @@
 "use client";
 
+import { QueryStatus } from "@/components/public-query-state";
 import { Suspense } from "react";
 import Link from "next/link";
 import { useAssets, useMarkets } from "@/hooks/use-api";
 import { MarketFilters, useMarketFilters } from "@/components/market-filters";
 import { PairCard } from "@/components/pair-card";
+import { boardById } from "@/lib/product/catalog";
 import { DiscoveryNav } from "@/components/discovery-nav";
 import { TokenAvatar } from "@/components/token-avatar";
 import { StatusBadge, assetTypeLabel } from "@/components/status-badge";
@@ -22,16 +24,19 @@ export default function PairsPage() {
 
 function PairsInner() {
   const { params, set } = useMarketFilters();
-  const { data, isLoading } = useMarkets({
-    sort: params.sort,
+  const board = boardById(params.board);
+  const query = useMarkets({
+    sort: params.sort === "trending" && board.sort ? board.sort : params.sort,
     quote: params.quote,
     type: params.type,
-    status: params.status,
+    status: params.status ?? board.status,
     narrative: params.narrative,
     creator: params.creator,
     q: params.q,
   });
-  const { data: assets } = useAssets("ACTIVE");
+  const { data, view } = query;
+  const assetQuery = useAssets("ACTIVE");
+  const assets = assetQuery.data;
 
   return (
     <div className="space-y-6">
@@ -39,13 +44,22 @@ function PairsInner() {
         <p className="kicker">Pair discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Pairs</h1>
         <p className="text-sm text-muted-foreground">Every market is a TOKEN / QUOTE relationship. Pick a quote asset to see everything trading against it.</p>
+        <nav aria-label="Related pages" className="mt-2 text-sm text-muted-foreground">
+          <Link href="/markets" className="underline-offset-2 hover:underline">DEXOMO markets</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/analytics" className="underline-offset-2 hover:underline">Analytics</Link>
+          <span className="px-1.5" aria-hidden="true">·</span>
+          <Link href="/portfolio" className="underline-offset-2 hover:underline">Portfolio</Link>
+        </nav>
       </div>
 
       <DiscoveryNav />
+      {query.data && assetQuery.view.state !== "SUCCESS_DATA" ? <p role="status">Partial page: quote options have separate coverage and availability.</p> : null}
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button
           type="button"
+          aria-pressed={!params.quote}
           onClick={() => set("quote", undefined)}
           className={cn("shrink-0 rounded-md border px-3 py-2 text-sm", !params.quote ? "border-primary bg-primary/10" : "hover:bg-muted")}
         >
@@ -55,6 +69,7 @@ function PairsInner() {
           <button
             key={a.address}
             type="button"
+            aria-pressed={params.quote === a.address}
             onClick={() => set("quote", a.address)}
             className={cn("flex shrink-0 items-center gap-2 rounded-md border px-3 py-2 text-sm", params.quote === a.address ? "border-primary bg-primary/10" : "hover:bg-muted")}
           >
@@ -71,7 +86,9 @@ function PairsInner() {
 
       <MarketFilters />
 
-      {isLoading ? (
+      <QueryStatus view={query.view} label="Pairs" retry={query.retry} empty="No markets match these filters." />
+      <QueryStatus view={assetQuery.view} label="Quote options" retry={assetQuery.retry} />
+      {view.state === "LOADING" ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-40" />
@@ -83,14 +100,7 @@ function PairsInner() {
             <PairCard key={m.pairId} market={m} />
           ))}
         </div>
-      ) : (
-        <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-          No markets match these filters.{" "}
-          <Link href="/launch" className="text-primary hover:underline">
-            Launch the first one.
-          </Link>
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -12,5 +12,5 @@ export const robinhoodMainnet = defineChain({
   rpcUrls: { default: { http: ["https://rpc.mainnet.chain.robinhood.com"] } },
   blockExplorers: { default: { name: "Explorer", url: ROBINHOOD_MAINNET_EXPLORER } },
 });
-// Wallet network support does not enable PairFi contracts on that network.
+// Wallet network support does not enable DEXOMO contracts on that network.
 export const walletChains: [Chain, ...Chain[]] = [activeChain, ...[robinhoodTestnet, robinhoodMainnet].filter((chain) => chain.id !== activeChain.id)];

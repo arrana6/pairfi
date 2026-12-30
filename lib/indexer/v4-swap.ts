@@ -1,5 +1,5 @@
 /**
- * Pure Uniswap V4 PoolManager Swap normalization for PairFi.
+ * Pure Uniswap V4 PoolManager Swap normalization for DEXOMO.
  * Server-safe: no React, no feature-flag, no router membership test.
  *
  * Event amounts are the swap() BalanceDelta accounted to msg.sender:
@@ -120,7 +120,7 @@ export function isV4InfrastructureWallet(
 }
 
 /**
- * PairFi trader is transaction.from after independent fork verification.
+ * DEXOMO trader is transaction.from after independent fork verification.
  * Never falls back to Swap.sender (router / unlock caller).
  */
 export function attributeV4Trader(input: {

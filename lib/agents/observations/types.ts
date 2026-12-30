@@ -1,10 +1,12 @@
 import type { TokenTransferFact } from "@/lib/intel/types";
 import type { WalletBalanceDraft } from "@/lib/agents/observations/balances";
+import type { DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 
-/** Where an observation was read from. PairFi-native is one source, not the universe. */
+/** Where an observation was read from. DEXOMO-native is one source, not the universe. */
 export const OBSERVATION_SOURCE = {
   PAIRFI_NATIVE: "PAIRFI_NATIVE",
   ROBINHOOD_V2: "ROBINHOOD_V2",
+  ROBINHOOD_V3: "ROBINHOOD_V3",
   ROBINHOOD_V4: "ROBINHOOD_V4",
   TRANSFER: "TRANSFER",
   WALLET: "WALLET",
@@ -17,6 +19,12 @@ export const WALLET_SIGNALS = [
   "ACCUMULATING",
   "DISTRIBUTING",
   "NEW_POSITION",
+  "INCREASING_POSITION",
+  "DECREASING_POSITION",
+  "BALANCE_INCREASE",
+  "BALANCE_DECREASE",
+  "WALLET_CONVERGENCE",
+  "MULTIPLE_NEW_POSITIONS",
   "LARGE_INFLOW",
   "LARGE_OUTFLOW",
   "HIGH_ACTIVITY",
@@ -76,7 +84,8 @@ export type WalletSignalRecord = {
   tokenAddress: string;
   wallet: string;
   classification: WalletSignal;
-  window: typeof AGENT_OBSERVATION_WINDOW;
+  window: "agents:1h" | "agents:6h" | "agents:24h";
+  evidence?: Record<string, string | number | boolean | null | string[]>;
   observedAt: string;
   netFlow: string;
   txHash: string;
@@ -113,6 +122,8 @@ export type ObservationAssetInput = {
 };
 
 export type ObservationPoolInput = {
+  /** Preserve the source sample time when loading persisted observations. */
+  observedAt?: string;
   chainId: number;
   poolId: string;
   poolAddress: string | null;
@@ -133,6 +144,7 @@ export type ObservationPoolInput = {
 };
 
 export type ObservationHolderSnapshot = {
+  source?: string;
   chainId: number;
   tokenAddress: string;
   capturedAt: string;
@@ -145,6 +157,7 @@ export type ObservationHolderSnapshot = {
 export type ObservationAvailability = "available" | "unavailable";
 
 export type ObservationCatalog = {
+  publicEvidence?: { sources: import("@/lib/intel/report-contract").ReportSource[]; truncated: boolean };
   observedAt: string;
   discoveryChainId: number;
   nativeChainId: number | null;
@@ -154,6 +167,7 @@ export type ObservationCatalog = {
   balances: WalletBalanceDraft[];
   walletObservations: WalletSignalRecord[];
   holderSnapshots: ObservationHolderSnapshot[];
+  transferCoverage?: { historyComplete: boolean; windowComplete: boolean; coveredFrom: string | null; coveredTo: string | null; truncated: boolean };
   availability: {
     discovery: ObservationAvailability;
     native: ObservationAvailability;
@@ -163,8 +177,14 @@ export type ObservationCatalog = {
 };
 
 export type ObservationLoadInput = {
+  marketSourcePolicy?: "api-only";
+  signal?: AbortSignal;
   chainId?: number;
   token?: string;
+  poolId?: string;
+  venue?: string;
   previewHost?: string;
   limit?: number;
+  /** When set, discovery markets come from this reader. The default reader is Discovery HTTP. */
+  discoveryPort?: DiscoveryMarketRead;
 };

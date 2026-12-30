@@ -7,13 +7,13 @@ function configuredChainId(): number {
 }
 
 /**
- * PAIRFI_DATA_MODE=demo uses the PairFi indexer → Postgres (PairCreated / AssetRegistry).
+ * PAIRFI_DATA_MODE=demo uses the DEXOMO indexer → Postgres (PairCreated / AssetRegistry).
  * PAIRFI_DATA_MODE=live uses Robinhood Chain DEX providers (GeckoTerminal / Uniswap) and never
  * fills gaps with indexer data.
  *
  * Unset defaults:
  *   31337 local  → demo (indexer)
- *   46630 testnet → demo (indexer) — PairFi-native markets must not depend on external DEX discovery
+ *   46630 testnet → demo (indexer) — DEXOMO-native markets must not depend on external DEX discovery
  *   4663  mainnet → live (DEX catalog; not enabled for this migration)
  */
 export function dataMode(): DataMode {
@@ -36,12 +36,15 @@ export function isPairFiNativeDiscovery(): boolean {
   return isDemoData();
 }
 
-export function previewLockTrading(): boolean {
-  const v = (process.env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
+export function previewLockTrading(env: Record<string, string | undefined> = process.env): boolean {
+  // Hosted Preview must not offer Launch, Buy, Sell, graduation, or secondary-pair signing.
+  // An inherited PAIRFI_PREVIEW_LOCK_TRADING=false does not reopen those controls on Vercel.
+  if (env.VERCEL === "1") return true;
+  const v = (env.PAIRFI_PREVIEW_LOCK_TRADING ?? "").toLowerCase().trim();
   return v === "true" || v === "1" || v === "yes";
 }
 
-/** Public V4 execution stays off until PairFi is deployed on 4663 and this flag is set. */
+/** Public V4 execution stays off until DEXOMO is deployed on 4663 and this flag is set. */
 export function v4TradingEnabled(): boolean {
   const v = (process.env.PAIRFI_ENABLE_V4_TRADING ?? "").toLowerCase().trim();
   return v === "true" || v === "1" || v === "yes";

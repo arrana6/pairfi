@@ -37,11 +37,18 @@ export function poolFromDiscoveryMarket(market: DiscoveryMarketView): Observatio
     volumeUsd: market.volume24hUsd,
     liquidityUsd: market.liquidityUsd,
     trades: market.trades24h ?? market.tradeCount,
+    observedAt: market.metricsAsOf ?? market.lastSwapAt ?? market.createdAt,
     poolCreatedAt: market.createdAt,
     lastActivityAt: market.lastSwapAt,
     metadata: {
       venueName: market.venueName,
       metricsCoverage: market.metricsCoverage,
+      metricsAsOf: market.metricsAsOf,
+      volume24hQuote: market.volume24hQuote,
+      buyCount: market.buys24h,
+      sellCount: market.sells24h,
+      trades24h: market.trades24h,
+      countWindow: "24h",
     },
   };
 }
@@ -59,18 +66,21 @@ export function poolsFromNativeMarkets(markets: NativeMarketFact[], chainId: num
       quoteToken: market.quoteAsset.toLowerCase(),
       baseSymbol: market.baseSymbol || null,
       quoteSymbol: market.quoteSymbol || null,
-      price: market.priceUsd,
+      price: market.priceQuote ?? null,
       priceUsd: market.priceUsd,
       volumeUsd: market.volume24hUsd,
       liquidityUsd: market.liquidityUsd,
       trades: market.tradeCount,
       poolCreatedAt: market.createdAt,
       lastActivityAt: market.lastTradeAt,
+      observedAt: market.lastTradeAt ?? market.createdAt ?? undefined,
       metadata: {
         status: market.status,
         isPrimary: market.isPrimary,
         buyCount: market.buyCount,
         sellCount: market.sellCount,
+        countWindow: "lifetime",
+        creator: market.creator,
       },
     } satisfies ObservationPoolInput];
   });
@@ -92,7 +102,7 @@ export function observePools(catalog: ObservationCatalog, now: Date, query?: { c
     .filter((pool) => (query?.chainId == null || pool.chainId === query.chainId) && (!token || pool.baseToken === token || pool.quoteToken === token))
     .map((pool) => ({
       ...pool,
-      observedAt: catalog.observedAt,
+      observedAt: pool.observedAt ?? catalog.observedAt,
       ageSeconds: ageSeconds(pool.poolCreatedAt, now),
       metadata: pool.metadata ?? {},
     }))
@@ -161,7 +171,7 @@ function mergeAsset(
   const symbolReliable = Boolean((asset.symbolReliable && asset.symbol) || current?.metadata.symbolReliable);
   const firstSeen = earliest(current?.firstSeenAt, asset.firstSeenAt, ...related.map((pool) => pool.poolCreatedAt), ...transfers.map((row) => row.timestamp));
   const lastActivity = latest(current?.lastActivityAt, ...related.map((pool) => pool.lastActivityAt), ...transfers.map((row) => row.timestamp));
-  const bestPool = related.slice().sort((a, b) => numeric(b.liquidityUsd) - numeric(a.liquidityUsd))[0];
+  const bestPool = related.filter(pool => pool.baseToken === token).sort((a, b) => numeric(b.liquidityUsd) - numeric(a.liquidityUsd))[0];
   byToken.set(key, {
     chainId: asset.chainId,
     token,
@@ -226,7 +236,7 @@ function numeric(value: string | null | undefined): number {
 }
 
 function sumDecimal(values: Array<string | null>): string | null {
-  if (values.every((value) => value == null)) return null;
+  if (values.length === 0 || values.some((value) => value == null)) return null;
   return sumPlain(values);
 }
 

@@ -1,54 +1,19 @@
-"use client";
-
-import { use } from "react";
 import Link from "next/link";
-import { useDiscoveryMarketPassport } from "@/hooks/use-api";
-import { PairPassport } from "@/components/discovery/pair-passport";
-import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TerminalSurface } from "@/components/terminal-ui";
 
-export default function DiscoveryMarketPassportPage({
-  params,
-}: {
-  params: Promise<{ chainId: string; venueId: string; poolId: string }>;
-}) {
-  const { chainId, venueId, poolId } = use(params);
-  const { data, isLoading, isError } = useDiscoveryMarketPassport(chainId, venueId, poolId);
+export const metadata = { title: "Pair passport", robots: { index: false } };
 
-  if (isLoading) return <Skeleton className="h-96" />;
-  if (isError || !data) {
-    return (
-      <p className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-        Pair Passport not found in the discovery index.
-      </p>
-    );
-  }
-
+export default async function Page({ params }: { params: Promise<{ chainId: string; venueId: string; poolId: string }> }) {
+  const { chainId, venueId, poolId } = await params;
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={`/discovery/markets/${chainId}/${venueId}/${encodeURIComponent(poolId)}`}
-          className="text-xs text-primary hover:underline"
-        >
-          ← Market
-        </Link>
-        <Link
-          href={`/discovery/assets/${data.token.address}/graph`}
-          className="text-xs text-primary hover:underline"
-        >
-          View Pair Graph
+    <TerminalSurface className="min-w-0">
+      <div className="border border-dashed border-pf-line p-10 text-center text-sm">
+        <h1>Pair Passport unavailable</h1>
+        <p className="mt-2 text-sm text-muted-foreground">The passport data service is not connected.</p>
+        <Link href={`/discovery/markets/${encodeURIComponent(chainId)}/${encodeURIComponent(venueId)}/${encodeURIComponent(poolId)}`} className="mt-4 inline-flex h-11 items-center text-sm underline-offset-2 hover:underline">
+          Back to market
         </Link>
       </div>
-      <PairPassport passport={data} />
-      <DiscoveryMarketChart
-        chainId={chainId}
-        venueId={venueId}
-        poolId={poolId}
-        quoteSymbol={data.quote.displaySymbol}
-        hasTrades={data.metrics.hasTrades}
-        chartAvailable={data.metrics.chartAvailable}
-      />
-    </div>
+    </TerminalSurface>
   );
 }

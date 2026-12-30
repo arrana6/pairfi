@@ -1,0 +1,230 @@
+[
+  {
+    "suite": "ask-hosted-transport",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-ask-hosted-transport.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 2.37,
+    "log": "ask-hosted-transport.txt"
+  },
+  {
+    "suite": "terminal-native-transport",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-terminal-native-transport.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 1.13,
+    "log": "terminal-native-transport.txt"
+  },
+  {
+    "suite": "terminal-federation",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-terminal-federation.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 23.89,
+    "log": "terminal-federation.txt"
+  },
+  {
+    "suite": "native-transport",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-native-transport.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.29,
+    "log": "native-transport.txt"
+  },
+  {
+    "suite": "terminal-intelligence",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-terminal-intelligence.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 1.37,
+    "log": "terminal-intelligence.txt"
+  },
+  {
+    "suite": "terminal-backend-integration",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-terminal-backend-integration.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.77,
+    "log": "terminal-backend-integration.txt"
+  },
+  {
+    "suite": "market-terminal",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-market-terminal.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.56,
+    "log": "market-terminal.txt"
+  },
+  {
+    "suite": "ai-dyor",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-ai-dyor.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.79,
+    "log": "ai-dyor.txt"
+  },
+  {
+    "suite": "ai-dyor-phase2",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-ai-dyor-phase2.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.66,
+    "log": "ai-dyor-phase2.txt"
+  },
+  {
+    "suite": "agents-server",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-agents-server.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 1.64,
+    "log": "agents-server.txt"
+  },
+  {
+    "suite": "agent-definitions",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-agent-definitions.tsx"
+    ],
+    "exitCode": 0,
+    "seconds": 0.98,
+    "log": "agent-definitions.txt"
+  },
+  {
+    "suite": "agents-strategy-loops",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-agents-strategy-loops.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.6,
+    "log": "agents-strategy-loops.txt"
+  },
+  {
+    "suite": "agents-runtime",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-agents-runtime.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 6.82,
+    "log": "agents-runtime.txt"
+  },
+  {
+    "suite": "privy-session",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-privy-session.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 5.26,
+    "log": "privy-session.txt"
+  },
+  {
+    "suite": "position-accounting",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-position-accounting.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 0.7,
+    "log": "position-accounting.txt"
+  },
+  {
+    "suite": "pair-layout",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-pair-layout.ts"
+    ],
+    "exitCode": 1,
+    "seconds": 0.2,
+    "log": "pair-layout.txt"
+  },
+  {
+    "suite": "pair-graph",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-pair-graph.ts"
+    ],
+    "exitCode": 1,
+    "seconds": 0.62,
+    "log": "pair-graph.txt"
+  },
+  {
+    "suite": "pair-passport",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-pair-passport.ts"
+    ],
+    "exitCode": 1,
+    "seconds": 0.65,
+    "log": "pair-passport.txt"
+  },
+  {
+    "suite": "agent-self-pairs",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-agent-self-pairs.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 1.21,
+    "log": "agent-self-pairs.txt"
+  }
+]

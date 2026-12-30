@@ -1,0 +1,215 @@
+
+> pairfi@0.1.0 build:safe /Users/arcrypto/Documents/PairFi/terminal-next
+> next build --webpack
+
+▲ Next.js 16.3.4 (webpack)
+✓ Running next.config.ts took 152ms
+- Experiments (use with caution):
+  ✓ webpackBuildWorker
+
+  Creating an optimized production build ...
+⚠ Compiled with warnings in 99s
+
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+Module not found: Can't resolve '@react-native-async-storage/async-storage' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/metaMask.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/exports/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/connectors.js
+./lib/wagmi.ts
+./components/wallet/external-providers.tsx
+./components/providers.tsx
+
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+Critical dependency: the request of a dependency is an expression
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/VirtualMaster.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/tempo/chainConfig.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/chains/definitions/tempo.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/chains/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/x402@0.7.3_@solana+sysvars@5.5.1_typescript@5.9.3__@tanstack+query-core@5.102.8_@tansta_b27020e0d37fa935f16e20005992bb3d/node_modules/x402/dist/esm/chunk-3EQVFRKV.mjs
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/x402@0.7.3_@solana+sysvars@5.5.1_typescript@5.9.3__@tanstack+query-core@5.102.8_@tansta_b27020e0d37fa935f16e20005992bb3d/node_modules/x402/dist/esm/client/index.mjs
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm/index.mjs
+./components/wallet/privy-providers.tsx
+./components/providers.tsx
+
+⚠ Compiled with warnings in 35.8s
+
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+Module not found: Can't resolve '@react-native-async-storage/async-storage' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@metamask+sdk@0.33.1_bufferutil@4.1.0_utf-8-validate@5.0.10/node_modules/@metamask/sdk/dist/browser/es/metamask-sdk.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/metaMask.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@wagmi+connectors@6.2.0_b76e7e22510b53de41738ca9c0b5d6fe/node_modules/@wagmi/connectors/dist/esm/exports/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/wagmi@2.19.5_@tanstack+query-core@5.102.8_@tanstack+react-query@5.102.8_react@19.2.8__@_4c23bd378acbf75609b3d3b92abd53b1/node_modules/wagmi/dist/esm/exports/connectors.js
+./lib/wagmi.ts
+./components/wallet/external-providers.tsx
+./components/providers.tsx
+
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm/index-BStyLWM-.mjs
+Module not found: Can't resolve '@farcaster/mini-app-solana' in '/Users/arcrypto/Documents/Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm'
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm/index-BStyLWM-.mjs
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm/index.mjs
+./components/wallet/privy-providers.tsx
+./components/providers.tsx
+
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+Critical dependency: the request of a dependency is an expression
+
+Import trace for requested module:
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/internal/virtualMasterPool.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/VirtualMaster.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/ox@0.14.44_typescript@5.9.3_zod@3.25.76/node_modules/ox/_esm/tempo/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/tempo/chainConfig.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/chains/definitions/tempo.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/viem@2.56.3_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@5.0.10_zod@3.25.76/node_modules/viem/_esm/chains/index.js
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/x402@0.7.3_@solana+sysvars@5.5.1_typescript@5.9.3__@tanstack+query-core@5.102.8_@tansta_b27020e0d37fa935f16e20005992bb3d/node_modules/x402/dist/esm/chunk-3EQVFRKV.mjs
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/x402@0.7.3_@solana+sysvars@5.5.1_typescript@5.9.3__@tanstack+query-core@5.102.8_@tansta_b27020e0d37fa935f16e20005992bb3d/node_modules/x402/dist/esm/client/index.mjs
+../../Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/@privy-io+react-auth@3.45.0_@solana-program+system@0.10.0_@solana+kit@5.5.1_bufferutil@_88be8151e158c3559e6dcfdb919ef9bc/node_modules/@privy-io/react-auth/dist/esm/index.mjs
+./components/wallet/privy-providers.tsx
+./components/providers.tsx
+
+✓ Compiled successfully in 2.2min
+  Running TypeScript ...
+  Finished TypeScript in 2.8min ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/42) ...
+  Generating static pages using 7 workers (10/42) 
+  Generating static pages using 7 workers (20/42) 
+  Generating static pages using 7 workers (31/42) 
+✓ Generating static pages using 7 workers (42/42) in 1896ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /admin
+├ ○ /admin/assets
+├ ○ /admin/audit
+├ ○ /admin/contracts
+├ ○ /admin/emergency
+├ ○ /admin/fees
+├ ○ /admin/governance
+├ ○ /admin/liquidity
+├ ○ /admin/markets
+├ ○ /admin/oracles
+├ ○ /admin/risk
+├ ○ /admin/roles
+├ ○ /admin/settings
+├ ○ /admin/treasury
+├ ○ /admin/users
+├ ƒ /agents
+├ ƒ /agents/[slug]
+├ ƒ /agents/create
+├ ƒ /agents/my
+├ ƒ /agents/my/[id]
+├ ƒ /agents/my/[id]/edit
+├ ○ /analytics
+├ ƒ /api/admin/assets
+├ ƒ /api/admin/audit
+├ ƒ /api/admin/auth/me
+├ ƒ /api/admin/auth/nonce
+├ ƒ /api/admin/auth/verify
+├ ƒ /api/admin/dashboard
+├ ƒ /api/admin/fees
+├ ƒ /api/admin/markets
+├ ƒ /api/admin/markets/[pairId]
+├ ƒ /api/admin/oracles
+├ ƒ /api/admin/proposals
+├ ƒ /api/admin/risk
+├ ƒ /api/admin/treasury
+├ ƒ /api/admin/users
+├ ƒ /api/agents/definitions
+├ ƒ /api/agents/definitions/[id]
+├ ƒ /api/agents/definitions/[id]/pause
+├ ƒ /api/agents/definitions/[id]/resume
+├ ƒ /api/agents/definitions/[id]/run
+├ ƒ /api/agents/definitions/[id]/update
+├ ƒ /api/agents/my
+├ ƒ /api/agents/notifications
+├ ƒ /api/agents/notifications/[id]
+├ ƒ /api/agents/pair-builder
+├ ƒ /api/agents/pair-builder/[proposalId]
+├ ƒ /api/agents/runs
+├ ƒ /api/agents/runs/[id]
+├ ƒ /api/agents/suggestions
+├ ƒ /api/agents/suggestions/[id]
+├ ƒ /api/agents/suggestions/[id]/approve
+├ ƒ /api/agents/suggestions/[id]/reject
+├ ƒ /api/agents/suggestions/[id]/review
+├ ƒ /api/assets
+├ ƒ /api/assets/[address]
+├ ƒ /api/auth/session
+├ ƒ /api/categories
+├ ƒ /api/compare
+├ ƒ /api/config
+├ ƒ /api/creator/[wallet]
+├ ƒ /api/data/status
+├ ƒ /api/discovery/assets/[address]
+├ ƒ /api/discovery/graph/[address]
+├ ƒ /api/discovery/markets
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/candles
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/passport
+├ ƒ /api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps
+├ ƒ /api/discovery/passport/[address]
+├ ƒ /api/discovery/search
+├ ƒ /api/discovery/status
+├ ƒ /api/home/markets
+├ ƒ /api/intel/ask/[chainId]/[address]
+├ ƒ /api/intel/dyor/[chainId]/[address]
+├ ƒ /api/intelligence/[chainId]/[token]
+├ ƒ /api/internal/preview-cutover
+├ ƒ /api/launch/metadata
+├ ƒ /api/launch/token/[address]
+├ ƒ /api/leaderboard
+├ ƒ /api/markets
+├ ƒ /api/markets/[pairId]
+├ ƒ /api/narratives
+├ ƒ /api/pairs/[pairId]/chart
+├ ƒ /api/pairs/[pairId]/holders
+├ ƒ /api/pairs/[pairId]/position/[wallet]
+├ ƒ /api/pairs/[pairId]/relative-performance
+├ ƒ /api/pairs/[pairId]/trades
+├ ƒ /api/portfolio/[wallet]
+├ ƒ /api/search
+├ ƒ /api/stats
+├ ƒ /api/tokens
+├ ƒ /api/tokens/[address]
+├ ○ /apple-icon.png
+├ ƒ /assets/[address]
+├ ƒ /assets/[address]/graph
+├ ○ /categories
+├ ○ /compare
+├ ○ /creator
+├ ○ /discovery
+├ ƒ /discovery/assets/[address]
+├ ƒ /discovery/assets/[address]/graph
+├ ƒ /discovery/markets/[chainId]/[venueId]/[poolId]
+├ ƒ /discovery/markets/[chainId]/[venueId]/[poolId]/passport
+├ ○ /docs
+├ ○ /icon.png
+├ ○ /launch
+├ ○ /leaderboard
+├ ○ /markets
+├ ○ /narratives
+├ ƒ /narratives/[slug]
+├ ○ /pairs
+├ ƒ /pairs/[pairId]
+├ ○ /portfolio
+├ ○ /tokens
+└ ƒ /tokens/[address]
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

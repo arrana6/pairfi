@@ -1,0 +1,50 @@
+[Unit]
+Description=PairFi Terminal Next AWS Agents API
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=900
+StartLimitBurst=3
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/pairfi-terminal-next-agents/current
+LoadCredential=runtime.json:/etc/pairfi-terminal-next/runtime.json
+LoadCredential=api-bearer:/etc/pairfi-terminal-next/api-bearer
+ExecStartPre=/usr/bin/python3 /opt/pairfi-terminal-next-agents/current/check-headroom.py
+ExecStartPre=/opt/pairfi-terminal-next/node-v22.23.2-linux-x64/bin/node /opt/pairfi-terminal-next-agents/current/isolation-check.mjs
+ExecStartPre=/opt/pairfi-terminal-next/node-v22.23.2-linux-x64/bin/node /opt/pairfi-terminal-next-agents/current/db-check.mjs
+ExecStart=/opt/pairfi-terminal-next/node-v22.23.2-linux-x64/bin/node --max-old-space-size=192 /opt/pairfi-terminal-next-agents/current/runtime.mjs
+Restart=on-failure
+RestartSec=60
+TimeoutStartSec=30
+TimeoutStopSec=45
+MemoryHigh=256M
+MemoryMax=320M
+MemorySwapMax=0
+CPUQuota=60%
+CPUWeight=50
+IOWeight=50
+Nice=5
+TasksMax=64
+LimitNOFILE=1024
+LimitCORE=0
+OOMPolicy=stop
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SocketBindDeny=any
+SocketBindAllow=ipv4:tcp:4194
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

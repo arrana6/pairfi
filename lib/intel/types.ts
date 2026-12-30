@@ -1,3 +1,4 @@
+import type { HostedDyorReport } from "./report-contract";
 import type {
   AvailabilityState,
   ChangeWindowId,
@@ -469,12 +470,15 @@ export type AskIntent =
   | "overview";
 
 export type AskFact = {
+  evidenceQuality?: EvidenceQuality;
+  qualityReasons?: string[];
   topic: string;
   claim: string;
   evidenceIds: string[];
 };
 
 export type AskContext = {
+  reportMetadata?: Pick<HostedDyorReport, "schemaVersion" | "status" | "generatedAt" | "scope" | "requestedWindow" | "effectiveWindow" | "sources" | "completeness" | "gaps" | "truncated" | "contradictions" | "limitations" | "dataAvailability">;
   question: string;
   intent: AskIntent;
   window: IntelWindowId;
@@ -487,6 +491,7 @@ export type AskContext = {
 };
 
 export type AiObservation = {
+  qualityReasons?: string[];
   text: string;
   evidenceQuality: EvidenceQuality;
   evidenceIds: string[];

@@ -1,0 +1,7 @@
+PASS canonical identity: ETH, ERC20, casing, chain separation, ETH/WETH distinct, valid quote pairs
+PASS MANUAL invalid-only: no invalid suggestion, notification, email, proposal or handoff
+PASS MANUAL mixed valid/invalid: no invalid suggestion, notification, email, proposal or handoff
+PASS SCHEDULE invalid-only: no invalid suggestion, notification, email, proposal or handoff
+PASS SCHEDULE mixed valid/invalid: no invalid suggestion, notification, email, proposal or handoff
+PASS ObservationProvider quote-side ETH reproduction, base-side preference, chain isolation and malformed pool filtering
+PASS Pair Scout quote enumeration retains distinct-token guard

@@ -58,7 +58,7 @@ export function RelativePerformanceChart({ pairId, baseSymbol, quoteSymbol, clas
                   labelFormatter={(v) => new Date(Number(v)).toLocaleString()}
                   formatter={(v, name) => [Number(Array.isArray(v) ? v[0] : v ?? 0).toFixed(2), String(name) === "token" ? baseSymbol : quoteSymbol]}
                 />
-                <Line type="monotone" dataKey="token" stroke="oklch(0.68 0.10 232)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
+                <Line type="monotone" dataKey="token" stroke="oklch(0.92 0.005 260)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
                 <Line type="monotone" dataKey="quote" stroke="oklch(0.8 0.14 80)" dot={false} strokeWidth={1.8} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>

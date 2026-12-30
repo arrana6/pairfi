@@ -17,6 +17,7 @@ import {
   Users,
   Vote,
   ScrollText,
+  ClipboardCheck,
   Siren,
   Settings,
   LogOut,
@@ -55,6 +56,7 @@ const NAV: NavItem[] = [
   { href: "/admin/liquidity", label: "Liquidity", icon: Droplets, roles: ["OPERATIONS_ROLE", "ASSET_MANAGER_ROLE"] },
   { href: "/admin/treasury", label: "Treasury", icon: Landmark, roles: ["TREASURY_MANAGER_ROLE"] },
   { href: "/admin/risk", label: "Risk", icon: ShieldAlert, roles: ["RISK_MANAGER_ROLE"] },
+  { href: "/agents/review", label: "Agents review", icon: ClipboardCheck, roles: ["ASSET_MANAGER_ROLE"] },
   { href: "/admin/oracles", label: "Oracles", icon: Radar, roles: ["RISK_MANAGER_ROLE", "ASSET_MANAGER_ROLE"] },
   { href: "/admin/contracts", label: "Contracts", icon: FileCode2, roles: "super" },
   { href: "/admin/users", label: "Users", icon: Users, roles: ["OPERATIONS_ROLE"] },
@@ -120,7 +122,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <h2 className="mt-5 text-base font-semibold tracking-tight">Admin session locked</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -156,7 +158,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <h2 className="mt-5 text-base font-semibold tracking-tight">Wallet mismatch</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -194,7 +196,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md rounded-md border bg-card p-6">
           <div className="flex items-center gap-2">
             <BrandMark size={36} />
-            <h1 className="text-lg font-semibold tracking-tight">PairFi Admin</h1>
+            <h1 className="text-lg font-semibold tracking-tight">DEXOMO Admin</h1>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             Protocol control center. Sign in with an authorized admin wallet. Every on-chain action still requires the corresponding role in the ProtocolAccessManager contract — the portal never bypasses it.
@@ -282,7 +284,7 @@ function SidebarContent({ me, onSignOut }: { me: { wallet?: string; label?: stri
       <div className="flex h-12 items-center gap-2 border-b px-4">
         <BrandMark size={32} />
         <span className="text-sm font-semibold tracking-wide">
-          PAIRFI <span className="text-muted-foreground">ADMIN</span>
+          DEXOMO <span className="text-muted-foreground">ADMIN</span>
         </span>
       </div>
       <nav className="flex-1 space-y-0.5 p-2">

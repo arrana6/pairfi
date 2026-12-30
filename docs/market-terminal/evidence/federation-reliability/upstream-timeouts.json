@@ -1,0 +1,37 @@
+[
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:52:41.633 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:52:41.633 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:52:45.409 UTC [195126] pairfi_native_app@pairfi_native_46630 ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:52:45.409 UTC [195126] pairfi_native_app@pairfi_native_46630 STATEMENT:  SELECT \"public\".\"PriceSnapshot\".\"pairId\", \"public\".\"PriceSnapshot\".\"bucket\", \"public\".\"PriceSnapshot\".\"timestamp\", \"public\".\"PriceSnapshot\".\"open\", \"public\".\"PriceSnapshot\".\"high\", \"public\".\"PriceSnapshot\".\"low\", \"public\".\"PriceSnapshot\".\"close\", \"public\".\"PriceSnapshot\".\"closeUsd\", \"public\".\"PriceSnapshot\".\"quoteUsd\", \"public\".\"PriceSnapshot\".\"volumeUsd\", \"public\".\"PriceSnapshot\".\"marketCapUsd\", \"public\".\"PriceSnapshot\".\"liquidityUsd\", \"public\".\"PriceSnapshot\".\"trades\" FROM \"public\".\"PriceSnapshot\" WHERE (\"public\".\"PriceSnapshot\".\"pairId\" = $1 AND \"public\".\"PriceSnapshot\".\"bucket\" = $2) ORDER BY \"public\".\"PriceSnapshot\".\"timestamp\" ASC LIMIT $3 OFFSET $4"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:52:52.211 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:52:52.211 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:53:01.698 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:53:01.698 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:53:15.197 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:53:15.197 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:53:19.120 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:53:19.120 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  },
+  {
+    "log": "postgresql-16-main.log",
+    "event": "2026-10-13 11:53:23.617 UTC [195127] pairfi_app@pairfi_discovery ERROR:  canceling statement due to statement timeout",
+    "statement": "2026-10-13 11:53:23.617 UTC [195127] pairfi_app@pairfi_discovery STATEMENT:  SELECT m.id,(SELECT count(*)::int FROM \"DiscoveredMarket\" p WHERE p.\"chainId\"=m.\"chainId\" AND p.\"baseAssetId\"=m.\"baseAssetId\" AND p.\"quoteAssetId\"=m.\"quoteAssetId\" AND ($2::text='all' OR p.\"venueId\"=$2)) count FROM \"DiscoveredMarket\" m WHERE m.id=ANY($1::text[])"
+  }
+]

@@ -1,0 +1,3 @@
+
+> pairfi@0.1.0 typecheck /Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate
+> tsc --noEmit

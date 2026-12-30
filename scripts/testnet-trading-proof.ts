@@ -20,7 +20,6 @@ import {
   decodeEventLog,
   erc20Abi,
   formatEther,
-  formatUnits,
   http,
   keccak256,
   parseEther,
@@ -51,7 +50,6 @@ const PAIR_ID = "0x01ed394ab1d84464fcbe7bb35eef08a60e3eddcda68fc8ff3af020f16a6eb
 const PFTL = "0x2F44B08BB7e8E661B2Fd3859b19F4625682ba79c" as Address;
 const CURVE = "0xD8f14E830A881372Fec2BB27d067fA9e5A54dEF8" as Address;
 const WETH = "0x7943e237c7F95DA44E0301572D358911207852Fa" as Address;
-const OFFICIAL_RPC = "https://rpc.testnet.chain.robinhood.com";
 const EXPLORER = "https://explorer.testnet.chain.robinhood.com";
 const APP_URL = (process.env.PAIRFI_APP_URL ?? "http://127.0.0.1:4176").replace(/\/$/, "");
 const BUY_QUOTE = parseEther("0.001");
@@ -136,7 +134,7 @@ function refuseEnvironment(): { rpc: string; pk: Hex } {
   if (!rpcLooksSafe(rpc)) fail(`Refusing RPC ${rpc || "(empty)"}. Official 46630 RPC required.`);
   const db = process.env.DATABASE_URL ?? "";
   if (!dbLooksIsolated(db)) fail(`Refusing DATABASE_URL (need isolated 46630 Postgres on :5433), got host/port from ${db.replace(/:[^:@]+@/, ":***@")}`);
-  if (dataMode() !== "demo") fail(`PAIRFI_DATA_MODE must be demo for PairFi-native 46630 markets, got ${dataMode()}`);
+  if (dataMode() !== "demo") fail(`PAIRFI_DATA_MODE must be demo for DEXOMO-native 46630 markets, got ${dataMode()}`);
   if (previewLockTrading()) fail("PAIRFI_PREVIEW_LOCK_TRADING is enabled. Trading proof requires it off.");
   const pk = process.env.PRIVATE_KEY;
   if (!pk) fail("PRIVATE_KEY is required (do not commit it).");
@@ -272,7 +270,7 @@ async function verifyEnvironment(ctx: Clients): Promise<{ ok: boolean; checks: C
   note("WETH oracle status is HEALTHY", oracleName === "HEALTHY" && healthy, `${oracleName} healthy=${healthy} price=${price} updated=${updatedAt}`);
 
   note("preview trading lock disabled", !previewLockTrading(), `PAIRFI_PREVIEW_LOCK_TRADING=${process.env.PAIRFI_PREVIEW_LOCK_TRADING ?? ""}`);
-  note("PairFi-native market data is indexer/demo", dataMode() === "demo", `PAIRFI_DATA_MODE=${dataMode()}`);
+  note("DEXOMO-native market data is indexer/demo", dataMode() === "demo", `PAIRFI_DATA_MODE=${dataMode()}`);
 
   const indexer = await prisma.indexerState.findUnique({ where: { id: 1 } });
   const latest = await ctx.publicClient.getBlockNumber();
@@ -769,7 +767,7 @@ async function negativeTests(ctx: Clients) {
 
 async function main() {
   const verifyOnly = process.argv.includes("--verify-only");
-  console.log(`PairFi testnet trading proof  chain=${TESTNET}  verifyOnly=${verifyOnly}`);
+  console.log(`DEXOMO testnet trading proof  chain=${TESTNET}  verifyOnly=${verifyOnly}`);
   const ctx = await setupClients();
   console.log(`wallet ${ctx.account.address}`);
   console.log(`rpc    ${process.env.INDEXER_RPC_URL}`);

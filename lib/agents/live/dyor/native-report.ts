@@ -1,78 +1,58 @@
 import { agentsPreviewHost } from "@/lib/agents/live/service";
-import { loadNativeCatalog, type NativeMarketFact } from "@/lib/agents/live/native-catalog";
+import { parseReportRequest, ReportError, type ReportRequest } from "@/lib/intel/report-contract";
+import { validateLegacyDyorReport, type LegacyDyorReport } from "@/lib/intel/legacy-dyor-contract";
+import { loadApiMarketCatalog } from "./report-sources";
 
-const UNAVAILABLE = "unavailable" as const;
-
-/** Read-only DYOR from PairFi native market observations. Missing metrics stay unavailable. */
-export async function buildAgentsDyorReport(input: { chainId: number; token: string }) {
-  const previewHost = agentsPreviewHost.getStore() ?? "";
-  const catalog = await loadNativeCatalog(previewHost);
-  const token = input.token.toLowerCase();
-  const pairs = catalog.available ? catalog.pairs.filter((pair) => pair.baseToken.toLowerCase() === token || pair.quoteAsset.toLowerCase() === token) : [];
-  const identity = pairs.find((pair) => pair.baseToken.toLowerCase() === token) ?? null;
-  const trades = summed(pairs, "tradeCount");
-  const buys = summed(pairs, "buyCount");
-  const sells = summed(pairs, "sellCount");
-  const volume = summedText(pairs, "volume24hUsd");
-  return {
-    invented: false,
-    chainId: input.chainId,
-    tokenAddress: token,
-    generatedAt: new Date().toISOString(),
-    source: catalog.available ? "pairfi-native" : "unavailable",
-    tokenIdentity: {
-      name: null,
-      symbol: identity?.baseSymbol || null,
-      availability: identity ? "available" : UNAVAILABLE,
-      unavailableReason: identity ? undefined : catalog.reason ?? "Token was not observed in PairFi native markets.",
-      claims: identity ? [{ text: `PairFi native markets list ${identity.baseSymbol || "this token"}.` }] : [],
-    },
-    marketSummary: {
-      availability: pairs.length ? "available" : UNAVAILABLE,
-      unavailableReason: pairs.length ? undefined : catalog.reason ?? "No PairFi native market was observed for this token.",
-      claims: pairs.length ? [{ text: `${pairs.length} PairFi native market${pairs.length === 1 ? "" : "s"} observed.` }] : [],
-      marketCount: pairs.length,
-    },
-    marketActivity: {
-      availability: trades == null && buys == null && sells == null && volume == null ? UNAVAILABLE : "available",
-      unavailableReason: trades == null && buys == null && sells == null ? "Native markets did not include trade counts for this token." : undefined,
-      tradeCount: trades,
-      swapCount: null,
-      buyCount: buys,
-      sellCount: sells,
-      volume24hUsd: volume,
-    },
-    liquidityActivity: {
-      availability: UNAVAILABLE,
-      unavailableReason: "Liquidity depth is not available from the native market summary.",
-      claims: [],
-    },
-    developerActivity: {
-      availability: UNAVAILABLE,
-      unavailableReason: "Developer activity is not available from PairFi native observations.",
-      claims: [],
-    },
-    dataAvailability: {
-      holderConcentration: UNAVAILABLE,
-      externalSentiment: UNAVAILABLE,
-      suspiciousActivity: UNAVAILABLE,
-      walletMetrics: UNAVAILABLE,
-      markets: pairs.length ? "available" : UNAVAILABLE,
-    },
+/** Accepted legacy shape, using the same chain-validated API sources as ask-v1. No DB or response cache. */
+export async function buildAgentsDyorReport(input: { chainId: number; token: string; request?: ReportRequest }) {
+  const request = input.request ?? parseReportRequest(String(input.chainId), input.token, new URLSearchParams());
+  let catalog;
+  try {
+    catalog = await loadApiMarketCatalog({ ...request, venue: request.venue ?? undefined, poolId: request.poolId ?? undefined,
+      previewHost: agentsPreviewHost.getStore() ?? "", signal: AbortSignal.timeout(10_500) });
+  } catch (error) {
+    // Legacy represented ordinary source outages as a successful unavailable report.
+    // Identity, malformed upstream and exact-market absence remain explicit errors.
+    if (!(error instanceof ReportError) || error.code !== "SOURCE_UNAVAILABLE") throw error;
+  }
+  const pools = catalog?.pools ?? [];
+  const native = request.chainId === 46630;
+  const label = native ? "DEXOMO native" : "Discovery";
+  const reason = catalog ? `No ${label} market was observed for this token.` : `${label} API is unavailable.`;
+  const identity = pools.find(pool => pool.baseToken === request.token) ?? pools[0];
+  const symbol = identity ? identity.baseToken === request.token ? identity.baseSymbol : identity.quoteSymbol : null;
+  // Native counts are lifetime; Discovery exposes 24h counts only with coverage.
+  // Never sum missing operands as zero, or silently reverse quote-side direction.
+  const countsUsable = native || pools.every(pool => pool.metadata?.metricsCoverage === "complete");
+  const trades = countsUsable ? sum(pools.map(pool => pool.trades)) : null;
+  const sideCount = (side: "buyCount" | "sellCount") => countsUsable ? sum(pools.map(pool => {
+    const key = pool.baseToken === request.token ? side : side === "buyCount" ? "sellCount" : "buyCount";
+    return pool.metadata?.[key];
+  })) : null;
+  const buys = sideCount("buyCount"), sells = sideCount("sellCount");
+  const volume = countsUsable ? sum(pools.map(pool => pool.volumeUsd === null ? null : Number(pool.volumeUsd))) : null;
+  const activityAvailable = [trades, buys, sells, volume].some(value => value !== null);
+  const unavailable = (message: string) => ({ availability: "unavailable" as const, unavailableReason: message, claims: [] });
+  const report: LegacyDyorReport = {
+    invented: false, chainId: request.chainId, tokenAddress: request.token, generatedAt: new Date().toISOString(),
+    source: catalog ? native ? "pairfi-native" : "pairfi-discovery" : "unavailable",
+    tokenIdentity: { name: null, symbol: symbol || null, availability: identity ? "available" : "unavailable",
+      unavailableReason: identity ? undefined : reason, claims: identity ? [{ text: `${label} markets list ${symbol || "this token"}.` }] : [] },
+    marketSummary: { availability: pools.length ? "available" : "unavailable", unavailableReason: pools.length ? undefined : reason,
+      claims: pools.length ? [{ text: `${pools.length} ${label} market${pools.length === 1 ? "" : "s"} observed.${catalog?.publicEvidence?.truncated ? " Bounded sample; not an exhaustive inventory." : ""}` }] : [], marketCount: pools.length },
+    marketActivity: { availability: activityAvailable ? "available" : "unavailable",
+      unavailableReason: activityAvailable ? undefined : "Complete numeric operands are unavailable for the observed markets.",
+      tradeCount: native ? trades : null, swapCount: native ? null : trades, buyCount: buys, sellCount: sells,
+      volume24hUsd: volume === null ? null : String(volume) },
+    liquidityActivity: unavailable("Liquidity depth is not available from the legacy market summary."),
+    developerActivity: unavailable(`Developer activity is not available from ${label} observations.`),
+    dataAvailability: { holderConcentration: "unavailable", externalSentiment: "unavailable", suspiciousActivity: "unavailable", walletMetrics: "unavailable", markets: pools.length ? "available" : "unavailable" },
   };
+  return validateLegacyDyorReport(report, request);
 }
 
-function summed(pairs: NativeMarketFact[], key: "tradeCount" | "buyCount" | "sellCount"): number | null {
-  const values = pairs.map((pair) => pair[key]);
-  if (!values.some((value) => typeof value === "number")) return null;
-  return values.reduce<number>((sum, value) => sum + (typeof value === "number" ? value : 0), 0);
-}
-
-function summedText(pairs: NativeMarketFact[], key: "volume24hUsd"): string | null {
-  const values = pairs.flatMap((pair) => {
-    const parsed = Number(pair[key]);
-    return Number.isFinite(parsed) ? [parsed] : [];
-  });
-  if (!values.length) return null;
-  return String(values.reduce((sum, value) => sum + value, 0));
+function sum(values: unknown[]): number | null {
+  if (!values.length || values.some(value => typeof value !== "number" || !Number.isFinite(value) || value < 0)) return null;
+  const total = (values as number[]).reduce((a, b) => a + b, 0);
+  return Number.isFinite(total) ? total : null;
 }

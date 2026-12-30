@@ -2,6 +2,7 @@ import { loopbackHttpGet } from "@/lib/agents/live/loopback-http";
 import type { NativePairSignal, QuoteCandidate } from "@/lib/agents/live/scout/signals";
 
 export type NativeMarketFact = NativePairSignal & {
+  priceQuote?: string | null;
   createdAt: string | null;
   txHash: string | null;
   liquidityUsd: string | null;
@@ -39,7 +40,7 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
   if (catalogOverride) return catalogOverride();
   const base = nativeApiBase(env);
   if (!base) {
-    return { available: false, reason: "PairFi native API is not configured.", pairs: [], quotes: [] };
+    return { available: false, reason: "DEXOMO native API is not configured.", pairs: [], quotes: [] };
   }
   try {
     const [markets, assets] = await Promise.all([
@@ -47,33 +48,46 @@ export async function loadNativeCatalog(previewHost: string, env: Record<string,
       nativeGet(base, "/api/assets?status=ACTIVE", previewHost, env),
     ]);
     const pairs = readPairs(markets);
-    if (!pairs) return { available: false, reason: "PairFi native API returned an unexpected market payload.", pairs: [], quotes: [] };
+    if (!pairs) return { available: false, reason: "DEXOMO native API returned an unexpected market payload.", pairs: [], quotes: [] };
     const quotes = readQuotes(assets, pairs);
     return { available: true, reason: null, pairs, quotes };
   } catch {
-    return { available: false, reason: "PairFi native API is unavailable.", pairs: [], quotes: [] };
+    return { available: false, reason: "DEXOMO native API is unavailable.", pairs: [], quotes: [] };
   }
 }
 
-async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>): Promise<unknown> {
+export class NativeReadError extends Error {
+  constructor(public readonly status: number) { super("Native API read failed"); }
+}
+
+export async function nativeGet(base: URL, pathname: string, previewHost: string, env: Record<string, string | undefined>, signal?: AbortSignal): Promise<unknown> {
   const url = new URL(pathname, base);
+  if (url.origin !== base.origin || url.username || url.password) throw new Error("Invalid native API origin");
   const headers = {
     authorization: `Bearer ${env.PAIRFI_NATIVE_API_TOKEN}`,
     "x-pairfi-preview-host": previewHost,
   };
   if (url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost")) {
     const response = await loopbackHttpGet(url, headers, 3500);
-    if (response.status < 200 || response.status >= 300) throw new Error("native api unavailable");
+    if (response.status < 200 || response.status >= 300) throw new NativeReadError(response.status);
     return response.body;
   }
   const response = await fetch(url, {
     headers,
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(3500),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(3500)]) : AbortSignal.timeout(3500),
   });
-  if (!response.ok) throw new Error("native api unavailable");
+  if (!response.ok) throw new NativeReadError(response.status);
   return response.json();
+}
+
+/** Exact read through the same authenticated transport; avoids catalog pagination limits. */
+export async function loadNativeMarket(pairId: string, previewHost: string): Promise<NativeMarketFact | null> {
+  const base = nativeApiBase();
+  if (!base) return null;
+  const payload = record(await nativeGet(base, `/api/markets/${encodeURIComponent(pairId)}`, previewHost, process.env));
+  return readPair(payload?.market);
 }
 
 function readPairs(payload: unknown): NativeMarketFact[] | null {
@@ -108,6 +122,7 @@ function readPair(market: unknown): NativeMarketFact | null {
     buyCount: numberOrNull(row.buyCount),
     sellCount: numberOrNull(row.sellCount),
     priceUsd: text(row.priceUsd),
+    priceQuote: text(row.priceQuote),
     launchPriceUsd: text(row.launchPriceUsd),
     lastTradeAt: text(row.lastTradeAt),
     creator: text(row.creator) ?? text(base?.creator) ?? "",

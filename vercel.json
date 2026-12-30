@@ -2,7 +2,14 @@
   "buildCommand": "pnpm exec next build --webpack",
   "git": {
     "deploymentEnabled": {
-      "integration/pairfi-v1-final": true
+      "integration/pairfi-v1-final": true,
+      "integration/pairfi-terminal-next": false,
+      "integration/pairfi-terminal-next-preview-rc": false,
+      "integration/pairfi-terminal-next-preview-rc2-assembly": false,
+      "integration/phase7-prep": false,
+      "repair/trader-terminal-integrated": false,
+      "funding/demo-ui-integration": false,
+      "experiment/dexomo-monochrome": false
     }
   }
 }

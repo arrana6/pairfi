@@ -1,0 +1,60 @@
+[
+  {
+    "suite": "typecheck",
+    "command": [
+      "pnpm",
+      "typecheck"
+    ],
+    "exitCode": 0,
+    "seconds": 22.79,
+    "log": "typecheck.txt"
+  },
+  {
+    "suite": "lint",
+    "command": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx",
+      "app/(public)/pairs/[pairId]/page.tsx",
+      "app/api/intel/ask/[chainId]/[address]/route.ts",
+      "app/api/intel/dyor/[chainId]/[address]/route.ts",
+      "components/terminal/ask-panel.tsx",
+      "components/terminal/market-command.tsx",
+      "components/terminal/market-experience.tsx",
+      "components/terminal/market-watch-panel.tsx",
+      "components/terminal/why-now-panel.tsx",
+      "hooks/use-api.ts",
+      "lib/agents/live/api-client.ts",
+      "lib/agents/live/api-proxy.ts",
+      "lib/agents/live/dyor/native-report.ts",
+      "lib/agents/live/dyor/report-history.ts",
+      "lib/agents/live/dyor/report-sources.ts",
+      "lib/agents/live/dyor/report.ts",
+      "lib/agents/live/native-catalog.ts",
+      "lib/agents/observations/catalog.ts",
+      "lib/agents/observations/service.ts",
+      "lib/agents/observations/types.ts",
+      "lib/discovery/remote.ts",
+      "lib/intel/ask.ts",
+      "lib/intel/remote-report.ts",
+      "lib/intel/report-contract.ts",
+      "lib/intel/terminal/history.ts",
+      "lib/intel/terminal/types.ts",
+      "lib/intel/types.ts",
+      "lib/terminal/ask.ts",
+      "lib/terminal/market-scope.ts",
+      "scripts/agents/server.ts",
+      "scripts/ask-trader-fixture.ts",
+      "scripts/fixtures-ask-trader-ui.tsx",
+      "scripts/validate-agents-server.ts",
+      "scripts/validate-ask-hosted-transport.ts",
+      "scripts/validate-ask-trader-pages.ts",
+      "scripts/validate-ask-trader-ui.ts",
+      "scripts/validate-live-agents-v1.ts"
+    ],
+    "exitCode": 0,
+    "seconds": 3.98,
+    "log": "lint.txt"
+  }
+]

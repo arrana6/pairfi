@@ -9,10 +9,22 @@ export const ROBINHOOD_CHAIN_ID = 4663;
 export const ROBINHOOD_TESTNET_CHAIN_ID = 46630;
 export const LOCAL_CHAIN_ID = 31337;
 
-const envChainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
-const envRpc = process.env.NEXT_PUBLIC_RPC_URL ?? "http://127.0.0.1:8545";
-const envExplorer = process.env.NEXT_PUBLIC_EXPLORER_URL ?? "";
-const envName = process.env.NEXT_PUBLIC_CHAIN_NAME;
+/** Blank dashboard values are unset. Number("") is 0 and makes wagmi's public client undefined. */
+function present(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+const envChainId = Number(present(process.env.NEXT_PUBLIC_CHAIN_ID) ?? LOCAL_CHAIN_ID);
+const envRpc =
+  present(process.env.NEXT_PUBLIC_RPC_URL) ??
+  (envChainId === ROBINHOOD_TESTNET_CHAIN_ID
+    ? "https://rpc.testnet.chain.robinhood.com"
+    : "http://127.0.0.1:8545");
+const envExplorer =
+  present(process.env.NEXT_PUBLIC_EXPLORER_URL) ??
+  (envChainId === ROBINHOOD_TESTNET_CHAIN_ID ? "https://explorer.testnet.chain.robinhood.com" : "");
+const envName = present(process.env.NEXT_PUBLIC_CHAIN_NAME);
 
 const KNOWN: Record<number, { name: string; testnet: boolean }> = {
   [ROBINHOOD_CHAIN_ID]: { name: "Robinhood Chain", testnet: false },
@@ -23,7 +35,7 @@ const KNOWN: Record<number, { name: string; testnet: boolean }> = {
 export const activeChain: Chain = defineChain({
   id: envChainId,
   name: envName ?? KNOWN[envChainId]?.name ?? `Chain ${envChainId}`,
-  nativeCurrency: { name: "Ether", symbol: process.env.NEXT_PUBLIC_NATIVE_SYMBOL ?? "ETH", decimals: 18 },
+  nativeCurrency: { name: "Ether", symbol: present(process.env.NEXT_PUBLIC_NATIVE_SYMBOL) ?? "ETH", decimals: 18 },
   rpcUrls: { default: { http: [envRpc] } },
   blockExplorers: envExplorer
     ? { default: { name: "Explorer", url: envExplorer } }

@@ -1,0 +1,16 @@
+{
+  "name": "@pairfi/evidence-engine-starter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only evidence and verification core for PairFi market investigations",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "demo": "npm run build && node dist/examples/demo.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "@types/node": "^22.0.0"
+  }
+}

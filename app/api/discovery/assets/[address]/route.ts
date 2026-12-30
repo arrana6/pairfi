@@ -1,10 +1,11 @@
 import { error, isAddress, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { getDiscoveryAsset } from "@/lib/discovery/queries";
 import { discoveryChainId } from "@/lib/discovery/venues";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
+async function publicGET(_req: Request, { params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   if (!isAddress(address)) return error("Invalid address");
   try {
@@ -15,3 +16,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ address
     return error(e instanceof Error ? e.message : "Failed to load asset", 503);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

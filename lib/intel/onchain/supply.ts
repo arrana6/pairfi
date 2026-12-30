@@ -33,7 +33,7 @@ export function buildSupplyActivity(
       rawFact: "No holder balance rows were present for this token. Holder count and concentration are not available.",
       structuredFact: { holderRows: 0, totalSupply },
     });
-    const claims = [linkClaim("Data is unavailable for holder concentration. PairFi did not invent a holder count.", [ev.id])];
+    const claims = [linkClaim("Data is unavailable for holder concentration. DEXOMO did not invent a holder count.", [ev.id])];
     if (totalSupply) {
       claims.push(linkClaim(`Indexed total supply is ${totalSupply}.`, [ev.id]));
     }

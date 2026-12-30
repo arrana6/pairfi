@@ -1,4 +1,4 @@
-import { DISCOVERY_CHART_INTERVALS } from "./storage-policy";
+import { DISCOVERY_STORED_INTERVALS } from "./storage-policy";
 import { addAmounts, cmpPrice } from "./pricing";
 import type { DiscoveryCandleRecord, DiscoverySwapRecord } from "./types";
 
@@ -13,7 +13,7 @@ const INTERVAL_SECONDS: Record<string, number> = {
 };
 
 export function discoveryIntervals(): readonly string[] {
-  return DISCOVERY_CHART_INTERVALS;
+  return DISCOVERY_STORED_INTERVALS;
 }
 
 export function bucketStartUtc(ts: Date, interval: string): Date | null {

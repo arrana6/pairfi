@@ -65,8 +65,11 @@ async function main() {
       GRANT SELECT ON ALL TABLES IN SCHEMA public TO pairfi_reader;`);
     const readerUrl = new URL(url); readerUrl.username='pairfi_reader';
     reader = new PrismaClient({adapter:new PrismaPg({connectionString:readerUrl.toString()})});
-    // lib/db adopts this SELECT-only local client. No hosted environment is loaded.
+    // lib/db adopts this SELECT-only local client. Discovery catalog reads use the same
+    // disposable client through the test override (the database is not named pairfi_discovery).
     (globalThis as typeof globalThis & { prisma?: PrismaClient }).prisma=reader;
+    const { setDiscoveryDatabaseForTests } = await import("@/lib/discovery/db");
+    setDiscoveryDatabaseForTests(reader);
     const { listHomeMarkets } = await import("@/lib/home/markets");
     const { getDiscoveryMarket, getDiscoveryCandles, getDiscoverySwaps } = await import("@/lib/discovery/queries");
     for (const venue of ['all','uniswap-v2','uniswap-v4','pairfi']) {
@@ -131,6 +134,8 @@ async function main() {
     console.log('PASS full Prisma read path: pagination, hydration, global rankings, SELECT-only V2/V4 details, zero RPC calls, native failure/empty distinction');
   } finally {
     globalThis.fetch=originalFetch;
+    const { setDiscoveryDatabaseForTests } = await import("@/lib/discovery/db");
+    setDiscoveryDatabaseForTests(null);
     await reader?.$disconnect(); await writer.$disconnect(); await db.end();
   }
 }

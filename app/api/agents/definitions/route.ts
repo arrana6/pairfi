@@ -1,5 +1,5 @@
 import { agentFailure, agentJson } from "@/app/api/agents/application-response";
-import { ensureAgentOwnerId, readAgentOwnerId } from "@/lib/agents/definitions/owner";
+import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { createAgent } from "@/lib/agents/definitions/service";
 import { getAgentDefinitionStore } from "@/lib/agents/definitions/store";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 export async function GET() {
   const ownerId = await readAgentOwnerId();
-  if (!ownerId) return agentJson({ ownerId: null, agents: [] });
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   try {
     return agentJson({ ownerId, agents: await loadMyAgentCards(ownerId, await agentRequestHost()) });
   } catch (error) {
@@ -20,7 +20,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ownerId = await ensureAgentOwnerId();
+  const ownerId = await readAgentOwnerId();
+  if (!ownerId) return agentJson({ error: "Sign in required." }, 401);
   try {
     const draft = await req.json().catch(() => ({}));
     const host = await agentRequestHost();

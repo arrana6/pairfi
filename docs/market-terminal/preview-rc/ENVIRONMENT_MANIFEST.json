@@ -1,0 +1,215 @@
+{
+  "scope": "Terminal Next Preview RC2. Names and status only. No secret values.",
+  "branch": "integration/pairfi-terminal-next-preview-rc2-assembly",
+  "currentRc": {
+    "sha": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+    "status": "CURRENT TERMINAL RC2 CANDIDATE"
+  },
+  "previousRc": {
+    "sha": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+    "status": "SUPERSEDED — DO NOT DEPLOY"
+  },
+  "base": "f55c4526065ae36ce7bd33dcb6193bffbf5014b7",
+  "securityFix": "0f350d376a3c42af12b0b2fa964719acd680f71d",
+  "finalRc2Commit": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+  "hostedAcceptanceTarget": "0031d81e4a71da5c04decda1885176a8ec63c48b",
+  "rollbackTarget": "another RC2-or-later safe deployment that preserves the hosted trading lock. f55c4526065ae36ce7bd33dcb6193bffbf5014b7 is not a valid rollback target. No deployment id is recorded.",
+  "databaseUrlRequiredByHostedRuntime": false,
+  "agentsDatabaseUrlRequired": false,
+  "notes": [
+    "Branch-scoped Preview values on integration/pairfi-terminal-next do not automatically apply to integration/pairfi-terminal-next-preview-rc2-assembly.",
+    "Hosted acceptance must target 0031d81e4a71da5c04decda1885176a8ec63c48b. f55c4526065ae36ce7bd33dcb6193bffbf5014b7 is SUPERSEDED — DO NOT DEPLOY and is not a rollback target.",
+    "NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK is injected by next.config.ts when VERCEL=1. Do not set it false.",
+    "Do not copy an existing V1 Agents URL or bearer onto this Preview.",
+    "Do not freeze a Discovery tunnel or Oracle URL into source.",
+    "DATABASE_URL may still be inherited by the Vercel project. Hosted Terminal and Ask paths must not open it."
+  ],
+  "variables": [
+    {
+      "name": "NEXT_PUBLIC_CHAIN_ID",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Hosted blank value resolves to 46630 in next.config.ts. Do not set 31337 on Vercel."
+    },
+    {
+      "name": "NEXT_PUBLIC_CHAIN_NAME",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to Robinhood Chain Testnet for chain 46630."
+    },
+    {
+      "name": "NEXT_PUBLIC_RPC_URL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to the public Robinhood testnet RPC. This is read-only chain configuration, not a transaction broadcaster."
+    },
+    {
+      "name": "NEXT_PUBLIC_EXPLORER_URL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to the public Robinhood testnet explorer."
+    },
+    {
+      "name": "NEXT_PUBLIC_NATIVE_SYMBOL",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Blank hosted value resolves to ETH."
+    },
+    {
+      "name": "NEXT_PUBLIC_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json when empty or when the archived factory is still pinned."
+    },
+    {
+      "name": "NEXT_PUBLIC_ASSET_REGISTRY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_PAIR_REGISTRY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_LIQUIDITY_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_FEE_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_EMERGENCY_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_ACCESS_MANAGER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_ORACLE_ADAPTER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_TREASURY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_TOKEN_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_UNISWAP_ROUTER_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_UNISWAP_FACTORY_ADDRESS",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Filled from contracts/deployments/46630.json."
+    },
+    {
+      "name": "NEXT_PUBLIC_PRIVY_APP_ID",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Public Privy app id cmugugq5d023j0clexku21keu. Confirm the Preview branch override matches that app. Do not set it in this task."
+    },
+    {
+      "name": "PRIVY_JWKS_URL",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Server-only https URL for the same Privy app. No username, password, or fragment. No PEM. Do not prefix with NEXT_PUBLIC_."
+    },
+    {
+      "name": "PAIRFI_NATIVE_API_URL",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Accepted Native API https origin. The 2026-10-13 prep recorded a terminal-next Preview row, and the assembly task still treats the URL as an operator confirmation. Do not hardcode it."
+    },
+    {
+      "name": "PAIRFI_NATIVE_API_TOKEN",
+      "required": true,
+      "status": "USER_ACTION_REQUIRED",
+      "futureSource": "Server-only bearer for PAIRFI_NATIVE_API_URL. Sensitive. Never NEXT_PUBLIC_."
+    },
+    {
+      "name": "PAIRFI_DISCOVERY_API_URL",
+      "required": true,
+      "status": "WAIT_FOR_AWS_DISCOVERY",
+      "futureSource": "Accepted stable AWS Discovery endpoint after cutover. Do not reuse an obsolete Oracle or quick-tunnel URL."
+    },
+    {
+      "name": "PAIRFI_DISCOVERY_API_TOKEN",
+      "required": true,
+      "status": "WAIT_FOR_AWS_DISCOVERY",
+      "futureSource": "Server-only bearer issued with the accepted AWS Discovery endpoint."
+    },
+    {
+      "name": "PAIRFI_AGENTS_API_URL",
+      "required": true,
+      "status": "WAIT_FOR_AWS_AGENTS",
+      "futureSource": "New AWS Agents endpoint after the ask-v1 artifact is accepted. Do not copy the existing V1 Agents URL."
+    },
+    {
+      "name": "PAIRFI_AGENTS_API_TOKEN",
+      "required": true,
+      "status": "WAIT_FOR_AWS_AGENTS",
+      "futureSource": "New AWS Agents bearer. Do not copy the existing V1 Agents token."
+    },
+    {
+      "name": "NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK",
+      "required": true,
+      "status": "READY",
+      "futureSource": "Injected as true by next.config.ts when VERCEL=1. Public lock flag, not a secret. Do not set false on the RC2 branch."
+    },
+    {
+      "name": "DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "Inherited project value may remain. Hosted Terminal Next must not open it."
+    },
+    {
+      "name": "AGENTS_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "Not a Terminal Next hosted requirement. Agents storage stays on the Agents API. Must not be opened."
+    },
+    {
+      "name": "TRANSFER_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. lib/intel/transfers/db.ts opens this URL when set and has no VERCEL refusal. Ask and DYOR do not import it."
+    },
+    {
+      "name": "PAIRFI_NATIVE_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. nativeDatabaseUrl prefers it, and lib/db.ts throws before that read when VERCEL=1."
+    },
+    {
+      "name": "DISCOVERY_DATABASE_URL",
+      "required": false,
+      "status": "NOT_REQUIRED",
+      "futureSource": "EXPLICITLY ABSENT on the RC2 Preview scope. Hosted Discovery reads use PAIRFI_DISCOVERY_API_URL."
+    }
+  ]
+}

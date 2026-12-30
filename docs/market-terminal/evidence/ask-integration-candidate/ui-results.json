@@ -1,0 +1,17 @@
+[
+  {
+    "suite": "ui",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/validate-ask-trader-ui.ts",
+      "/Users/arcrypto/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright",
+      "chrome",
+      "/Users/arcrypto/Documents/PairFi/ask-ai-integration-validation/ui"
+    ],
+    "exitCode": 0,
+    "seconds": 27.24,
+    "log": "ui.txt"
+  }
+]

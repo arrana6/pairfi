@@ -1,5 +1,5 @@
 /**
- * PairFi AI DYOR phase 2 tests.
+ * DEXOMO AI DYOR phase 2 tests.
  * Deterministic transfer fixtures. No hosted Neon, no chain rescan, no investment advice.
  */
 import assert from "node:assert/strict";
@@ -318,7 +318,7 @@ function testDeployer() {
   assert.equal(report.developerActivity.tokenMovements, AVAILABILITY.AVAILABLE);
   assert.equal(report.developerActivity.liquidityInteractions, AVAILABILITY.AVAILABLE);
   const text = report.developerActivity.claims.map((claim) => claim.text).join(" ");
-  assert.match(text, /PairFi-indexed creator address/);
+  assert.match(text, /DEXOMO-indexed creator address/);
   assert.match(text, /not assumed to be the current project team/);
   assert.match(text, /sell-side/);
   assert.match(text, /token transfer/);

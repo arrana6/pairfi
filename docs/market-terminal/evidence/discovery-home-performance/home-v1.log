@@ -1,0 +1,5 @@
+
+> pairfi@0.1.0 validate:home-markets-v1 /Users/arcrypto/Documents/PairFi/terminal-native-transport-fix
+> tsx scripts/validate-home-markets-v1.ts
+
+validate-home-markets-v1: ok

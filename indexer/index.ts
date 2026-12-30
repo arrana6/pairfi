@@ -8,10 +8,13 @@
  */
 import "dotenv/config";
 import { prisma } from "@/lib/db";
+import { redactRpcCredentials, redactRpcUrl } from "@/lib/http/redact-rpc";
 import { BATCH_SIZE, CHAIN_ID, POLL_MS, RPC_URL, START_BLOCK, client, resolveAddresses, resolveOptionalV4LiquidityManager, resolveOptionalV4PoolManager } from "./client";
 import { loadContext } from "./handlers";
 import { autoTagNarratives, ensureNarratives, refreshOracles, refreshPairs } from "./tick";
 import { bootstrapAdmins } from "./bootstrap";
+import { CanonicalRecoveryHalt, projectorFailureClass } from "@/lib/indexer/recovery";
+import { reconcileProjectorRecovery } from "@/lib/indexer/recovery-store";
 import { ingestBlockRange } from "./ingest";
 
 const TICK_EVERY_MS = 15_000;
@@ -43,19 +46,22 @@ async function main() {
     state && state.chainId === CHAIN_ID && state.factory.toLowerCase() === addresses.factory.toLowerCase();
   let fromBlock = sameDeployment ? state.lastBlock + 1n : START_BLOCK;
   if (fromBlock < START_BLOCK) fromBlock = START_BLOCK;
-  console.log(`[indexer] startBlock ${START_BLOCK} rpc ${RPC_URL}`);
+  console.log(`[indexer] startBlock ${START_BLOCK} rpc ${redactRpcUrl(RPC_URL)}`);
 
   let lastTick = 0;
   let caughtUp = false;
 
   for (;;) {
     try {
+      const gate = await reconcileProjectorRecovery({ projector: "native", chainId: CHAIN_ID });
+      if (gate.halt) throw new CanonicalRecoveryHalt("native", gate.halt);
+      if (gate.resumeFrom != null) fromBlock = gate.resumeFrom;
       const latest = await client.getBlockNumber();
       if (fromBlock <= latest) {
         const toBlock = fromBlock + BATCH_SIZE - 1n > latest ? latest : fromBlock + BATCH_SIZE - 1n;
         const result = await ingestBlockRange(ctx, fromBlock, toBlock, addresses.factory);
         if (result.logCount) console.log(`[indexer] ${fromBlock}-${toBlock}: ${result.logCount} logs`);
-        fromBlock = toBlock + 1n;
+        fromBlock = result.nextFrom;
         caughtUp = toBlock === latest;
       } else {
         caughtUp = true;
@@ -68,7 +74,11 @@ async function main() {
         lastTick = Date.now();
       }
     } catch (err) {
-      console.error(`[indexer] ${(err as Error).message.split("\n")[0]}`);
+      if (projectorFailureClass(err) === "halt") {
+        console.error(`[indexer] ${err instanceof Error ? err.message : "Projector halted."}`);
+        return;
+      }
+      console.error(`[indexer] ${redactRpcCredentials((err as Error).message.split("\n")[0], [RPC_URL])}`);
       await sleep(POLL_MS * 2);
       continue;
     }
@@ -152,6 +162,8 @@ async function resetIndexedDataIfDeploymentChanged(chainId: number, factory: str
     prisma.asset.deleteMany(),
     prisma.feeChange.deleteMany(),
     prisma.treasuryTransaction.deleteMany(),
+    prisma.nativeHolderDelta.deleteMany(),
+    prisma.canonicalBlock.deleteMany({ where: { projector: "native" } }),
     prisma.indexerState.deleteMany(),
   ]);
 }

@@ -1,16 +1,28 @@
 import type { NextRequest } from "next/server";
-import { json } from "@/lib/api/serialize";
+import { error, json } from "@/lib/api/serialize";
+import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
+import { trustedClientIdentity } from "@/lib/http/client-identity";
 import { configuredContractSearchReader } from "@/lib/discovery/ca-search-integration";
 import { searchDiscoveryApi } from "@/lib/discovery/queries";
+import { discoveryFailure } from "@/lib/discovery/remote";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function publicGET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
+  // A blank query is an empty result, not a failed read.
   if (q.length < 1) return json({ markets: [], assets: [] });
   try {
-    return json(await searchDiscoveryApi(q, undefined, { reader: configuredContractSearchReader() }));
+    // No matches and invalid-address results resolve here as HTTP 200.
+    // oracleRead / database failures throw and must not look like count 0.
+    return json(await searchDiscoveryApi(q, undefined, {
+      reader: configuredContractSearchReader(),
+      clientId: trustedClientIdentity(req),
+    }));
   } catch (e) {
-    return json({ markets: [], assets: [], identity: null, error: e instanceof Error ? e.message : "search_failed" });
+    const failure = discoveryFailure(e, "Discovery search unavailable");
+    return error(failure.message, 503);
   }
 }
+
+export const GET = withPublicRateLimit("discovery", publicGET);

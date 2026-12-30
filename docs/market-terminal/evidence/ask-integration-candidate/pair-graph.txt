@@ -1,0 +1,27 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /getPairGraph/. Input:
+
+'export async function GET() { return Response.json({ error: "not_found" }, { status: 404 }); }\n'
+
+    at testSourceIntegrationAndFallback (/Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate/scripts/validate-pair-graph.ts:502:10)
+    at main (/Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate/scripts/validate-pair-graph.ts:541:3)
+    at assert (/Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate/scripts/validate-pair-graph.ts:545:1)
+    at Object.<anonymous> (/Users/arcrypto/Documents/PairFi/ask-ai-preview-candidate/scripts/validate-pair-graph.ts:545:6)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object.transformer (/Users/arcrypto/Documents/Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/tsx@4.23.13/node_modules/tsx/dist/register-OY9cqBEN.cjs:9:3619)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at loadCJSModuleWithModuleLoad (node:internal/modules/esm/translators:335:3) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'export async function GET() { return Response.json({ error: "not_found" }, { status: 404 }); }\n',
+  expected: /getPairGraph/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v22.23.2

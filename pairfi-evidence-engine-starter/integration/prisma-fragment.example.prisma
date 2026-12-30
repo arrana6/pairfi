@@ -1,0 +1,29 @@
+// EXAMPLE ONLY. Do not paste blindly into an existing schema.
+// First compare current AgentRun, AgentActivity, DiscoveredSwap and checkpoint models.
+// Use a migration after review, with idempotency and tenant-level authorization.
+model PFInvestigation {
+  id            String   @id @default(uuid())
+  ownerId       String
+  chainId       Int
+  venueId       String
+  poolId        String
+  status        String
+  researchStart DateTime
+  researchEnd   DateTime
+  createdAt     DateTime @default(now())
+  completedAt   DateTime?
+  reportJson    Json?
+  evidence      PFEvidenceRecord[]
+  @@index([ownerId, createdAt])
+  @@index([chainId, venueId, poolId, createdAt])
+}
+
+model PFEvidenceRecord {
+  id              String @id @default(uuid())
+  investigationId String
+  evidenceKey     String
+  category        String
+  recordJson      Json
+  investigation   PFInvestigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  @@unique([investigationId, evidenceKey])
+}

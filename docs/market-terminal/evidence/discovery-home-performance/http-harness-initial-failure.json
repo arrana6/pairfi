@@ -1,0 +1,198 @@
+{
+  "capturedAt": "2026-10-13T13:45:34.157Z",
+  "summary": {
+    "classification": "HISTORICAL REPLAY",
+    "requests": 20,
+    "successes": 0,
+    "failures": 20,
+    "httpOrClientTimeouts": 0,
+    "p50Ms": 0.13922900000001448,
+    "p95Ms": 1.1293330000000026,
+    "maxMs": 17.25816599999999,
+    "retries": 0,
+    "upstreamHttpCallsPerRequest": 0,
+    "statementTimeoutMs": 3500
+  },
+  "attempts": [
+    {
+      "request": 1,
+      "status": null,
+      "latencyMs": 17.25816599999999,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 2,
+      "status": null,
+      "latencyMs": 0.33370800000000145,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 3,
+      "status": null,
+      "latencyMs": 0.5074999999999932,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 4,
+      "status": null,
+      "latencyMs": 0.24583300000000463,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 5,
+      "status": null,
+      "latencyMs": 0.47741700000000264,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 6,
+      "status": null,
+      "latencyMs": 0.1920419999999865,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 7,
+      "status": null,
+      "latencyMs": 0.13691700000001106,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 8,
+      "status": null,
+      "latencyMs": 0.1415410000000179,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 9,
+      "status": null,
+      "latencyMs": 1.1293330000000026,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 10,
+      "status": null,
+      "latencyMs": 0.33466699999999605,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 11,
+      "status": null,
+      "latencyMs": 0.12241599999998698,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 12,
+      "status": null,
+      "latencyMs": 0.0812919999999906,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 13,
+      "status": null,
+      "latencyMs": 0.14812499999999318,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 14,
+      "status": null,
+      "latencyMs": 0.07358299999998508,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 15,
+      "status": null,
+      "latencyMs": 0.0694170000000156,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 16,
+      "status": null,
+      "latencyMs": 0.06633300000001441,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 17,
+      "status": null,
+      "latencyMs": 0.0625829999999894,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 18,
+      "status": null,
+      "latencyMs": 0.06820899999999597,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 19,
+      "status": null,
+      "latencyMs": 0.0644580000000019,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    },
+    {
+      "request": 20,
+      "status": null,
+      "latencyMs": 0.06441700000002015,
+      "rowCount": null,
+      "error": "TypeError",
+      "message": "fetch failed",
+      "cause": "bad port"
+    }
+  ]
+}

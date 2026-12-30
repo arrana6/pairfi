@@ -89,7 +89,7 @@ export function buildMarketSummary(
 
   const ids = rows.flatMap((r) => r.evidenceIds);
   const claims = [
-    linkClaim(`PairFi found ${rows.length} indexed market(s) for this token.`, ids),
+    linkClaim(`DEXOMO found ${rows.length} indexed market(s) for this token.`, ids),
   ];
   if (strongestByWindowVolume) {
     claims.push(linkClaim(`Available data shows the highest indexed ${windowId} quote volume on ${strongestByWindowVolume}.`, ids));

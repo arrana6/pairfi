@@ -1,0 +1,7 @@
+
+> pairfi@0.1.0 validate:terminal-backend-integration /Users/arcrypto/Documents/PairFi/terminal-next
+> node --import tsx scripts/validate-terminal-backend-integration.ts
+
+PASS combined default provider: detail/history caching, transfer coverage, quote direction, intelligence and unavailable isolation
+PASS notifications: qualification, retry deduplication, ownership, no-provider durability, competing claims, retry identity, preference revocation and attempt limit
+PASS durable strategy adapter: terminated/superseded run fencing and accepted current attempt

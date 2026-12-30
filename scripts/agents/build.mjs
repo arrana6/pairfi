@@ -8,8 +8,9 @@ const esbuild = createRequire(resolve.resolve("tsx"))("esbuild");
 const out = path.join(root, ".local/agents");
 fs.mkdirSync(out, { recursive: true });
 await esbuild.build({
-  entryPoints: ["scripts/agents/server.ts"],
-  outfile: path.join(out, "server.mjs"),
+  entryPoints: ["scripts/agents/server.ts", "scripts/agents/worker.ts"],
+  outdir: out,
+  outExtension: { ".js": ".mjs" },
   bundle: true,
   minify: true,
   platform: "node",
@@ -21,4 +22,4 @@ await esbuild.build({
   },
 });
 fs.copyFileSync("scripts/agents/runtime.mjs", path.join(out, "runtime.mjs"));
-console.log("Built agents server");
+console.log("Built agents server and worker");

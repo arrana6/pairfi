@@ -1,3 +1,4 @@
+import type { MetricCoverage } from "@/lib/analytics/coverage";
 import type { Asset, Candle, Market, Narrative, RelativePerformance, Stats, Trade } from "@/lib/api/types";
 import type { HealthScore } from "@/lib/analytics/health";
 
@@ -7,9 +8,10 @@ export type DataMeta = {
   generatedAt: string;
   warnings: string[];
   chainId: number;
+  coverage?: MetricCoverage;
 };
 
-export type MarketListResult = { markets: Market[]; count: number; meta: DataMeta };
+export type MarketListResult = { markets: Market[]; count: number; totalMatching?: number; meta: DataMeta };
 
 export type MarketDetailResult = {
   market: Market;
@@ -24,10 +26,10 @@ export type ChartResult = {
   bucket: string;
   candles: Candle[];
   tradeCandles: Candle[];
-  history: "empty" | "partial" | "complete";
+  history: "empty" | "partial" | "complete" | "incomplete";
   meta: DataMeta;
 };
-export type TradesResult = { trades: Trade[]; meta: DataMeta };
+export type TradesResult = { trades: Trade[]; history?: "incomplete"; meta: DataMeta };
 export type HoldersResult = {
   totalSupply: string;
   holders: { wallet: string; balance: string; share: string; label: string | null; isProtocol: boolean }[];
@@ -79,8 +81,9 @@ export type SearchPayload = {
   }[];
   narratives: { slug: string; name: string }[];
   creators: { wallet: string; markets: number }[];
-  identity?: import("@/lib/discovery/ca-search-integration").SearchIdentityResult | null;
   meta: DataMeta;
+  queryStatus?: "invalid_address";
+  identity?: import("@/lib/discovery/ca-search-integration").SearchIdentityResult | null;
 };
 
 export type StatsResult = Stats & { meta: DataMeta };

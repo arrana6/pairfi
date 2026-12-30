@@ -1,4 +1,4 @@
-/** Indexed PairFi facts used by Pair Scout. This module does not read or write the chain. */
+/** Indexed DEXOMO facts used by Pair Scout. This module does not read or write the chain. */
 
 export type NativePairSignal = {
   pairId: string;

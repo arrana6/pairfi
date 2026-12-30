@@ -3,7 +3,7 @@ import { prisma } from "@/lib/discovery/db";
 import { assertDiscoveryFencePresent, guardBoundWriterFence } from "@/lib/discovery/writer-fence";
 import { aggregateDiscoveryCandles } from "./candles";
 import type { MemoryDiscoveryStore } from "./engine";
-import { discoveryStoragePolicy, derivedWrites, selectRawSwapsForPersist, DISCOVERY_CHART_INTERVALS, type StorageMode } from "./storage-policy";
+import { discoveryStoragePolicy, derivedWrites, selectRawSwapsForPersist, DISCOVERY_STORED_INTERVALS, type StorageMode } from "./storage-policy";
 import type { DiscoveryCandleRecord, DiscoveryCheckpoint, DiscoverySwapRecord } from "./types";
 import { persistCanonicalBlocks, type CanonicalRecord } from "./canonical-store";
 import { persistV2LiquiditySnapshots } from "./liquidity-evidence";
@@ -135,7 +135,7 @@ async function writeCandles(tx: Prisma.TransactionClient, store: MemoryDiscovery
       quote:humanAmount(BigInt(s.quoteAmount),quoteDecimals) ?? "0",
       usd:quote && isUsdPegQuote(quote.normalizedAddress) ? humanAmount(BigInt(s.quoteAmount),quoteDecimals) : null,
     });
-    for(const interval of DISCOVERY_CHART_INTERVALS) {
+    for(const interval of DISCOVERY_STORED_INTERVALS) {
       const candles=aggregateDiscoveryCandles(swaps,interval,volumeFor)
         .filter(c=>c.openTime.getTime()>=now.getTime()-policy.candleHours[interval]*3_600_000);
       records.push(...candles);

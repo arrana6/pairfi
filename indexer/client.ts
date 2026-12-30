@@ -4,6 +4,7 @@ import { activeChain, LOCAL_CHAIN_ID, ROBINHOOD_CHAIN_ID } from "@/lib/chain/con
 import { loadDeployment, readDeploymentFile, requireDeploymentFile, resolveIndexerStartBlock } from "@/lib/chain/deployment.server";
 import type { ProtocolAddresses } from "@/lib/chain/addresses";
 import { UNISWAP_V4_ROBINHOOD_4663 } from "@/lib/chain/uniswap";
+import { redactRpcUrl } from "@/lib/http/redact-rpc";
 
 export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? LOCAL_CHAIN_ID);
 export const RPC_URL = process.env.INDEXER_RPC_URL ?? process.env.NEXT_PUBLIC_RPC_URL ?? "http://127.0.0.1:8545";
@@ -16,7 +17,7 @@ if (CHAIN_ID !== LOCAL_CHAIN_ID) {
   const rpc = RPC_URL.toLowerCase();
   if (rpc.includes("127.0.0.1") || rpc.includes("localhost") || rpc.includes("0.0.0.0")) {
     throw new Error(
-      `Indexer on chain ${CHAIN_ID} refuses localhost RPC (${RPC_URL}). Set INDEXER_RPC_URL to the Robinhood Testnet RPC.`,
+      `Indexer on chain ${CHAIN_ID} refuses localhost RPC (${redactRpcUrl(RPC_URL)}). Set INDEXER_RPC_URL to the Robinhood Testnet RPC.`,
     );
   }
 }

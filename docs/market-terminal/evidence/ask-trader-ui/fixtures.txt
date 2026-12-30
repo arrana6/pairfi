@@ -1,0 +1,33 @@
+
+> pairfi@0.1.0 validate:ask-trader-ui /Users/arcrypto/Documents/PairFi/ask-ai-trader-ui
+> node --import tsx scripts/validate-ask-trader-ui.ts /Users/arcrypto/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright chrome
+
+PASS [FIXTURE] Invalid windows, mismatched question duration, V4 manager identity, unsafe source URLs rejected
+PASS [FIXTURE] Watch serialization preserves exact market, both asset sides and research window
+PASS [FIXTURE] Wrong response chain, base/quote identity, side and window cannot render
+PASS [STATIC / CODE REVIEW] Ask browser import graph excludes DB access and service credential transport
+PASS [FIXTURE] Exact Native market + anonymous public Ask + examples do not auto-submit
+PASS [FIXTURE] Exact V2 and same asset address on 4663 vs 46630 remain distinct
+PASS [FIXTURE] Exact V4 uses bytes32 pool ID
+PASS [FIXTURE] Quote-side asset and exact DYOR handoff; unknown metric stays unavailable
+PASS [FIXTURE] Market switch cancels/discards in-flight response before new header
+PASS [FIXTURE] Window switch invalidates request; unsupported 15m visibly rejected
+PASS [FIXTURE] Partial evidence and unavailable sources stay visible
+PASS [FIXTURE] Stale source timestamps visibly warn
+PASS [FIXTURE] Contradictions and unknown cause are not hidden
+PASS [FIXTURE] HTTP 400: Invalid request
+PASS [FIXTURE] HTTP 404: Market absent
+PASS [FIXTURE] HTTP 409: Market selection required
+PASS [FIXTURE] HTTP 422: Unsupported chain or venue
+PASS [FIXTURE] HTTP 502: Evidence contract failure
+PASS [FIXTURE] HTTP 503: Evidence unavailable
+PASS [FIXTURE] Retry recovers with unchanged market/question/window
+PASS [FIXTURE] Unsupported chain fails before network, without remapping
+PASS [FIXTURE] Bounded timeout and retry recovery
+PASS [FIXTURE] Malformed response cannot render as answer
+PASS [FIXTURE] Keyboard submit, input label, loading status, and outcome focus
+PASS [FIXTURE] Create Watch retains context through sign-in and requires review then explicit Save (stubbed)
+PASS [FIXTURE] Mobile 375px: long pool IDs, evidence URLs, prose, and errors do not overflow
+PASS [FIXTURE] Mobile 320/375px long answers and errors; Shift+Enter; all requests omit credentials
+PASS [FIXTURE] Browser runtime has no uncaught errors
+28 validation groups passed; no hosted acceptance claimed.

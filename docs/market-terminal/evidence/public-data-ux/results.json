@@ -1,0 +1,144 @@
+{
+  "backend": {
+    "totalRecords": 640,
+    "visibleRecords": 630,
+    "matchingRecords": 40,
+    "firstPage": 25,
+    "secondPage": 15,
+    "documents": [
+      200,
+      308,
+      404,
+      503
+    ],
+    "invalidQueries": 11
+  },
+  "states": {
+    "states": 7,
+    "statuses": [
+      429,
+      500,
+      502,
+      503,
+      504
+    ],
+    "boundaries": [
+      60000,
+      60001,
+      300000,
+      300001
+    ],
+    "retries": "explicit",
+    "deadline": "bounded"
+  },
+  "browser": [
+    "/pairs: outage differs from empty",
+    "/compare?a=A&b=B: outage differs from empty",
+    "/narratives: outage differs from empty",
+    "/analytics: outage differs from empty",
+    "/leaderboard: outage differs from empty",
+    "/chart: outage differs from empty",
+    "/holders: outage differs from empty",
+    "pairs: empty → data → stale → explicit retry → recovered",
+    "compare: independent selected slots and suppressed difference",
+    "holders: HTTP 200 unavailable is not empty, retry recovers",
+    "chart: one point and partial history preserved",
+    "markets: URL selections, AND transport and pagination reset",
+    "markets: invalid filters issue zero data requests",
+    "disabled consumers: zero graph/passport requests and links",
+    "375px / 1280px: outage controls have no page overflow",
+    "compare: unselected slots make zero detail requests",
+    "leaderboard: separate creator/explorer anchors and retained tab after failed refresh",
+    "markets: obsolete filter response cannot replace current outage",
+    "chart: 10-second deadline exits loading without false history",
+    "HTTP document fixtures: healthy unknown 404; registry outage 503; disabled graph 503; noindex"
+  ],
+  "observations": [
+    {
+      "path": "/pairs",
+      "requests": [
+        "/api/assets",
+        "/api/narratives",
+        "/api/markets?sort=trending",
+        "/api/assets?status=ACTIVE"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "PAIR DISCOVERY\n\nPairs\n\nEvery market is a TOKEN / QUOTE relationship. Pick a quote asset to see everything trading against it.\n\nCryptoREGISTRY\nStablecoinsREGISTRY\nStock TokensREGISTRY\nCommoditiesREGISTRY\nETFsREGISTRY\nRWAsREGISTRY\nAITHEME\nMemesTHEME\nPoliticsTHEME\nSportsTHEME\nOtherREGISTRY\nAll quotes\nTrending\nAll quote assets\nAll types\nAll statuses\nAll narratives\n\nNarrative options are temporarily unavailable.\n\nRetry\n\nPairs are temporarily unavailable.\n\nRetry\n\nQuote options are temporarily unavailable.\n\nRetry"
+    },
+    {
+      "path": "/compare?a=A&b=B",
+      "requests": [
+        "/api/markets/A",
+        "/api/markets/B",
+        "/api/markets?sort=volume"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "Compare pairs\n\nSide-by-side metrics from the same data layer as Markets. Missing values show as —.\n\nPair choices are temporarily unavailable.\n\nRetry\n\nPAIR A\n\nPAIR B\n\nPartial comparison: each side has independent availability and freshness.\n\nSelected pair A: A\n\nPair A data is temporarily unavailable.\n\nRetry\nClear / replace selection\n\nSelected pair B: B\n\nPair B data is temporarily unavailable.\n\nRetry\nClear / replace selection\n\nDifference (A − B): —. Both operands need current, complete data in the same window."
+    },
+    {
+      "path": "/narratives",
+      "requests": [
+        "/api/narratives"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "THEMES\n\nNarratives\n\nThemes describe market membership. They are not on-chain assets.\n\nAITHEME\nMemesTHEME\nPoliticsTHEME\nTechTHEME\nMacroTHEME\nGoldTHEME\nCryptoTHEME\nRWAsTHEME\nSportsTHEME\n\nNarrative data is temporarily unavailable.\n\nRetry\nAI\n\nMarkets around AI and semiconductor exposure.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nMemes\n\nMeme-adjacent markets. A theme, not a registry asset.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nPolitics\n\nPolitical and prediction-adjacent markets.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nTech\n\nMarkets quoted in technology Stock Tokens.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nMacro\n\nHard-asset and stablecoin-quoted markets.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nGold\n\nMarkets quoted in gold and precious-metal RWAs.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nCrypto\n\nMarkets quoted in ETH, BTC and other crypto majors.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nRWAs\n\nReal-world asset quotes from the registry.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable.\n\nSports\n\nFan-token and sports-related markets.\n\n— markets in the returned sample\n\nPair index 24h: —\n\nVolume: — · Liquidity: —\n\nMembership and metrics are unavailable."
+    },
+    {
+      "path": "/analytics",
+      "requests": [
+        "/api/stats",
+        "/api/markets?sort=volume",
+        "/api/assets"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE",
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "PROTOCOL\n\nAnalytics\n\nProtocol totals, a bounded market sample, and quote asset coverage are reported separately. Relative performance is token return minus quote return.\n\nAnalytics data is temporarily unavailable.\n\nAnalytics totals are temporarily unavailable.\n\nRetry\nMarkets by quote asset\n\nAnalytics quote data is temporarily unavailable.\n\nRetry\nMarket lifecycle\n\nAnalytics market data is temporarily unavailable.\n\nRetry\nRelative leaders in returned sample · 24h\n\nRelative market data is temporarily unavailable.\n\nRetry\nQuote asset health\n\nAnalytics quote data is temporarily unavailable.\n\nRetry"
+    },
+    {
+      "path": "/leaderboard",
+      "requests": [
+        "/api/leaderboard"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "Leaderboard\n\nRankings derived from indexed trades and positions. Boards with insufficient data are hidden rather than shown misleadingly.\n\nLeaderboard is temporarily unavailable.\n\nRetry"
+    },
+    {
+      "path": "/chart",
+      "requests": [
+        "/api/pairs/A/chart?bucket=5m&limit=400"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "Price\nFDV\nVolume\nLine\nCandles\nUSD\nUSD\n5m\n15m\n1h\n4h\n1d\n\nChart data is temporarily unavailable.\n\nRetry"
+    },
+    {
+      "path": "/holders",
+      "requests": [
+        "/api/pairs/A/holders"
+      ],
+      "states": [
+        "UPSTREAM_UNAVAILABLE"
+      ],
+      "copy": "Holder data is temporarily unavailable.\n\nRetry"
+    }
+  ],
+  "remoteContact": "NONE"
+}

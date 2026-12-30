@@ -1,0 +1,1 @@
+Market terminal identity, grouping, selection, metadata, orientation, V4, decimals, zero, candle and bounded-query checks: PASS

@@ -15,15 +15,15 @@ import { formatPercent, formatTokenAmount, formatUsd, timeAgo, trendClass } from
 import { cn } from "@/lib/utils";
 
 export default function PortfolioPage() {
-  const { address, isConnected } = useTransactionWallet();
+  const { address, isConnected, walletMismatch } = useTransactionWallet();
   const { data, isLoading, isError, refetch } = usePortfolio(address);
 
   if (!isConnected || !address) {
     return (
       <div id="account" className="mx-auto max-w-md rounded-md border border-dashed p-10 text-center">
         <Wallet className="mx-auto size-8 text-muted-foreground" />
-        <h1 className="mt-3 text-lg font-semibold">Sign in to your portfolio</h1>
-        <p className="mt-1 text-sm text-muted-foreground">View your token holdings, PairFi positions, launched tokens and recent activity.</p>
+        <h1 className="mt-3 text-lg font-semibold">{walletMismatch ? "Choose wallet to view your portfolio" : "Sign in to your portfolio"}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{walletMismatch ? "A wallet is connected, but it is not the selected account for this session." : "View your token holdings, DEXOMO positions, launched tokens and recent activity."}</p>
         <div className="mt-4 flex justify-center">
           <WalletButton />
         </div>
@@ -38,7 +38,7 @@ export default function PortfolioPage() {
           <p className="kicker text-primary">Portfolio</p>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">
-            <ExplorerLink value={address} /> · PairFi holdings and activity for this wallet. Values reflect the latest available prices.
+            <ExplorerLink value={address} /> · DEXOMO holdings and activity for this wallet. Values use the latest indexed prices returned for this wallet. Missing prices stay unavailable.
           </p>
         </div>
       </div>
@@ -46,7 +46,7 @@ export default function PortfolioPage() {
       <CreatorAccess wallet={address} />
 
       {isError ? (
-        <div role="alert" className="rounded-md border p-8 text-center">Portfolio is temporarily unavailable. <button className="text-primary" onClick={() => void refetch()}>Retry</button></div>
+        <div role="alert" className="rounded-md border p-8 text-center">Portfolio is temporarily unavailable. <button type="button" aria-label="Retry loading portfolio" className="rounded-sm text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50" onClick={() => void refetch()}>Retry</button></div>
       ) : (
         <>
           <Tabs defaultValue="overview">
@@ -79,7 +79,7 @@ export default function PortfolioPage() {
               {!data ? <Skeleton className="h-40" /> : positionRows(data.positions).length === 0 ? <Empty>No positions</Empty> : <PositionList rows={positionRows(data.positions)} />}
             </TabsContent>
             <TabsContent value="launches" className="pt-3">
-              {!data ? <Skeleton className="h-40" /> : (data.created ?? []).length === 0 ? <Empty>No creator launches. <Link href="/launch" className="text-primary hover:underline">Launch Token</Link></Empty> : <LaunchList rows={data.created} />}
+              {!data ? <Skeleton className="h-40" /> : (data.created ?? []).length === 0 ? <Empty>No creator launches. <Link href="/launchpad" className="text-primary hover:underline">Open Launchpad preview</Link></Empty> : <LaunchList rows={data.created} />}
             </TabsContent>
             <TabsContent value="activity" className="pt-3">
               {!data ? <Skeleton className="h-40" /> : data.trades.length === 0 ? <Empty>No trades yet</Empty> : <ActivityList rows={data.trades} />}
@@ -106,7 +106,7 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 function positionRows(rows: Portfolio["positions"]) {
-  return rows.filter((p) => p.averageEntryUsd || p.unrealizedPnlUsd || p.realizedPnlUsd);
+  return rows.filter((p) => p.averageEntryUsd != null && p.averageEntryUsd !== "" || p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" || p.realizedPnlUsd != null && p.realizedPnlUsd !== "");
 }
 
 function HoldingList({ rows }: { rows: Portfolio["positions"] }) {
@@ -148,8 +148,8 @@ function PositionList({ rows }: { rows: Portfolio["positions"] }) {
             <p className="font-medium">{p.symbol}</p>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
               <Stat k="Avg entry" v={p.averageEntryUsd ? formatUsd(p.averageEntryUsd, false) : "—"} />
-              <Stat k="Unrealized" v={p.unrealizedPnlUsd ? formatUsd(p.unrealizedPnlUsd) : "—"} className={trendClass(p.unrealizedPnlUsd)} />
-              <Stat k="Realized" v={p.realizedPnlUsd ? formatUsd(p.realizedPnlUsd) : "—"} className={trendClass(p.realizedPnlUsd)} />
+              <Stat k="Unrealized" v={p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" ? formatUsd(p.unrealizedPnlUsd) : "—"} className={trendClass(p.unrealizedPnlUsd)} />
+              <Stat k="Realized" v={p.realizedPnlUsd != null && p.realizedPnlUsd !== "" ? formatUsd(p.realizedPnlUsd) : "—"} className={trendClass(p.realizedPnlUsd)} />
               <Stat k="24h" v={formatPercent(p.change24h, 1)} className={trendClass(p.change24h)} />
             </dl>
           </Link>
@@ -163,8 +163,8 @@ function PositionList({ rows }: { rows: Portfolio["positions"] }) {
               <tr key={p.pairId} className="border-t">
                 <td className="px-3 py-2"><Link href={`/pairs/${p.pairId}`} className="hover:underline">{p.symbol}</Link></td>
                 <td className="tabular px-3 text-right">{p.averageEntryUsd ? formatUsd(p.averageEntryUsd, false) : "—"}</td>
-                <td className={cn("tabular px-3 text-right", trendClass(p.unrealizedPnlUsd))}>{p.unrealizedPnlUsd ? formatUsd(p.unrealizedPnlUsd) : "—"}</td>
-                <td className={cn("tabular px-3 text-right", trendClass(p.realizedPnlUsd))}>{p.realizedPnlUsd ? formatUsd(p.realizedPnlUsd) : "—"}</td>
+                <td className={cn("tabular px-3 text-right", trendClass(p.unrealizedPnlUsd))}>{p.unrealizedPnlUsd != null && p.unrealizedPnlUsd !== "" ? formatUsd(p.unrealizedPnlUsd) : "—"}</td>
+                <td className={cn("tabular px-3 text-right", trendClass(p.realizedPnlUsd))}>{p.realizedPnlUsd != null && p.realizedPnlUsd !== "" ? formatUsd(p.realizedPnlUsd) : "—"}</td>
                 <td className={cn("tabular px-3 text-right", trendClass(p.change24h))}>{formatPercent(p.change24h, 1)}</td>
               </tr>
             ))}

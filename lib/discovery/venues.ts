@@ -10,9 +10,10 @@ import {
   PAIRFI_NATIVE_VENUE_ID,
   ROBINHOOD_V2_VENUE,
   ROBINHOOD_V3_FACTORY_DOCUMENTED,
+  ROBINHOOD_V3_VENUE,
   ROBINHOOD_V4_VENUE,
 } from "./constants";
-import { venueRowId } from "./identity";
+import { checkpointId, venueRowId } from "./identity";
 import type { DiscoveryVenueRecord } from "./types";
 
 export type DiscoveryVenueSpec = {
@@ -214,6 +215,16 @@ export function documentedButDisabledVenues() {
     },
   ];
 }
+
+/** Identity of the local V3 adapter. The live poller does not include this venue. */
+export const V3_DISCOVERY_REGISTRATION = {
+  venueId: ROBINHOOD_V3_VENUE.venueId,
+  chainId: ROBINHOOD_V3_VENUE.chainId,
+  factory: ROBINHOOD_V3_VENUE.factory,
+  checkpointId: checkpointId(ROBINHOOD_V3_VENUE.chainId, ROBINHOOD_V3_VENUE.venueId),
+  enabledInPoller: false,
+  reason: "No proven factory start block. Live polling stays on uniswap-v4 and uniswap-v2.",
+} as const;
 
 export function seedVenueRecords(chainId = discoveryChainId()): DiscoveryVenueRecord[] {
   return venueSpecs(chainId)

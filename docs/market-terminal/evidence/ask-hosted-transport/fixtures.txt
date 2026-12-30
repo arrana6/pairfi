@@ -1,0 +1,35 @@
+> pairfi@0.1.0 validate:ask-hosted-transport /Users/arcrypto/Documents/PairFi/ask-ai-hosted-transport-repair
+> node --import tsx scripts/validate-ask-hosted-transport.ts
+
+PASS Native only, DB URLs absent
+PASS Discovery only
+PASS Both available; same address remains chain-distinct
+PASS Partial optional source failure
+PASS Wrong backend chain
+PASS Wrong venue, pool shape, selector agreement and returned pool
+PASS Quote-side asset cannot inherit base prices or holders
+PASS Unsupported chain, invalid input and explicit window
+PASS Ambiguous asset-level market question
+PASS Unavailable DYOR and applicable source
+PASS Legacy incompatible hosted report
+PASS Unknown history cannot manufacture activity or changes
+PASS Stale timestamps retained; current claims suppressed
+PASS Exact authoritative lookup beyond catalog cap and 404
+PASS V4 uses exact bytes32 pool identity
+PASS Broken, duplicate and mismatched evidence contracts
+PASS external=0 and existing provider scope
+PASS Cache isolation across chain, pool, window and external mode; stable IDs
+PASS Forged owner and wallet ignored; private payload rejected
+PASS Weak evidence stays low quality regardless of ID count
+PASS No supported intent returns EVIDENCE_UNAVAILABLE
+PASS Timeout, redirect, malformed JSON and unavailable transport
+PASS Service bearer authentication and public research boundary
+PASS Complete window comparisons and contradictions survive composition
+PASS Missing metrics stay null and Discovery quote side remains distinct
+PASS Response size and response-body deadline are bounded
+PASS Partial swap evidence preserves transaction, block, time and quote direction
+PASS Secret scan and no DB attempts
+STATIC ask: 9 reachable local modules; no database imports
+STATIC dyor: 6 reachable local modules; no database imports
+PASS STATIC hosted route import graph and DB guards
+29 checks passed; FIXTURE and STATIC / CODE REVIEW only. DB attempts: 0.

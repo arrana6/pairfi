@@ -1,0 +1,21 @@
+PASS 120 markets: full totals, six lifecycle states, quote/category/narrative denominators and global relative ordering
+PASS 501 markets: full totals, six lifecycle states, quote/category/narrative denominators and global relative ordering
+PASS bounded market pages advertise their sample and preserve the full matching denominator
+PASS retention loss: no retained history stays unavailable; partial history stays explicitly limited
+PASS short/missing/stale price history is excluded; unknown members cannot dilute the narrative index
+PASS unknown quote valuation excludes reserves and relative returns; a measured 0% return remains eligible
+PASS confirmed empty index returns true zero; factory mismatch returns 503
+PASS stale indexer checkpoint is disclosed and cannot certify complete totals
+PASS partial provider coverage and true observed zero retain distinct metadata
+PASS provider outage rejects totals/categories/narratives instead of producing empty zero catalogs
+PASS Analytics renders coverage, loading, and outage states without zero fallback
+PASS database outage yields 503, never a zero response
+PASS parameterized UTC query is independent of database session timezone
+PASS 13 analytics regression groups. Remote contact: NONE.
+
+Full typecheck: PASS (tsc --noEmit --incremental false; exit 0)
+Changed-file ESLint: PASS (exit 0)
+validate-market-stats: PASS
+validate-hosted-trading-lock: PASS
+validate-terminal-next-preview-rc: PASS
+git diff --check: PASS

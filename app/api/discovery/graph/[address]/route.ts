@@ -1,1 +1,3 @@
-export async function GET() { return Response.json({ error: "not_found" }, { status: 404 }); }
+import { capabilityResponse } from "@/lib/public-data/document-response";
+export const dynamic = "force-dynamic";
+export async function GET() { return capabilityResponse(); }

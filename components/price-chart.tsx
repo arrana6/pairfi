@@ -1,5 +1,7 @@
 "use client";
 
+import { emptyChartMessage } from "@/lib/chart/public-state";
+import { QueryStatus } from "@/components/public-query-state";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CandleChart } from "@/components/candle-chart";
@@ -56,7 +58,8 @@ export function PriceChart({
   const [style, setStyle] = useState<ChartStyle>(DEFAULT_PRICE_CHART_STYLE);
   const [denom, setDenom] = useState<"usd" | "quote">("usd");
   const [hoverOhlc, setHoverOhlc] = useState<OhlcValues | null>(null);
-  const { data, isLoading } = useChart(pairId, bucket);
+  const query = useChart(pairId, bucket);
+  const { data, view } = query;
 
   const showCandles = type === "price" && style === "candles";
   const tradeCandles = useMemo(() => data?.tradeCandles ?? [], [data]);
@@ -65,15 +68,15 @@ export function PriceChart({
     () =>
       (data?.candles ?? []).map((c) => ({
         t: new Date(c.t).getTime(),
-        price: denom === "usd" ? Number(c.cUsd) : Number(c.c),
+        price: denom === "usd" ? Number(c.cUsd ?? NaN) : Number(c.c ?? NaN),
         priceUsd: c.cUsd,
         priceQuote: c.c,
-        mcap: Number(c.mcap),
+        mcap: Number(c.mcap ?? NaN),
         mcapRaw: c.mcap,
-        volume: Number(c.v),
+        volume: Number(c.v ?? NaN),
         volumeRaw: c.v,
-      })),
-    [data, denom],
+      })).filter(p => Number.isFinite(type === "price" ? p.price : type === "mcap" ? p.mcap : p.volume)),
+    [data, denom, type],
   );
 
   const last = points.at(-1);
@@ -117,7 +120,7 @@ export function PriceChart({
     return formatUsd(row.priceUsd, false);
   };
 
-  const lineEmpty = points.length < 2 || (type === "mcap" && !points.some((p) => p.mcap > 0));
+  const lineEmpty = points.length < 2;
   const candleEmpty = tradeCandles.length === 0;
   const empty = showCandles ? candleEmpty : lineEmpty;
 
@@ -136,7 +139,7 @@ export function PriceChart({
               type="button"
               aria-pressed={type === t.key}
               onClick={() => setType(t.key)}
-              className={cn("rounded px-2 py-1", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", type === t.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {t.label}
             </button>
@@ -151,7 +154,7 @@ export function PriceChart({
                 aria-label={`${s.label} chart`}
                 aria-pressed={style === s.key}
                 onClick={() => setStyle(s.key)}
-                className={cn("rounded px-2 py-1", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", style === s.key ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {s.label}
               </button>
@@ -169,7 +172,7 @@ export function PriceChart({
                   setDenom(d);
                   setHoverOhlc(null);
                 }}
-                className={cn("rounded px-2 py-1", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-2 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", denom === d ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {d === "usd" ? "USD" : quoteSymbol}
               </button>
@@ -187,7 +190,7 @@ export function PriceChart({
                 setBucket(b);
                 setHoverOhlc(null);
               }}
-              className={cn("rounded px-1.5 py-1", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn("rounded px-1.5 py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", bucket === b ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
               {b}
             </button>
@@ -211,13 +214,14 @@ export function PriceChart({
       {data?.history === "partial" && (
         <p role="status" className="border-b px-3 py-1 text-[11px] text-muted-foreground">{PUBLIC_COPY.partialHistory}</p>
       )}
+      <QueryStatus view={view} label="Chart data" retry={query.retry} />
       <div className="h-[360px] p-2 sm:h-[400px] lg:h-[520px]">
-        {isLoading ? (
+        {view.state === "LOADING" ? (
           <Skeleton className="h-full w-full" />
-        ) : empty ? (
+        ) : !data ? null : empty ? (
           <div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-            <p>{type === "mcap" ? "FDV history is not available." : PUBLIC_COPY.noChart}</p>
-            <p className="text-xs">PairFi does not invent candles.</p>
+            <p>{emptyChartMessage({ metric: type, observations: Math.max(data.candles.length, data.tradeCandles.length), points: points.length, tradeCandles: tradeCandles.length, candles: showCandles, stale: view.state === "STALE" })}</p>
+            <p className="text-xs">DEXOMO does not invent candles.</p>
           </div>
         ) : showCandles ? (
           <CandleChart
@@ -234,7 +238,7 @@ export function PriceChart({
               <XAxis dataKey="t" tickFormatter={(v) => tickLabel(v, bucket)} stroke="rgba(255,255,255,0.3)" fontSize={10} minTickGap={40} />
               <YAxis orientation="right" tickFormatter={fmtAxis} stroke="rgba(255,255,255,0.3)" fontSize={10} width={88} />
               <Tooltip content={<ChartTooltip fmtTip={fmtTip} label="Volume" changePct={null} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
-              <Bar dataKey="volume" fill="oklch(0.68 0.10 232)" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="volume" fill="oklch(0.85 0.008 260)" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : (

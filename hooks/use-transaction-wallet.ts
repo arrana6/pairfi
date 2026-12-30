@@ -14,6 +14,7 @@ export function useTransactionWallet() {
   const { data: walletClient } = useWalletClient();
   const session = useWalletSession();
   const selected = !session || session.selectedAddress?.toLowerCase() === account.address?.toLowerCase();
+  const walletMismatch = Boolean(session && account.isConnected && account.address && session.selectedAddress?.toLowerCase() !== account.address.toLowerCase());
 
   async function getSigningClient(expectedAddress: Address, allowSwitch = false) {
     if (!selected) throw new Error("Choose an active wallet before continuing.");
@@ -23,6 +24,7 @@ export function useTransactionWallet() {
     address: selected ? account.address : undefined,
     chainId: account.chainId,
     isConnected: selected && account.isConnected,
+    walletMismatch,
     walletClient: selected ? walletClient : undefined,
     getSigningClient,
     switchChain: (chainId: number) => switchChain(config, { chainId }),

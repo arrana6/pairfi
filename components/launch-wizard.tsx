@@ -13,6 +13,8 @@ import { PairFiFactoryAbi, FeeManagerAbi } from "@/lib/abis";
 import { addresses, isProtocolConfigured, protocolNotReadyReason } from "@/lib/chain/addresses";
 import { activeChain } from "@/lib/chain/config";
 import { api, ApiError, useConfig } from "@/hooks/use-api";
+import { walletError } from "@/lib/wallet/policy";
+import { tradingPathLocked } from "@/lib/preview/hosted-trading-lock";
 import { useTransaction } from "@/hooks/use-transaction";
 import { AssetSelector } from "@/components/asset-selector";
 import { TokenAvatar, PairAvatar } from "@/components/token-avatar";
@@ -83,6 +85,7 @@ export function LaunchWizard() {
   const existingToken = searchParams.get("token");
   const { address, isConnected, chainId: walletChainId } = useTransactionWallet();
   const { switchChainAsync } = useSwitchChain();
+  const [networkError, setNetworkError] = useState<string | null>(null);
   const publicClient = usePublicClient({ chainId: activeChain.id });
   const { data: config } = useConfig();
   const [step, setStep] = useState(0);
@@ -100,8 +103,9 @@ export function LaunchWizard() {
   const errors = useMemo(() => validate(form), [form]);
   const visibleErrors = showErrors ? errors : {};
   const launchesPaused = config?.protocol?.launchesPaused || config?.protocol?.assetRegistryPaused;
-  const previewLocked = config?.previewLockTrading ?? false;
+  const previewLocked = tradingPathLocked(config?.previewLockTrading);
   const protocolReady = (config?.protocolConfigured ?? isProtocolConfigured) && isProtocolConfigured;
+  const readsReady = Boolean(config && protocolReady && config.chain.id === activeChain.id);
   const readyError =
     config?.deploymentError ??
     (protocolReady ? null : protocolNotReadyReason(activeChain.id));
@@ -121,12 +125,14 @@ export function LaunchWizard() {
   }, [form.symbol]);
 
   const { data: launchConfig } = useReadContract({
-    chainId: activeChain.id, address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig" });
+    chainId: activeChain.id, address: addresses.factory, abi: PairFiFactoryAbi, functionName: "launchConfig",
+    query: { enabled: readsReady } });
   const { data: fees } = useReadContracts({
     contracts: [
       { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "launchFee" },
       { chainId: activeChain.id, address: addresses.feeManager, abi: FeeManagerAbi, functionName: "getTradingFee" },
     ],
+    query: { enabled: readsReady },
   });
   const launchFee = fees?.[0]?.result as bigint | undefined;
   const tradingFee = fees?.[1]?.result as readonly [bigint, bigint, bigint] | undefined;
@@ -137,7 +143,7 @@ export function LaunchWizard() {
     abi: PairFiFactoryAbi,
     functionName: "previewCurve",
     args: quote ? [quote.address as Address] : undefined,
-    query: { enabled: Boolean(quote), refetchInterval: 15_000 },
+    query: { enabled: readsReady && Boolean(quote), refetchInterval: 15_000 },
   });
 
   const onLogo = async (file: File | undefined) => {
@@ -173,10 +179,11 @@ export function LaunchWizard() {
   };
 
   const launch = async () => {
+    if (previewLocked) return;
     if (!quote || !address || !publicClient || launchFee == null || !launchConfig || !tradingFee || !preview.data) return;
     if (!protocolReady) {
       tx.reset();
-      alert(readyError ?? "PairFi contracts are not configured for this network.");
+      alert(readyError ?? "DEXOMO contracts are not configured for this network.");
       return;
     }
     if (!quoteValid) {
@@ -258,6 +265,7 @@ export function LaunchWizard() {
           ))}
         </ol>
 
+        {networkError && wrongChain && <p role="alert" className="text-sm text-amber-300">{networkError}</p>}
         {readyError && (
           <div className="flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {readyError}
@@ -265,8 +273,8 @@ export function LaunchWizard() {
         )}
         {wrongChain && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. PairFi uses {activeChain.name} ({activeChain.id}).</p>
-            <Button size="sm" variant="outline" onClick={() => void switchChainAsync({ chainId: activeChain.id }).catch(() => undefined)}>Switch to {activeChain.name}</Button>
+            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0" /> Wrong network. Wallet is on chain {walletChainId}. DEXOMO uses {activeChain.name} ({activeChain.id}).</p>
+            <Button size="sm" variant="outline" onClick={() => { setNetworkError(null); void switchChainAsync({ chainId: activeChain.id }).catch((error) => setNetworkError(walletError(error))); }}>Switch to {activeChain.name}</Button>
           </div>
         )}
         {launchesPaused && (
@@ -286,7 +294,7 @@ export function LaunchWizard() {
               <h2 className="text-lg font-semibold">Token information</h2>
               <p className="text-sm text-muted-foreground">Choose a name and symbol for your token.</p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <FieldBlock label="Token name" error={visibleErrors.name}>
                 <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="AI Dog" maxLength={48} />
               </FieldBlock>
@@ -298,7 +306,7 @@ export function LaunchWizard() {
               <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                 <div>
-                  <p className="font-medium">{similar.length} token{similar.length > 1 ? "s" : ""} with the symbol {form.symbol} already exist on PairFi.</p>
+                  <p className="font-medium">{similar.length} token{similar.length > 1 ? "s" : ""} with the symbol {form.symbol} already exist on DEXOMO.</p>
                   <p>Symbols are not unique on-chain. Similar symbols may already exist. Verify the contract address before trading.</p>
                 </div>
               </div>
@@ -324,7 +332,7 @@ export function LaunchWizard() {
             </FieldBlock>
             <div>
               <p className="mb-2 text-xs text-muted-foreground">Project links are optional. Leave blank if you do not have a site or socials.</p>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {SOCIAL_FIELDS.map((field) => (
                   <FieldBlock key={field.key} label={field.label} hint="optional" error={visibleErrors[field.key]}>
                     <Input
@@ -349,7 +357,7 @@ export function LaunchWizard() {
               </p>
             </div>
             <AssetSelector value={quote} onChange={setQuote} />
-            <dl className="grid gap-3 border-t pt-4 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
               <Row k="Selected pair" v={quote ? `${form.symbol} / ${quote.symbol}` : "Choose a quote asset"} />
               <Row k="Trading fee" v={tradingFee ? formatBps(tradingFee[0]) : "Unavailable"} />
               <Row k="Graduation target" v={launchConfig ? `${formatUsd(formatUnits(launchConfig[1], 18))} equivalent` : "Unavailable"} />
@@ -380,7 +388,7 @@ export function LaunchWizard() {
                 </p>
               </div>
             </div>
-            <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
               <Row k="Token name" v={form.name} />
               <Row k="Symbol" v={form.symbol} />
               <Row k="Supply" v={launchConfig ? formatTokenAmount(launchConfig[0], 18, 0) : "Unavailable"} />
@@ -489,7 +497,7 @@ function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () =>
   return (
     <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4">
       <p className="text-sm font-semibold text-emerald-200">Launch confirmed on {result.network}</p>
-      <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
         <Row k="Token name" v={result.name} />
         <Row k="Token symbol" v={result.symbol} />
         <Row k="Token contract" v={<ExplorerLink value={result.token} kind="token" full />} />
@@ -500,7 +508,7 @@ function LaunchReceipt({ result, onOpen }: { result: LaunchResult; onOpen: () =>
         <Row k="Creator" v={<ExplorerLink value={result.creator} kind="address" full />} />
         <Row k="Transaction" v={<ExplorerLink value={result.txHash} kind="tx" full />} />
         <Row k="Network" v={`${result.network} (${result.chainId})`} />
-        <Row k="Launch status" v={indexed ? "Confirmed on-chain · indexed" : "Confirmed on-chain · indexing into PairFi"} />
+        <Row k="Launch status" v={indexed ? "Confirmed on-chain · indexed" : "Confirmed on-chain · indexing into DEXOMO"} />
       </dl>
       {waiting && !indexed && <p className="text-sm text-amber-200">{INDEXING_WAIT_MESSAGE}</p>}
       <Button className="w-full" onClick={onOpen} disabled={!indexed}>
@@ -578,7 +586,7 @@ function ExistingTokenLaunch({ address }: { address: string }) {
       <p className="text-sm text-muted-foreground">
         This token already exists on-chain. Markets are optional until you choose a quote and send a factory transaction.
       </p>
-      <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm md:grid-cols-2">
         <Row k="Token name" v={t.name} />
         <Row k="Token symbol" v={t.symbol} />
         <Row k="Token address" v={<ExplorerLink value={t.address} kind="token" full />} />
@@ -633,7 +641,7 @@ function FieldBlock({ label, hint, error, children }: { label: string; hint?: st
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-white/5 py-1">
+    <div className="flex min-w-0 items-start justify-between gap-4 border-b border-white/5 py-1">
       <dt className="text-muted-foreground">{k}</dt>
       <dd className="min-w-0 break-words tabular text-right [overflow-wrap:anywhere]">{v}</dd>
     </div>

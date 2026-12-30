@@ -1,4 +1,6 @@
 "use client";
+import { MetricScopes } from "@/components/metric-scope";
+import type { MetricCoverage } from "@/lib/analytics/coverage";
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -15,13 +17,14 @@ type Category = {
   type: string;
   marketCount: number;
   assetCount: number;
-  volume24hUsd: number;
-  liquidityUsd: number;
+  metrics?: Record<string, MetricCoverage>;
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
   topMarkets: Market[];
 };
 
 export default function CategoriesPage() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["categories"],
     queryFn: () => api<{ categories: Category[] }>("/api/categories"),
     refetchInterval: 30_000,
@@ -35,7 +38,7 @@ export default function CategoriesPage() {
         <p className="kicker">Discovery</p>
         <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
         <p className="text-sm text-muted-foreground">
-          Browse PairFi by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
+          Browse DEXOMO by category. Labels below are public product names — internal registry/theme taxonomy is not shown here.
         </p>
       </div>
 
@@ -65,7 +68,10 @@ export default function CategoriesPage() {
           ))}
         </div>
       ) : isError ? (
-        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">Could not load categories.</div>
+        <div role="alert" className="rounded-md border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+          Could not load categories. No figures were filled in.{" "}
+          <button type="button" className="rounded-sm underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void refetch()}>Retry</button>
+        </div>
       ) : !data?.categories.length ? (
         <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">No categorized markets yet.</div>
       ) : (
@@ -82,6 +88,7 @@ export default function CategoriesPage() {
                 View in markets
               </Link>
             </div>
+            <MetricScopes metrics={c.metrics} />
             <MarketTable markets={c.topMarkets} emptyMessage="No markets in this category." />
           </section>
         ))

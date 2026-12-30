@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import type { Address } from "viem";
 import { Lock } from "lucide-react";
-import { useMarket, useTrades, useHolders, useConfig } from "@/hooks/use-api";
+import { HoldersTable } from "@/components/holders-table";
+import { QueryStatus } from "@/components/public-query-state";
+import { useMarket, useTrades, useConfig } from "@/hooks/use-api";
 import { useTransaction } from "@/hooks/use-transaction";
 import { BondingCurveAbi } from "@/lib/abis";
-import { StatusBadge, Pill } from "@/components/status-badge";
+import { StatusBadge } from "@/components/status-badge";
 import { ExplorerLink } from "@/components/explorer-link";
 import { IDENTITY_LABELS, formatV4FeeTier, formatV4TickSpacing, hasGraduationDust, isV2Graduated, isV4Graduated, tradingVenue } from "@/lib/product/graduation";
 import { PairHero } from "@/components/pair-hero";
@@ -29,17 +31,20 @@ import { relativeFromMarket } from "@/lib/product/relative";
 import { activeChain } from "@/lib/chain/config";
 import { cn } from "@/lib/utils";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
+import { pairSurfaceMayWrite } from "@/lib/product/pair-execution";
+import { tradeLiquidityEvidence, tradingEligibility } from "@/lib/product/trade-eligibility";
 
 export default function PairPage({ params }: { params: Promise<{ pairId: string }> }) {
   const { pairId } = use(params);
-  const { data, isLoading, isError } = useMarket(pairId);
+  const query = useMarket(pairId);
+  const { data, view } = query;
 
-  if (isLoading) return <PairSkeleton />;
-  if (isError || !data) {
+  if (view.state === "LOADING") return <div aria-busy="true"><h1 className="sr-only">Market</h1><QueryStatus view={view} label="Market data" /><PairSkeleton /></div>;
+  if (!data) {
     return (
       <div className="rounded-md border border-dashed p-10 text-center">
-        <p className="font-medium">Native API unavailable</p>
-        <p className="mt-1 text-sm text-muted-foreground">This PairFi market could not be loaded. Please try again shortly.</p>
+        <h1 className="sr-only">Market</h1>
+        <QueryStatus view={view} label="Market data" retry={query.retry} />
         <Button asChild variant="outline" className="mt-4">
           <Link href="/markets">Back to markets</Link>
         </Button>
@@ -50,7 +55,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
 
   return (
     <div className="space-y-4">
+      <QueryStatus view={view} label="Market data" retry={query.retry} />
       <PairHero market={m} />
+      <a href="#ask-pairfi" className="inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm text-primary">Ask DEXOMO about this market</a>
       <PairMarketOverview market={m} />
 
       {m.status === "GRADUATED" && m.dataSource !== "live" && (
@@ -65,9 +72,9 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">
           This market is paused by protocol risk controls.{" "}
           {isV4Graduated(m)
-            ? "The Uniswap V4 pool remains on-chain. Public PairFi V4 trading is not enabled. PairFi does not send paused markets back to the bonding curve."
+            ? "The Uniswap V4 pool remains on-chain. Public DEXOMO V4 trading is not enabled. DEXOMO does not send paused markets back to the bonding curve."
             : m.ammPool
-              ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; PairFi does not route trades to paused markets."
+              ? "The Uniswap V2 pool exists outside protocol control and may still be tradable elsewhere; DEXOMO does not route trades to paused markets."
               : "Bonding-curve trading is halted on-chain. Pause does not trap a graduation that is already in progress."}
         </div>
       )}
@@ -86,7 +93,10 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
           />
         </div>
         <div data-pair-trade-col className="min-w-0 w-full space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <TradingPanel market={m} className="w-full min-w-0" />
+          <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">{tradingEligibility(tradeLiquidityEvidence({ liquidityUsd: m.liquidityUsd, dataSource: m.dataSource })).reason} Pair-page writes stay off in this shell.</p>
+          <fieldset disabled className="m-0 min-w-0 border-0 p-0">
+            <TradingPanel market={m} className="w-full min-w-0" writeSurface="pair-page" />
+          </fieldset>
           <YourPosition market={m} className="w-full min-w-0" />
           <CreatorFees m={m} />
         </div>
@@ -100,7 +110,7 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
       </section>
 
       <Tabs defaultValue="overview">
-        <TabsList className="w-full overflow-x-auto sm:w-fit" aria-label="Market details">
+        <TabsList className="h-auto w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto sm:w-fit" aria-label="Market details">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="token">Token</TabsTrigger>
           <TabsTrigger value="creator">Creator</TabsTrigger>
@@ -133,8 +143,8 @@ export default function PairPage({ params }: { params: Promise<{ pairId: string 
         social={m.base}
         wallets={<HoldersTable pairId={m.pairId} symbol={m.base.symbol} />}
         attachment={{
-          chainId: activeChain.id,
-          venueId: "pairfi",
+          chainId: data.meta?.chainId ?? 0,
+          venueId: "pairfi-native",
           poolId: m.pairId,
           pairLabel: `${m.base.symbol}/${m.quote.symbol}`,
           marketHref: `/pairs/${m.pairId}`,
@@ -150,7 +160,7 @@ function OverviewPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["dat
   const venue = tradingVenue(m);
   const lifecycle =
     m.status === "ACTIVE_CURVE"
-      ? "This pair is trading on the PairFi bonding curve."
+      ? "This pair is trading on the DEXOMO bonding curve."
       : m.status === "GRADUATING"
         ? "Graduation target reached. Curve buying is halted until graduation is finalized."
         : m.status === "GRADUATED" && isV4Graduated(m)
@@ -200,7 +210,7 @@ function QuoteAssetHealth({ m }: { m: NonNullable<ReturnType<typeof useMarket>["
       </div>
       <p className="mt-3 text-[11px] text-muted-foreground">
         Reference USD prices {m.dataSource === "live" ? "come from Robinhood DEX / CoinGecko market data" : "come from the Chainlink-style oracle configured in the Asset Registry"} and are used for valuation and analytics only — never as an execution price.
-        {m.quote.type === "STOCK_TOKEN" && " Stock Tokens are issued by a third party and provide economic exposure to the underlying security; corporate actions are handled by the issuer's on-chain multiplier, not by PairFi."}
+        {m.quote.type === "STOCK_TOKEN" && " Stock Tokens are issued by a third party and provide economic exposure to the underlying security; corporate actions are handled by the issuer's on-chain multiplier, not by DEXOMO."}
       </p>
     </div>
   );
@@ -216,12 +226,27 @@ function KV({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairId: string; quoteSymbol: string; baseSymbol: string; quoteDecimals: number }) {
-  const { data, isLoading, isError } = useTrades(pairId, 25);
-  if (isLoading) return <Skeleton className="h-48" />;
-  if (isError) return <Empty>Recent trades are temporarily unavailable.</Empty>;
-  if (!data?.trades.length) return <Empty>No trades yet</Empty>;
+  const query = useTrades(pairId, 25);
+  const { data, isLoading, isError, isFetching, dataUpdatedAt } = query;
+  if (isLoading && !data) return <Skeleton className="h-48" />;
+  if (!data) {
+    return (
+      <Empty>
+        Recent trades are temporarily unavailable.
+        <button type="button" className="mt-3 min-h-10 rounded border px-3 text-primary" onClick={() => void query.refetch()}>Retry</button>
+      </Empty>
+    );
+  }
+  if (!data.trades.length) return <Empty>No trades yet</Empty>;
   return (
     <>
+      {isError ? (
+        <p role="status" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
+          Showing the last received trades. Refresh failed. Received {dataUpdatedAt ? new Date(dataUpdatedAt).toISOString() : "at an unknown time"}; receipt time does not establish freshness.
+        </p>
+      ) : isFetching ? (
+        <p role="status" className="text-xs text-muted-foreground">Refreshing trades…</p>
+      ) : null}
     <div className="space-y-2 md:hidden">
       {data.trades.map((t) => {
         const baseAmt = t.side === "BUY" ? t.amountOut : t.amountIn;
@@ -294,40 +319,6 @@ function TradesTable({ pairId, quoteSymbol, baseSymbol, quoteDecimals }: { pairI
   );
 }
 
-function HoldersTable({ pairId, symbol }: { pairId: string; symbol: string }) {
-  const { data, isLoading } = useHolders(pairId);
-  if (isLoading) return <Skeleton className="h-48" />;
-  if (!data?.holders.length) return <Empty>No holders indexed yet.</Empty>;
-  return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-xs">
-        <thead className="bg-white/[0.03] text-[10px] uppercase tracking-wider text-muted-foreground">
-          <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:text-left">
-            <th>#</th>
-            <th>Wallet</th>
-            <th className="!text-right">{symbol}</th>
-            <th className="!text-right">Share</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.holders.map((h, i) => (
-            <tr key={h.wallet} className="border-t">
-              <td className="px-3 py-1.5 text-muted-foreground">{i + 1}</td>
-              <td className="px-3">
-                <span className="flex items-center gap-2">
-                  <ExplorerLink value={h.wallet} />
-                  {h.label && <Pill tone="violet">{h.label}</Pill>}
-                </span>
-              </td>
-              <td className="tabular px-3 text-right">{formatTokenAmount(h.balance, 18, 2)}</td>
-              <td className="tabular px-3 text-right">{Number(h.share).toFixed(2)}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]>["market"] }) {
   const { data: config } = useConfig();
@@ -359,7 +350,7 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
             <Row k="Pool type" v={m.dex ?? (m.dataSource === "live" ? "AMM" : "Uniswap V2")} />
             <Row k={IDENTITY_LABELS.v2Pool} v={m.ammPool ? <ExplorerLink value={m.ammPool} /> : "—"} />
             {m.dataSource === "live" ? (
-              <Row k="Liquidity lock" v="Not a PairFi-graduated pool — lock status is not claimed" />
+              <Row k="Liquidity lock" v="Not a DEXOMO-graduated pool — lock status is not claimed" />
             ) : (
               <>
                 <Row k="Liquidity lock" v={<span className="text-emerald-300">LOCKED · Permanent</span>} />
@@ -380,13 +371,13 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
         <h3 className="font-semibold">{isV4Graduated(m) ? "Locked principal" : m.status === "ACTIVE_CURVE" || m.status === "GRADUATING" ? "Liquidity begins at graduation" : "Add / remove liquidity"}</h3>
         {isV4Graduated(m) ? (
           <p className="mt-2 text-xs text-muted-foreground">
-            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. V4 trading infrastructure is ready and fork-validated. Public V4 trading will activate after PairFi&apos;s Robinhood 4663 deployment.
+            Graduation principal is permanently locked in GraduationLocker. There is no withdraw or rescue path in this UI. Public V4 trading is not enabled in this shell.
           </p>
         ) : isV2Graduated(m) || m.status === "GRADUATED" ? (
           <>
             <p className="mt-2 text-xs text-muted-foreground">
               {m.dataSource === "live"
-                ? "This pool lives on Robinhood Chain. PairFi does not custody or lock this liquidity."
+                ? "This pool lives on Robinhood Chain. DEXOMO does not custody or lock this liquidity."
                 : "The graduation liquidity is locked permanently and can never be removed by anyone — including the protocol. Additional LPs can add or remove their own liquidity directly on Uniswap."}
             </p>
             {isV2Graduated(m) && m.ammPool && (
@@ -409,9 +400,9 @@ function LiquidityPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["da
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-w-0 items-start justify-between gap-3">
       <dt className="text-muted-foreground">{k}</dt>
-      <dd className="tabular text-right">{v}</dd>
+      <dd className="min-w-0 tabular text-right [overflow-wrap:anywhere]">{v}</dd>
     </div>
   );
 }
@@ -502,7 +493,7 @@ function AboutPanel({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"]
             ? "Paused"
             : m.status;
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
       <TokenProjectCard token={m.base} />
       <div className="space-y-3">
         <div className="rounded-md border bg-card p-4 text-xs">
@@ -601,6 +592,7 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
   });
   if (!isCreator) return null;
   const claim = async () => {
+    if (!pairSurfaceMayWrite("pair-page")) return;
     const hash = await tx.run([{ label: "Claim creator fees", address: m.bondingCurve as Address, abi: BondingCurveAbi, functionName: "claimCreatorFees", args: [] }] as never);
     if (hash) refetch();
   };
@@ -611,9 +603,10 @@ function CreatorFees({ m }: { m: NonNullable<ReturnType<typeof useMarket>["data"
         <Row k="Claimable" v={`${accrued !== undefined ? formatTokenAmount(accrued, m.quote.decimals, 6) : "—"} ${m.quote.symbol}`} />
         <Row k="Claimed to date" v={`${claimed !== undefined ? formatTokenAmount(claimed, m.quote.decimals, 6) : "—"} ${m.quote.symbol}`} />
       </dl>
-      <Button size="sm" className="mt-3 w-full" variant="outline" disabled={!accrued || accrued === 0n || tx.busy} onClick={claim}>
+      <Button size="sm" className="mt-3 w-full" variant="outline" disabled={!pairSurfaceMayWrite("pair-page") || !accrued || accrued === 0n || tx.busy} onClick={claim}>
         Claim fees
       </Button>
+      {!pairSurfaceMayWrite("pair-page") ? <p className="mt-2 text-xs text-muted-foreground">Claim stays off on this pair page. This shell does not submit the transaction.</p> : null}
       <TransactionStatus state={tx.state} onDismiss={tx.reset} className="mt-2" />
     </div>
   );

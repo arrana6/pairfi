@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   // 1. status — 200 with venues + documented arrays
   {
     const { GET } = await import("../app/api/discovery/status/route");
-    const res = await GET();
+    const res = await GET(req("/api/discovery/status"));
     assert.equal(res.status, 200, `status returned ${res.status}`);
     const b = await res.json() as Record<string, unknown>;
     assert.ok(Array.isArray(b.venues), "status.venues must be array");

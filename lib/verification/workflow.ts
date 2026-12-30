@@ -179,7 +179,7 @@ export async function verifyTestnetPairFiToken(opts: VerifyTokenOptions): Promis
   if (architecture.proxyOrClone) {
     throw new VerificationError(
       "UNSUPPORTED_PROXY",
-      `PairFi tokens are expected to be direct CREATE deployments; explorer/runtime looks like ${architecture.type}`,
+      `DEXOMO tokens are expected to be direct CREATE deployments; explorer/runtime looks like ${architecture.type}`,
     );
   }
 

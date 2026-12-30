@@ -20,7 +20,7 @@ export function hostedNativeUnavailableResponse(): Response {
   return Response.json(
     {
       error:
-        "PairFi native 46630 API is not configured. Token details and creator data stay unavailable until PAIRFI_NATIVE_API_URL and PAIRFI_NATIVE_API_TOKEN are set.",
+        "DEXOMO native 46630 API is not configured. Token details and creator data stay unavailable until PAIRFI_NATIVE_API_URL and PAIRFI_NATIVE_API_TOKEN are set.",
       code: "NATIVE_API_NOT_CONFIGURED",
     },
     { status: 503 },
@@ -28,7 +28,7 @@ export function hostedNativeUnavailableResponse(): Response {
 }
 
 /** Server-side read of one native route. Never sends a browser Origin header. */
-export async function readNativeJson(pathname: string, previewHost: string): Promise<unknown | null> {
+export async function readNativeJson(pathname: string, previewHost: string, signal?: AbortSignal): Promise<unknown | null> {
   if (!nativeApiProxyConfigured() || !/^pairfi-[a-z0-9-]+-me-deb8\.vercel\.app$/.test(previewHost)) return null;
   const base = new URL(process.env.PAIRFI_NATIVE_API_URL!.trim());
   const token = process.env.PAIRFI_NATIVE_API_TOKEN!;
@@ -37,7 +37,7 @@ export async function readNativeJson(pathname: string, previewHost: string): Pro
       headers: { authorization: `Bearer ${token}`, "x-pairfi-preview-host": previewHost },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(4500),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4500)]) : AbortSignal.timeout(4500),
     });
     if (!response.ok) return null;
     return await response.json();
@@ -48,6 +48,7 @@ export async function readNativeJson(pathname: string, previewHost: string): Pro
 
 export function withNativeApi<R extends Request, A extends unknown[]>(handler: (req: R, ...args: A) => Promise<Response>) {
   return async (req: R, ...args: A): Promise<Response> => {
+    if (process.env.VERCEL === "1" && !nativeApiProxyConfigured()) return hostedNativeUnavailableResponse();
     if (!process.env.PAIRFI_NATIVE_API_URL) return handler(req, ...args);
     const base = new URL(process.env.PAIRFI_NATIVE_API_URL);
     const token = process.env.PAIRFI_NATIVE_API_TOKEN;
@@ -72,7 +73,7 @@ export function withNativeApi<R extends Request, A extends unknown[]>(handler: (
       if (retry) outputHeaders.set("retry-after", retry);
       return new Response(await response.arrayBuffer(), { status: response.status, headers: outputHeaders });
     } catch {
-      return Response.json({ error: "PairFi native service is temporarily unavailable", code: "NATIVE_API_UNAVAILABLE" }, { status: 503 });
+      return Response.json({ error: "DEXOMO native service is temporarily unavailable", code: "NATIVE_API_UNAVAILABLE" }, { status: 503 });
     }
   };
 }

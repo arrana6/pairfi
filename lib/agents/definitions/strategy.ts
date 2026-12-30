@@ -1,4 +1,6 @@
 import type { ValidationResult } from "@/lib/agents/definitions/schedule";
+import { executionConfigIssues } from "@/lib/agents/strategy/executable-config";
+import { readAttachedScope } from "@/lib/terminal/market-scope";
 
 export const ASSET_CATEGORIES = ["any", "crypto", "rwa", "tokenized_stock", "stablecoin", "new_launch"] as const;
 export const PAIR_AVAILABILITY = ["any", "paired", "unpaired"] as const;
@@ -107,7 +109,7 @@ export function parseStrategyConfig(input: unknown): ValidationResult<StrategyCo
   }
   const assetCategory = member(record.assetCategory, ASSET_CATEGORIES, "asset category", issues);
   const pairAvailability = member(record.pairAvailability, PAIR_AVAILABILITY, "pair availability", issues);
-  const pairFiMarket = member(record.pairFiMarket, PAIRFI_MARKET, "PairFi market existence", issues);
+  const pairFiMarket = member(record.pairFiMarket, PAIRFI_MARKET, "DEXOMO market existence", issues);
   const minimumLiquidityUsd = readNullableNumber(record.minimumLiquidityUsd, "Minimum liquidity", issues, 1_000_000_000_000);
   const minimumVolumeUsd = readNullableNumber(record.minimumVolumeUsd, "Minimum volume", issues, 1_000_000_000_000);
   const volumeGrowthPercent = readNullableNumber(record.volumeGrowthPercent, "Volume growth", issues, 100_000);
@@ -163,6 +165,7 @@ export function compileStrategyPlaceholder(config: StrategyConfig, instructions:
   const parsed = parseStrategyConfig(config);
   const issues = parsed.ok ? [] : [...parsed.issues];
   if (instructions.trim().length === 0) issues.push("Instructions are required.");
+  if (parsed.ok) issues.push(...executionConfigIssues(parsed.value, readAttachedScope(instructions)));
   return { valid: issues.length === 0, issues, query: null };
 }
 
@@ -182,7 +185,7 @@ export function describeStrategy(config: StrategyConfig): { label: string; value
     { label: "Wallet accumulation", value: config.walletAccumulation ? "On" : "Off" },
     { label: "Age range", value: formatAge(config.ageRange) },
     { label: "Pair availability", value: optionLabel(PAIR_AVAILABILITY_OPTIONS, config.pairAvailability) },
-    { label: "PairFi market existence", value: optionLabel(PAIRFI_MARKET_OPTIONS, config.pairFiMarket) },
+    { label: "DEXOMO market existence", value: optionLabel(PAIRFI_MARKET_OPTIONS, config.pairFiMarket) },
     { label: "Confidence threshold", value: String(config.confidenceThreshold) },
   ];
 }

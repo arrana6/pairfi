@@ -1,0 +1,4 @@
+
+> pairfi@0.1.0 typecheck /Users/arcrypto/Documents/PairFi/terminal-next
+> tsc --noEmit --incremental false
+

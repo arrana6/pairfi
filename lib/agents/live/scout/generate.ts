@@ -1,3 +1,4 @@
+import { isSelfPair } from "@/lib/agents/asset-identity";
 import type { AgentSuggestion, ConfidenceLabel, PairCategory } from "@/lib/agents/live/types";
 import type { TrendResult } from "@/lib/agents/live/trends/provider";
 import { hasMeasurableActivity, type NativePairSignal, type QuoteCandidate } from "@/lib/agents/live/scout/signals";
@@ -40,7 +41,7 @@ export function generatePairScoutSuggestions(input: ScoutGenerationInput): Scout
     const taken = new Set(rows.map((pair) => pair.quoteAsset.toLowerCase()));
     for (const quote of usableQuotes) {
       const quoteAddress = quote.address.toLowerCase();
-      if (taken.has(quoteAddress) || quoteAddress === primary.baseToken.toLowerCase()) continue;
+      if (taken.has(quoteAddress) || isSelfPair({ baseToken: primary.baseToken, quoteAsset: quoteAddress })) continue;
       suggestions.push(buildSuggestion(primary, quote, input.trends, input.now));
     }
   }
@@ -102,7 +103,7 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
 function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSummary: string | null, stale: boolean): string[] {
   const lines = [`Potential secondary pair for the existing ${primary.baseSymbol} token.`];
   if (primary.volume24hUsd != null && Number(primary.volume24hUsd) > 0) {
-    lines.push(`PairFi 24h volume is ${primary.volume24hUsd} USD.`);
+    lines.push(`DEXOMO 24h volume is ${primary.volume24hUsd} USD.`);
   }
   if (primary.tradeCount != null && primary.tradeCount > 0) lines.push(`${primary.tradeCount} indexed trades on the primary pair.`);
   if (primary.buyCount != null && primary.sellCount != null) {
@@ -112,7 +113,7 @@ function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSum
     lines.push(`Indexed price moved from the launch price ${primary.launchPriceUsd} to ${primary.priceUsd}.`);
   }
   if (trendSummary) lines.push(trendSummary);
-  lines.push(`${quote.symbol} is an active PairFi quote with a healthy oracle.`);
+  lines.push(`${quote.symbol} is an active DEXOMO quote with a healthy oracle.`);
   if (stale) lines.push("Latest indexed trade is older than 7 days.");
   return lines;
 }

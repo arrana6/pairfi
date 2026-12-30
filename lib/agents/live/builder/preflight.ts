@@ -50,7 +50,18 @@ export type ChainSnapshot = {
   simulationError: string | null;
   /** Live reads always leave this false. A true value fails closed. */
   agentSignerRequested: boolean;
+  /**
+   * Creation-only reads. Pair Builder snapshots omit them, and those checks stay out of that report.
+   * Secondary-pair creation always sets them so an unread preview, seed, or contract set cannot pass.
+   */
+  previewState?: PreviewState | null;
+  previewQuote?: string | null;
+  previewSeed?: string | null;
+  contractsReady?: boolean | null;
+  chosenSeed?: string | null;
 };
+
+export type PreviewState = "unread" | "failed" | "stale" | "ready";
 
 export type PreflightReport = {
   checks: PreflightCheck[];
@@ -60,8 +71,8 @@ export type PreflightReport = {
 
 export function evaluatePreflight(snapshot: ChainSnapshot): PreflightReport {
   const checks: PreflightCheck[] = [
-    flag("pairfi-native", "Base token is PairFi-native", snapshot.pairFiNative, "Token factory records this creator token.", "Token is not PairFi-native.", "Token factory read is unavailable."),
-    flag("indexer-token", "Token exists in the PairFi indexer", snapshot.indexedToken, "Indexer has this token.", "Token is not in the PairFi indexer.", "Indexer token lookup is unavailable."),
+    flag("pairfi-native", "Base token is DEXOMO-native", snapshot.pairFiNative, "Token factory records this creator token.", "Token is not DEXOMO-native.", "Token factory read is unavailable."),
+    flag("indexer-token", "Token exists in the DEXOMO indexer", snapshot.indexedToken, "Indexer has this token.", "Token is not in the DEXOMO indexer.", "Indexer token lookup is unavailable."),
     primaryExists(snapshot),
     primaryStatus(snapshot),
     primaryGraduated(snapshot),
@@ -78,6 +89,9 @@ export function evaluatePreflight(snapshot: ChainSnapshot): PreflightReport {
     chainCheck(snapshot),
     simulation(snapshot),
     creatorSigns(snapshot),
+    ...(snapshot.previewState !== undefined ? [quotePreview(snapshot)] : []),
+    ...(snapshot.contractsReady !== undefined ? [flag("contracts", "Contract addresses", snapshot.contractsReady, "Factory, registries, oracle, base token, and quote asset are configured.", "A required contract address is missing or zero.", "Contract addresses were not read.")] : []),
+    ...(snapshot.chosenSeed !== undefined ? [chosenSeed(snapshot)] : []),
   ];
   const blocking = checks.filter((check) => check.state !== "pass").map((check) => check.id);
   return { checks, eligible: blocking.length === 0, blocking };
@@ -131,7 +145,7 @@ function primaryGraduated(snapshot: ChainSnapshot): PreflightCheck {
 function callerEligible(snapshot: ChainSnapshot): PreflightCheck {
   const allowed = snapshot.callerIsCreator === true || snapshot.callerIsAssetManager === true || snapshot.callerIsSuperAdmin === true;
   if (allowed) {
-    return { id: "caller-eligible", label: "Caller can sign", state: "pass", detail: "Caller is the token creator or an authorized PairFi admin." };
+    return { id: "caller-eligible", label: "Caller can sign", state: "pass", detail: "Caller is the token creator or an authorized DEXOMO admin." };
   }
   if (!snapshot.caller || snapshot.callerIsCreator == null || snapshot.callerIsAssetManager == null || snapshot.callerIsSuperAdmin == null) {
     return { id: "caller-eligible", label: "Caller can sign", state: "unavailable", detail: "Connect the creator or admin wallet so Pair Builder can check the signer." };
@@ -196,9 +210,9 @@ function chainCheck(snapshot: ChainSnapshot): PreflightCheck {
     return { id: "chain", label: "Correct chain", state: "unavailable", detail: "Chain id was not read." };
   }
   if (snapshot.chainId !== snapshot.expectedChainId) {
-    return { id: "chain", label: "Correct chain", state: "fail", detail: `Wrong network. Connected chain is ${snapshot.chainId}; PairFi expects ${snapshot.expectedChainId}.` };
+    return { id: "chain", label: "Correct chain", state: "fail", detail: `Wrong network. Connected chain is ${snapshot.chainId}; DEXOMO expects ${snapshot.expectedChainId}.` };
   }
-  return { id: "chain", label: "Correct chain", state: "pass", detail: `Chain ${snapshot.chainId} matches PairFi.` };
+  return { id: "chain", label: "Correct chain", state: "pass", detail: `Chain ${snapshot.chainId} matches DEXOMO.` };
 }
 
 function simulation(snapshot: ChainSnapshot): PreflightCheck {
@@ -209,6 +223,55 @@ function simulation(snapshot: ChainSnapshot): PreflightCheck {
     return { id: "simulation", label: "Transaction simulation", state: "fail", detail: snapshot.simulationError ?? "Transaction simulation did not prepare." };
   }
   return { id: "simulation", label: "Transaction simulation", state: "pass", detail: "Unsigned launch simulation prepared. It was not submitted." };
+}
+
+function quotePreview(snapshot: ChainSnapshot): PreflightCheck {
+  const label = "Quote and curve preview";
+  if (snapshot.previewState == null || snapshot.previewState === "unread") {
+    return { id: "quote-preview", label, state: "unavailable", detail: "Quote and curve preview was not read." };
+  }
+  if (snapshot.previewState === "failed") {
+    return { id: "quote-preview", label, state: "fail", detail: "Quote and curve preview failed." };
+  }
+  if (snapshot.previewState === "stale") {
+    return { id: "quote-preview", label, state: "fail", detail: "Quote preview is stale for the selected quote or seed." };
+  }
+  const quote = snapshot.previewQuote?.toLowerCase() ?? "";
+  const expectedQuote = snapshot.quoteAsset.toLowerCase();
+  const seedMatches = snapshot.chosenSeed == null || snapshot.previewSeed === snapshot.chosenSeed;
+  if (!quote || quote !== expectedQuote || !seedMatches || snapshot.previewSeed == null || snapshot.secondaryGraduationTarget == null) {
+    return { id: "quote-preview", label, state: "fail", detail: "Quote preview is stale for the selected quote or seed." };
+  }
+  return {
+    id: "quote-preview",
+    label,
+    state: "pass",
+    detail: `Quote and curve preview graduation target is ${snapshot.secondaryGraduationTarget} quote base units.`,
+  };
+}
+
+function chosenSeed(snapshot: ChainSnapshot): PreflightCheck {
+  const label = "Chosen seed";
+  if (snapshot.chosenSeed == null || snapshot.chosenSeed === "") {
+    return { id: "chosen-seed", label, state: "unavailable", detail: "Chosen seed amount was not read." };
+  }
+  if (snapshot.minSeed == null || snapshot.tokenBalance == null) {
+    return { id: "chosen-seed", label, state: "unavailable", detail: "Chosen seed cannot be checked until the minimum seed and base balance are known." };
+  }
+  try {
+    const chosen = BigInt(snapshot.chosenSeed);
+    const minimum = BigInt(snapshot.minSeed);
+    const balance = BigInt(snapshot.tokenBalance);
+    if (chosen < minimum) {
+      return { id: "chosen-seed", label, state: "fail", detail: "Chosen seed is below the on-chain minimum." };
+    }
+    if (balance < chosen) {
+      return { id: "chosen-seed", label, state: "fail", detail: "Base token balance does not cover the chosen seed." };
+    }
+    return { id: "chosen-seed", label, state: "pass", detail: "Chosen seed meets the on-chain minimum and the base balance covers it." };
+  } catch {
+    return { id: "chosen-seed", label, state: "unavailable", detail: "Chosen seed could not be parsed." };
+  }
 }
 
 function creatorSigns(snapshot: ChainSnapshot): PreflightCheck {

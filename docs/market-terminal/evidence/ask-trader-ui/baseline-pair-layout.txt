@@ -1,0 +1,127 @@
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /Token CA/. Input:
+
+'"use client";\n' +
+  '\n' +
+  'import type { Market } from "@/lib/api/types";\n' +
+  'import { PairAvatar } from "@/components/token-avatar";\n' +
+  'import { MarketStatusBadge, Pill } from "@/components/status-badge";\n' +
+  'import { PairIdentity } from "@/components/pair-identity";\n' +
+  'import { TokenSocialLinks } from "@/components/token-socials";\n' +
+  'import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";\n' +
+  'import { activeChain, isTestnet } from "@/lib/chain/config";\n' +
+  '\n' +
+  'export function PairHero({ market: m }: { market: Market }) {\n' +
+  '  return (\n' +
+  '    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">\n' +
+  '      <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={36} />\n' +
+  '      <div className="min-w-0 flex-1">\n' +
+  '        <div className="flex flex-wrap items-center gap-1.5">\n' +
+  '          <h1 className="sr-only">\n' +
+  '            {m.base.symbol} / {m.quote.symbol}\n' +
+  '          </h1>\n' +
+  '          <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="md" showKicker={false} />\n' +
+  '          <Pill tone="green">PairFi Native</Pill>\n' +
+  '          <MarketStatusBadge market={m} />\n' +
+  '          {isTestnet && <TestOracleBadge status={m.quote.oracleStatus} />}\n' +
+  '          {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}\n' +
+  '          {m.flagged && <Pill tone="amber">Under review</Pill>}\n' +
+  '        </div>\n' +
+  '        <p className="mt-0.5 text-xs text-muted-foreground">\n' +
+  '          {m.base.symbol} quoted in {m.quote.symbol} · {activeChain.name}\n' +
+  '          {isTestnet ? ` · ${activeChain.id}` : ""}\n' +
+  '        </p>\n' +
+  '        <TokenSocialLinks fields={m.base} className="mt-2" />\n' +
+  '      </div>\n' +
+  '\n' +
+  '    </div>\n' +
+  '  );\n' +
+  '}\n' +
+  '\n' +
+  'function TestOracleBadge({ status }: { status: string }) {\n' +
+  '  return (\n' +
+  '    <Tooltip>\n' +
+  '      <TooltipTrigger asChild>\n' +
+  '        <button type="button" className="inline-flex">\n' +
+  '          <Pill tone="amber">Test oracle</Pill>\n' +
+  '        </button>\n' +
+  '      </TooltipTrigger>\n' +
+  '      <TooltipContent className="max-w-64 text-xs text-background">\n' +
+  '        Quote USD uses PairFi testnet oracle infrastructure ({status.toLowerCase()}). This is not a production price feed.\n' +
+  '      </TooltipContent>\n' +
+  '    </Tooltip>\n' +
+  '  );\n' +
+  '}\n'
+
+    at testAboutProfile (/Users/arcrypto/Documents/PairFi/ask-ai-hosted-transport-repair/scripts/validate-pair-layout.ts:81:10)
+    at assert (/Users/arcrypto/Documents/PairFi/ask-ai-hosted-transport-repair/scripts/validate-pair-layout.ts:128:1)
+    at Object.<anonymous> (/Users/arcrypto/Documents/PairFi/ask-ai-hosted-transport-repair/scripts/validate-pair-layout.ts:132:41)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object.transformer (/Users/arcrypto/Documents/Projects/pairfi-worktrees/pairfi-v1-final/node_modules/.pnpm/tsx@4.23.13/node_modules/tsx/dist/register-OY9cqBEN.cjs:9:3619)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at loadCJSModuleWithModuleLoad (node:internal/modules/esm/translators:335:3)
+    at ModuleWrap.<anonymous> (node:internal/modules/esm/translators:235:7) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: '"use client";\n' +
+    '\n' +
+    'import type { Market } from "@/lib/api/types";\n' +
+    'import { PairAvatar } from "@/components/token-avatar";\n' +
+    'import { MarketStatusBadge, Pill } from "@/components/status-badge";\n' +
+    'import { PairIdentity } from "@/components/pair-identity";\n' +
+    'import { TokenSocialLinks } from "@/components/token-socials";\n' +
+    'import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";\n' +
+    'import { activeChain, isTestnet } from "@/lib/chain/config";\n' +
+    '\n' +
+    'export function PairHero({ market: m }: { market: Market }) {\n' +
+    '  return (\n' +
+    '    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">\n' +
+    '      <PairAvatar base={m.base.symbol} quote={m.quote.symbol} baseLogo={m.base.logoUrl} size={36} />\n' +
+    '      <div className="min-w-0 flex-1">\n' +
+    '        <div className="flex flex-wrap items-center gap-1.5">\n' +
+    '          <h1 className="sr-only">\n' +
+    '            {m.base.symbol} / {m.quote.symbol}\n' +
+    '          </h1>\n' +
+    '          <PairIdentity base={m.base.symbol} quote={m.quote.symbol} size="md" showKicker={false} />\n' +
+    '          <Pill tone="green">PairFi Native</Pill>\n' +
+    '          <MarketStatusBadge market={m} />\n' +
+    '          {isTestnet && <TestOracleBadge status={m.quote.oracleStatus} />}\n' +
+    '          {m.quote.type === "STOCK_TOKEN" && <Pill tone="blue">{m.quote.symbol} Stock Token</Pill>}\n' +
+    '          {m.flagged && <Pill tone="amber">Under review</Pill>}\n' +
+    '        </div>\n' +
+    '        <p className="mt-0.5 text-xs text-muted-foreground">\n' +
+    '          {m.base.symbol} quoted in {m.quote.symbol} · {activeChain.name}\n' +
+    '          {isTestnet ? ` · ${activeChain.id}` : ""}\n' +
+    '        </p>\n' +
+    '        <TokenSocialLinks fields={m.base} className="mt-2" />\n' +
+    '      </div>\n' +
+    '\n' +
+    '    </div>\n' +
+    '  );\n' +
+    '}\n' +
+    '\n' +
+    'function TestOracleBadge({ status }: { status: string }) {\n' +
+    '  return (\n' +
+    '    <Tooltip>\n' +
+    '      <TooltipTrigger asChild>\n' +
+    '        <button type="button" className="inline-flex">\n' +
+    '          <Pill tone="amber">Test oracle</Pill>\n' +
+    '        </button>\n' +
+    '      </TooltipTrigger>\n' +
+    '      <TooltipContent className="max-w-64 text-xs text-background">\n' +
+    '        Quote USD uses PairFi testnet oracle infrastructure ({status.toLowerCase()}). This is not a production price feed.\n' +
+    '      </TooltipContent>\n' +
+    '    </Tooltip>\n' +
+    '  );\n' +
+    '}\n',
+  expected: /Token CA/,
+  operator: 'match',
+  diff: 'simple'
+}
+
+Node.js v22.23.2
