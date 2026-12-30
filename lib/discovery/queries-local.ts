@@ -9,6 +9,7 @@ import { annotateIndexedSearch, discoverySearchShortCircuit } from "./ca-search-
 import { configuredContractSearchReader, identifySearchQuery, type SearchIdentityResult } from "./ca-search-integration";
 import type { LookupEnv, ReadOnlyChainProvider } from "./ca-chain-lookup";
 import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
+import { readContractCoverage } from "./read-api";
 import { freshnessFromCheckpoints } from "./chain-freshness";
 import { discoveryChainId } from "./venues";
 import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
@@ -743,6 +744,12 @@ export async function discoveryStatus() {
   const v4History = checkpoints.find((c) => c.venueId === "uniswap-v4-history");
   const v2History = checkpoints.find((c) => c.venueId === "uniswap-v2-history");
   const cap = target?.lastBlock ?? 0n;
+  const contractCoverage = await readContractCoverage({
+    async query<T>(text: string, params: readonly unknown[] = []) {
+      const rows = await prisma.$queryRawUnsafe<T[]>(text, ...params);
+      return { rows };
+    },
+  });
   return {
     chainId,
     markets,
@@ -777,7 +784,7 @@ export async function discoveryStatus() {
     contractDiscovery: {
       indexerEnabled: CONTRACT_DISCOVERY_INDEXER_ENABLED,
       pollerReads: contractPollerReads(),
-      coverage: "not_loaded" as const,
+      coverage: contractCoverage.coverage,
     },
   };
 }
