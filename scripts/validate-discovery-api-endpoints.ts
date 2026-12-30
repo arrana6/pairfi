@@ -1,0 +1,117 @@
+/**
+ * Executes 6 discovery API route handlers with a Proxy-fake Prisma client and
+ * a fetch guard. No socket, PostgreSQL, wallet, or live RPC.
+ *
+ * Proves: each route is wired, invalid inputs return correct codes,
+ * valid-but-empty inputs return 200 (not 500), no route triggers network.
+ */
+import assert from "node:assert/strict";
+import { NextRequest } from "next/server";
+
+const VALID_ADDR = "0x1111111111111111111111111111111111111111";
+const VALID_POOL = "0x2222222222222222222222222222222222222222";
+
+function model(): object {
+  return new Proxy({}, {
+    get(_t, prop) {
+      if (prop === "findUnique") return async () => null;
+      if (prop === "count") return async () => 0;
+      if (prop === "aggregate") {
+        return async () => ({ _min: { createdBlock: null }, _max: { createdBlock: null } });
+      }
+      return async () => [];
+    },
+  });
+}
+(globalThis as { prisma?: object }).prisma = new Proxy({}, { get: () => model() });
+
+const netCalls: string[] = [];
+const originalFetch = globalThis.fetch;
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  netCalls.push(String(input));
+  throw new Error(`network call: ${String(input)}`);
+}) as typeof fetch;
+
+function req(path: string): NextRequest {
+  return new NextRequest(`https://dexomo.test${path}`);
+}
+
+async function main(): Promise<void> {
+  delete process.env.PAIRFI_DISCOVERY_API_URL;
+  delete process.env.PAIRFI_NATIVE_API_URL;
+  delete process.env.DISCOVERY_DATABASE_URL;
+
+  // 1. status — 200 with venues + documented arrays
+  {
+    const { GET } = await import("../app/api/discovery/status/route");
+    const res = await GET();
+    assert.equal(res.status, 200, `status returned ${res.status}`);
+    const b = await res.json() as Record<string, unknown>;
+    assert.ok(Array.isArray(b.venues), "status.venues must be array");
+    assert.ok(Array.isArray(b.documented), "status.documented must be array");
+  }
+
+  // 2. markets list — 200
+  {
+    const { GET } = await import("../app/api/discovery/markets/route");
+    const res = await GET(req("/api/discovery/markets"));
+    assert.equal(res.status, 200, `markets returned ${res.status}`);
+  }
+
+  // 3. market detail — valid route, no market in fake db → 404
+  {
+    const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/route");
+    const res = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(res.status, 404, `market detail should 404, got ${res.status}`);
+  }
+
+  // 4. candles — bad interval → 400
+  {
+    const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
+    const res = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=notaninterval`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(res.status, 400, `bad interval should 400, got ${res.status}`);
+  }
+
+  // 5. candles — good interval, no data → 200
+  {
+    const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
+    const res = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(res.status, 200, `candles valid interval should 200, got ${res.status}`);
+  }
+
+  // 6. swaps — valid path, no data → 200
+  {
+    const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route");
+    const res = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/swaps`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(res.status, 200, `swaps should 200, got ${res.status}`);
+  }
+
+  // 7. assets — bad address → 400
+  {
+    const { GET } = await import("../app/api/discovery/assets/[address]/route");
+    const res = await GET(
+      req("/api/discovery/assets/bad") as any,
+      { params: Promise.resolve({ address: "bad" }) },
+    );
+    assert.equal(res.status, 400, `bad address should 400, got ${res.status}`);
+  }
+
+  assert.equal(netCalls.length, 0, `network attempted: ${netCalls.join(", ")}`);
+  console.log("validate-discovery-api-endpoints: 6 routes wired, input validation correct, no network");
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => {
+  globalThis.fetch = originalFetch;
+});
