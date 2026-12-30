@@ -2,7 +2,7 @@
 
 ## 2026-12-30 addendum
 
-Verified production truth on 2026-12-30 for `pairfi_discovery`. This addendum records the current catalog. It does not rewrite the dated sections below, which remain the recorded state at those times. This documentation update did not query production. Activation flags stay false. This is not a deployment approval.
+Confirmed by read-only SSH check on 2026-12-30 for `pairfi_discovery`. This addendum records the current catalog. It does not rewrite the dated sections below, which remain the recorded state at those times. This documentation update did not query production. Activation flags stay false. This is not a deployment approval.
 
 - The public schema has 19 tables. After the December 22, 2026 applies this manifest recorded 17 tables.
 - 15 deferred commit-fence triggers are installed. The December 22, 2026 commit-fence apply recorded 13.
