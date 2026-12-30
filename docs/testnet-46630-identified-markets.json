@@ -1,0 +1,72 @@
+{
+  "kind": "identified-testnet-markets",
+  "chainId": 46630,
+  "eligibility": "not granted",
+  "established": false,
+  "explicitlyEligible": false,
+  "note": "Identification and observed liquidity do not authorize trading.",
+  "v3": {
+    "marketId": "46630:uniswap-v3:0x5964d6621389bfb443e16a26908117f58fbcfca7",
+    "pool": "0x5964D6621389BfB443E16A26908117F58fbcfcA7",
+    "venueId": "uniswap-v3",
+    "observedLiquidity": {
+      "poolLiquidity": "3993777168442891",
+      "weth": "0.105333162864012544",
+      "tUSDG": "5244.078813",
+      "liquidityUsd": null,
+      "independentUsdSource": false
+    },
+    "committedOracles": {
+      "oracleAdapter": "0x5Aa099B78ca8944c5D02Ed579063828D4Eb4E4db",
+      "oracleKind": "TEST_MOCK_AGGREGATOR",
+      "pairfiWeth": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+      "pairfiUsdg": "0x7E955252E15c84f5768B83c41a71F9eba181802F",
+      "v3WethRegistered": false,
+      "tUsdgRegistered": false,
+      "coversIdentifiedV3Market": false,
+      "independentUsdSource": false,
+      "note": "Committed 46630 feeds are TEST_MOCK PairFi quote oracles. They do not price V3 WETH or tUSDG and do not create a USD liquidity floor."
+    }
+  },
+  "pairfiNative": [
+    {
+      "pairId": "0xf1bd069091a35e027646eddd40325b46038f1fd8a4afa7cef6969c5d6702f2f7",
+      "marketId": "46630:pairfi-native:0x9734a6718ba471bd4584d43a21980f247e7eac32",
+      "bondingCurve": "0x9734a6718ba471bD4584D43a21980F247e7EAc32",
+      "status": "ACTIVE_CURVE",
+      "ammPool": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "pairId": "0x3cb078a26441279b2b869e4273312e0e0ce13a79448683024af4f07f374a8092",
+      "marketId": "46630:pairfi-native:0x4533fcb4bb3dff1907861ac6edf30a34f3ecd961",
+      "bondingCurve": "0x4533fCB4bB3DFF1907861aC6Edf30A34F3ecd961",
+      "status": "ACTIVE_CURVE",
+      "ammPool": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "pairId": "0x2eddebc72cc75102c0bd2fccab6c5b7607d0abc54d881b96c1694e4dd2391168",
+      "marketId": "46630:pairfi-native:0xa6ede1a36ab4e2331e6cc5c549f82c6e3464f3f2",
+      "bondingCurve": "0xa6ede1A36aB4e2331e6Cc5c549f82C6E3464f3f2",
+      "status": "ACTIVE_CURVE",
+      "ammPool": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "pairId": "0x437a261aa08f39d8f24c56bfefc27888d4b0f253ad43dc1c1f00a0eb613dddbe",
+      "marketId": "46630:pairfi-native:0x07c0148262818b54aed8d10b39d2ecb774017a7b",
+      "bondingCurve": "0x07C0148262818B54aED8D10B39D2eCb774017a7B",
+      "status": "ACTIVE_CURVE",
+      "ammPool": "0x0000000000000000000000000000000000000000"
+    },
+    {
+      "pairId": "0xd5d2fd4fdc4fcd67803e07fc74990a492cee1f25852c5de48fa1cc39a55a2ba0",
+      "marketId": "46630:pairfi-native:0x29a4c61e05515e6039290ad61f1ce33e9bad09f1",
+      "bondingCurve": "0x29A4C61E05515E6039290Ad61F1CE33e9BaD09f1",
+      "status": "ACTIVE_CURVE",
+      "ammPool": "0x0000000000000000000000000000000000000000"
+    }
+  ],
+  "mockV2": {
+    "allPairsLength": 0,
+    "pairfiWethUsdgPair": "0x0000000000000000000000000000000000000000"
+  }
+}

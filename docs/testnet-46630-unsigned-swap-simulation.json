@@ -1,0 +1,16 @@
+{
+  "rpc": "https://rpc.testnet.chain.robinhood.com",
+  "chainId": 46630,
+  "fromFixture": "0xabCabCabcabcaBCAbCABCaBCabCabcabcabCabcA",
+  "dedicatedWalletConfigured": false,
+  "router": "0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4",
+  "approvalCall": "0x0000000000000000000000000000000000000000000000000000000000000001",
+  "swapCall": "Execution reverted with reason: STF.\n\nRaw Call Arguments:\n  from:  0xabCabCabcabcaBCAbCABCaBCabCabcabcabCabcA\n  to:    0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4\n  data:  0x5ae401dc000000000000000000000000000000000000000000000000000000006b2",
+  "approvalGas": "46288",
+  "swapGas": "Execution reverted with reason: STF.\n\nEstimate Gas Arguments:\n  from:  0xabCabCabcabcaBCAbCABCaBCabCabcabcabCabcA\n  to:    0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4\n  data:  0x5ae401dc0000000000000000000000000000000000000000000000000000000",
+  "signed": false,
+  "submitted": false,
+  "approvalsBroadcast": false,
+  "rpcCalls": 5,
+  "note": "Fixture account is unfunded. A revert here does not authorize signing. A dedicated funded wallet is still required."
+}

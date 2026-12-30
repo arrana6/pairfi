@@ -1,0 +1,96 @@
+{
+  "kind": "unsigned-testnet-swap-plan",
+  "status": "awaiting-dedicated-wallet-signing-and-submission-approval",
+  "policy": "testnet-engineering",
+  "safetyAuthorized": false,
+  "productionEligible": false,
+  "established": false,
+  "engineeringEligible": true,
+  "chainId": 46630,
+  "rpc": "https://rpc.testnet.chain.robinhood.com",
+  "venueId": "uniswap-v3",
+  "marketId": "46630:uniswap-v3:0x5964d6621389bfb443e16a26908117f58fbcfca7",
+  "pool": "0x5964D6621389BfB443E16A26908117F58fbcfcA7",
+  "router": "0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4",
+  "quoter": "0x3E3d78F0e8D0B0b227C2261F407B7CDA97126B9a",
+  "tokenIn": {
+    "address": "0x0Dd1Df4fdd55808c9D530C9599BEA5107F6b9b4e",
+    "symbol": "WETH",
+    "decimals": 18
+  },
+  "tokenOut": {
+    "address": "0xEef96f5d57F414b2fD73505fE777Af73137Ec7b1",
+    "symbol": "tUSDG",
+    "decimals": 6
+  },
+  "fee": 500,
+  "amountIn": "100000000000000",
+  "quotedOut": "199652",
+  "quotedOutFormatted": "0.199652 tUSDG",
+  "slippageBps": 100,
+  "minOut": "197655",
+  "priceImpactBps": "3",
+  "deadlinePolicySeconds": 120,
+  "encodingDeadlineSample": "1797930436",
+  "recipient": "operator-supplied dedicated funded 46630 wallet; sample encoding uses a fixture address only",
+  "dedicatedWalletConfigured": false,
+  "encodingWalletFixture": "0xabCabCabcabcaBCAbCABCaBCabCabcabcabCabcA",
+  "approvals": [
+    {
+      "chainId": 46630,
+      "to": "0x0Dd1Df4fdd55808c9D530C9599BEA5107F6b9b4e",
+      "data": "0x095ea7b3000000000000000000000000f4edb91d541dd1bde41cebbe72bf2d44492adca400000000000000000000000000000000000000000000000000005af3107a4000",
+      "value": "0",
+      "label": "Approve token",
+      "exactAmount": "100000000000000",
+      "unlimited": false
+    }
+  ],
+  "swap": {
+    "chainId": 46630,
+    "to": "0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4",
+    "data": "0x5ae401dc000000000000000000000000000000000000000000000000000000006b2a3dc400000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000e404e45aaf0000000000000000000000000dd1df4fdd55808c9d530c9599bea5107f6b9b4e000000000000000000000000eef96f5d57f414b2fd73505fe777af73137ec7b100000000000000000000000000000000000000000000000000000000000001f4000000000000000000000000abcabcabcabcabcabcabcabcabcabcabcabcabca00000000000000000000000000000000000000000000000000005af3107a40000000000000000000000000000000000000000000000000000000000000030417000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "value": "0",
+    "label": "V3 swap",
+    "path": "SwapRouter02.multicall(deadline, [exactInputSingle])"
+  },
+  "quoteSource": "QuoterV2.quoteExactInputSingle read-only on 46630",
+  "liquidityObserved": {
+    "poolLiquidity": "3993777168442891",
+    "executableQuote": true,
+    "balancesOnly": false,
+    "liquidityUsd": null,
+    "productionEligibility": "not granted",
+    "engineeringEligibility": "granted for testnet engineering only"
+  },
+  "pipeline": {
+    "prepared": false,
+    "submitted": false,
+    "liveAuthorized": false,
+    "reasons": [
+      "DEDICATED_WALLET_MISSING",
+      "CONSENT_MISSING",
+      "CONSENT_SUBJECT_MISMATCH",
+      "DEDICATED_WALLET_MISMATCH",
+      "DEDICATED_WALLET_MISSING"
+    ]
+  },
+  "gates": {
+    "LIVE_TRADING_ENABLED": false,
+    "AUTOPILOT_ENABLED": false,
+    "TESTNET_EXECUTION_ENABLED": false,
+    "MAINNET_EXECUTION_ENABLED": false,
+    "TESTNET_RPC_APPROVED": false,
+    "WALLET_SIGNING_APPROVED": false,
+    "LIVE_PRODUCTION_ACTIVATION_APPROVED": false,
+    "submission": "refused"
+  },
+  "requiredApprovals": [
+    "named dedicated funded 46630 test wallet",
+    "recorded trading consent for that wallet",
+    "WALLET_SIGNING_APPROVED",
+    "TESTNET_EXECUTION_ENABLED",
+    "exact-amount WETH approval submission",
+    "V3 swap submission"
+  ]
+}

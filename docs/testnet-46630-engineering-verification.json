@@ -1,0 +1,91 @@
+{
+  "kind": "testnet-engineering-eligibility-verification",
+  "rpc": "https://rpc.testnet.chain.robinhood.com",
+  "chainId": 46630,
+  "blockNumber": "167798982",
+  "verifiedAt": "2026-12-22T09:05:04.000Z",
+  "policy": "46630-v3-weth-tusdg-engineering",
+  "allowlist": {
+    "factory": "0x09b6D850382787115969A2699f107f5A974c781b",
+    "quoter": "0x3E3d78F0e8D0B0b227C2261F407B7CDA97126B9a",
+    "router": "0xf4edb91d541DD1BDE41CeBbE72bF2d44492AdcA4",
+    "pool": "0x5964D6621389BfB443E16A26908117F58fbcfcA7",
+    "weth": "0x0Dd1Df4fdd55808c9D530C9599BEA5107F6b9b4e",
+    "token": "0xEef96f5d57F414b2fD73505fE777Af73137Ec7b1",
+    "fee": 500
+  },
+  "isolation": {
+    "pairfiWeth": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+    "pairfiRouter": "0xa2b0EC0D575c9be3E44f7B28aE689bfee3c5d3C5",
+    "pairfiExcluded": true,
+    "mainnetRouterAbsent": true
+  },
+  "poolState": {
+    "token0": "0x0Dd1Df4fdd55808c9D530C9599BEA5107F6b9b4e",
+    "token1": "0xEef96f5d57F414b2fD73505fE777Af73137Ec7b1",
+    "factory": "0x09b6D850382787115969A2699f107f5A974c781b",
+    "fee": 500,
+    "inRangeLiquidity": "3993777168442891",
+    "sqrtPriceX96": "3540998319326157178811961",
+    "tick": -200324,
+    "unlocked": true,
+    "balances": {
+      "weth": "0.105333162864012544",
+      "tUSDG": "5244.078813",
+      "sufficientProof": false
+    }
+  },
+  "quotes": {
+    "reference": {
+      "amountIn": "1000000000000",
+      "amountOut": "1996",
+      "ticksCrossed": 0,
+      "quoterGasEstimate": "73893",
+      "priceTusdgPerWeth": "1996"
+    },
+    "swap": {
+      "amountIn": "100000000000000",
+      "amountOut": "199652",
+      "amountOutFormatted": "0.199652 tUSDG",
+      "ticksCrossed": 0,
+      "quoterGasEstimate": "73893",
+      "priceTusdgPerWeth": "1996.52"
+    },
+    "headroom2x": {
+      "amountIn": "200000000000000",
+      "amountOut": "399304",
+      "ticksCrossed": 0
+    }
+  },
+  "priceImpactBps": "3",
+  "limits": {
+    "maxSwapWeth": "0.0001",
+    "maxSlippageBps": 100,
+    "technicallyAppropriate": true
+  },
+  "proof": {
+    "marketId": "46630:uniswap-v3:0x5964d6621389bfb443e16a26908117f58fbcfca7",
+    "pool": "0x5964D6621389BfB443E16A26908117F58fbcfcA7",
+    "inRangeLiquidity": "3993777168442891",
+    "quoteAmountIn": "100000000000000",
+    "quoteAmountOut": "199652",
+    "initializedTicksCrossed": 0,
+    "balancesOnly": false,
+    "verifiedAt": "2026-12-22T09:05:15.514Z",
+    "source": "verified-testnet-executable-liquidity",
+    "independent": true,
+    "liquidityUsd": null
+  },
+  "engineeringEligibility": {
+    "eligible": true,
+    "productionEligible": false,
+    "established": false,
+    "reasons": []
+  },
+  "productionEligibility": "not granted",
+  "liquidityUsd": null,
+  "mockOraclesUsed": false,
+  "signing": "not approved",
+  "submission": "not approved",
+  "rpcCalls": 29
+}
