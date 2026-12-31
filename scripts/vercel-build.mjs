@@ -7,16 +7,19 @@ if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "postgresql://build:dummy@127.0.0.1:5432/build";
 }
 
-const generateResult = spawnSync("pnpm", ["exec", "prisma", "generate"], {
-  stdio: "inherit",
-  env: process.env,
-});
-if (generateResult.status !== 0) {
-  process.exit(generateResult.status ?? 1);
+function run(command, args) {
+  const result = spawnSync(command, args, {
+    stdio: "inherit",
+    env: process.env,
+  });
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
 }
 
-const buildResult = spawnSync("pnpm", ["exec", "next", "build", "--webpack"], {
-  stdio: "inherit",
-  env: process.env,
-});
-process.exit(buildResult.status ?? 1);
+run("pnpm", ["exec", "prisma", "generate"]);
+run("pnpm", ["exec", "next", "build", "--webpack"]);
+// Fail the Vercel build if Discovery SQL or 46630 artifacts are missing from
+// API, page, or proxy traces. This does not open RPC, a database, or writers.
+run("pnpm", ["validate:deployment-bundle"]);
+run("pnpm", ["validate:runtime-file-tracing"]);
