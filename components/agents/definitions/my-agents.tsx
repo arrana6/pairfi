@@ -5,9 +5,11 @@ import type { MyAgentCard } from "@/lib/agents/definitions/service";
 export function MyAgentsSection({
   agents,
   renderControls,
+  persistenceNotice = null,
 }: {
   agents: readonly MyAgentCard[];
   renderControls?: (agent: MyAgentCard) => ReactNode;
+  persistenceNotice?: string | null;
 }) {
   return (
     <section className="space-y-3" aria-labelledby="my-agents" data-my-agents="true">
@@ -19,6 +21,11 @@ export function MyAgentsSection({
           <p className="mt-2 text-sm text-muted-foreground">
             Agents you create are saved as application state. Creating one does not submit a transaction.
           </p>
+          {persistenceNotice ? (
+            <p className="mt-2 text-sm text-amber-200" data-agents-persistence="notice">
+              {persistenceNotice}
+            </p>
+          ) : null}
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           <Link

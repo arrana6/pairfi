@@ -7,7 +7,7 @@ import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { loadMyAgentCards } from "@/lib/agents/live/application-proxy";
 import { loadDiscoveryCatalogPreview } from "@/lib/agents/discovery-catalog-read";
-import { reportAllScannerStatuses } from "@/lib/agents/scanner-capability";
+import { agentsPersistenceNotice, reportAllScannerStatuses } from "@/lib/agents/scanner-capability";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -34,6 +34,7 @@ export default async function AgentsPage() {
         >
           <MyAgentsSection
             agents={mine}
+            persistenceNotice={agentsPersistenceNotice()}
             renderControls={(agent) => <ConnectedAgentControls id={agent.id} enabled={agent.enabled} running={agent.running} />}
           />
         </PersonalAccess>

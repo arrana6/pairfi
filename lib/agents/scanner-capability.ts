@@ -160,6 +160,27 @@ export function scannerStatusForCreateTemplate(
   return id ? reportScannerStatus(id, input) : null;
 }
 
+export type AgentsPersistenceMode = "remote-api" | "local-database" | "local-memory" | "unavailable";
+
+/** Where saved agents actually live. Missing durable storage stays honest. */
+export function agentsPersistenceMode(env: Record<string, string | undefined> = process.env): AgentsPersistenceMode {
+  const config = readScannerRuntimeConfig(env);
+  if (config.agentsApiConfigured) return "remote-api";
+  if (config.hostedPreview) return "unavailable";
+  if (config.agentsDatabaseConfigured) return "local-database";
+  return "local-memory";
+}
+
+export function agentsPersistenceNotice(mode: AgentsPersistenceMode = agentsPersistenceMode()): string | null {
+  if (mode === "local-memory") {
+    return "This host has no agents database or agents API. Saved agents stay in process memory and are lost when the process restarts. Scans still need the agents worker.";
+  }
+  if (mode === "unavailable") {
+    return "Hosted agents storage is not configured. Agents cannot be saved here.";
+  }
+  return null;
+}
+
 /** Boolean configuration only. Missing values stay false. Secret values are not copied. */
 export function readScannerRuntimeConfig(env: Record<string, string | undefined> = process.env): ScannerRuntimeConfig {
   return {

@@ -7,7 +7,7 @@ import { loadAttachedMarketSnapshot } from "@/lib/agents/attached-market-read";
 import { attachedHrefFromCreateSeed, seedFromCreateQuery } from "@/lib/agents/create-seed";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
-import { readScannerRuntimeConfig, scannerStatusForCreateTemplate } from "@/lib/agents/scanner-capability";
+import { agentsPersistenceNotice, readScannerRuntimeConfig, scannerStatusForCreateTemplate } from "@/lib/agents/scanner-capability";
 
 export const maxDuration = 60;
 
@@ -43,6 +43,9 @@ export default async function CreateAgentPage({ searchParams }: { searchParams: 
         <h1 className="text-2xl font-semibold tracking-tight">Create Agent</h1>
         {seed?.notice ? <p className="text-sm text-muted-foreground">{seed.notice}</p> : null}
         {scannerStatus ? <ScannerStatusPanel reports={[scannerStatus]} /> : null}
+        {agentsPersistenceNotice() ? (
+          <p className="text-sm text-amber-200" data-agents-persistence="notice">{agentsPersistenceNotice()}</p>
+        ) : null}
         {marketSnapshot ? <AttachedMarketSnapshotPanel snapshot={marketSnapshot} caption={CREATE_MARKET_CAPTION} /> : null}
         <PersonalAccess
           title="Create Agent"
@@ -63,6 +66,7 @@ export default async function CreateAgentPage({ searchParams }: { searchParams: 
       <CreateAgentFlow
         submit={createAgentAction}
         notice={seed?.notice ?? null}
+        persistenceNotice={agentsPersistenceNotice()}
         marketSnapshot={marketSnapshot}
         initial={
           seed

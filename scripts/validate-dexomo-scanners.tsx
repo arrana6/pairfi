@@ -37,6 +37,8 @@ import {
   SCANNER_IDS,
   reportAllScannerStatuses,
   reportScannerStatus,
+  agentsPersistenceMode,
+  agentsPersistenceNotice,
   scannerIdFromCreateTemplate,
   scannerStatusContainsSecret,
   scannerStatusForCreateTemplate,
@@ -253,6 +255,12 @@ assert.equal(scannerIdFromCreateTemplate("pool-watcher"), "pool-watcher");
 assert.equal(scannerIdFromCreateTemplate("new-launch-filter"), "new-launch-hunter");
 assert.equal(scannerIdFromCreateTemplate("custom"), null);
 assert.equal(scannerStatusForCreateTemplate("whale-watcher", { config: missing.config, signedIn: false })?.availability, "auth-required");
+assert.equal(agentsPersistenceMode({}), "local-memory");
+assert.match(agentsPersistenceNotice("local-memory") ?? "", /process memory/);
+assert.equal(agentsPersistenceMode({ VERCEL: "1" }), "unavailable");
+assert.equal(agentsPersistenceMode({ AGENTS_DATABASE_URL: "postgresql://agents@127.0.0.1:5432/pairfi_agents" }), "local-database");
+assert.equal(agentsPersistenceNotice("local-database"), null);
+assert.equal(agentsPersistenceNotice("remote-api"), null);
 const hostedDirectory = html(
   <AgentsDirectory scanners={reportAllScannerStatuses({
     config: { nativeCatalogConfigured: false, agentsApiConfigured: false, agentsDatabaseConfigured: false, discoveryConfigured: false, hostedPreview: true },
@@ -269,6 +277,10 @@ assert.match(createPage, /loadAttachedMarketSnapshot/);
 assert.match(createPage, /attachedHrefFromCreateSeed/);
 assert.match(createPage, /scannerStatusForCreateTemplate/);
 assert.match(createPage, /ScannerStatusPanel/);
+assert.match(createPage, /agentsPersistenceNotice/);
+assert.match(read("app/(public)/agents/page.tsx"), /agentsPersistenceNotice/);
+assert.match(read("components/agents/definitions/my-agents.tsx"), /persistenceNotice/);
+assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /persistenceNotice/);
 assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /AttachedMarketSnapshotPanel/);
 assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
 assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);

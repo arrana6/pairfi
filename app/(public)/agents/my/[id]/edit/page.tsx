@@ -6,6 +6,7 @@ import { updateAgentAction } from "@/lib/agents/definitions/actions";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { loadAgentEditor } from "@/lib/agents/live/application-proxy";
+import { agentsPersistenceNotice } from "@/lib/agents/scanner-capability";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export default async function EditAgentPage({ params }: { params: Promise<{ id: 
         enabled: editor.enabled,
       }}
       submit={updateAgentAction.bind(null, id)}
+      persistenceNotice={agentsPersistenceNotice()}
     />
     </PersonalAccess>
   );

@@ -55,6 +55,7 @@ export function CreateAgentFlow({
   initial,
   submit,
   notice = null,
+  persistenceNotice = null,
   marketSnapshot = null,
 }: {
   mode?: "create" | "edit";
@@ -62,6 +63,7 @@ export function CreateAgentFlow({
   initial?: Partial<FlowState>;
   submit?: (draft: unknown) => Promise<{ ok: false; error: string } | void>;
   notice?: string | null;
+  persistenceNotice?: string | null;
   marketSnapshot?: AttachedMarketSnapshot | null;
 }) {
   const seededState = (): FlowState => {
@@ -206,6 +208,7 @@ export function CreateAgentFlow({
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">{step.title}</h1>
         {notice ? <p className="text-sm text-muted-foreground" data-pool-watcher-notice="true">{notice}</p> : null}
+        {persistenceNotice ? <p className="text-sm text-amber-200" data-agents-persistence="notice">{persistenceNotice}</p> : null}
         {draftNotice ? <p className="text-sm text-muted-foreground" data-create-draft-notice="true">{draftNotice}</p> : null}
       </header>
       {marketSnapshot ? (
