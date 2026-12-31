@@ -127,6 +127,18 @@ if (hostedTradingLockEnv.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK) {
   process.env.NEXT_PUBLIC_PAIRFI_HOSTED_TRADING_LOCK = "true";
 }
 
+// Next matches outputFileTracingIncludes keys against webpack entry names.
+// App routes normalize to `/api/...` and match `/*`. The proxy/middleware
+// entry stays `proxy` (later renamed to middleware.js), so `/*` never applies.
+const RUNTIME_TRACE_FILES = [
+  "./contracts/deployments/46630.json",
+  "./contracts/deployments/46630.test-assets.json",
+  "./docs/discovery/discovery-writer-fence-v1.sql",
+  "./docs/discovery/discovery-writer-commit-fence-v1.sql",
+  "./docs/discovery/discovery-writer-commit-fence-v1-production.sql",
+  "./docs/discovery/discovery-ingest-staging-v1.sql",
+];
+
 const nextConfig: NextConfig = {
   env: { ...addressesFromDeployment(), ...hostedTradingLockEnv },
   // Optional for migration-free verification on machines with limited disk space.
@@ -139,14 +151,10 @@ const nextConfig: NextConfig = {
   // Discovery SQL is also read from process.cwd() because webpack rewrites
   // import.meta.url to the build-machine path.
   outputFileTracingIncludes: {
-    "/*": [
-      "./contracts/deployments/46630.json",
-      "./contracts/deployments/46630.test-assets.json",
-      "./docs/discovery/discovery-writer-fence-v1.sql",
-      "./docs/discovery/discovery-writer-commit-fence-v1.sql",
-      "./docs/discovery/discovery-writer-commit-fence-v1-production.sql",
-      "./docs/discovery/discovery-ingest-staging-v1.sql",
-    ],
+    "/*": RUNTIME_TRACE_FILES,
+    proxy: RUNTIME_TRACE_FILES,
+    middleware: RUNTIME_TRACE_FILES,
+    "/_middleware": RUNTIME_TRACE_FILES,
   },
   // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
   experimental: {
