@@ -34,6 +34,19 @@ import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { formatCount, formatDecimalString, formatUsd } from "@/lib/format";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
+function DiscoveryAssetRecoveryNav() {
+  return (
+    <nav className="mb-3 flex flex-wrap items-center gap-3 pf-t-xs" aria-label="Token navigation">
+      <Link href={TERMINAL_HOME_HREF} className="text-pf-accent underline-offset-2 hover:underline">
+        ← Terminal
+      </Link>
+      <Link href="/discovery" className="text-pf-fg-2 underline-offset-2 hover:underline">
+        Screener
+      </Link>
+    </nav>
+  );
+}
+
 type DiscoveryAssetResponse = {
   asset: {
     address: string;
@@ -72,6 +85,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
+        <DiscoveryAssetRecoveryNav />
         <UnavailableState
           title="Invalid contract address"
           description="That address is not a valid contract address. Nothing was filled in."
@@ -84,6 +98,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
+        <DiscoveryAssetRecoveryNav />
         <LoadingRows rows={8} label="Loading token" caption="Fetching the indexed Discovery token. No figures are filled in while this waits." />
       </TerminalSurface>
     );
@@ -94,6 +109,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
+        <DiscoveryAssetRecoveryNav />
         <UnavailableState
           title={status === 400 ? "Invalid contract address" : "Asset not found"}
           description={
@@ -110,6 +126,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
+        <DiscoveryAssetRecoveryNav />
         <UnavailableState
           title="Token could not load"
           description="This Discovery asset could not be loaded. No price or market was filled in."
@@ -271,6 +288,7 @@ export function DiscoveryAssetWorkspace({ address }: { address: string }) {
     <Suspense
       fallback={
         <TerminalSurface className="min-w-0">
+          <DiscoveryAssetRecoveryNav />
           <LoadingRows rows={8} label="Loading token" />
         </TerminalSurface>
       }
