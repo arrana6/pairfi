@@ -47,6 +47,14 @@ function DiscoveryAssetRecoveryNav() {
   );
 }
 
+function RequestedContract({ address }: { address: string }) {
+  return (
+    <p className="pf-t-xs m-0 mb-3 text-pf-fg-3">
+      Requested contract <ExplorerLink value={address} kind="token" chainId={ROBINHOOD_CHAIN_ID} full />
+    </p>
+  );
+}
+
 type DiscoveryAssetResponse = {
   asset: {
     address: string;
@@ -99,6 +107,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
         <DiscoveryAssetRecoveryNav />
+        <RequestedContract address={normalized} />
         <LoadingRows rows={8} label="Loading token" caption="Fetching the indexed Discovery token. No figures are filled in while this waits." />
       </TerminalSurface>
     );
@@ -110,6 +119,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
         <DiscoveryAssetRecoveryNav />
+        <RequestedContract address={normalized} />
         <UnavailableState
           title={status === 400 ? "Invalid contract address" : "Asset not found"}
           description={
@@ -127,6 +137,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
         <DiscoveryAssetRecoveryNav />
+        <RequestedContract address={normalized} />
         <UnavailableState
           title="Token could not load"
           description="This Discovery asset could not be loaded. No price or market was filled in."

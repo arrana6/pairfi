@@ -154,6 +154,7 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
   assert.match(workspace, /presentCompleteUsdSum/);
   assert.match(workspace, /DiscoveryAssetRecoveryNav/);
+  assert.match(workspace, /Requested contract/);
   assert.match(workspace, /← Terminal/);
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);
