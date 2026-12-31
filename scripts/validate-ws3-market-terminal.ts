@@ -22,6 +22,7 @@ import {
   windowsMissingOnAssetPayload,
 } from "../lib/terminal/asset-detail-model";
 import { discoveryAssetHref } from "../lib/terminal/market-ref";
+import { discoveryAssetHref as overviewAssetHref } from "../components/terminal/market-overview-model";
 import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "../lib/terminal/screener-token-search";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -219,6 +220,16 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /No saved markets/);
   assert.match(page, /Nothing was invented/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
+});
+
+check("overview rows link both base and quote tokens when addresses are valid", () => {
+  const overview = read("components/terminal/market-overview.tsx");
+  assert.match(overview, /discoveryAssetHref\(row\.base\?\.address\)/);
+  assert.match(overview, /discoveryAssetHref\(row\.quote\?\.address\)/);
+  assert.match(overview, /\{quoteSymbol\} token/);
+  assert.equal(overviewAssetHref(QUOTE), `/discovery/assets/${QUOTE}`);
+  assert.equal(overviewAssetHref("USDG"), null);
+  assert.doesNotMatch(overview, /fixtureNotice|visualFixture|mock/i);
 });
 
 check("WS3 did not edit Discovery API route handlers", () => {

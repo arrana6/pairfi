@@ -41,6 +41,7 @@ function OverviewRow({
   const { baseSymbol, quoteSymbol } = screenerPairSymbols(row);
   const marketHref = overviewMarketHref(row);
   const assetHref = discoveryAssetHref(row.base?.address);
+  const quoteHref = discoveryAssetHref(row.quote?.address);
   const change = present24hChange(row);
   const volume = present24hVolumeUsd(row);
   const liquidity = presentLiquidityUsd(row);
@@ -67,6 +68,14 @@ function OverviewRow({
               {" · "}
               <Link href={assetHref} className="text-pf-accent underline-offset-2 hover:underline">
                 {baseSymbol} token
+              </Link>
+            </>
+          ) : null}
+          {quoteHref ? (
+            <>
+              {" · "}
+              <Link href={quoteHref} className="text-pf-accent underline-offset-2 hover:underline">
+                {quoteSymbol} token
               </Link>
             </>
           ) : null}
