@@ -559,18 +559,28 @@ export function MarketScreener({
               description={(rankingEmpty && rankingCopy ? rankingCopy.description : emptyFilterHint) || undefined}
               compact
               action={
-                withholdUnrankedMovers && viewAllHref ? (
-                  <a href={viewAllHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-                    View all markets
-                  </a>
-                ) : onClearFilters && filteredEmpty ? (
-                  <button
-                    type="button"
-                    onClick={onClearFilters}
-                    className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
-                  >
-                    Clear filters
-                  </button>
+                tokenHref || (withholdUnrankedMovers && viewAllHref) || (onClearFilters && filteredEmpty) ? (
+                  <span className="inline-flex flex-wrap items-center justify-center gap-3">
+                    {tokenHref ? (
+                      <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                        Open token detail
+                      </Link>
+                    ) : null}
+                    {withholdUnrankedMovers && viewAllHref ? (
+                      <a href={viewAllHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                        View all markets
+                      </a>
+                    ) : null}
+                    {onClearFilters && filteredEmpty ? (
+                      <button
+                        type="button"
+                        onClick={onClearFilters}
+                        className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+                      >
+                        Clear filters
+                      </button>
+                    ) : null}
+                  </span>
                 ) : undefined
               }
             />

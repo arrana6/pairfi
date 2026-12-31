@@ -113,6 +113,8 @@ const screenerEmpty = renderToStaticMarkup(
   }),
 );
 assert.match(screenerEmpty, /Open the token page for this contract/);
+assert.match(screenerEmpty, /href="\/discovery\/assets\/0x1111111111111111111111111111111111111111"/);
+assert.match(screenerEmpty, /Open token detail/);
 assert.doesNotMatch(screenerEmpty, /\$0/);
 
 console.log("validate-ws3-market-terminal-ui: ok");

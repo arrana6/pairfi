@@ -202,6 +202,7 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(screener, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(screener, /header: "Token"/);
   assert.match(screener, /header: "Quote"/);
+  assert.match(screener, /Open token detail/);
   assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
 
