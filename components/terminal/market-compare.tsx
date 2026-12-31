@@ -138,6 +138,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {search.data.markets.slice(0, 8).map((market) => {
             const marketTokenHref = screenerRowTokenHref(market.base.address);
+            const marketQuoteHref = screenerRowTokenHref(market.quote.address);
             return (
               <li key={market.marketKey} className="flex min-w-0 flex-wrap items-center gap-3">
                 <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
@@ -146,6 +147,11 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                 {marketTokenHref ? (
                   <Link href={marketTokenHref} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
                     Token
+                  </Link>
+                ) : null}
+                {marketQuoteHref ? (
+                  <Link href={marketQuoteHref} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+                    Quote
                   </Link>
                 ) : null}
               </li>
@@ -176,6 +182,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   const market = slot.query.data?.market;
                   const href = slot.ref ? discoveryMarketHref(slot.ref) : TERMINAL_HOME_HREF;
                   const marketTokenHref = screenerRowTokenHref(market?.base.address);
+                  const marketQuoteHref = screenerRowTokenHref(market?.quote.address);
                   return (
                     <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
@@ -183,6 +190,11 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                       {marketTokenHref ? (
                         <Link href={marketTokenHref} className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline">
                           Token
+                        </Link>
+                      ) : null}
+                      {marketQuoteHref ? (
+                        <Link href={marketQuoteHref} className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline">
+                          Quote
                         </Link>
                       ) : null}
                       <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>

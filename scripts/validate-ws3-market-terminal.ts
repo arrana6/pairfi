@@ -209,6 +209,8 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /Open token detail/);
   assert.match(compare, /tokenHref \? "Open token" : "Add key"/);
   assert.match(compare, /screenerRowTokenHref/);
+  assert.match(compare, /screenerRowTokenHref\(market\.quote\.address\)/);
+  assert.match(compare, /screenerRowTokenHref\(market\?\.quote\.address\)/);
   assert.match(compare, /No markets were invented/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
 });
