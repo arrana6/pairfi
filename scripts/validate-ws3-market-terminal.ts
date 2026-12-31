@@ -198,6 +198,8 @@ check("screener CA search opens token detail without inventing a hit", () => {
   const screener = read("components/terminal/market-screener.tsx");
   assert.match(page, /screenerTokenAddress/);
   assert.match(page, /discoveryAssetHref\(token\)/);
+  assert.match(page, /href\(\{ q: draft\.trim\(\) \|\| undefined \}\)/);
+  assert.match(page, /screenerTokenAddress\(draft\) \? "Open token" : "Search"/);
   assert.match(page, /Open token detail/);
   assert.match(screener, /screenerRowTokenHref/);
   assert.match(screener, /screenerRowTokenHref\(row\.quote\.address\)/);

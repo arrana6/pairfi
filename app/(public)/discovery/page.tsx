@@ -449,7 +449,7 @@ function ScreenerDraftForms({
             type="submit"
             className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
           >
-            Search
+            {screenerTokenAddress(draft) ? "Open token" : "Search"}
           </button>
         </form>
       </div>
