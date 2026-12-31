@@ -74,14 +74,14 @@ export default function DiscoveryWatchlistPage() {
           id="watchlist-search"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Search symbol, name, or pool to save"
+          placeholder="Search symbol, name, contract, or pool to save"
           className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
         <button
           type="submit"
           className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
         >
-          Search
+          {tokenHref ? "Open token" : "Search"}
         </button>
       </form>
       {tokenHref ? (

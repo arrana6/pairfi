@@ -220,7 +220,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /screenerRowTokenHref/);
   assert.match(page, /watchlist\.toggle/);
   assert.match(page, /type="submit"/);
-  assert.match(page, />\s*Search\s*</);
+  assert.match(page, /tokenHref \? "Open token" : "Search"/);
+  assert.match(page, /Search symbol, name, contract, or pool to save/);
   assert.match(page, /No saved markets/);
   assert.match(page, /Nothing was invented/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
