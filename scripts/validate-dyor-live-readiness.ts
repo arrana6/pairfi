@@ -9,6 +9,8 @@ import { readFileSync } from "node:fs";
 import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route";
 import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
 import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
+import { loadNativeCatalog, nativeApiBase } from "../lib/agents/live/native-catalog";
+import { listSuggestions } from "../lib/agents/live/service";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
 import { dyorResearchChain } from "../lib/agents/live/dyor/context";
@@ -29,6 +31,8 @@ async function main() {
       PAIRFI_INTELLIGENCE_API_URL: presence("PAIRFI_INTELLIGENCE_API_URL"),
       PAIRFI_INTELLIGENCE_API_TOKEN: presence("PAIRFI_INTELLIGENCE_API_TOKEN"),
       INTELLIGENCE_DATABASE_URL: presence("INTELLIGENCE_DATABASE_URL"),
+      PAIRFI_NATIVE_API_URL: presence("PAIRFI_NATIVE_API_URL"),
+      PAIRFI_NATIVE_API_TOKEN: presence("PAIRFI_NATIVE_API_TOKEN"),
     },
   };
   console.log(JSON.stringify(config));
@@ -86,6 +90,29 @@ async function main() {
   assert.match(dyorResearchChain(31337).notice ?? "", /Discovery chain 4663/);
   assert.match(readFileSync(new URL("../components/agents/live/dyor-panel.tsx", import.meta.url), "utf8"), /dyorResearchChain/);
   assert.doesNotMatch(readFileSync(new URL("../components/agents/live/dyor-panel.tsx", import.meta.url), "utf8"), /\/api\/intel\/dyor\/\$\{activeChain\.id\}/);
+
+  const catalog = await loadNativeCatalog("127.0.0.1");
+  const feed = await listSuggestions({ limit: 12 });
+  console.log(JSON.stringify({
+    nativeApiConfigured: nativeApiBase() != null,
+    catalogAvailable: catalog.available,
+    catalogReason: catalog.reason,
+    catalogPairs: catalog.pairs.length,
+    feedAvailable: feed.available,
+    feedReason: feed.reason,
+    suggestionCount: feed.suggestions.length,
+  }));
+  if (nativeApiBase() == null) {
+    assert.equal(catalog.available, false);
+    assert.equal(catalog.reason, "DEXOMO native API is not configured.");
+    assert.equal(catalog.pairs.length, 0);
+    assert.equal(feed.available, false);
+    assert.equal(feed.reason, "DEXOMO native API is not configured.");
+    assert.equal(feed.suggestions.length, 0);
+  } else if (!catalog.available) {
+    assert.equal(feed.available, false);
+    assert.equal(feed.suggestions.length, 0);
+  }
 
   console.log("PASS dyor live readiness: real route status, no mocked success");
 }
