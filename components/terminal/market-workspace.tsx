@@ -358,7 +358,9 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
           <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
           <div className="min-w-0">
             <h1 className="pf-t-lg m-0 flex min-w-0 items-baseline gap-1.5 font-semibold tracking-tight text-pf-fg-1">
-              <span className="truncate">{baseSymbol}</span>
+              <Link href={links.researchHref} className="truncate underline-offset-2 hover:underline">
+                {baseSymbol}
+              </Link>
               <span className="text-pf-fg-3">/</span>
               <span className="shrink-0 text-pf-fg-2">{quoteSymbol}</span>
             </h1>

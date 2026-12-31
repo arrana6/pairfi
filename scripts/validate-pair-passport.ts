@@ -477,7 +477,9 @@ function testMobileLayoutHierarchy() {
   assert.match(explorer, /chainId\?: number/);
   assert.match(explorer, /explorerUrl\(kind, value, chainId\)/);
   const assetPage = readFileSync(resolve(ROOT, "app/(public)/discovery/assets/[address]/page.tsx"), "utf8");
-  assert.match(assetPage, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
+  const assetWorkspace = readFileSync(resolve(ROOT, "components/terminal/discovery-asset-workspace.tsx"), "utf8");
+  assert.match(`${assetPage}\n${assetWorkspace}`, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
+  assert.match(assetWorkspace, /ExplorerLink/);
 }
 
 function testDoesNotTouchGraphOrIndexer() {

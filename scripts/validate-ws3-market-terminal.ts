@@ -1,0 +1,192 @@
+/**
+ * WS3 Market Terminal: token detail presentation, search wiring, and no invented figures.
+ * Offline. No database, no network.
+ *
+ * Run: node --import tsx scripts/validate-ws3-market-terminal.ts
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { DiscoveryMarketRow } from "../hooks/use-api";
+import {
+  ASSET_WINDOWS_MISSING_REASON,
+  discoveryAssetAddress,
+  presentAssetSupply,
+  presentChange24h,
+  presentCompleteTradeSum,
+  presentCompleteUsdSum,
+  presentTrades24h,
+  selectChartMarket,
+  uniqueVenueLabels,
+  windowsMissingOnAssetPayload,
+} from "../lib/terminal/asset-detail-model";
+import { discoveryAssetHref } from "../lib/terminal/market-ref";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (relative: string) => readFileSync(path.join(ROOT, relative), "utf8");
+
+let checks = 0;
+function check(name: string, fn: () => void) {
+  try {
+    fn();
+    checks += 1;
+  } catch (error) {
+    console.error(`FAIL  ${name}`);
+    throw error;
+  }
+}
+
+const TOKEN = "0x1111111111111111111111111111111111111111";
+const QUOTE = "0x2222222222222222222222222222222222222222";
+const POOL_A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const POOL_B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+function row(overrides: Partial<DiscoveryMarketRow> & Pick<DiscoveryMarketRow, "poolId" | "venueId">): DiscoveryMarketRow {
+  const chainId = overrides.chainId ?? 4663;
+  return {
+    marketKey: `${chainId}:${overrides.venueId}:${overrides.poolId}`,
+    chainId,
+    venueId: overrides.venueId,
+    venueName: overrides.venueName ?? overrides.venueId,
+    classification: overrides.classification ?? "UNISWAP_V2",
+    pair: overrides.pair ?? "TEST/USDG",
+    poolId: overrides.poolId,
+    poolAddress: overrides.poolAddress ?? overrides.poolId,
+    base: overrides.base ?? { address: TOKEN, symbol: "TEST", name: "Test", decimals: 18, totalSupply: "1000000000000000000" },
+    quote: overrides.quote ?? { address: QUOTE, symbol: "USDG", name: "USDG", decimals: 6 },
+    priceQuote: "priceQuote" in overrides ? overrides.priceQuote ?? null : "1",
+    priceUsd: "priceUsd" in overrides ? overrides.priceUsd ?? null : "1",
+    liquidity: "liquidity" in overrides ? overrides.liquidity ?? null : null,
+    liquidityUsd: "liquidityUsd" in overrides ? overrides.liquidityUsd ?? null : "1000",
+    volume24hUsd: "volume24hUsd" in overrides ? overrides.volume24hUsd ?? null : "50",
+    tradeCount: overrides.tradeCount ?? 3,
+    trades24h: "trades24h" in overrides ? overrides.trades24h ?? null : 3,
+    buys24h: overrides.buys24h ?? 2,
+    sells24h: overrides.sells24h ?? 1,
+    metricsCoverage: overrides.metricsCoverage ?? "complete",
+    metricsAsOf: overrides.metricsAsOf ?? "2026-12-31T00:00:00.000Z",
+    createdAt: overrides.createdAt ?? "2026-12-01T00:00:00.000Z",
+    discoveredAt: overrides.discoveredAt ?? "2026-12-01T00:00:00.000Z",
+    status: overrides.status ?? "active",
+    change24hPct: overrides.change24hPct,
+    windows: overrides.windows,
+    freshness: overrides.freshness,
+  };
+}
+
+check("CA normalization and asset href", () => {
+  assert.equal(discoveryAssetAddress("not-an-address"), null);
+  assert.equal(discoveryAssetAddress(`  ${TOKEN.toUpperCase().replace("0X", "0x")}  `), TOKEN);
+  assert.equal(discoveryAssetHref(TOKEN), `/discovery/assets/${TOKEN}`);
+});
+
+check("missing supply stays unavailable", () => {
+  assert.equal(presentAssetSupply(null, 18).kind, "unavailable");
+  assert.equal(presentAssetSupply("1000", null).kind, "unavailable");
+  assert.equal(presentAssetSupply("1000000000000000000", 18).kind, "value");
+});
+
+check("incomplete 24h coverage withholds trades and volume totals", () => {
+  const incomplete = row({ poolId: POOL_A, venueId: "uniswap-v2", metricsCoverage: "incomplete", trades24h: 9, volume24hUsd: "12" });
+  assert.equal(presentTrades24h(incomplete).kind, "unavailable");
+  assert.equal(presentCompleteUsdSum([incomplete], "volume24hUsd").kind, "unavailable");
+});
+
+check("token USD totals withhold when any pool is missing the figure", () => {
+  const a = row({ poolId: POOL_A, venueId: "uniswap-v2", liquidityUsd: "100", volume24hUsd: "10" });
+  const b = row({ poolId: POOL_B, venueId: "uniswap-v4", liquidityUsd: null, volume24hUsd: "5" });
+  assert.equal(presentCompleteUsdSum([a, b], "liquidityUsd").kind, "unavailable");
+  const vol = presentCompleteUsdSum([a, { ...b, liquidityUsd: "1" }], "volume24hUsd");
+  assert.equal(vol.kind, "value");
+  if (vol.kind === "value") assert.equal(vol.value, "15");
+});
+
+check("V3 null liquidity is not treated as zero in a token total", () => {
+  const v3 = row({ poolId: POOL_A, venueId: "uniswap-v3", liquidityUsd: null });
+  assert.equal(presentCompleteUsdSum([v3], "liquidityUsd").kind, "unavailable");
+});
+
+check("complete trade sum adds only reported counts", () => {
+  const a = row({ poolId: POOL_A, venueId: "uniswap-v2", trades24h: 2 });
+  const b = row({ poolId: POOL_B, venueId: "uniswap-v4", trades24h: 5 });
+  const sum = presentCompleteTradeSum([a, b]);
+  assert.equal(sum.kind, "value");
+  if (sum.kind === "value") assert.equal(sum.value, 7);
+  assert.equal(presentCompleteTradeSum([a, row({ poolId: POOL_B, venueId: "uniswap-v4", trades24h: null })]).kind, "unavailable");
+});
+
+check("chart pool uses explicit marketKey and does not rank by liquidity", () => {
+  const low = row({ poolId: POOL_A, venueId: "uniswap-v2", liquidityUsd: "1" });
+  const high = row({ poolId: POOL_B, venueId: "uniswap-v4", liquidityUsd: "9999" });
+  assert.equal(selectChartMarket([low, high], null)?.marketKey, low.marketKey);
+  assert.equal(selectChartMarket([low, high], high.marketKey)?.marketKey, high.marketKey);
+  assert.equal(selectChartMarket([low, high], "4663:uniswap-v4:" + POOL_B)?.poolId, POOL_B);
+  assert.equal(selectChartMarket([], null), null);
+});
+
+check("24h change and windows stay unavailable when the asset payload omits them", () => {
+  const bare = row({ poolId: POOL_A, venueId: "uniswap-v2" });
+  assert.equal(presentChange24h(bare).kind, "unavailable");
+  assert.equal(windowsMissingOnAssetPayload(bare), true);
+  assert.match(ASSET_WINDOWS_MISSING_REASON, /asset payload/);
+});
+
+check("DEX labels come from venue ids", () => {
+  const labels = uniqueVenueLabels([
+    row({ poolId: POOL_A, venueId: "uniswap-v2" }),
+    row({ poolId: POOL_B, venueId: "uniswap-v4" }),
+    row({ poolId: "0xcccccccccccccccccccccccccccccccccccccccc", venueId: "uniswap-v2" }),
+  ]);
+  assert.deepEqual(labels, ["Uniswap V2", "Uniswap V4"]);
+});
+
+check("token page consumes the asset API and pool candle API, not mocks", () => {
+  const page = read("app/(public)/discovery/assets/[address]/page.tsx");
+  const workspace = read("components/terminal/discovery-asset-workspace.tsx");
+  const markets = read("components/terminal/discovery-asset-markets.tsx");
+  assert.match(page, /DiscoveryAssetWorkspace/);
+  assert.match(workspace, /\/api\/discovery\/assets\//);
+  assert.match(workspace, /DiscoveryMarketChart/);
+  assert.match(workspace, /DiscoveryAssetNav/);
+  assert.match(workspace, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
+  assert.match(workspace, /presentCompleteUsdSum/);
+  assert.match(markets, /presentLiquidityUsd/);
+  assert.doesNotMatch(workspace, /liquidityUsd \?\? 0/);
+  assert.doesNotMatch(`${workspace}\n${markets}`, /volume24hUsd \?\? 0/);
+  assert.doesNotMatch(`${workspace}\n${markets}`, /fixtureNotice|visualFixture|mock/i);
+});
+
+check("WS3 leaves shared GlobalSearch and package.json unchanged", () => {
+  const search = read("components/global-search.tsx");
+  const pkg = read("package.json");
+  assert.match(search, /scope", "terminal"|scope=terminal|terminalScope/);
+  assert.match(search, /presentContractSearch/);
+  assert.doesNotMatch(search, /Verified liquidity/);
+  assert.doesNotMatch(pkg, /validate:ws3-market-terminal/);
+});
+
+check("pool header links the base token to Discovery asset detail", () => {
+  const workspace = read("components/terminal/market-workspace.tsx");
+  assert.match(workspace, /href=\{links\.researchHref\}/);
+});
+
+check("WS3 did not edit Discovery API route handlers", () => {
+  const assetRoute = read("app/api/discovery/assets/[address]/route.ts");
+  const searchRoute = read("app/api/search/route.ts");
+  const candles = read("app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route.ts");
+  assert.match(assetRoute, /getDiscoveryAsset/);
+  assert.match(searchRoute, /discoveryOnlySearch/);
+  assert.match(candles, /getDiscoveryCandles/);
+});
+
+check("missing contracts are documented instead of mocked", () => {
+  const docs = read("docs/ws3-missing-api-contracts.md");
+  assert.match(docs, /GET \/api\/discovery\/assets\/:address/);
+  assert.match(docs, /windows/);
+  assert.match(docs, /token-level OHLCV|Token-level candles/);
+  assert.match(docs, /holders/);
+  assert.doesNotMatch(docs, /mock response used in UI/i);
+});
+
+console.log(`validate-ws3-market-terminal: ok (${checks} checks)`);

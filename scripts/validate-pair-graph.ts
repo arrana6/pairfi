@@ -516,7 +516,9 @@ function testSourceIntegrationAndFallback() {
   assert.match(whyNow, /Wallet graph unavailable until its data service is connected\./);
   assert.doesNotMatch(assetPage, /Pair Graph/);
   assert.match(assetPage, /Markets using/);
-  assert.match(discoveryAsset, /DiscoveryAssetNav/);
+  const discoveryAssetWorkspace = read("components/terminal/discovery-asset-workspace.tsx");
+  assert.match(`${discoveryAsset}\n${discoveryAssetWorkspace}`, /DiscoveryAssetNav/);
+  assert.match(discoveryAssetWorkspace, /DiscoveryAssetMarkets/);
   assert.doesNotMatch(discoveryNav, /Pair Graph/);
   assert.doesNotMatch(tokenPage, /Pair Graph/);
   assert.equal(existsSync(resolve(ROOT, "lib/discovery/graph-model.ts")), true);
