@@ -188,6 +188,17 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
 
+check("watchlist contract search opens token detail and keeps pool saves", () => {
+  const page = read("app/(public)/discovery/watchlist/page.tsx");
+  assert.match(page, /screenerTokenAddress/);
+  assert.match(page, /Open token detail/);
+  assert.match(page, /screenerRowTokenHref/);
+  assert.match(page, /watchlist\.toggle/);
+  assert.match(page, /No saved markets/);
+  assert.match(page, /Nothing was invented/);
+  assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
+});
+
 check("WS3 did not edit Discovery API route handlers", () => {
   const assetRoute = read("app/api/discovery/assets/[address]/route.ts");
   const searchRoute = read("app/api/search/route.ts");

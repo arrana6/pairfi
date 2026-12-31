@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChangeCell,
   EmptyState,
@@ -22,13 +23,16 @@ import {
 } from "@/components/terminal/market-screener-model";
 import { useDiscoveryMarket, useDiscoverySearch } from "@/hooks/use-api";
 import { formatUsdPrice } from "@/lib/format";
-import { discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
+import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
+import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 
 export default function DiscoveryWatchlistPage() {
   const watchlist = useDiscoveryWatchlist();
+  const router = useRouter();
   const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState("");
   const search = useDiscoverySearch(draft.trim());
+  const tokenHref = screenerTokenHref(draft);
   const [labels, setLabels] = useState<Record<string, string>>({});
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -54,6 +58,11 @@ export default function DiscoveryWatchlistPage() {
         className="flex min-w-0 flex-wrap gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          const token = screenerTokenAddress(draft);
+          if (token) {
+            router.push(discoveryAssetHref(token));
+            return;
+          }
           const ref = parseMarketKey(draft.trim());
           if (ref) watchlist.toggle(ref.marketKey);
         }}
@@ -69,6 +78,15 @@ export default function DiscoveryWatchlistPage() {
           className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
       </form>
+      {tokenHref ? (
+        <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
+          Contract search.{" "}
+          <Link href={tokenHref} className="text-pf-accent underline-offset-2 hover:underline">
+            Open token detail
+          </Link>
+          . Watchlist still saves pools, not tokens. Missing markets stay empty.
+        </p>
+      ) : null}
       {draft.trim() && search.isLoading ? <LoadingRows rows={3} label="Searching markets" /> : null}
       {draft.trim() && search.isError ? (
         <UnavailableState title="Search unavailable" description="No markets were added. Nothing was invented." compact />
@@ -82,6 +100,7 @@ export default function DiscoveryWatchlistPage() {
           <ul className="m-0 flex list-none flex-col gap-1 border border-pf-line p-0">
             {search.data.markets.slice(0, 8).map((market) => {
               const [base, quote] = (market.pair ?? "").split("/");
+              const marketTokenHref = screenerRowTokenHref(market.base.address);
               return (
                 <li key={market.marketKey} className="flex items-center justify-between gap-2 border-b border-pf-line px-3 py-2 last:border-0">
                   <span className="flex min-w-0 items-center gap-2">
@@ -91,6 +110,12 @@ export default function DiscoveryWatchlistPage() {
                       <span className="text-pf-fg-3"> · {venueLabel(market.venueId, market.venueName)}</span>
                     </span>
                   </span>
+                  <span className="flex shrink-0 items-center gap-3">
+                  {marketTokenHref ? (
+                    <Link href={marketTokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                      Token
+                    </Link>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => watchlist.toggle(market.marketKey)}
@@ -98,6 +123,7 @@ export default function DiscoveryWatchlistPage() {
                   >
                     {watchlist.saved.has(market.marketKey) ? "Remove" : "Add"}
                   </button>
+                  </span>
                 </li>
               );
             })}
@@ -182,6 +208,7 @@ function WatchlistRow({
   const query = useDiscoveryMarket(ref ? String(ref.chainId) : undefined, ref?.venueId, ref?.poolId);
   const href = ref ? discoveryMarketHref(ref) : TERMINAL_HOME_HREF;
   const market = query.data?.market;
+  const tokenHref = screenerRowTokenHref(market?.base.address);
   const [base, quote] = (market?.pair ?? "").split("/");
   const baseSymbol = market?.base.symbol ?? base?.trim() ?? "—";
   const quoteSymbol = market?.quote.symbol ?? quote?.trim() ?? "—";
@@ -236,9 +263,16 @@ function WatchlistRow({
         <MetricValue value={age} reason={age ? undefined : "Age unknown."} size="sm" tone="muted" />
       </td>
       <td className="px-3 py-2.5 text-right">
-        <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
-          Remove
-        </button>
+        <span className="inline-flex items-center justify-end gap-3">
+          {tokenHref ? (
+            <Link href={tokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+              Token
+            </Link>
+          ) : null}
+          <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+            Remove
+          </button>
+        </span>
       </td>
     </tr>
   );
