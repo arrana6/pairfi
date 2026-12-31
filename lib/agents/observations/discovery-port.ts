@@ -1,5 +1,6 @@
-import { oracleRead } from "@/lib/discovery/remote";
+import { oracleConfigured, oracleRead } from "@/lib/discovery/remote";
 import type { DiscoveryMarketView } from "@/lib/discovery/view";
+import { hostedPublicWebRuntime } from "@/lib/server/hosted-environment";
 
 /** Explicit discovery read for agent observation. Implementations must not open Discovery Prisma. */
 export type DiscoveryMarketRead = {
@@ -30,6 +31,47 @@ function marketsFrom(payload: unknown): DiscoveryMarketView[] {
     throw new Error("Discovery market list is not usable.");
   }
   return (payload as { markets: unknown[] }).markets.filter(isMarket);
+}
+
+/**
+ * Hosted and oracle-backed hosts keep the Discovery HTTP read.
+ * Local development may reuse the existing Discovery list/detail queries when
+ * DISCOVERY_DATABASE_URL is present. This still does not import Discovery Prisma.
+ */
+export function agentDiscoveryMarketRead(
+  signal?: AbortSignal,
+  env: Record<string, string | undefined> = process.env,
+): DiscoveryMarketRead {
+  if (!hostedPublicWebRuntime(env) && !oracleConfigured() && Boolean(env.DISCOVERY_DATABASE_URL?.trim())) {
+    return localDiscoveryMarketRead();
+  }
+  return httpDiscoveryMarketRead(signal);
+}
+
+function localDiscoveryMarketRead(): DiscoveryMarketRead {
+  return {
+    async list(input) {
+      const { listDiscoveryMarkets } = await import("@/lib/discovery/queries");
+      const take = input.limit ?? 50;
+      if (!input.token) return marketsFrom(await listDiscoveryMarkets({ chainId: input.chainId, limit: take }));
+      const [base, quote] = await Promise.all([
+        listDiscoveryMarkets({ chainId: input.chainId, base: input.token, limit: take }),
+        listDiscoveryMarkets({ chainId: input.chainId, quote: input.token, limit: take }),
+      ]);
+      const seen = new Set<string>();
+      return [...marketsFrom(base), ...marketsFrom(quote)].filter((market) => {
+        const key = marketIdentity(market);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+    async get(input) {
+      const { getDiscoveryMarket } = await import("@/lib/discovery/queries");
+      const detail = await getDiscoveryMarket(input.chainId, input.venue, input.poolId);
+      return isMarket(detail?.market) ? detail.market : null;
+    },
+  };
 }
 
 /**

@@ -256,6 +256,9 @@ assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
 assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);
 assert.match(read("app/(public)/agents/page.tsx"), /loadDiscoveryCatalogPreview/);
 assert.doesNotMatch(read("lib/agents/discovery-catalog-read.ts"), /prisma|DISCOVERY_DATABASE_URL|startAgentWorker/);
+assert.match(read("lib/agents/observations/discovery-port.ts"), /agentDiscoveryMarketRead/);
+assert.match(read("lib/agents/observations/catalog.ts"), /agentDiscoveryMarketRead/);
+assert.doesNotMatch(read("lib/agents/observations/discovery-port.ts"), /from \"@\/lib\/discovery\/prisma\"|from \"@prisma\/client\"/);
 assert.doesNotMatch(read("lib/agents/scanner-capability.ts"), /startAgentWorker|agents:worker/);
 assert.doesNotMatch(read("components/agents/scanner-status.tsx"), /writeContract|sendTransaction/);
 

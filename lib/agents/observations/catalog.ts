@@ -6,7 +6,7 @@ import { assetsFromPools, poolFromDiscoveryMarket, poolsFromNativeMarkets } from
 import { emptyObservationCatalog } from "@/lib/agents/observations/service";
 import { OBSERVATION_SOURCE, type ObservationCatalog, type ObservationLoadInput } from "@/lib/agents/observations/types";
 import { ROBINHOOD_CHAIN_ID, ROBINHOOD_TESTNET_CHAIN_ID } from "@/lib/chain/config";
-import { httpDiscoveryMarketRead, type DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
+import { agentDiscoveryMarketRead, type DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 import type { DiscoveryMarketView } from "@/lib/discovery/view";
 import type { TokenTransferFact } from "@/lib/intel/types";
 
@@ -62,7 +62,7 @@ export async function loadObservationDetails(catalog: ObservationCatalog, chainI
 
 async function loadDiscovery(chainId: number, token: string | undefined, limit: number | undefined, poolId?: string, venue?: string, port?: DiscoveryMarketRead, signal?: AbortSignal): Promise<{ available: boolean; markets: DiscoveryMarketView[] }> {
   try {
-    const reader = port ?? httpDiscoveryMarketRead(signal);
+    const reader = port ?? agentDiscoveryMarketRead(signal);
     if (poolId && venue) {
       const market = await reader.get({ chainId, venue, poolId });
       return { available: true, markets: market ? [market] : [] };

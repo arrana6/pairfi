@@ -14,6 +14,11 @@ import { listSuggestions } from "../lib/agents/live/service";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
 import { dyorResearchChain } from "../lib/agents/live/dyor/context";
+import { loadDiscoveryCatalogPreview } from "../lib/agents/discovery-catalog-read";
+import { loadObservationCatalog } from "../lib/agents/observations/catalog";
+import { getMarketIntelligence } from "../lib/agents/observations";
+import { NextRequest } from "next/server";
+import { GET as intelTokenGET } from "../app/api/intelligence/[chainId]/[token]/route";
 
 const token = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -33,6 +38,8 @@ async function main() {
       INTELLIGENCE_DATABASE_URL: presence("INTELLIGENCE_DATABASE_URL"),
       PAIRFI_NATIVE_API_URL: presence("PAIRFI_NATIVE_API_URL"),
       PAIRFI_NATIVE_API_TOKEN: presence("PAIRFI_NATIVE_API_TOKEN"),
+      DISCOVERY_DATABASE_URL: presence("DISCOVERY_DATABASE_URL"),
+      PAIRFI_DISCOVERY_API_URL: presence("PAIRFI_DISCOVERY_API_URL"),
     },
   };
   console.log(JSON.stringify(config));
@@ -112,6 +119,35 @@ async function main() {
   } else if (!catalog.available) {
     assert.equal(feed.available, false);
     assert.equal(feed.suggestions.length, 0);
+  }
+
+  const discoveryCatalog = await loadDiscoveryCatalogPreview();
+  const observation = await loadObservationCatalog({ chainId: 4663, token, previewHost: "127.0.0.1" });
+  const intelligence = await getMarketIntelligence(token, { chainId: 4663, previewHost: "127.0.0.1" });
+  const intelToken = await intelTokenGET(new NextRequest(`http://127.0.0.1/api/intelligence/4663/${token}`), {
+    params: Promise.resolve({ chainId: "4663", token }),
+  });
+  const intelTokenBody = (await intelToken.json()) as { availability?: string; sourceAvailability?: { discovery?: string } };
+  console.log(JSON.stringify({
+    discoveryCatalogAvailable: discoveryCatalog.available,
+    discoveryCatalogReason: discoveryCatalog.reason,
+    discoveryCatalogCount: discoveryCatalog.markets.length,
+    observationDiscovery: observation.availability.discovery,
+    observationPools: observation.pools.length,
+    intelligenceAvailability: intelligence.availability,
+    intelligenceDiscovery: intelligence.sourceAvailability.discovery,
+    intelTokenStatus: intelToken.status,
+    intelTokenAvailability: intelTokenBody.availability ?? null,
+    intelTokenDiscovery: intelTokenBody.sourceAvailability?.discovery ?? null,
+  }));
+  if (presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL") && process.env.VERCEL !== "1") {
+    assert.equal(discoveryCatalog.available, true);
+    assert.equal(observation.availability.discovery, "available");
+    assert.equal(intelligence.sourceAvailability.discovery, "available");
+    assert.equal(intelToken.status, 200);
+    assert.equal(intelTokenBody.sourceAvailability?.discovery, "available");
+  } else if (!presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL")) {
+    assert.equal(observation.availability.discovery, "unavailable");
   }
 
   console.log("PASS dyor live readiness: real route status, no mocked success");
