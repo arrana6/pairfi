@@ -188,6 +188,15 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
 
+check("compare contract search opens token detail and keeps pool columns", () => {
+  const compare = read("components/terminal/market-compare.tsx");
+  assert.match(compare, /screenerTokenAddress/);
+  assert.match(compare, /Open token detail/);
+  assert.match(compare, /screenerRowTokenHref/);
+  assert.match(compare, /No markets were invented/);
+  assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
+});
+
 check("watchlist contract search opens token detail and keeps pool saves", () => {
   const page = read("app/(public)/discovery/watchlist/page.tsx");
   assert.match(page, /screenerTokenAddress/);

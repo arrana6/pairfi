@@ -8,7 +8,8 @@ import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { useDiscoveryMarket, useDiscoverySearch, type DiscoveryMarketRow } from "@/hooks/use-api";
 import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
-import { discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
+import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
+import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 import { formatUsd } from "@/lib/format";
 import { venueLabel } from "@/components/terminal/market-screener-model";
 
@@ -66,6 +67,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
   const router = useRouter();
   const [draft, setDraft] = useState("");
   const search = useDiscoverySearch(draft.trim());
+  const tokenHref = screenerTokenHref(draft);
   const a = useSlot(keys[0]);
   const b = useSlot(keys[1]);
   const c = useSlot(keys[2]);
@@ -101,6 +103,11 @@ export function MarketCompare({ keys }: { keys: string[] }) {
         className="flex min-w-0 flex-wrap items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault();
+          const token = screenerTokenAddress(draft);
+          if (token) {
+            router.push(discoveryAssetHref(token));
+            return;
+          }
           const ref = parseMarketKey(draft.trim());
           if (ref) addKey(ref.marketKey);
         }}
@@ -115,16 +122,33 @@ export function MarketCompare({ keys }: { keys: string[] }) {
         />
         <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1">Add key</button>
       </form>
+      {tokenHref ? (
+        <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
+          Contract search.{" "}
+          <Link href={tokenHref} className="text-pf-accent underline-offset-2 hover:underline">
+            Open token detail
+          </Link>
+          . Comparison still uses indexed pools. Missing metrics stay blank.
+        </p>
+      ) : null}
       {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" /> : null}
       {draft.trim() && search.data?.markets?.length ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {search.data.markets.slice(0, 8).map((market) => (
-            <li key={market.marketKey}>
-              <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-                Add {market.pair} · {venueLabel(market.venueId, market.venueName)}
-              </button>
-            </li>
-          ))}
+          {search.data.markets.slice(0, 8).map((market) => {
+            const marketTokenHref = screenerRowTokenHref(market.base.address);
+            return (
+              <li key={market.marketKey} className="flex min-w-0 flex-wrap items-center gap-3">
+                <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                  Add {market.pair} · {venueLabel(market.venueId, market.venueName)}
+                </button>
+                {marketTokenHref ? (
+                  <Link href={marketTokenHref} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+                    Token
+                  </Link>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : draft.trim() && search.isError ? (
         <UnavailableState title="Search unavailable" description="No markets were invented. Try the symbol or pool address again." compact />
@@ -149,10 +173,16 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                 {slots.map((slot) => {
                   const market = slot.query.data?.market;
                   const href = slot.ref ? discoveryMarketHref(slot.ref) : TERMINAL_HOME_HREF;
+                  const marketTokenHref = screenerRowTokenHref(market?.base.address);
                   return (
                     <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? venueLabel(slot.ref.venueId) : ""}</span>
+                      {marketTokenHref ? (
+                        <Link href={marketTokenHref} className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline">
+                          Token
+                        </Link>
+                      ) : null}
                       <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>
                     </th>
                   );
