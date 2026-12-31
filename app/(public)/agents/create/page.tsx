@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { AttachedMarketSnapshotPanel } from "@/components/agents/attached-market-snapshot";
 import { CreateAgentFlow } from "@/components/agents/definitions/create-agent-flow";
 import { PersonalAccess } from "@/components/terminal/personal-access";
+import { ScannerStatusPanel } from "@/components/agents/scanner-status";
 import { loadAttachedMarketSnapshot } from "@/lib/agents/attached-market-read";
 import { attachedHrefFromCreateSeed, seedFromCreateQuery } from "@/lib/agents/create-seed";
 import { createAgentAction } from "@/lib/agents/definitions/actions";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
+import { readScannerRuntimeConfig, scannerStatusForCreateTemplate } from "@/lib/agents/scanner-capability";
 
 export const maxDuration = 60;
 
@@ -30,12 +32,17 @@ export default async function CreateAgentPage({ searchParams }: { searchParams: 
   const attachedHref = attachedHrefFromCreateSeed(seed);
   const marketSnapshot = attachedHref ? await loadAttachedMarketSnapshot(attachedHref) : null;
   const ownerId = await readAgentOwnerId();
+  const scannerStatus = scannerStatusForCreateTemplate(typeof query.template === "string" ? query.template : seed?.templateId, {
+    config: readScannerRuntimeConfig(),
+    signedIn: Boolean(ownerId),
+  });
 
   if (!ownerId) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold tracking-tight">Create Agent</h1>
         {seed?.notice ? <p className="text-sm text-muted-foreground">{seed.notice}</p> : null}
+        {scannerStatus ? <ScannerStatusPanel reports={[scannerStatus]} /> : null}
         {marketSnapshot ? <AttachedMarketSnapshotPanel snapshot={marketSnapshot} caption={CREATE_MARKET_CAPTION} /> : null}
         <PersonalAccess
           title="Create Agent"
@@ -52,6 +59,7 @@ export default async function CreateAgentPage({ searchParams }: { searchParams: 
       title="Create Agent"
       body="Sign in to create an agent. Saving an agent does not submit a transaction."
     >
+      {scannerStatus ? <ScannerStatusPanel reports={[scannerStatus]} /> : null}
       <CreateAgentFlow
         submit={createAgentAction}
         notice={seed?.notice ?? null}

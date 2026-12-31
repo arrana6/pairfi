@@ -143,6 +143,23 @@ export function getScannerCapability(id: ScannerId): ScannerCapability {
   return row;
 }
 
+/** Map a create-page template or product alias onto a scanner status id. Custom has no scanner card. */
+export function scannerIdFromCreateTemplate(raw: string | undefined): ScannerId | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed === "new-launch-filter") return "new-launch-hunter";
+  if ((SCANNER_IDS as readonly string[]).includes(trimmed)) return trimmed as ScannerId;
+  return null;
+}
+
+export function scannerStatusForCreateTemplate(
+  raw: string | undefined,
+  input: { config: ScannerRuntimeConfig; signedIn: boolean },
+): ScannerStatusReport | null {
+  const id = scannerIdFromCreateTemplate(raw);
+  return id ? reportScannerStatus(id, input) : null;
+}
+
 /** Boolean configuration only. Missing values stay false. Secret values are not copied. */
 export function readScannerRuntimeConfig(env: Record<string, string | undefined> = process.env): ScannerRuntimeConfig {
   return {

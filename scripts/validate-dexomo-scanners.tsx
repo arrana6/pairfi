@@ -37,7 +37,9 @@ import {
   SCANNER_IDS,
   reportAllScannerStatuses,
   reportScannerStatus,
+  scannerIdFromCreateTemplate,
   scannerStatusContainsSecret,
+  scannerStatusForCreateTemplate,
   validateScannerRuntimeConfig,
 } from "../lib/agents/scanner-capability";
 import { parseMarketScope } from "../lib/terminal/market-scope";
@@ -244,13 +246,29 @@ assert.match(directory, /RWA Scout/);
 assert.match(directory, /Whale Watcher/);
 assert.match(directory, /Pair Hunter/);
 assert.match(directory, /does not start that worker/);
+assert.match(directory, /data-hunter-status="whale-watcher"/);
+assert.match(directory, /Sign in required/);
 assert.doesNotMatch(directory, /continuously observe/);
+assert.equal(scannerIdFromCreateTemplate("pool-watcher"), "pool-watcher");
+assert.equal(scannerIdFromCreateTemplate("new-launch-filter"), "new-launch-hunter");
+assert.equal(scannerIdFromCreateTemplate("custom"), null);
+assert.equal(scannerStatusForCreateTemplate("whale-watcher", { config: missing.config, signedIn: false })?.availability, "auth-required");
+const hostedDirectory = html(
+  <AgentsDirectory scanners={reportAllScannerStatuses({
+    config: { nativeCatalogConfigured: false, agentsApiConfigured: false, agentsDatabaseConfigured: false, discoveryConfigured: false, hostedPreview: true },
+    signedIn: false,
+  })} />,
+);
+assert.match(hostedDirectory, /data-hunter-status="rwa-scout"/);
+assert.match(hostedDirectory, /Unavailable/);
 
 const createPage = read("app/(public)/agents/create/page.tsx");
 assert.match(createPage, /seedFromCreateQuery/);
 assert.match(createPage, /marketKey|searchParams/);
 assert.match(createPage, /loadAttachedMarketSnapshot/);
 assert.match(createPage, /attachedHrefFromCreateSeed/);
+assert.match(createPage, /scannerStatusForCreateTemplate/);
+assert.match(createPage, /ScannerStatusPanel/);
 assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /AttachedMarketSnapshotPanel/);
 assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
 assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);

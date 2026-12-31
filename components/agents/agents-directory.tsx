@@ -91,7 +91,7 @@ export function AgentsDirectory({
 
       {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
 
-      <WatchersAndHunters />
+      <WatchersAndHunters scanners={scanners} />
 
       <AgentProgression />
 
@@ -125,7 +125,11 @@ export function AgentsDirectory({
   );
 }
 
-function WatchersAndHunters() {
+function hunterBadge(scanners: readonly ScannerStatusReport[], id: string, fallback: string): string {
+  return scanners.find((row) => row.id === id)?.label ?? fallback;
+}
+
+function WatchersAndHunters({ scanners }: { scanners: readonly ScannerStatusReport[] }) {
   const hunters = AGENT_TEMPLATES.filter((t) => t.id !== "custom");
   return (
     <section className="space-y-3" aria-labelledby="watchers-hunters" data-agentic-section="hunters">
@@ -152,8 +156,8 @@ function WatchersAndHunters() {
               <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
                 <Radar className="size-4" aria-hidden />
               </span>
-              <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                Sign in · worker
+              <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground" data-hunter-status={hunter.id}>
+                {hunterBadge(scanners, hunter.id, "Sign in · worker")}
               </span>
             </div>
             <div className="min-w-0">
@@ -175,8 +179,8 @@ function WatchersAndHunters() {
             <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
               <Radar className="size-4" aria-hidden />
             </span>
-            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-              Sign in · worker
+            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground" data-hunter-status="pool-watcher">
+              {hunterBadge(scanners, "pool-watcher", "Sign in · worker")}
             </span>
           </div>
           <div className="min-w-0">
@@ -196,8 +200,8 @@ function WatchersAndHunters() {
             <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
               <Radar className="size-4" aria-hidden />
             </span>
-            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-              Sign in · worker
+            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground" data-hunter-status="new-launch-hunter">
+              {hunterBadge(scanners, "new-launch-hunter", "Sign in · worker")}
             </span>
           </div>
           <div className="min-w-0">
