@@ -442,7 +442,7 @@ function ScreenerDraftForms({
             id="discovery-screener-q"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Search symbol, name, token, or pool"
+            placeholder="Search symbol, name, contract, or pool"
             className="h-8 w-full min-w-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 placeholder:text-pf-fg-3 focus-visible:border-pf-accent"
           />
           <button
