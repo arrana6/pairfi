@@ -443,6 +443,9 @@ export async function getDiscoveryCandles(chainId: number, venueId: string, pool
   const rows = newest.reverse();
   return {
     interval,
+    // Hosted Discovery candles label retained history as partial-indexed.
+    // Local reads use the same honest label: indexed rows only, never full-chain coverage.
+    history: "partial-indexed" as const,
     completeness: undefined as undefined | "canonical" | "incomplete" | "unverified" | "expired",
     firstOpenTime: rows[0]?.openTime.toISOString() ?? null,
     lastOpenTime: rows.at(-1)?.openTime.toISOString() ?? null,

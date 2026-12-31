@@ -123,6 +123,9 @@ async function main(): Promise<void> {
       { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
     );
     assert.equal(empty.status, 200, `existing market with no candles should 200, got ${empty.status}`);
+    const emptyBody = await empty.json() as { candles?: unknown[]; history?: string };
+    assert.deepEqual(emptyBody.candles, []);
+    assert.equal(emptyBody.history, "partial-indexed");
   }
 
   // 6. swaps — missing market is 404, not an empty trade list

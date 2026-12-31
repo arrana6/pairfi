@@ -103,6 +103,7 @@ async function remoteSixHourCandles(chainId: number, venueId: string, poolId: st
   const candles = rollupHourlyCandles(rows, { omitBucket }).slice(-take);
   return {
     interval: "6h",
+    history: "partial-indexed" as const,
     completeness: hourly.completeness === "canonical" || hourly.completeness === "incomplete" || hourly.completeness === "expired" ? hourly.completeness : "unverified",
     firstOpenTime: candles[0]?.t ?? null,
     lastOpenTime: candles.at(-1)?.t ?? null,
