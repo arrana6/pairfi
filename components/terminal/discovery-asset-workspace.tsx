@@ -55,6 +55,12 @@ function RequestedContract({ address }: { address: string }) {
   );
 }
 
+function RejectedAddress({ raw }: { raw: string }) {
+  const shown = raw.trim().slice(0, 80);
+  if (!shown) return null;
+  return <p className="pf-t-xs m-0 mb-3 break-all text-pf-fg-3">Requested value {shown}</p>;
+}
+
 type DiscoveryAssetResponse = {
   asset: {
     address: string;
@@ -94,6 +100,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
         <DiscoveryAssetRecoveryNav />
+        <RejectedAddress raw={address} />
         <UnavailableState
           title="Invalid contract address"
           description="That address is not a valid contract address. Nothing was filled in."
