@@ -136,8 +136,13 @@ const nextConfig: NextConfig = {
   } : undefined,
   // Server registry/config reads resolve these paths dynamically. Include the
   // authoritative artifacts in Vercel functions as well as at build time.
+  // writer-fence.ts reads the checksummed SQL from process.cwd() at runtime.
   outputFileTracingIncludes: {
-    "/*": ["./contracts/deployments/46630.json", "./contracts/deployments/46630.test-assets.json"],
+    "/*": [
+      "./contracts/deployments/46630.json",
+      "./contracts/deployments/46630.test-assets.json",
+      "./docs/discovery/discovery-writer-fence-v1.sql",
+    ],
   },
   // Turbopack's persistent FS cache panics on Colima/virtiofs ("Restore of All for task failed").
   experimental: {

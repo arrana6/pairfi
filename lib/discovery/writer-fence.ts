@@ -61,11 +61,27 @@ CREATE TABLE IF NOT EXISTS "DiscoveryCoverageSpan" (
 );
 `.trim();
 
+const WRITER_FENCE_MIGRATION_SQL_RELATIVE = "docs/discovery/discovery-writer-fence-v1.sql";
+
+/**
+ * Webpack rewrites import.meta.url to the build machine path. Vercel then
+ * looks for /vercel/build/docs/discovery/discovery-writer-fence-v1.sql, which
+ * is absent from the serverless runtime. Prefer the packaged project-root file.
+ */
+function loadWriterFenceMigrationSql(): string {
+  try {
+    return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
+    "utf8",
+  );
+}
+
 /** Operator artifact. Loaded from disk so the checksummed file and this constant stay the same bytes. */
-export const WRITER_FENCE_MIGRATION_SQL = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
-  "utf8",
-);
+export const WRITER_FENCE_MIGRATION_SQL = loadWriterFenceMigrationSql();
 
 type MigrationQuery = (sql: string, params?: readonly unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>;
 
