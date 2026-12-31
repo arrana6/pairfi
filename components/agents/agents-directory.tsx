@@ -13,7 +13,9 @@ import {
 import { AGENT_TEMPLATES } from "@/lib/agents/definitions/templates";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
 import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
+import { DiscoveryCatalogPreviewPanel } from "@/components/agents/discovery-catalog-preview";
 import { ScannerStatusPanel } from "@/components/agents/scanner-status";
+import type { DiscoveryCatalogPreview } from "@/lib/agents/discovery-catalog-read";
 import { SectionNav } from "@/components/shell/section-nav";
 import type { MyAgentCard } from "@/lib/agents/definitions/service";
 import type { ScannerStatusReport } from "@/lib/agents/scanner-capability";
@@ -33,11 +35,13 @@ export function AgentsDirectory({
   renderControls,
   personal,
   scanners = [],
+  catalogPreview = null,
 }: {
   mine?: readonly MyAgentCard[];
   renderControls?: (agent: MyAgentCard) => ReactNode;
   personal?: ReactNode;
   scanners?: readonly ScannerStatusReport[];
+  catalogPreview?: DiscoveryCatalogPreview | null;
 }) {
   return (
     <div className="space-y-8 pb-24 lg:pb-0">
@@ -82,6 +86,8 @@ export function AgentsDirectory({
       </p>
 
       {scanners.length > 0 ? <ScannerStatusPanel reports={scanners} /> : null}
+
+      {catalogPreview ? <DiscoveryCatalogPreviewPanel preview={catalogPreview} /> : null}
 
       {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
 

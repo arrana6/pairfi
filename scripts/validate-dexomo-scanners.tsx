@@ -25,6 +25,11 @@ import {
   marketRefFromAgentHref,
 } from "../lib/agents/attached-market-read";
 import { AttachedMarketSnapshotPanel } from "../components/agents/attached-market-snapshot";
+import { DiscoveryCatalogPreviewPanel } from "../components/agents/discovery-catalog-preview";
+import {
+  discoveryCatalogPreviewFromPayload,
+  loadDiscoveryCatalogPreview,
+} from "../lib/agents/discovery-catalog-read";
 import { attachedHrefFromCreateSeed, seedFromCreateQuery } from "../lib/agents/create-seed";
 import { parseDraft, parseTemplateId } from "../lib/agents/definitions/draft";
 import { getTemplate } from "../lib/agents/definitions/templates";
@@ -249,6 +254,8 @@ assert.match(createPage, /attachedHrefFromCreateSeed/);
 assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /AttachedMarketSnapshotPanel/);
 assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
 assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);
+assert.match(read("app/(public)/agents/page.tsx"), /loadDiscoveryCatalogPreview/);
+assert.doesNotMatch(read("lib/agents/discovery-catalog-read.ts"), /prisma|DISCOVERY_DATABASE_URL|startAgentWorker/);
 assert.doesNotMatch(read("lib/agents/scanner-capability.ts"), /startAgentWorker|agents:worker/);
 assert.doesNotMatch(read("components/agents/scanner-status.tsx"), /writeContract|sendTransaction/);
 
@@ -379,6 +386,55 @@ async function checkAttachedMarketReads() {
   assert.doesNotMatch(createSnapshotPanel, />999</);
   assert.match(read("components/agents/definitions/owned-agent-history.tsx"), /loadAttachedMarketSnapshot/);
   assert.doesNotMatch(read("lib/agents/attached-market-read.ts"), /prisma|DISCOVERY_DATABASE_URL|startAgentWorker/);
+
+  const catalog = discoveryCatalogPreviewFromPayload({
+    ranking: "unranked",
+    rankingReason: null,
+    markets: [
+      {
+        chainId: 4663,
+        venueId: "uniswap-v3",
+        poolId: pool,
+        marketKey,
+        pair: "AAA/BBB",
+        priceUsd: "1.25",
+        liquidityUsd: "80000",
+        volume24hUsd: "12000",
+        trades24h: 9,
+        metricsCoverage: "complete",
+      },
+      {
+        chainId: 4663,
+        venueId: "uniswap-v3",
+        poolId: "0x4444444444444444444444444444444444444444",
+        pair: "CCC/DDD",
+        priceUsd: null,
+        liquidityUsd: null,
+        volume24hUsd: "999",
+        trades24h: 3,
+        metricsCoverage: "incomplete",
+      },
+    ],
+  });
+  assert.equal(catalog.available, true);
+  assert.equal(catalog.markets.length, 2);
+  assert.equal(catalog.markets[0]?.volume24hUsd.kind, "value");
+  assert.equal(catalog.markets[1]?.volume24hUsd.kind, "unavailable");
+  assert.doesNotMatch(catalog.markets[1]?.volume24hUsd.kind === "unavailable" ? catalog.markets[1].volume24hUsd.reason : "", /999/);
+  const catalogPanel = html(<DiscoveryCatalogPreviewPanel preview={catalog} />);
+  assert.match(catalogPanel, /AAA\/BBB/);
+  assert.match(catalogPanel, /withheld until coverage is complete/);
+  assert.doesNotMatch(catalogPanel, />999</);
+  const emptyCatalog = discoveryCatalogPreviewFromPayload({ markets: [] });
+  assert.equal(emptyCatalog.available, true);
+  assert.match(emptyCatalog.reason ?? "", /no markets/i);
+  const failedCatalog = await loadDiscoveryCatalogPreview(async () => {
+    throw new Error("down");
+  });
+  assert.equal(failedCatalog.available, false);
+  assert.match(failedCatalog.reason ?? "", /unavailable/);
+  const directoryWithCatalog = html(<AgentsDirectory scanners={unsigned} catalogPreview={failedCatalog} />);
+  assert.match(directoryWithCatalog, /Discovery catalog data is unavailable/);
   console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");
 }
 

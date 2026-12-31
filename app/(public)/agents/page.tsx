@@ -6,6 +6,7 @@ import { PersonalAccess } from "@/components/terminal/personal-access";
 import { readAgentOwnerId } from "@/lib/agents/definitions/owner";
 import { agentRequestHost } from "@/lib/agents/definitions/request-host";
 import { loadMyAgentCards } from "@/lib/agents/live/application-proxy";
+import { loadDiscoveryCatalogPreview } from "@/lib/agents/discovery-catalog-read";
 import { reportAllScannerStatuses } from "@/lib/agents/scanner-capability";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +22,11 @@ export default async function AgentsPage() {
   const ownerId = await readAgentOwnerId();
   const mine = ownerId ? await loadMyAgentCards(ownerId, await agentRequestHost()) : [];
   const scanners = reportAllScannerStatuses({ signedIn: Boolean(ownerId) });
+  const catalogPreview = await loadDiscoveryCatalogPreview();
   return (
     <AgentsDirectory
       scanners={scanners}
+      catalogPreview={catalogPreview}
       personal={
         <PersonalAccess ownerId={ownerId}
           title="My Agents"
