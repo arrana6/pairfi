@@ -111,6 +111,14 @@ async function main(): Promise<void> {
   assert.deepEqual(invalid.markets, []);
   assert.equal(calls.length, 0);
 
+  delete process.env.DISCOVERY_DATABASE_URL;
+  const localUnset = await discoverySearch(request("/api/discovery/search?q=SNP6900"));
+  assert.equal(localUnset.status, 503);
+  const localUnsetBody = await body(localUnset);
+  assert.equal(localUnsetBody.error, "DISCOVERY_DATABASE_URL is not configured.");
+  assert.equal(localUnsetBody.markets, undefined);
+  process.env.DISCOVERY_DATABASE_URL = "postgresql://127.0.0.1:1/pairfi_discovery";
+
   // Hosted Preview must fail closed when the oracle is unset. An empty list
   // would look like "no tokens exist".
   process.env.VERCEL = "1";

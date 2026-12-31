@@ -285,6 +285,13 @@ describe("P4 query-parameter contracts", () => {
     assert.equal(result, null);
     assert.equal(db.statements.some((statement) => /FROM "DiscoveredCandle"/.test(statement.text)), false);
   });
+  it("queries.candles labels an existing empty market as partial-indexed history", async () => {
+    const db = fakeDb((text) => /SELECT id FROM "DiscoveredMarket" WHERE id=\$1/.test(text) ? [{ id: `4663:uniswap-v2:${POOL}` }] : []);
+    const result = await mods.queries.candles(db as never, `4663:uniswap-v2:${POOL}`, "5m", 10) as { history?: string; candles?: unknown[]; interval?: string };
+    assert.equal(result.interval, "5m");
+    assert.equal(result.history, "partial-indexed");
+    assert.deepEqual(result.candles, []);
+  });
   it("limit: malformed or non-positive is a 400, an oversized value is clamped (existing behaviour kept)", async () => {
     const { handler, fq } = makeHandler();
     for (const path of ["swaps", "candles", "/markets"]) {

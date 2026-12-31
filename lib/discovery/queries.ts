@@ -80,6 +80,7 @@ export async function getDiscoverySwaps(...args:Parameters<typeof local.getDisco
 }
 export async function getDiscoveryCandles(...args:Parameters<typeof local.getDiscoveryCandles>):Promise<Awaited<ReturnType<typeof local.getDiscoveryCandles>>> {
   // The hosted discovery API stores 1h, not 6h, and would otherwise coerce an unknown interval.
+  // Local reads roll 6h from stored 1h rows inside queries-local.
   if (args[3] === "6h" && (hostedEnvironment() || oracleConfigured())) return remoteSixHourCandles(args[0], args[1], args[2], args[4]);
   return readDiscovery(`${marketPath(args[0],args[1],args[2])}/candles?${query({interval:args[3],limit:args[4]})}`, () => local.getDiscoveryCandles(...args));
 }

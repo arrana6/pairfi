@@ -21,6 +21,19 @@
  * Empty catalog (no DiscoveredSwap rows, and no PAIRFI_CANDLE_VERIFY_MARKET_ID):
  *   stdout line `SKIP no DiscoveredSwap rows`, exit 0. That is not a match.
  *
+ * Real comparison requirements (all must be true; do not invent a catalog):
+ *   - Loopback PostgreSQL only. Hosted VERCEL=1 cannot open Discovery storage.
+ *   - Database name pairfi_discovery, unless PAIRFI_CANDLE_VERIFY_ALLOW_TEST_DB=1
+ *     on a loopback harness. The local `pairfi` database is not that catalog.
+ *   - PAIRFI_TEST_DATABASE_URL or DISCOVERY_DATABASE_URL must already exist.
+ *     This script does not create credentials or databases.
+ *   - Retained DiscoveredSwap rows for at least one market, plus the derived
+ *     DiscoveryMetricBucket and DiscoveredCandle rows those swaps should match.
+ *   - Coverage must be complete for the compared windows. Incomplete coverage
+ *     fails closed; it is not rewritten as a zero or a match.
+ *   - SKIP on an empty catalog, including empty Discovery tables in `pairfi`,
+ *     is not a candle-versus-swaps match.
+ *
  * Exact decimals via parsePlain / cmpAbs. No float epsilon.
  * `DiscoveredCandle.volumeUsd` is numeric(38,6); the recomputed value is quantized to
  * scale 6 (half away from zero) before compare, matching the PostgreSQL column cast.

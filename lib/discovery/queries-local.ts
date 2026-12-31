@@ -21,6 +21,7 @@ import type { LookupEnv, ReadOnlyChainProvider } from "./ca-chain-lookup";
 import { CONTRACT_DISCOVERY_INDEXER_ENABLED, contractPollerReads } from "./contract-creation";
 import { readContractCoverage } from "./read-api";
 import { freshnessFromCheckpoints } from "./chain-freshness";
+import { rollupHourlyCandles, sixHourOpenMs, type HourlyCandleInput } from "./chart-data";
 
 const NEW_MARKET_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -428,49 +429,80 @@ export async function getDiscoverySwaps(
 }
 
 
+async function readStoredDiscoveryCandles(marketId: string, interval: string, take: number) {
+  const newest = await prisma.discoveredCandle.findMany({
+    where: { marketId, interval },
+    orderBy: { openTime: "desc" },
+    take,
+  });
+  return newest.reverse();
+}
+
+function serializeStoredCandle(c: Awaited<ReturnType<typeof readStoredDiscoveryCandles>>[number]) {
+  return serializeCandle({
+    marketId: c.marketId,
+    interval: c.interval,
+    openTime: c.openTime,
+    open: c.open.toFixed(),
+    high: c.high.toFixed(),
+    low: c.low.toFixed(),
+    close: c.close.toFixed(),
+    openUsd: c.openUsd?.toFixed() ?? null,
+    highUsd: c.highUsd?.toFixed() ?? null,
+    lowUsd: c.lowUsd?.toFixed() ?? null,
+    closeUsd: c.closeUsd?.toFixed() ?? null,
+    volumeBase: c.volumeBase.toFixed(),
+    volumeQuote: c.volumeQuote.toFixed(),
+    volumeUsd: c.volumeUsd?.toFixed() ?? null,
+    txCount: c.txCount,
+    buyCount: c.buyCount,
+    sellCount: c.sellCount,
+  });
+}
+
+/** 6h is not stored. Roll retained 1h rows the same way the hosted dApp does. */
+async function localSixHourCandles(marketId: string, limit: number) {
+  const take = Math.min(Math.max(limit, 1), 1000);
+  const hourlyLimit = Math.min(1000, take * 6);
+  const hourlyRows = await readStoredDiscoveryCandles(marketId, "1h", hourlyLimit);
+  const rows = hourlyRows.map(serializeStoredCandle) as HourlyCandleInput[];
+  const oldest = rows.reduce<number | null>((min, candle) => {
+    const time = Date.parse(candle.t);
+    if (!Number.isFinite(time)) return min;
+    return min == null || time < min ? time : min;
+  }, null);
+  const omitBucket = rows.length >= hourlyLimit && oldest != null ? sixHourOpenMs(oldest) : null;
+  const candles = rollupHourlyCandles(rows, { omitBucket }).slice(-take);
+  return {
+    interval: "6h",
+    history: "partial-indexed" as const,
+    completeness: "unverified" as const,
+    firstOpenTime: candles[0]?.t ?? null,
+    lastOpenTime: candles.at(-1)?.t ?? null,
+    retentionHours: null as number | null,
+    candles,
+  };
+}
+
 export async function getDiscoveryCandles(chainId: number, venueId: string, poolId: string, interval: string, limit = 400) {
   // Read indexed data only. Ingestion belongs to explicitly started workers.
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   // A missing market is not an empty candle history.
   const marketExists = await prisma.discoveredMarket.findUnique({ where: { id: key }, select: { id: true } });
   if (!marketExists) return null;
+  // Hosted Discovery candles label retained history as partial-indexed.
+  // Local reads use the same honest label: indexed rows only, never full-chain coverage.
+  if (interval === "6h") return localSixHourCandles(key, limit);
   const take = Math.min(Math.max(limit, 1), 1000);
-  const newest = await prisma.discoveredCandle.findMany({
-    where: { marketId: key, interval },
-    orderBy: { openTime: "desc" },
-    take,
-  });
-  const rows = newest.reverse();
+  const rows = await readStoredDiscoveryCandles(key, interval, take);
   return {
     interval,
-    // Hosted Discovery candles label retained history as partial-indexed.
-    // Local reads use the same honest label: indexed rows only, never full-chain coverage.
     history: "partial-indexed" as const,
     completeness: undefined as undefined | "canonical" | "incomplete" | "unverified" | "expired",
     firstOpenTime: rows[0]?.openTime.toISOString() ?? null,
     lastOpenTime: rows.at(-1)?.openTime.toISOString() ?? null,
     retentionHours: null as number | null,
-    candles: rows.map((c) =>
-      serializeCandle({
-        marketId: c.marketId,
-        interval: c.interval,
-        openTime: c.openTime,
-        open: c.open.toFixed(),
-        high: c.high.toFixed(),
-        low: c.low.toFixed(),
-        close: c.close.toFixed(),
-        openUsd: c.openUsd?.toFixed() ?? null,
-        highUsd: c.highUsd?.toFixed() ?? null,
-        lowUsd: c.lowUsd?.toFixed() ?? null,
-        closeUsd: c.closeUsd?.toFixed() ?? null,
-        volumeBase: c.volumeBase.toFixed(),
-        volumeQuote: c.volumeQuote.toFixed(),
-        volumeUsd: c.volumeUsd?.toFixed() ?? null,
-        txCount: c.txCount,
-        buyCount: c.buyCount,
-        sellCount: c.sellCount,
-      }),
-    ),
+    candles: rows.map(serializeStoredCandle),
   };
 }
 
