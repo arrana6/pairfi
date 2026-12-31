@@ -16,7 +16,9 @@ import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/sca
 import { dyorResearchChain } from "../lib/agents/live/dyor/context";
 import { loadDiscoveryCatalogPreview } from "../lib/agents/discovery-catalog-read";
 import { loadObservationCatalog } from "../lib/agents/observations/catalog";
+import { agentDiscoveryHistoryMode } from "../lib/agents/observations/discovery-port";
 import { getMarketIntelligence } from "../lib/agents/observations";
+import { loadIntelligenceHistory } from "../lib/intel/terminal/history";
 import { NextRequest } from "next/server";
 import { GET as intelTokenGET } from "../app/api/intelligence/[chainId]/[token]/route";
 
@@ -140,14 +142,48 @@ async function main() {
     intelTokenAvailability: intelTokenBody.availability ?? null,
     intelTokenDiscovery: intelTokenBody.sourceAvailability?.discovery ?? null,
   }));
+  const historyPool = {
+    chainId: 4663,
+    poolId: "0x3333333333333333333333333333333333333333",
+    poolAddress: "0x3333333333333333333333333333333333333333",
+    sourceType: "ROBINHOOD_V3" as const,
+    venue: "uniswap-v3",
+    baseToken: token,
+    quoteToken: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    baseSymbol: null,
+    quoteSymbol: null,
+    price: null,
+    priceUsd: null,
+    volumeUsd: null,
+    liquidityUsd: null,
+    trades: null,
+    ageSeconds: null,
+    observedAt: new Date().toISOString(),
+    poolCreatedAt: null,
+    lastActivityAt: null,
+    metadata: {},
+  };
+  const historyMode = agentDiscoveryHistoryMode();
+  const history = await loadIntelligenceHistory(historyPool, new Date(), "127.0.0.1", { discovery: historyMode });
+  console.log(JSON.stringify({
+    historyMode,
+    historyCandles: history.candles.length,
+    historyTrades: history.trades.length,
+    historyLimitations: history.limitations,
+  }));
+
   if (presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL") && process.env.VERCEL !== "1") {
     assert.equal(discoveryCatalog.available, true);
     assert.equal(observation.availability.discovery, "available");
     assert.equal(intelligence.sourceAvailability.discovery, "available");
     assert.equal(intelToken.status, 200);
     assert.equal(intelTokenBody.sourceAvailability?.discovery, "available");
+    assert.equal(historyMode, "database");
+    assert.equal(history.limitations.some((line) => /Discovery history read \d unavailable/.test(line)), false);
+    assert.match(history.limitations.join(" "), /partial/);
   } else if (!presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL")) {
     assert.equal(observation.availability.discovery, "unavailable");
+    assert.equal(historyMode, "http");
   }
 
   console.log("PASS dyor live readiness: real route status, no mocked success");

@@ -1,5 +1,5 @@
 import { loadObservationCatalog, loadObservationDetails } from "@/lib/agents/observations/catalog";
-import type { DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
+import { agentDiscoveryHistoryMode, type DiscoveryMarketRead } from "@/lib/agents/observations/discovery-port";
 import { isSameAsset, isSelfPair } from "@/lib/agents/asset-identity";
 import { loadIntelligenceHistory } from "@/lib/intel/terminal/history";
 import type { IntelligenceHistory } from "@/lib/intel/terminal/types";
@@ -40,7 +40,7 @@ export function createRobinhoodObservationProvider(api?: ObservationApi, options
         return details.get(key)!;
       }, () => new Date(query.now), (pool, now, host) => {
         const key = `${pool.chainId}:${pool.venue}:${pool.poolId}`;
-        if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost, { discovery: "http" }));
+        if (!histories.has(key)) histories.set(key, loadIntelligenceHistory(pool, now, host || previewHost, { discovery: agentDiscoveryHistoryMode() }));
         return histories.get(key)!;
       });
       const assets = await resolved.listCandidateAssets({

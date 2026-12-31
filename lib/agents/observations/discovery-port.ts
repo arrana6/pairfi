@@ -42,10 +42,19 @@ export function agentDiscoveryMarketRead(
   signal?: AbortSignal,
   env: Record<string, string | undefined> = process.env,
 ): DiscoveryMarketRead {
-  if (!hostedPublicWebRuntime(env) && !oracleConfigured() && Boolean(env.DISCOVERY_DATABASE_URL?.trim())) {
-    return localDiscoveryMarketRead();
-  }
+  if (agentDiscoveryUsesLocalDatabase(env)) return localDiscoveryMarketRead();
   return httpDiscoveryMarketRead(signal);
+}
+
+/** Hosted and oracle-backed hosts stay on Discovery HTTP. Local DB reads stay off those runtimes. */
+export function agentDiscoveryUsesLocalDatabase(env: Record<string, string | undefined> = process.env): boolean {
+  return !hostedPublicWebRuntime(env) && !oracleConfigured() && Boolean(env.DISCOVERY_DATABASE_URL?.trim());
+}
+
+export function agentDiscoveryHistoryMode(
+  env: Record<string, string | undefined> = process.env,
+): "http" | "database" {
+  return agentDiscoveryUsesLocalDatabase(env) ? "database" : "http";
 }
 
 function localDiscoveryMarketRead(): DiscoveryMarketRead {
