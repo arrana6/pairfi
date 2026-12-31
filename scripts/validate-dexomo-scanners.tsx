@@ -11,6 +11,14 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AgentsDirectory } from "../components/agents/agents-directory";
 import { ScannerStatusPanel } from "../components/agents/scanner-status";
+import {
+  CREATE_DRAFT_STORAGE_KEY,
+  clearCreateDraft,
+  parseCreateDraftRecord,
+  readCreateDraft,
+  readCreateDraftSnapshot,
+  writeCreateDraft,
+} from "../lib/agents/create-draft-store";
 import { seedFromCreateQuery } from "../lib/agents/create-seed";
 import { parseDraft, parseTemplateId } from "../lib/agents/definitions/draft";
 import { getTemplate } from "../lib/agents/definitions/templates";
@@ -201,5 +209,43 @@ assert.doesNotMatch(read("components/agents/scanner-status.tsx"), /writeContract
 
 const myAgents = read("components/agents/definitions/my-agents.tsx");
 assert.match(myAgents, /Waiting for the agents worker/);
+assert.match(read("components/agents/definitions/user-agent-detail.tsx"), /Waiting for the agents worker/);
+assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /readCreateDraft/);
+
+const memory = new Map<string, string>();
+const storage = {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    memory.set(key, value);
+  },
+  removeItem: (key: string) => {
+    memory.delete(key);
+  },
+};
+const rwa = getTemplate("rwa-scout");
+assert.equal(
+  writeCreateDraft(storage, {
+    version: 1,
+    step: 3,
+    templateId: "rwa-scout",
+    name: "Early RWA Hunter",
+    instructions: rwa.instructions,
+    strategy: rwa.strategyConfig,
+    schedulePreset: rwa.schedulePreset,
+    enabled: true,
+  }),
+  true,
+);
+const restored = readCreateDraft(storage);
+assert.equal(restored?.templateId, "rwa-scout");
+assert.equal(restored?.step, 3);
+assert.equal(readCreateDraftSnapshot(storage)?.templateId, "rwa-scout");
+assert.equal(readCreateDraftSnapshot(storage), readCreateDraftSnapshot(storage));
+assert.equal(writeCreateDraft(storage, { version: 1, step: 3, templateId: "rwa-scout", name: "", instructions: rwa.instructions, strategy: rwa.strategyConfig, schedulePreset: rwa.schedulePreset, enabled: true }), false);
+assert.equal(parseCreateDraftRecord({ version: 1, step: 9, templateId: "rwa-scout" }), null);
+memory.set(CREATE_DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, step: 2, templateId: "rwa-scout", name: "x", instructions: "postgresql://secret", strategy: rwa.strategyConfig, schedulePreset: "hourly", enabled: true }));
+assert.equal(readCreateDraft(storage), null);
+clearCreateDraft(storage);
+assert.equal(readCreateDraft(storage), null);
 
 console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");

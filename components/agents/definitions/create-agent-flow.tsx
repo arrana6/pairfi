@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import {
+  browserDraftStorage,
+  clearCreateDraft,
+  readCreateDraftSnapshot,
+  subscribeCreateDraft,
+  writeCreateDraft,
+  type CreateDraftRecord,
+} from "@/lib/agents/create-draft-store";
 import { parseDraft, parseInstructions, parseName } from "@/lib/agents/definitions/draft";
 import { SCHEDULE_PRESETS, type SchedulePresetId } from "@/lib/agents/definitions/schedule";
 import {
@@ -52,7 +60,7 @@ export function CreateAgentFlow({
   submit?: (draft: unknown) => Promise<{ ok: false; error: string } | void>;
   notice?: string | null;
 }) {
-  const [state, setState] = useState<FlowState>(() => {
+  const seededState = (): FlowState => {
     const seeded = initial?.templateId ? getTemplate(initial.templateId) : null;
     return {
       step: initialStep,
@@ -63,10 +71,43 @@ export function CreateAgentFlow({
       schedulePreset: initial?.schedulePreset ?? seeded?.schedulePreset ?? "",
       enabled: initial?.enabled ?? true,
     };
-  });
+  };
+  const [override, setOverride] = useState<FlowState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const urlSeeded = Boolean(initial?.templateId);
+  const restored = useSyncExternalStore(
+    subscribeCreateDraft,
+    () => (mode === "create" && !urlSeeded ? readCreateDraftSnapshot() : null),
+    () => null,
+  );
+  const state = override ?? (restored ? flowFromDraft(restored) : seededState());
+  const draftNotice =
+    !override && restored
+      ? "Restored an unfinished create draft from this browser session. Saving still requires sign-in and does not start a scan."
+      : null;
   const step = STEPS.find((item) => item.id === state.step) ?? STEPS[0];
+
+  function setState(update: FlowState | ((current: FlowState) => FlowState)) {
+    setOverride((current) => {
+      const base = current ?? (restored ? flowFromDraft(restored) : seededState());
+      return typeof update === "function" ? update(base) : update;
+    });
+  }
+
+  useEffect(() => {
+    if (mode !== "create" || urlSeeded || !state.templateId || !state.schedulePreset) return;
+    writeCreateDraft(browserDraftStorage(), {
+      version: 1,
+      step: state.step,
+      templateId: state.templateId,
+      name: state.name,
+      instructions: state.instructions,
+      strategy: state.strategy,
+      schedulePreset: state.schedulePreset,
+      enabled: state.enabled,
+    });
+  }, [mode, urlSeeded, state.step, state.templateId, state.name, state.instructions, state.strategy, state.schedulePreset, state.enabled]);
 
   function chooseTemplate(id: TemplateId) {
     const template = getTemplate(id);
@@ -133,6 +174,7 @@ export function CreateAgentFlow({
     startTransition(async () => {
       const result = await submit(parsed.value);
       if (result && result.ok === false) setError(result.error);
+      else clearCreateDraft(browserDraftStorage());
     });
   }
 
@@ -160,6 +202,7 @@ export function CreateAgentFlow({
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">{step.title}</h1>
         {notice ? <p className="text-sm text-muted-foreground" data-pool-watcher-notice="true">{notice}</p> : null}
+        {draftNotice ? <p className="text-sm text-muted-foreground" data-create-draft-notice="true">{draftNotice}</p> : null}
       </header>
 
       {state.step === 1 ? (
@@ -424,6 +467,18 @@ function NumberField({ id, label, value, onChange }: { id: string; label: string
       />
     </label>
   );
+}
+
+function flowFromDraft(draft: CreateDraftRecord): FlowState {
+  return {
+    step: draft.step,
+    templateId: draft.templateId,
+    name: draft.name,
+    instructions: draft.instructions,
+    strategy: draft.strategy,
+    schedulePreset: draft.schedulePreset,
+    enabled: draft.enabled,
+  };
 }
 
 function SelectField<T extends string>({

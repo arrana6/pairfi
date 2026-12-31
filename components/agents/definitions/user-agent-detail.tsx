@@ -51,6 +51,11 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
           <div className="sm:col-span-2">
             <Fact label="Latest scan" value={detail.scanSummary} />
           </div>
+          {detail.latestResult === "Requested" ? (
+            <div className="sm:col-span-2">
+              <Fact label="Scan" value="Waiting for the agents worker. This request has not scanned yet." />
+            </div>
+          ) : null}
         </dl>
         <p className="text-sm text-muted-foreground">Supported signals: {detail.signalLabels.join(", ")}</p>
         {detail.marketHref ? (
