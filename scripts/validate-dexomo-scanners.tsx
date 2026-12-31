@@ -19,6 +19,12 @@ import {
   readCreateDraftSnapshot,
   writeCreateDraft,
 } from "../lib/agents/create-draft-store";
+import {
+  attachedMarketSnapshotFromPayload,
+  loadAttachedMarketSnapshot,
+  marketRefFromAgentHref,
+} from "../lib/agents/attached-market-read";
+import { AttachedMarketSnapshotPanel } from "../components/agents/attached-market-snapshot";
 import { seedFromCreateQuery } from "../lib/agents/create-seed";
 import { parseDraft, parseTemplateId } from "../lib/agents/definitions/draft";
 import { getTemplate } from "../lib/agents/definitions/templates";
@@ -248,4 +254,85 @@ assert.equal(readCreateDraft(storage), null);
 clearCreateDraft(storage);
 assert.equal(readCreateDraft(storage), null);
 
-console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");
+const href = `/discovery/markets/4663/uniswap-v3/${pool}`;
+assert.equal(marketRefFromAgentHref(href)?.poolId, pool);
+assert.equal(marketRefFromAgentHref("/pairs/native"), null);
+const complete = attachedMarketSnapshotFromPayload(
+  {
+    market: {
+      chainId: 4663,
+      venueId: "uniswap-v3",
+      poolId: pool,
+      marketKey,
+      pair: "AAA/BBB",
+      priceUsd: "1.25",
+      liquidityUsd: "80000",
+      volume24hUsd: "12000",
+      trades24h: 9,
+      buys24h: 5,
+      sells24h: 4,
+      metricsCoverage: "complete",
+      metricsAsOf: "2026-12-31T00:00:00.000Z",
+    },
+  },
+  { chainId: 4663, venueId: "uniswap-v3", poolId: pool, href },
+);
+assert.equal(complete.available, true);
+assert.equal(complete.volume24hUsd.kind, "value");
+const incomplete = attachedMarketSnapshotFromPayload(
+  {
+    market: {
+      chainId: 4663,
+      venueId: "uniswap-v3",
+      poolId: pool,
+      pair: "AAA/BBB",
+      priceUsd: null,
+      liquidityUsd: null,
+      volume24hUsd: "999",
+      trades24h: 3,
+      metricsCoverage: "incomplete",
+    },
+  },
+  { chainId: 4663, venueId: "uniswap-v3", poolId: pool, href },
+);
+assert.equal(incomplete.volume24hUsd.kind, "unavailable");
+assert.equal(incomplete.priceUsd.kind, "unavailable");
+assert.doesNotMatch(incomplete.volume24hUsd.kind === "unavailable" ? incomplete.volume24hUsd.reason : "", /999/);
+const mismatched = attachedMarketSnapshotFromPayload(
+  { market: { chainId: 4663, venueId: "uniswap-v3", poolId: "0x4444444444444444444444444444444444444444" } },
+  { chainId: 4663, venueId: "uniswap-v3", poolId: pool, href },
+);
+assert.equal(mismatched.available, false);
+
+async function checkAttachedMarketReads() {
+  const loaded = await loadAttachedMarketSnapshot(href, async () => ({
+    market: {
+      chainId: 4663,
+      venueId: "uniswap-v3",
+      poolId: pool,
+      pair: "AAA/BBB",
+      liquidityUsd: "10",
+      metricsCoverage: "complete",
+      volume24hUsd: "0",
+      trades24h: 0,
+      buys24h: 0,
+      sells24h: 0,
+      priceUsd: "1",
+    },
+  }));
+  assert.equal(loaded?.volume24hUsd.kind, "value");
+  assert.equal(loaded?.volume24hUsd.kind === "value" ? loaded.volume24hUsd.value : null, "0");
+  const failed = await loadAttachedMarketSnapshot(href, async () => {
+    throw new Error("down");
+  });
+  assert.equal(failed?.available, false);
+  assert.match(failed?.reason ?? "", /unavailable/);
+  const snapshotPanel = html(<AttachedMarketSnapshotPanel snapshot={incomplete} />);
+  assert.match(snapshotPanel, /withheld until coverage is complete/);
+  assert.doesNotMatch(snapshotPanel, />999</);
+  assert.match(read("components/agents/definitions/owned-agent-history.tsx"), /loadAttachedMarketSnapshot/);
+  assert.doesNotMatch(read("lib/agents/attached-market-read.ts"), /prisma|DISCOVERY_DATABASE_URL|startAgentWorker/);
+  console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");
+}
+
+void checkAttachedMarketReads();

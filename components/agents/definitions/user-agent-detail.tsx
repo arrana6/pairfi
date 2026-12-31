@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AttachedMarketSnapshotPanel } from "@/components/agents/attached-market-snapshot";
 import { SuggestionFeedback } from "@/components/agents/definitions/suggestion-feedback";
+import type { AttachedMarketSnapshot } from "@/lib/agents/attached-market-read";
 import { resultsFromRuns, type PrivateProposalView, type PrivateResultsPage, type PrivateSuggestionView } from "@/lib/agents/definitions/private-results";
 import { emptyOwnerFeedback, knownLogicVersion, type OwnerFeedback } from "@/lib/agents/feedback-model";
 import type { MyAgentDetail } from "@/lib/agents/definitions/service";
@@ -9,7 +11,15 @@ export function AgentResultsLoading() {
   return <p className="text-sm text-muted-foreground" data-results-status="loading">Loading results…</p>;
 }
 
-export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; controls?: ReactNode }) {
+export function UserAgentDetail({
+  detail,
+  controls,
+  marketSnapshot = null,
+}: {
+  detail: MyAgentDetail;
+  controls?: ReactNode;
+  marketSnapshot?: AttachedMarketSnapshot | null;
+}) {
   const feedback = detail.ownerFeedback ?? emptyOwnerFeedback();
   const results = detail.results ?? resultsFromRuns({
     agentId: detail.id,
@@ -62,6 +72,15 @@ export function UserAgentDetail({ detail, controls }: { detail: MyAgentDetail; c
           <Link href={detail.marketHref} className="text-sm text-primary">
             Open market
           </Link>
+        ) : null}
+        {detail.marketHref ? (
+          marketSnapshot ? (
+            <AttachedMarketSnapshotPanel snapshot={marketSnapshot} />
+          ) : (
+            <p className="text-sm text-muted-foreground" data-attached-market-snapshot="unloaded">
+              Attached market metrics were not loaded. No figures are invented.
+            </p>
+          )
         ) : null}
         <p className="text-sm text-muted-foreground">Email delivery is prepared. No email provider is configured, so this agent does not send email.</p>
       </Section>
