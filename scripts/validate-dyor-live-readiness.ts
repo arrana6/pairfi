@@ -10,7 +10,7 @@ import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route"
 import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
 import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
 import { loadNativeCatalog, nativeApiBase } from "../lib/agents/live/native-catalog";
-import { listSuggestions } from "../lib/agents/live/service";
+import { AgentFlowError, getSuggestion, listSuggestions, startPairBuilder } from "../lib/agents/live/service";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
 import { dyorResearchChain } from "../lib/agents/live/dyor/context";
@@ -42,6 +42,7 @@ async function main() {
       PAIRFI_NATIVE_API_TOKEN: presence("PAIRFI_NATIVE_API_TOKEN"),
       DISCOVERY_DATABASE_URL: presence("DISCOVERY_DATABASE_URL"),
       PAIRFI_DISCOVERY_API_URL: presence("PAIRFI_DISCOVERY_API_URL"),
+      AGENTS_DATABASE_URL: presence("AGENTS_DATABASE_URL"),
     },
   };
   console.log(JSON.stringify(config));
@@ -184,6 +185,39 @@ async function main() {
   } else if (!presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL")) {
     assert.equal(observation.availability.discovery, "unavailable");
     assert.equal(historyMode, "http");
+  }
+
+  if (!presence("AGENTS_DATABASE_URL") && !config.agentsApiConfigured) {
+    let builderError: { name: string; message: string; status: number | null } | null = null;
+    try {
+      await startPairBuilder({
+        baseToken: token,
+        quoteAsset: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        caller: null,
+      });
+    } catch (err) {
+      builderError = {
+        name: err instanceof Error ? err.name : "error",
+        message: err instanceof Error ? err.message : "error",
+        status: err instanceof AgentFlowError ? err.status : null,
+      };
+    }
+    let suggestionError: { name: string; message: string; status: number | null } | null = null;
+    try {
+      await getSuggestion("missing-suggestion");
+    } catch (err) {
+      suggestionError = {
+        name: err instanceof Error ? err.name : "error",
+        message: err instanceof Error ? err.message : "error",
+        status: err instanceof AgentFlowError ? err.status : null,
+      };
+    }
+    console.log(JSON.stringify({ builderError, suggestionError }));
+    assert.equal(builderError?.message, "Agents storage is not configured.");
+    assert.equal(builderError?.status, 503);
+    assert.doesNotMatch(builderError?.message ?? "", /AGENTS_DATABASE_URL|postgres/i);
+    assert.equal(suggestionError?.message, "Agents storage is not configured.");
+    assert.equal(suggestionError?.status, 503);
   }
 
   console.log("PASS dyor live readiness: real route status, no mocked success");

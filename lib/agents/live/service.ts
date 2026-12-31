@@ -46,8 +46,26 @@ export function setAgentsPreviewHostForTests(host: string | null) {
   previewHostOverride = host;
 }
 
+function storageUnavailable(err: unknown): boolean {
+  return err instanceof Error && /AGENTS_DATABASE_URL|Hosted Preview cannot open/i.test(err.message);
+}
+
 function database(): AgentsDatabase {
-  return agentsDatabase();
+  try {
+    return agentsDatabase();
+  } catch (err) {
+    if (storageUnavailable(err)) throw new AgentFlowError("Agents storage is not configured.", 503);
+    throw err;
+  }
+}
+
+async function agentsTransaction<T>(fn: (db: AgentsDatabase) => Promise<T>): Promise<T> {
+  try {
+    return await withAgentsTransaction(fn);
+  } catch (err) {
+    if (storageUnavailable(err)) throw new AgentFlowError("Agents storage is not configured.", 503);
+    throw err;
+  }
 }
 
 function previewHost(): string {
@@ -257,7 +275,7 @@ async function createProposal(input: {
   const report = evaluatePreflight(read.snapshot);
   const expired = input.expiresAt.getTime() <= input.now.getTime();
   const decision = decideApproval({ eligible: report.eligible, category, policy: approvalPolicyFromEnv(), expired });
-  const row = await withAgentsTransaction(async (db) => {
+  const row = await agentsTransaction(async (db) => {
     const attempt = strategyRunAttempt.getStore();
     if (attempt) {
       await db.agentDefinition.update({ where: { id: attempt.agentId }, data: { updatedAt: input.now } });

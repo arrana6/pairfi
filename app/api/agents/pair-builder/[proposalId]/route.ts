@@ -1,5 +1,5 @@
 import { error, json } from "@/lib/api/serialize";
-import { getPairBuilder } from "@/lib/agents/live/service";
+import { AgentFlowError, getPairBuilder } from "@/lib/agents/live/service";
 import { normalizeAgentAddress } from "@/lib/agents/live/types";
 import { withAgentsApi } from "@/lib/agents/live/api-proxy";
 
@@ -13,6 +13,7 @@ async function localGET(req: Request, ctx: { params: Promise<{ proposalId: strin
     if (!proposal) return error("Proposal not found.", 404);
     return json(proposal);
   } catch (err) {
+    if (err instanceof AgentFlowError) return error(err.message, err.status);
     console.error("[pairfi-agents]", err instanceof Error ? err.name : "error");
     return error("Pair Builder is unavailable.", 503, undefined, "AGENTS_UNAVAILABLE");
   }
