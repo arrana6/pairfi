@@ -331,6 +331,29 @@ describe("P4 query-parameter contracts", () => {
     assert.equal((await call(handler, "/nope")).status, 404);
     assert.equal(fp.stats.connects, 0);
   });
+  it("handler maps a missing market or asset null to 404, not an empty history", async () => {
+    const fq = fakeQuery();
+    fq.module.swaps = async (_db: unknown, ...a: unknown[]) => { fq.calls.push({ fn: "swaps", args: a }); return null; };
+    fq.module.candles = async (_db: unknown, ...a: unknown[]) => { fq.calls.push({ fn: "candles", args: a }); return null; };
+    fq.module.detail = async (_db: unknown, ...a: unknown[]) => { fq.calls.push({ fn: "detail", args: a }); return null; };
+    fq.module.asset = async (_db: unknown, ...a: unknown[]) => { fq.calls.push({ fn: "asset", args: a }); return null; };
+    const fp = fakePool();
+    const handler = mods.createDiscoveryHandler({ token: TOKEN, pool: fp.pool, query: fq.module, log: () => {}, logError: () => {} });
+    for (const path of [market("swaps"), market("candles?interval=5m"), `/markets/4663/uniswap-v2/${POOL}`, `/assets/${BASE}`]) {
+      const reply = await call(handler, path);
+      assert.equal(reply.status, 404, path);
+      assert.equal(reply.json.error, "not_found", path);
+    }
+  });
+  it("handler keeps an existing market with no swaps or candles as 200 empty", async () => {
+    const { handler } = makeHandler();
+    const swaps = await call(handler, market("swaps"));
+    const candles = await call(handler, market("candles?interval=5m"));
+    assert.equal(swaps.status, 200);
+    assert.deepEqual(swaps.json, { swaps: [], nextCursor: null });
+    assert.equal(candles.status, 200);
+    assert.deepEqual(candles.json, { candles: [] });
+  });
 });
 
 /* ------------------------------------------------------------------ queries.ts with a fake node-postgres handle */

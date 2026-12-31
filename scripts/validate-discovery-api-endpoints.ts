@@ -162,6 +162,24 @@ async function main(): Promise<void> {
     assert.equal(body.error, "Asset not found");
   }
 
+  // 8b. local catalog with no Discovery database URL is 503, not an empty catalog.
+  {
+    delete process.env.DISCOVERY_DATABASE_URL;
+    const { GET: statusGET } = await import("../app/api/discovery/status/route");
+    const { GET: marketsGET } = await import("../app/api/discovery/markets/route");
+    const status = await statusGET(req("/api/discovery/status"));
+    const markets = await marketsGET(req("/api/discovery/markets"));
+    assert.equal(status.status, 503, `local unset status should 503, got ${status.status}`);
+    assert.equal(markets.status, 503, `local unset markets should 503, got ${markets.status}`);
+    const statusBody = await status.json() as { error?: string; markets?: unknown };
+    const marketsBody = await markets.json() as { error?: string; markets?: unknown };
+    assert.equal(statusBody.error, "DISCOVERY_DATABASE_URL is not configured.");
+    assert.equal(marketsBody.error, "DISCOVERY_DATABASE_URL is not configured.");
+    assert.equal(statusBody.markets, undefined);
+    assert.equal(marketsBody.markets, undefined);
+    process.env.DISCOVERY_DATABASE_URL = "postgresql://127.0.0.1:1/pairfi_discovery";
+  }
+
   // 9. hosted asset 404 from the discovery API stays 404, matching market detail.
   {
     process.env.VERCEL = "1";
@@ -183,6 +201,84 @@ async function main(): Promise<void> {
     const body = await res.json() as { error?: string };
     assert.equal(body.error, "Asset not found");
     assert.equal(netCalls.some((url) => url.includes("/assets/")), true);
+  }
+
+  // 10. hosted missing market swaps/candles stay 404, matching market detail.
+  {
+    const { GET: swapsGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route");
+    const { GET: candlesGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
+    const swaps = await swapsGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/swaps`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(swaps.status, 404, `hosted missing market swaps should 404, got ${swaps.status}`);
+    assert.equal((await swaps.json() as { error?: string }).error, "Market not found");
+    const candles = await candlesGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(candles.status, 404, `hosted missing market candles should 404, got ${candles.status}`);
+    assert.equal((await candles.json() as { error?: string }).error, "Market not found");
+  }
+
+  // 11. hosted oracle 503 stays unavailable, never rewritten as missing or empty.
+  {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      netCalls.push(String(input));
+      return new Response(JSON.stringify({ error: "discovery_read_unavailable" }), {
+        status: 503,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const { GET: assetGET } = await import("../app/api/discovery/assets/[address]/route");
+    const { GET: swapsGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route");
+    const asset = await assetGET(
+      req(`/api/discovery/assets/${VALID_ADDR}`) as any,
+      { params: Promise.resolve({ address: VALID_ADDR }) },
+    );
+    assert.equal(asset.status, 503, `hosted unavailable asset should 503, got ${asset.status}`);
+    assert.equal((await asset.json() as { error?: string }).error, "Discovery data is unavailable.");
+    const swaps = await swapsGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/swaps`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(swaps.status, 503, `hosted unavailable swaps should 503, got ${swaps.status}`);
+    assert.equal((await swaps.json() as { error?: string }).error, "Discovery data is unavailable.");
+  }
+
+  // 12. hosted Preview with no oracle URL fails closed on every catalog read.
+  {
+    delete process.env.PAIRFI_DISCOVERY_API_URL;
+    delete process.env.PAIRFI_DISCOVERY_API_TOKEN;
+    const cases: Array<[string, () => Promise<Response>]> = [
+      ["status", async () => (await import("../app/api/discovery/status/route")).GET(req("/api/discovery/status"))],
+      ["markets", async () => (await import("../app/api/discovery/markets/route")).GET(req("/api/discovery/markets"))],
+      ["asset", async () => (await import("../app/api/discovery/assets/[address]/route")).GET(
+        req(`/api/discovery/assets/${VALID_ADDR}`) as any,
+        { params: Promise.resolve({ address: VALID_ADDR }) },
+      )],
+      ["detail", async () => (await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/route")).GET(
+        req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}`) as any,
+        { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+      )],
+      ["swaps", async () => (await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route")).GET(
+        req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/swaps`) as any,
+        { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+      )],
+      ["candles", async () => (await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route")).GET(
+        req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m`) as any,
+        { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+      )],
+    ];
+    for (const [name, run] of cases) {
+      const res = await run();
+      assert.equal(res.status, 503, `hosted unconfigured ${name} should 503, got ${res.status}`);
+      const body = await res.json() as { error?: string; markets?: unknown; swaps?: unknown; candles?: unknown };
+      assert.equal(body.error, "Oracle discovery API is not configured", name);
+      assert.equal(body.markets, undefined, name);
+      assert.equal(body.swaps, undefined, name);
+      assert.equal(body.candles, undefined, name);
+    }
   }
 
   assert.equal(netCalls.every((url) => url.startsWith("https://oracle.example.test/")), true, `unexpected network: ${netCalls.join(", ")}`);

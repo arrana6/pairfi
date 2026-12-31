@@ -86,6 +86,7 @@ async function main(): Promise<void> {
     [
       "--import",
       "tsx",
+      "--input-type=module",
       "--eval",
       `
         await import(${JSON.stringify(join(root, "app/api/discovery/status/route.ts"))});
