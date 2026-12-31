@@ -101,7 +101,9 @@ const screenerHtml = renderToStaticMarkup(
   }),
 );
 assert.match(screenerHtml, /\/discovery\/assets\/0x1111111111111111111111111111111111111111/);
+assert.match(screenerHtml, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
 assert.match(screenerHtml, />Token</);
+assert.match(screenerHtml, />Quote</);
 assert.doesNotMatch(screenerHtml, /\$0\.00/);
 
 const screenerEmpty = renderToStaticMarkup(

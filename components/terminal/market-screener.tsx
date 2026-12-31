@@ -416,6 +416,29 @@ export function MarketScreener({
           );
         },
       },
+      {
+        id: "quote",
+        header: "Quote",
+        label: "Quote token",
+        priority: 3,
+        mobile: "secondary",
+        width: "4.75rem",
+        cell: (row) => {
+          const href = screenerRowTokenHref(row.quote.address);
+          if (!href) {
+            return <span className="pf-t-micro text-pf-fg-3">Quote unavailable</span>;
+          }
+          return (
+            <Link
+              href={href}
+              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
+              onClick={(event) => event.stopPropagation()}
+            >
+              Quote
+            </Link>
+          );
+        },
+      },
       ...(onTogglePick || onToggleSaved
         ? [
             {
@@ -523,7 +546,7 @@ export function MarketScreener({
         loadingRows={8}
         className="pf-screener"
         layout="scroll"
-        minWidth="88rem"
+        minWidth="93rem"
         density="compact"
         stickyHeader
         stickyFirstColumn
