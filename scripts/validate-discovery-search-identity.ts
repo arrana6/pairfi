@@ -11,13 +11,30 @@ import { CONTRACT_DISCOVERY_INDEXER_ENABLED } from "../lib/discovery/contract-cr
 import { DISCOVERY_HEAD_PUBLICATION_ENABLED } from "../lib/discovery/head-publication";
 import { LIVE_PRODUCTION_ACTIVATION_APPROVED } from "../lib/discovery/writer-controls";
 import { WRITER_FENCING_MIGRATION_APPLIED } from "../lib/discovery/writer-fence";
+import { resetContractLookupGuardForTests } from "../lib/discovery/ca-lookup-guard";
+import {
+  createSimulatedAdmissionStore,
+  resetDiscoveryRpcAdmissionForTests,
+  setDiscoveryRpcAdmissionStoreForTests,
+} from "../lib/discovery/ca-rpc-admission";
 import type { DiscoveryAssetRecord, DiscoveryMarketRecord } from "../lib/discovery/types";
 
 const CHAIN = 4663;
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const QUOTE = "0x2222222222222222222222222222222222222222";
 const POOL = `0x${"cd".repeat(32)}`;
-const ON = { DISCOVERY_CA_CHAIN_LOOKUP: "1" };
+const ON = {
+  DISCOVERY_CA_CHAIN_LOOKUP: "1",
+  DISCOVERY_RPC_ADMIT_LOOKUPS_PER_WINDOW: "10000",
+  DISCOVERY_RPC_ADMIT_CALLS_PER_WINDOW: "60000",
+  DISCOVERY_RPC_ADMIT_MAX_CONCURRENT: "32",
+};
+
+function admitOfflineLookups(): void {
+  resetContractLookupGuardForTests();
+  resetDiscoveryRpcAdmissionForTests();
+  setDiscoveryRpcAdmissionStoreForTests(createSimulatedAdmissionStore());
+}
 const WHEN = "2026-12-18T00:00:00.000Z";
 const SEEN = new Date("2026-05-22T17:58:25.000Z");
 
@@ -151,6 +168,7 @@ function empty() {
 }
 
 async function main() {
+  admitOfflineLookups();
   assert.notEqual(process.env.DISCOVERY_CA_CHAIN_LOOKUP, "1");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
   assert.equal(configuredContractSearchReader(), null);
@@ -186,6 +204,7 @@ async function main() {
   assert.notEqual(disabled.caSearch.outcome?.code, "A");
   assert.equal(disabledReader.log.length, 0);
 
+  admitOfflineLookups();
   const withMarket = reader({ calls: tokenCalls });
   const indexedHit = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -213,6 +232,7 @@ async function main() {
   assert.equal(withMarket.log.filter((line) => line.startsWith("code:")).length, 1);
   assert.equal(indexedHit.identity && indexedHit.identity.calls <= CA_LOOKUP_MAX_CALLS, true);
 
+  admitOfflineLookups();
   const bare = reader({ calls: tokenCalls });
   const unindexed = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -234,6 +254,7 @@ async function main() {
   assert.equal(unindexed.identity?.liquidityAssessed, false);
   assert.equal(unindexed.identity?.safetyAssessed, false);
 
+  admitOfflineLookups();
   const outage = reader({ chainId: "throw" });
   const failed = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -262,6 +283,7 @@ async function main() {
   assert.equal(missing.identity?.contractExists, null);
   assert.notEqual(missing.identity?.outcome.code, "A");
 
+  admitOfflineLookups();
   const partialReader = reader({ calls: { [DECIMALS]: abiUint(18), [SYMBOL]: "revert", [NAME]: "revert" } });
   const partial = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -321,6 +343,7 @@ async function main() {
   assert.equal(text.markets.length, 1);
   assert.equal(textReader.log.length, 0);
 
+  admitOfflineLookups();
   const noCode = reader({ code: "0x" });
   const absentCode = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -336,6 +359,7 @@ async function main() {
   assert.notEqual(absentCode.caSearch.outcome?.code, "A");
   assert.equal(absentCode.markets.length, 0);
 
+  admitOfflineLookups();
   const slow = reader({ calls: tokenCalls, advanceClockMs: 300 });
   const timed = await searchDiscoveryApi(TOKEN, CHAIN, {
     env: ON,
@@ -356,4 +380,7 @@ async function main() {
 main().catch((err) => {
   console.error(err);
   process.exit(1);
+}).finally(() => {
+  resetContractLookupGuardForTests();
+  resetDiscoveryRpcAdmissionForTests();
 });
