@@ -12,14 +12,17 @@ import { fileURLToPath } from "node:url";
 
 export const WRITER_COMMIT_FENCE_MIGRATION_APPLIED = false;
 
-const discoveryDocs = join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery");
+const discoveryDocsFromModule = join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery");
 
-export const WRITER_COMMIT_FENCE_SQL = readFileSync(
-  join(discoveryDocs, "discovery-writer-commit-fence-v1.sql"),
-  "utf8",
-);
+function loadDiscoverySql(name: string): string {
+  try {
+    return readFileSync(join(process.cwd(), "docs/discovery", name), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return readFileSync(join(discoveryDocsFromModule, name), "utf8");
+}
 
-export const WRITER_COMMIT_FENCE_PRODUCTION_SQL = readFileSync(
-  join(discoveryDocs, "discovery-writer-commit-fence-v1-production.sql"),
-  "utf8",
-);
+export const WRITER_COMMIT_FENCE_SQL = loadDiscoverySql("discovery-writer-commit-fence-v1.sql");
+
+export const WRITER_COMMIT_FENCE_PRODUCTION_SQL = loadDiscoverySql("discovery-writer-commit-fence-v1-production.sql");

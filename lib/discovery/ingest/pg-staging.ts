@@ -13,10 +13,19 @@ import { assertNormalizedRecord, recordContentFingerprint, recordFingerprint } f
 import { refuseCanonicalWrite, type StagingWriteResult } from "./staging";
 import { DiscoveryIngestError, type NormalizedBlockRecord } from "./types";
 
-export const INGEST_STAGING_MIGRATION_SQL = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../../../docs/discovery/discovery-ingest-staging-v1.sql"),
-  "utf8",
-);
+function loadIngestStagingMigrationSql(): string {
+  try {
+    return readFileSync(join(process.cwd(), "docs/discovery/discovery-ingest-staging-v1.sql"), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "../../../docs/discovery/discovery-ingest-staging-v1.sql"),
+    "utf8",
+  );
+}
+
+export const INGEST_STAGING_MIGRATION_SQL = loadIngestStagingMigrationSql();
 
 const ALLOWED_DATABASE = "dexomo_ingest_staging_test";
 

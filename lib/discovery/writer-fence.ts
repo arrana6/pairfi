@@ -64,9 +64,9 @@ CREATE TABLE IF NOT EXISTS "DiscoveryCoverageSpan" (
 const WRITER_FENCE_MIGRATION_SQL_RELATIVE = "docs/discovery/discovery-writer-fence-v1.sql";
 
 /**
- * Webpack rewrites import.meta.url to the build machine path. Vercel then
- * looks for /vercel/build/docs/discovery/discovery-writer-fence-v1.sql, which
- * is absent from the serverless runtime. Prefer the packaged project-root file.
+ * Webpack rewrites import.meta.url to the build-machine path. On Vercel that
+ * becomes /vercel/build/docs/discovery/discovery-writer-fence-v1.sql, which is
+ * not present in the serverless runtime. Prefer the packaged project-root file.
  */
 function loadWriterFenceMigrationSql(): string {
   try {
