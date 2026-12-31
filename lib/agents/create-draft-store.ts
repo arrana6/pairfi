@@ -27,7 +27,8 @@ type DraftStorage = {
   removeItem(key: string): void;
 };
 
-const BLOCKED = /privateKey|Bearer\s|postgres(?:ql)?:\/\//i;
+/** Drop drafts that carry signing material, bearer tokens, or database URLs. */
+const BLOCKED = /private[\s_-]*key|Bearer\s|postgres(?:ql)?:\/\//i;
 
 export function parseCreateDraftRecord(input: unknown): CreateDraftRecord | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;

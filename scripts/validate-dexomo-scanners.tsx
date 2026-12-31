@@ -297,6 +297,47 @@ assert.equal(writeCreateDraft(storage, { version: 1, step: 3, templateId: "rwa-s
 assert.equal(parseCreateDraftRecord({ version: 1, step: 9, templateId: "rwa-scout" }), null);
 memory.set(CREATE_DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, step: 2, templateId: "rwa-scout", name: "x", instructions: "postgresql://secret", strategy: rwa.strategyConfig, schedulePreset: "hourly", enabled: true }));
 assert.equal(readCreateDraft(storage), null);
+assert.equal(
+  writeCreateDraft(storage, {
+    version: 1,
+    step: 2,
+    templateId: "rwa-scout",
+    name: "Early RWA Hunter",
+    instructions: `${rwa.instructions}\nprivateKey=0x${"ab".repeat(32)}`,
+    strategy: rwa.strategyConfig,
+    schedulePreset: rwa.schedulePreset,
+    enabled: true,
+  }),
+  false,
+);
+assert.equal(
+  parseCreateDraftRecord({
+    version: 1,
+    step: 2,
+    templateId: "rwa-scout",
+    name: "Early RWA Hunter",
+    instructions: `${rwa.instructions}\nprivate_key leaked`,
+    strategy: rwa.strategyConfig,
+    schedulePreset: rwa.schedulePreset,
+    enabled: true,
+  }),
+  null,
+);
+assert.equal(
+  parseCreateDraftRecord({
+    version: 1,
+    step: 2,
+    templateId: "rwa-scout",
+    name: "Early RWA Hunter",
+    instructions: `${rwa.instructions}\nprivate key leaked`,
+    strategy: rwa.strategyConfig,
+    schedulePreset: rwa.schedulePreset,
+    enabled: true,
+  }),
+  null,
+);
+assert.doesNotMatch(read("lib/agents/create-draft-store.ts"), /privateKey/);
+assert.match(read("lib/agents/create-draft-store.ts"), /private\[\\s_-\]\*key/);
 clearCreateDraft(storage);
 assert.equal(readCreateDraft(storage), null);
 

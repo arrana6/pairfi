@@ -177,6 +177,11 @@ for (const file of sources) {
     file.includes(`${path.sep}definitions${path.sep}`) ||
     file.includes(`${path.sep}notifications${path.sep}`);
   for (const pattern of executionBan) assert.doesNotMatch(source, pattern, `${file} matched ${pattern}`);
+  if (file.endsWith(`${path.sep}create-draft-store.ts`)) {
+    assert.match(source, /private\[\\s_-\]\*key/, "create drafts must still reject signing-material labels");
+    assert.match(source, /Bearer\\s/, "create drafts must still reject bearer tokens");
+    assert.match(source, /postgres/, "create drafts must still reject database URLs");
+  }
   if (!live) {
     for (const pattern of roadmapBan) {
       if (allowSameOriginFetch && (pattern.source === "fetch\\(" || pattern.source === "\\/api\\/")) continue;
