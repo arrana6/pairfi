@@ -204,6 +204,7 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   const compare = read("components/terminal/market-compare.tsx");
   assert.match(compare, /screenerTokenAddress/);
   assert.match(compare, /Open token detail/);
+  assert.match(compare, /tokenHref \? "Open token" : "Add key"/);
   assert.match(compare, /screenerRowTokenHref/);
   assert.match(compare, /No markets were invented/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);

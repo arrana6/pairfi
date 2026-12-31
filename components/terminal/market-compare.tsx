@@ -117,10 +117,12 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           id="compare-search"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder="Symbol, pool address, or market key"
+          placeholder="Symbol, contract, pool address, or market key"
           className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
-        <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1">Add key</button>
+        <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1">
+          {tokenHref ? "Open token" : "Add key"}
+        </button>
       </form>
       {tokenHref ? (
         <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
