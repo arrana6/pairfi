@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { activeChain } from "@/lib/chain/config";
-import { DYOR_MODE, dyorMissingContext, type DyorContext } from "@/lib/agents/live/dyor/context";
+import { DYOR_MODE, dyorMissingContext, dyorResearchChain, type DyorContext } from "@/lib/agents/live/dyor/context";
 import { isAgentAddress, normalizeAgentAddress } from "@/lib/agents/live/types";
 import { readAgentErrorResponse } from "@/lib/agents/visible-error";
 
@@ -20,6 +20,7 @@ type DyorReport = {
 };
 
 export function DyorAgentPanel({ context }: { context: DyorContext }) {
+  const researchChain = dyorResearchChain(activeChain.id);
   const [address, setAddress] = useState(context.baseToken ?? "");
   const [report, setReport] = useState<DyorReport | null>(null);
   const [message, setMessage] = useState<string | null>(dyorMissingContext({ ...context, baseToken: context.baseToken }));
@@ -35,7 +36,7 @@ export function DyorAgentPanel({ context }: { context: DyorContext }) {
     setLoading(true);
     setMessage(null);
     try {
-      const response = await fetch(`/api/intel/dyor/${activeChain.id}/${normalized}`);
+      const response = await fetch(`/api/intel/dyor/${researchChain.chainId}/${normalized}`);
       if (!response.ok) throw new Error(await readAgentErrorResponse(response, "DYOR is unavailable."));
       setReport((await response.json()) as DyorReport);
     } catch (err) {
@@ -49,6 +50,7 @@ export function DyorAgentPanel({ context }: { context: DyorContext }) {
   return (
     <section className="space-y-4" aria-label="DYOR Agent" data-agent-live="dyor" data-dyor-mode={DYOR_MODE}>
       <p className="text-sm text-muted-foreground">DYOR Agent is read-only. It researches a token or suggested pair and does not create, sign, or block a pair.</p>
+      {researchChain.notice ? <p className="text-sm text-amber-200">{researchChain.notice}</p> : null}
       <ContextLine context={context} />
       <label className="block text-sm">
         Token contract

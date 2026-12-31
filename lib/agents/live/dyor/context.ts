@@ -10,6 +10,15 @@ export type DyorContext = {
 
 export const DYOR_MODE = "read-only" as const;
 
+/** DYOR accepts Discovery 4663 and Native 46630 only. Other session chains read Discovery and say so. */
+export function dyorResearchChain(sessionChainId: number): { chainId: 4663 | 46630; notice: string | null } {
+  if (sessionChainId === 4663 || sessionChainId === 46630) return { chainId: sessionChainId, notice: null };
+  return {
+    chainId: 4663,
+    notice: `This session is on chain ${sessionChainId}. DYOR reads Discovery chain 4663 and does not invent a report for an unsupported chain.`,
+  };
+}
+
 export function dyorContextFromQuery(query: Record<string, string | string[] | undefined>): DyorContext {
   return {
     baseToken: oneAddress(query.baseToken),

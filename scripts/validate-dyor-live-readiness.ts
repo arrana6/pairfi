@@ -5,11 +5,13 @@
  * Run: node --import tsx scripts/validate-dyor-live-readiness.ts
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route";
 import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
 import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
+import { dyorResearchChain } from "../lib/agents/live/dyor/context";
 
 const token = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -78,6 +80,12 @@ async function main() {
   const unsupportedBody = (await unsupported.json()) as { code?: string };
   assert.equal(unsupported.status, 422);
   assert.equal(unsupportedBody.code, "UNSUPPORTED_CHAIN");
+  assert.deepEqual(dyorResearchChain(4663), { chainId: 4663, notice: null });
+  assert.deepEqual(dyorResearchChain(46630), { chainId: 46630, notice: null });
+  assert.equal(dyorResearchChain(31337).chainId, 4663);
+  assert.match(dyorResearchChain(31337).notice ?? "", /Discovery chain 4663/);
+  assert.match(readFileSync(new URL("../components/agents/live/dyor-panel.tsx", import.meta.url), "utf8"), /dyorResearchChain/);
+  assert.doesNotMatch(readFileSync(new URL("../components/agents/live/dyor-panel.tsx", import.meta.url), "utf8"), /\/api\/intel\/dyor\/\$\{activeChain\.id\}/);
 
   console.log("PASS dyor live readiness: real route status, no mocked success");
 }
