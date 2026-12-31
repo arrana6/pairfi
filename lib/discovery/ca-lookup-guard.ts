@@ -6,7 +6,6 @@
 import { createHash } from "node:crypto";
 import type { ReadOnlyChainProvider } from "@/lib/discovery/ca-chain-lookup";
 import type { SearchIdentityResult } from "@/lib/discovery/ca-search-integration";
-import { approvedDiscoveryTransportUrls } from "@/lib/discovery/venues";
 import {
   admitDiscoveryRpcLookup,
   leaseHasRpcBudget,
@@ -62,7 +61,7 @@ export function lookupProviderFingerprint(
   env: Record<string, string | undefined>,
   reader: ReadOnlyChainProvider,
 ): string {
-  const url = approvedDiscoveryTransportUrls(env)[0];
+  const url = env.DISCOVERY_RPC_URL?.trim();
   if (url) {
     const fallback = env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED === "1" ? "1" : "0";
     return `url:${createHash("sha256").update(`${url}|${fallback}`).digest("hex")}`;

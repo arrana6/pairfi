@@ -24,7 +24,7 @@ import {
   lookupProviderFingerprint,
 } from "@/lib/discovery/ca-lookup-guard";
 import { createReadOnlyContractReader } from "@/lib/discovery/ca-search-reader";
-import { approvedDiscoveryTransportUrls } from "@/lib/discovery/venues";
+import { isPublicRobinhoodRpc } from "@/lib/discovery/venues";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
 import type { RpcAdmissionStore } from "@/lib/discovery/ca-rpc-admission";
@@ -32,16 +32,19 @@ import type { RpcAdmissionStore } from "@/lib/discovery/ca-rpc-admission";
 /**
  * This constant is not read by `/api/search` or `/api/discovery/search`.
  * Both routes use configuredContractSearchReader. That function returns null
- * unless DISCOVERY_CA_CHAIN_LOOKUP is exactly "1", so neither route is
- * index-only while the other can read the chain. False records that this
- * build does not turn the gate on.
+ * unless DISCOVERY_CA_CHAIN_LOOKUP is exactly "1" and DISCOVERY_RPC_URL is set,
+ * so neither route is index-only while the other can read the chain. False
+ * records that this build does not turn the gate on.
  */
 export const CONTRACT_SEARCH_READER_CONFIGURED = false;
 
 export function configuredContractSearchReader(env: LookupEnv = process.env): ReadOnlyChainProvider | null {
   if (!caChainLookupEnabled(env)) return null;
-  const url = approvedDiscoveryTransportUrls(env)[0];
+  // Search identity reads DISCOVERY_RPC_URL only. Shared live RPC names and the
+  // public Robinhood endpoint are not inherited, even when the lookup gate is on.
+  const url = env.DISCOVERY_RPC_URL?.trim() ?? "";
   if (!url) return null;
+  if (isPublicRobinhoodRpc(url) && env.DISCOVERY_PUBLIC_RPC_FALLBACK_APPROVED !== "1") return null;
   try {
     return createReadOnlyContractReader({ url });
   } catch {

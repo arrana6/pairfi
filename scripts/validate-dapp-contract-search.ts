@@ -159,7 +159,8 @@ async function main() {
   assert.notEqual(process.env.DISCOVERY_CA_CHAIN_LOOKUP, "1");
   assert.equal(CONTRACT_SEARCH_READER_CONFIGURED, false);
   assert.equal(configuredContractSearchReader({}), null);
-  const dormant = configuredContractSearchReader(ON);
+  assert.equal(configuredContractSearchReader(ON), null);
+  const dormant = configuredContractSearchReader({ ...ON, DISCOVERY_RPC_URL: "https://rpc.example.test" });
   assert.equal(typeof dormant?.chainId, "function");
 
   const ui = readFileSync(new URL("../components/global-search.tsx", import.meta.url), "utf8");

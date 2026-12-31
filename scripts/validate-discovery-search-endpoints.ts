@@ -127,6 +127,18 @@ async function main(): Promise<void> {
   assert.equal(hostedInvalidBody.queryStatus, "invalid_address");
   assert.equal(calls.length, 0);
 
+  const { configuredContractSearchReader } = await import("../lib/discovery/ca-search-integration");
+  assert.equal(configuredContractSearchReader({ DISCOVERY_CA_CHAIN_LOOKUP: "1" }), null);
+  assert.equal(configuredContractSearchReader({
+    DISCOVERY_CA_CHAIN_LOOKUP: "1",
+    PAIRFI_LIVE_RPC_URL: "https://live.example.test",
+    ROBINHOOD_MAINNET_RPC_URL: "https://mainnet.example.test",
+  }), null);
+  assert.equal(configuredContractSearchReader({
+    DISCOVERY_CA_CHAIN_LOOKUP: "1",
+    DISCOVERY_RPC_URL: "https://rpc.mainnet.chain.robinhood.com",
+  }), null);
+
   console.log("validate-discovery-search-endpoints: both routes agree, no network");
 }
 
