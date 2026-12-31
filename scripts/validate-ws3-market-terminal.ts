@@ -22,6 +22,7 @@ import {
   windowsMissingOnAssetPayload,
 } from "../lib/terminal/asset-detail-model";
 import { discoveryAssetHref } from "../lib/terminal/market-ref";
+import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "../lib/terminal/screener-token-search";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (relative: string) => readFileSync(path.join(ROOT, relative), "utf8");
@@ -169,6 +170,22 @@ check("WS3 leaves shared GlobalSearch and package.json unchanged", () => {
 check("pool header links the base token to Discovery asset detail", () => {
   const workspace = read("components/terminal/market-workspace.tsx");
   assert.match(workspace, /href=\{links\.researchHref\}/);
+});
+
+check("screener CA search opens token detail without inventing a hit", () => {
+  assert.equal(screenerTokenAddress("USDG"), null);
+  assert.equal(screenerTokenAddress(`0x${"aa".repeat(32)}`), null);
+  assert.equal(screenerTokenAddress(TOKEN), TOKEN);
+  assert.equal(screenerTokenHref(TOKEN), `/discovery/assets/${TOKEN}`);
+  assert.equal(screenerRowTokenHref(null), null);
+  const page = read("app/(public)/discovery/page.tsx");
+  const screener = read("components/terminal/market-screener.tsx");
+  assert.match(page, /screenerTokenAddress/);
+  assert.match(page, /discoveryAssetHref\(token\)/);
+  assert.match(page, /Open token detail/);
+  assert.match(screener, /screenerRowTokenHref/);
+  assert.match(screener, /header: "Token"/);
+  assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
 
 check("WS3 did not edit Discovery API route handlers", () => {

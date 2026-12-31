@@ -9,6 +9,8 @@ import { MarketOverview } from "@/components/terminal/market-overview";
 import { MarketScreener } from "@/components/terminal/market-screener";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
 import { discoveryCompareHref, parseCompareKeys, toggleCompareKey } from "@/lib/terminal/compare";
+import { discoveryAssetHref } from "@/lib/terminal/market-ref";
+import { screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 import {
   SCREENER_BOARDS,
   SCREENER_VENUE_OPTIONS,
@@ -56,6 +58,7 @@ function DiscoveryWorkspace() {
   const venueId = screenerVenueParam(sp.get("venue"));
   const onlyNew = board === "new";
   const q = sp.get("q") ?? "";
+  const tokenSearchHref = screenerTokenHref(q);
   const minLiq = sp.get("minLiq") ?? "";
   const maxLiq = sp.get("maxLiq") ?? "";
   const minVol = sp.get("minVol") ?? "";
@@ -283,6 +286,16 @@ function DiscoveryWorkspace() {
             <p role="status" className="pf-t-sm m-0 text-pf-fg-2">That address or pool id is not valid.</p>
           ) : null}
 
+          {tokenSearchHref ? (
+            <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
+              Contract search.{" "}
+              <Link href={tokenSearchHref} className="text-pf-accent underline-offset-2 hover:underline">
+                Open token detail
+              </Link>
+              . Pool rows below stay limited to indexed markets. Missing figures are not filled in.
+            </p>
+          ) : null}
+
           {activeWindow === "1h" || activeWindow === "24h" || activeWindow === "7d" ? (
             <p role="note" className="pf-t-xs m-0 text-pf-fg-3">
               {activeFilterNote(activeWindow)}
@@ -414,6 +427,11 @@ function ScreenerDraftForms({
           className="ml-auto flex min-w-0 flex-1 basis-[14rem] items-center gap-2 sm:max-w-md"
           onSubmit={(e) => {
             e.preventDefault();
+            const token = screenerTokenAddress(draft);
+            if (token) {
+              router.push(discoveryAssetHref(token));
+              return;
+            }
             router.push(href({ q: draft.trim() || undefined }));
           }}
         >

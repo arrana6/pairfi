@@ -185,7 +185,7 @@ WS3 does not edit `package.json` or `components/global-search.tsx` so those file
 
 | Need | Why WS3 did not implement it here | Current independent path |
 | --- | --- | --- |
-| Header search: Enter on a contract address opens `/discovery/assets/:address` | Requires a `GlobalSearch` edit | Screener `q=` already searches the Discovery index. Token detail is `/discovery/assets/:address`. |
+| Header search: Enter on a contract address opens `/discovery/assets/:address` | Requires a `GlobalSearch` edit | Screener search on `/discovery` opens token detail for a 20-byte contract. Header `GlobalSearch` stays unchanged. |
 | Header search rows: liquidity / 24h volume labels | Same shared component | Pool screener and token detail already show those fields from Discovery APIs. |
 | `package.json` scripts `validate:ws3-market-terminal` | Shared manifest | Run `node --import tsx scripts/validate-ws3-market-terminal.ts` and `node --import tsx scripts/validate-ws3-market-terminal-ui.tsx`. |
 

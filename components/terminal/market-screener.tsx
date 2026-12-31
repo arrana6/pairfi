@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import type { ActiveSort } from "@/components/terminal-ui";
 import type { DiscoveryMarketRow } from "@/hooks/use-api";
 import { formatCount, formatUsd, formatUsdPrice } from "@/lib/format";
@@ -41,6 +42,7 @@ import {
   type ScreenerBoard,
   type ScreenerPresent,
 } from "./market-screener-model";
+import { screenerRowTokenHref, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 
 export type MarketScreenerProps = {
   markets: readonly DiscoveryMarketRow[] | undefined;
@@ -391,6 +393,29 @@ export function MarketScreener({
         width: "3.75rem",
         cell: (row) => <AgeCell createdAt={row.createdAt} />,
       },
+      {
+        id: "token",
+        header: "Token",
+        label: "Token detail",
+        priority: 2,
+        mobile: "secondary",
+        width: "4.5rem",
+        cell: (row) => {
+          const href = screenerRowTokenHref(row.base.address);
+          if (!href) {
+            return <span className="pf-t-micro text-pf-fg-3">Token unavailable</span>;
+          }
+          return (
+            <Link
+              href={href}
+              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
+              onClick={(event) => event.stopPropagation()}
+            >
+              Token
+            </Link>
+          );
+        },
+      },
       ...(onTogglePick || onToggleSaved
         ? [
             {
@@ -463,9 +488,11 @@ export function MarketScreener({
   const filteredEmpty = Boolean(
     query || onlyNew || venueLabelActive || activityWindow || (!rankingUnavailable && (board === "volume" || board === "trending" || board === "gainers" || board === "losers")),
   );
+  const tokenHref = screenerTokenHref(query);
   const emptyFilterHint = [
     invalidQuery ? "Invalid address or pool id." : null,
     !invalidQuery && query ? `No pools match “${query}”.` : null,
+    tokenHref ? "Open the token page for this contract. Missing index data stays unavailable." : null,
     venueLabelActive ? `Venue: ${venueLabelActive}.` : null,
     activityWindow ? activeFilterNote(activityWindow) : null,
   ]
@@ -496,7 +523,7 @@ export function MarketScreener({
         loadingRows={8}
         className="pf-screener"
         layout="scroll"
-        minWidth="84rem"
+        minWidth="88rem"
         density="compact"
         stickyHeader
         stickyFirstColumn

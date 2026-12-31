@@ -7,6 +7,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import { DiscoveryAssetMarkets } from "../components/terminal/discovery-asset-markets";
+import { MarketScreener } from "../components/terminal/market-screener";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const QUOTE = "0x2222222222222222222222222222222222222222";
@@ -90,5 +91,24 @@ const empty = renderToStaticMarkup(
 );
 assert.match(empty, /TOKEN DISCOVERED/);
 assert.doesNotMatch(empty, /\$0/);
+
+const screenerHtml = renderToStaticMarkup(
+  h(MarketScreener, {
+    markets: [v2],
+    query: TOKEN,
+  }),
+);
+assert.match(screenerHtml, /\/discovery\/assets\/0x1111111111111111111111111111111111111111/);
+assert.match(screenerHtml, />Token</);
+assert.doesNotMatch(screenerHtml, /\$0\.00/);
+
+const screenerEmpty = renderToStaticMarkup(
+  h(MarketScreener, {
+    markets: [],
+    query: TOKEN,
+  }),
+);
+assert.match(screenerEmpty, /Open the token page for this contract/);
+assert.doesNotMatch(screenerEmpty, /\$0/);
 
 console.log("validate-ws3-market-terminal-ui: ok");
