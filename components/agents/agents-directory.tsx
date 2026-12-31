@@ -13,8 +13,10 @@ import {
 import { AGENT_TEMPLATES } from "@/lib/agents/definitions/templates";
 import { AgentStatusBadge } from "@/components/agents/agent-status";
 import { MyAgentsSection } from "@/components/agents/definitions/my-agents";
+import { ScannerStatusPanel } from "@/components/agents/scanner-status";
 import { SectionNav } from "@/components/shell/section-nav";
 import type { MyAgentCard } from "@/lib/agents/definitions/service";
+import type { ScannerStatusReport } from "@/lib/agents/scanner-capability";
 import { AGENT_SECTIONS } from "@/lib/product/shell-nav";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
@@ -30,10 +32,12 @@ export function AgentsDirectory({
   mine = [],
   renderControls,
   personal,
+  scanners = [],
 }: {
   mine?: readonly MyAgentCard[];
   renderControls?: (agent: MyAgentCard) => ReactNode;
   personal?: ReactNode;
+  scanners?: readonly ScannerStatusReport[];
 }) {
   return (
     <div className="space-y-8 pb-24 lg:pb-0">
@@ -76,6 +80,8 @@ export function AgentsDirectory({
         Research and Scanners open the existing DYOR and Pair Scout pages. Trade Copilot and Auto Pilot stay disabled.
         The paper-agent draft is not copied into this shell, so nothing here can simulate a fill or sign.
       </p>
+
+      {scanners.length > 0 ? <ScannerStatusPanel reports={scanners} /> : null}
 
       {personal ?? <MyAgentsSection agents={mine} renderControls={renderControls} />}
 
@@ -122,18 +128,17 @@ function WatchersAndHunters() {
           Watchers &amp; Hunters
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Template agents that continuously observe Discovery markets, score opportunities with evidence, and deep-link
-          into Terminal. Create one here, then manage runs under My Agents. Execution stays locked.
+          Saved read-only templates for Discovery markets. Creating one requires sign-in. Scans run only when the agents
+          worker is active. This page does not start that worker. Execution stays locked.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3" data-agent-layout="stack-until-md">
         {hunters.map((hunter) => {
-          const poolWatcher = hunter.id === "momentum-scout";
           const launchFilter = hunter.id === "new-launch-hunter";
           return (
           <Link
             key={hunter.id}
-            href={poolWatcher ? "/agents/create?template=pool-watcher" : launchFilter ? "/agents/create?template=new-launch-filter" : `/agents/create?template=${encodeURIComponent(hunter.id)}`}
+            href={`/agents/create?template=${encodeURIComponent(hunter.id)}`}
             data-hunter-card={hunter.id}
             className="flex h-full flex-col gap-3 rounded-md border border-primary/25 bg-card p-4 transition-colors hover:border-primary/50"
           >
@@ -142,19 +147,61 @@ function WatchersAndHunters() {
                 <Radar className="size-4" aria-hidden />
               </span>
               <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-                Template
+                Sign in · worker
               </span>
             </div>
             <div className="min-w-0">
-              <h3 className="text-base font-semibold tracking-tight">{poolWatcher ? "Pool Watcher" : launchFilter ? "New Launch Filter" : hunter.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{poolWatcher ? "Watch one Discovery market with the Momentum Scout engine. This is an agent, not the browser Watchlist." : launchFilter ? "Watch young Discovery markets with the New Launch Hunter engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue." : hunter.description}</p>
+              <h3 className="text-base font-semibold tracking-tight">{hunter.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{launchFilter ? "Watch young Discovery markets with the New Launch Hunter engine. New Launch Filter is the market-page alias for this same engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue." : hunter.description}</p>
             </div>
             <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-2.5 text-sm text-[#07090D]">
-              {poolWatcher ? "Create Pool Watcher" : launchFilter ? "Create New Launch Filter" : "Create agent"}
+              Create agent
             </span>
           </Link>
           );
         })}
+        <Link
+          href="/agents/create?template=pool-watcher"
+          data-hunter-card="pool-watcher"
+          className="flex h-full flex-col gap-3 rounded-md border border-primary/25 bg-card p-4 transition-colors hover:border-primary/50"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+              <Radar className="size-4" aria-hidden />
+            </span>
+            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              Sign in · worker
+            </span>
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight">Pool Watcher</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Watch one Discovery market with the Momentum Scout engine. This is an agent, not the browser Watchlist. Saving requires sign-in. Scanning requires the agents worker.</p>
+          </div>
+          <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-2.5 text-sm text-[#07090D]">
+            Create Pool Watcher
+          </span>
+        </Link>
+        <Link
+          href="/agents/create?template=new-launch-filter"
+          data-hunter-card="new-launch-filter"
+          className="flex h-full flex-col gap-3 rounded-md border border-primary/25 bg-card p-4 transition-colors hover:border-primary/50"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <span className="flex size-8 items-center justify-center rounded-md border border-primary/30 bg-primary/10 text-primary">
+              <Radar className="size-4" aria-hidden />
+            </span>
+            <span className="rounded-md border border-primary/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+              Sign in · worker
+            </span>
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold tracking-tight">New Launch Filter</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Watch young Discovery markets with the New Launch Hunter engine. This is an agent, not the browser Watchlist and not Pool Watcher. It does not cover a bonding-curve venue.</p>
+          </div>
+          <span className="mt-auto inline-flex h-8 w-fit items-center rounded-lg bg-white hover:bg-[#E7E9ED] px-2.5 text-sm text-[#07090D]">
+            Create New Launch Filter
+          </span>
+        </Link>
         <Link
           href="/agents/create?template=custom"
           data-hunter-card="custom"

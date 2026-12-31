@@ -152,6 +152,7 @@
     "validate:discovery-database": "node --import tsx scripts/validate-discovery-database.ts",
     "validate:preview-host-boundaries": "node --import tsx scripts/validate-preview-host-boundaries.ts",
     "validate:agentic-terminal-smoke": "node --import tsx scripts/validate-agentic-terminal-smoke.ts",
+    "validate:dexomo-scanners": "node --import tsx scripts/validate-dexomo-scanners.tsx",
     "validate:pool-watcher-evidence": "node --import tsx scripts/validate-pool-watcher-evidence.ts",
     "validate:new-launch-filter": "node --import tsx scripts/validate-new-launch-filter.ts",
     "validate:agent-feedback-v0": "node --import tsx scripts/validate-agent-feedback-v0.ts",

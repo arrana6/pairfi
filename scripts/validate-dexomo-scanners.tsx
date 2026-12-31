@@ -1,0 +1,205 @@
+/**
+ * DEXOMO agents and scanners: capability, create-seed, honest status, and secret-free reports.
+ * Fixture env only. No database socket, no worker start, no chain write.
+ *
+ * Run: node --import tsx scripts/validate-dexomo-scanners.tsx
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AgentsDirectory } from "../components/agents/agents-directory";
+import { ScannerStatusPanel } from "../components/agents/scanner-status";
+import { seedFromCreateQuery } from "../lib/agents/create-seed";
+import { parseDraft, parseTemplateId } from "../lib/agents/definitions/draft";
+import { getTemplate } from "../lib/agents/definitions/templates";
+import {
+  SCANNER_IDS,
+  reportAllScannerStatuses,
+  reportScannerStatus,
+  scannerStatusContainsSecret,
+  validateScannerRuntimeConfig,
+} from "../lib/agents/scanner-capability";
+import { parseMarketScope } from "../lib/terminal/market-scope";
+
+const root = process.cwd();
+const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+const asset = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const quote = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const pool = "0x3333333333333333333333333333333333333333";
+const marketKey = `4663:uniswap-v3:${pool}`;
+
+function html(node: React.ReactElement) {
+  return renderToStaticMarkup(node);
+}
+
+assert.deepEqual([...SCANNER_IDS], [
+  "pair-scout",
+  "dyor",
+  "rwa-scout",
+  "whale-watcher",
+  "pair-hunter",
+  "new-launch-hunter",
+  "momentum-scout",
+  "pool-watcher",
+]);
+
+const poolTemplate = parseTemplateId("pool-watcher");
+assert.equal(poolTemplate.ok, true);
+assert.equal(poolTemplate.ok ? poolTemplate.value : null, "momentum-scout");
+const launchTemplate = parseTemplateId("new-launch-filter");
+assert.equal(launchTemplate.ok, true);
+assert.equal(launchTemplate.ok ? launchTemplate.value : null, "new-launch-hunter");
+assert.equal(parseTemplateId("not-a-template").ok, false);
+
+const poolSeed = seedFromCreateQuery({
+  template: "pool-watcher",
+  marketKey,
+  asset,
+  quote,
+  pair: "AAA/BBB",
+  window: "24h",
+});
+assert.ok(poolSeed);
+assert.equal(poolSeed.templateId, "momentum-scout");
+assert.equal(poolSeed.name, "Pool Watcher");
+assert.equal(parseMarketScope(poolSeed.instructions)?.href, `/discovery/markets/4663/uniswap-v3/${pool}`);
+
+const launchSeed = seedFromCreateQuery({
+  template: "new-launch-filter",
+  marketKey,
+  asset,
+  quote,
+  pair: "AAA/BBB",
+});
+assert.ok(launchSeed);
+assert.equal(launchSeed.templateId, "new-launch-hunter");
+assert.equal(parseMarketScope(launchSeed.instructions)?.window, "24h");
+
+const hunterSeed = seedFromCreateQuery({
+  template: "whale-watcher",
+  marketKey,
+  asset,
+  quote,
+  pair: "AAA/BBB",
+});
+assert.ok(hunterSeed);
+assert.equal(hunterSeed.templateId, "whale-watcher");
+assert.equal(parseMarketScope(hunterSeed.instructions)?.asset, asset);
+
+const dropped = seedFromCreateQuery({
+  template: "rwa-scout",
+  marketKey,
+  asset,
+  quote,
+});
+assert.ok(dropped);
+assert.equal(parseMarketScope(dropped.instructions), null);
+assert.match(dropped.notice ?? "", /not attached/);
+
+const refusedWindow = seedFromCreateQuery({
+  template: "whale-watcher",
+  marketKey,
+  asset,
+  quote,
+  pair: "AAA/BBB",
+  window: "5m",
+});
+assert.ok(refusedWindow);
+assert.equal(parseMarketScope(refusedWindow.instructions), null);
+assert.match(refusedWindow.notice ?? "", /not attached|not measured|window/i);
+
+assert.equal(seedFromCreateQuery({ template: "unknown" }), undefined);
+assert.equal(seedFromCreateQuery({}), undefined);
+
+const aliasDraft = parseDraft({
+  templateId: "pool-watcher",
+  name: "Pool Watcher",
+  instructions: getTemplate("momentum-scout").instructions,
+  strategyConfig: getTemplate("momentum-scout").strategyConfig,
+  schedulePreset: "every-5-minutes",
+  enabled: true,
+});
+assert.equal(aliasDraft.ok, true);
+assert.equal(aliasDraft.ok ? aliasDraft.value.templateId : null, "momentum-scout");
+
+const emptyEnv = {
+  PAIRFI_AGENTS_API_TOKEN: "super-secret-agents-token-value-32chars",
+  PAIRFI_NATIVE_API_TOKEN: "super-secret-native-token-value-32chars",
+  AGENTS_DATABASE_URL: "postgresql://agents:secret@127.0.0.1:5432/pairfi_agents",
+};
+const missing = validateScannerRuntimeConfig({});
+assert.equal(missing.ok, false);
+assert.ok(missing.issues.length > 0);
+assert.equal(missing.config.agentsApiConfigured, false);
+assert.equal(missing.config.nativeCatalogConfigured, false);
+
+const unsigned = reportAllScannerStatuses({ env: {}, signedIn: false });
+assert.equal(unsigned.length, 8);
+assert.equal(reportScannerStatus("pair-scout", { config: missing.config, signedIn: false }).availability, "unavailable");
+assert.equal(reportScannerStatus("dyor", { config: missing.config, signedIn: false }).availability, "unavailable");
+for (const id of ["rwa-scout", "whale-watcher", "pair-hunter", "new-launch-hunter", "momentum-scout", "pool-watcher"] as const) {
+  assert.equal(reportScannerStatus(id, { config: missing.config, signedIn: false }).availability, "auth-required");
+  assert.equal(reportScannerStatus(id, { config: missing.config, signedIn: true }).availability, "worker-required");
+}
+
+const configured = validateScannerRuntimeConfig({
+  PAIRFI_NATIVE_API_URL: "http://127.0.0.1:4173",
+  PAIRFI_NATIVE_API_TOKEN: "n".repeat(32),
+  PAIRFI_AGENTS_API_URL: "http://127.0.0.1:4174",
+  PAIRFI_AGENTS_API_TOKEN: "a".repeat(32),
+  AGENTS_DATABASE_URL: "postgresql://agents@127.0.0.1:5432/pairfi_agents",
+});
+assert.equal(configured.config.nativeCatalogConfigured, true);
+assert.equal(configured.config.agentsApiConfigured, true);
+assert.equal(reportScannerStatus("pair-scout", { config: configured.config, signedIn: false }).availability, "ready");
+assert.equal(reportScannerStatus("dyor", { config: configured.config, signedIn: false }).availability, "ready");
+
+for (const report of [...unsigned, ...reportAllScannerStatuses({ env: emptyEnv, signedIn: true })]) {
+  assert.equal(scannerStatusContainsSecret(report, emptyEnv), false);
+  assert.doesNotMatch(JSON.stringify(report), /super-secret|postgresql:\/\//);
+  assert.equal(report.readOnly, true);
+  assert.equal(report.canExecute, false);
+}
+
+const hosted = reportScannerStatus("rwa-scout", {
+  config: { nativeCatalogConfigured: false, agentsApiConfigured: false, agentsDatabaseConfigured: false, hostedPreview: true },
+  signedIn: true,
+});
+assert.equal(hosted.availability, "unavailable");
+
+const panel = html(<ScannerStatusPanel reports={unsigned} />);
+for (const name of ["Pair Scout", "DYOR", "RWA Scout", "Whale Watcher", "Pair Hunter", "New Launch Hunter", "Momentum Scout", "Pool Watcher"]) {
+  assert.match(panel, new RegExp(name));
+}
+assert.match(panel, /does not start that worker/);
+assert.match(panel, /Unavailable/);
+assert.match(panel, /Sign in required/);
+assert.doesNotMatch(panel, /writeContract|sendTransaction|privateKey/);
+
+const directory = html(
+  <AgentsDirectory scanners={unsigned} />,
+);
+assert.match(directory, /data-scanner-status="panel"/);
+assert.match(directory, /New Launch Hunter/);
+assert.match(directory, /Momentum Scout/);
+assert.match(directory, /Pool Watcher/);
+assert.match(directory, /RWA Scout/);
+assert.match(directory, /Whale Watcher/);
+assert.match(directory, /Pair Hunter/);
+assert.match(directory, /does not start that worker/);
+assert.doesNotMatch(directory, /continuously observe/);
+
+const createPage = read("app/(public)/agents/create/page.tsx");
+assert.match(createPage, /seedFromCreateQuery/);
+assert.match(createPage, /marketKey|searchParams/);
+assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
+assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);
+assert.doesNotMatch(read("lib/agents/scanner-capability.ts"), /startAgentWorker|agents:worker/);
+assert.doesNotMatch(read("components/agents/scanner-status.tsx"), /writeContract|sendTransaction/);
+
+const myAgents = read("components/agents/definitions/my-agents.tsx");
+assert.match(myAgents, /Waiting for the agents worker/);
+
+console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");

@@ -69,6 +69,15 @@ export function MyAgentsSection({
                 <div className="sm:col-span-2">
                   <Fact label="Latest result" value={agent.latestResult} />
                 </div>
+                {agent.latestResult === "Requested" ? (
+                  <div className="sm:col-span-2">
+                    <Fact
+                      label="Scan"
+                      value="Waiting for the agents worker. This request has not scanned yet."
+                      wrap
+                    />
+                  </div>
+                ) : null}
               </dl>
               {agent.marketHref ? (
                 <Link href={agent.marketHref} className="text-sm text-primary">

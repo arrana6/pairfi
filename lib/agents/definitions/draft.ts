@@ -1,7 +1,8 @@
 import { parseSchedulePreset, type ValidationResult } from "@/lib/agents/definitions/schedule";
 import { parseStrategyConfig } from "@/lib/agents/definitions/strategy";
 import { getTemplate } from "@/lib/agents/definitions/templates";
-import { TEMPLATE_IDS, type AgentDraft, type TemplateId } from "@/lib/agents/definitions/types";
+import type { AgentDraft, TemplateId } from "@/lib/agents/definitions/types";
+import { resolveProductTemplateId } from "@/lib/agents/new-launch-filter";
 
 const NAME_MAX = 80;
 const INSTRUCTIONS_MAX = 4000;
@@ -38,8 +39,9 @@ export function parseOwnerWallet(input: unknown): ValidationResult<string | null
 }
 
 export function parseTemplateId(input: unknown): ValidationResult<TemplateId> {
-  if (typeof input === "string" && (TEMPLATE_IDS as readonly string[]).includes(input)) {
-    return { ok: true, value: input as TemplateId };
+  if (typeof input === "string") {
+    const resolved = resolveProductTemplateId(input);
+    if (resolved) return { ok: true, value: resolved };
   }
   return { ok: false, issues: ["Choose a template."] };
 }
