@@ -123,9 +123,11 @@ async function main(): Promise<void> {
     const { GET } = await import("../app/api/discovery/status/route");
     const res = await GET(req("/api/discovery/status"));
     assert.equal(res.status, 200, `status returned ${res.status}`);
-    const b = await res.json() as Record<string, unknown>;
+    const b = await res.json() as { venues?: unknown; documented?: unknown; freshness?: { classification?: string }; markets?: unknown };
     assert.ok(Array.isArray(b.venues), "status.venues must be array");
     assert.ok(Array.isArray(b.documented), "status.documented must be array");
+    assert.equal(b.freshness?.classification, "unavailable", "empty checkpoints must not look current");
+    assert.equal(b.markets, 0);
   }
 
   // 2. markets list — 200
@@ -133,6 +135,8 @@ async function main(): Promise<void> {
     const { GET } = await import("../app/api/discovery/markets/route");
     const res = await GET(req("/api/discovery/markets"));
     assert.equal(res.status, 200, `markets returned ${res.status}`);
+    const body = await res.json() as { markets?: unknown[] };
+    assert.deepEqual(body.markets, []);
   }
 
   // 3. market detail — valid route, no market in fake db → 404
@@ -396,6 +400,70 @@ async function main(): Promise<void> {
       assert.equal(body.swaps, undefined, name);
       assert.equal(body.candles, undefined, name);
     }
+  }
+
+  // 13. hosted 200 reads keep empty history distinct from a missing market, and 6h rolls 1h.
+  {
+    process.env.VERCEL = "1";
+    process.env.PAIRFI_DISCOVERY_API_URL = "https://oracle.example.test/";
+    process.env.PAIRFI_DISCOVERY_API_TOKEN = "test-token";
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      netCalls.push(url);
+      if (url.includes("/candles?") && url.includes("interval=1h")) {
+        return new Response(JSON.stringify({
+          interval: "1h",
+          history: "partial-indexed",
+          candles: [
+            { t: "2026-11-24T06:00:00.000Z", o: "1", h: "2", l: "1", c: "1.5", oUsd: "1", hUsd: "2", lUsd: "1", cUsd: "1.5", volumeBase: "10", volumeQuote: "20", volumeUsd: "20", n: 2, buyCount: 1, sellCount: 1 },
+            { t: "2026-11-24T07:00:00.000Z", o: "1.5", h: "2", l: "1", c: "1.8", oUsd: "1.5", hUsd: "2", lUsd: "1", cUsd: "1.8", volumeBase: "10", volumeQuote: "20", volumeUsd: "20", n: 2, buyCount: 1, sellCount: 1 },
+          ],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (url.includes("/candles?")) {
+        return new Response(JSON.stringify({ interval: "5m", history: "partial-indexed", candles: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("/swaps?")) {
+        return new Response(JSON.stringify({ swaps: [], nextCursor: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ error: "not_found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const { GET: candlesGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
+    const { GET: swapsGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route");
+    const emptyCandles = await candlesGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/candles?interval=5m`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(emptyCandles.status, 200, `hosted empty candles should 200, got ${emptyCandles.status}`);
+    const emptyCandleBody = await emptyCandles.json() as { candles?: unknown[]; history?: string };
+    assert.deepEqual(emptyCandleBody.candles, []);
+    assert.equal(emptyCandleBody.history, "partial-indexed");
+    const emptySwaps = await swapsGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/swaps`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(emptySwaps.status, 200, `hosted empty swaps should 200, got ${emptySwaps.status}`);
+    assert.deepEqual(await emptySwaps.json(), { swaps: [], nextCursor: null });
+    const rolled = await candlesGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${HOUR_POOL}/candles?interval=6h`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: HOUR_POOL }) },
+    );
+    assert.equal(rolled.status, 200, `hosted 6h rollup should 200, got ${rolled.status}`);
+    const rolledBody = await rolled.json() as { interval?: string; history?: string; candles?: Array<{ t?: string; n?: number }> };
+    assert.equal(rolledBody.interval, "6h");
+    assert.equal(rolledBody.history, "partial-indexed");
+    assert.equal(rolledBody.candles?.length, 1);
+    assert.equal(rolledBody.candles?.[0]?.t, "2026-11-24T06:00:00.000Z");
+    assert.equal(rolledBody.candles?.[0]?.n, 4);
   }
 
   assert.equal(netCalls.every((url) => url.startsWith("https://oracle.example.test/")), true, `unexpected network: ${netCalls.join(", ")}`);
