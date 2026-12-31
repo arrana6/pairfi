@@ -126,6 +126,11 @@ async function main(): Promise<void> {
     const emptyBody = await empty.json() as { candles?: unknown[]; history?: string };
     assert.deepEqual(emptyBody.candles, []);
     assert.equal(emptyBody.history, "partial-indexed");
+    const missingSixHour = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=6h`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(missingSixHour.status, 404, `missing market 6h candles should 404, got ${missingSixHour.status}`);
   }
 
   // 6. swaps — missing market is 404, not an empty trade list
@@ -222,6 +227,12 @@ async function main(): Promise<void> {
     );
     assert.equal(candles.status, 404, `hosted missing market candles should 404, got ${candles.status}`);
     assert.equal((await candles.json() as { error?: string }).error, "Market not found");
+    const sixHour = await candlesGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=6h`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(sixHour.status, 404, `hosted missing market 6h candles should 404, got ${sixHour.status}`);
+    assert.equal((await sixHour.json() as { error?: string }).error, "Market not found");
   }
 
   // 11. hosted oracle 503 stays unavailable, never rewritten as missing or empty.
