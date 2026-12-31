@@ -45,7 +45,9 @@ type Route =
   | { kind: 'asset'; address: string }
   | { kind: 'detail'; id: string }
   | { kind: 'swaps'; id: string; cursor: string | null; limit: number; minUsd: number | null }
-  | { kind: 'candles'; id: string; interval: string; limit: number };
+  | { kind: 'candles'; id: string; interval: string; limit: number }
+  | { kind: 'contract'; address: string }
+  | { kind: 'market-evidence'; id: string };
 
 /** Pure routing + parameter validation. Throws RequestError (400) for a malformed request; null for an unknown path. */
 function resolveRoute(url: URL): Route | null {
@@ -55,6 +57,10 @@ function resolveRoute(url: URL): Route | null {
   if (p === '/status') return { kind: 'status' };
   if (p === '/markets') { parseMarketsQuery(sp); return { kind: 'markets' }; }
   if (/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p)) return { kind: 'asset', address: p.split('/')[2] };
+  const contract = p.match(/^\/contracts\/(0x[a-fA-F0-9]{40})$/);
+  if (contract) return { kind: 'contract', address: contract[1] };
+  const evidence = p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})\/evidence$/);
+  if (evidence) return { kind: 'market-evidence', id: `${evidence[1]}:${evidence[2]}:${evidence[3].toLowerCase()}` };
   const market = p.match(/^\/markets\/(4663)\/(uniswap-v[234])\/(0x[0-9a-fA-F]{40}|0x[0-9a-fA-F]{64})(?:\/(swaps|candles))?$/);
   if (!market) return null;
   const id = `${market[1]}:${market[2]}:${market[3].toLowerCase()}`;
@@ -123,6 +129,8 @@ export function createDiscoveryHandler({ token, pool, query, limits: overrides, 
       case 'swaps': value=await query.swaps(client,route.id,route.cursor,route.limit,route.minUsd);break;
       case 'candles': value=await query.candles(client,route.id,route.interval,route.limit);break;
       case 'detail': value=await query.detail(client,route.id);break;
+      case 'contract': value=await query.contract(client,route.address);break;
+      case 'market-evidence': value=await query.marketEvidence(client,route.id);break;
     }
     if(expired)return;
     await client.query('COMMIT');send(value===null?404:200,value===null?{error:'not_found'}:value);

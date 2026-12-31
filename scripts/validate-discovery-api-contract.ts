@@ -97,6 +97,8 @@ function fakeQuery(workMs = 0) {
       swaps: (_db: unknown, ...a: unknown[]) => work("swaps", a, { swaps: [], nextCursor: null }),
       candles: (_db: unknown, ...a: unknown[]) => work("candles", a, { candles: [] }),
       detail: (_db: unknown, ...a: unknown[]) => work("detail", a, { market: {} }),
+      contract: (_db: unknown, ...a: unknown[]) => work("contract", a, { address: BASE }),
+      marketEvidence: (_db: unknown, ...a: unknown[]) => work("marketEvidence", a, { id: `4663:uniswap-v2:${POOL}` }),
     },
   };
 }
@@ -360,6 +362,30 @@ describe("P4 query-parameter contracts", () => {
     assert.deepEqual(swaps.json, { swaps: [], nextCursor: null });
     assert.equal(candles.status, 200);
     assert.deepEqual(candles.json, { candles: [] });
+  });
+  it("live server.ts uses the contract handler and never coerces an unknown candle interval to 5m", async () => {
+    const { readFileSync } = await import("node:fs");
+    const server = readFileSync(new URL("./discovery-api/server.ts", import.meta.url), "utf8");
+    assert.match(server, /createDiscoveryHandler/);
+    assert.doesNotMatch(server, /\['1m','5m','1h','1d'\]\.includes\(sp\.get\('interval'\)/);
+    assert.doesNotMatch(server, /: '5m'/);
+  });
+  it("handler rejects an unknown candle interval with 400 and never queries 5m instead", async () => {
+    const { handler, fq, fp } = makeHandler();
+    const reply = await call(handler, market("candles?interval=6h"));
+    assert.equal(reply.status, 400);
+    assert.equal(reply.json.error, "invalid_interval");
+    assert.equal(fq.calls.length, 0);
+    assert.equal(fp.stats.connects, 0);
+  });
+  it("handler keeps contract and market-evidence reads on the live route table", async () => {
+    const { handler, fq } = makeHandler();
+    const contract = await call(handler, `/contracts/${BASE}`);
+    assert.equal(contract.status, 200);
+    assert.equal(fq.calls.at(-1)?.fn, "contract");
+    const evidence = await call(handler, `/markets/4663/uniswap-v2/${POOL}/evidence`);
+    assert.equal(evidence.status, 200);
+    assert.equal(fq.calls.at(-1)?.fn, "marketEvidence");
   });
 });
 

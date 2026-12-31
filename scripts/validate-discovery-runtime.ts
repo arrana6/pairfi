@@ -83,11 +83,14 @@ async function main() {
   assert.equal(indexer.includes("eth_getBlockReceipts"), false);
   assert.equal(indexer.includes("trace_block"), false);
   const server = readFileSync(new URL("./discovery-api/server.ts", import.meta.url), "utf8");
-  assert.equal(server.includes("query.status"), true);
-  assert.equal(server.includes("query.contract"), true);
-  assert.equal(server.includes("query.marketEvidence"), true);
-  assert.equal(server.includes("planDiscoveryRead"), true);
+  const handler = readFileSync(new URL("./discovery-api/handler.ts", import.meta.url), "utf8");
+  assert.equal(server.includes("createDiscoveryHandler"), true);
   assert.equal(server.includes("server.listen"), true);
+  assert.equal(server.includes("?sp.get('interval')!:'5m'"), false);
+  assert.equal(handler.includes("query.status"), true);
+  assert.equal(handler.includes("query.contract"), true);
+  assert.equal(handler.includes("query.marketEvidence"), true);
+  assert.equal(handler.includes("parseCandlesQuery"), true);
 
   let disabledCalls = 0;
   const disabled = await executeIndexerWindow({
