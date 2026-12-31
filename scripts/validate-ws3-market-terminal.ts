@@ -158,6 +158,8 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /← Terminal/);
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);
+  assert.match(markets, /screenerRowTokenHref\(row\.quote\.address\)/);
+  assert.match(markets, /header: "Quote"/);
   assert.doesNotMatch(workspace, /liquidityUsd \?\? 0/);
   assert.doesNotMatch(`${workspace}\n${markets}`, /volume24hUsd \?\? 0/);
   assert.doesNotMatch(`${workspace}\n${markets}`, /fixtureNotice|visualFixture|mock/i);

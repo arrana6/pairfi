@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import type { DiscoveryMarketRow } from "@/hooks/use-api";
 import { VenueBadge } from "@/components/discovery/venue-badge";
 import {
@@ -26,6 +27,7 @@ import {
   presentTrades24h,
 } from "@/lib/terminal/asset-detail-model";
 import { formatCount, formatDecimalString, formatUsd, formatUsdPrice } from "@/lib/format";
+import { screenerRowTokenHref } from "@/lib/terminal/screener-token-search";
 
 function presentUsd(present: { kind: "value"; value: string | number } | { kind: "unavailable"; reason: string }): {
   value: string | null;
@@ -173,6 +175,34 @@ export function DiscoveryAssetMarkets({
         },
       },
       {
+        id: "quote",
+        header: "Quote",
+        label: "Quote token",
+        priority: 3,
+        mobile: "secondary",
+        width: "6.5rem",
+        cell: (row) => {
+          const quoteHref = screenerRowTokenHref(row.quote.address);
+          const quoteSymbol = row.quote.symbol?.trim() || "Quote";
+          if (!quoteHref) {
+            return <span className="pf-t-xs text-pf-fg-3">{quoteSymbol}</span>;
+          }
+          return (
+            <span
+              className="flex items-center justify-end"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              <Link href={quoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                {quoteSymbol} token
+              </Link>
+            </span>
+          );
+        },
+      },
+      {
         id: "chart",
         header: "",
         label: "Chart this pool",
@@ -216,7 +246,7 @@ export function DiscoveryAssetMarkets({
       rowHref={(row) => assetMarketHref(row)}
       rowLabel={(row) => `${row.pair}, open pool`}
       layout="scroll"
-      minWidth="68rem"
+      minWidth="74rem"
       density="compact"
       stickyHeader
       stickyFirstColumn

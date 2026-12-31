@@ -81,6 +81,8 @@ assert.doesNotMatch(html, /\$0\.00/);
 assert.match(html, /\/discovery\/markets\/4663\/uniswap-v2\/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
 assert.match(html, /Charting/);
 assert.match(html, /Chart TEST\/WETH|Chart/);
+assert.match(html, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
+assert.match(html, /USDG token/);
 
 const empty = renderToStaticMarkup(
   h(DiscoveryAssetMarkets, {
