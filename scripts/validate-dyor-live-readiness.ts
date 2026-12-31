@@ -1,0 +1,85 @@
+/**
+ * Real DYOR and intelligence readiness. Calls the actual route handlers.
+ * Does not mock a successful upstream report. Secrets are not printed.
+ *
+ * Run: node --import tsx scripts/validate-dyor-live-readiness.ts
+ */
+import assert from "node:assert/strict";
+import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route";
+import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
+import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
+import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
+import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
+
+const token = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+function presence(key: string): boolean {
+  return Boolean(process.env[key]?.trim());
+}
+
+async function main() {
+  const config = {
+    agentsApiConfigured: agentsApiConfigured(),
+    intelligenceBackendMode: intelligenceBackendMode(),
+    presence: {
+      PAIRFI_AGENTS_API_URL: presence("PAIRFI_AGENTS_API_URL"),
+      PAIRFI_AGENTS_API_TOKEN: presence("PAIRFI_AGENTS_API_TOKEN"),
+      PAIRFI_INTELLIGENCE_API_URL: presence("PAIRFI_INTELLIGENCE_API_URL"),
+      PAIRFI_INTELLIGENCE_API_TOKEN: presence("PAIRFI_INTELLIGENCE_API_TOKEN"),
+      INTELLIGENCE_DATABASE_URL: presence("INTELLIGENCE_DATABASE_URL"),
+    },
+  };
+  console.log(JSON.stringify(config));
+
+  const upstream = await callAgentsApi({
+    method: "GET",
+    path: `/api/intel/dyor/4663/${token}?format=legacy&window=24h&external=0`,
+    previewHost: "127.0.0.1",
+    timeoutMs: 4000,
+  });
+  const dyor = await dyorGET(new Request(`http://127.0.0.1/api/intel/dyor/4663/${token}`), {
+    params: Promise.resolve({ chainId: "4663", address: token }),
+  });
+  const dyorBody = (await dyor.json()) as { error?: string; code?: string };
+  const health = await intelHealthGET(new Request("http://127.0.0.1/api/intelligence/health"));
+  const healthBody = (await health.json()) as { error?: string };
+
+  console.log(JSON.stringify({
+    upstreamStatus: upstream.status,
+    upstreamCode: upstream.body && typeof upstream.body === "object" && "code" in upstream.body ? upstream.body.code : null,
+    dyorStatus: dyor.status,
+    dyorCode: dyorBody.code ?? null,
+    dyorError: dyorBody.error ?? null,
+    healthStatus: health.status,
+    healthError: healthBody.error ?? null,
+  }));
+
+  const dyorStatus = reportScannerStatus("dyor", { config: readScannerRuntimeConfig(), signedIn: false });
+  if (!config.agentsApiConfigured) {
+    assert.equal(upstream.status, 503);
+    assert.equal(upstream.body && typeof upstream.body === "object" && "code" in upstream.body ? upstream.body.code : null, "AGENTS_API_NOT_CONFIGURED");
+    assert.equal(dyor.status, 503);
+    assert.equal(dyorBody.code, "AGENTS_API_NOT_CONFIGURED");
+    assert.equal(dyorBody.error, "Agents API is not configured.");
+    assert.equal(dyorStatus.availability, "unavailable");
+    assert.match(dyorStatus.detail, /agents API is not configured/i);
+  } else {
+    assert.notEqual(dyorBody.code, "AGENTS_API_NOT_CONFIGURED");
+  }
+
+  if (config.intelligenceBackendMode === "unavailable") {
+    assert.equal(health.status, 503);
+    assert.match(healthBody.error ?? "", /Fail closed/);
+  }
+
+  const unsupported = await dyorGET(new Request(`http://127.0.0.1/api/intel/dyor/31337/${token}`), {
+    params: Promise.resolve({ chainId: "31337", address: token }),
+  });
+  const unsupportedBody = (await unsupported.json()) as { code?: string };
+  assert.equal(unsupported.status, 422);
+  assert.equal(unsupportedBody.code, "UNSUPPORTED_CHAIN");
+
+  console.log("PASS dyor live readiness: real route status, no mocked success");
+}
+
+void main();

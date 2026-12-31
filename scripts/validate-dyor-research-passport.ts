@@ -144,7 +144,7 @@ async function main() {
 
   await test("Missing upstream service fails closed with a clear error", async () => {
     delete process.env.PAIRFI_AGENTS_API_URL;
-    const r = await routeGet("4663", TOKEN, `format=${RESEARCH_PASSPORT_VERSION}`); assert.equal(r.status, 503); assert.equal(r.body.code, "AGENTS_UNAVAILABLE");
+    const r = await routeGet("4663", TOKEN, `format=${RESEARCH_PASSPORT_VERSION}`); assert.equal(r.status, 503); assert.equal(r.body.code, "AGENTS_API_NOT_CONFIGURED");
     process.env.PAIRFI_AGENTS_API_URL = "https://agents.passport.invalid";
     globalThis.fetch = (async () => { throw new Error("connection refused"); }) as typeof fetch;
     assert.equal((await routeGet("4663", TOKEN, `format=${RESEARCH_PASSPORT_VERSION}`)).body.code, "AGENTS_UNAVAILABLE");

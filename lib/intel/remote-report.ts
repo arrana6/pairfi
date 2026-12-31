@@ -13,7 +13,9 @@ export async function readRemoteDyorReport(input: ReportRequest, previewHost: st
     // The request was already validated here; upstream validation disagreements are contract errors.
     if (result.status === 400 || result.status === 422) throw new ReportError(502, "INVALID_REPORT");
     if (result.status === 503 && result.body && typeof result.body === "object" && "code" in result.body) {
-      if (result.body.code === "SOURCE_UNAVAILABLE" || result.body.code === "EVIDENCE_UNAVAILABLE") throw new ReportError(503, result.body.code);
+      if (result.body.code === "SOURCE_UNAVAILABLE" || result.body.code === "EVIDENCE_UNAVAILABLE" || result.body.code === "AGENTS_API_NOT_CONFIGURED") {
+        throw new ReportError(503, result.body.code);
+      }
     }
     throw new ReportError(503, "AGENTS_UNAVAILABLE");
   }

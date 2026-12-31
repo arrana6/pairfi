@@ -44,7 +44,7 @@ const errorMessages = {
   INVALID_IDENTITY: "Invalid or inconsistent asset/market identity.", INVALID_WINDOW: "Unsupported window. Use 1h, 6h, 24h or 7d.", INVALID_QUESTION: "A question of 1–1000 characters is required.",
   UNSUPPORTED_CHAIN: "Supported chains are Native 46630 and Discovery 4663.", UNSUPPORTED_VENUE: "Unsupported venue for this chain.",
   AMBIGUOUS_MARKET: "Select an exact market using venue and poolId or marketKey.", MARKET_NOT_FOUND: "The authoritative market was not found.",
-  AGENTS_UNAVAILABLE: "Agents service is unavailable or unconfigured.", SOURCE_UNAVAILABLE: "The applicable market source is unavailable.",
+  AGENTS_UNAVAILABLE: "Agents service is unavailable or unconfigured.", AGENTS_API_NOT_CONFIGURED: "Agents API is not configured.", SOURCE_UNAVAILABLE: "The applicable market source is unavailable.",
   EVIDENCE_UNAVAILABLE: "No supported evidence is available for this question and window.", INVALID_REPORT: "The evidence service returned an incompatible or mismatched contract.",
   RATE_LIMITED: "Too many research requests. Retry shortly.",
 } as const;
