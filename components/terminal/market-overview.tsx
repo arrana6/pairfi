@@ -1,0 +1,285 @@
+"use client";
+
+import Link from "next/link";
+import { useDiscoveryMarkets, type DiscoveryMarketRow } from "@/hooks/use-api";
+import { formatCount, formatUsd, formatUsdPrice } from "@/lib/format";
+import {
+  ChangeCell,
+  EmptyState,
+  LoadingRows,
+  MetricValue,
+  PanelHeader,
+  UnavailableState,
+} from "@/components/terminal-ui";
+import {
+  present24hChange,
+  present24hVolumeUsd,
+  presentLiquidityUsd,
+  screenerPairSymbols,
+  venueLabel,
+} from "@/components/terminal/market-screener-model";
+import {
+  OVERVIEW_PAGE_NOTE,
+  RANKING_UNAVAILABLE_OVERVIEW,
+  discoveryAssetHref,
+  overviewMarketHref,
+  overviewRowsForBoard,
+  presentTrades24h,
+  rankOverviewActivity,
+  rankOverviewLiquidity,
+} from "@/components/terminal/market-overview-model";
+
+type BoardId = "trending" | "gainers" | "losers" | "volume";
+
+function OverviewRow({
+  row,
+  metric,
+}: {
+  row: DiscoveryMarketRow;
+  metric: "change" | "volume" | "liquidity" | "trades";
+}) {
+  const { baseSymbol, quoteSymbol } = screenerPairSymbols(row);
+  const marketHref = overviewMarketHref(row);
+  const assetHref = discoveryAssetHref(row.base?.address);
+  const change = present24hChange(row);
+  const volume = present24hVolumeUsd(row);
+  const liquidity = presentLiquidityUsd(row);
+  const trades = presentTrades24h(row);
+
+  return (
+    <li className="flex min-w-0 items-center justify-between gap-3 border-b border-pf-line py-2 last:border-b-0">
+      <div className="min-w-0">
+        {marketHref ? (
+          <Link href={marketHref} className="block truncate pf-t-sm font-medium text-pf-fg-1 underline-offset-2 hover:underline">
+            {baseSymbol}
+            <span className="text-pf-fg-3"> / {quoteSymbol}</span>
+          </Link>
+        ) : (
+          <p className="m-0 truncate pf-t-sm font-medium text-pf-fg-1">
+            {baseSymbol}
+            <span className="text-pf-fg-3"> / {quoteSymbol}</span>
+          </p>
+        )}
+        <p className="m-0 truncate pf-t-xs text-pf-fg-3">
+          {venueLabel(row.venueId, row.venueName)}
+          {assetHref ? (
+            <>
+              {" · "}
+              <Link href={assetHref} className="text-pf-accent underline-offset-2 hover:underline">
+                {baseSymbol} token
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        {metric === "change" ? (
+          <ChangeCell
+            value={change.kind === "value" ? change.value : null}
+            reason={change.kind === "unavailable" ? change.reason : undefined}
+          />
+        ) : null}
+        {metric === "volume" ? (
+          <MetricValue
+            value={volume.kind === "value" ? formatUsd(volume.value) : null}
+            reason={volume.kind === "unavailable" ? volume.reason : undefined}
+            size="sm"
+          />
+        ) : null}
+        {metric === "liquidity" ? (
+          <MetricValue
+            value={liquidity.kind === "value" ? formatUsd(liquidity.value) : null}
+            reason={liquidity.kind === "unavailable" ? liquidity.reason : undefined}
+            size="sm"
+          />
+        ) : null}
+        {metric === "trades" ? (
+          <MetricValue
+            value={trades.kind === "value" ? formatCount(trades.value) : null}
+            reason={trades.kind === "unavailable" ? trades.reason : undefined}
+            size="sm"
+          />
+        ) : null}
+        <p className="m-0 pf-t-xs text-pf-fg-3">
+          <MetricValue
+            value={row.priceUsd != null ? formatUsdPrice(row.priceUsd) : null}
+            reason={row.priceUsd == null ? "No USD price for this pool yet." : undefined}
+            size="sm"
+            tone="muted"
+          />
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function OverviewPanel({
+  title,
+  description,
+  href,
+  loading,
+  unavailable,
+  rankingUnavailable,
+  withholdUnranked,
+  rows,
+  metric,
+  emptyTitle,
+}: {
+  title: string;
+  description: string;
+  href: string;
+  loading: boolean;
+  unavailable: boolean;
+  rankingUnavailable?: boolean;
+  withholdUnranked?: boolean;
+  rows: readonly DiscoveryMarketRow[];
+  metric: "change" | "volume" | "liquidity" | "trades";
+  emptyTitle: string;
+}) {
+  return (
+    <section className="min-w-0 border border-pf-line bg-pf-ink-1 px-3 py-2">
+      <PanelHeader
+        title={title}
+        description={description}
+        level={3}
+        actions={
+          <Link href={href} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+            Open board
+          </Link>
+        }
+      />
+      {loading ? <LoadingRows rows={4} label={`Loading ${title}`} /> : null}
+      {!loading && unavailable ? (
+        <UnavailableState
+          compact
+          title={`${title} unavailable`}
+          description="Could not load Robinhood Chain pools. No figures were filled in."
+        />
+      ) : null}
+      {!loading && !unavailable && rankingUnavailable ? (
+        <p role="status" className="pf-t-xs m-0 mt-2 text-pf-fg-3">
+          {RANKING_UNAVAILABLE_OVERVIEW}
+        </p>
+      ) : null}
+      {!loading && !unavailable && withholdUnranked ? (
+        <EmptyState compact title={`${title} ranking unavailable`} description="Unranked markets are not listed on this board." />
+      ) : null}
+      {!loading && !unavailable && !withholdUnranked && rows.length === 0 ? (
+        <EmptyState compact title={emptyTitle} description="Nothing was invented for this list." />
+      ) : null}
+      {!loading && !unavailable && !withholdUnranked && rows.length > 0 ? (
+        <ul className="m-0 mt-1 list-none p-0">
+          {rows.map((row) => (
+            <OverviewRow key={row.marketKey} row={row} metric={metric} />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+function useBoard(board: BoardId) {
+  return useDiscoveryMarkets({
+    limit: "6",
+    sort: "new",
+    board,
+  });
+}
+
+/** Market overview fed only by existing Discovery list reads. */
+export function MarketOverview() {
+  const trending = useBoard("trending");
+  const gainers = useBoard("gainers");
+  const losers = useBoard("losers");
+  const volume = useBoard("volume");
+  const catalog = useDiscoveryMarkets({ limit: "20", sort: "new" });
+
+  const trendingView = overviewRowsForBoard(trending.data?.markets, trending.data?.ranking, "trending");
+  const gainersView = overviewRowsForBoard(gainers.data?.markets, gainers.data?.ranking, "gainers");
+  const losersView = overviewRowsForBoard(losers.data?.markets, losers.data?.ranking, "losers");
+  const volumeView = overviewRowsForBoard(volume.data?.markets, volume.data?.ranking, "volume");
+  const catalogRows = catalog.data?.markets ?? [];
+  const liquidityRows = rankOverviewLiquidity(catalogRows);
+  const activityRows = rankOverviewActivity(catalogRows);
+
+  return (
+    <section aria-label="Market overview" className="flex min-w-0 flex-col gap-3">
+      <PanelHeader
+        title="Market overview"
+        description="Indexed Robinhood Chain pools. Missing figures stay missing."
+        level={2}
+      />
+      <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <OverviewPanel
+          title="Trending"
+          description="Discovery trending board"
+          href="/discovery?board=trending"
+          loading={trending.isLoading}
+          unavailable={trending.isError || (!trending.data && !trending.isLoading)}
+          rankingUnavailable={trending.data?.ranking === "unavailable"}
+          rows={trendingView.rows}
+          metric="trades"
+          emptyTitle="No trending pools"
+        />
+        <OverviewPanel
+          title="Gainers"
+          description="Discovery gainers board"
+          href="/discovery?board=gainers"
+          loading={gainers.isLoading}
+          unavailable={gainers.isError || (!gainers.data && !gainers.isLoading)}
+          rankingUnavailable={gainers.data?.ranking === "unavailable"}
+          withholdUnranked={gainersView.withheld}
+          rows={gainersView.rows}
+          metric="change"
+          emptyTitle="No gainers"
+        />
+        <OverviewPanel
+          title="Losers"
+          description="Discovery losers board"
+          href="/discovery?board=losers"
+          loading={losers.isLoading}
+          unavailable={losers.isError || (!losers.data && !losers.isLoading)}
+          rankingUnavailable={losers.data?.ranking === "unavailable"}
+          withholdUnranked={losersView.withheld}
+          rows={losersView.rows}
+          metric="change"
+          emptyTitle="No losers"
+        />
+        <OverviewPanel
+          title="Volume"
+          description="Discovery volume board"
+          href="/discovery?board=volume"
+          loading={volume.isLoading}
+          unavailable={volume.isError || (!volume.data && !volume.isLoading)}
+          rankingUnavailable={volume.data?.ranking === "unavailable"}
+          rows={volumeView.rows}
+          metric="volume"
+          emptyTitle="No volume-ranked pools"
+        />
+        <OverviewPanel
+          title="Liquidity"
+          description="Reported USD liquidity on this catalog page"
+          href="/discovery"
+          loading={catalog.isLoading}
+          unavailable={catalog.isError || (!catalog.data && !catalog.isLoading)}
+          rows={liquidityRows}
+          metric="liquidity"
+          emptyTitle="No reported USD liquidity"
+        />
+        <OverviewPanel
+          title="Transaction activity"
+          description="Complete 24h trade counts on this catalog page"
+          href="/discovery"
+          loading={catalog.isLoading}
+          unavailable={catalog.isError || (!catalog.data && !catalog.isLoading)}
+          rows={activityRows}
+          metric="trades"
+          emptyTitle="No complete 24h trade counts"
+        />
+      </div>
+      <p role="note" className="pf-t-xs m-0 text-pf-fg-3">
+        {OVERVIEW_PAGE_NOTE}
+      </p>
+    </section>
+  );
+}

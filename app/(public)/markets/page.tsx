@@ -23,7 +23,7 @@ export default function MarketsPage() {
         <p className="kicker text-primary">Markets</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">DEXOMO markets</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Directory of DEXOMO market records. A figure is historical indexed data unless that row says the liquidity is verified live. Missing liquidity stays missing.
+          Native market terminal for DEXOMO records on Robinhood Chain Testnet. A figure is historical indexed data unless that row says the liquidity is verified live. Missing liquidity stays missing.
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           The preserved launch form remains at <Link href="/launch">/launch</Link>. Buy, sell, the bonding curve, and graduation stay on the pair page and are not enabled from this directory. Pair-page writes stay off in this shell.
@@ -32,13 +32,17 @@ export default function MarketsPage() {
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-md border bg-card p-4">
           <h2 className="text-sm font-medium">Robinhood Chain · {ROBINHOOD_CHAIN_ID}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Discovery pools. Historical indexed data. Open them from Terminal. They are not native DEXOMO markets.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Read-only DEX analytics for indexed pools. Historical indexed data. Open the Terminal overview and screener. They are not native DEXOMO markets.
+          </p>
           <Link href="/" className="mt-2 inline-flex text-sm underline-offset-2 hover:underline">Open Terminal</Link>
         </section>
         <section className="rounded-md border bg-card p-4">
           <h2 className="text-sm font-medium">Robinhood Chain Testnet · {ROBINHOOD_TESTNET_CHAIN_ID}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">DEXOMO-native records in the directory below. A row here is not a 4663 Discovery pool.</p>
-          <Link href="/agents" className="mt-2 inline-flex text-sm underline-offset-2 hover:underline">Research in Agents</Link>
+          <p className="mt-1 text-sm text-muted-foreground">DEXOMO-native records in the directory below. A row here is not a {ROBINHOOD_CHAIN_ID} pool. Open a pair or token from the table.</p>
+          <Link href="/pairs" className="mt-2 inline-flex text-sm underline-offset-2 hover:underline">Pairs</Link>
+          <span className="px-1.5 text-muted-foreground" aria-hidden="true">·</span>
+          <Link href="/agents" className="inline-flex text-sm underline-offset-2 hover:underline">Research in Agents</Link>
           <span className="px-1.5 text-muted-foreground" aria-hidden="true">·</span>
           <Link href="/portfolio" className="inline-flex text-sm underline-offset-2 hover:underline">Portfolio</Link>
         </section>
