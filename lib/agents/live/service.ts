@@ -72,6 +72,12 @@ function previewHost(): string {
   return agentsPreviewHost.getStore() ?? previewHostOverride ?? "pairfi-git-integration-pairfi-v1-agents-me-deb8.vercel.app";
 }
 
+/** Missing symbols stay unavailable. Pair Builder does not invent TOKEN or QUOTE tickers. */
+export function unreadPairSymbol(value: string | null | undefined): string {
+  const text = value?.trim();
+  return text ? text : "Symbol unavailable";
+}
+
 export type ScoutFeed = {
   available: boolean;
   reason: string | null;
@@ -217,9 +223,9 @@ export async function startPairBuilder(input: { baseToken: string; quoteAsset: s
     sourceAgent: suggestion ? "PAIR_SCOUT" : "PAIR_BUILDER",
     sourceSignals: suggestion?.signalData ?? { manual: true },
     baseToken,
-    baseSymbol: suggestion?.baseSymbol ?? "TOKEN",
+    baseSymbol: unreadPairSymbol(suggestion?.baseSymbol),
     quoteAsset,
-    quoteSymbol: suggestion?.quoteSymbol ?? "QUOTE",
+    quoteSymbol: unreadPairSymbol(suggestion?.quoteSymbol),
     category: suggestion?.category ?? "other",
     caller: input.caller,
     now,
@@ -289,9 +295,9 @@ async function createProposal(input: {
       sourceAgent: input.sourceAgent,
       sourceSignals: input.sourceSignals as Prisma.InputJsonValue,
       baseToken: input.baseToken,
-      baseSymbol: read.baseSymbol ?? input.baseSymbol,
+      baseSymbol: unreadPairSymbol(read.baseSymbol ?? input.baseSymbol),
       quoteAsset: input.quoteAsset,
-      quoteSymbol: read.quoteSymbol ?? input.quoteSymbol,
+      quoteSymbol: unreadPairSymbol(read.quoteSymbol ?? input.quoteSymbol),
       category,
       status: decision.status === "READY_TO_CREATE" ? "AWAITING_CREATOR" : decision.status,
       approvalPolicy: decision.approvalPolicy,

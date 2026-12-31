@@ -10,7 +10,7 @@ import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route"
 import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
 import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
 import { loadNativeCatalog, nativeApiBase } from "../lib/agents/live/native-catalog";
-import { AgentFlowError, getSuggestion, listSuggestions, startPairBuilder } from "../lib/agents/live/service";
+import { AgentFlowError, getSuggestion, listSuggestions, startPairBuilder, unreadPairSymbol } from "../lib/agents/live/service";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
 import { dyorResearchChain } from "../lib/agents/live/dyor/context";
@@ -219,6 +219,11 @@ async function main() {
     assert.equal(suggestionError?.message, "Agents storage is not configured.");
     assert.equal(suggestionError?.status, 503);
   }
+
+  assert.equal(unreadPairSymbol(null), "Symbol unavailable");
+  assert.equal(unreadPairSymbol("  "), "Symbol unavailable");
+  assert.equal(unreadPairSymbol("USDG"), "USDG");
+  assert.doesNotMatch(readFileSync(new URL("../lib/agents/live/service.ts", import.meta.url), "utf8"), /\?\? \"TOKEN\"|\?\? \"QUOTE\"/);
 
   console.log("PASS dyor live readiness: real route status, no mocked success");
 }
