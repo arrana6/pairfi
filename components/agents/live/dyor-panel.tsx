@@ -4,6 +4,7 @@ import { useState } from "react";
 import { activeChain } from "@/lib/chain/config";
 import { DYOR_MODE, dyorMissingContext, type DyorContext } from "@/lib/agents/live/dyor/context";
 import { isAgentAddress, normalizeAgentAddress } from "@/lib/agents/live/types";
+import { readAgentErrorResponse } from "@/lib/agents/visible-error";
 
 type Availability = "available" | "not_available" | "unavailable" | string;
 
@@ -35,9 +36,8 @@ export function DyorAgentPanel({ context }: { context: DyorContext }) {
     setMessage(null);
     try {
       const response = await fetch(`/api/intel/dyor/${activeChain.id}/${normalized}`);
-      const body = await response.json();
-      if (!response.ok) throw new Error(visibleError(body.error, "DYOR is unavailable."));
-      setReport(body as DyorReport);
+      if (!response.ok) throw new Error(await readAgentErrorResponse(response, "DYOR is unavailable."));
+      setReport((await response.json()) as DyorReport);
     } catch (err) {
       setReport(null);
       setMessage(err instanceof Error ? err.message : "DYOR is unavailable. DEXOMO stays usable.");
@@ -157,9 +157,4 @@ function countText(value: number | null | undefined, singular: string, missingLa
   if (typeof value !== "number" || !Number.isFinite(value)) return `${missingLabel} unavailable`;
   const noun = value === 1 ? singular : `${singular}s`;
   return `${value} ${noun}`;
-}
-
-function visibleError(value: unknown, fallback: string): string {
-  if (typeof value !== "string" || !value.trim()) return fallback;
-  return value.split("\n")[0]?.trim() || fallback;
 }

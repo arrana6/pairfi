@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { dyorHref } from "@/lib/agents/live/dyor/context";
 import type { AgentSuggestion } from "@/lib/agents/live/types";
+import { readAgentErrorResponse } from "@/lib/agents/visible-error";
 
 type Feed = {
   available: boolean;
@@ -14,21 +15,21 @@ type Feed = {
 
 export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
   const [feed, setFeed] = useState<Feed | null>(initial ?? null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     if (initial) return;
     let cancel = false;
     fetch("/api/agents/suggestions")
       .then(async (response) => {
-        if (!response.ok) throw new Error("unavailable");
+        if (!response.ok) throw new Error(await readAgentErrorResponse(response, "Pair Scout is unavailable."));
         return (await response.json()) as Feed;
       })
       .then((body) => {
         if (!cancel) setFeed(body);
       })
-      .catch(() => {
-        if (!cancel) setFailed(true);
+      .catch((error: unknown) => {
+        if (!cancel) setFailed(error instanceof Error ? error.message : "Pair Scout is unavailable.");
       });
     return () => {
       cancel = true;
@@ -36,7 +37,7 @@ export function PairScoutPanel({ initial }: { initial?: Feed | null }) {
   }, [initial]);
 
   if (failed) {
-    return <Notice>Pair Scout is unavailable. DEXOMO markets stay usable.</Notice>;
+    return <Notice>{`${failed} DEXOMO markets stay usable. No suggestions are invented.`}</Notice>;
   }
   if (!feed) return <Notice>Loading Pair Scout suggestions…</Notice>;
   if (!feed.available) return <Notice>{`No data available. ${feed.reason ?? "Pair Scout is unavailable."}`}</Notice>;

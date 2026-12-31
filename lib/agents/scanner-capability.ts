@@ -5,6 +5,7 @@
  */
 import { agentsApiConfigured } from "@/lib/agents/live/api-client";
 import { nativeApiBase } from "@/lib/agents/live/native-catalog";
+import { hostedPublicWebRuntime } from "@/lib/server/hosted-environment";
 
 export const SCANNER_IDS = [
   "pair-scout",
@@ -41,6 +42,7 @@ export type ScannerRuntimeConfig = {
   nativeCatalogConfigured: boolean;
   agentsApiConfigured: boolean;
   agentsDatabaseConfigured: boolean;
+  discoveryConfigured: boolean;
   hostedPreview: boolean;
 };
 
@@ -147,8 +149,24 @@ export function readScannerRuntimeConfig(env: Record<string, string | undefined>
     nativeCatalogConfigured: nativeApiBase(env) != null,
     agentsApiConfigured: agentsApiConfigured(env),
     agentsDatabaseConfigured: Boolean(env.AGENTS_DATABASE_URL?.trim()),
+    discoveryConfigured: discoveryReadConfigured(env),
     hostedPreview: env.VERCEL === "1",
   };
+}
+
+function discoveryReadConfigured(env: Record<string, string | undefined>): boolean {
+  const token = env.PAIRFI_DISCOVERY_API_TOKEN ?? "";
+  const remoteUrl = env.PAIRFI_DISCOVERY_API_URL?.trim();
+  const remote = Boolean(remoteUrl) && token.length > 0;
+  if (hostedPublicWebRuntime(env)) return remote;
+  if (remote) return true;
+  const localNativeLoopback =
+    env.PAIRFI_NATIVE_ORACLE === "1" &&
+    env.PAIRFI_NATIVE_DISCOVERY_LOOPBACK === "1" &&
+    !env.PAIRFI_NATIVE_API_URL?.trim() &&
+    token.length > 0;
+  if (localNativeLoopback) return true;
+  return Boolean(env.DISCOVERY_DATABASE_URL?.trim());
 }
 
 export function validateScannerRuntimeConfig(env: Record<string, string | undefined> = process.env): {
@@ -169,6 +187,9 @@ export function validateScannerRuntimeConfig(env: Record<string, string | undefi
   }
   if (!config.agentsApiConfigured) {
     issues.push("DYOR needs the agents API. The research panel stays unavailable until that transport is configured.");
+  }
+  if (!config.discoveryConfigured) {
+    issues.push("Watchers and hunters need a Discovery read source. Scans cannot invent market figures when that source is missing.");
   }
   return { ok: issues.length === 0, issues, config };
 }
@@ -250,6 +271,14 @@ function hunterStatus(
       detail: `${capability.name} is a saved read-only watch. Sign in to create or manage it. Scanning still requires the agents worker.`,
     };
   }
+  if (!input.config.discoveryConfigured) {
+    return {
+      ...capability,
+      availability: "worker-required",
+      label: "Worker required",
+      detail: `${capability.name} can be saved after sign-in. Discovery reads are not configured, so a later scan must stay unavailable rather than invent figures. This page does not start the agents worker.`,
+    };
+  }
   return {
     ...capability,
     availability: "worker-required",
@@ -260,7 +289,7 @@ function hunterStatus(
 
 export function scannerStatusContainsSecret(report: ScannerStatusReport, env: Record<string, string | undefined> = process.env): boolean {
   const serialized = JSON.stringify(report);
-  for (const key of ["PAIRFI_AGENTS_API_TOKEN", "PAIRFI_NATIVE_API_TOKEN", "AGENTS_DATABASE_URL", "PAIRFI_AGENTS_API_URL", "PAIRFI_NATIVE_API_URL"]) {
+  for (const key of ["PAIRFI_AGENTS_API_TOKEN", "PAIRFI_NATIVE_API_TOKEN", "PAIRFI_DISCOVERY_API_TOKEN", "AGENTS_DATABASE_URL", "DISCOVERY_DATABASE_URL", "PAIRFI_AGENTS_API_URL", "PAIRFI_NATIVE_API_URL", "PAIRFI_DISCOVERY_API_URL"]) {
     const value = env[key]?.trim();
     if (value && serialized.includes(value)) return true;
   }

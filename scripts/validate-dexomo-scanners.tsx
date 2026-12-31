@@ -36,6 +36,7 @@ import {
   validateScannerRuntimeConfig,
 } from "../lib/agents/scanner-capability";
 import { parseMarketScope } from "../lib/terminal/market-scope";
+import { visibleAgentError } from "../lib/agents/visible-error";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -141,13 +142,24 @@ assert.equal(aliasDraft.ok ? aliasDraft.value.templateId : null, "momentum-scout
 const emptyEnv = {
   PAIRFI_AGENTS_API_TOKEN: "super-secret-agents-token-value-32chars",
   PAIRFI_NATIVE_API_TOKEN: "super-secret-native-token-value-32chars",
+  PAIRFI_DISCOVERY_API_TOKEN: "super-secret-discovery-token-value",
+  PAIRFI_DISCOVERY_API_URL: "https://discovery.example.invalid",
   AGENTS_DATABASE_URL: "postgresql://agents:secret@127.0.0.1:5432/pairfi_agents",
+  DISCOVERY_DATABASE_URL: "postgresql://discovery:secret@127.0.0.1:5432/pairfi_discovery",
 };
 const missing = validateScannerRuntimeConfig({});
 assert.equal(missing.ok, false);
 assert.ok(missing.issues.length > 0);
 assert.equal(missing.config.agentsApiConfigured, false);
 assert.equal(missing.config.nativeCatalogConfigured, false);
+assert.equal(missing.config.discoveryConfigured, false);
+assert.ok(missing.issues.some((issue) => /Discovery read source/.test(issue)));
+assert.equal(visibleAgentError("Pair Scout is unavailable.", "fallback"), "Pair Scout is unavailable.");
+assert.equal(visibleAgentError("postgresql://secret", "Pair Scout is unavailable."), "Pair Scout is unavailable.");
+assert.equal(visibleAgentError("Bearer abcdefghijklmnop", "DYOR is unavailable."), "DYOR is unavailable.");
+assert.match(read("components/agents/live/pair-scout-panel.tsx"), /readAgentErrorResponse/);
+assert.match(read("components/agents/live/dyor-panel.tsx"), /readAgentErrorResponse/);
+assert.match(read("components/agents/live/pair-scout-panel.tsx"), /No suggestions are invented/);
 
 const unsigned = reportAllScannerStatuses({ env: {}, signedIn: false });
 assert.equal(unsigned.length, 8);
@@ -164,11 +176,33 @@ const configured = validateScannerRuntimeConfig({
   PAIRFI_AGENTS_API_URL: "http://127.0.0.1:4174",
   PAIRFI_AGENTS_API_TOKEN: "a".repeat(32),
   AGENTS_DATABASE_URL: "postgresql://agents@127.0.0.1:5432/pairfi_agents",
+  DISCOVERY_DATABASE_URL: "postgresql://discovery@127.0.0.1:5432/pairfi_discovery",
 });
 assert.equal(configured.config.nativeCatalogConfigured, true);
 assert.equal(configured.config.agentsApiConfigured, true);
+assert.equal(configured.config.discoveryConfigured, true);
+assert.equal(configured.ok, true);
 assert.equal(reportScannerStatus("pair-scout", { config: configured.config, signedIn: false }).availability, "ready");
 assert.equal(reportScannerStatus("dyor", { config: configured.config, signedIn: false }).availability, "ready");
+assert.match(
+  reportScannerStatus("whale-watcher", { config: missing.config, signedIn: true }).detail,
+  /Discovery reads are not configured/,
+);
+assert.doesNotMatch(
+  reportScannerStatus("whale-watcher", { config: configured.config, signedIn: true }).detail,
+  /Discovery reads are not configured/,
+);
+const hostedDiscoveryDbOnly = validateScannerRuntimeConfig({
+  VERCEL: "1",
+  DISCOVERY_DATABASE_URL: "postgresql://discovery@127.0.0.1:5432/pairfi_discovery",
+});
+assert.equal(hostedDiscoveryDbOnly.config.discoveryConfigured, false);
+const hostedDiscoveryApi = validateScannerRuntimeConfig({
+  VERCEL: "1",
+  PAIRFI_DISCOVERY_API_URL: "https://discovery.example.invalid",
+  PAIRFI_DISCOVERY_API_TOKEN: "d".repeat(32),
+});
+assert.equal(hostedDiscoveryApi.config.discoveryConfigured, true);
 
 for (const report of [...unsigned, ...reportAllScannerStatuses({ env: emptyEnv, signedIn: true })]) {
   assert.equal(scannerStatusContainsSecret(report, emptyEnv), false);
@@ -178,7 +212,7 @@ for (const report of [...unsigned, ...reportAllScannerStatuses({ env: emptyEnv, 
 }
 
 const hosted = reportScannerStatus("rwa-scout", {
-  config: { nativeCatalogConfigured: false, agentsApiConfigured: false, agentsDatabaseConfigured: false, hostedPreview: true },
+  config: { nativeCatalogConfigured: false, agentsApiConfigured: false, agentsDatabaseConfigured: false, discoveryConfigured: false, hostedPreview: true },
   signedIn: true,
 });
 assert.equal(hosted.availability, "unavailable");
