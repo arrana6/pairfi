@@ -1,5 +1,5 @@
 {
-  "buildCommand": "pnpm exec next build --webpack",
+  "buildCommand": "node scripts/vercel-build.mjs",
   "git": {
     "deploymentEnabled": {
       "integration/pairfi-v1-final": true,
