@@ -77,6 +77,12 @@ export default function DiscoveryWatchlistPage() {
           placeholder="Search symbol, name, or pool to save"
           className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
+        <button
+          type="submit"
+          className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
+        >
+          Search
+        </button>
       </form>
       {tokenHref ? (
         <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
