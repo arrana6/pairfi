@@ -1,6 +1,7 @@
 "use client";
 
 import { use } from "react";
+import { MarketRecoveryNav } from "@/components/terminal/market-recovery-nav";
 import { MarketWorkspace } from "@/components/terminal/market-workspace";
 import { LoadingRows, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
 import { ApiError, useDiscoveryMarket } from "@/hooks/use-api";
@@ -22,6 +23,7 @@ export default function DiscoveryMarketPage({
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery market</h1>
+        <MarketRecoveryNav />
         <LoadingRows rows={8} label="Loading market" caption="Fetching indexed Discovery market…" />
       </TerminalSurface>
     );
@@ -31,6 +33,7 @@ export default function DiscoveryMarketPage({
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">{status === 400 ? "Market address is not valid" : "Market not found"}</h1>
+        <MarketRecoveryNav />
         <UnavailableState
           title={status === 400 ? "Market address is not valid" : "Market not found"}
           description="This Discovery market is not in the index. No numbers are shown instead of guessed ones."
@@ -43,6 +46,7 @@ export default function DiscoveryMarketPage({
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Market could not load</h1>
+        <MarketRecoveryNav />
         <UnavailableState
           title="Market could not load"
           description="DEXOMO could not load this Discovery market. No numbers are shown instead of guessed ones."

@@ -186,6 +186,13 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(workspace, /discoveryAssetHref\(m\.quote\.address\)/);
   assert.match(workspace, /Open token detail/);
   assert.match(workspace, /k="Token detail"/);
+  const marketNav = read("components/terminal/market-recovery-nav.tsx");
+  const marketPage = read("app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/page.tsx");
+  const marketLoading = read("app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/loading.tsx");
+  assert.match(workspace, /MarketRecoveryNav/);
+  assert.match(marketNav, /aria-label="Market navigation"/);
+  assert.match(marketPage, /MarketRecoveryNav/);
+  assert.match(marketLoading, /MarketRecoveryNav/);
 });
 
 check("screener CA search opens token detail without inventing a hit", () => {

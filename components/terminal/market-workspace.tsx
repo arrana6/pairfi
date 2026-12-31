@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Keyboa
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
 import { MarketChartInvestigation } from "@/components/terminal/market-chart-investigation";
+import { MarketRecoveryNav } from "@/components/terminal/market-recovery-nav";
 import { AgentDock, type AgentAvailability, type TokenAgentTab } from "@/components/terminal/token-agent-workspace";
 import { MetricLedger, PriceText, TokenMetricRibbon } from "@/components/terminal/token-metric-ribbon";
 import { WhyNowPanel } from "@/components/terminal/why-now-panel";
@@ -289,6 +290,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   if (!ref) {
     return (
       <TerminalSurface className={cn("min-w-0", className)}>
+        <MarketRecoveryNav />
         <UnavailableState
           title="Invalid market identity"
           description="The route parameters are not a well-formed Discovery market reference."

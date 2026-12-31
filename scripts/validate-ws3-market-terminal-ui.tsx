@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import { DiscoveryAssetMarkets } from "../components/terminal/discovery-asset-markets";
 import { MarketScreener } from "../components/terminal/market-screener";
+import { MarketRecoveryNav } from "../components/terminal/market-recovery-nav";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const QUOTE = "0x2222222222222222222222222222222222222222";
@@ -116,5 +117,10 @@ assert.match(screenerEmpty, /Open the token page for this contract/);
 assert.match(screenerEmpty, /href="\/discovery\/assets\/0x1111111111111111111111111111111111111111"/);
 assert.match(screenerEmpty, /Open token detail/);
 assert.doesNotMatch(screenerEmpty, /\$0/);
+
+const marketNav = renderToStaticMarkup(h(MarketRecoveryNav));
+assert.match(marketNav, /← Terminal/);
+assert.match(marketNav, /href="\/discovery"/);
+assert.match(marketNav, /aria-label="Market navigation"/);
 
 console.log("validate-ws3-market-terminal-ui: ok");
