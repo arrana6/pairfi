@@ -13,11 +13,11 @@ import { historyCheckpointVenueId, historyResumeFrom, provenVenueStartBlock } fr
 import type { DiscoveryCheckpoint } from "./types";
 import { ROBINHOOD_V2_VENUE } from "./constants";
 import { discoveryConfirmations, discoveryEndBlock } from "./venues";
+import { CATALOG_TARGET_VENUE } from "./history-status";
 
 export type HistoryVenueId = "uniswap-v4" | "uniswap-v2";
 
-export const CATALOG_TARGET_VENUE = "catalog-target";
-
+export { CATALOG_TARGET_VENUE, historyScanComplete } from "./history-status";
 export { historyResumeFrom } from "./start-blocks";
 
 /** Frozen catalog cap: safe head at first run, persisted so restarts do not chase. */
@@ -52,11 +52,6 @@ export function catalogTargetCheckpoint(chainId: number, cap: bigint, startBlock
     safeBlock: cap,
     startBlock,
   };
-}
-
-export function historyScanComplete(checkpoint: { lastBlock: bigint } | undefined, cap: bigint): boolean {
-  if (!checkpoint) return false;
-  return checkpoint.lastBlock + 1n >= cap;
 }
 
 /**

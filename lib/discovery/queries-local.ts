@@ -9,7 +9,7 @@ import { buildMarketPassport, type PairFiNativePassport } from "./passport";
 import { clampLimit, marketView, pairGraph, pairPassport, poolAddressForms, searchDiscovery, serializeCandle, serializeSwap } from "./view";
 import { readTerminalWindows, type TerminalWindowsRow } from "./terminal-metrics-sql";
 import { discoveryChainId } from "./venues";
-import { CATALOG_TARGET_VENUE, historyScanComplete } from "./backfill";
+import { CATALOG_TARGET_VENUE, historyScanComplete } from "./history-status";
 import { formatPlain, parsePlain, divPlain } from "@/lib/decimal-plain";
 import { readRollingMetrics } from "./rolling-metrics";
 import { isWindowAnchor, percentChange } from "@/lib/home/change";
