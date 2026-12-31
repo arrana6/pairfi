@@ -127,7 +127,42 @@ async function main(): Promise<void> {
     assert.equal(res.status, 400, `bad address should 400, got ${res.status}`);
   }
 
-  assert.equal(netCalls.length, 0, `network attempted: ${netCalls.join(", ")}`);
+  // 8. assets — valid address missing from the local catalog → 404
+  {
+    const { GET } = await import("../app/api/discovery/assets/[address]/route");
+    const res = await GET(
+      req(`/api/discovery/assets/${VALID_ADDR}`) as any,
+      { params: Promise.resolve({ address: VALID_ADDR }) },
+    );
+    assert.equal(res.status, 404, `missing local asset should 404, got ${res.status}`);
+    const body = await res.json() as { error?: string };
+    assert.equal(body.error, "Asset not found");
+  }
+
+  // 9. hosted asset 404 from the discovery API stays 404, matching market detail.
+  {
+    process.env.VERCEL = "1";
+    process.env.PAIRFI_DISCOVERY_API_URL = "https://oracle.example.test/";
+    process.env.PAIRFI_DISCOVERY_API_TOKEN = "test-token";
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      netCalls.push(String(input));
+      return new Response(JSON.stringify({ error: "not_found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const { GET } = await import("../app/api/discovery/assets/[address]/route");
+    const res = await GET(
+      req(`/api/discovery/assets/${VALID_ADDR}`) as any,
+      { params: Promise.resolve({ address: VALID_ADDR }) },
+    );
+    assert.equal(res.status, 404, `hosted missing asset should 404, got ${res.status}`);
+    const body = await res.json() as { error?: string };
+    assert.equal(body.error, "Asset not found");
+    assert.equal(netCalls.some((url) => url.includes("/assets/")), true);
+  }
+
+  assert.equal(netCalls.every((url) => url.startsWith("https://oracle.example.test/")), true, `unexpected network: ${netCalls.join(", ")}`);
   console.log("validate-discovery-api-endpoints: 6 routes wired, input validation correct, no network");
 }
 
