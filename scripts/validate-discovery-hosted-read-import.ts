@@ -37,7 +37,8 @@ async function main(): Promise<void> {
   const swapsRoute = source("app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route.ts");
   const candlesRoute = source("app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route.ts");
   const assetsRoute = source("app/api/discovery/assets/[address]/route.ts");
-  for (const text of [statusRoute, marketsRoute, searchRoute, terminalRoute, marketDetailRoute, swapsRoute, candlesRoute, assetsRoute]) {
+  const publicSearchRoute = source("app/api/search/route.ts");
+  for (const text of [statusRoute, marketsRoute, searchRoute, terminalRoute, marketDetailRoute, swapsRoute, candlesRoute, assetsRoute, publicSearchRoute]) {
     assert.doesNotMatch(text, /writer-fence/);
   }
 
@@ -77,6 +78,9 @@ async function main(): Promise<void> {
   await import("../app/api/discovery/assets/[address]/route");
   assert.equal(loadedWriterFence(), false, "asset route must not load writer-fence");
 
+  await import("../app/api/search/route");
+  assert.equal(loadedWriterFence(), false, "public search route must not load writer-fence");
+
   const child = spawnSync(
     process.execPath,
     [
@@ -92,6 +96,7 @@ async function main(): Promise<void> {
         await import(${JSON.stringify(join(root, "app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route.ts"))});
         await import(${JSON.stringify(join(root, "app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route.ts"))});
         await import(${JSON.stringify(join(root, "app/api/discovery/assets/[address]/route.ts"))});
+        await import(${JSON.stringify(join(root, "app/api/search/route.ts"))});
         console.log("hosted-read-import: ok");
       `,
     ],
