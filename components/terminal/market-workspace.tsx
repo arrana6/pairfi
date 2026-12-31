@@ -43,6 +43,7 @@ import {
 import { formatCount, formatDecimalString, formatUsd, shortAddress } from "@/lib/format";
 import {
   DISCOVERY_CHAIN_ID,
+  discoveryAssetHref,
   discoveryMarketHref,
   marketLinks,
   marketRefFrom,
@@ -362,7 +363,13 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
                 {baseSymbol}
               </Link>
               <span className="text-pf-fg-3">/</span>
-              <span className="shrink-0 text-pf-fg-2">{quoteSymbol}</span>
+              {isAssetAddress(m.quote.address) ? (
+                <Link href={discoveryAssetHref(m.quote.address)} className="shrink-0 text-pf-fg-2 underline-offset-2 hover:underline">
+                  {quoteSymbol}
+                </Link>
+              ) : (
+                <span className="shrink-0 text-pf-fg-2">{quoteSymbol}</span>
+              )}
             </h1>
             <p className="pf-t-xs m-0 flex min-w-0 items-center gap-1.5 text-pf-fg-3">
               <span className="truncate" title={m.base.name ?? undefined}>{m.base.name || "Unnamed token"}</span>
@@ -520,6 +527,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
                 <OtherPools
                   pools={otherPools}
                   browseHref={`/discovery?base=${encodeURIComponent(m.base.address)}&quote=${encodeURIComponent(m.quote.address)}`}
+                  tokenHref={links.researchHref}
                 />
               </div>
             </section>
@@ -807,6 +815,7 @@ function TokenFacts({
         <KV k="Name" v={m.base.name || shortAddress(m.base.address)} />
         <KV k="Symbol" v={baseSymbol} />
         <KV k="Contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
+        <KV k="Token detail" v={<Link href={assetHref} className="text-pf-accent underline-offset-2 hover:underline">Open token</Link>} />
         <KV k="Decimals" v={m.base.decimals ?? "—"} />
         <KV k="Total supply" v={supply != null ? formatDecimalString(supply) : "—"} />
         <KV k="Price" v={model.price.price ? <PriceText price={model.price.price} /> : "—"} />
@@ -1063,15 +1072,22 @@ function LargeTradesPanel({
 function OtherPools({
   pools,
   browseHref,
+  tokenHref,
 }: {
   pools: DiscoveryMarketRow[];
   browseHref: string;
+  tokenHref: string;
 }) {
   return (
     <div className="space-y-3">
-      <Link href={browseHref} className="pf-t-xs text-pf-accent hover:underline">
-        Browse all pools →
-      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href={browseHref} className="pf-t-xs text-pf-accent hover:underline">
+          Browse all pools →
+        </Link>
+        <Link href={tokenHref} className="pf-t-xs text-pf-accent hover:underline">
+          Open token detail
+        </Link>
+      </div>
       {pools.length === 0 ? (
         <p className="pf-t-sm m-0 text-pf-fg-3">No other pools</p>
       ) : (

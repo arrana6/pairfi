@@ -170,6 +170,9 @@ check("WS3 leaves shared GlobalSearch and package.json unchanged", () => {
 check("pool header links the base token to Discovery asset detail", () => {
   const workspace = read("components/terminal/market-workspace.tsx");
   assert.match(workspace, /href=\{links\.researchHref\}/);
+  assert.match(workspace, /discoveryAssetHref\(m\.quote\.address\)/);
+  assert.match(workspace, /Open token detail/);
+  assert.match(workspace, /k="Token detail"/);
 });
 
 check("screener CA search opens token detail without inventing a hit", () => {
