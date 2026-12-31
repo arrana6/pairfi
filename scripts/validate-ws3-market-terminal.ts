@@ -234,6 +234,8 @@ check("compare contract search opens token detail and keeps pool columns", () =>
 check("watchlist contract search opens token detail and keeps pool saves", () => {
   const page = read("app/(public)/discovery/watchlist/page.tsx");
   assert.match(page, /screenerTokenAddress/);
+  assert.match(page, /href="\/discovery"/);
+  assert.match(page, /aria-label="Watchlist navigation"/);
   assert.match(page, /Open token detail/);
   assert.match(page, /screenerRowTokenHref/);
   assert.match(page, /screenerRowTokenHref\(market\.quote\.address\)/);
