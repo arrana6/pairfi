@@ -25,7 +25,7 @@ import {
   marketRefFromAgentHref,
 } from "../lib/agents/attached-market-read";
 import { AttachedMarketSnapshotPanel } from "../components/agents/attached-market-snapshot";
-import { seedFromCreateQuery } from "../lib/agents/create-seed";
+import { attachedHrefFromCreateSeed, seedFromCreateQuery } from "../lib/agents/create-seed";
 import { parseDraft, parseTemplateId } from "../lib/agents/definitions/draft";
 import { getTemplate } from "../lib/agents/definitions/templates";
 import {
@@ -80,6 +80,7 @@ assert.ok(poolSeed);
 assert.equal(poolSeed.templateId, "momentum-scout");
 assert.equal(poolSeed.name, "Pool Watcher");
 assert.equal(parseMarketScope(poolSeed.instructions)?.href, `/discovery/markets/4663/uniswap-v3/${pool}`);
+assert.equal(attachedHrefFromCreateSeed(poolSeed), `/discovery/markets/4663/uniswap-v3/${pool}`);
 
 const launchSeed = seedFromCreateQuery({
   template: "new-launch-filter",
@@ -111,6 +112,7 @@ const dropped = seedFromCreateQuery({
 });
 assert.ok(dropped);
 assert.equal(parseMarketScope(dropped.instructions), null);
+assert.equal(attachedHrefFromCreateSeed(dropped), null);
 assert.match(dropped.notice ?? "", /not attached/);
 
 const refusedWindow = seedFromCreateQuery({
@@ -242,6 +244,9 @@ assert.doesNotMatch(directory, /continuously observe/);
 const createPage = read("app/(public)/agents/create/page.tsx");
 assert.match(createPage, /seedFromCreateQuery/);
 assert.match(createPage, /marketKey|searchParams/);
+assert.match(createPage, /loadAttachedMarketSnapshot/);
+assert.match(createPage, /attachedHrefFromCreateSeed/);
+assert.match(read("components/agents/definitions/create-agent-flow.tsx"), /AttachedMarketSnapshotPanel/);
 assert.match(read("lib/agents/create-seed.ts"), /marketKey/);
 assert.match(read("app/(public)/agents/page.tsx"), /reportAllScannerStatuses/);
 assert.doesNotMatch(read("lib/agents/scanner-capability.ts"), /startAgentWorker|agents:worker/);
@@ -364,6 +369,14 @@ async function checkAttachedMarketReads() {
   const snapshotPanel = html(<AttachedMarketSnapshotPanel snapshot={incomplete} />);
   assert.match(snapshotPanel, /withheld until coverage is complete/);
   assert.doesNotMatch(snapshotPanel, />999</);
+  const createSnapshotPanel = html(
+    <AttachedMarketSnapshotPanel
+      snapshot={incomplete}
+      caption="Read-only Discovery figures for the market this create link would attach. Missing or incomplete metrics stay unavailable. This panel does not scan, sign, or start a worker."
+    />,
+  );
+  assert.match(createSnapshotPanel, /create link would attach/);
+  assert.doesNotMatch(createSnapshotPanel, />999</);
   assert.match(read("components/agents/definitions/owned-agent-history.tsx"), /loadAttachedMarketSnapshot/);
   assert.doesNotMatch(read("lib/agents/attached-market-read.ts"), /prisma|DISCOVERY_DATABASE_URL|startAgentWorker/);
   console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");

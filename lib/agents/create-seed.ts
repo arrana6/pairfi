@@ -11,7 +11,7 @@ import type { TemplateId } from "@/lib/agents/definitions/types";
 import { newLaunchFilterCreateSeed, resolveProductTemplateId } from "@/lib/agents/new-launch-filter";
 import { poolWatcherCreateSeed } from "@/lib/agents/pool-watcher";
 import { DISCOVERY_CHAIN_ID, discoveryMarketHref, isDiscoveryMarketRef, parseMarketKey } from "@/lib/terminal/market-ref";
-import { isAssetAddress, isScopeWindow, marketScope, withMarketScope } from "@/lib/terminal/market-scope";
+import { isAssetAddress, isScopeWindow, marketScope, parseMarketScope, withMarketScope } from "@/lib/terminal/market-scope";
 
 export type CreateQuery = Record<string, string | string[] | undefined>;
 
@@ -28,6 +28,12 @@ export function queryText(value: string | string[] | undefined): string | undefi
   const raw = Array.isArray(value) ? value[0] : value;
   const trimmed = raw?.trim();
   return trimmed ? trimmed : undefined;
+}
+
+/** Href of a market actually attached on the seed. Dropped or refused attachments stay null. */
+export function attachedHrefFromCreateSeed(seed: CreateAgentSeed | undefined): string | null {
+  if (!seed) return null;
+  return parseMarketScope(seed.instructions)?.href ?? null;
 }
 
 /** Same fields the create page reads from the query string. */

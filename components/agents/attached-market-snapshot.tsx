@@ -1,13 +1,16 @@
 import type { AttachedMarketSnapshot, MetricRead } from "@/lib/agents/attached-market-read";
 
-export function AttachedMarketSnapshotPanel({ snapshot }: { snapshot: AttachedMarketSnapshot }) {
+export function AttachedMarketSnapshotPanel({
+  snapshot,
+  caption = "Read-only Discovery figures for the market saved on this agent. Missing or incomplete metrics stay unavailable. This panel does not scan, sign, or start a worker.",
+}: {
+  snapshot: AttachedMarketSnapshot;
+  caption?: string;
+}) {
   return (
     <section className="space-y-3 rounded-md border bg-card p-4" data-attached-market-snapshot={snapshot.available ? "available" : "unavailable"}>
       <h2 className="text-sm font-medium">Attached market read</h2>
-      <p className="text-sm text-muted-foreground">
-        Read-only Discovery figures for the market saved on this agent. Missing or incomplete metrics stay unavailable.
-        This panel does not scan, sign, or start a worker.
-      </p>
+      <p className="text-sm text-muted-foreground">{caption}</p>
       {!snapshot.available ? (
         <p className="text-sm text-amber-200">{snapshot.reason ?? "Discovery market data is unavailable."}</p>
       ) : (

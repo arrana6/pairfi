@@ -21,6 +21,8 @@ import {
 } from "@/lib/agents/definitions/strategy";
 import { AGENT_TEMPLATES, getTemplate } from "@/lib/agents/definitions/templates";
 import { SIGNAL_LABELS, type TemplateId } from "@/lib/agents/definitions/types";
+import { AttachedMarketSnapshotPanel } from "@/components/agents/attached-market-snapshot";
+import type { AttachedMarketSnapshot } from "@/lib/agents/attached-market-read";
 
 const STEPS = [
   { id: 1, title: "Template" },
@@ -53,12 +55,14 @@ export function CreateAgentFlow({
   initial,
   submit,
   notice = null,
+  marketSnapshot = null,
 }: {
   mode?: "create" | "edit";
   initialStep?: Step;
   initial?: Partial<FlowState>;
   submit?: (draft: unknown) => Promise<{ ok: false; error: string } | void>;
   notice?: string | null;
+  marketSnapshot?: AttachedMarketSnapshot | null;
 }) {
   const seededState = (): FlowState => {
     const seeded = initial?.templateId ? getTemplate(initial.templateId) : null;
@@ -204,6 +208,12 @@ export function CreateAgentFlow({
         {notice ? <p className="text-sm text-muted-foreground" data-pool-watcher-notice="true">{notice}</p> : null}
         {draftNotice ? <p className="text-sm text-muted-foreground" data-create-draft-notice="true">{draftNotice}</p> : null}
       </header>
+      {marketSnapshot ? (
+        <AttachedMarketSnapshotPanel
+          snapshot={marketSnapshot}
+          caption="Read-only Discovery figures for the market this create link would attach. Missing or incomplete metrics stay unavailable. This panel does not scan, sign, or start a worker."
+        />
+      ) : null}
 
       {state.step === 1 ? (
         <div className="space-y-3">
