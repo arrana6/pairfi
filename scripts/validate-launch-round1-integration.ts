@@ -106,8 +106,12 @@ async function main() {
       const detail=await getDiscoveryMarket(4663,row.venueId,row.poolId);
       assert.equal(detail?.market.marketKey,row.id);
       assert.equal(detail?.market.trades24h,0);
-      assert.deepEqual((await getDiscoveryCandles(4663,row.venueId,row.poolId,'5m')).candles,[]);
-      assert.deepEqual((await getDiscoverySwaps(4663,row.venueId,row.poolId)).swaps,[]);
+      const candles = await getDiscoveryCandles(4663,row.venueId,row.poolId,'5m');
+      const swaps = await getDiscoverySwaps(4663,row.venueId,row.poolId);
+      assert.ok(candles);
+      assert.ok(swaps);
+      assert.deepEqual(candles.candles,[]);
+      assert.deepEqual(swaps.swaps,[]);
     }
     assert.equal(outbound,0,'detail reads must not attempt RPC ingestion');
     await db.query('REVOKE SELECT ON "IndexerState" FROM pairfi_reader');

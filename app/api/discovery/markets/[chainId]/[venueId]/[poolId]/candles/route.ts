@@ -32,9 +32,9 @@ async function publicGET(
   }
   if (visualFixtureEnabled()) return json(visualFixtureCandles(interval));
   try {
-    return json(
-      await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400)),
-    );
+    const result = await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400));
+    if (!result) return error("Market not found", 404);
+    return json(result);
   } catch (e) {
     const failure = discoveryFailure(e, "Failed to load candles", { notFound: "Market not found" });
     return error(failure.message, failure.status);

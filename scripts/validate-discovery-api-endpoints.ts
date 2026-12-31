@@ -12,6 +12,7 @@ import { setDiscoveryDatabaseForTests } from "../lib/discovery/db";
 
 const VALID_ADDR = "0x1111111111111111111111111111111111111111";
 const VALID_POOL = "0x2222222222222222222222222222222222222222";
+const EMPTY_POOL = "0x3333333333333333333333333333333333333333";
 
 function model(): object {
   return new Proxy({}, {
@@ -33,6 +34,18 @@ function fakeClient(): object {
         return async (fn: (tx: object) => Promise<unknown>) => fn(fakeClient());
       }
       if (prop === "$queryRaw" || prop === "$queryRawUnsafe") return async () => [];
+      if (prop === "discoveredMarket") {
+        const base = model() as Record<string | symbol, unknown>;
+        return new Proxy(base, {
+          get(target, key) {
+            if (key === "findUnique") {
+              return async ({ where }: { where: { id: string } }) =>
+                where.id.endsWith(EMPTY_POOL) ? { id: where.id } : null;
+            }
+            return target[key];
+          },
+        });
+      }
       return model();
     },
   });
@@ -97,24 +110,34 @@ async function main(): Promise<void> {
     assert.equal(res.status, 400, `bad interval should 400, got ${res.status}`);
   }
 
-  // 5. candles — good interval, no data → 200
+  // 5. candles — missing market is 404, not an empty history
   {
     const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
-    const res = await GET(
+    const missing = await GET(
       req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m`) as any,
       { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
     );
-    assert.equal(res.status, 200, `candles valid interval should 200, got ${res.status}`);
+    assert.equal(missing.status, 404, `missing market candles should 404, got ${missing.status}`);
+    const empty = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/candles?interval=5m`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(empty.status, 200, `existing market with no candles should 200, got ${empty.status}`);
   }
 
-  // 6. swaps — valid path, no data → 200
+  // 6. swaps — missing market is 404, not an empty trade list
   {
     const { GET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/swaps/route");
-    const res = await GET(
+    const missing = await GET(
       req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/swaps`) as any,
       { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
     );
-    assert.equal(res.status, 200, `swaps should 200, got ${res.status}`);
+    assert.equal(missing.status, 404, `missing market swaps should 404, got ${missing.status}`);
+    const empty = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/swaps`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(empty.status, 200, `existing market with no swaps should 200, got ${empty.status}`);
   }
 
   // 7. assets — bad address → 400

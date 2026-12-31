@@ -21,7 +21,7 @@ try {
     for(const sample of samples) {
       const d=await timed(venue+':detail',()=>detail(db,sample.id));assert(d);assert.equal(d.market.liquidity,null);
       const resolutions=[];
-      for(const interval of ['5m','1h','1d']){const c=await timed(venue+':'+interval,()=>candles(db,sample.id,interval,400));resolutions.push({interval,count:c.candles.length});assert(c.candles.length<=400);}
+      for(const interval of ['5m','1h','1d']){const c=await timed(venue+':'+interval,()=>candles(db,sample.id,interval,400));assert(c);resolutions.push({interval,count:c.candles.length});assert(c.candles.length<=400);}
       evidence.push({market:d.market.marketKey,pair:d.market.pair,price:d.market.priceQuote,poolManager:d.market.poolManager,swaps:d.swaps.length,resolutions});
     }
     assert.equal(samples.length,2);

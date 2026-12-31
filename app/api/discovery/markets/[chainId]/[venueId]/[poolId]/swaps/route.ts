@@ -20,16 +20,16 @@ async function publicGET(
   const minUsdRaw = req.nextUrl.searchParams.get("minUsd");
   const minUsd = minUsdRaw == null || minUsdRaw === "" ? null : coerceLargeTradeUsd(minUsdRaw);
   try {
-    return json(
-      await getDiscoverySwaps(
-        chain,
-        venueId,
-        poolId,
-        req.nextUrl.searchParams.get("cursor"),
-        Number(req.nextUrl.searchParams.get("limit") ?? 25),
-        minUsd,
-      ),
+    const result = await getDiscoverySwaps(
+      chain,
+      venueId,
+      poolId,
+      req.nextUrl.searchParams.get("cursor"),
+      Number(req.nextUrl.searchParams.get("limit") ?? 25),
+      minUsd,
     );
+    if (!result) return error("Market not found", 404);
+    return json(result);
   } catch (e) {
     const failure = discoveryFailure(e, "Failed to load swaps", { notFound: "Market not found" });
     return error(failure.message, failure.status);

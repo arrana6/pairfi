@@ -216,7 +216,13 @@ export async function search(db: PoolClient, raw: string) {
   const found=searchDiscovery({q,assets,markets});
   return {assets:found.assets.map(a=>({address:a.address,symbol:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.symbol,name:a.metadataStatus==="FAILED"||a.metadataStatus==="UNSAFE"?null:a.name,metadataStatus:a.metadataStatus})),markets:await hydrate(db,found.markets,new Date(),{windows:true})};
 }
+async function indexedMarketExists(db:PoolClient,id:string) {
+  const [market]=await rows<{id:string}>(db,'SELECT id FROM "DiscoveredMarket" WHERE id=$1',[id]);
+  return Boolean(market);
+}
 export async function swaps(db: PoolClient,id:string,cursor:string|null,limit:number,minUsd?:number|null) {
+  // A missing market is not an empty trade history. Callers map null to 404.
+  if(!await indexedMarketExists(db,id))return null;
   const take=bounded(limit);
   const threshold=minUsd!=null&&Number.isFinite(minUsd)&&minUsd>0?minUsd:null;
   // With a USD threshold, scan a bounded wider retained window then filter (same rule as the local read path:
@@ -236,6 +242,8 @@ export async function swaps(db: PoolClient,id:string,cursor:string|null,limit:nu
 }
 export async function candles(db:PoolClient,id:string,interval:string,limit:number) {
   assertInterval(interval); // an unknown interval is rejected, never coerced to 5m
+  // A missing market is not an empty candle history. Callers map null to 404.
+  if(!await indexedMarketExists(db,id))return null;
   const take=bounded(limit,400,1000);
   const items=await rows<DiscoveryCandleRecord>(db,'SELECT * FROM "DiscoveredCandle" WHERE "marketId"=$1 AND interval=$2 ORDER BY "openTime" DESC LIMIT $3',[id,interval,take]);
   // Unknown pools can invalidate the venue coverage watermark while known swaps
@@ -264,6 +272,7 @@ export async function detail(db:PoolClient,id:string) {
     ORDER BY "liquidityUsd" DESC NULLS LAST,"lastSwapAt" DESC NULLS LAST,id LIMIT 20`,[id,market.baseAssetId,market.quoteAssetId]);
   // Swaps first: hydrate ends with the window-metrics read, after which the transaction may be aborted.
   const trades=await swaps(db,id,null,25);
+  if(!trades)return null;
   const views=await hydrate(db,[market,...related],new Date(),{windows:true});
   return {market:views[0],relatedMarkets:views.slice(1),swaps:trades.swaps,nextSwapCursor:trades.nextCursor,analyticsOnly:true,chainLabel:'Robinhood Chain Mainnet · 4663'};
 }

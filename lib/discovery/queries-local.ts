@@ -368,6 +368,9 @@ export async function getDiscoverySwaps(
 ) {
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
   // Read indexed data only. Ingestion belongs to explicitly started workers.
+  // A missing market is not an empty trade history.
+  const marketExists = await prisma.discoveredMarket.findUnique({ where: { id: key }, select: { id: true } });
+  if (!marketExists) return null;
   const take = Math.min(Math.max(limit, 1), 50);
   const threshold =
     minUsd != null && Number.isFinite(minUsd) && minUsd > 0 ? minUsd : null;
@@ -428,6 +431,9 @@ export async function getDiscoverySwaps(
 export async function getDiscoveryCandles(chainId: number, venueId: string, poolId: string, interval: string, limit = 400) {
   // Read indexed data only. Ingestion belongs to explicitly started workers.
   const key = `${chainId}:${venueId}:${poolId.toLowerCase()}`;
+  // A missing market is not an empty candle history.
+  const marketExists = await prisma.discoveredMarket.findUnique({ where: { id: key }, select: { id: true } });
+  if (!marketExists) return null;
   const take = Math.min(Math.max(limit, 1), 1000);
   const newest = await prisma.discoveredCandle.findMany({
     where: { marketId: key, interval },

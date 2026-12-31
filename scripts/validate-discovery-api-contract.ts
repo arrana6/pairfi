@@ -279,6 +279,12 @@ describe("P4 query-parameter contracts", () => {
     await assert.rejects(() => mods.queries.candles(db as never, `4663:uniswap-v2:${POOL}`, "6h", 10));
     assert.equal(db.statements.length, 0);
   });
+  it("queries.candles returns null for a missing market instead of an empty history", async () => {
+    const db = fakeDb(() => []);
+    const result = await mods.queries.candles(db as never, `4663:uniswap-v2:${POOL}`, "5m", 10);
+    assert.equal(result, null);
+    assert.equal(db.statements.some((statement) => /FROM "DiscoveredCandle"/.test(statement.text)), false);
+  });
   it("limit: malformed or non-positive is a 400, an oversized value is clamped (existing behaviour kept)", async () => {
     const { handler, fq } = makeHandler();
     for (const path of ["swaps", "candles", "/markets"]) {
@@ -404,6 +410,7 @@ describe("P4 swaps minUsd", () => {
     swapRow("s4", 2, "0.0005", "1.00", 9_000, 4.5),   // $9,000
   ];
   const swapsDb = () => fakeDb((text) => {
+    if (/SELECT id FROM "DiscoveredMarket" WHERE id=\$1/.test(text)) return [{ id: `4663:uniswap-v2:${POOL}` }];
     if (/FROM "DiscoveredSwap"/.test(text)) return rows;
     if (/"DiscoveredMarket" m JOIN "DiscoveredAsset"/.test(text) || /"baseAssetId"/.test(text) && /decimals/.test(text)) return [{ decimals: 18, base: 18, quote: 18 }];
     return [];
@@ -414,8 +421,9 @@ describe("P4 swaps minUsd", () => {
     assert.deepEqual(result.swaps.map((s) => s.id), ["s2", "s4"]);
     assert.equal(result.minUsd, 2500);
     assert.equal(result.largeTradeUnavailableReason, null);
-    const first = db.statements[0];
-    assert.equal(first.values.at(-1), 101, "scans a bounded wider window (4 x limit, max 200) plus the look-ahead row");
+    const swapSelect = db.statements.find((statement) => /FROM "DiscoveredSwap"/.test(statement.text));
+    assert.ok(swapSelect, "minUsd still reads retained swaps after the market existence check");
+    assert.equal(swapSelect.values.at(-1), 101, "scans a bounded wider window (4 x limit, max 200) plus the look-ahead row");
   });
   it("without minUsd the page is unfiltered and the response shape is unchanged", async () => {
     const result = await mods.queries.swaps(swapsDb() as never, `4663:uniswap-v2:${POOL}`, null, 25) as Record<string, unknown>;
@@ -424,15 +432,23 @@ describe("P4 swaps minUsd", () => {
   });
   it("swaps without a USD price are reported as unavailable, never treated as $0", async () => {
     const noUsd = rows.map((r) => ({ ...r, priceUsd: null }));
-    const db = fakeDb((text) => /FROM "DiscoveredSwap"/.test(text) ? noUsd : /decimals/.test(text) ? [{ decimals: 18 }] : []);
+    const db = fakeDb((text) => /SELECT id FROM "DiscoveredMarket" WHERE id=\$1/.test(text) ? [{ id: `4663:uniswap-v2:${POOL}` }] : /FROM "DiscoveredSwap"/.test(text) ? noUsd : /decimals/.test(text) ? [{ decimals: 18 }] : []);
     const result = await mods.queries.swaps(db as never, `4663:uniswap-v2:${POOL}`, null, 25, 100) as { swaps: unknown[]; largeTradeUnavailableReason?: string | null };
     assert.equal(result.swaps.length, 0);
     assert.match(String(result.largeTradeUnavailableReason), /unavailable/i);
   });
+  it("a missing market is null, not an empty swap page", async () => {
+    const db = fakeDb(() => []);
+    const result = await mods.queries.swaps(db as never, `4663:uniswap-v2:${POOL}`, null, 25);
+    assert.equal(result, null);
+    assert.equal(db.statements.some((statement) => /FROM "DiscoveredSwap"/.test(statement.text)), false);
+  });
   it("limit is still clamped to 50 inside queries.swaps", async () => {
     const db = swapsDb();
     await mods.queries.swaps(db as never, `4663:uniswap-v2:${POOL}`, null, 500);
-    assert.equal(db.statements[0].values.at(-1), 51);
+    const swapSelect = db.statements.find((statement) => /FROM "DiscoveredSwap"/.test(statement.text));
+    assert.ok(swapSelect);
+    assert.equal(swapSelect.values.at(-1), 51);
   });
 });
 
