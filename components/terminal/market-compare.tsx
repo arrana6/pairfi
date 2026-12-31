@@ -89,8 +89,9 @@ export function MarketCompare({ keys }: { keys: string[] }) {
 
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
-      <nav className="pf-t-xs text-pf-fg-3">
+      <nav className="flex flex-wrap items-center gap-3 pf-t-xs text-pf-fg-3" aria-label="Compare navigation">
         <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">← Markets</Link>
+        <Link href="/discovery" className="text-pf-fg-2 hover:underline">Screener</Link>
       </nav>
       <header className="border-b border-pf-line pb-3">
         <h1 className="pf-t-xl m-0 font-semibold text-pf-fg-1">Compare markets</h1>

@@ -220,6 +220,8 @@ check("screener CA search opens token detail without inventing a hit", () => {
 check("compare contract search opens token detail and keeps pool columns", () => {
   const compare = read("components/terminal/market-compare.tsx");
   assert.match(compare, /screenerTokenAddress/);
+  assert.match(compare, /href="\/discovery"/);
+  assert.match(compare, /aria-label="Compare navigation"/);
   assert.match(compare, /Open token detail/);
   assert.match(compare, /tokenHref \? "Open token" : "Add key"/);
   assert.match(compare, /screenerRowTokenHref/);
