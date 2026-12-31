@@ -218,6 +218,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /screenerTokenAddress/);
   assert.match(page, /Open token detail/);
   assert.match(page, /screenerRowTokenHref/);
+  assert.match(page, /screenerRowTokenHref\(market\.quote\.address\)/);
+  assert.match(page, /screenerRowTokenHref\(market\?\.quote\.address\)/);
   assert.match(page, /watchlist\.toggle/);
   assert.match(page, /type="submit"/);
   assert.match(page, /tokenHref \? "Open token" : "Search"/);

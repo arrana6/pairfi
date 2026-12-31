@@ -107,6 +107,7 @@ export default function DiscoveryWatchlistPage() {
             {search.data.markets.slice(0, 8).map((market) => {
               const [base, quote] = (market.pair ?? "").split("/");
               const marketTokenHref = screenerRowTokenHref(market.base.address);
+              const marketQuoteHref = screenerRowTokenHref(market.quote.address);
               return (
                 <li key={market.marketKey} className="flex items-center justify-between gap-2 border-b border-pf-line px-3 py-2 last:border-0">
                   <span className="flex min-w-0 items-center gap-2">
@@ -120,6 +121,11 @@ export default function DiscoveryWatchlistPage() {
                   {marketTokenHref ? (
                     <Link href={marketTokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
                       Token
+                    </Link>
+                  ) : null}
+                  {marketQuoteHref ? (
+                    <Link href={marketQuoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                      Quote
                     </Link>
                   ) : null}
                   <button
@@ -215,6 +221,7 @@ function WatchlistRow({
   const href = ref ? discoveryMarketHref(ref) : TERMINAL_HOME_HREF;
   const market = query.data?.market;
   const tokenHref = screenerRowTokenHref(market?.base.address);
+  const quoteHref = screenerRowTokenHref(market?.quote.address);
   const [base, quote] = (market?.pair ?? "").split("/");
   const baseSymbol = market?.base.symbol ?? base?.trim() ?? "—";
   const quoteSymbol = market?.quote.symbol ?? quote?.trim() ?? "—";
@@ -273,6 +280,11 @@ function WatchlistRow({
           {tokenHref ? (
             <Link href={tokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
               Token
+            </Link>
+          ) : null}
+          {quoteHref ? (
+            <Link href={quoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+              Quote
             </Link>
           ) : null}
           <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
