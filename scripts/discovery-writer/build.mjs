@@ -32,10 +32,18 @@ const SECRET_PATTERNS = [
   /postgres(?:ql)?:\/\/[^/\s'"]+:[^@\s'"]+@/i,
 ];
 
-const FENCE_READ = `readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
-  "utf8",
-)`;
+const FENCE_READ = `function loadWriterFenceMigrationSql(): string {
+  try {
+    return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  return readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
+    "utf8",
+  );
+}`;
+const FENCE_EXPORT = "export const WRITER_FENCE_MIGRATION_SQL = loadWriterFenceMigrationSql();";
 
 function git(args) {
   const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -68,7 +76,7 @@ function inlineFenceSql(sqlText) {
     setup(build) {
       build.onLoad({ filter: /\/writer-fence\.ts$/ }, (args) => {
         const source = readFileSync(args.path, "utf8");
-        if (!source.includes(FENCE_READ)) {
+        if (!source.includes(FENCE_READ) || !source.includes(FENCE_EXPORT)) {
           return {
             errors: [{
               text: "writer-fence.ts no longer loads the checksummed SQL from its static path. Refusing to package a writer that would read a missing file at startup.",
@@ -76,7 +84,7 @@ function inlineFenceSql(sqlText) {
           };
         }
         return {
-          contents: source.replace(FENCE_READ, JSON.stringify(sqlText)),
+          contents: source.replace(FENCE_EXPORT, `export const WRITER_FENCE_MIGRATION_SQL = ${JSON.stringify(sqlText)};`),
           loader: "ts",
           resolveDir: path.dirname(args.path),
         };

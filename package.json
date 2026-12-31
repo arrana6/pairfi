@@ -151,6 +151,8 @@
     "validate:agents-database": "node --import tsx scripts/validate-agents-database.ts",
     "validate:discovery-database": "node --import tsx scripts/validate-discovery-database.ts",
     "validate:preview-host-boundaries": "node --import tsx scripts/validate-preview-host-boundaries.ts",
+    "validate:runtime-file-tracing": "node --import tsx scripts/validate-runtime-file-tracing.ts",
+    "validate:deployment-bundle": "tsx scripts/validate-deployment-bundle.ts",
     "validate:agentic-terminal-smoke": "node --import tsx scripts/validate-agentic-terminal-smoke.ts",
     "validate:pool-watcher-evidence": "node --import tsx scripts/validate-pool-watcher-evidence.ts",
     "validate:new-launch-filter": "node --import tsx scripts/validate-new-launch-filter.ts",
