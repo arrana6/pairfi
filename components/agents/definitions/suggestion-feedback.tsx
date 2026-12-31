@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   FEEDBACK_PRIVACY_COPY,
   emptyOwnerFeedback,
@@ -23,7 +22,6 @@ export function SuggestionFeedback({
   feedback?: OwnerFeedback;
   showPrivacy?: boolean;
 }) {
-  const router = useRouter();
   const [state, setState] = useState(feedback ?? emptyOwnerFeedback());
   const [pending, setPending] = useState<FeedbackAction | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +44,6 @@ export function SuggestionFeedback({
         return;
       }
       setState(body.ownerFeedback);
-      router.refresh();
     } catch {
       setError("Feedback could not be saved.");
     } finally {
