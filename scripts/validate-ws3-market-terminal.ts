@@ -183,6 +183,16 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(graph, /Pair Graph unavailable/);
 });
 
+check("chart loading and render failure stay honest and retryable", () => {
+  const chart = read("components/discovery/discovery-chart.tsx");
+  assert.match(chart, /Loading indexed candles\. No prices are shown until the request returns\./);
+  assert.match(chart, /Chart rendering failed/);
+  assert.match(chart, /no prices were substituted/);
+  assert.match(chart, /this\.retry/);
+  assert.match(chart, /Chart request failed/);
+  assert.doesNotMatch(chart, /fixtureNotice|visualFixture|mock candles/i);
+});
+
 check("overview unavailable boards can retry without inventing figures", () => {
   const overview = read("components/terminal/market-overview.tsx");
   assert.match(overview, /onRetry=\{\(\) => void trending\.refetch\(\)\}/);

@@ -283,7 +283,12 @@ export function DiscoveryMarketChart({
 
       <div className="flex min-h-[260px] min-w-0 flex-1 flex-col px-2 pb-2 pt-1">
         {isLoading ? (
-          <Skeleton className="h-full min-h-[240px] w-full flex-1 rounded-[var(--pf-radius)] bg-pf-ink-3" />
+          <div role="status" aria-busy="true" className="flex min-h-[240px] min-w-0 flex-1 flex-col gap-2">
+            <p className="pf-t-sm m-0 px-1 text-pf-fg-3">
+              Loading indexed candles. No prices are shown until the request returns.
+            </p>
+            <Skeleton className="h-full min-h-[200px] w-full flex-1 rounded-[var(--pf-radius)] bg-pf-ink-3" />
+          </div>
         ) : isError ? (
           <UnavailableState
             title="Chart request failed"
@@ -369,12 +374,16 @@ function indexedCoverageNote(data: DiscoveryCandleResponse | undefined): string 
   return null;
 }
 
-class ChartRenderBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+class ChartRenderBoundary extends Component<{ children: ReactNode }, { failed: boolean; attempt: number }> {
+  state = { failed: false, attempt: 0 };
 
   static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
   }
+
+  retry = () => {
+    this.setState((current) => ({ failed: false, attempt: current.attempt + 1 }));
+  };
 
   render() {
     if (this.state.failed) {
@@ -383,9 +392,18 @@ class ChartRenderBoundary extends Component<{ children: ReactNode }, { failed: b
           title="Chart rendering failed"
           description="Indexed candles were loaded. The chart could not draw them, and no prices were substituted."
           compact
+          retry={
+            <button type="button" onClick={this.retry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          }
         />
       );
     }
-    return this.props.children;
+    return (
+      <div key={this.state.attempt} className="h-full min-h-[240px] min-w-0">
+        {this.props.children}
+      </div>
+    );
   }
 }
