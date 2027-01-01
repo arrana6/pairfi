@@ -1021,6 +1021,7 @@ function createFakePool() {
     if (text.includes('"lastSwapAt" IS NULL AND')) return all().filter((m) => !m.lastSwapAt).map(pgMarket);
     if (text.includes('ORDER BY "createdBlock" DESC,"createdAt" DESC,id DESC LIMIT $6')) return all().slice(0, Number(values[5])).map(pgMarket);
     if (text.includes('SELECT * FROM "DiscoveredMarket" WHERE id=$1')) return all().filter((m) => m.id === values[0]).map(pgMarket);
+    if (text.includes('SELECT id FROM "DiscoveredMarket" WHERE id=$1')) return all().filter((m) => m.id === values[0]).map((m) => ({ id: m.id }));
     if (text.includes('AND "baseAssetId"=$2 AND "quoteAssetId"=$3')) return [pgMarket(V4_POOL)];
     if (text.includes('FROM "DiscoveredSwap" WHERE "marketId"=$1')) return [];
     if (text.includes('FROM "DiscoveryIndexerState"')) return [{ venueId: "catalog-target", startBlock: "1", lastBlock: "9100", safeBlock: "9100", updatedAt: new Date(NOW) }];
