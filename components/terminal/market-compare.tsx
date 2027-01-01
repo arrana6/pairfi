@@ -183,7 +183,15 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       ) : null}
 
       {keys.length < 2 ? (
-        <EmptyState title="Pick at least two markets" description="Select Compare on the screener, or search for a second Discovery market above." />
+        <EmptyState
+          title="Pick at least two markets"
+          description="Select Compare on the screener, or search for a second Discovery market above."
+          action={
+            <Link href="/discovery" className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Open Screener
+            </Link>
+          }
+        />
       ) : (
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse pf-t-sm">
