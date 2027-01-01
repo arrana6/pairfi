@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import {
   ASSET_NO_MARKET_TRADES_REASON,
+  ASSET_REQUESTED_POOL_MISSING_REASON,
   ASSET_TOKEN_TRADES_MISSING_REASON,
   ASSET_WINDOWS_MISSING_REASON,
   discoveryAssetAddress,
@@ -129,7 +130,14 @@ check("chart pool uses explicit marketKey and does not rank by liquidity", () =>
   assert.equal(selectChartMarket([low, high], null)?.marketKey, low.marketKey);
   assert.equal(selectChartMarket([low, high], high.marketKey)?.marketKey, high.marketKey);
   assert.equal(selectChartMarket([low, high], "4663:uniswap-v4:" + POOL_B)?.poolId, POOL_B);
+  assert.equal(selectChartMarket([low, high], "not-a-pool"), null);
+  assert.equal(selectChartMarket([low, high], "4663:uniswap-v2:0xdddddddddddddddddddddddddddddddddddddddd"), null);
   assert.equal(selectChartMarket([], null), null);
+  assert.match(ASSET_REQUESTED_POOL_MISSING_REASON, /No other pool's candles or trades were substituted/);
+  const workspace = read("components/terminal/discovery-asset-workspace.tsx");
+  assert.match(workspace, /Requested pool is not indexed for this token/);
+  assert.match(workspace, /ASSET_REQUESTED_POOL_MISSING_REASON/);
+  assert.match(workspace, /requestedPoolMissing/);
 });
 
 check("24h change and windows stay unavailable when the asset payload omits them", () => {
@@ -171,6 +179,8 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /DiscoveryMarketChart/);
   assert.match(workspace, /DiscoveryAssetNav/);
   assert.match(workspace, /DiscoveryAssetTrades/);
+  assert.match(workspace, /Requested pool is not indexed for this token/);
+  assert.match(workspace, /No trades for the requested pool/);
   assert.match(workspace, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
   const trades = read("components/terminal/discovery-asset-trades.tsx");
   assert.match(trades, /fetchDiscoverySwaps/);

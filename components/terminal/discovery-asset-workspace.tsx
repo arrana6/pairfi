@@ -19,6 +19,7 @@ import {
 } from "@/components/terminal-ui";
 import { screenerRowFreshness } from "@/components/terminal/market-screener-model";
 import {
+  ASSET_REQUESTED_POOL_MISSING_REASON,
   ASSET_TOKEN_CANDLES_MISSING_REASON,
   ASSET_WINDOWS_MISSING_REASON,
   assetMarketHref,
@@ -162,7 +163,9 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
   }
 
   const markets = data.markets ?? [];
-  const chartMarket = selectChartMarket(markets, sp.get("pool"));
+  const poolParam = sp.get("pool");
+  const chartMarket = selectChartMarket(markets, poolParam);
+  const requestedPoolMissing = Boolean(poolParam?.trim()) && markets.length > 0 && chartMarket == null;
   const supply = presentAssetSupply(data.asset.totalSupply, data.asset.decimals);
   const liquidity = presentCompleteUsdSum(markets, "liquidityUsd");
   const volume = presentCompleteUsdSum(markets, "volume24hUsd");
@@ -294,9 +297,11 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
               <div className="min-w-0">
                 <h2 className="pf-t-sm m-0 font-semibold text-pf-fg-1">Pool chart</h2>
                 <p className="pf-t-xs m-0 text-pf-fg-3">
-                  {chartMarket
-                    ? `Indexed candles for ${chartMarket.pair} on ${presentPoolDex(chartMarket)}. ${ASSET_TOKEN_CANDLES_MISSING_REASON}`
-                    : ASSET_TOKEN_CANDLES_MISSING_REASON}
+                  {requestedPoolMissing
+                    ? ASSET_REQUESTED_POOL_MISSING_REASON
+                    : chartMarket
+                      ? `Indexed candles for ${chartMarket.pair} on ${presentPoolDex(chartMarket)}. ${ASSET_TOKEN_CANDLES_MISSING_REASON}`
+                      : ASSET_TOKEN_CANDLES_MISSING_REASON}
                 </p>
               </div>
               {chartHref ? (
@@ -305,7 +310,13 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
                 </Link>
               ) : null}
             </div>
-            {chartMarket ? (
+            {requestedPoolMissing ? (
+              <EmptyState
+                title="Requested pool is not indexed for this token"
+                description={ASSET_REQUESTED_POOL_MISSING_REASON}
+                compact
+              />
+            ) : chartMarket ? (
               <DiscoveryMarketChart
                 chainId={String(chartMarket.chainId)}
                 venueId={chartMarket.venueId}
@@ -328,7 +339,15 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
             />
           </section>
 
-          <DiscoveryAssetTrades market={chartMarket} />
+          {requestedPoolMissing ? (
+            <EmptyState
+              title="No trades for the requested pool"
+              description={ASSET_REQUESTED_POOL_MISSING_REASON}
+              compact
+            />
+          ) : (
+            <DiscoveryAssetTrades market={chartMarket} />
+          )}
         </>
       )}
     </TerminalSurface>

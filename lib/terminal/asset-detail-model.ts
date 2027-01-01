@@ -26,6 +26,9 @@ export const ASSET_TOKEN_TRADES_MISSING_REASON =
 export const ASSET_NO_MARKET_TRADES_REASON =
   "No indexed market for this token, so no pool trade tape was requested. That is not proof the token never traded on-chain.";
 
+export const ASSET_REQUESTED_POOL_MISSING_REASON =
+  "The requested pool is not in this token's indexed markets. No other pool's candles or trades were substituted.";
+
 export type AssetPresent = ScreenerPresent;
 
 export function discoveryAssetAddress(raw: string | null | undefined): string | null {
@@ -189,6 +192,7 @@ export function selectChartMarket(
       );
       if (byRef) return byRef;
     }
+    return null;
   }
   return markets[0] ?? null;
 }
