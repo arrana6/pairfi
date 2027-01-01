@@ -384,8 +384,17 @@ describe("P4 query-parameter contracts", () => {
     const { readFileSync } = await import("node:fs");
     const server = readFileSync(new URL("./discovery-api/server.ts", import.meta.url), "utf8");
     assert.match(server, /createDiscoveryHandler/);
+    assert.match(server, /discovery_read_unavailable/);
     assert.doesNotMatch(server, /\['1m','5m','1h','1d'\]\.includes\(sp\.get\('interval'\)/);
     assert.doesNotMatch(server, /: '5m'/);
+  });
+  it("handler rejects duplicate search q values instead of taking the first", async () => {
+    const { handler, fq, fp } = makeHandler();
+    const reply = await call(handler, "/search?q=WETH&q=USDG");
+    assert.equal(reply.status, 400);
+    assert.equal(reply.json.error, "invalid_request");
+    assert.equal(fq.calls.length, 0);
+    assert.equal(fp.stats.connects, 0);
   });
   it("handler rejects an unknown candle interval with 400 and never queries 5m instead", async () => {
     const { handler, fq, fp } = makeHandler();

@@ -11,7 +11,12 @@ if (token.length < 32) throw new Error('API token missing');
 // Unknown candle intervals stay 400 invalid_interval; they are never coerced to 5m.
 const handle = createDiscoveryHandler({ token, pool, query });
 const server = createServer({ maxHeaderSize: 16384 }, (req, res) => {
-  void handle(req, res);
+  void handle(req, res).catch(() => {
+    if (!res.writableEnded) {
+      res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'discovery_read_unavailable' }));
+    }
+  });
 });
 server.requestTimeout = 5000;
 server.headersTimeout = 5000;

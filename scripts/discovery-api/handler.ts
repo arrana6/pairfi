@@ -53,7 +53,11 @@ type Route =
 function resolveRoute(url: URL): Route | null {
   const p = url.pathname, sp = url.searchParams;
   if (p === '/home') return { kind: 'home', get: homeSchema.parse({ board: sp.get('board') ?? undefined, venue: sp.get('venue') ?? undefined, offset: Number(sp.get('offset') ?? 0), limit: Number(sp.get('limit') ?? 25) }) };
-  if (p === '/search') return { kind: 'search', q: sp.get('q') ?? '' };
+  if (p === '/search') {
+    const values = sp.getAll('q');
+    if (values.length > 1) throw new RequestError(400, 'invalid_request');
+    return { kind: 'search', q: values[0] ?? '' };
+  }
   if (p === '/status') return { kind: 'status' };
   if (p === '/markets') { parseMarketsQuery(sp); return { kind: 'markets' }; }
   if (/^\/assets\/0x[a-fA-F0-9]{40}$/.test(p)) return { kind: 'asset', address: p.split('/')[2] };
