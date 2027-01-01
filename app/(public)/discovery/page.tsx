@@ -198,10 +198,10 @@ function DiscoveryWorkspace() {
           <h1 className="pf-t-xl m-0 font-semibold tracking-tight text-pf-fg-1">Terminal</h1>
         </div>
         <nav className="flex flex-wrap items-center gap-3 pf-t-xs">
-          <Link href="/discovery/watchlist" className="text-pf-accent underline-offset-2 hover:underline">
+          <Link href="/discovery/watchlist" className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Watchlist · {watchlist.marketKeys.length}
           </Link>
-          <Link href="/discovery/compare" className="text-pf-fg-2 underline-offset-2 hover:underline">
+          <Link href="/discovery/compare" className="text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Compare
           </Link>
         </nav>
@@ -274,7 +274,7 @@ function DiscoveryWorkspace() {
             <div className="flex flex-wrap items-center gap-2 pf-t-xs text-pf-fg-2">
               <span>{picks.length} selected for comparison (max 4).</span>
               {picks.length >= 2 ? (
-                <Link href={discoveryCompareHref(picks)} className="text-pf-accent underline-offset-2 hover:underline">
+                <Link href={discoveryCompareHref(picks)} className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                   Open comparison
                 </Link>
               ) : (
@@ -297,7 +297,7 @@ function DiscoveryWorkspace() {
           {tokenSearchHref ? (
             <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
               Contract search.{" "}
-              <Link href={tokenSearchHref} className="text-pf-accent underline-offset-2 hover:underline">
+              <Link href={tokenSearchHref} className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Open token detail
               </Link>
               . Pool rows below stay limited to indexed markets. Missing figures are not filled in.

@@ -301,8 +301,13 @@ check("pool header links the base token to Discovery asset detail", () => {
   const compareLoading = read("app/(public)/discovery/compare/loading.tsx");
   const watchlistLoading = read("app/(public)/discovery/watchlist/loading.tsx");
   assert.match(discoveryLoading, /← Terminal/);
+  assert.match(discoveryLoading, /focus-visible:outline-pf-accent/);
   assert.match(compareLoading, /← Markets/);
   assert.match(compareLoading, /href="\/discovery"/);
+  assert.match(compareLoading, /focus-visible:outline-pf-accent/);
+  assert.match(watchlistLoading, /focus-visible:outline-pf-accent/);
+  const assetLoading = read("app/(public)/discovery/assets/[address]/loading.tsx");
+  assert.match(assetLoading, /focus-visible:outline-pf-accent/);
   assert.match(watchlistLoading, /← Terminal/);
   assert.match(watchlistLoading, /href="\/discovery"/);
 });
@@ -321,6 +326,7 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /screenerTokenAddress\(draft\) \? "Open token" : "Search"/);
   assert.match(page, /Search symbol, name, contract, or pool/);
   assert.match(page, /Open token detail/);
+  assert.match(page, /href="\/discovery\/watchlist" className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline/);
   assert.match(page, /Discovery status unavailable\. Coverage counts stay blank\. No totals were filled in\./);
   assert.match(page, /status\.refetch\(\)/);
   assert.match(page, /Showing the last indexed read\. No figures were filled in\./);
