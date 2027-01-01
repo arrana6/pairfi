@@ -144,13 +144,17 @@ export default function DiscoveryWatchlistPage() {
               const marketQuoteHref = screenerRowTokenHref(market.quote.address);
               return (
                 <li key={market.marketKey} className="flex items-center justify-between gap-2 border-b border-pf-line px-3 py-2 last:border-0">
-                  <span className="flex min-w-0 items-center gap-2">
+                  <Link
+                    href={discoveryMarketHref(market)}
+                    aria-label={`${market.pair}, open market`}
+                    className={`flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline ${FOCUS_RING}`}
+                  >
                     <PairGlyph baseSymbol={market.base.symbol ?? base ?? "—"} quoteSymbol={market.quote.symbol ?? quote ?? "—"} size={16} />
-                    <span className="min-w-0 truncate pf-t-sm text-pf-fg-1">
+                    <span className="min-w-0 truncate pf-t-sm">
                       {market.pair}
                       <span className="text-pf-fg-3"> · {presentPoolDex(market)}</span>
                     </span>
-                  </span>
+                  </Link>
                   <span className="flex shrink-0 items-center gap-3">
                   {marketTokenHref ? (
                     <Link

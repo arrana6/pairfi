@@ -381,6 +381,9 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /tokenHref \? "Open token" : "Add key"/);
   assert.match(compare, /screenerRowTokenHref/);
   assert.match(compare, /screenerRowTokenHref\(market\.quote\.address\)/);
+  assert.match(compare, /discoveryMarketHref\(market\)/);
+  assert.match(compare, /Open pool/);
+  assert.match(compare, /\$\{market\.pair\}, open market/);
   assert.match(compare, /screenerRowTokenHref\(market\?\.quote\.address\)/);
   assert.match(compare, /market\.base\.symbol\?\.trim\(\) \|\| "Token"/);
   assert.match(compare, /market\.quote\.symbol\?\.trim\(\) \|\| "Quote"/);
@@ -415,6 +418,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /scope="col"/);
   assert.match(page, /screenerRowTokenHref/);
   assert.match(page, /screenerRowTokenHref\(market\.quote\.address\)/);
+  assert.match(page, /discoveryMarketHref\(market\)/);
+  assert.match(page, /\$\{market\.pair\}, open market/);
   assert.match(page, /screenerRowTokenHref\(market\?\.quote\.address\)/);
   assert.match(page, /\{baseSymbol\}/);
   assert.match(page, /\{quoteSymbol\}/);

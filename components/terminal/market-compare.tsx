@@ -149,6 +149,13 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                 <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                   Add {market.pair} · {presentPoolDex(market)}
                 </button>
+                <Link
+                  href={discoveryMarketHref(market)}
+                  aria-label={`${market.pair}, open market`}
+                  className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
+                >
+                  Open pool
+                </Link>
                 {marketTokenHref ? (
                   <Link
                     href={marketTokenHref}
