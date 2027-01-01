@@ -183,6 +183,14 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(graph, /Pair Graph unavailable/);
 });
 
+check("overview unavailable boards can retry without inventing figures", () => {
+  const overview = read("components/terminal/market-overview.tsx");
+  assert.match(overview, /onRetry=\{\(\) => void trending\.refetch\(\)\}/);
+  assert.match(overview, /onRetry=\{\(\) => void catalog\.refetch\(\)\}/);
+  assert.match(overview, /No figures were filled in/);
+  assert.doesNotMatch(overview, /liquidityUsd \?\? 0/);
+});
+
 check("WS3 leaves shared GlobalSearch and package.json unchanged", () => {
   const search = read("components/global-search.tsx");
   const pkg = read("package.json");

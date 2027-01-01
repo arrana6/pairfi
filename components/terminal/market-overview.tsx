@@ -133,6 +133,7 @@ function OverviewPanel({
   rows,
   metric,
   emptyTitle,
+  onRetry,
 }: {
   title: string;
   description: string;
@@ -144,6 +145,7 @@ function OverviewPanel({
   rows: readonly DiscoveryMarketRow[];
   metric: "change" | "volume" | "liquidity" | "trades";
   emptyTitle: string;
+  onRetry?: () => void;
 }) {
   return (
     <section className="min-w-0 border border-pf-line bg-pf-ink-1 px-3 py-2">
@@ -163,6 +165,13 @@ function OverviewPanel({
           compact
           title={`${title} unavailable`}
           description="Could not load Robinhood Chain pools. No figures were filled in."
+          retry={
+            onRetry ? (
+              <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                Retry
+              </button>
+            ) : undefined
+          }
         />
       ) : null}
       {!loading && !unavailable && rankingUnavailable ? (
@@ -229,6 +238,7 @@ export function MarketOverview() {
           rows={trendingView.rows}
           metric="trades"
           emptyTitle="No trending pools"
+          onRetry={() => void trending.refetch()}
         />
         <OverviewPanel
           title="Gainers"
@@ -241,6 +251,7 @@ export function MarketOverview() {
           rows={gainersView.rows}
           metric="change"
           emptyTitle="No gainers"
+          onRetry={() => void gainers.refetch()}
         />
         <OverviewPanel
           title="Losers"
@@ -253,6 +264,7 @@ export function MarketOverview() {
           rows={losersView.rows}
           metric="change"
           emptyTitle="No losers"
+          onRetry={() => void losers.refetch()}
         />
         <OverviewPanel
           title="Volume"
@@ -264,6 +276,7 @@ export function MarketOverview() {
           rows={volumeView.rows}
           metric="volume"
           emptyTitle="No volume-ranked pools"
+          onRetry={() => void volume.refetch()}
         />
         <OverviewPanel
           title="Liquidity"
@@ -274,6 +287,7 @@ export function MarketOverview() {
           rows={liquidityRows}
           metric="liquidity"
           emptyTitle="No reported USD liquidity"
+          onRetry={() => void catalog.refetch()}
         />
         <OverviewPanel
           title="Transaction activity"
@@ -284,6 +298,7 @@ export function MarketOverview() {
           rows={activityRows}
           metric="trades"
           emptyTitle="No complete 24h trade counts"
+          onRetry={() => void catalog.refetch()}
         />
       </div>
       <p role="note" className="pf-t-xs m-0 text-pf-fg-3">
