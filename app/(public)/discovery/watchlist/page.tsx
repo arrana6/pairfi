@@ -26,6 +26,9 @@ import { formatUsdPrice } from "@/lib/format";
 import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
 import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent";
+
 export default function DiscoveryWatchlistPage() {
   const watchlist = useDiscoveryWatchlist();
   const router = useRouter();
@@ -44,10 +47,10 @@ export default function DiscoveryWatchlistPage() {
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
       <nav className="flex flex-wrap items-center gap-3 pf-t-xs text-pf-fg-3" aria-label="Watchlist navigation">
-        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">
+        <Link href={TERMINAL_HOME_HREF} className={`text-pf-accent hover:underline ${FOCUS_RING}`}>
           ← Terminal
         </Link>
-        <Link href="/discovery" className="text-pf-fg-2 hover:underline">
+        <Link href="/discovery" className={`text-pf-fg-2 hover:underline ${FOCUS_RING}`}>
           Screener
         </Link>
       </nav>
@@ -90,7 +93,7 @@ export default function DiscoveryWatchlistPage() {
       {tokenHref ? (
         <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
           Contract search.{" "}
-          <Link href={tokenHref} className="text-pf-accent underline-offset-2 hover:underline">
+          <Link href={tokenHref} className={`text-pf-accent underline-offset-2 hover:underline ${FOCUS_RING}`}>
             Open token detail
           </Link>
           . Watchlist still saves pools, not tokens. Missing markets stay empty.
@@ -203,7 +206,7 @@ export default function DiscoveryWatchlistPage() {
               <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Open Terminal
               </Link>
-              <Link href="/discovery" className="pf-t-sm text-pf-fg-2 underline-offset-2 hover:underline">
+              <Link href="/discovery" className={`pf-t-sm text-pf-fg-2 underline-offset-2 hover:underline ${FOCUS_RING}`}>
                 Open Screener
               </Link>
             </span>
@@ -287,7 +290,7 @@ function WatchlistRow({
     <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
       <th scope="row" className="max-w-[14rem] px-3 py-2.5 text-left font-medium">
         <div className="flex min-w-0 flex-col items-start gap-1">
-          <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
+          <Link href={href} className={`flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline ${FOCUS_RING}`}>
             <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
             <span className="min-w-0 leading-tight">
               <span className="block truncate">

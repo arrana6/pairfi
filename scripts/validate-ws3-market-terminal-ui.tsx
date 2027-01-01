@@ -250,5 +250,7 @@ const marketNav = renderToStaticMarkup(h(MarketRecoveryNav));
 assert.match(marketNav, /← Terminal/);
 assert.match(marketNav, /href="\/discovery"/);
 assert.match(marketNav, /aria-label="Market navigation"/);
+assert.match(marketNav, /focus-visible:outline focus-visible:outline-2/);
+assert.match(marketNav, /focus-visible:outline-pf-accent/);
 
 console.log("validate-ws3-market-terminal-ui: ok");

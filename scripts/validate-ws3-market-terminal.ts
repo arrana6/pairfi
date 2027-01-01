@@ -284,6 +284,7 @@ check("pool header links the base token to Discovery asset detail", () => {
   const marketLoading = read("app/(public)/discovery/markets/[chainId]/[venueId]/[poolId]/loading.tsx");
   assert.match(workspace, /MarketRecoveryNav/);
   assert.match(marketNav, /aria-label="Market navigation"/);
+  assert.match(marketNav, /focus-visible:outline-pf-accent/);
   assert.match(marketPage, /MarketRecoveryNav/);
   assert.match(marketPage, /Requested market/);
   assert.match(marketPage, /Fetching the indexed Discovery market\. No figures are filled in while this waits\./);
@@ -370,6 +371,8 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /slot\.query\.refetch\(\)/);
   assert.match(compare, /Could not refresh compared markets\. Showing the last indexed read\. No figures were filled in\./);
   assert.match(compare, /Could not refresh search\. Showing the last indexed read\. No markets were invented\./);
+  assert.match(compare, /FOCUS_RING/);
+  assert.match(compare, /break-all hover:underline \$\{FOCUS_RING\}/);
   assert.match(compare, /Searching indexed markets\. No markets are filled in while this waits\./);
   const comparePage = read("app/(public)/discovery/compare/page.tsx");
   assert.match(comparePage, /Loading\. No comparison figures are filled in while this waits\./);
@@ -408,6 +411,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /query\.isError && market/);
   assert.match(page, /search\.isError && !search\.data/);
   assert.match(page, /focus-visible:outline-pf-accent/);
+  assert.match(page, /FOCUS_RING/);
+  assert.match(page, /hover:underline \$\{FOCUS_RING\}/);
   assert.match(page, /Searching indexed markets\. No markets are filled in while this waits\./);
   assert.match(page, /Loading\. No saved markets are filled in while this waits\./);
   assert.match(page, /Loading saved market names\. No figures are filled in while this waits\./);

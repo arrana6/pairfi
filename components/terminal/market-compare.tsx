@@ -13,6 +13,9 @@ import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@
 import { formatUsd } from "@/lib/format";
 import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent";
+
 type Cell = { text: string | null; reason: string | null; numeric: number | null };
 
 function numeric(value: string | number | null | undefined): number | null {
@@ -91,8 +94,8 @@ export function MarketCompare({ keys }: { keys: string[] }) {
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] flex-col gap-4 px-3 py-4 md:px-4">
       <nav className="flex flex-wrap items-center gap-3 pf-t-xs text-pf-fg-3" aria-label="Compare navigation">
-        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent hover:underline">← Markets</Link>
-        <Link href="/discovery" className="text-pf-fg-2 hover:underline">Screener</Link>
+        <Link href={TERMINAL_HOME_HREF} className={`text-pf-accent hover:underline ${FOCUS_RING}`}>← Markets</Link>
+        <Link href="/discovery" className={`text-pf-fg-2 hover:underline ${FOCUS_RING}`}>Screener</Link>
       </nav>
       <header className="border-b border-pf-line pb-3">
         <h1 className="pf-t-xl m-0 font-semibold text-pf-fg-1">Compare markets</h1>
@@ -129,7 +132,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       {tokenHref ? (
         <p role="status" className="pf-t-sm m-0 text-pf-fg-2">
           Contract search.{" "}
-          <Link href={tokenHref} className="text-pf-accent underline-offset-2 hover:underline">
+          <Link href={tokenHref} className={`text-pf-accent underline-offset-2 hover:underline ${FOCUS_RING}`}>
             Open token detail
           </Link>
           . Comparison still uses indexed pools. Missing metrics stay blank.
@@ -260,7 +263,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   const marketQuoteHref = screenerRowTokenHref(market?.quote.address);
                   return (
                     <th key={slot.ref?.marketKey} scope="col" className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
-                      <Link href={href} className="break-all hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
+                      <Link href={href} className={`break-all hover:underline ${FOCUS_RING}`}>{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? presentPoolDex({ venueId: slot.ref.venueId, venueName: market?.venueName, classification: market?.classification }) : ""}</span>
                       {marketTokenHref ? (
                         <Link
