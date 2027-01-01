@@ -248,7 +248,7 @@ export async function candles(db:PoolClient,id:string,interval:string,limit:numb
   const items=await rows<DiscoveryCandleRecord>(db,'SELECT * FROM "DiscoveredCandle" WHERE "marketId"=$1 AND interval=$2 ORDER BY "openTime" DESC LIMIT $3',[id,interval,take]);
   // Unknown pools can invalidate the venue coverage watermark while known swaps
   // are retained. Recover only a bounded recent tail; never backfill or write DB.
-  const seconds=interval==='1d'?86400:interval==='1h'?3600:300;
+  const seconds=interval==='1d'?86400:interval==='1h'?3600:interval==='1m'?60:300;
   const rawSince=new Date(Date.now()-Math.min(7200,(take+1)*seconds)*1000);
   const recent=await rows<DiscoverySwapRecord>(db,`SELECT * FROM "DiscoveredSwap" WHERE "marketId"=$1 AND timestamp>=$2 ORDER BY timestamp DESC,"blockNumber" DESC,"logIndex" DESC LIMIT 2000`,[id,rawSince]);
   const [decimals]=recent.length?await rows<{base:number|null;quote:number|null}>(db,`SELECT a.decimals base,b.decimals quote FROM "DiscoveredMarket" m JOIN "DiscoveredAsset" a ON a.id=m."baseAssetId" JOIN "DiscoveredAsset" b ON b.id=m."quoteAssetId" WHERE m.id=$1`,[id]):[];

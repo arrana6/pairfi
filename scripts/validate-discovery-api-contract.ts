@@ -294,6 +294,16 @@ describe("P4 query-parameter contracts", () => {
     assert.equal(result.history, "partial-indexed");
     assert.deepEqual(result.candles, []);
   });
+  it("queries.candles uses a 1-minute tail window for interval=1m, not a 5-minute window", async () => {
+    const db = fakeDb((text) => /SELECT id FROM "DiscoveredMarket" WHERE id=\$1/.test(text) ? [{ id: `4663:uniswap-v2:${POOL}` }] : []);
+    const before = Date.now();
+    await mods.queries.candles(db as never, `4663:uniswap-v2:${POOL}`, "1m", 10);
+    const swapSelect = db.statements.find((statement) => /FROM "DiscoveredSwap"/.test(statement.text) && /timestamp>=/.test(statement.text));
+    assert.ok(swapSelect, "1m candles still read the retained swap tail");
+    const since = swapSelect.values[1] as Date;
+    const lookbackMs = before - since.getTime();
+    assert.ok(lookbackMs >= 10 * 60_000 && lookbackMs <= 12 * 60_000, `1m lookback should be 11 minutes, got ${lookbackMs}ms`);
+  });
   it("limit: malformed or non-positive is a 400, an oversized value is clamped (existing behaviour kept)", async () => {
     const { handler, fq } = makeHandler();
     for (const path of ["swaps", "candles", "/markets"]) {
