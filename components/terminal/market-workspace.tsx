@@ -205,7 +205,7 @@ function MarketPaneTabs({
             tabIndex={pane === id ? 0 : -1}
             onClick={() => setPane(id)}
             className={cn(
-              "h-10 shrink-0 border-b-2 px-3 pf-t-xs font-medium",
+              "h-10 shrink-0 border-b-2 px-3 pf-t-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent",
               pane === id ? "border-pf-accent text-pf-fg-1" : "border-transparent text-pf-fg-3 hover:text-pf-fg-2",
             )}
           >
@@ -299,7 +299,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed,
           description="The route parameters are not a well-formed Discovery market reference."
           retry={
             onRetry ? (
-              <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Retry
               </button>
             ) : undefined
@@ -365,7 +365,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed,
         <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh this market. Showing the last indexed read. No figures were filled in.</span>
           {onRetry ? (
-            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           ) : null}
@@ -976,7 +976,7 @@ function TradesTable({
           type="button"
           onClick={() => void loadMore()}
           disabled={loading}
-          className="inline-flex h-9 items-center justify-center rounded-[var(--pf-radius)] border border-pf-line px-3 pf-t-xs font-medium text-pf-fg-2 disabled:opacity-50"
+          className="inline-flex h-9 items-center justify-center rounded-[var(--pf-radius)] border border-pf-line px-3 pf-t-xs font-medium text-pf-fg-2 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           data-load-more-swaps="true"
         >
           {loading ? "Loading…" : "Load more trades"}
@@ -989,7 +989,7 @@ function TradesTable({
             type="button"
             onClick={() => void loadMore()}
             disabled={loading || !cursor}
-            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline disabled:opacity-50"
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent disabled:opacity-50"
           >
             Retry
           </button>

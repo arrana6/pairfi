@@ -82,7 +82,7 @@ export default function DiscoveryWatchlistPage() {
         />
         <button
           type="submit"
-          className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
+          className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
         >
           {tokenHref ? "Open token" : "Search"}
         </button>
@@ -103,7 +103,7 @@ export default function DiscoveryWatchlistPage() {
           description="No markets were added. Nothing was invented."
           compact
           retry={
-            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           }
@@ -112,7 +112,7 @@ export default function DiscoveryWatchlistPage() {
       {draft.trim() && search.isError && search.data ? (
         <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh search. Showing the last indexed read. No markets were invented.</span>
-          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Retry
           </button>
         </p>
@@ -127,7 +127,7 @@ export default function DiscoveryWatchlistPage() {
             compact
             action={
               tokenHref ? (
-                <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                   Open token detail
                 </Link>
               ) : undefined
@@ -153,7 +153,7 @@ export default function DiscoveryWatchlistPage() {
                     <Link
                       href={marketTokenHref}
                       aria-label={`Open ${market.base.symbol ?? base ?? "token"} token detail`}
-                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                     >
                       Token
                     </Link>
@@ -162,7 +162,7 @@ export default function DiscoveryWatchlistPage() {
                     <Link
                       href={marketQuoteHref}
                       aria-label={`Open ${market.quote.symbol ?? quote ?? "quote"} quote token detail`}
-                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                     >
                       Quote
                     </Link>
@@ -171,7 +171,7 @@ export default function DiscoveryWatchlistPage() {
                     type="button"
                     onClick={() => watchlist.toggle(market.marketKey)}
                     aria-label={`${watchlist.saved.has(market.marketKey) ? "Remove" : "Add"} ${market.pair}`}
-                    className="shrink-0 pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                    className="shrink-0 pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                   >
                     {watchlist.saved.has(market.marketKey) ? "Remove" : "Add"}
                   </button>
@@ -200,7 +200,7 @@ export default function DiscoveryWatchlistPage() {
           description="Star a pool from the Terminal screener. The list stays in this browser."
           action={
             <span className="inline-flex flex-wrap items-center justify-center gap-3">
-              <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Open Terminal
               </Link>
               <Link href="/discovery" className="pf-t-sm text-pf-fg-2 underline-offset-2 hover:underline">
@@ -306,7 +306,7 @@ function WatchlistRow({
             <button
               type="button"
               onClick={() => void query.refetch()}
-              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
               Retry
             </button>
@@ -346,7 +346,7 @@ function WatchlistRow({
             <Link
               href={tokenHref}
               aria-label={`Open ${baseSymbol} token detail`}
-              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
               Token
             </Link>
@@ -355,7 +355,7 @@ function WatchlistRow({
             <Link
               href={quoteHref}
               aria-label={`Open ${quoteSymbol} quote token detail`}
-              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
               Quote
             </Link>
@@ -364,7 +364,7 @@ function WatchlistRow({
             type="button"
             onClick={onRemove}
             aria-label={`Remove ${market?.pair ?? marketKey}`}
-            className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+            className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             Remove
           </button>

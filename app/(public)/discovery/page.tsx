@@ -214,7 +214,7 @@ function DiscoveryWorkspace() {
           <button
             type="button"
             onClick={() => void status.refetch()}
-            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             Retry
           </button>
@@ -282,7 +282,7 @@ function DiscoveryWorkspace() {
               )}
               <button
                 type="button"
-                className="text-pf-fg-3 underline-offset-2 hover:underline"
+                className="text-pf-fg-3 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                 onClick={() => router.push(href({ pick: undefined }))}
               >
                 Clear
@@ -324,7 +324,7 @@ function DiscoveryWorkspace() {
                 onClick={() => {
                   void refetch();
                 }}
-                className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+                className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               >
                 Retry
               </button>
@@ -470,7 +470,7 @@ function ScreenerDraftForms({
           />
           <button
             type="submit"
-            className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
+            className="h-8 shrink-0 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             {screenerTokenAddress(draft) ? "Open token" : "Search"}
           </button>
@@ -495,7 +495,7 @@ function ScreenerDraftForms({
         </button>
         <button
           type="button"
-          className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline"
+          className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:text-pf-fg-1 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           onClick={() => setAdvancedOpen((open) => !open)}
           aria-expanded={advancedOpen}
         >
@@ -509,7 +509,7 @@ function ScreenerDraftForms({
             <button
               key={item.id}
               type="button"
-              className="inline-flex h-7 items-center gap-1 rounded-[var(--pf-radius)] border border-pf-accent/40 bg-pf-ink-2 px-2 pf-t-xs text-pf-fg-1"
+              className="inline-flex h-7 items-center gap-1 rounded-[var(--pf-radius)] border border-pf-accent/40 bg-pf-ink-2 px-2 pf-t-xs text-pf-fg-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               onClick={() => router.push(href(item.clear))}
               title={`Clear ${item.label}`}
             >
@@ -521,7 +521,7 @@ function ScreenerDraftForms({
           ))}
           <button
             type="button"
-            className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline"
+            className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             onClick={() =>
               router.push(
                 href({
@@ -638,7 +638,7 @@ function ScreenerDraftForms({
           </label>
           <button
             type="submit"
-            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong"
+            className="h-8 rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-2 px-2.5 pf-t-xs font-medium text-pf-fg-1 hover:border-pf-line-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             Apply
           </button>
@@ -666,7 +666,7 @@ function WorkspaceLink({ href, active, label }: { href: string; active: boolean;
 
 function chip(active: boolean) {
   return cn(
-    "inline-flex h-7 items-center rounded-[var(--pf-radius)] border px-2.5 pf-t-xs font-medium",
+    "inline-flex h-7 items-center rounded-[var(--pf-radius)] border px-2.5 pf-t-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent",
     active
       ? "border-pf-accent/50 bg-pf-ink-2 text-pf-fg-1"
       : "border-pf-line bg-transparent text-pf-fg-2 hover:border-pf-line-strong hover:text-pf-fg-1",

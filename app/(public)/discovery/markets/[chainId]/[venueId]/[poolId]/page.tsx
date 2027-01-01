@@ -66,7 +66,7 @@ export default function DiscoveryMarketPage({
             <button
               type="button"
               onClick={() => void refetch()}
-              className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+              className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
               Retry
             </button>

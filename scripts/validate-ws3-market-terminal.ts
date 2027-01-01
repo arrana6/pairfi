@@ -200,6 +200,7 @@ check("trade history load-more failure stays honest and retryable", () => {
   assert.match(workspace, /Indexed trades for this pool/);
   assert.match(workspace, /USD value unavailable\. This trade has no indexed USD price\./);
   assert.match(workspace, /Wallet unavailable for this trade\./);
+  assert.match(workspace, /focus-visible:outline-pf-accent/);
   assert.match(workspace, /Retry/);
 });
 
@@ -212,6 +213,7 @@ check("chart loading and render failure stay honest and retryable", () => {
   assert.match(chart, /Chart request failed/);
   assert.match(chart, /Could not refresh indexed candles\. Showing the last indexed read\. No prices were substituted\./);
   assert.match(chart, /const chartFailed = isError && !data/);
+  assert.match(chart, /focus-visible:outline-pf-accent/);
   assert.doesNotMatch(chart, /fixtureNotice|visualFixture|mock candles/i);
 });
 
@@ -281,6 +283,7 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /status\.refetch\(\)/);
   assert.match(page, /Showing the last indexed read\. No figures were filled in\./);
   assert.match(page, /unavailable=\{!catalogSettled && !isLoading\}/);
+  assert.match(page, /focus-visible:outline-pf-accent/);
   assert.match(page, /Keep the last successful empty-catalog read, including after a failed refresh/);
   assert.doesNotMatch(page, /indexingEmpty = catalogSettled && !isLoading && !isError/);
   assert.match(screener, /Could not load Robinhood Chain pools\. No figures were filled in\./);
@@ -344,6 +347,7 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /Could not refresh this saved market\. Showing the last indexed read\. No figures were filled in\./);
   assert.match(page, /query\.isError && market/);
   assert.match(page, /search\.isError && !search\.data/);
+  assert.match(page, /focus-visible:outline-pf-accent/);
   assert.doesNotMatch(page, /\{query\.isError \? " · unavailable" : ""\}/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
 });

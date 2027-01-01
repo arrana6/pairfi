@@ -287,7 +287,7 @@ export function DiscoveryMarketChart({
         {chartStale && !isLoading ? (
           <p role="alert" className="pf-t-xs m-0 mb-2 flex min-w-0 flex-wrap items-center gap-2 px-1 text-pf-fg-2">
             <span>Could not refresh indexed candles. Showing the last indexed read. No prices were substituted.</span>
-            <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           </p>
@@ -305,7 +305,7 @@ export function DiscoveryMarketChart({
             description="Indexed candles could not be loaded. DEXOMO did not substitute a price series."
             compact
             retry={
-              <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Retry
               </button>
             }
@@ -403,7 +403,7 @@ class ChartRenderBoundary extends Component<{ children: ReactNode }, { failed: b
           description="Indexed candles were loaded. The chart could not draw them, and no prices were substituted."
           compact
           retry={
-            <button type="button" onClick={this.retry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={this.retry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           }

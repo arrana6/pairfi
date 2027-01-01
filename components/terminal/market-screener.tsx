@@ -500,7 +500,7 @@ export function MarketScreener({
         description="Could not load Robinhood Chain pools. No figures were filled in."
         retry={
           onRetry ? (
-            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           ) : undefined
@@ -566,12 +566,12 @@ export function MarketScreener({
                 tokenHref || (withholdUnrankedMovers && viewAllHref) || (onClearFilters && filteredEmpty) ? (
                   <span className="inline-flex flex-wrap items-center justify-center gap-3">
                     {tokenHref ? (
-                      <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                      <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                         Open token detail
                       </Link>
                     ) : null}
                     {withholdUnrankedMovers && viewAllHref ? (
-                      <a href={viewAllHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                      <a href={viewAllHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                         View all markets
                       </a>
                     ) : null}
@@ -579,7 +579,7 @@ export function MarketScreener({
                       <button
                         type="button"
                         onClick={onClearFilters}
-                        className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+                        className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                       >
                         Clear filters
                       </button>

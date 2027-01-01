@@ -122,7 +122,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           placeholder="Symbol, contract, pool address, or market key"
           className="h-8 min-w-0 flex-1 basis-[16rem] rounded-[var(--pf-radius)] border border-pf-line bg-pf-ink-1 px-2.5 pf-t-sm text-pf-fg-1 focus-visible:border-pf-accent"
         />
-        <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1">
+        <button type="submit" className="h-8 rounded-[var(--pf-radius)] border border-pf-line px-2.5 pf-t-xs text-pf-fg-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
           {tokenHref ? "Open token" : "Add key"}
         </button>
       </form>
@@ -143,7 +143,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             const marketQuoteHref = screenerRowTokenHref(market.quote.address);
             return (
               <li key={market.marketKey} className="flex min-w-0 flex-wrap items-center gap-3">
-                <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                   Add {market.pair} · {presentPoolDex(market)}
                 </button>
                 {marketTokenHref ? (
@@ -174,7 +174,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           description="No markets were invented. Try the symbol or pool address again."
           compact
           retry={
-            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           }
@@ -188,7 +188,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           compact
           action={
             tokenHref ? (
-              <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Open token detail
               </Link>
             ) : undefined
@@ -199,7 +199,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       {draft.trim() && search.isError && search.data ? (
         <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh search. Showing the last indexed read. No markets were invented.</span>
-          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Retry
           </button>
         </p>
@@ -215,7 +215,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                 if (slot.ref && !slot.query.data?.market) void slot.query.refetch();
               }
             }}
-            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             Retry
           </button>
@@ -229,7 +229,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             onClick={() => {
               for (const slot of stale) void slot.query.refetch();
             }}
-            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
           >
             Retry
           </button>
@@ -241,7 +241,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           title="Pick at least two markets"
           description="Select Compare on the screener, or search for a second Discovery market above."
           action={
-            <Link href="/discovery" className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <Link href="/discovery" className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Open Screener
             </Link>
           }
@@ -266,7 +266,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                         <Link
                           href={marketTokenHref}
                           aria-label={`Open ${market?.base.symbol ?? "token"} token detail`}
-                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline"
+                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                         >
                           Token
                         </Link>
@@ -275,12 +275,12 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                         <Link
                           href={marketQuoteHref}
                           aria-label={`Open ${market?.quote.symbol ?? "quote"} quote token detail`}
-                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline"
+                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                         >
                           Quote
                         </Link>
                       ) : null}
-                      <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline">Remove</button>
+                      <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">Remove</button>
                     </th>
                   );
                 })}

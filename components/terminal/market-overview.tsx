@@ -166,7 +166,7 @@ function OverviewPanel({
         <p role="alert" className="pf-t-xs m-0 mt-2 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh this board. Showing the last indexed read. No figures were filled in.</span>
           {onRetry ? (
-            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
               Retry
             </button>
           ) : null}
@@ -179,7 +179,7 @@ function OverviewPanel({
           description="Could not load Robinhood Chain pools. No figures were filled in."
           retry={
             onRetry ? (
-              <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                 Retry
               </button>
             ) : undefined

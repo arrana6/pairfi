@@ -151,7 +151,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
           title="Token could not load"
           description="This Discovery asset could not be loaded. No price or market was filled in."
           retry={
-            <button type="button" className="pf-t-sm text-pf-accent underline-offset-2 hover:underline" onClick={() => void refetch()}>
+            <button type="button" className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent" onClick={() => void refetch()}>
               Retry
             </button>
           }
@@ -206,7 +206,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
           type="button"
           onClick={() => void refetch()}
           disabled={isFetching}
-          className="pf-t-xs text-pf-accent underline-offset-2 hover:underline disabled:opacity-50"
+          className="pf-t-xs text-pf-accent underline-offset-2 hover:underline disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
         >
           {isFetching ? "Refreshing…" : "Refresh indexed figures"}
         </button>
@@ -219,7 +219,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       {isError ? (
         <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh this token. Showing the last indexed read. No figures were filled in.</span>
-          <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+          <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Retry
           </button>
         </p>
