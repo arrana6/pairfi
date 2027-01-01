@@ -80,7 +80,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const { data, error, isLoading, isError, refetch } = useQuery({
+  const { data, error, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["discovery-asset", normalized ?? address],
     queryFn: () => api<DiscoveryAssetResponse>(`/api/discovery/assets/${normalized}`),
     enabled: Boolean(normalized),
@@ -140,7 +140,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
     );
   }
 
-  if (isError || !data) {
+  if ((isError && !data) || !data) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
@@ -199,6 +199,30 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       </header>
 
       <DiscoveryAssetNav address={normalized} active="markets" />
+
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+          className="pf-t-xs text-pf-accent underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          {isFetching ? "Refreshing…" : "Refresh indexed figures"}
+        </button>
+        {isFetching ? (
+          <p role="status" className="pf-t-xs m-0 text-pf-fg-3">
+            Rereading the indexed Discovery token. Current figures stay until the request returns.
+          </p>
+        ) : null}
+      </div>
+      {isError ? (
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh this token. Showing the last indexed read. No figures were filled in.</span>
+          <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            Retry
+          </button>
+        </p>
+      ) : null}
 
       <StatStrip
         label="Indexed token figures"

@@ -168,6 +168,9 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /DiscoveryAssetRecoveryNav/);
   assert.match(workspace, /Requested contract/);
   assert.match(workspace, /Requested value/);
+  assert.match(workspace, /Refresh indexed figures/);
+  assert.match(workspace, /Showing the last indexed read\. No figures were filled in\./);
+  assert.match(workspace, /isError && !data/);
   assert.match(workspace, /← Terminal/);
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);
