@@ -12,6 +12,7 @@ import type { DiscoveryMarketRow } from "../hooks/use-api";
 import {
   ASSET_WINDOWS_MISSING_REASON,
   discoveryAssetAddress,
+  presentAssetMetadataStatus,
   presentAssetSupply,
   presentChange24h,
   presentCompleteTradeSum,
@@ -143,6 +144,15 @@ check("DEX labels come from venue ids", () => {
   ]);
   assert.deepEqual(labels, ["Uniswap V2", "Uniswap V4"]);
   assert.equal(presentPoolDex({ venueId: "unknown-venue", venueName: null, classification: "UNISWAP_V3" }), "Uniswap V3");
+});
+
+check("token metadata status is worded without claiming verification", () => {
+  assert.match(presentAssetMetadataStatus("RESOLVED"), /not an endorsement/);
+  assert.match(presentAssetMetadataStatus("FAILED"), /could not be read/);
+  assert.equal(presentAssetMetadataStatus(""), "Metadata status unavailable");
+  assert.doesNotMatch(presentAssetMetadataStatus("RESOLVED"), /verified|safe|audited/i);
+  const workspace = read("components/terminal/discovery-asset-workspace.tsx");
+  assert.match(workspace, /presentAssetMetadataStatus/);
 });
 
 check("token page consumes the asset API and pool candle API, not mocks", () => {

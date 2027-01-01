@@ -22,6 +22,7 @@ import {
   ASSET_WINDOWS_MISSING_REASON,
   assetMarketHref,
   discoveryAssetAddress,
+  presentAssetMetadataStatus,
   presentAssetSupply,
   presentCompleteTradeSum,
   presentCompleteUsdSum,
@@ -189,7 +190,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
           <span>
             Contract <ExplorerLink value={data.asset.address} kind="token" chainId={ROBINHOOD_CHAIN_ID} full />
           </span>
-          <span>metadata {data.asset.metadataStatus}</span>
+          <span>{presentAssetMetadataStatus(data.asset.metadataStatus)}</span>
           <span>
             {data.marketCount} {data.marketCount === 1 ? "market" : "markets"}
           </span>

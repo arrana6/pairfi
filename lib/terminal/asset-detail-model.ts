@@ -30,6 +30,16 @@ export function assetTokenHref(address: string): string {
   return discoveryAssetHref(address);
 }
 
+export function presentAssetMetadataStatus(status: string | null | undefined): string {
+  const raw = (status ?? "").trim();
+  if (!raw) return "Metadata status unavailable";
+  if (raw === "RESOLVED" || raw === "OK") return "On-chain metadata read. This is not an endorsement.";
+  if (raw === "FAILED" || raw === "not_a_token_interface") return "On-chain metadata could not be read.";
+  if (raw === "UNSAFE") return "Metadata marked unsafe. Figures stay unverified.";
+  if (raw === "not_read") return "Metadata has not been read.";
+  return `Metadata status ${raw}. This is not an endorsement.`;
+}
+
 export function presentAssetSupply(
   totalSupply: string | null | undefined,
   decimals: number | null | undefined,
