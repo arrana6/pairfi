@@ -204,6 +204,8 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /Loading\. No token figures are filled in while this waits\./);
   assert.match(workspace, /Showing the last indexed read\. No figures were filled in\./);
   assert.match(workspace, /isError && !data/);
+  assert.match(workspace, /isError && !data && \(status === 404 \|\| status === 400\)/);
+  assert.match(workspace, /refetchInterval: 15_000/);
   assert.match(workspace, /← Terminal/);
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);

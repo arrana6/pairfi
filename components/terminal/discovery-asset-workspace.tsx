@@ -85,9 +85,10 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
   const pathname = usePathname();
   const { data, error, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["discovery-asset", normalized ?? address],
-    queryFn: () => api<DiscoveryAssetResponse>(`/api/discovery/assets/${normalized}`),
+    queryFn: ({ signal }) => api<DiscoveryAssetResponse>(`/api/discovery/assets/${normalized}`, { signal }),
     enabled: Boolean(normalized),
     retry: false,
+    refetchInterval: 15_000,
   });
   const selectChart = useCallback(
     (marketKey: string) => {
@@ -125,7 +126,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
   }
 
   const status = error instanceof ApiError ? error.status : undefined;
-  if (isError && (status === 404 || status === 400)) {
+  if (isError && !data && (status === 404 || status === 400)) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery asset</h1>
