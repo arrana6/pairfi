@@ -209,6 +209,10 @@ check("overview unavailable boards can retry without inventing figures", () => {
   assert.match(overview, /onRetry=\{\(\) => void trending\.refetch\(\)\}/);
   assert.match(overview, /onRetry=\{\(\) => void catalog\.refetch\(\)\}/);
   assert.match(overview, /No figures were filled in/);
+  assert.match(overview, /Could not refresh this board\. Showing the last indexed read\. No figures were filled in\./);
+  assert.match(overview, /stale=\{Boolean\(trending\.isError && trending\.data\)\}/);
+  assert.match(overview, /unavailable=\{!trending\.data && !trending\.isLoading\}/);
+  assert.doesNotMatch(overview, /unavailable=\{trending\.isError \|\|/);
   assert.doesNotMatch(overview, /liquidityUsd \?\? 0/);
 });
 

@@ -128,6 +128,7 @@ function OverviewPanel({
   href,
   loading,
   unavailable,
+  stale,
   rankingUnavailable,
   withholdUnranked,
   rows,
@@ -140,6 +141,7 @@ function OverviewPanel({
   href: string;
   loading: boolean;
   unavailable: boolean;
+  stale?: boolean;
   rankingUnavailable?: boolean;
   withholdUnranked?: boolean;
   rows: readonly DiscoveryMarketRow[];
@@ -160,6 +162,16 @@ function OverviewPanel({
         }
       />
       {loading ? <LoadingRows rows={4} label={`Loading ${title}`} /> : null}
+      {!loading && stale && !unavailable ? (
+        <p role="alert" className="pf-t-xs m-0 mt-2 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh this board. Showing the last indexed read. No figures were filled in.</span>
+          {onRetry ? (
+            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          ) : null}
+        </p>
+      ) : null}
       {!loading && unavailable ? (
         <UnavailableState
           compact
@@ -233,7 +245,8 @@ export function MarketOverview() {
           description="Discovery trending board"
           href="/discovery?board=trending"
           loading={trending.isLoading}
-          unavailable={trending.isError || (!trending.data && !trending.isLoading)}
+          unavailable={!trending.data && !trending.isLoading}
+          stale={Boolean(trending.isError && trending.data)}
           rankingUnavailable={trending.data?.ranking === "unavailable"}
           rows={trendingView.rows}
           metric="trades"
@@ -245,7 +258,8 @@ export function MarketOverview() {
           description="Discovery gainers board"
           href="/discovery?board=gainers"
           loading={gainers.isLoading}
-          unavailable={gainers.isError || (!gainers.data && !gainers.isLoading)}
+          unavailable={!gainers.data && !gainers.isLoading}
+          stale={Boolean(gainers.isError && gainers.data)}
           rankingUnavailable={gainers.data?.ranking === "unavailable"}
           withholdUnranked={gainersView.withheld}
           rows={gainersView.rows}
@@ -258,7 +272,8 @@ export function MarketOverview() {
           description="Discovery losers board"
           href="/discovery?board=losers"
           loading={losers.isLoading}
-          unavailable={losers.isError || (!losers.data && !losers.isLoading)}
+          unavailable={!losers.data && !losers.isLoading}
+          stale={Boolean(losers.isError && losers.data)}
           rankingUnavailable={losers.data?.ranking === "unavailable"}
           withholdUnranked={losersView.withheld}
           rows={losersView.rows}
@@ -271,7 +286,8 @@ export function MarketOverview() {
           description="Discovery volume board"
           href="/discovery?board=volume"
           loading={volume.isLoading}
-          unavailable={volume.isError || (!volume.data && !volume.isLoading)}
+          unavailable={!volume.data && !volume.isLoading}
+          stale={Boolean(volume.isError && volume.data)}
           rankingUnavailable={volume.data?.ranking === "unavailable"}
           rows={volumeView.rows}
           metric="volume"
@@ -283,7 +299,8 @@ export function MarketOverview() {
           description="Reported USD liquidity on this catalog page"
           href="/discovery"
           loading={catalog.isLoading}
-          unavailable={catalog.isError || (!catalog.data && !catalog.isLoading)}
+          unavailable={!catalog.data && !catalog.isLoading}
+          stale={Boolean(catalog.isError && catalog.data)}
           rows={liquidityRows}
           metric="liquidity"
           emptyTitle="No reported USD liquidity"
@@ -294,7 +311,8 @@ export function MarketOverview() {
           description="Complete 24h trade counts on this catalog page"
           href="/discovery"
           loading={catalog.isLoading}
-          unavailable={catalog.isError || (!catalog.data && !catalog.isLoading)}
+          unavailable={!catalog.data && !catalog.isLoading}
+          stale={Boolean(catalog.isError && catalog.data)}
           rows={activityRows}
           metric="trades"
           emptyTitle="No complete 24h trade counts"
