@@ -14,6 +14,7 @@ import { ClientTime } from "@/components/client-time";
 import { MarketCommandCenter } from "@/components/terminal/market-command";
 import {
   ChangeCell,
+  EmptyState,
   FreshnessPill,
   MetricValue,
   PairGlyph,
@@ -860,9 +861,13 @@ function SideCell({ side }: { side: string }) {
 }
 
 function swapPriceCell(s: DiscoverySwapRow, quoteSymbol: string) {
-  return s.priceUsd != null
-    ? <PriceText price={{ value: s.priceUsd, unit: "usd" }} />
-    : <PriceText price={{ value: s.priceQuote, unit: "quote", symbol: quoteSymbol }} />;
+  if (s.priceUsd != null) return <PriceText price={{ value: s.priceUsd, unit: "usd" }} />;
+  if (s.priceQuote) return <PriceText price={{ value: s.priceQuote, unit: "quote", symbol: quoteSymbol }} />;
+  return <MetricValue value={null} reason="No indexed price for this trade." size="sm" />;
+}
+
+function missingTradeValue(reason: string) {
+  return <MetricValue value={null} reason={reason} size="sm" />;
 }
 
 function TradesTable({
@@ -920,17 +925,18 @@ function TradesTable({
   }
 
   if (swaps.length === 0) {
-    return <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">{emptyMessage}</p>;
+    return <EmptyState compact title="No indexed trades" description={emptyMessage} />;
   }
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       <div className="overflow-x-auto">
-        <table className="w-full whitespace-nowrap border-collapse pf-t-xs">
+        <table className="w-full min-w-[36rem] whitespace-nowrap border-collapse pf-t-xs">
+          <caption className="sr-only">Indexed trades for this pool</caption>
           <thead>
             <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
               {["Time", "Side", "Price", "Amount", "USD value", "Wallet", "Tx"].map((h) => (
-                <th key={h} className="px-2 py-2 font-medium">
+                <th key={h} scope="col" className="px-2 py-2 font-medium">
                   {h}
                 </th>
               ))}
@@ -939,6 +945,7 @@ function TradesTable({
           <tbody>
             {swaps.map((s) => {
               const amount = tokenAmount(s.baseAmount, m.base.decimals);
+              const usd = amount != null && s.priceUsd != null ? formatUsd(mulPrice(amount, s.priceUsd)) : null;
               return (
                 <tr key={s.id} className="border-b border-pf-line last:border-0">
                   <td className="px-2 py-2.5">
@@ -947,13 +954,13 @@ function TradesTable({
                   <td className="px-2 py-2.5"><SideCell side={s.side} /></td>
                   <td className="px-2 py-2.5">{swapPriceCell(s, quoteSymbol)}</td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
-                    {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
+                    {amount != null ? `${formatDecimalString(amount)} ${baseSymbol}` : missingTradeValue("Token amount unavailable for this trade.")}
                   </td>
                   <td className="px-2 py-2.5 font-mono tabular-nums">
-                    {amount != null && s.priceUsd != null ? formatUsd(mulPrice(amount, s.priceUsd)) : "—"}
+                    {usd ?? missingTradeValue(s.priceUsd == null ? "USD value unavailable. This trade has no indexed USD price." : "USD value unavailable. Token amount could not be read.")}
                   </td>
                   <td className="px-2 py-2.5">
-                    {s.trader ? <ExplorerLink value={s.trader} kind="address" chainId={chain} /> : "—"}
+                    {s.trader ? <ExplorerLink value={s.trader} kind="address" chainId={chain} /> : missingTradeValue("Wallet unavailable for this trade.")}
                   </td>
                   <td className="px-2 py-2.5">
                     <ExplorerLink value={s.txHash} kind="tx" chainId={chain} />
@@ -1047,16 +1054,19 @@ function LargeTradesPanel({
       {filtered.unavailableReason ? (
         <UnavailableState title="Large trades unavailable" description={filtered.unavailableReason} compact />
       ) : filtered.trades.length === 0 ? (
-        <p className="pf-t-sm m-0 py-6 text-center text-pf-fg-3">
-          {filtered.emptyReason ?? `No large trades at or above $${thresholdUsd.toLocaleString("en-US")}.`}
-        </p>
+        <EmptyState
+          compact
+          title="No large trades"
+          description={filtered.emptyReason ?? `No large trades at or above $${thresholdUsd.toLocaleString("en-US")}.`}
+        />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap border-collapse pf-t-xs">
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full min-w-[36rem] whitespace-nowrap border-collapse pf-t-xs">
+            <caption className="sr-only">Indexed large trades for this pool</caption>
             <thead>
               <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
                 {["Time", "Side", "Price", "Amount", "USD value", "Wallet", "Tx"].map((h) => (
-                  <th key={h} className="px-2 py-2 font-medium">
+                  <th key={h} scope="col" className="px-2 py-2 font-medium">
                     {h}
                   </th>
                 ))}
@@ -1074,13 +1084,13 @@ function LargeTradesPanel({
                     <td className="px-2 py-2.5"><SideCell side={s.side} /></td>
                     <td className="px-2 py-2.5">{swapPriceCell(s, quoteSymbol)}</td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
-                      {amount != null ? formatDecimalString(amount) : "—"} {baseSymbol}
+                      {amount != null ? `${formatDecimalString(amount)} ${baseSymbol}` : missingTradeValue("Token amount unavailable for this trade.")}
                     </td>
                     <td className="px-2 py-2.5 font-mono tabular-nums">
-                      {notional != null ? formatUsd(notional) : "—"}
+                      {notional != null ? formatUsd(notional) : missingTradeValue("USD value unavailable for this large trade.")}
                     </td>
                     <td className="px-2 py-2.5">
-                      {s.trader ? <ExplorerLink value={s.trader} kind="address" chainId={chain} /> : "—"}
+                      {s.trader ? <ExplorerLink value={s.trader} kind="address" chainId={chain} /> : missingTradeValue("Wallet unavailable for this trade.")}
                     </td>
                     <td className="px-2 py-2.5">
                       <ExplorerLink value={s.txHash} kind="tx" chainId={chain} />

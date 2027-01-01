@@ -191,6 +191,10 @@ check("trade history load-more failure stays honest and retryable", () => {
   assert.match(workspace, /Could not load more trades\. Existing rows were kept\. No trades were invented\./);
   assert.match(workspace, /onClick=\{\(\) => void loadMore\(\)\}/);
   assert.match(workspace, /No indexed trades for this pool\. That is not proof it never traded on-chain\./);
+  assert.match(workspace, /title="No indexed trades"/);
+  assert.match(workspace, /Indexed trades for this pool/);
+  assert.match(workspace, /USD value unavailable\. This trade has no indexed USD price\./);
+  assert.match(workspace, /Wallet unavailable for this trade\./);
   assert.match(workspace, /Retry/);
 });
 
