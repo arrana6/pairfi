@@ -16,8 +16,8 @@ import {
   present24hVolumeUsd,
   presentLiquidityUsd,
   screenerPairSymbols,
-  venueLabel,
 } from "@/components/terminal/market-screener-model";
+import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 import {
   OVERVIEW_PAGE_NOTE,
   RANKING_UNAVAILABLE_OVERVIEW,
@@ -51,7 +51,11 @@ function OverviewRow({
     <li className="flex min-w-0 items-center justify-between gap-3 border-b border-pf-line py-2 last:border-b-0">
       <div className="min-w-0">
         {marketHref ? (
-          <Link href={marketHref} className="block truncate pf-t-sm font-medium text-pf-fg-1 underline-offset-2 hover:underline">
+          <Link
+            href={marketHref}
+            aria-label={`${baseSymbol} / ${quoteSymbol}, open market`}
+            className="block truncate pf-t-sm font-medium text-pf-fg-1 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
+          >
             {baseSymbol}
             <span className="text-pf-fg-3"> / {quoteSymbol}</span>
           </Link>
@@ -62,11 +66,15 @@ function OverviewRow({
           </p>
         )}
         <p className="m-0 truncate pf-t-xs text-pf-fg-3">
-          {venueLabel(row.venueId, row.venueName)}
+          {presentPoolDex(row)}
           {assetHref ? (
             <>
               {" · "}
-              <Link href={assetHref} className="text-pf-accent underline-offset-2 hover:underline">
+              <Link
+                href={assetHref}
+                aria-label={`Open ${baseSymbol} token detail`}
+                className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
+              >
                 {baseSymbol} token
               </Link>
             </>
@@ -74,7 +82,11 @@ function OverviewRow({
           {quoteHref ? (
             <>
               {" · "}
-              <Link href={quoteHref} className="text-pf-accent underline-offset-2 hover:underline">
+              <Link
+                href={quoteHref}
+                aria-label={`Open ${quoteSymbol} quote token detail`}
+                className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
+              >
                 {quoteSymbol} token
               </Link>
             </>

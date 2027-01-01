@@ -339,6 +339,8 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.doesNotMatch(screener, />\s*Token\s*</);
   assert.doesNotMatch(screener, />\s*Quote\s*</);
   assert.match(screener, /Open token detail/);
+  assert.match(screener, /presentPoolDex\(row\)/);
+  assert.doesNotMatch(screener, /venueLabel\(row\.venueId, row\.venueName\)/);
   assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
 
@@ -418,6 +420,11 @@ check("overview rows link both base and quote tokens when addresses are valid", 
   assert.match(overview, /discoveryAssetHref\(row\.base\?\.address\)/);
   assert.match(overview, /discoveryAssetHref\(row\.quote\?\.address\)/);
   assert.match(overview, /\{quoteSymbol\} token/);
+  assert.match(overview, /presentPoolDex\(row\)/);
+  assert.match(overview, /Open \$\{baseSymbol\} token detail/);
+  assert.match(overview, /Open \$\{quoteSymbol\} quote token detail/);
+  assert.match(overview, /open market/);
+  assert.doesNotMatch(overview, /venueLabel\(row\.venueId, row\.venueName\)/);
   assert.equal(overviewAssetHref(QUOTE), `/discovery/assets/${QUOTE}`);
   assert.equal(overviewAssetHref("USDG"), null);
   assert.doesNotMatch(overview, /fixtureNotice|visualFixture|mock/i);

@@ -121,6 +121,7 @@ assert.match(screenerHtml, />TEST</);
 assert.match(screenerHtml, />USDG</);
 assert.match(screenerHtml, /aria-label="Open TEST token detail"/);
 assert.match(screenerHtml, /aria-label="Open USDG quote token detail"/);
+assert.match(screenerHtml, /Uniswap V2/);
 assert.doesNotMatch(screenerHtml, /\$0\.00/);
 
 const screenerEmpty = renderToStaticMarkup(

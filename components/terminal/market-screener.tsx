@@ -38,11 +38,11 @@ import {
   screenerPoolShort,
   screenerRowFreshness,
   sortScreenerRows,
-  venueLabel,
   type ScreenerBoard,
   type ScreenerPresent,
 } from "./market-screener-model";
 import { screenerRowTokenHref, screenerTokenHref } from "@/lib/terminal/screener-token-search";
+import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 
 export type MarketScreenerProps = {
   markets: readonly DiscoveryMarketRow[] | undefined;
@@ -104,7 +104,7 @@ function PairCell({ row }: { row: DiscoveryMarketRow }) {
         </span>
         <span className="pf-t-xs flex min-w-0 items-center gap-1.5 truncate text-pf-fg-3">
           <span className="truncate">
-            {venueLabel(row.venueId, row.venueName)}
+            {presentPoolDex(row)}
             {poolShort ? ` · ${poolShort}` : ""}
           </span>
           <FreshnessPill status={fresh.status} ageSeconds={fresh.ageSeconds} coverage={coverage} compact />
