@@ -223,6 +223,9 @@ export function validateScannerRuntimeConfig(env: Record<string, string | undefi
   if (!config.agentsApiConfigured && !config.nativeCatalogConfigured) {
     issues.push("Pair Scout needs the native catalog or the agents API. Suggestions stay unavailable until one responds.");
   }
+  if (!config.hostedPreview && !config.agentsApiConfigured && config.nativeCatalogConfigured && !config.agentsDatabaseConfigured) {
+    issues.push("Pair Scout can read the native catalog, but suggestions cannot be stored until local agents storage is configured.");
+  }
   if (!config.agentsApiConfigured) {
     issues.push("DYOR needs the agents API. The research panel stays unavailable until that transport is configured.");
   }
@@ -252,14 +255,36 @@ export function reportAllScannerStatuses(input: {
 }
 
 function pairScoutStatus(capability: ScannerCapability, config: ScannerRuntimeConfig): ScannerStatusReport {
-  if (config.agentsApiConfigured || config.nativeCatalogConfigured) {
+  if (config.agentsApiConfigured) {
     return {
       ...capability,
       availability: "ready",
       label: "Public read-only",
-      detail: config.agentsApiConfigured
-        ? "Pair Scout reads indexed activity through the agents API. It does not invent a pair when that data is missing."
-        : "Pair Scout reads the native catalog on this host. Suggestions stay empty when indexed activity is missing.",
+      detail: "Pair Scout reads indexed activity through the agents API. It does not invent a pair when that data is missing.",
+    };
+  }
+  if (config.hostedPreview) {
+    return {
+      ...capability,
+      availability: "unavailable",
+      label: "Unavailable",
+      detail: "Pair Scout on hosted preview needs the agents API. Local agents storage is not opened here. No suggestions are invented.",
+    };
+  }
+  if (config.nativeCatalogConfigured && config.agentsDatabaseConfigured) {
+    return {
+      ...capability,
+      availability: "ready",
+      label: "Public read-only",
+      detail: "Pair Scout reads the native catalog on this host. Suggestions stay empty when indexed activity is missing.",
+    };
+  }
+  if (config.nativeCatalogConfigured && !config.agentsDatabaseConfigured) {
+    return {
+      ...capability,
+      availability: "unavailable",
+      label: "Unavailable",
+      detail: "Pair Scout can read the native catalog, but suggestions cannot be stored because agents storage is not configured. No suggestions are invented.",
     };
   }
   return {

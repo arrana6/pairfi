@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { GET as dyorGET } from "../app/api/intel/dyor/[chainId]/[address]/route";
 import { GET as intelHealthGET } from "../app/api/intelligence/health/route";
 import { agentsApiConfigured, callAgentsApi } from "../lib/agents/live/api-client";
-import { loadNativeCatalog, nativeApiBase } from "../lib/agents/live/native-catalog";
+import { loadNativeCatalog, nativeApiBase, setNativeCatalogForTests } from "../lib/agents/live/native-catalog";
 import { AgentFlowError, getSuggestion, listSuggestions, startPairBuilder, unreadPairSymbol } from "../lib/agents/live/service";
 import { intelligenceBackendMode } from "../lib/intelligence/hosted/config";
 import { reportScannerStatus, readScannerRuntimeConfig } from "../lib/agents/scanner-capability";
@@ -185,6 +185,20 @@ async function main() {
   } else if (!presence("DISCOVERY_DATABASE_URL") && !presence("PAIRFI_DISCOVERY_API_URL")) {
     assert.equal(observation.availability.discovery, "unavailable");
     assert.equal(historyMode, "http");
+  }
+
+  if (!presence("AGENTS_DATABASE_URL") && !config.agentsApiConfigured) {
+    setNativeCatalogForTests(async () => ({ available: true, reason: null, pairs: [], quotes: [] }));
+    try {
+      const storageFeed = await listSuggestions({ limit: 12 });
+      console.log(JSON.stringify({ storageFeedAvailable: storageFeed.available, storageFeedReason: storageFeed.reason, storageSuggestionCount: storageFeed.suggestions.length }));
+      assert.equal(storageFeed.available, false);
+      assert.equal(storageFeed.reason, "Agents storage is not configured.");
+      assert.equal(storageFeed.suggestions.length, 0);
+      assert.doesNotMatch(storageFeed.reason ?? "", /indexer|AGENTS_DATABASE_URL|postgres/i);
+    } finally {
+      setNativeCatalogForTests(null);
+    }
   }
 
   if (!presence("AGENTS_DATABASE_URL") && !config.agentsApiConfigured) {

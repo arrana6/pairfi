@@ -139,29 +139,49 @@ export async function listSuggestions(input: { creator?: string | null; limit?: 
     const quotes: QuoteCandidate[] = catalog.quotes;
     const trends = await externalProvider.load({ symbols: [...new Set(pairs.map((pair) => pair.baseSymbol).filter(Boolean))] });
     const generated = generatePairScoutSuggestions({ now, pairs, quotes, trends, limit: 12 });
-    await persistSuggestions(generated.suggestions);
-    const freshIds = new Set(generated.suggestions.map((item) => item.id));
-    const open = await database().agentSuggestion.findMany({
-      where: { definitionId: null, agentType: "PAIR_SCOUT", status: { in: ["SUGGESTED", "NOT_ELIGIBLE"] } },
-      select: { id: true },
-    });
-    const staleIds = open.map((row) => row.id).filter((id) => !freshIds.has(id));
-    if (staleIds.length) {
-      await database().agentSuggestion.updateMany({ where: { id: { in: staleIds } }, data: { status: "EXPIRED" } });
+    try {
+      await persistSuggestions(generated.suggestions);
+      const freshIds = new Set(generated.suggestions.map((item) => item.id));
+      const open = await database().agentSuggestion.findMany({
+        where: { definitionId: null, agentType: "PAIR_SCOUT", status: { in: ["SUGGESTED", "NOT_ELIGIBLE"] } },
+        select: { id: true },
+      });
+      const staleIds = open.map((row) => row.id).filter((id) => !freshIds.has(id));
+      if (staleIds.length) {
+        await database().agentSuggestion.updateMany({ where: { id: { in: staleIds } }, data: { status: "EXPIRED" } });
+      }
+      const creator = normalizeAgentAddress(input.creator);
+      const stored = await database().agentSuggestion.findMany({
+        where: { definitionId: null, ...(creator ? { creator } : {}) },
+        orderBy: { score: "desc" },
+        take: input.limit ?? 12,
+      });
+      return {
+        available: true,
+        reason: null,
+        notes: generated.notes,
+        external: trends,
+        suggestions: stored.map((row) => withSuggestionExpiry(toSuggestion(row), now)),
+      };
+    } catch (err) {
+      if (err instanceof AgentFlowError && err.status === 503) {
+        return {
+          available: false,
+          reason: err.message,
+          notes: [],
+          external: { available: false, provider: externalProvider.id, reason: "External trend lookup was not run because agents storage is unavailable." },
+          suggestions: [],
+        };
+      }
+      if (!isStorageOrIndexerFailure(err)) throw err;
+      return {
+        available: false,
+        reason: "Agents storage is unavailable.",
+        notes: [],
+        external: { available: false, provider: externalProvider.id, reason: "External trend lookup was not run because agents storage is unavailable." },
+        suggestions: [],
+      };
     }
-    const creator = normalizeAgentAddress(input.creator);
-    const stored = await database().agentSuggestion.findMany({
-      where: { definitionId: null, ...(creator ? { creator } : {}) },
-      orderBy: { score: "desc" },
-      take: input.limit ?? 12,
-    });
-    return {
-      available: true,
-      reason: null,
-      notes: generated.notes,
-      external: trends,
-      suggestions: stored.map((row) => withSuggestionExpiry(toSuggestion(row), now)),
-    };
   } catch (err) {
     if (!isStorageOrIndexerFailure(err)) throw err;
     return {

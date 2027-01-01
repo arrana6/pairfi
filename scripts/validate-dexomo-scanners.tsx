@@ -195,6 +195,19 @@ assert.equal(configured.config.discoveryConfigured, true);
 assert.equal(configured.ok, true);
 assert.equal(reportScannerStatus("pair-scout", { config: configured.config, signedIn: false }).availability, "ready");
 assert.equal(reportScannerStatus("dyor", { config: configured.config, signedIn: false }).availability, "ready");
+const nativeWithoutStorage = validateScannerRuntimeConfig({
+  PAIRFI_NATIVE_API_URL: "http://127.0.0.1:4173",
+  PAIRFI_NATIVE_API_TOKEN: "n".repeat(32),
+});
+assert.equal(nativeWithoutStorage.config.nativeCatalogConfigured, true);
+assert.equal(nativeWithoutStorage.config.agentsDatabaseConfigured, false);
+assert.equal(reportScannerStatus("pair-scout", { config: nativeWithoutStorage.config, signedIn: false }).availability, "unavailable");
+assert.match(reportScannerStatus("pair-scout", { config: nativeWithoutStorage.config, signedIn: false }).detail, /agents storage is not configured/);
+assert.doesNotMatch(reportScannerStatus("pair-scout", { config: nativeWithoutStorage.config, signedIn: false }).detail, /postgresql|AGENTS_DATABASE_URL/);
+assert.equal(reportScannerStatus("pair-scout", {
+  config: { nativeCatalogConfigured: true, agentsApiConfigured: false, agentsDatabaseConfigured: true, discoveryConfigured: false, hostedPreview: true },
+  signedIn: false,
+}).availability, "unavailable");
 assert.match(
   reportScannerStatus("whale-watcher", { config: missing.config, signedIn: true }).detail,
   /Discovery reads are not configured/,
