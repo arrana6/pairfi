@@ -303,6 +303,10 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /No markets were invented/);
   assert.match(compare, /search\.refetch\(\)/);
   assert.match(compare, /slot\.query\.refetch\(\)/);
+  assert.match(compare, /Could not refresh compared markets\. Showing the last indexed read\. No figures were filled in\./);
+  assert.match(compare, /Could not refresh search\. Showing the last indexed read\. No markets were invented\./);
+  assert.match(compare, /slot\.query\.isError && slot\.query\.data\?\.market/);
+  assert.doesNotMatch(compare, /cellsFor\(slot\.query\.data\?\.market, slot\.query\.isLoading, slot\.query\.isError\)/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
 });
 
@@ -327,6 +331,11 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /Nothing was invented/);
   assert.match(page, /search\.refetch\(\)/);
   assert.match(page, /query\.refetch\(\)/);
+  assert.match(page, /Could not refresh search\. Showing the last indexed read\. No markets were invented\./);
+  assert.match(page, /Could not refresh this saved market\. Showing the last indexed read\. No figures were filled in\./);
+  assert.match(page, /query\.isError && market/);
+  assert.match(page, /search\.isError && !search\.data/);
+  assert.doesNotMatch(page, /\{query\.isError \? " · unavailable" : ""\}/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
 });
 

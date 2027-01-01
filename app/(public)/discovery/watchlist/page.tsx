@@ -96,8 +96,8 @@ export default function DiscoveryWatchlistPage() {
           . Watchlist still saves pools, not tokens. Missing markets stay empty.
         </p>
       ) : null}
-      {draft.trim() && search.isLoading ? <LoadingRows rows={3} label="Searching markets" /> : null}
-      {draft.trim() && search.isError ? (
+      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" /> : null}
+      {draft.trim() && search.isError && !search.data ? (
         <UnavailableState
           title="Search unavailable"
           description="No markets were added. Nothing was invented."
@@ -108,6 +108,14 @@ export default function DiscoveryWatchlistPage() {
             </button>
           }
         />
+      ) : null}
+      {draft.trim() && search.isError && search.data ? (
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh search. Showing the last indexed read. No markets were invented.</span>
+          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            Retry
+          </button>
+        </p>
       ) : null}
       {draft.trim() && search.data && !search.isLoading ? (
         search.data.queryStatus === "invalid_address" ? (
@@ -272,6 +280,8 @@ function WatchlistRow({
   const h1 = presentWindowChange(market?.windows, "h1");
   const h24 = market ? present24hChange(market) : { kind: "unavailable" as const, reason: "Market unavailable." };
   const age = formatAge(marketAgeSeconds(market?.createdAt));
+  const refreshFailed = Boolean(query.isError && market);
+  const unavailable = Boolean(query.isError && !market);
 
   return (
     <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
@@ -287,11 +297,12 @@ function WatchlistRow({
               <span className="pf-t-xs block truncate text-pf-fg-3">
                 {ref ? presentPoolDex({ venueId: ref.venueId, venueName: market?.venueName, classification: market?.classification }) : "Invalid market key"}
                 {query.isLoading ? " · loading" : ""}
-                {query.isError ? " · unavailable" : ""}
+                {unavailable ? " · unavailable" : ""}
+                {refreshFailed ? " · last indexed read" : ""}
               </span>
             </span>
           </Link>
-          {query.isError ? (
+          {unavailable || refreshFailed ? (
             <button
               type="button"
               onClick={() => void query.refetch()}
@@ -299,6 +310,11 @@ function WatchlistRow({
             >
               Retry
             </button>
+          ) : null}
+          {refreshFailed ? (
+            <p role="alert" className="pf-t-xs m-0 text-pf-fg-2">
+              Could not refresh this saved market. Showing the last indexed read. No figures were filled in.
+            </p>
           ) : null}
         </div>
       </th>

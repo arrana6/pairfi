@@ -33,7 +33,7 @@ function count(value: number | null | undefined, covered: boolean, reason: strin
 
 function cellsFor(market: DiscoveryMarketRow | undefined, loading: boolean, error: boolean): Cell[] {
   if (loading) return Array.from({ length: 9 }, () => ({ text: null, reason: "Loading indexed market.", numeric: null }));
-  if (error || !market) return Array.from({ length: 9 }, () => ({ text: null, reason: "Market could not be loaded.", numeric: null }));
+  if (!market) return Array.from({ length: 9 }, () => ({ text: null, reason: error ? "Market could not be loaded." : "Indexed market was not returned.", numeric: null }));
   const covered24 = market.metricsCoverage === "complete";
   const h1 = market.windows?.h1;
   const m5 = market.windows?.m5;
@@ -73,11 +73,12 @@ export function MarketCompare({ keys }: { keys: string[] }) {
   const c = useSlot(keys[2]);
   const d = useSlot(keys[3]);
   const slots = [a, b, c, d].slice(0, Math.max(keys.length, 0));
-  const columns = slots.map((slot) => cellsFor(slot.query.data?.market, slot.query.isLoading, slot.query.isError));
+  const columns = slots.map((slot) => cellsFor(slot.query.data?.market, slot.query.isLoading && !slot.query.data, Boolean(slot.query.isError && !slot.query.data?.market)));
   const missing = slots
-    .filter((slot) => slot.ref && !slot.query.isLoading && (slot.query.isError || !slot.query.data?.market))
+    .filter((slot) => slot.ref && !slot.query.isLoading && !slot.query.data?.market)
     .map((slot) => slot.ref?.marketKey)
     .filter((key): key is string => Boolean(key));
+  const stale = slots.filter((slot) => slot.ref && slot.query.isError && slot.query.data?.market);
 
   const addKey = (marketKey: string) => {
     const next = parseCompareKeys([...keys, marketKey].join(","));
@@ -167,7 +168,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             );
           })}
         </ul>
-      ) : draft.trim() && search.isError ? (
+      ) : draft.trim() && search.isError && !search.data ? (
         <UnavailableState
           title="Search unavailable"
           description="No markets were invented. Try the symbol or pool address again."
@@ -195,6 +196,15 @@ export function MarketCompare({ keys }: { keys: string[] }) {
         />
       ) : null}
 
+      {draft.trim() && search.isError && search.data ? (
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh search. Showing the last indexed read. No markets were invented.</span>
+          <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+            Retry
+          </button>
+        </p>
+      ) : null}
+
       {missing.length > 0 ? (
         <div role="status" className="flex min-w-0 flex-wrap items-center gap-3">
           <p className="pf-t-sm m-0 text-pf-fg-2">Missing: {missing.join(", ")}</p>
@@ -202,7 +212,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             type="button"
             onClick={() => {
               for (const slot of slots) {
-                if (slot.ref && (slot.query.isError || !slot.query.data?.market)) void slot.query.refetch();
+                if (slot.ref && !slot.query.data?.market) void slot.query.refetch();
               }
             }}
             className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
@@ -210,6 +220,20 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             Retry
           </button>
         </div>
+      ) : null}
+      {stale.length > 0 ? (
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh compared markets. Showing the last indexed read. No figures were filled in.</span>
+          <button
+            type="button"
+            onClick={() => {
+              for (const slot of stale) void slot.query.refetch();
+            }}
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+          >
+            Retry
+          </button>
+        </p>
       ) : null}
 
       {keys.length < 2 ? (
