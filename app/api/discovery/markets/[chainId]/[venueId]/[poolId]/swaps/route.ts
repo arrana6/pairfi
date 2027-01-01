@@ -4,7 +4,12 @@ import { withPublicRateLimit } from "@/lib/http/public-rate-limit";
 import { getDiscoverySwaps } from "@/lib/discovery/queries";
 import { resolveDiscoveryMarketRoute } from "@/lib/discovery/venue-registry";
 import { discoveryFailure } from "@/lib/discovery/remote";
-import { coerceLargeTradeUsd } from "@/lib/discovery/terminal-trades";
+import {
+  discoveryRequestFailure,
+  parseDiscoveryCursor,
+  parseDiscoveryLimit,
+  parseDiscoveryMinUsd,
+} from "@/lib/discovery/api-params";
 
 export const dynamic = "force-dynamic";
 
@@ -17,15 +22,25 @@ async function publicGET(
   if (!Number.isInteger(chain)) return error("Invalid chainId");
   const route = resolveDiscoveryMarketRoute({ chainId: chain, venueId, poolId });
   if (!route.ok) return error(route.reason, 400);
-  const minUsdRaw = req.nextUrl.searchParams.get("minUsd");
-  const minUsd = minUsdRaw == null || minUsdRaw === "" ? null : coerceLargeTradeUsd(minUsdRaw);
+  let cursor: string | null;
+  let limit: number;
+  let minUsd: number | null;
+  try {
+    cursor = parseDiscoveryCursor(req.nextUrl.searchParams);
+    limit = parseDiscoveryLimit(req.nextUrl.searchParams, 25, 50);
+    minUsd = parseDiscoveryMinUsd(req.nextUrl.searchParams);
+  } catch (e) {
+    const failure = discoveryRequestFailure(e);
+    if (failure) return error(failure.message, failure.status, failure.details, failure.code);
+    throw e;
+  }
   try {
     const result = await getDiscoverySwaps(
       chain,
       venueId,
       poolId,
-      req.nextUrl.searchParams.get("cursor"),
-      Number(req.nextUrl.searchParams.get("limit") ?? 25),
+      cursor,
+      limit,
       minUsd,
     );
     if (!result) return error("Market not found", 404);

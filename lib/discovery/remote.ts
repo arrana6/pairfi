@@ -19,6 +19,9 @@ export function discoveryFailure(
 ): { message: string; status: number } {
   if (error instanceof DiscoveryReadError) {
     if (error.status === 404 && options?.notFound) return { message: options.notFound, status: 404 };
+    // A rejected Discovery request stays a client error. It is not rewritten as
+    // an unavailable catalog, an empty history, or a missing market.
+    if (error.status === 400) return { message: "Invalid discovery request.", status: 400 };
     return { message: "Discovery data is unavailable.", status: 503 };
   }
   const message = error instanceof Error && error.message.trim() ? error.message : fallback;

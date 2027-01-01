@@ -10,6 +10,11 @@ import {
 } from "@/lib/discovery/terminal-chart";
 import { TERMINAL_CHART_INTERVALS, isTerminalChartInterval } from "@/lib/discovery/terminal-metrics";
 import { visualFixtureCandles, visualFixtureEnabled } from "@/lib/dev/visual-fixture";
+import {
+  discoveryRequestFailure,
+  parseDiscoveryInterval,
+  parseDiscoveryLimit,
+} from "@/lib/discovery/api-params";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +27,29 @@ async function publicGET(
   if (!Number.isInteger(chain)) return error("Invalid chainId");
   const route = resolveDiscoveryMarketRoute({ chainId: chain, venueId, poolId });
   if (!route.ok) return error(route.reason, 400);
-  const interval = req.nextUrl.searchParams.get("interval") ?? "5m";
+  let interval: string;
+  let limit: number;
+  try {
+    interval = parseDiscoveryInterval(req.nextUrl.searchParams);
+    limit = parseDiscoveryLimit(req.nextUrl.searchParams, 400, 1000);
+  } catch (e) {
+    const failure = discoveryRequestFailure(e);
+    if (failure) return error(failure.message, failure.status, failure.details, failure.code);
+    throw e;
+  }
   // Primary terminal contract: 5m / 1h. Extra intervals (e.g. 1d) only when the candle pipeline
   // already stores them (DISCOVERY_CHART_INTERVALS / STORED_DISCOVERY_CHART_INTERVALS).
   if (!isTerminalChartInterval(interval) && !isStoredDiscoveryChartInterval(interval)) {
     return error(
       `Unsupported interval. Supported: ${[...new Set([...TERMINAL_CHART_INTERVALS, ...STORED_DISCOVERY_CHART_INTERVALS])].join(", ")}`,
+      400,
+      { supported: [...new Set([...TERMINAL_CHART_INTERVALS, ...STORED_DISCOVERY_CHART_INTERVALS])] },
+      "invalid_interval",
     );
   }
   if (visualFixtureEnabled()) return json(visualFixtureCandles(interval));
   try {
-    const result = await getDiscoveryCandles(chain, venueId, poolId, interval, Number(req.nextUrl.searchParams.get("limit") ?? 400));
+    const result = await getDiscoveryCandles(chain, venueId, poolId, interval, limit);
     if (!result) return error("Market not found", 404);
     return json(result);
   } catch (e) {

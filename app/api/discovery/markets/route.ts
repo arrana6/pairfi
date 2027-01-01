@@ -6,6 +6,12 @@ import { discoveryFailure } from "@/lib/discovery/remote";
 import { isTerminalBoard, parseNonNegativeDecimal, parsePositiveHours } from "@/lib/discovery/terminal-boards";
 import { parseCatalogBounds } from "@/lib/home/ranking";
 import { DISCOVERY_LIST_SORTS, isDiscoveryListSort, wantsNewMarketsFilter } from "@/lib/discovery/view";
+import {
+  discoveryRequestFailure,
+  parseDiscoveryChainId,
+  parseDiscoveryCursor,
+  parseDiscoveryLimit,
+} from "@/lib/discovery/api-params";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +41,18 @@ async function publicGET(req: NextRequest) {
   const rawOffset = sp.get("offset");
   const offset = rawOffset == null || rawOffset === "" ? 0 : Number(rawOffset);
   if (!Number.isSafeInteger(offset) || offset < 0) return error("offset must be a non-negative integer");
+  let chainId: number;
+  let limit: number;
+  let cursor: string | null;
+  try {
+    chainId = parseDiscoveryChainId(sp);
+    limit = parseDiscoveryLimit(sp, 50, 100);
+    cursor = parseDiscoveryCursor(sp);
+  } catch (e) {
+    const failure = discoveryRequestFailure(e);
+    if (failure) return error(failure.message, failure.status, failure.details, failure.code);
+    throw e;
+  }
   try {
     const result = await listDiscoveryMarkets({
       venue: sp.get("venue"),
@@ -42,9 +60,10 @@ async function publicGET(req: NextRequest) {
       quote: sp.get("quote"),
       q: sp.get("q") ?? sp.get("search"),
       neu: wantsNewMarketsFilter(sp),
-      limit: Number(sp.get("limit") ?? 50),
-      cursor: sp.get("cursor"),
+      limit,
+      cursor,
       offset,
+      chainId,
       board: boardRaw && isTerminalBoard(boardRaw) ? boardRaw : null,
       minLiquidityUsd,
       maxAgeHours,
@@ -53,7 +72,7 @@ async function publicGET(req: NextRequest) {
     return json(result);
   } catch (e) {
     const failure = discoveryFailure(e, "Failed to load discovery markets");
-    return error(failure.message, 503);
+    return error(failure.message, failure.status);
   }
 }
 

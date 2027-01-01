@@ -137,6 +137,12 @@ async function main(): Promise<void> {
     assert.equal(res.status, 200, `markets returned ${res.status}`);
     const body = await res.json() as { markets?: unknown[] };
     assert.deepEqual(body.markets, []);
+    const badChain = await GET(req("/api/discovery/markets?chainId=46630"));
+    assert.equal(badChain.status, 400, `unsupported chainId should 400, got ${badChain.status}`);
+    assert.equal((await badChain.json() as { code?: string }).code, "unsupported_chain_id");
+    const badMarketLimit = await GET(req("/api/discovery/markets?limit=abc"));
+    assert.equal(badMarketLimit.status, 400, `invalid markets limit should 400, got ${badMarketLimit.status}`);
+    assert.equal((await badMarketLimit.json() as { code?: string }).code, "invalid_limit");
   }
 
   // 3. market detail — valid route, no market in fake db → 404
@@ -157,6 +163,15 @@ async function main(): Promise<void> {
       { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
     );
     assert.equal(res.status, 400, `bad interval should 400, got ${res.status}`);
+    const badInterval = await res.json() as { error?: string; code?: string };
+    assert.match(badInterval.error ?? "", /Unsupported interval/);
+    assert.equal(badInterval.code, "invalid_interval");
+    const badLimit = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m&limit=abc`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(badLimit.status, 400, `bad candle limit should 400, got ${badLimit.status}`);
+    assert.equal((await badLimit.json() as { code?: string }).code, "invalid_limit");
   }
 
   // 5. candles — missing market is 404, not an empty history
@@ -218,6 +233,18 @@ async function main(): Promise<void> {
     const emptyBody = await empty.json() as { swaps?: unknown[]; nextCursor?: unknown };
     assert.deepEqual(emptyBody.swaps, []);
     assert.equal(emptyBody.nextCursor, null);
+    const badMinUsd = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/swaps?minUsd=abc`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(badMinUsd.status, 400, `invalid minUsd should 400, got ${badMinUsd.status}`);
+    assert.equal((await badMinUsd.json() as { code?: string }).code, "invalid_min_usd");
+    const badSwapLimit = await GET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${EMPTY_POOL}/swaps?limit=0`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: EMPTY_POOL }) },
+    );
+    assert.equal(badSwapLimit.status, 400, `invalid swaps limit should 400, got ${badSwapLimit.status}`);
+    assert.equal((await badSwapLimit.json() as { code?: string }).code, "invalid_limit");
   }
 
   // 7. assets — bad address → 400
@@ -360,6 +387,24 @@ async function main(): Promise<void> {
     );
     assert.equal(sixHour.status, 503, `hosted unavailable 6h candles should 503, got ${sixHour.status}`);
     assert.equal((await sixHour.json() as { error?: string }).error, "Discovery data is unavailable.");
+  }
+
+  // 11b. hosted oracle 400 stays a client error, never rewritten as unavailable.
+  {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      netCalls.push(String(input));
+      return new Response(JSON.stringify({ error: "invalid_interval" }), {
+        status: 400,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    const { GET: candlesGET } = await import("../app/api/discovery/markets/[chainId]/[venueId]/[poolId]/candles/route");
+    const candles = await candlesGET(
+      req(`/api/discovery/markets/4663/uniswap-v2/${VALID_POOL}/candles?interval=5m`) as any,
+      { params: Promise.resolve({ chainId: "4663", venueId: "uniswap-v2", poolId: VALID_POOL }) },
+    );
+    assert.equal(candles.status, 400, `hosted rejected candles should 400, got ${candles.status}`);
+    assert.equal((await candles.json() as { error?: string }).error, "Invalid discovery request.");
   }
 
   // 12. hosted Preview with no oracle URL fails closed on every catalog read.
