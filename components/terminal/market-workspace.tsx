@@ -686,7 +686,7 @@ function WindowActivityTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[24rem] border-collapse pf-t-sm">
+      <table className="w-full min-w-0 border-collapse pf-t-sm">
         <thead>
           <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
             {["Window", "Change", "Volume", "Buys", "Sells", "Txns", "Coverage"].map((h) => (
@@ -931,7 +931,7 @@ function TradesTable({
   return (
     <div className="min-w-0 space-y-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] whitespace-nowrap border-collapse pf-t-xs">
+        <table className="w-full min-w-0 whitespace-nowrap border-collapse pf-t-xs">
           <caption className="sr-only">Indexed trades for this pool</caption>
           <thead>
             <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
@@ -1061,7 +1061,7 @@ function LargeTradesPanel({
         />
       ) : (
         <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[36rem] whitespace-nowrap border-collapse pf-t-xs">
+          <table className="w-full min-w-0 whitespace-nowrap border-collapse pf-t-xs">
             <caption className="sr-only">Indexed large trades for this pool</caption>
             <thead>
               <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">

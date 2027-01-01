@@ -135,7 +135,7 @@ export function DiscoveryAssetTradesView({
           ) : (
             <div className="min-w-0 space-y-3">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] whitespace-nowrap border-collapse pf-t-xs">
+                <table className="w-full min-w-0 whitespace-nowrap border-collapse pf-t-xs">
                   <caption className="sr-only">Indexed trades for the selected pool</caption>
                   <thead>
                     <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">

@@ -225,6 +225,11 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
 check("trade history load-more failure stays honest and retryable", () => {
   const workspace = read("components/terminal/market-workspace.tsx");
   assert.match(workspace, /Could not load more trades\. Existing rows were kept\. No trades were invented\./);
+  assert.doesNotMatch(workspace, /min-w-\[36rem\]/);
+  assert.doesNotMatch(workspace, /min-w-\[24rem\]/);
+  const assetTrades = read("components/terminal/discovery-asset-trades.tsx");
+  assert.doesNotMatch(assetTrades, /min-w-\[36rem\]/);
+  assert.match(assetTrades, /w-full min-w-0 whitespace-nowrap/);
   assert.match(workspace, /onClick=\{\(\) => void loadMore\(\)\}/);
   assert.match(workspace, /No indexed trades for this pool\. That is not proof it never traded on-chain\./);
   assert.match(workspace, /title="No indexed trades"/);

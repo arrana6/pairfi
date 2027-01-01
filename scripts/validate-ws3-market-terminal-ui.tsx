@@ -183,6 +183,7 @@ assert.match(emptyPoolTrades, /Token-level trades are not indexed/);
 assert.match(emptyPoolTrades, /No indexed trades for this pool/);
 assert.match(emptyPoolTrades, /Open pool trades/);
 assert.doesNotMatch(emptyPoolTrades, /\$0/);
+assert.doesNotMatch(emptyPoolTrades, /min-w-\[36rem\]/);
 
 const failedTrades = renderUi(
   h(DiscoveryAssetTradesView, {
@@ -244,6 +245,8 @@ assert.match(missingMetricTrades, /Could not refresh trades/);
 assert.match(missingMetricTrades, /USD value unavailable/);
 assert.match(missingMetricTrades, /Wallet unavailable for this trade/);
 assert.match(missingMetricTrades, /No indexed price for this trade/);
+assert.match(missingMetricTrades, /w-full min-w-0 whitespace-nowrap/);
+assert.doesNotMatch(missingMetricTrades, /min-w-\[36rem\]/);
 assert.doesNotMatch(missingMetricTrades, /\$0\.00/);
 
 const marketNav = renderToStaticMarkup(h(MarketRecoveryNav));
