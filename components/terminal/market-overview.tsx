@@ -161,7 +161,7 @@ function OverviewPanel({
           </Link>
         }
       />
-      {loading ? <LoadingRows rows={4} label={`Loading ${title}`} /> : null}
+      {loading ? <LoadingRows rows={4} label={`Loading ${title}`} caption="Loading. No figures are filled in while this waits." /> : null}
       {!loading && stale && !unavailable ? (
         <p role="alert" className="pf-t-xs m-0 mt-2 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
           <span>Could not refresh this board. Showing the last indexed read. No figures were filled in.</span>

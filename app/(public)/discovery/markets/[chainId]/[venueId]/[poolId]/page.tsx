@@ -34,7 +34,7 @@ export default function DiscoveryMarketPage({
         <h1 className="sr-only">Discovery market</h1>
         <MarketRecoveryNav />
         <RequestedMarket chainId={chainId} venueId={venueId} poolId={poolId} />
-        <LoadingRows rows={8} label="Loading market" caption="Fetching indexed Discovery market…" />
+        <LoadingRows rows={8} label="Loading market" caption="Fetching the indexed Discovery market. No figures are filled in while this waits." />
       </TerminalSurface>
     );
   }

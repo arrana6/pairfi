@@ -135,7 +135,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           . Comparison still uses indexed pools. Missing metrics stay blank.
         </p>
       ) : null}
-      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" /> : null}
+      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" caption="Searching indexed markets. No markets are filled in while this waits." /> : null}
       {draft.trim() && search.data?.markets?.length ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {search.data.markets.slice(0, 8).map((market) => {

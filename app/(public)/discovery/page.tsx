@@ -40,7 +40,7 @@ export default function DiscoveryPage() {
     <Suspense
       fallback={
         <TerminalSurface className="mx-auto w-full max-w-[var(--pf-shell-max,1400px)] px-3 py-4 md:px-4">
-          <LoadingRows rows={8} label="Loading Robinhood Chain pools" />
+          <LoadingRows rows={8} label="Loading Robinhood Chain pools" caption="Loading. No market figures are filled in while this waits." />
         </TerminalSurface>
       }
     >

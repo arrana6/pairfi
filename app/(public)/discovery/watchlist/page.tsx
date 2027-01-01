@@ -96,7 +96,7 @@ export default function DiscoveryWatchlistPage() {
           . Watchlist still saves pools, not tokens. Missing markets stay empty.
         </p>
       ) : null}
-      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" /> : null}
+      {draft.trim() && search.isLoading && !search.data ? <LoadingRows rows={3} label="Searching markets" caption="Searching indexed markets. No markets are filled in while this waits." /> : null}
       {draft.trim() && search.isError && !search.data ? (
         <UnavailableState
           title="Search unavailable"
@@ -193,7 +193,7 @@ export default function DiscoveryWatchlistPage() {
         />
       </label>
 
-      {!watchlist.ready ? <LoadingRows rows={4} label="Loading watchlist" /> : null}
+      {!watchlist.ready ? <LoadingRows rows={4} label="Loading watchlist" caption="Loading. No saved markets are filled in while this waits." /> : null}
       {watchlist.ready && watchlist.marketKeys.length === 0 ? (
         <EmptyState
           title="No saved markets"
@@ -211,7 +211,7 @@ export default function DiscoveryWatchlistPage() {
         />
       ) : null}
       {watchlist.ready && filter.trim() && watchlist.marketKeys.length > 0 && !labelsReady ? (
-        <LoadingRows rows={3} label="Loading saved market names" />
+        <LoadingRows rows={3} label="Loading saved market names" caption="Loading saved market names. No figures are filled in while this waits." />
       ) : null}
       {watchlist.ready && labelsReady && watchlist.marketKeys.length > 0 && visible.length === 0 ? (
         <EmptyState title="No saved markets match this filter" description="The watchlist itself is unchanged." compact />

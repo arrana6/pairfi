@@ -191,6 +191,7 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /Requested contract/);
   assert.match(workspace, /Requested value/);
   assert.match(workspace, /Refresh indexed figures/);
+  assert.match(workspace, /Loading\. No token figures are filled in while this waits\./);
   assert.match(workspace, /Showing the last indexed read\. No figures were filled in\./);
   assert.match(workspace, /isError && !data/);
   assert.match(workspace, /← Terminal/);
@@ -240,6 +241,7 @@ check("overview unavailable boards can retry without inventing figures", () => {
   assert.match(overview, /onRetry=\{\(\) => void catalog\.refetch\(\)\}/);
   assert.match(overview, /No figures were filled in/);
   assert.match(overview, /Could not refresh this board\. Showing the last indexed read\. No figures were filled in\./);
+  assert.match(overview, /Loading\. No figures are filled in while this waits\./);
   assert.match(overview, /stale=\{Boolean\(trending\.isError && trending\.data\)\}/);
   assert.match(overview, /unavailable=\{!trending\.data && !trending\.isLoading\}/);
   assert.doesNotMatch(overview, /unavailable=\{trending\.isError \|\|/);
@@ -268,6 +270,7 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(marketNav, /aria-label="Market navigation"/);
   assert.match(marketPage, /MarketRecoveryNav/);
   assert.match(marketPage, /Requested market/);
+  assert.match(marketPage, /Fetching the indexed Discovery market\. No figures are filled in while this waits\./);
   assert.match(marketPage, /\(isError && !data\) \|\| !data/);
   assert.match(marketPage, /refreshFailed=\{isError\}/);
   assert.match(workspace, /Could not refresh this market\. Showing the last indexed read\. No figures were filled in\./);
@@ -301,6 +304,7 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /Showing the last indexed read\. No figures were filled in\./);
   assert.match(page, /unavailable=\{!catalogSettled && !isLoading\}/);
   assert.match(page, /focus-visible:outline-pf-accent/);
+  assert.match(page, /Loading\. No market figures are filled in while this waits\./);
   assert.match(page, /Keep the last successful empty-catalog read, including after a failed refresh/);
   assert.doesNotMatch(page, /indexingEmpty = catalogSettled && !isLoading && !isError/);
   assert.match(screener, /Could not load Robinhood Chain pools\. No figures were filled in\./);
@@ -334,6 +338,9 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /slot\.query\.refetch\(\)/);
   assert.match(compare, /Could not refresh compared markets\. Showing the last indexed read\. No figures were filled in\./);
   assert.match(compare, /Could not refresh search\. Showing the last indexed read\. No markets were invented\./);
+  assert.match(compare, /Searching indexed markets\. No markets are filled in while this waits\./);
+  const comparePage = read("app/(public)/discovery/compare/page.tsx");
+  assert.match(comparePage, /Loading\. No comparison figures are filled in while this waits\./);
   assert.match(compare, /slot\.query\.isError && slot\.query\.data\?\.market/);
   assert.doesNotMatch(compare, /cellsFor\(slot\.query\.data\?\.market, slot\.query\.isLoading, slot\.query\.isError\)/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
@@ -365,6 +372,9 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /query\.isError && market/);
   assert.match(page, /search\.isError && !search\.data/);
   assert.match(page, /focus-visible:outline-pf-accent/);
+  assert.match(page, /Searching indexed markets\. No markets are filled in while this waits\./);
+  assert.match(page, /Loading\. No saved markets are filled in while this waits\./);
+  assert.match(page, /Loading saved market names\. No figures are filled in while this waits\./);
   assert.doesNotMatch(page, /\{query\.isError \? " · unavailable" : ""\}/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
 });
