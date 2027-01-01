@@ -183,6 +183,14 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(graph, /Pair Graph unavailable/);
 });
 
+check("trade history load-more failure stays honest and retryable", () => {
+  const workspace = read("components/terminal/market-workspace.tsx");
+  assert.match(workspace, /Could not load more trades\. Existing rows were kept\. No trades were invented\./);
+  assert.match(workspace, /onClick=\{\(\) => void loadMore\(\)\}/);
+  assert.match(workspace, /No indexed trades for this pool\. That is not proof it never traded on-chain\./);
+  assert.match(workspace, /Retry/);
+});
+
 check("chart loading and render failure stay honest and retryable", () => {
   const chart = read("components/discovery/discovery-chart.tsx");
   assert.match(chart, /Loading indexed candles\. No prices are shown until the request returns\./);

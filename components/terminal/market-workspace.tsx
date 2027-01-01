@@ -896,7 +896,7 @@ function TradesTable({
       });
       setCursor(page.nextCursor);
     } catch {
-      setError("Could not load more trades.");
+      setError("Could not load more trades. Existing rows were kept. No trades were invented.");
     } finally {
       setLoading(false);
     }
@@ -959,8 +959,16 @@ function TradesTable({
         </button>
       ) : null}
       {error ? (
-        <p role="alert" className="pf-t-xs m-0 text-pf-down">
-          {error}
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-down">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loading || !cursor}
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline disabled:opacity-50"
+          >
+            Retry
+          </button>
         </p>
       ) : null}
     </div>
