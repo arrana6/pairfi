@@ -168,7 +168,16 @@ export function MarketCompare({ keys }: { keys: string[] }) {
           })}
         </ul>
       ) : draft.trim() && search.isError ? (
-        <UnavailableState title="Search unavailable" description="No markets were invented. Try the symbol or pool address again." compact />
+        <UnavailableState
+          title="Search unavailable"
+          description="No markets were invented. Try the symbol or pool address again."
+          compact
+          retry={
+            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          }
+        />
       ) : draft.trim() && !search.isLoading && search.data?.queryStatus === "invalid_address" ? (
         <EmptyState title="That address or pool id is not valid" description="Nothing was added to this comparison." compact />
       ) : draft.trim() && !search.isLoading && search.data ? (
@@ -187,7 +196,20 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       ) : null}
 
       {missing.length > 0 ? (
-        <p role="status" className="pf-t-sm m-0 text-pf-fg-2">Missing: {missing.join(", ")}</p>
+        <div role="status" className="flex min-w-0 flex-wrap items-center gap-3">
+          <p className="pf-t-sm m-0 text-pf-fg-2">Missing: {missing.join(", ")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              for (const slot of slots) {
+                if (slot.ref && (slot.query.isError || !slot.query.data?.market)) void slot.query.refetch();
+              }
+            }}
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+          >
+            Retry
+          </button>
+        </div>
       ) : null}
 
       {keys.length < 2 ? (

@@ -274,6 +274,8 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /screenerRowTokenHref\(market\.quote\.address\)/);
   assert.match(compare, /screenerRowTokenHref\(market\?\.quote\.address\)/);
   assert.match(compare, /No markets were invented/);
+  assert.match(compare, /search\.refetch\(\)/);
+  assert.match(compare, /slot\.query\.refetch\(\)/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
 });
 
@@ -296,6 +298,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /Search symbol, name, contract, or pool to save/);
   assert.match(page, /No saved markets/);
   assert.match(page, /Nothing was invented/);
+  assert.match(page, /search\.refetch\(\)/);
+  assert.match(page, /query\.refetch\(\)/);
   assert.doesNotMatch(page, /fixtureNotice|visualFixture|mock/i);
 });
 

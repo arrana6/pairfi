@@ -98,7 +98,16 @@ export default function DiscoveryWatchlistPage() {
       ) : null}
       {draft.trim() && search.isLoading ? <LoadingRows rows={3} label="Searching markets" /> : null}
       {draft.trim() && search.isError ? (
-        <UnavailableState title="Search unavailable" description="No markets were added. Nothing was invented." compact />
+        <UnavailableState
+          title="Search unavailable"
+          description="No markets were added. Nothing was invented."
+          compact
+          retry={
+            <button type="button" onClick={() => void search.refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          }
+        />
       ) : null}
       {draft.trim() && search.data && !search.isLoading ? (
         search.data.queryStatus === "invalid_address" ? (
@@ -267,20 +276,31 @@ function WatchlistRow({
   return (
     <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
       <th scope="row" className="px-3 py-2.5 text-left font-medium">
-        <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
-          <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate">
-              {baseSymbol}
-              <span className="text-pf-fg-3"> / {quoteSymbol}</span>
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
+            <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate">
+                {baseSymbol}
+                <span className="text-pf-fg-3"> / {quoteSymbol}</span>
+              </span>
+              <span className="pf-t-xs block truncate text-pf-fg-3">
+                {ref ? presentPoolDex({ venueId: ref.venueId, venueName: market?.venueName, classification: market?.classification }) : "Invalid market key"}
+                {query.isLoading ? " · loading" : ""}
+                {query.isError ? " · unavailable" : ""}
+              </span>
             </span>
-            <span className="pf-t-xs block truncate text-pf-fg-3">
-              {ref ? presentPoolDex({ venueId: ref.venueId, venueName: market?.venueName, classification: market?.classification }) : "Invalid market key"}
-              {query.isLoading ? " · loading" : ""}
-              {query.isError ? " · unavailable" : ""}
-            </span>
-          </span>
-        </Link>
+          </Link>
+          {query.isError ? (
+            <button
+              type="button"
+              onClick={() => void query.refetch()}
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+            >
+              Retry
+            </button>
+          ) : null}
+        </div>
       </th>
       <td className="px-3 py-2.5 text-right">
         <MetricValue
