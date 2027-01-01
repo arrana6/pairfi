@@ -39,7 +39,7 @@ export default function DiscoveryMarketPage({
     );
   }
 
-  if (isError && (status === 404 || status === 400)) {
+  if (isError && !data && (status === 404 || status === 400)) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">{status === 400 ? "Market address is not valid" : "Market not found"}</h1>

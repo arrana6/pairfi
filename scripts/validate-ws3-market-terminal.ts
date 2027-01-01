@@ -305,6 +305,7 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(marketPage, /Requested market/);
   assert.match(marketPage, /Fetching the indexed Discovery market\. No figures are filled in while this waits\./);
   assert.match(marketPage, /\(isError && !data\) \|\| !data/);
+  assert.match(marketPage, /isError && !data && \(status === 404 \|\| status === 400\)/);
   assert.match(marketPage, /refreshFailed=\{isError\}/);
   assert.match(workspace, /Could not refresh this market\. Showing the last indexed read\. No figures were filled in\./);
   assert.match(marketLoading, /MarketRecoveryNav/);
