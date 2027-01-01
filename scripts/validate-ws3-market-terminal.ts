@@ -224,6 +224,7 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /href="\/discovery"/);
   assert.match(compare, /aria-label="Compare navigation"/);
   assert.match(compare, /Open token detail/);
+  assert.match(compare, /action=\{/);
   assert.match(compare, /tokenHref \? "Open token" : "Add key"/);
   assert.match(compare, /screenerRowTokenHref/);
   assert.match(compare, /screenerRowTokenHref\(market\.quote\.address\)/);

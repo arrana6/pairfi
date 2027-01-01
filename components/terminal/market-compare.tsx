@@ -164,7 +164,18 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       ) : draft.trim() && !search.isLoading && search.data?.queryStatus === "invalid_address" ? (
         <EmptyState title="That address or pool id is not valid" description="Nothing was added to this comparison." compact />
       ) : draft.trim() && !search.isLoading && search.data ? (
-        <EmptyState title="No matching markets" description="Search only returns indexed Discovery markets." compact />
+        <EmptyState
+          title="No matching markets"
+          description="Search only returns indexed Discovery markets."
+          compact
+          action={
+            tokenHref ? (
+              <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                Open token detail
+              </Link>
+            ) : undefined
+          }
+        />
       ) : null}
 
       {missing.length > 0 ? (
