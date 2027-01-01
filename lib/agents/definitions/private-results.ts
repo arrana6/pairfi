@@ -2,6 +2,7 @@ import { agentsDatabase, type AgentsDatabase } from "@/lib/agents/db";
 import { isAgentOwnerId } from "@/lib/agents/definitions/owner-id";
 import type { RunStatus } from "@/lib/agents/definitions/types";
 import { dyorHref } from "@/lib/agents/live/dyor/context";
+import { unreadPairSymbol } from "@/lib/agents/live/types";
 import { DISCOVERY_CHAIN_ID, marketHrefFromIdentity, parseMarketKey } from "@/lib/terminal/market-ref";
 
 const RESULT_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
@@ -516,7 +517,7 @@ export function prismaRelatedSource(db: AgentsDatabase): DurableRelatedSource {
           agentId,
           runId: row.suggestion?.runId ?? run?.id ?? null,
           suggestionId: row.suggestionId,
-          title: `${row.baseSymbol}/${row.quoteSymbol}`,
+          title: `${unreadPairSymbol(row.baseSymbol)}/${unreadPairSymbol(row.quoteSymbol)}`,
           status: row.status,
           evidence: record(row.sourceSignals),
           createdAt: iso(row.createdAt),
@@ -543,7 +544,7 @@ export function prismaRelatedSource(db: AgentsDatabase): DurableRelatedSource {
         agentId,
         runId: row.suggestion.runId,
         suggestionId: row.suggestionId,
-        title: `${row.baseSymbol}/${row.quoteSymbol}`,
+        title: `${unreadPairSymbol(row.baseSymbol)}/${unreadPairSymbol(row.quoteSymbol)}`,
         status: row.status,
         evidence: record(row.sourceSignals),
         createdAt: iso(row.createdAt),
@@ -802,7 +803,7 @@ function toStoredSuggestion(row: {
     id: row.id,
     agentId: row.definitionId ?? "",
     runId: row.runId,
-    title: `${row.baseSymbol}/${row.quoteSymbol}`,
+    title: `${unreadPairSymbol(row.baseSymbol)}/${unreadPairSymbol(row.quoteSymbol)}`,
     rationale: [...rationale, ...extra.filter((line) => !rationale.includes(line))],
     status: row.status,
     evidence: record(row.signalData),

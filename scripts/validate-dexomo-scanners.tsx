@@ -514,6 +514,11 @@ async function checkAttachedMarketReads() {
   assert.match(failedCatalog.reason ?? "", /unavailable/);
   const directoryWithCatalog = html(<AgentsDirectory scanners={unsigned} catalogPreview={failedCatalog} />);
   assert.match(directoryWithCatalog, /Discovery catalog data is unavailable/);
+  const suggestSource = read("lib/agents/strategy/suggest.ts");
+  assert.match(suggestSource, /unreadPairSymbol/);
+  assert.doesNotMatch(suggestSource, /observation\.symbol \|\| "TOKEN"/);
+  assert.doesNotMatch(suggestSource, /observation\.quoteSymbol \|\| "QUOTE"/);
+  assert.match(read("lib/agents/definitions/private-results.ts"), /unreadPairSymbol/);
   console.log("PASS dexomo scanners: capability, create seed, honest status, secret-free reports");
 }
 

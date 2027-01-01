@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { isSelfPair } from "@/lib/agents/asset-identity";
 import type { ChainObservation } from "@/lib/agents/strategy/observations";
 import { explainOpportunity } from "@/lib/agents/strategy/reasoning";
-import { isAgentAddress, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
+import { isAgentAddress, unreadPairSymbol, type AgentSuggestion, type SuggestedAction } from "@/lib/agents/live/types";
 import { newLaunchFilterEvidenceFromSignals } from "@/lib/agents/new-launch-filter";
 import { poolWatcherEvidenceFromSignals } from "@/lib/agents/pool-watcher";
 import type { AgentSignal, CompiledStrategy, OpportunityReasoning } from "@/lib/agents/strategy/types";
@@ -98,9 +98,9 @@ export function toStrategySuggestion(input: {
     id: createHash("sha256").update(JSON.stringify([input.agentId, input.runId, observation.id])).digest("hex"),
     agentType: input.ranked.action === "PROPOSE_PAIR" ? "PAIR_SCOUT" : "DYOR",
     baseToken,
-    baseSymbol: observation.symbol || "TOKEN",
+    baseSymbol: unreadPairSymbol(observation.symbol),
     quoteAsset,
-    quoteSymbol: observation.quoteSymbol || "QUOTE",
+    quoteSymbol: unreadPairSymbol(observation.quoteSymbol),
     category: stock ? "stock_related" : "other",
     score: input.ranked.score,
     confidence,

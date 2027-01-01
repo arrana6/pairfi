@@ -82,6 +82,23 @@ async function main() {
   const a = toStrategySuggestion({ ranked, strategy: agent.compiled, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now })!;
   const b = toStrategySuggestion({ ranked, strategy: agent.compiled, agentId: agent.id, runId: "run", strategyType: "CUSTOM", now: new Date(now.getTime() + 1000) })!;
   assert.equal(a.id, b.id);
+  assert.equal(a.baseSymbol, "T");
+  assert.equal(a.quoteSymbol, "Q");
+  const unread = toStrategySuggestion({
+    ranked: rankObservation({
+      observation: { ...observation, symbol: "", quoteSymbol: "  " },
+      signals: [],
+      score: 90,
+      strategy: agent.compiled,
+    }),
+    strategy: agent.compiled,
+    agentId: agent.id,
+    runId: "run",
+    strategyType: "CUSTOM",
+    now,
+  })!;
+  assert.equal(unread.baseSymbol, "Symbol unavailable");
+  assert.equal(unread.quoteSymbol, "Symbol unavailable");
   assert.equal(qualifyingSuggestion(a), false); // no supporting signals
   assert.equal(qualifyingSuggestion({ ...a, confidence: 80 }), true);
   assert.equal(qualifyingSuggestion({ ...a, confidence: 80, suggestedAction: "WATCH" }), false);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AgentResultsLoading, UserAgentDetail } from "../components/agents/definitions/user-agent-detail";
@@ -455,6 +456,10 @@ async function main() {
   assert.match(renderToStaticMarkup(React.createElement(UserAgentDetail, { detail: errorDetail! })), /scan failed/);
   const emptyDetail = await getMyAgentDetail(store, ownerA, agentA);
   assert.match(renderToStaticMarkup(React.createElement(UserAgentDetail, { detail: emptyDetail! })), /data-results-status="empty"|data-results-status="pending"/);
+
+  const privateResultsSource = readFileSync(new URL("../lib/agents/definitions/private-results.ts", import.meta.url), "utf8");
+  assert.match(privateResultsSource, /unreadPairSymbol/);
+  assert.doesNotMatch(privateResultsSource, /title: `\$\{row\.baseSymbol\}\/\$\{row\.quoteSymbol\}`/);
 
   console.log("private agent results: ok");
 }
