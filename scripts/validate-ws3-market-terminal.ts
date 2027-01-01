@@ -17,6 +17,7 @@ import {
   presentChange24h,
   presentCompleteTradeSum,
   presentCompleteUsdSum,
+  DEX_UNAVAILABLE_LABEL,
   presentPoolDex,
   presentTrades24h,
   selectChartMarket,
@@ -144,6 +145,10 @@ check("DEX labels come from venue ids", () => {
   ]);
   assert.deepEqual(labels, ["Uniswap V2", "Uniswap V4"]);
   assert.equal(presentPoolDex({ venueId: "unknown-venue", venueName: null, classification: "UNISWAP_V3" }), "Uniswap V3");
+  assert.equal(presentPoolDex({ venueId: "", venueName: null, classification: null }), DEX_UNAVAILABLE_LABEL);
+  assert.equal(DEX_UNAVAILABLE_LABEL, "DEX unavailable");
+  const workspace = read("components/terminal/discovery-asset-workspace.tsx");
+  assert.match(workspace, /DEX identification is unavailable for the indexed pools\. No venue was invented\./);
 });
 
 check("token metadata status is worded without claiming verification", () => {

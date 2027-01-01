@@ -84,17 +84,20 @@ export function presentAssetPrice(row: Pick<DiscoveryMarketRow, "priceUsd" | "pr
   return { usd: null, quote: null, quoteSymbol, reason: "No indexed price for this pool." };
 }
 
+export const DEX_UNAVAILABLE_LABEL = "DEX unavailable";
+
 export function presentPoolDex(row: {
   venueId: string;
   venueName?: string | null;
   classification?: string | null;
 }): string {
   if ((row.classification ?? "").toUpperCase() === "UNISWAP_V3") return "Uniswap V3";
-  return venueChipLabel({
+  const label = venueChipLabel({
     classification: row.classification,
     venueName: row.venueName,
     venueId: row.venueId,
   });
+  return label === "DEX" ? DEX_UNAVAILABLE_LABEL : label;
 }
 
 /**

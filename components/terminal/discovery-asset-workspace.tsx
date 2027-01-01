@@ -26,6 +26,7 @@ import {
   presentAssetSupply,
   presentCompleteTradeSum,
   presentCompleteUsdSum,
+  DEX_UNAVAILABLE_LABEL,
   presentPoolDex,
   selectChartMarket,
   uniqueVenueLabels,
@@ -257,9 +258,11 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
         ]}
       />
 
-      {venues.length > 0 ? (
+      {markets.length > 0 ? (
         <p className="pf-t-xs m-0 text-pf-fg-2">
-          DEX venues indexed for this token: {venues.join(", ")}. Identification is the venue on each pool, not a safety rating.
+          {venues.length > 0 && venues.every((label) => label === DEX_UNAVAILABLE_LABEL)
+            ? "DEX identification is unavailable for the indexed pools. No venue was invented."
+            : `DEX venues indexed for this token: ${venues.join(", ")}. Identification is the venue on each pool, not a safety rating.`}
         </p>
       ) : null}
 
