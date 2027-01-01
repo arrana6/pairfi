@@ -19,8 +19,8 @@ import {
   marketAgeSeconds,
   present24hChange,
   presentWindowChange,
-  venueLabel,
 } from "@/components/terminal/market-screener-model";
+import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 import { useDiscoveryMarket, useDiscoverySearch } from "@/hooks/use-api";
 import { formatUsdPrice } from "@/lib/format";
 import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
@@ -128,7 +128,7 @@ export default function DiscoveryWatchlistPage() {
                     <PairGlyph baseSymbol={market.base.symbol ?? base ?? "—"} quoteSymbol={market.quote.symbol ?? quote ?? "—"} size={16} />
                     <span className="min-w-0 truncate pf-t-sm text-pf-fg-1">
                       {market.pair}
-                      <span className="text-pf-fg-3"> · {venueLabel(market.venueId, market.venueName)}</span>
+                      <span className="text-pf-fg-3"> · {presentPoolDex(market)}</span>
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
@@ -274,7 +274,7 @@ function WatchlistRow({
               <span className="text-pf-fg-3"> / {quoteSymbol}</span>
             </span>
             <span className="pf-t-xs block truncate text-pf-fg-3">
-              {ref ? venueLabel(ref.venueId, market?.venueName) : "Invalid market key"}
+              {ref ? presentPoolDex({ venueId: ref.venueId, venueName: market?.venueName, classification: market?.classification }) : "Invalid market key"}
               {query.isLoading ? " · loading" : ""}
               {query.isError ? " · unavailable" : ""}
             </span>

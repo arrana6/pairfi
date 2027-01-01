@@ -11,7 +11,7 @@ import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
 import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
 import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
 import { formatUsd } from "@/lib/format";
-import { venueLabel } from "@/components/terminal/market-screener-model";
+import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 
 type Cell = { text: string | null; reason: string | null; numeric: number | null };
 
@@ -143,7 +143,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             return (
               <li key={market.marketKey} className="flex min-w-0 flex-wrap items-center gap-3">
                 <button type="button" onClick={() => addKey(market.marketKey)} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-                  Add {market.pair} · {venueLabel(market.venueId, market.venueName)}
+                  Add {market.pair} · {presentPoolDex(market)}
                 </button>
                 {marketTokenHref ? (
                   <Link
@@ -214,7 +214,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   return (
                     <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
-                      <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? venueLabel(slot.ref.venueId) : ""}</span>
+                      <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? presentPoolDex({ venueId: slot.ref.venueId, venueName: market?.venueName, classification: market?.classification }) : ""}</span>
                       {marketTokenHref ? (
                         <Link
                           href={marketTokenHref}

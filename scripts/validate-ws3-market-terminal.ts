@@ -16,6 +16,7 @@ import {
   presentChange24h,
   presentCompleteTradeSum,
   presentCompleteUsdSum,
+  presentPoolDex,
   presentTrades24h,
   selectChartMarket,
   uniqueVenueLabels,
@@ -141,6 +142,7 @@ check("DEX labels come from venue ids", () => {
     row({ poolId: "0xcccccccccccccccccccccccccccccccccccccccc", venueId: "uniswap-v2" }),
   ]);
   assert.deepEqual(labels, ["Uniswap V2", "Uniswap V4"]);
+  assert.equal(presentPoolDex({ venueId: "unknown-venue", venueName: null, classification: "UNISWAP_V3" }), "Uniswap V3");
 });
 
 check("token page consumes the asset API and pool candle API, not mocks", () => {

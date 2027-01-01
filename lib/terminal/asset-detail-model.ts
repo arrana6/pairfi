@@ -7,11 +7,11 @@ import {
   present24hVolumeUsd,
   presentLiquidityUsd,
   screenerMarketHref,
-  venueLabel,
   type ScreenerPresent,
 } from "@/components/terminal/market-screener-model";
 import { discoveryAssetHref, parseMarketKey } from "@/lib/terminal/market-ref";
 import { normalizeDiscoveryAddress } from "@/lib/discovery/identity";
+import { venueChipLabel } from "@/lib/discovery/graph-model";
 import { tokenAmount } from "@/lib/discovery/terminal";
 
 export const ASSET_WINDOWS_MISSING_REASON =
@@ -74,8 +74,17 @@ export function presentAssetPrice(row: Pick<DiscoveryMarketRow, "priceUsd" | "pr
   return { usd: null, quote: null, quoteSymbol, reason: "No indexed price for this pool." };
 }
 
-export function presentPoolDex(row: Pick<DiscoveryMarketRow, "venueId" | "venueName" | "classification">): string {
-  return venueLabel(row.venueId, row.venueName);
+export function presentPoolDex(row: {
+  venueId: string;
+  venueName?: string | null;
+  classification?: string | null;
+}): string {
+  if ((row.classification ?? "").toUpperCase() === "UNISWAP_V3") return "Uniswap V3";
+  return venueChipLabel({
+    classification: row.classification,
+    venueName: row.venueName,
+    venueId: row.venueId,
+  });
 }
 
 /**
@@ -127,11 +136,13 @@ export function presentCompleteTradeSum(
   return { kind: "value", value: sum };
 }
 
-export function uniqueVenueLabels(rows: readonly Pick<DiscoveryMarketRow, "venueId" | "venueName">[]): string[] {
+export function uniqueVenueLabels(
+  rows: readonly { venueId: string; venueName?: string | null; classification?: string | null }[],
+): string[] {
   const seen = new Set<string>();
   const labels: string[] = [];
   for (const row of rows) {
-    const label = venueLabel(row.venueId, row.venueName);
+    const label = presentPoolDex(row);
     if (seen.has(label)) continue;
     seen.add(label);
     labels.push(label);
