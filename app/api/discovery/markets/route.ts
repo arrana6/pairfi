@@ -8,9 +8,11 @@ import { parseCatalogBounds } from "@/lib/home/ranking";
 import { DISCOVERY_LIST_SORTS, isDiscoveryListSort, wantsNewMarketsFilter } from "@/lib/discovery/view";
 import {
   discoveryRequestFailure,
+  parseDiscoveryAddressParam,
   parseDiscoveryChainId,
   parseDiscoveryCursor,
   parseDiscoveryLimit,
+  parseDiscoveryVenue,
 } from "@/lib/discovery/api-params";
 
 export const dynamic = "force-dynamic";
@@ -44,10 +46,16 @@ async function publicGET(req: NextRequest) {
   let chainId: number;
   let limit: number;
   let cursor: string | null;
+  let venue: string | null;
+  let base: string | null;
+  let quote: string | null;
   try {
     chainId = parseDiscoveryChainId(sp);
     limit = parseDiscoveryLimit(sp, 50, 100);
     cursor = parseDiscoveryCursor(sp);
+    venue = parseDiscoveryVenue(sp);
+    base = parseDiscoveryAddressParam(sp, "base");
+    quote = parseDiscoveryAddressParam(sp, "quote");
   } catch (e) {
     const failure = discoveryRequestFailure(e);
     if (failure) return error(failure.message, failure.status, failure.details, failure.code);
@@ -55,9 +63,9 @@ async function publicGET(req: NextRequest) {
   }
   try {
     const result = await listDiscoveryMarkets({
-      venue: sp.get("venue"),
-      base: sp.get("base"),
-      quote: sp.get("quote"),
+      venue,
+      base,
+      quote,
       q: sp.get("q") ?? sp.get("search"),
       neu: wantsNewMarketsFilter(sp),
       limit,

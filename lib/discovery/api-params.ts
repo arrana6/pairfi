@@ -22,7 +22,10 @@ type Params = { get(name: string): string | null; getAll(name: string): string[]
 function single(sp: Params, name: string): string | null {
   const values = sp.getAll(name);
   if (values.length === 0) return null;
-  if (values.length > 1) throw new DiscoveryRequestError(400, `invalid_${name === "minUsd" ? "min_usd" : name === "chainId" ? "chain_id" : name}`);
+  if (values.length > 1) {
+    const code = name === "minUsd" ? "invalid_min_usd" : name === "chainId" ? "invalid_chain_id" : name === "base" || name === "quote" ? "invalid_address" : `invalid_${name}`;
+    throw new DiscoveryRequestError(400, code, name === "base" || name === "quote" ? { field: name } : {});
+  }
   return values[0];
 }
 
@@ -64,6 +67,20 @@ export function parseDiscoveryMinUsd(sp: Params): number | null {
   return n;
 }
 
+export function parseDiscoveryVenue(sp: Params): string | null {
+  const raw = single(sp, "venue");
+  if (raw === null || raw === "" || raw === "all") return null;
+  if (!/^[a-z0-9-]{1,30}$/.test(raw)) throw new DiscoveryRequestError(400, "invalid_venue");
+  return raw;
+}
+
+export function parseDiscoveryAddressParam(sp: Params, name: "base" | "quote"): string | null {
+  const raw = single(sp, name);
+  if (raw === null || raw === "") return null;
+  if (!/^0x[0-9a-fA-F]{40}$/.test(raw)) throw new DiscoveryRequestError(400, "invalid_address", { field: name });
+  return raw.toLowerCase();
+}
+
 export function parseDiscoveryInterval(sp: Params, fallback = "5m"): string {
   const raw = single(sp, "interval");
   if (raw === null) return fallback;
@@ -80,8 +97,7 @@ export function discoveryRequestFailure(error: unknown): { message: string; stat
     invalid_min_usd: "Invalid minUsd",
     invalid_interval: "Invalid interval",
     invalid_venue: "Invalid venue",
-    invalid_base: "Invalid address",
-    invalid_quote: "Invalid address",
+    invalid_address: "Invalid address",
   };
   return {
     message: messages[error.code] ?? "Invalid discovery request",

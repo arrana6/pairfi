@@ -143,6 +143,14 @@ async function main(): Promise<void> {
     const badMarketLimit = await GET(req("/api/discovery/markets?limit=abc"));
     assert.equal(badMarketLimit.status, 400, `invalid markets limit should 400, got ${badMarketLimit.status}`);
     assert.equal((await badMarketLimit.json() as { code?: string }).code, "invalid_limit");
+    const badBase = await GET(req("/api/discovery/markets?base=0x123"));
+    assert.equal(badBase.status, 400, `invalid base should 400, got ${badBase.status}`);
+    assert.equal((await badBase.json() as { code?: string }).code, "invalid_address");
+    const badVenue = await GET(req("/api/discovery/markets?venue=" + encodeURIComponent("uniswap v2")));
+    assert.equal(badVenue.status, 400, `invalid venue should 400, got ${badVenue.status}`);
+    assert.equal((await badVenue.json() as { code?: string }).code, "invalid_venue");
+    const venueAll = await GET(req("/api/discovery/markets?venue=all"));
+    assert.equal(venueAll.status, 200, `venue=all should 200, got ${venueAll.status}`);
   }
 
   // 3. market detail — valid route, no market in fake db → 404
