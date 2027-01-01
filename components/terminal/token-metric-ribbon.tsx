@@ -216,7 +216,7 @@ export function MetricLedger({ model }: { model: TokenMetricsModel }) {
         ))}
       </dl>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] border-collapse pf-t-xs">
+        <table className="w-full min-w-0 border-collapse pf-t-xs">
           <thead>
             <tr className="border-b border-pf-line text-left pf-t-micro text-pf-fg-3">
               <th className="px-2 py-2 font-medium">Metric</th>

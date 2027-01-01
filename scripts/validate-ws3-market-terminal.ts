@@ -308,6 +308,10 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(marketPage, /isError && !data && \(status === 404 \|\| status === 400\)/);
   assert.match(marketPage, /refreshFailed=\{isError\}/);
   assert.match(workspace, /Could not refresh this market\. Showing the last indexed read\. No figures were filled in\./);
+  const ribbon = read("components/terminal/token-metric-ribbon.tsx");
+  assert.match(ribbon, /data-metric-ledger/);
+  assert.match(ribbon, /min-w-0 border-collapse pf-t-xs/);
+  assert.doesNotMatch(ribbon, /min-w-\[36rem\]/);
   assert.match(marketLoading, /MarketRecoveryNav/);
   const discoveryLoading = read("app/(public)/discovery/loading.tsx");
   const compareLoading = read("app/(public)/discovery/compare/loading.tsx");
