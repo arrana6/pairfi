@@ -261,6 +261,11 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /Open token detail/);
   assert.match(page, /Discovery status unavailable\. Coverage counts stay blank\. No totals were filled in\./);
   assert.match(page, /status\.refetch\(\)/);
+  assert.match(page, /Showing the last indexed read\. No figures were filled in\./);
+  assert.match(page, /unavailable=\{!catalogSettled && !isLoading\}/);
+  assert.match(page, /Keep the last successful empty-catalog read, including after a failed refresh/);
+  assert.doesNotMatch(page, /indexingEmpty = catalogSettled && !isLoading && !isError/);
+  assert.match(screener, /Could not load Robinhood Chain pools\. No figures were filled in\./);
   assert.match(screener, /screenerRowTokenHref/);
   assert.match(screener, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(screener, /header: "Token"/);

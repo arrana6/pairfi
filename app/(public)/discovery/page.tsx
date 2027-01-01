@@ -125,7 +125,8 @@ function DiscoveryWorkspace() {
   const rankingUnavailable = data?.ranking === "unavailable";
   // A paused or unread query has no catalog. Zero and "not indexed yet" require a successful read.
   const catalogSettled = data != null;
-  const indexingEmpty = catalogSettled && !isLoading && !isError && !rankingUnavailable && data?.queryStatus !== "invalid_address" && markets.length === 0 && (marketCount === 0 || marketCount === null) && !q && board === "all" && !venueId && !minLiq && !maxLiq && !minVol && !maxVol && !activeWindow && !maxAge;
+  // Keep the last successful empty-catalog read, including after a failed refresh.
+  const indexingEmpty = catalogSettled && !isLoading && !rankingUnavailable && data?.queryStatus !== "invalid_address" && markets.length === 0 && (marketCount === 0 || marketCount === null) && !q && board === "all" && !venueId && !minLiq && !maxLiq && !minVol && !maxVol && !activeWindow && !maxAge;
   const boardMeta = SCREENER_BOARDS.find((item) => item.id === board) ?? SCREENER_BOARDS[0];
   const nextHref = data?.nextOffset != null
     ? href({ offset: String(data.nextOffset), cursor: undefined })
@@ -315,10 +316,25 @@ function DiscoveryWorkspace() {
             level={3}
           />
 
+          {isError && catalogSettled ? (
+            <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+              <span>Could not refresh Robinhood Chain pools. Showing the last indexed read. No figures were filled in.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  void refetch();
+                }}
+                className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+              >
+                Retry
+              </button>
+            </p>
+          ) : null}
+
           <MarketScreener
             markets={isLoading ? undefined : markets}
             loading={isLoading}
-            unavailable={isError || (!catalogSettled && !isLoading)}
+            unavailable={!catalogSettled && !isLoading}
             indexing={indexingEmpty}
             query={q || undefined}
             onlyNew={onlyNew}

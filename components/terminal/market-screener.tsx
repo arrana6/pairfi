@@ -497,7 +497,7 @@ export function MarketScreener({
     return (
       <UnavailableState
         title="Discovery unavailable"
-        description="Could not load Robinhood Chain pools."
+        description="Could not load Robinhood Chain pools. No figures were filled in."
         retry={
           onRetry ? (
             <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
