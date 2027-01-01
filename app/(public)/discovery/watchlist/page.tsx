@@ -104,7 +104,18 @@ export default function DiscoveryWatchlistPage() {
         search.data.queryStatus === "invalid_address" ? (
           <EmptyState title="That address or pool id is not valid" description="Nothing was added to this watchlist." compact />
         ) : search.data.markets.length === 0 ? (
-          <EmptyState title="No matching markets" description="Search only returns indexed Discovery markets." compact />
+          <EmptyState
+            title="No matching markets"
+            description="Search only returns indexed Discovery markets."
+            compact
+            action={
+              tokenHref ? (
+                <Link href={tokenHref} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                  Open token detail
+                </Link>
+              ) : undefined
+            }
+          />
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1 border border-pf-line p-0">
             {search.data.markets.slice(0, 8).map((market) => {
