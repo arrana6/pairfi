@@ -416,6 +416,10 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /tokenHref \? \(/);
   assert.match(page, /Open Screener/);
   assert.match(page, /Saved Discovery markets/);
+  assert.match(page, /data-watchlist-rowlink/);
+  assert.match(page, /onWatchlistBodyKeyDown/);
+  assert.match(page, /ArrowDown/);
+  assert.match(page, /ArrowUp/);
   assert.match(page, /scope="col"/);
   assert.match(page, /screenerRowTokenHref/);
   assert.match(page, /screenerRowTokenHref\(market\.quote\.address\)/);

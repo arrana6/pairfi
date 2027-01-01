@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -28,6 +28,25 @@ import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@
 
 const FOCUS_RING =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent";
+
+function onWatchlistBodyKeyDown(event: KeyboardEvent<HTMLTableSectionElement>) {
+  const { key } = event;
+  if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Home" && key !== "End") return;
+  const target = event.target as HTMLElement | null;
+  if (!target?.matches?.("[data-watchlist-rowlink]")) return;
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-watchlist-rowlink]")).filter(
+    (el) => !el.closest("tr")?.hidden,
+  );
+  const index = items.indexOf(target);
+  if (index < 0) return;
+  let next = index;
+  if (key === "ArrowDown") next = Math.min(items.length - 1, index + 1);
+  else if (key === "ArrowUp") next = Math.max(0, index - 1);
+  else if (key === "Home") next = 0;
+  else next = items.length - 1;
+  event.preventDefault();
+  items[next]?.focus();
+}
 
 export default function DiscoveryWatchlistPage() {
   const watchlist = useDiscoveryWatchlist();
@@ -240,7 +259,7 @@ export default function DiscoveryWatchlistPage() {
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody onKeyDown={onWatchlistBodyKeyDown}>
               {watchlist.marketKeys.map((marketKey) => (
                 <WatchlistRow
                   key={marketKey}
@@ -294,7 +313,7 @@ function WatchlistRow({
     <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
       <th scope="row" className="max-w-[14rem] px-3 py-2.5 text-left font-medium">
         <div className="flex min-w-0 flex-col items-start gap-1">
-          <Link href={href} className={`flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline ${FOCUS_RING}`}>
+          <Link href={href} data-watchlist-rowlink="" className={`flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline ${FOCUS_RING}`}>
             <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
             <span className="min-w-0 leading-tight">
               <span className="block truncate">
