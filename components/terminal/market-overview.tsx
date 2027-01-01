@@ -168,7 +168,7 @@ function OverviewPanel({
         description={description}
         level={3}
         actions={
-          <Link href={href} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+          <Link href={href} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
             Open board
           </Link>
         }

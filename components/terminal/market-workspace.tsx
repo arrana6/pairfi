@@ -63,6 +63,9 @@ import {
 } from "@/components/terminal/market-screener-model";
 import { cn } from "@/lib/utils";
 
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent";
+
 export type MarketWorkspaceProps = {
   chainId: string;
   venueId: string;
@@ -373,18 +376,18 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed,
       ) : null}
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2" data-token-identity="true">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Link href={backHref} className="inline-flex size-11 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1" aria-label="Back to Terminal">
+          <Link href={backHref} className={`inline-flex size-11 shrink-0 items-center justify-center border border-pf-line text-pf-fg-2 hover:text-pf-fg-1 ${FOCUS_RING}`} aria-label="Back to Terminal">
             <ArrowLeft className="size-4" aria-hidden />
           </Link>
           <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={28} />
           <div className="min-w-0">
             <h1 className="pf-t-lg m-0 flex min-w-0 items-baseline gap-1.5 font-semibold tracking-tight text-pf-fg-1">
-              <Link href={links.researchHref} className="truncate underline-offset-2 hover:underline">
+              <Link href={links.researchHref} className={`truncate underline-offset-2 hover:underline ${FOCUS_RING}`}>
                 {baseSymbol}
               </Link>
               <span className="text-pf-fg-3">/</span>
               {isAssetAddress(m.quote.address) ? (
-                <Link href={discoveryAssetHref(m.quote.address)} className="shrink-0 text-pf-fg-2 underline-offset-2 hover:underline">
+                <Link href={discoveryAssetHref(m.quote.address)} className={`shrink-0 text-pf-fg-2 underline-offset-2 hover:underline ${FOCUS_RING}`}>
                   {quoteSymbol}
                 </Link>
               ) : (
@@ -427,14 +430,14 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed,
             label={fresh.status === "fresh" ? "Indexer current" : fresh.status === "stale" ? "Indexer stale" : "Indexer unknown"}
             detail={indexerDetail}
           />
-          <Link href={discoveryCompareHref([ref.marketKey])} className="inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1">
+          <Link href={discoveryCompareHref([ref.marketKey])} className={`inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1 ${FOCUS_RING}`}>
             Compare
           </Link>
           <button
             type="button"
             aria-pressed={saved}
             onClick={() => watchlist.toggle(ref.marketKey)}
-            className="inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1"
+            className={`inline-flex min-h-11 items-center px-2 text-pf-fg-2 hover:text-pf-fg-1 ${FOCUS_RING}`}
           >
             {saved ? "★ Saved" : "☆ Watch"}
           </button>
@@ -835,7 +838,7 @@ function TokenFacts({
         <KV k="Name" v={m.base.name || shortAddress(m.base.address)} />
         <KV k="Symbol" v={baseSymbol} />
         <KV k="Contract" v={<ExplorerLink value={m.base.address} kind="token" chainId={chain} />} />
-        <KV k="Token detail" v={<Link href={assetHref} className="text-pf-accent underline-offset-2 hover:underline">Open token</Link>} />
+        <KV k="Token detail" v={<Link href={assetHref} className={`text-pf-accent underline-offset-2 hover:underline ${FOCUS_RING}`}>Open token</Link>} />
         <KV k="Decimals" v={m.base.decimals ?? "—"} />
         <KV k="Total supply" v={supply != null ? formatDecimalString(supply) : "—"} />
         <KV k="Price" v={model.price.price ? <PriceText price={model.price.price} /> : "—"} />
@@ -848,7 +851,7 @@ function TokenFacts({
           <KV k="FDV" v={<span data-fdv="suppressed" className="text-pf-na">{model.fdv.basis}</span>} />
         )}
       </dl>
-      <Link href={assetHref} className="pf-t-xs text-pf-accent hover:underline">
+      <Link href={assetHref} className={`pf-t-xs text-pf-accent hover:underline ${FOCUS_RING}`}>
         Other token markets →
       </Link>
     </div>
@@ -1118,10 +1121,10 @@ function OtherPools({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={browseHref} className="pf-t-xs text-pf-accent hover:underline">
+        <Link href={browseHref} className={`pf-t-xs text-pf-accent hover:underline ${FOCUS_RING}`}>
           Browse all pools →
         </Link>
-        <Link href={tokenHref} className="pf-t-xs text-pf-accent hover:underline">
+        <Link href={tokenHref} className={`pf-t-xs text-pf-accent hover:underline ${FOCUS_RING}`}>
           Open token detail
         </Link>
       </div>
@@ -1133,7 +1136,7 @@ function OtherPools({
             const href = discoveryMarketHref(r);
             return (
               <li key={r.marketKey} className="border-b border-pf-line last:border-0 md:odd:border-r">
-                <Link href={href} className="block min-w-0 px-3 py-3 pf-t-xs hover:bg-pf-ink-2">
+                <Link href={href} className={`block min-w-0 px-3 py-3 pf-t-xs hover:bg-pf-ink-2 ${FOCUS_RING}`}>
                   <div className="flex justify-between gap-2">
                     <span className="text-pf-fg-1">
                       {r.venueName} · {feeLabel(r.feeTier, r.venueId)}

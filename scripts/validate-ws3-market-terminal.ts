@@ -273,6 +273,8 @@ check("overview unavailable boards can retry without inventing figures", () => {
   assert.match(overview, /onRetry=\{\(\) => void catalog\.refetch\(\)\}/);
   assert.match(overview, /No figures were filled in/);
   assert.match(overview, /Could not refresh this board\. Showing the last indexed read\. No figures were filled in\./);
+  assert.match(overview, /Open board/);
+  assert.match(overview, /hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">\s*Open board/);
   assert.match(overview, /Loading\. No figures are filled in while this waits\./);
   assert.match(overview, /stale=\{Boolean\(trending\.isError && trending\.data\)\}/);
   assert.match(overview, /unavailable=\{!trending\.data && !trending\.isLoading\}/);
@@ -293,6 +295,8 @@ check("pool header links the base token to Discovery asset detail", () => {
   const workspace = read("components/terminal/market-workspace.tsx");
   assert.match(workspace, /href=\{links\.researchHref\}/);
   assert.match(workspace, /discoveryAssetHref\(m\.quote\.address\)/);
+  assert.match(workspace, /FOCUS_RING/);
+  assert.match(workspace, /aria-label="Back to Terminal"/);
   assert.match(workspace, /Open token detail/);
   assert.match(workspace, /k="Token detail"/);
   const marketNav = read("components/terminal/market-recovery-nav.tsx");
