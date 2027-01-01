@@ -203,14 +203,15 @@ export default function DiscoveryWatchlistPage() {
       {watchlist.ready && watchlist.marketKeys.length > 0 ? (
         <div className={visible.length === 0 ? "hidden" : "overflow-x-auto border border-pf-line"}>
           <table className="w-full min-w-[36rem] border-collapse pf-t-sm">
+            <caption className="sr-only">Saved Discovery markets</caption>
             <thead>
               <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
-                <th className="px-3 py-2 font-medium">Pair</th>
-                <th className="px-3 py-2 text-right font-medium">Price</th>
-                <th className="px-3 py-2 text-right font-medium">1h</th>
-                <th className="px-3 py-2 text-right font-medium">24h</th>
-                <th className="px-3 py-2 text-right font-medium">Age</th>
-                <th className="px-3 py-2 text-right font-medium">
+                <th scope="col" className="px-3 py-2 font-medium">Pair</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Price</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">1h</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">24h</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Age</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">
                   <span className="sr-only">Remove</span>
                 </th>
               </tr>

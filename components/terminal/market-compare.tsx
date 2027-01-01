@@ -203,16 +203,17 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       ) : (
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse pf-t-sm">
+            <caption className="sr-only">Discovery market comparison</caption>
             <thead>
               <tr>
-                <th className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-3">Metric</th>
+                <th scope="col" className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-3">Metric</th>
                 {slots.map((slot) => {
                   const market = slot.query.data?.market;
                   const href = slot.ref ? discoveryMarketHref(slot.ref) : TERMINAL_HOME_HREF;
                   const marketTokenHref = screenerRowTokenHref(market?.base.address);
                   const marketQuoteHref = screenerRowTokenHref(market?.quote.address);
                   return (
-                    <th key={slot.ref?.marketKey} className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
+                    <th key={slot.ref?.marketKey} scope="col" className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? presentPoolDex({ venueId: slot.ref.venueId, venueName: market?.venueName, classification: market?.classification }) : ""}</span>
                       {marketTokenHref ? (
@@ -242,7 +243,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
             <tbody>
               {LABELS.map((label, row) => (
                 <tr key={label}>
-                  <th className="border-b border-pf-line px-2 py-2 text-left font-normal text-pf-fg-3">{label}</th>
+                  <th scope="row" className="border-b border-pf-line px-2 py-2 text-left font-normal text-pf-fg-3">{label}</th>
                   {columns.map((column, index) => {
                     const cell = column[row];
                     const base = columns[0]?.[row];
