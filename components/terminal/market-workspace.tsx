@@ -67,6 +67,8 @@ export type MarketWorkspaceProps = {
   venueId: string;
   poolId: string;
   data: DiscoveryMarketDetailResponse;
+  refreshFailed?: boolean;
+  refreshing?: boolean;
   onRetry?: () => void;
   className?: string;
 };
@@ -228,7 +230,7 @@ function whaleState(swaps: DiscoverySwapRow[], model: TokenMetricsModel): { stat
 }
 
 /** Professional Discovery market detail workspace for one pool (chain 4663). */
-export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, className }: MarketWorkspaceProps) {
+export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed, refreshing, onRetry, className }: MarketWorkspaceProps) {
   const watchlist = useDiscoveryWatchlist();
   const desktop = useIsDesktop();
   const [agentTab, setAgentTab] = useState<TokenAgentTab>("analyze");
@@ -276,7 +278,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
   const m = data.market;
   const candleInput: CandleInput = candleQuery.isLoading
     ? { state: "loading" }
-    : candleQuery.isError || !candleQuery.data
+    : (candleQuery.isError && !candleQuery.data) || !candleQuery.data
       ? { state: "error" }
       : { state: "ready", candles: candleQuery.data.candles };
   const model = useMemo(() => buildTokenMetrics(m, candleInput, nowMs), [m, candleInput.state, candleQuery.data, nowMs]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -352,6 +354,21 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, onRetry, class
     <TerminalSurface className={cn("flex min-w-0 flex-col gap-2 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0", className)}>
       {data.fixtureNotice ? (
         <p role="note" className="m-0 border border-pf-warn/40 bg-pf-warn/10 px-2 py-1 pf-t-xs text-pf-warn" data-fixture-notice="true">{data.fixtureNotice}</p>
+      ) : null}
+      {refreshing ? (
+        <p role="status" className="pf-t-xs m-0 text-pf-fg-3">
+          Rereading the indexed Discovery market. Current figures stay until the request returns.
+        </p>
+      ) : null}
+      {refreshFailed ? (
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Could not refresh this market. Showing the last indexed read. No figures were filled in.</span>
+          {onRetry ? (
+            <button type="button" onClick={onRetry} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          ) : null}
+        </p>
       ) : null}
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2" data-token-identity="true">
         <div className="flex min-w-0 items-center gap-2.5">

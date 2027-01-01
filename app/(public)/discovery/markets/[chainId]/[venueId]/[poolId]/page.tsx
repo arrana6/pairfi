@@ -25,7 +25,7 @@ export default function DiscoveryMarketPage({
   params: Promise<{ chainId: string; venueId: string; poolId: string }>;
 }) {
   const { chainId, venueId, poolId } = use(params);
-  const { data, error, isLoading, isError, refetch } = useDiscoveryMarket(chainId, venueId, poolId);
+  const { data, error, isLoading, isError, isFetching, refetch } = useDiscoveryMarket(chainId, venueId, poolId);
   const status = error instanceof ApiError ? error.status : undefined;
 
   if (isLoading) {
@@ -53,7 +53,7 @@ export default function DiscoveryMarketPage({
     );
   }
 
-  if (isError || !data) {
+  if ((isError && !data) || !data) {
     return (
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Market could not load</h1>
@@ -82,6 +82,8 @@ export default function DiscoveryMarketPage({
       venueId={venueId}
       poolId={poolId}
       data={data}
+      refreshFailed={isError}
+      refreshing={isFetching}
       onRetry={() => void refetch()}
     />
   );

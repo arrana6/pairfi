@@ -123,7 +123,9 @@ export function DiscoveryMarketChart({
   };
 
   const numericChain = Number(chainId);
-  const empty = !isLoading && !isError && candles.length === 0
+  const chartFailed = isError && !data;
+  const chartStale = Boolean(isError && data);
+  const empty = !isLoading && !chartFailed && candles.length === 0
     ? chartEmptyCopy({
         chainId: Number.isInteger(numericChain) ? numericChain : 0,
         venueId,
@@ -133,7 +135,7 @@ export function DiscoveryMarketChart({
         freshness: data?.freshness ?? null,
       })
     : null;
-  const coverageNote = !isLoading && !isError && candles.length > 0 ? indexedCoverageNote(data) : null;
+  const coverageNote = !isLoading && !chartFailed && candles.length > 0 ? indexedCoverageNote(data) : null;
   const setParam = (key: string, value: string | null) => {
     const params = new URLSearchParams(sp.toString());
     if (value == null) params.delete(key);
@@ -282,6 +284,14 @@ export function DiscoveryMarketChart({
       ) : null}
 
       <div className="flex min-h-[260px] min-w-0 flex-1 flex-col px-2 pb-2 pt-1">
+        {chartStale && !isLoading ? (
+          <p role="alert" className="pf-t-xs m-0 mb-2 flex min-w-0 flex-wrap items-center gap-2 px-1 text-pf-fg-2">
+            <span>Could not refresh indexed candles. Showing the last indexed read. No prices were substituted.</span>
+            <button type="button" onClick={() => void refetch()} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+              Retry
+            </button>
+          </p>
+        ) : null}
         {isLoading ? (
           <div role="status" aria-busy="true" className="flex min-h-[240px] min-w-0 flex-1 flex-col gap-2">
             <p className="pf-t-sm m-0 px-1 text-pf-fg-3">
@@ -289,7 +299,7 @@ export function DiscoveryMarketChart({
             </p>
             <Skeleton className="h-full min-h-[200px] w-full flex-1 rounded-[var(--pf-radius)] bg-pf-ink-3" />
           </div>
-        ) : isError ? (
+        ) : chartFailed ? (
           <UnavailableState
             title="Chart request failed"
             description="Indexed candles could not be loaded. DEXOMO did not substitute a price series."

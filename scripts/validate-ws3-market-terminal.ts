@@ -201,6 +201,8 @@ check("chart loading and render failure stay honest and retryable", () => {
   assert.match(chart, /no prices were substituted/);
   assert.match(chart, /this\.retry/);
   assert.match(chart, /Chart request failed/);
+  assert.match(chart, /Could not refresh indexed candles\. Showing the last indexed read\. No prices were substituted\./);
+  assert.match(chart, /const chartFailed = isError && !data/);
   assert.doesNotMatch(chart, /fixtureNotice|visualFixture|mock candles/i);
 });
 
@@ -238,6 +240,9 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(marketNav, /aria-label="Market navigation"/);
   assert.match(marketPage, /MarketRecoveryNav/);
   assert.match(marketPage, /Requested market/);
+  assert.match(marketPage, /\(isError && !data\) \|\| !data/);
+  assert.match(marketPage, /refreshFailed=\{isError\}/);
+  assert.match(workspace, /Could not refresh this market\. Showing the last indexed read\. No figures were filled in\./);
   assert.match(marketLoading, /MarketRecoveryNav/);
   const discoveryLoading = read("app/(public)/discovery/loading.tsx");
   const compareLoading = read("app/(public)/discovery/compare/loading.tsx");
