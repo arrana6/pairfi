@@ -150,18 +150,18 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   <Link
                     href={marketTokenHref}
                     aria-label={`Open ${market.base.symbol ?? "token"} token detail`}
-                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                   >
-                    Token
+                    {market.base.symbol?.trim() || "Token"}
                   </Link>
                 ) : null}
                 {marketQuoteHref ? (
                   <Link
                     href={marketQuoteHref}
                     aria-label={`Open ${market.quote.symbol ?? "quote"} quote token detail`}
-                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                   >
-                    Quote
+                    {market.quote.symbol?.trim() || "Quote"}
                   </Link>
                 ) : null}
               </li>

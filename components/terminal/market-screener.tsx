@@ -410,10 +410,10 @@ export function MarketScreener({
             <Link
               href={href}
               aria-label={`Open ${baseSymbol} token detail`}
-              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
+              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               onClick={(event) => event.stopPropagation()}
             >
-              Token
+              {baseSymbol}
             </Link>
           );
         },
@@ -435,10 +435,10 @@ export function MarketScreener({
             <Link
               href={href}
               aria-label={`Open ${quoteSymbol} quote token detail`}
-              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
+              className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               onClick={(event) => event.stopPropagation()}
             >
-              Quote
+              {quoteSymbol}
             </Link>
           );
         },

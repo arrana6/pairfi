@@ -319,6 +319,10 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(screener, /header: "Quote"/);
   assert.match(screener, /Open \$\{baseSymbol\} token detail/);
   assert.match(screener, /Open \$\{quoteSymbol\} quote token detail/);
+  assert.match(screener, /\{baseSymbol\}/);
+  assert.match(screener, /\{quoteSymbol\}/);
+  assert.doesNotMatch(screener, />\s*Token\s*</);
+  assert.doesNotMatch(screener, />\s*Quote\s*</);
   assert.match(screener, /Open token detail/);
   assert.doesNotMatch(`${page}\n${screener}`, /fixtureNotice|visualFixture|mock/i);
 });
@@ -338,6 +342,8 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(compare, /screenerRowTokenHref/);
   assert.match(compare, /screenerRowTokenHref\(market\.quote\.address\)/);
   assert.match(compare, /screenerRowTokenHref\(market\?\.quote\.address\)/);
+  assert.match(compare, /market\.base\.symbol\?\.trim\(\) \|\| "Token"/);
+  assert.match(compare, /market\.quote\.symbol\?\.trim\(\) \|\| "Quote"/);
   assert.match(compare, /No markets were invented/);
   assert.match(compare, /search\.refetch\(\)/);
   assert.match(compare, /slot\.query\.refetch\(\)/);
@@ -364,6 +370,8 @@ check("watchlist contract search opens token detail and keeps pool saves", () =>
   assert.match(page, /screenerRowTokenHref/);
   assert.match(page, /screenerRowTokenHref\(market\.quote\.address\)/);
   assert.match(page, /screenerRowTokenHref\(market\?\.quote\.address\)/);
+  assert.match(page, /\{baseSymbol\}/);
+  assert.match(page, /\{quoteSymbol\}/);
   assert.match(page, /watchlist\.toggle/);
   assert.match(page, /type="submit"/);
   assert.match(page, /tokenHref \? "Open token" : "Search"/);

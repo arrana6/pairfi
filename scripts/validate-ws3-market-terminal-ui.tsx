@@ -113,8 +113,8 @@ const screenerHtml = renderToStaticMarkup(
 assert.match(screenerHtml, /data-layout="adaptive"/);
 assert.match(screenerHtml, /\/discovery\/assets\/0x1111111111111111111111111111111111111111/);
 assert.match(screenerHtml, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
-assert.match(screenerHtml, />Token</);
-assert.match(screenerHtml, />Quote</);
+assert.match(screenerHtml, />TEST</);
+assert.match(screenerHtml, />USDG</);
 assert.match(screenerHtml, /aria-label="Open TEST token detail"/);
 assert.match(screenerHtml, /aria-label="Open USDG quote token detail"/);
 assert.doesNotMatch(screenerHtml, /\$0\.00/);

@@ -348,7 +348,7 @@ function WatchlistRow({
               aria-label={`Open ${baseSymbol} token detail`}
               className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
-              Token
+              {baseSymbol}
             </Link>
           ) : null}
           {quoteHref ? (
@@ -357,7 +357,7 @@ function WatchlistRow({
               aria-label={`Open ${quoteSymbol} quote token detail`}
               className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
             >
-              Quote
+              {quoteSymbol}
             </Link>
           ) : null}
           <button
