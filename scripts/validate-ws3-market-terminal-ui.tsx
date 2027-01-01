@@ -3,12 +3,19 @@
  * Run: node --import tsx scripts/validate-ws3-market-terminal-ui.tsx
  */
 import assert from "node:assert/strict";
-import { createElement as h } from "react";
+import { createElement as h, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import { DiscoveryAssetMarkets } from "../components/terminal/discovery-asset-markets";
+import { DiscoveryAssetTradesView } from "../components/terminal/discovery-asset-trades";
 import { MarketScreener } from "../components/terminal/market-screener";
 import { MarketRecoveryNav } from "../components/terminal/market-recovery-nav";
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderUi(node: ReactNode) {
+  return renderToStaticMarkup(h(QueryClientProvider, { client: queryClient }, node));
+}
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const QUOTE = "0x2222222222222222222222222222222222222222";
@@ -120,6 +127,117 @@ assert.match(screenerEmpty, /Open the token page for this contract/);
 assert.match(screenerEmpty, /href="\/discovery\/assets\/0x1111111111111111111111111111111111111111"/);
 assert.match(screenerEmpty, /Open token detail/);
 assert.doesNotMatch(screenerEmpty, /\$0/);
+
+const noMarketTrades = renderUi(
+  h(DiscoveryAssetTradesView, {
+    pair: null,
+    poolHref: null,
+    loading: false,
+    failed: false,
+    stale: false,
+    swaps: [],
+    hasMore: false,
+    loadingMore: false,
+    loadMoreError: null,
+    onRetry: () => undefined,
+    onLoadMore: () => undefined,
+    baseSymbol: "TEST",
+    quoteSymbol: "USDG",
+    baseDecimals: 18,
+    chainId: 4663,
+    noMarket: true,
+  }),
+);
+assert.match(noMarketTrades, /No indexed trades/);
+assert.match(noMarketTrades, /no pool trade tape was requested/);
+assert.doesNotMatch(noMarketTrades, /\$0/);
+
+const emptyPoolTrades = renderUi(
+  h(DiscoveryAssetTradesView, {
+    pair: "TEST/USDG",
+    poolHref: "/discovery/markets/4663/uniswap-v2/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    loading: false,
+    failed: false,
+    stale: false,
+    swaps: [],
+    hasMore: false,
+    loadingMore: false,
+    loadMoreError: null,
+    onRetry: () => undefined,
+    onLoadMore: () => undefined,
+    baseSymbol: "TEST",
+    quoteSymbol: "USDG",
+    baseDecimals: 18,
+    chainId: 4663,
+    noMarket: false,
+  }),
+);
+assert.match(emptyPoolTrades, /Token-level trades are not indexed/);
+assert.match(emptyPoolTrades, /No indexed trades for this pool/);
+assert.match(emptyPoolTrades, /Open pool trades/);
+assert.doesNotMatch(emptyPoolTrades, /\$0/);
+
+const failedTrades = renderUi(
+  h(DiscoveryAssetTradesView, {
+    pair: "TEST/USDG",
+    poolHref: "/discovery/markets/4663/uniswap-v2/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    loading: false,
+    failed: true,
+    stale: false,
+    swaps: [],
+    hasMore: false,
+    loadingMore: false,
+    loadMoreError: null,
+    onRetry: () => undefined,
+    onLoadMore: () => undefined,
+    baseSymbol: "TEST",
+    quoteSymbol: "USDG",
+    baseDecimals: 18,
+    chainId: 4663,
+    noMarket: false,
+  }),
+);
+assert.match(failedTrades, /Trades could not load/);
+assert.match(failedTrades, /No trades were invented/);
+assert.match(failedTrades, /Retry/);
+
+const missingMetricTrades = renderUi(
+  h(DiscoveryAssetTradesView, {
+    pair: "TEST/USDG",
+    poolHref: "/discovery/markets/4663/uniswap-v2/0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    loading: false,
+    failed: false,
+    stale: true,
+    swaps: [
+      {
+        id: "swap-1",
+        baseAmount: "1000000000000000000",
+        quoteAmount: "1",
+        priceUsd: null,
+        txHash: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        timestamp: "2026-12-31T00:00:00.000Z",
+        side: "BUY",
+        priceQuote: "",
+        trader: null,
+      },
+    ],
+    hasMore: false,
+    loadingMore: false,
+    loadMoreError: null,
+    onRetry: () => undefined,
+    onLoadMore: () => undefined,
+    baseSymbol: "TEST",
+    quoteSymbol: "USDG",
+    baseDecimals: 18,
+    chainId: 4663,
+    noMarket: false,
+  }),
+);
+assert.match(missingMetricTrades, /Could not refresh trades/);
+assert.match(missingMetricTrades, /USD value unavailable/);
+assert.match(missingMetricTrades, /Wallet unavailable for this trade/);
+assert.match(missingMetricTrades, /No indexed price for this trade/);
+assert.doesNotMatch(missingMetricTrades, /\$0\.00/);
 
 const marketNav = renderToStaticMarkup(h(MarketRecoveryNav));
 assert.match(marketNav, /← Terminal/);

@@ -20,6 +20,12 @@ export const ASSET_WINDOWS_MISSING_REASON =
 export const ASSET_TOKEN_CANDLES_MISSING_REASON =
   "Token-level candles are not indexed. The chart uses one selected pool's candle API.";
 
+export const ASSET_TOKEN_TRADES_MISSING_REASON =
+  "Token-level trades are not indexed. This tape is the selected pool's retained swaps, not a blended token history.";
+
+export const ASSET_NO_MARKET_TRADES_REASON =
+  "No indexed market for this token, so no pool trade tape was requested. That is not proof the token never traded on-chain.";
+
 export type AssetPresent = ScreenerPresent;
 
 export function discoveryAssetAddress(raw: string | null | undefined): string | null {

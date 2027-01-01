@@ -92,7 +92,7 @@ A volume-weighted series must document the pool set and withhold bars when cover
 
 **UI surfaces:** token detail transactions.
 
-**Current behavior:** swaps are per pool (`.../swaps`). Token detail lists pools and links to pool detail for the tape.
+**Current behavior:** swaps are per pool (`.../swaps`). Token detail shows the selected pool's retained swaps from that pool API and states that token-level trades are not indexed. It does not blend pools into a synthetic token tape.
 
 **Needed request**
 

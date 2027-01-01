@@ -10,6 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DiscoveryMarketRow } from "../hooks/use-api";
 import {
+  ASSET_NO_MARKET_TRADES_REASON,
+  ASSET_TOKEN_TRADES_MISSING_REASON,
   ASSET_WINDOWS_MISSING_REASON,
   discoveryAssetAddress,
   presentAssetMetadataStatus,
@@ -168,7 +170,22 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /\/api\/discovery\/assets\//);
   assert.match(workspace, /DiscoveryMarketChart/);
   assert.match(workspace, /DiscoveryAssetNav/);
+  assert.match(workspace, /DiscoveryAssetTrades/);
   assert.match(workspace, /chainId=\{ROBINHOOD_CHAIN_ID\}/);
+  const trades = read("components/terminal/discovery-asset-trades.tsx");
+  assert.match(trades, /fetchDiscoverySwaps/);
+  assert.match(trades, /ASSET_TOKEN_TRADES_MISSING_REASON/);
+  assert.match(trades, /ASSET_NO_MARKET_TRADES_REASON/);
+  assert.match(trades, /No indexed trades for this pool\. That is not proof it never traded on-chain\./);
+  assert.match(trades, /Could not refresh trades\. Showing the last indexed read\. No trades were invented\./);
+  assert.match(trades, /Could not load more trades\. Existing rows were kept\. No trades were invented\./);
+  assert.match(trades, /USD value unavailable\. This trade has no indexed USD price\./);
+  assert.match(trades, /Wallet unavailable for this trade\./);
+  assert.match(trades, /isError && !data/);
+  assert.match(trades, /isError && Boolean\(data\)/);
+  assert.match(ASSET_TOKEN_TRADES_MISSING_REASON, /not a blended token history/);
+  assert.match(ASSET_NO_MARKET_TRADES_REASON, /no pool trade tape was requested/);
+  assert.doesNotMatch(trades, /fixtureNotice|visualFixture|mock trades/i);
   assert.match(workspace, /presentCompleteUsdSum/);
   assert.match(workspace, /DiscoveryAssetRecoveryNav/);
   assert.match(workspace, /Requested contract/);
@@ -376,6 +393,7 @@ check("missing contracts are documented instead of mocked", () => {
   assert.match(docs, /GET \/api\/discovery\/assets\/:address/);
   assert.match(docs, /windows/);
   assert.match(docs, /token-level OHLCV|Token-level candles/);
+  assert.match(docs, /Token-level trades are not indexed|selected pool's retained swaps/);
   assert.match(docs, /holders/);
   assert.doesNotMatch(docs, /mock response used in UI/i);
 });

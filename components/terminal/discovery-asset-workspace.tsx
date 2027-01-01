@@ -9,6 +9,7 @@ import { DiscoveryAssetNav } from "@/components/discovery/discovery-asset-nav";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
 import { ExplorerLink } from "@/components/explorer-link";
 import { DiscoveryAssetMarkets } from "@/components/terminal/discovery-asset-markets";
+import { DiscoveryAssetTrades } from "@/components/terminal/discovery-asset-trades";
 import {
   EmptyState,
   LoadingRows,
@@ -279,10 +280,13 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
       ) : null}
 
       {markets.length === 0 ? (
-        <EmptyState
-          title="TOKEN DISCOVERED · NO ACTIVE MARKET"
-          description="Price and chart are omitted. Tokens without a market are not scanned chain-wide in this phase."
-        />
+        <>
+          <EmptyState
+            title="TOKEN DISCOVERED · NO ACTIVE MARKET"
+            description="Price and chart are omitted. Tokens without a market are not scanned chain-wide in this phase."
+          />
+          <DiscoveryAssetTrades market={null} />
+        </>
       ) : (
         <>
           <section className="min-w-0 space-y-2" aria-label="Pool chart">
@@ -323,6 +327,8 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
               onSelectChart={selectChart}
             />
           </section>
+
+          <DiscoveryAssetTrades market={chartMarket} />
         </>
       )}
     </TerminalSurface>
