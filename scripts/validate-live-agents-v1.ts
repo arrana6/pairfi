@@ -105,6 +105,15 @@ assert.equal(generated.suggestions.length, 1);
 const suggestion = generated.suggestions[0];
 assert.equal(suggestion.baseSymbol, "PAIR");
 assert.equal(suggestion.quoteSymbol, "USDG");
+const unread = generatePairScoutSuggestions({
+  now,
+  pairs: [pair({ baseSymbol: "" })],
+  quotes: [quote({ symbol: "" })],
+  trends: unavailableTrend,
+});
+assert.equal(unread.suggestions[0]?.baseSymbol, "Symbol unavailable");
+assert.equal(unread.suggestions[0]?.quoteSymbol, "Symbol unavailable");
+assert.ok(unread.suggestions[0]?.rationale.some((line) => line.includes("Symbol unavailable")));
 assert.equal(suggestion.eligibility, "Eligible now");
 assert.equal(suggestion.status, "SUGGESTED");
 assert.equal((suggestion.signalData.external as { available: boolean }).available, false);
@@ -267,6 +276,10 @@ assert.doesNotMatch(dyorPanel, /writeContract|launchSecondaryPair|Create Pair|In
 assert.match(builderPanel, /secondaryPairHref/);
 assert.match(builderPanel, /Create Secondary Pair/);
 assert.doesNotMatch(builderPanel, /create-pair|Create Pair|Instant Pair|writeContract|launchSecondaryPair/);
+assert.match(creatorSuggestions, /readAgentErrorResponse/);
+assert.match(creatorSuggestions, /unreadPairSymbol/);
+assert.match(readFileSync(new URL("../components/agents/live/home-pair-ideas.tsx", import.meta.url), "utf8"), /feed\.reason/);
+assert.match(scoutPanel, /unreadPairSymbol/);
 assert.match(creatorSuggestions, /Suggested by Pair Scout/);
 assert.match(creatorSuggestions, /Run DYOR/);
 assert.match(creatorSuggestions, /Review Secondary Pair/);

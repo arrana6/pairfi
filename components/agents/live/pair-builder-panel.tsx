@@ -139,7 +139,7 @@ function ProposalResult({ proposal }: { proposal: ProposalView }) {
   return (
     <div className="space-y-3 rounded-md border bg-card p-4" data-proposal-status={proposal.status}>
       {proposal.label ? <p className="text-sm">{proposal.label}</p> : null}
-      <p className="text-lg font-semibold">{proposal.baseSymbol}/{proposal.quoteSymbol}</p>
+      <p className="text-lg font-semibold">{proposal.baseSymbol.trim() ? proposal.baseSymbol : "Symbol unavailable"}/{proposal.quoteSymbol.trim() ? proposal.quoteSymbol : "Symbol unavailable"}</p>
       <p className="text-sm text-muted-foreground">Status {proposalStatusLabel(proposal.status)} · Policy {approvalPolicyLabel(proposal.approvalPolicy)}</p>
       {proposal.approvedBy ? <p className="text-xs text-muted-foreground">Approved by {proposal.approvedBy}</p> : null}
       <ul className="space-y-2 text-sm">

@@ -1,5 +1,5 @@
 import { isSelfPair } from "@/lib/agents/asset-identity";
-import type { AgentSuggestion, ConfidenceLabel, PairCategory } from "@/lib/agents/live/types";
+import { unreadPairSymbol, type AgentSuggestion, type ConfidenceLabel, type PairCategory } from "@/lib/agents/live/types";
 import type { TrendResult } from "@/lib/agents/live/trends/provider";
 import { hasMeasurableActivity, type NativePairSignal, type QuoteCandidate } from "@/lib/agents/live/scout/signals";
 
@@ -63,9 +63,9 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
     id: `scout:${primary.baseToken.toLowerCase()}:${quote.address.toLowerCase()}`,
     agentType: "PAIR_SCOUT",
     baseToken: primary.baseToken.toLowerCase(),
-    baseSymbol: primary.baseSymbol,
+    baseSymbol: unreadPairSymbol(primary.baseSymbol),
     quoteAsset: quote.address.toLowerCase(),
-    quoteSymbol: quote.symbol,
+    quoteSymbol: unreadPairSymbol(quote.symbol),
     category: categoryFor(quote.type),
     score: confidence.score,
     confidence: confidence.score,
@@ -101,7 +101,7 @@ function buildSuggestion(primary: NativePairSignal, quote: QuoteCandidate, trend
 }
 
 function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSummary: string | null, stale: boolean): string[] {
-  const lines = [`Potential secondary pair for the existing ${primary.baseSymbol} token.`];
+  const lines = [`Potential secondary pair for the existing ${unreadPairSymbol(primary.baseSymbol)} token.`];
   if (primary.volume24hUsd != null && Number(primary.volume24hUsd) > 0) {
     lines.push(`DEXOMO 24h volume is ${primary.volume24hUsd} USD.`);
   }
@@ -113,7 +113,7 @@ function rationaleFor(primary: NativePairSignal, quote: QuoteCandidate, trendSum
     lines.push(`Indexed price moved from the launch price ${primary.launchPriceUsd} to ${primary.priceUsd}.`);
   }
   if (trendSummary) lines.push(trendSummary);
-  lines.push(`${quote.symbol} is an active DEXOMO quote with a healthy oracle.`);
+  lines.push(`${unreadPairSymbol(quote.symbol)} is an active DEXOMO quote with a healthy oracle.`);
   if (stale) lines.push("Latest indexed trade is older than 7 days.");
   return lines;
 }

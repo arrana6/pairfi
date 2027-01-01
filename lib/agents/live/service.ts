@@ -21,6 +21,7 @@ import {
   isSuggestedAction,
   isSuggestionSubject,
   normalizeAgentAddress,
+  unreadPairSymbol,
   withSuggestionExpiry,
   type AgentKind,
   type AgentSuggestion,
@@ -72,11 +73,7 @@ function previewHost(): string {
   return agentsPreviewHost.getStore() ?? previewHostOverride ?? "pairfi-git-integration-pairfi-v1-agents-me-deb8.vercel.app";
 }
 
-/** Missing symbols stay unavailable. Pair Builder does not invent TOKEN or QUOTE tickers. */
-export function unreadPairSymbol(value: string | null | undefined): string {
-  const text = value?.trim();
-  return text ? text : "Symbol unavailable";
-}
+export { unreadPairSymbol } from "@/lib/agents/live/types";
 
 export type ScoutFeed = {
   available: boolean;

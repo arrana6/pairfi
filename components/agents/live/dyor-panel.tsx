@@ -80,7 +80,7 @@ function ReportView({ report }: { report: DyorReport }) {
   const missing = missingSections(report);
   return (
     <div className="space-y-3 rounded-md border bg-card p-4" data-dyor-report="true">
-      <p className="text-sm font-medium">{report.tokenIdentity.symbol ?? "Token"} {report.tokenIdentity.name ? `· ${report.tokenIdentity.name}` : ""}</p>
+      <p className="text-sm font-medium">{report.tokenIdentity.symbol?.trim() ? report.tokenIdentity.symbol : "Symbol unavailable"} {report.tokenIdentity.name ? `· ${report.tokenIdentity.name}` : ""}</p>
       <p className="text-xs text-muted-foreground">Generated {report.generatedAt}</p>
       <ClaimList title="Token overview" claims={report.tokenIdentity.claims} availability={report.tokenIdentity.availability} reason={report.tokenIdentity.unavailableReason} />
       <ClaimList title="Markets" claims={report.marketSummary.claims} availability={report.marketSummary.availability} reason={report.marketSummary.unavailableReason} />

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { dyorHref } from "@/lib/agents/live/dyor/context";
-import type { AgentSuggestion } from "@/lib/agents/live/types";
+import { unreadPairSymbol, type AgentSuggestion } from "@/lib/agents/live/types";
 import { readAgentErrorResponse } from "@/lib/agents/visible-error";
 
 type Feed = {
@@ -66,13 +66,13 @@ export function SuggestionCard({ suggestion, compact = false }: { suggestion: Ag
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Potential secondary pair</p>
-          <h3 className="text-lg font-semibold">{suggestion.baseSymbol}/{suggestion.quoteSymbol}</h3>
+          <h3 className="text-lg font-semibold">{unreadPairSymbol(suggestion.baseSymbol)}/{unreadPairSymbol(suggestion.quoteSymbol)}</h3>
         </div>
         <p className="text-sm">{confidenceLabel(suggestion.confidenceLabel)} · {suggestion.confidence}</p>
       </div>
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-        <Field label="Base token" value={suggestion.baseSymbol} />
-        <Field label="Quote" value={suggestion.quoteSymbol} />
+        <Field label="Base token" value={unreadPairSymbol(suggestion.baseSymbol)} />
+        <Field label="Quote" value={unreadPairSymbol(suggestion.quoteSymbol)} />
         <Field label="Eligibility" value={suggestion.eligibility} />
         <Field label="Status" value={suggestionStatusLabel(suggestion.status)} />
         {!compact ? <Field label="Updated" value={formatObservedAt(suggestion.createdAt)} /> : null}

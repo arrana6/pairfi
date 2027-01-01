@@ -90,3 +90,9 @@ export function withSuggestionExpiry<T extends { status: SuggestionStatus; expir
   if (Date.parse(row.expiresAt) <= now.getTime()) return { ...row, status: "EXPIRED" };
   return row;
 }
+
+/** Missing symbols stay unavailable. Agents do not invent TOKEN or QUOTE tickers. */
+export function unreadPairSymbol(value: string | null | undefined): string {
+  const text = value?.trim();
+  return text ? text : "Symbol unavailable";
+}
