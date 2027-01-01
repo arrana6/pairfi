@@ -173,9 +173,14 @@ export default function DiscoveryWatchlistPage() {
           title="No saved markets"
           description="Star a pool from the Terminal screener. The list stays in this browser."
           action={
-            <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
-              Open Terminal
-            </Link>
+            <span className="inline-flex flex-wrap items-center justify-center gap-3">
+              <Link href={TERMINAL_HOME_HREF} className="pf-t-sm text-pf-accent underline-offset-2 hover:underline">
+                Open Terminal
+              </Link>
+              <Link href="/discovery" className="pf-t-sm text-pf-fg-2 underline-offset-2 hover:underline">
+                Open Screener
+              </Link>
+            </span>
           }
         />
       ) : null}
