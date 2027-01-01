@@ -549,11 +549,9 @@ export function MarketScreener({
         loading={loading}
         loadingRows={8}
         className="pf-screener"
-        layout="scroll"
-        minWidth="93rem"
+        layout="adaptive"
         density="compact"
         stickyHeader
-        stickyFirstColumn
         empty={
           indexing && !filteredEmpty ? (
             <IndexingState scope="Robinhood Chain pools" description="No indexed pools yet." compact />

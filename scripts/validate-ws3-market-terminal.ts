@@ -197,6 +197,8 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /← Terminal/);
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);
+  assert.match(markets, /layout="adaptive"/);
+  assert.doesNotMatch(markets, /layout="scroll"/);
   assert.match(markets, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(markets, /header: "Quote"/);
   assert.doesNotMatch(workspace, /liquidityUsd \?\? 0/);
@@ -308,6 +310,9 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /Keep the last successful empty-catalog read, including after a failed refresh/);
   assert.doesNotMatch(page, /indexingEmpty = catalogSettled && !isLoading && !isError/);
   assert.match(screener, /Could not load Robinhood Chain pools\. No figures were filled in\./);
+  assert.match(screener, /layout="adaptive"/);
+  assert.doesNotMatch(screener, /layout="scroll"/);
+  assert.doesNotMatch(screener, /minWidth="93rem"/);
   assert.match(screener, /screenerRowTokenHref/);
   assert.match(screener, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(screener, /header: "Token"/);

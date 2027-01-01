@@ -249,11 +249,9 @@ export function DiscoveryAssetMarkets({
       getRowKey={(row) => row.marketKey}
       rowHref={(row) => assetMarketHref(row)}
       rowLabel={(row) => `${row.pair}, open pool`}
-      layout="scroll"
-      minWidth="74rem"
+      layout="adaptive"
       density="compact"
       stickyHeader
-      stickyFirstColumn
       empty={
         <EmptyState
           title="TOKEN DISCOVERED · NO ACTIVE MARKET"

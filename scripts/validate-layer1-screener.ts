@@ -477,7 +477,7 @@ check("ready screener rows replace the loading label", () => {
     })],
     loading: false,
   }));
-  assert.match(ready, /data-layout="scroll"/);
+  assert.match(ready, /data-layout="adaptive"/);
   assert.match(ready, /SNP6900/);
   assert.match(ready, /WETH/);
   assert.doesNotMatch(ready, /aria-busy="true"/);
