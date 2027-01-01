@@ -198,6 +198,7 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(workspace, /href="\/discovery"/);
   assert.match(markets, /presentLiquidityUsd/);
   assert.match(markets, /layout="adaptive"/);
+  assert.match(markets, /focus-visible:outline-pf-accent/);
   assert.doesNotMatch(markets, /layout="scroll"/);
   assert.match(markets, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(markets, /header: "Quote"/);
@@ -234,6 +235,9 @@ check("chart loading and render failure stay honest and retryable", () => {
   assert.match(chart, /Could not refresh indexed candles\. Showing the last indexed read\. No prices were substituted\./);
   assert.match(chart, /const chartFailed = isError && !data/);
   assert.match(chart, /focus-visible:outline-pf-accent/);
+  assert.match(chart, /const FOCUS_RING/);
+  assert.match(chart, /\$\{FOCUS_RING\}/);
+  assert.match(chart, /toolButton = `inline-flex h-7[\s\S]*\$\{FOCUS_RING\}`/);
   assert.doesNotMatch(chart, /fixtureNotice|visualFixture|mock candles/i);
 });
 
@@ -311,6 +315,7 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.doesNotMatch(page, /indexingEmpty = catalogSettled && !isLoading && !isError/);
   assert.match(screener, /Could not load Robinhood Chain pools\. No figures were filled in\./);
   assert.match(screener, /layout="adaptive"/);
+  assert.match(screener, /focus-visible:outline-pf-accent/);
   assert.doesNotMatch(screener, /layout="scroll"/);
   assert.doesNotMatch(screener, /minWidth="93rem"/);
   assert.match(screener, /screenerRowTokenHref/);

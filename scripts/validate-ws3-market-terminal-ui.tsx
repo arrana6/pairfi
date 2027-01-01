@@ -81,6 +81,8 @@ const html = renderToStaticMarkup(
 
 assert.match(html, /Indexed pools for this token/);
 assert.match(html, /data-layout="adaptive"/);
+assert.match(html, /focus-visible:outline focus-visible:outline-2/);
+assert.match(html, /focus-visible:outline-pf-accent/);
 assert.match(html, /TEST/);
 assert.match(html, /Uniswap V2|V2/);
 assert.match(html, /Uniswap V3|V3/);
@@ -111,6 +113,8 @@ const screenerHtml = renderToStaticMarkup(
   }),
 );
 assert.match(screenerHtml, /data-layout="adaptive"/);
+assert.match(screenerHtml, /focus-visible:outline focus-visible:outline-2/);
+assert.match(screenerHtml, /focus-visible:outline-pf-accent/);
 assert.match(screenerHtml, /\/discovery\/assets\/0x1111111111111111111111111111111111111111/);
 assert.match(screenerHtml, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
 assert.match(screenerHtml, />TEST</);

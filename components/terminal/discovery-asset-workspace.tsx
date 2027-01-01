@@ -40,10 +40,10 @@ import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 function DiscoveryAssetRecoveryNav() {
   return (
     <nav className="mb-3 flex flex-wrap items-center gap-3 pf-t-xs" aria-label="Token navigation">
-      <Link href={TERMINAL_HOME_HREF} className="text-pf-accent underline-offset-2 hover:underline">
+      <Link href={TERMINAL_HOME_HREF} className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
         ← Terminal
       </Link>
-      <Link href="/discovery" className="text-pf-fg-2 underline-offset-2 hover:underline">
+      <Link href="/discovery" className="text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
         Screener
       </Link>
     </nav>
@@ -176,10 +176,10 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
   return (
     <TerminalSurface className="mx-auto flex w-full max-w-[var(--pf-shell-max,1400px)] min-w-0 flex-col gap-3 px-3 py-3 md:px-4 md:py-4">
       <nav className="flex flex-wrap items-center gap-3 pf-t-xs" aria-label="Token navigation">
-        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent underline-offset-2 hover:underline">
+        <Link href={TERMINAL_HOME_HREF} className="text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
           ← Terminal
         </Link>
-        <Link href="/discovery" className="text-pf-fg-2 underline-offset-2 hover:underline">
+        <Link href="/discovery" className="text-pf-fg-2 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
           Screener
         </Link>
       </nav>
@@ -300,7 +300,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
                 </p>
               </div>
               {chartHref ? (
-                <Link href={chartHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                <Link href={chartHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">
                   Open pool
                 </Link>
               ) : null}

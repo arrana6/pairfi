@@ -34,6 +34,8 @@ const EMPTY_TITLE: Record<CandleEmptyCode, string> = {
 };
 
 const INTERVAL_MS: Record<string, number> = { "5m": 300_000, "1h": 3_600_000, "6h": 21_600_000, "1d": 86_400_000 };
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent";
 
 function utcShort(iso: string): string {
   const t = Date.parse(iso);
@@ -174,20 +176,20 @@ export function DiscoveryMarketChart({
         if (opts.disabled || lockedInterval) return;
         opts.onSelect?.();
       }}
-      className={cn(
+      className={`${cn(
         "h-7 shrink-0 rounded-[var(--pf-radius)] px-2.5 pf-t-xs font-medium",
         opts.disabled
           ? "cursor-not-allowed text-pf-fg-3/50 line-through decoration-pf-fg-3/40"
           : opts.active
             ? "bg-pf-accent/15 text-pf-accent"
             : "text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-2",
-      )}
+      )} ${FOCUS_RING}`}
     >
       {bucket}
     </button>
   );
 
-  const toolButton = "inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--pf-radius)] px-2 pf-t-xs font-medium text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-1";
+  const toolButton = `inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[var(--pf-radius)] px-2 pf-t-xs font-medium text-pf-fg-3 hover:bg-pf-ink-2 hover:text-pf-fg-1 ${FOCUS_RING}`;
 
   return (
     <section
@@ -236,7 +238,7 @@ export function DiscoveryMarketChart({
               type="button"
               aria-pressed={unit === "usd"}
               onClick={() => setParam("px", null)}
-              className={cn(toolButton, unit === "usd" && "bg-pf-accent/15 text-pf-accent")}
+              className={`${cn(toolButton, unit === "usd" && "bg-pf-accent/15 text-pf-accent")} ${FOCUS_RING}`}
               title={usdLabel === "USD" ? "USD via a 1:1 stable quote" : "USD converted with an indexed WETH/USDG pool price. An estimate, not an oracle."}
             >
               {usdLabel}
@@ -246,14 +248,14 @@ export function DiscoveryMarketChart({
             type="button"
             aria-pressed={unit === "quote"}
             onClick={() => setParam("px", hasUsd ? "quote" : null)}
-            className={cn(toolButton, unit === "quote" && "bg-pf-accent/15 text-pf-accent")}
+            className={`${cn(toolButton, unit === "quote" && "bg-pf-accent/15 text-pf-accent")} ${FOCUS_RING}`}
             title={`Native price in ${quoteSymbol}, as indexed from swaps`}
           >
             {quoteSymbol}
           </button>
         </div>
         <span className="mx-1 h-4 w-px shrink-0 bg-pf-line" aria-hidden />
-        <button type="button" aria-pressed={logScale} onClick={() => setLogScale((v) => !v)} className={cn(toolButton, logScale && "bg-pf-accent/15 text-pf-accent")} title="Logarithmic price scale">
+        <button type="button" aria-pressed={logScale} onClick={() => setLogScale((v) => !v)} className={`${cn(toolButton, logScale && "bg-pf-accent/15 text-pf-accent")} ${FOCUS_RING}`} title="Logarithmic price scale">
           Log
         </button>
         <button type="button" onClick={() => setResetSignal((n) => n + 1)} className={toolButton} aria-label="Reset chart view" title="Fit all indexed candles">

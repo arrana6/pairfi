@@ -198,7 +198,7 @@ export function DiscoveryAssetMarkets({
               <Link
                 href={quoteHref}
                 aria-label={`Open ${quoteSymbol} quote token detail`}
-                className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                className="pf-t-xs text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               >
                 {quoteSymbol} token
               </Link>
@@ -228,8 +228,8 @@ export function DiscoveryAssetMarkets({
               onClick={() => onSelectChart(row.marketKey)}
               className={
                 chartMarketKey === row.marketKey
-                  ? "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 px-2 pf-t-micro font-medium text-pf-accent"
-                  : "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-line px-2 pf-t-micro text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1"
+                  ? "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-accent/50 bg-pf-ink-2 px-2 pf-t-micro font-medium text-pf-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
+                  : "inline-flex h-11 items-center rounded-[var(--pf-radius)] border border-pf-line px-2 pf-t-micro text-pf-fg-3 hover:border-pf-line-strong hover:text-pf-fg-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
               }
             >
               {chartMarketKey === row.marketKey ? "Charting" : "Chart"}
