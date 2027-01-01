@@ -208,8 +208,15 @@ function DiscoveryWorkspace() {
 
       <StatStrip label="Coverage" items={stripItems} columns={4} />
       {status.isError ? (
-        <p role="alert" className="pf-t-xs m-0 text-pf-fg-2">
-          Discovery status unavailable. Coverage counts stay blank. No totals were filled in.
+        <p role="alert" className="pf-t-xs m-0 flex min-w-0 flex-wrap items-center gap-2 text-pf-fg-2">
+          <span>Discovery status unavailable. Coverage counts stay blank. No totals were filled in.</span>
+          <button
+            type="button"
+            onClick={() => void status.refetch()}
+            className="pf-t-sm text-pf-accent underline-offset-2 hover:underline"
+          >
+            Retry
+          </button>
         </p>
       ) : null}
       {freshness === "stale" ? (

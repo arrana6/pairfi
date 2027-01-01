@@ -248,6 +248,8 @@ check("screener CA search opens token detail without inventing a hit", () => {
   assert.match(page, /screenerTokenAddress\(draft\) \? "Open token" : "Search"/);
   assert.match(page, /Search symbol, name, contract, or pool/);
   assert.match(page, /Open token detail/);
+  assert.match(page, /Discovery status unavailable\. Coverage counts stay blank\. No totals were filled in\./);
+  assert.match(page, /status\.refetch\(\)/);
   assert.match(screener, /screenerRowTokenHref/);
   assert.match(screener, /screenerRowTokenHref\(row\.quote\.address\)/);
   assert.match(screener, /header: "Token"/);
