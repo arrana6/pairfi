@@ -136,7 +136,8 @@ function usage(): string {
     "  PAIRFI_CANDLE_VERIFY_NOW          ISO time for terminal windows (default: process clock)",
     "",
     "Exit: 0 pass, or SKIP when the catalog has no DiscoveredSwap rows.",
-    "      1 verification failure (mismatch, missing derived row, or incomplete coverage).",
+    "      SKIP is not a candle-versus-swaps match.",
+    "      1 verification failure (mismatch, missing derived row, incomplete coverage, or missing catalog tables).",
     "      2 refused before connecting (unset URL, VERCEL, non-loopback, wrong database).",
   ].join("\n");
 }
@@ -282,6 +283,16 @@ async function main() {
     if (identity.rows[0]?.db !== target.database) {
       throw new Error(`connected to ${identity.rows[0]?.db}, expected ${target.database}`);
     }
+    const tables = await client.query<{ swaps: string | null; markets: string | null; candles: string | null; buckets: string | null }>(
+      `SELECT to_regclass('"DiscoveredSwap"') AS swaps,
+              to_regclass('"DiscoveredMarket"') AS markets,
+              to_regclass('"DiscoveredCandle"') AS candles,
+              to_regclass('"DiscoveryMetricBucket"') AS buckets`,
+    );
+    const missing = (["swaps", "markets", "candles", "buckets"] as const).filter((name) => !tables.rows[0]?.[name]);
+    if (missing.length) {
+      throw new Error(`Discovery catalog tables missing: ${missing.join(", ")}. This is not a candle-versus-swaps match.`);
+    }
     const code = await verify(client, target, now, marketFilter, limit, maxSwaps);
     await client.query("COMMIT");
     process.exitCode = code;
@@ -313,7 +324,10 @@ async function verify(client: Client, target: Target, now: Date, marketFilter: s
       fail({ marketId: marketFilter, interval: "-", bucketStart: "-", reason: "no DiscoveredSwap rows for the requested market; nothing to verify" });
       return finish();
     }
+    const markets = await client.query<{ n: string }>(`SELECT count(*)::text AS n FROM "DiscoveredMarket"`);
     console.log("SKIP no DiscoveredSwap rows");
+    console.log(`NOTE catalog markets=${markets.rows[0]?.n ?? "unknown"}; retained swaps=0`);
+    console.log("NOTE SKIP is not a candle-versus-swaps match. A match requires retained DiscoveredSwap rows and complete coverage.");
     console.log("RESULT SKIP");
     return 0;
   }

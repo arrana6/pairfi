@@ -373,6 +373,13 @@ describe("P4 query-parameter contracts", () => {
     assert.equal(candles.status, 200);
     assert.deepEqual(candles.json, { candles: [] });
   });
+  it("candle-versus-swaps SKIP is documented as not a match", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("./validate-discovery-candles-vs-swaps.ts", import.meta.url), "utf8");
+    assert.match(source, /SKIP is not a candle-versus-swaps match/);
+    assert.match(source, /RESULT SKIP/);
+    assert.doesNotMatch(source, /SKIP no DiscoveredSwap rows[\s\S]{0,80}RESULT PASS/);
+  });
   it("live server.ts uses the contract handler and never coerces an unknown candle interval to 5m", async () => {
     const { readFileSync } = await import("node:fs");
     const server = readFileSync(new URL("./discovery-api/server.ts", import.meta.url), "utf8");
