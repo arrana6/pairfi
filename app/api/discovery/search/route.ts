@@ -9,7 +9,9 @@ import { discoveryFailure } from "@/lib/discovery/remote";
 export const dynamic = "force-dynamic";
 
 async function publicGET(req: NextRequest) {
-  const q = (req.nextUrl.searchParams.get("q") ?? "").trim();
+  const values = req.nextUrl.searchParams.getAll("q");
+  if (values.length > 1) return error("Invalid discovery request", 400, undefined, "invalid_request");
+  const q = (values[0] ?? "").trim();
   // A blank query is an empty result, not a failed read.
   if (q.length < 1) return json({ markets: [], assets: [] });
   try {

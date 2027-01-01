@@ -104,6 +104,11 @@ async function main(): Promise<void> {
   assert.deepEqual(discoveryText.markets, []);
   assert.equal(calls.length, 0);
 
+  const duplicateQ = await discoverySearch(request("/api/discovery/search?q=WETH&q=USDG"));
+  assert.equal(duplicateQ.status, 400, `duplicate discovery search q should 400, got ${duplicateQ.status}`);
+  assert.equal((await body(duplicateQ)).code, "invalid_request");
+  assert.equal(calls.length, 0);
+
   const invalidRes = await discoverySearch(request("/api/discovery/search?q=0x123"));
   assert.equal(invalidRes.status, 200);
   const invalid = await body(invalidRes);
