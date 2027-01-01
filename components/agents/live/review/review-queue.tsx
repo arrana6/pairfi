@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { unreadPairSymbol } from "@/lib/agents/live/types";
 
 export type QueueRowView = {
   proposalId: string;
@@ -72,7 +73,7 @@ export function ReviewQueueView({ status, data, staleRows, filtersActive, error 
           <li key={`${row.proposalId}#${row.revision}`} className="rounded-md border p-3" data-stale={status === "unavailable" ? "true" : undefined}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <Link className="font-medium underline" href={`/agents/review/${encodeURIComponent(row.proposalId)}?revision=${row.revision}`}>
-                {row.baseSymbol}/{row.quoteSymbol} · {row.proposalId} r{row.revision}
+                {unreadPairSymbol(row.baseSymbol)}/{unreadPairSymbol(row.quoteSymbol)} · {row.proposalId} r{row.revision}
               </Link>
               <span>State: {row.state} · Readiness: {row.readiness}</span>
             </div>

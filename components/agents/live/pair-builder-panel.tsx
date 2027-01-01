@@ -6,6 +6,8 @@ import { useTransactionWallet } from "@/hooks/use-transaction-wallet";
 import { dyorHref } from "@/lib/agents/live/dyor/context";
 import type { PreflightCheck } from "@/lib/agents/live/builder/preflight";
 import type { PreparedCreation } from "@/lib/agents/live/builder/strategy";
+import { unreadPairSymbol } from "@/lib/agents/live/types";
+import { readAgentErrorResponse } from "@/lib/agents/visible-error";
 
 type ProposalView = {
   id: string;
@@ -52,12 +54,11 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
     const caller = address ? `?caller=${address}` : "";
     fetch(`/api/agents/pair-builder/${proposalId}${caller}`)
       .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(visibleError(body.error, "Pair Builder is unavailable."));
-        return body as ProposalView;
+        if (!response.ok) throw new Error(await readAgentErrorResponse(response, "Pair Builder is unavailable."));
+        return (await response.json()) as ProposalView;
       })
       .then(setProposal)
-      .catch((err: Error) => setMessage(err.message));
+      .catch((err: unknown) => setMessage(err instanceof Error ? err.message : "Pair Builder is unavailable."));
   }, [proposalId, address]);
 
   const reviewSuggestion = async () => {
@@ -70,14 +71,13 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ caller: address ?? null }),
       });
-      const body = await response.json();
       if (!response.ok) {
-        setMessage(visibleError(body.error, "Pair Builder is unavailable."));
+        setMessage(await readAgentErrorResponse(response, "Pair Builder is unavailable."));
         return;
       }
-      setProposal(body as ProposalView);
-    } catch {
-      setMessage("Pair Builder is unavailable.");
+      setProposal((await response.json()) as ProposalView);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Pair Builder is unavailable.");
     } finally {
       setPending(null);
     }
@@ -93,14 +93,13 @@ function PairBuilderReady({ suggestionId, proposalId }: { suggestionId?: string 
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ baseToken, quoteAsset, caller: address ?? null, suggestionId }),
       });
-      const body = await response.json();
       if (!response.ok) {
-        setMessage(visibleError(body.error, "Pair Builder is unavailable."));
+        setMessage(await readAgentErrorResponse(response, "Pair Builder is unavailable."));
         return;
       }
-      setProposal(body as ProposalView);
-    } catch {
-      setMessage("Pair Builder is unavailable.");
+      setProposal((await response.json()) as ProposalView);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Pair Builder is unavailable.");
     } finally {
       setPending(null);
     }
@@ -139,7 +138,7 @@ function ProposalResult({ proposal }: { proposal: ProposalView }) {
   return (
     <div className="space-y-3 rounded-md border bg-card p-4" data-proposal-status={proposal.status}>
       {proposal.label ? <p className="text-sm">{proposal.label}</p> : null}
-      <p className="text-lg font-semibold">{proposal.baseSymbol.trim() ? proposal.baseSymbol : "Symbol unavailable"}/{proposal.quoteSymbol.trim() ? proposal.quoteSymbol : "Symbol unavailable"}</p>
+      <p className="text-lg font-semibold">{unreadPairSymbol(proposal.baseSymbol)}/{unreadPairSymbol(proposal.quoteSymbol)}</p>
       <p className="text-sm text-muted-foreground">Status {proposalStatusLabel(proposal.status)} · Policy {approvalPolicyLabel(proposal.approvalPolicy)}</p>
       {proposal.approvedBy ? <p className="text-xs text-muted-foreground">Approved by {proposal.approvedBy}</p> : null}
       <ul className="space-y-2 text-sm">
@@ -203,9 +202,4 @@ function checkStateLabel(state: string): string {
 function humanToken(value: string): string {
   const words = value.replaceAll("_", " ").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function visibleError(value: unknown, fallback: string): string {
-  if (typeof value !== "string" || !value.trim()) return fallback;
-  return value.split("\n")[0]?.trim() || fallback;
 }

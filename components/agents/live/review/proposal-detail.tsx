@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProposalDetail } from "@/lib/agents/live/review/service";
+import { unreadPairSymbol } from "@/lib/agents/live/types";
 
 export const REJECTION_CODES = ["INSUFFICIENT_EVIDENCE", "MARKET_NOT_SUITABLE", "POLICY", "DUPLICATE", "UNSUPPORTED_CREATION_GATEWAY", "LEGACY_RECORD", "OTHER"] as const;
 
@@ -32,7 +33,7 @@ export function ProposalDetailView({
   const v = detail.latestValidation;
   return (
     <article aria-labelledby="proposal-title" className="space-y-4">
-      <h1 id="proposal-title" className="text-xl font-semibold">{detail.labels.baseSymbol}/{detail.labels.quoteSymbol} · revision {detail.revision}</h1>
+      <h1 id="proposal-title" className="text-xl font-semibold">{unreadPairSymbol(detail.labels.baseSymbol)}/{unreadPairSymbol(detail.labels.quoteSymbol)} · revision {detail.revision}</h1>
       {detail.superseded ? <p role="alert">This revision was superseded. <Link href={detail.successorHref ?? "#"}>Open the current revision</Link>.</p> : null}
       {detail.capabilityLabel ? <p role="note"><strong>{detail.capabilityLabel}</strong>: DEXOMO cannot currently create this market. {detail.capabilityReason}</p> : null}
       {detail.migrationNotice ? <p role="note">{detail.migrationNotice}</p> : null}

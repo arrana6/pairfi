@@ -4,6 +4,7 @@ import { digestOf } from "@/lib/agents/live/review/digest";
 import { reviewExecutionGate, type ExecutionGate } from "@/lib/agents/live/review/execution-gate";
 import { creatorChecks, DEFAULT_REVIEW_DEPLOYMENT, structuralChecks, unavailableFactsReader, type CreatorFacts, type MarketFacts, type ReviewFactsReader } from "@/lib/agents/live/review/facts";
 import { qualifiesAsReviewer, type ReviewPrincipal } from "@/lib/agents/live/review/authority";
+import { unreadPairSymbol } from "@/lib/agents/live/types";
 import {
   APPROVAL_CONFIRMATION,
   classifyCapability,
@@ -320,8 +321,8 @@ export async function submitProposal(deps: ReviewDeps, principal: ReviewPrincipa
     suggestionId,
     ownerId,
     proposerWallet: normalizeAddress(input.proposerWallet),
-    baseSymbol: input.baseSymbol,
-    quoteSymbol: input.quoteSymbol,
+    baseSymbol: unreadPairSymbol(input.baseSymbol),
+    quoteSymbol: unreadPairSymbol(input.quoteSymbol),
     category: input.category,
     action,
     actionDigest: digestOf(action),
@@ -426,7 +427,7 @@ export async function importLegacyProposal(deps: ReviewDeps, row: { id: string; 
   const autoApproved = row.approvalPolicy === "AUTO_APPROVE" || (row.status === "AWAITING_CREATOR" && !row.approvedBy);
   const rev: ProposalRevision = {
     proposalId: row.id, revision: 1, sourceType: row.suggestionId ? "PUBLIC_SCOUT" : "MANUAL_BUILDER", definitionId: null, definitionVersion: null, runId: null, suggestionId: row.suggestionId, ownerId: null, proposerWallet: null,
-    baseSymbol: row.baseSymbol, quoteSymbol: row.quoteSymbol, category: row.category === "stock_related" ? "stock_related" : "other", action, actionDigest: digestOf(action),
+    baseSymbol: unreadPairSymbol(row.baseSymbol), quoteSymbol: unreadPairSymbol(row.quoteSymbol), category: row.category === "stock_related" ? "stock_related" : "other", action, actionDigest: digestOf(action),
     capability: capability.capability, capabilityReason: capability.reason,
     policyVersion: "legacy", approvalPolicy: row.approvalPolicy === "AUTO_APPROVE" ? "AUTO_APPROVE" : "HUMAN_REVIEW", evidence, evidenceDigest: digestOf(evidence),
     // Legacy rows have no known sharing scope; they stay out of the queue until a fresh revision is submitted.
@@ -515,8 +516,8 @@ export function queueRow(rev: ProposalRevision, latest: ValidationRecord | null,
   return {
     proposalId: rev.proposalId,
     revision: rev.revision,
-    baseSymbol: rev.baseSymbol,
-    quoteSymbol: rev.quoteSymbol,
+    baseSymbol: unreadPairSymbol(rev.baseSymbol),
+    quoteSymbol: unreadPairSymbol(rev.quoteSymbol),
     baseToken: rev.action.baseToken,
     quoteAsset: rev.action.quoteAsset,
     chainId: rev.action.chainId,
@@ -672,7 +673,7 @@ export async function getProposalDetail(deps: ReviewDeps, principal: ReviewPrinc
       researchLinks: rev.capability === "SUPPORTED" ? null : researchLinks(rev),
       action: rev.action,
       actionDigest: rev.actionDigest,
-      labels: { baseSymbol: rev.baseSymbol, quoteSymbol: rev.quoteSymbol },
+      labels: { baseSymbol: unreadPairSymbol(rev.baseSymbol), quoteSymbol: unreadPairSymbol(rev.quoteSymbol) },
       category: rev.category,
       source: { sourceType: rev.sourceType, definitionId: rev.definitionId, definitionVersion: rev.definitionVersion, runId: rev.runId, suggestionId: rev.suggestionId, owned: roles.has("OWNER") },
       evidence: rev.evidence,
@@ -1051,7 +1052,7 @@ export async function listCreatorPackets(deps: ReviewDeps, principal: ReviewPrin
     return packets.map((rev) => {
       const latest = latestValidation(tx, rev);
       const state = queueState(rev, latest, now);
-      return { proposalId: rev.proposalId, revision: rev.revision, baseSymbol: rev.baseSymbol, quoteSymbol: rev.quoteSymbol, baseToken: rev.action.baseToken, quoteAsset: rev.action.quoteAsset, state, decision: rev.decision, expiresAt: rev.expiresAt, href: detailPath(rev.proposalId, rev.revision), actionAvailable: state === "APPROVED" && rev.capability === "SUPPORTED" && !terminalLifecycle(rev) };
+      return { proposalId: rev.proposalId, revision: rev.revision, baseSymbol: unreadPairSymbol(rev.baseSymbol), quoteSymbol: unreadPairSymbol(rev.quoteSymbol), baseToken: rev.action.baseToken, quoteAsset: rev.action.quoteAsset, state, decision: rev.decision, expiresAt: rev.expiresAt, href: detailPath(rev.proposalId, rev.revision), actionAvailable: state === "APPROVED" && rev.capability === "SUPPORTED" && !terminalLifecycle(rev) };
     });
   });
 }
