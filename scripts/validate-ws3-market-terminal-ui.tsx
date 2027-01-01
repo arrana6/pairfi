@@ -84,6 +84,7 @@ assert.match(html, /Charting/);
 assert.match(html, /Chart TEST\/WETH|Chart/);
 assert.match(html, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
 assert.match(html, /USDG token/);
+assert.match(html, /aria-label="Open USDG quote token detail"/);
 
 const empty = renderToStaticMarkup(
   h(DiscoveryAssetMarkets, {
@@ -105,6 +106,8 @@ assert.match(screenerHtml, /\/discovery\/assets\/0x11111111111111111111111111111
 assert.match(screenerHtml, /\/discovery\/assets\/0x2222222222222222222222222222222222222222/);
 assert.match(screenerHtml, />Token</);
 assert.match(screenerHtml, />Quote</);
+assert.match(screenerHtml, /aria-label="Open TEST token detail"/);
+assert.match(screenerHtml, /aria-label="Open USDG quote token detail"/);
 assert.doesNotMatch(screenerHtml, /\$0\.00/);
 
 const screenerEmpty = renderToStaticMarkup(

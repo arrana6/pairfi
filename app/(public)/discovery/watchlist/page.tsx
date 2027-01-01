@@ -133,18 +133,27 @@ export default function DiscoveryWatchlistPage() {
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                   {marketTokenHref ? (
-                    <Link href={marketTokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                    <Link
+                      href={marketTokenHref}
+                      aria-label={`Open ${market.base.symbol ?? base ?? "token"} token detail`}
+                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                    >
                       Token
                     </Link>
                   ) : null}
                   {marketQuoteHref ? (
-                    <Link href={marketQuoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+                    <Link
+                      href={marketQuoteHref}
+                      aria-label={`Open ${market.quote.symbol ?? quote ?? "quote"} quote token detail`}
+                      className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+                    >
                       Quote
                     </Link>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => watchlist.toggle(market.marketKey)}
+                    aria-label={`${watchlist.saved.has(market.marketKey) ? "Remove" : "Add"} ${market.pair}`}
                     className="shrink-0 pf-t-xs text-pf-accent underline-offset-2 hover:underline"
                   >
                     {watchlist.saved.has(market.marketKey) ? "Remove" : "Add"}
@@ -297,16 +306,29 @@ function WatchlistRow({
       <td className="px-3 py-2.5 text-right">
         <span className="inline-flex items-center justify-end gap-3">
           {tokenHref ? (
-            <Link href={tokenHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+            <Link
+              href={tokenHref}
+              aria-label={`Open ${baseSymbol} token detail`}
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+            >
               Token
             </Link>
           ) : null}
           {quoteHref ? (
-            <Link href={quoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+            <Link
+              href={quoteHref}
+              aria-label={`Open ${quoteSymbol} quote token detail`}
+              className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+            >
               Quote
             </Link>
           ) : null}
-          <button type="button" onClick={onRemove} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`Remove ${market?.pair ?? marketKey}`}
+            className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+          >
             Remove
           </button>
         </span>

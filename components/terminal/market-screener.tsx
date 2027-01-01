@@ -402,12 +402,14 @@ export function MarketScreener({
         width: "4.5rem",
         cell: (row) => {
           const href = screenerRowTokenHref(row.base.address);
+          const { baseSymbol } = screenerPairSymbols(row);
           if (!href) {
             return <span className="pf-t-micro text-pf-fg-3">Token unavailable</span>;
           }
           return (
             <Link
               href={href}
+              aria-label={`Open ${baseSymbol} token detail`}
               className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
               onClick={(event) => event.stopPropagation()}
             >
@@ -425,12 +427,14 @@ export function MarketScreener({
         width: "4.75rem",
         cell: (row) => {
           const href = screenerRowTokenHref(row.quote.address);
+          const { quoteSymbol } = screenerPairSymbols(row);
           if (!href) {
             return <span className="pf-t-micro text-pf-fg-3">Quote unavailable</span>;
           }
           return (
             <Link
               href={href}
+              aria-label={`Open ${quoteSymbol} quote token detail`}
               className="inline-flex h-11 items-center pf-t-micro text-pf-accent underline-offset-2 hover:underline"
               onClick={(event) => event.stopPropagation()}
             >

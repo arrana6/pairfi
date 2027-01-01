@@ -195,7 +195,11 @@ export function DiscoveryAssetMarkets({
                 event.stopPropagation();
               }}
             >
-              <Link href={quoteHref} className="pf-t-xs text-pf-accent underline-offset-2 hover:underline">
+              <Link
+                href={quoteHref}
+                aria-label={`Open ${quoteSymbol} quote token detail`}
+                className="pf-t-xs text-pf-accent underline-offset-2 hover:underline"
+              >
                 {quoteSymbol} token
               </Link>
             </span>

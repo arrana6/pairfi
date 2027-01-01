@@ -146,12 +146,20 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   Add {market.pair} · {venueLabel(market.venueId, market.venueName)}
                 </button>
                 {marketTokenHref ? (
-                  <Link href={marketTokenHref} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+                  <Link
+                    href={marketTokenHref}
+                    aria-label={`Open ${market.base.symbol ?? "token"} token detail`}
+                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+                  >
                     Token
                   </Link>
                 ) : null}
                 {marketQuoteHref ? (
-                  <Link href={marketQuoteHref} className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline">
+                  <Link
+                    href={marketQuoteHref}
+                    aria-label={`Open ${market.quote.symbol ?? "quote"} quote token detail`}
+                    className="pf-t-xs text-pf-fg-2 underline-offset-2 hover:underline"
+                  >
                     Quote
                   </Link>
                 ) : null}
@@ -208,12 +216,20 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                       <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? venueLabel(slot.ref.venueId) : ""}</span>
                       {marketTokenHref ? (
-                        <Link href={marketTokenHref} className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline">
+                        <Link
+                          href={marketTokenHref}
+                          aria-label={`Open ${market?.base.symbol ?? "token"} token detail`}
+                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline"
+                        >
                           Token
                         </Link>
                       ) : null}
                       {marketQuoteHref ? (
-                        <Link href={marketQuoteHref} className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline">
+                        <Link
+                          href={marketQuoteHref}
+                          aria-label={`Open ${market?.quote.symbol ?? "quote"} quote token detail`}
+                          className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline"
+                        >
                           Quote
                         </Link>
                       ) : null}
