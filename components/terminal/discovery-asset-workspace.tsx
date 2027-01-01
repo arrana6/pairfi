@@ -17,7 +17,7 @@ import {
   TerminalSurface,
   UnavailableState,
 } from "@/components/terminal-ui";
-import { screenerRowFreshness } from "@/components/terminal/market-screener-model";
+import { presentLiquidityUsd, screenerRowFreshness } from "@/components/terminal/market-screener-model";
 import {
   ASSET_REQUESTED_POOL_MISSING_REASON,
   ASSET_TOKEN_CANDLES_MISSING_REASON,
@@ -25,9 +25,11 @@ import {
   assetMarketHref,
   discoveryAssetAddress,
   presentAssetMetadataStatus,
+  presentAssetPrice,
   presentAssetSupply,
   presentCompleteTradeSum,
   presentCompleteUsdSum,
+  presentTrades24h,
   DEX_UNAVAILABLE_LABEL,
   presentPoolDex,
   selectChartMarket,
@@ -35,7 +37,7 @@ import {
   windowsMissingOnAssetPayload,
 } from "@/lib/terminal/asset-detail-model";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/chain/config";
-import { formatCount, formatDecimalString, formatUsd } from "@/lib/format";
+import { formatCount, formatDecimalString, formatUsd, formatUsdPrice } from "@/lib/format";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
 
 function DiscoveryAssetRecoveryNav() {
@@ -56,6 +58,52 @@ function RequestedContract({ address }: { address: string }) {
     <p className="pf-t-xs m-0 mb-3 text-pf-fg-3">
       Requested contract <ExplorerLink value={address} kind="token" chainId={ROBINHOOD_CHAIN_ID} full />
     </p>
+  );
+}
+
+function TokenEmptyChartFacts({ market }: { market: DiscoveryMarketRow }) {
+  const price = presentAssetPrice(market);
+  const trades = presentTrades24h(market);
+  const liquidity = presentLiquidityUsd(market);
+  const created = market.createdAt?.trim() || null;
+  return (
+    <dl className="grid gap-1 border border-pf-line bg-pf-ink-0/40 p-3 pf-t-xs">
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Selected pool</dt>
+        <dd className="m-0 text-right text-pf-fg-1">
+          {market.pair} · {presentPoolDex(market)}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Pool created</dt>
+        <dd className="m-0 text-right text-pf-fg-1">{created ?? "Pool created time unavailable"}</dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Indexed price</dt>
+        <dd className="m-0 text-right text-pf-fg-1">
+          {price.usd != null
+            ? formatUsdPrice(price.usd)
+            : price.quote != null
+              ? `${formatDecimalString(price.quote)} ${price.quoteSymbol}`
+              : price.reason ?? "No indexed price for this pool."}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">Liquidity</dt>
+        <dd className="m-0 text-right text-pf-fg-1">
+          {liquidity.kind === "value" ? formatUsd(liquidity.value) : liquidity.reason}
+        </dd>
+      </div>
+      <div className="flex justify-between gap-3">
+        <dt className="text-pf-fg-3">24h trades</dt>
+        <dd className="m-0 text-right text-pf-fg-1">
+          {trades.kind === "value" ? formatCount(trades.value) : trades.reason}
+        </dd>
+      </div>
+      <p className="m-0 mt-1 text-pf-fg-3">
+        A missing candle history does not prove that the pool never traded. These facts are from the selected indexed pool, not a token-level chart.
+      </p>
+    </dl>
   );
 }
 
@@ -324,6 +372,7 @@ function DiscoveryAssetWorkspaceInner({ address }: { address: string }) {
                 poolId={chartMarket.poolId}
                 quoteSymbol={quoteSymbol}
                 className="h-[min(56dvh,24rem)]"
+                emptyDetail={<TokenEmptyChartFacts market={chartMarket} />}
               />
             ) : null}
           </section>

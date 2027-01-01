@@ -177,6 +177,15 @@ check("token page consumes the asset API and pool candle API, not mocks", () => 
   assert.match(page, /DiscoveryAssetWorkspace/);
   assert.match(workspace, /\/api\/discovery\/assets\//);
   assert.match(workspace, /DiscoveryMarketChart/);
+  assert.match(workspace, /emptyDetail=\{<TokenEmptyChartFacts market=\{chartMarket\} \/>\}/);
+  assert.match(workspace, /A missing candle history does not prove that the pool never traded/);
+  assert.match(workspace, /These facts are from the selected indexed pool, not a token-level chart/);
+  assert.match(workspace, /Pool created time unavailable/);
+  const chart = read("components/discovery/discovery-chart.tsx");
+  assert.match(chart, /No chart data/);
+  assert.match(chart, /No indexed candles in the retained window/);
+  assert.match(chart, /Indexed candles could not be loaded. DEXOMO did not substitute a price series/);
+  assert.match(chart, /Could not refresh indexed candles. Showing the last indexed read. No prices were substituted/);
   assert.match(workspace, /DiscoveryAssetNav/);
   assert.match(workspace, /DiscoveryAssetTrades/);
   assert.match(workspace, /Requested pool is not indexed for this token/);
