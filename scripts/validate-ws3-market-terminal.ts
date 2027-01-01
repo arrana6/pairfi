@@ -192,6 +192,7 @@ check("pool header links the base token to Discovery asset detail", () => {
   assert.match(workspace, /MarketRecoveryNav/);
   assert.match(marketNav, /aria-label="Market navigation"/);
   assert.match(marketPage, /MarketRecoveryNav/);
+  assert.match(marketPage, /Requested market/);
   assert.match(marketLoading, /MarketRecoveryNav/);
 });
 

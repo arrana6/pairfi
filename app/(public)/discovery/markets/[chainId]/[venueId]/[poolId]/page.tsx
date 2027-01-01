@@ -6,6 +6,15 @@ import { MarketWorkspace } from "@/components/terminal/market-workspace";
 import { LoadingRows, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
 import { ApiError, useDiscoveryMarket } from "@/hooks/use-api";
 
+function RequestedMarket({ chainId, venueId, poolId }: { chainId: string; venueId: string; poolId: string }) {
+  const shownPool = poolId.trim().slice(0, 80);
+  return (
+    <p className="pf-t-xs m-0 mb-3 break-all text-pf-fg-3">
+      Requested market {chainId.trim() || "—"} · {venueId.trim() || "—"} · {shownPool || "—"}
+    </p>
+  );
+}
+
 /**
  * Discovery market detail (Next 16: `params` is a Promise).
  * Composes the Layer 1 market workspace; chart intervals are 5m/1h only.
@@ -24,6 +33,7 @@ export default function DiscoveryMarketPage({
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Discovery market</h1>
         <MarketRecoveryNav />
+        <RequestedMarket chainId={chainId} venueId={venueId} poolId={poolId} />
         <LoadingRows rows={8} label="Loading market" caption="Fetching indexed Discovery market…" />
       </TerminalSurface>
     );
@@ -34,6 +44,7 @@ export default function DiscoveryMarketPage({
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">{status === 400 ? "Market address is not valid" : "Market not found"}</h1>
         <MarketRecoveryNav />
+        <RequestedMarket chainId={chainId} venueId={venueId} poolId={poolId} />
         <UnavailableState
           title={status === 400 ? "Market address is not valid" : "Market not found"}
           description="This Discovery market is not in the index. No numbers are shown instead of guessed ones."
@@ -47,6 +58,7 @@ export default function DiscoveryMarketPage({
       <TerminalSurface className="min-w-0">
         <h1 className="sr-only">Market could not load</h1>
         <MarketRecoveryNav />
+        <RequestedMarket chainId={chainId} venueId={venueId} poolId={poolId} />
         <UnavailableState
           title="Market could not load"
           description="DEXOMO could not load this Discovery market. No numbers are shown instead of guessed ones."
