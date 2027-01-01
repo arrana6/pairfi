@@ -248,7 +248,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
         />
       ) : (
         <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse pf-t-sm">
+          <table className="w-full min-w-0 border-collapse pf-t-sm">
             <caption className="sr-only">Discovery market comparison</caption>
             <thead>
               <tr>
@@ -260,7 +260,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                   const marketQuoteHref = screenerRowTokenHref(market?.quote.address);
                   return (
                     <th key={slot.ref?.marketKey} scope="col" className="border-b border-pf-line px-2 py-2 text-left font-medium text-pf-fg-1">
-                      <Link href={href} className="hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
+                      <Link href={href} className="break-all hover:underline">{market?.pair ?? slot.ref?.marketKey}</Link>
                       <span className="mt-1 block pf-t-xs font-normal text-pf-fg-3">{slot.ref ? presentPoolDex({ venueId: slot.ref.venueId, venueName: market?.venueName, classification: market?.classification }) : ""}</span>
                       {marketTokenHref ? (
                         <Link
@@ -268,7 +268,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                           aria-label={`Open ${market?.base.symbol ?? "token"} token detail`}
                           className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                         >
-                          Token
+                          {market?.base.symbol?.trim() || "Token"}
                         </Link>
                       ) : null}
                       {marketQuoteHref ? (
@@ -277,7 +277,7 @@ export function MarketCompare({ keys }: { keys: string[] }) {
                           aria-label={`Open ${market?.quote.symbol ?? "quote"} quote token detail`}
                           className="mt-1 block pf-t-xs font-normal text-pf-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent"
                         >
-                          Quote
+                          {market?.quote.symbol?.trim() || "Quote"}
                         </Link>
                       ) : null}
                       <button type="button" onClick={() => slot.ref && removeKey(slot.ref.marketKey)} aria-label={`Remove ${market?.pair ?? slot.ref?.marketKey ?? "market"}`} className="pf-t-xs text-pf-fg-3 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pf-accent">Remove</button>

@@ -218,8 +218,8 @@ export default function DiscoveryWatchlistPage() {
       ) : null}
 
       {watchlist.ready && watchlist.marketKeys.length > 0 ? (
-        <div className={visible.length === 0 ? "hidden" : "overflow-x-auto border border-pf-line"}>
-          <table className="w-full min-w-[36rem] border-collapse pf-t-sm">
+        <div className={visible.length === 0 ? "hidden" : "min-w-0 overflow-x-auto border border-pf-line"}>
+          <table className="w-full min-w-0 border-collapse pf-t-sm">
             <caption className="sr-only">Saved Discovery markets</caption>
             <thead>
               <tr className="border-b border-pf-line text-left pf-t-micro uppercase tracking-wider text-pf-fg-3">
@@ -285,7 +285,7 @@ function WatchlistRow({
 
   return (
     <tr hidden={hidden} className={hidden ? undefined : "border-b border-pf-line last:border-0"}>
-      <th scope="row" className="px-3 py-2.5 text-left font-medium">
+      <th scope="row" className="max-w-[14rem] px-3 py-2.5 text-left font-medium">
         <div className="flex min-w-0 flex-col items-start gap-1">
           <Link href={href} className="flex min-w-0 items-center gap-2 text-pf-fg-1 hover:underline">
             <PairGlyph baseSymbol={baseSymbol} quoteSymbol={quoteSymbol} size={16} />
