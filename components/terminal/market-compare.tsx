@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EmptyState, LoadingRows, MetricValue, TerminalSurface, UnavailableState } from "@/components/terminal-ui";
 import { TERMINAL_HOME_HREF } from "@/components/terminal-ui/market-source";
+import { CompareChartLoading, CompareChartMissing } from "@/components/terminal/compare-chart-gate";
 import { DiscoveryMarketChart } from "@/components/discovery/discovery-chart";
-import { useDiscoveryMarket, useDiscoverySearch, type DiscoveryMarketRow } from "@/hooks/use-api";
+import { ApiError, useDiscoveryMarket, useDiscoverySearch, type DiscoveryMarketRow } from "@/hooks/use-api";
 import { discoveryCompareHref, parseCompareKeys } from "@/lib/terminal/compare";
 import { discoveryAssetHref, discoveryMarketHref, parseMarketKey } from "@/lib/terminal/market-ref";
 import { screenerRowTokenHref, screenerTokenAddress, screenerTokenHref } from "@/lib/terminal/screener-token-search";
@@ -64,6 +65,44 @@ function useSlot(marketKey: string | undefined) {
   const ref = marketKey ? parseMarketKey(marketKey) : null;
   const query = useDiscoveryMarket(ref ? String(ref.chainId) : undefined, ref?.venueId, ref?.poolId);
   return { ref, query };
+}
+
+/** Chart candles only after the compared market itself is indexed. A missing market is not an empty pool. */
+export function CompareChartSlot({
+  chainId,
+  venueId,
+  poolId,
+  quoteSymbol,
+  market,
+  loading,
+  notFound,
+  onRetry,
+}: {
+  chainId: string;
+  venueId: string;
+  poolId: string;
+  quoteSymbol: string;
+  market: DiscoveryMarketRow | undefined;
+  loading: boolean;
+  notFound: boolean;
+  onRetry: () => void;
+}) {
+  if (loading && !market) {
+    return <CompareChartLoading />;
+  }
+  if (!market) {
+    return <CompareChartMissing notFound={notFound} onRetry={onRetry} />;
+  }
+  return (
+    <DiscoveryMarketChart
+      chainId={chainId}
+      venueId={venueId}
+      poolId={poolId}
+      quoteSymbol={quoteSymbol}
+      lockedInterval="1h"
+      className="min-w-0"
+    />
+  );
 }
 
 export function MarketCompare({ keys }: { keys: string[] }) {
@@ -322,17 +361,20 @@ export function MarketCompare({ keys }: { keys: string[] }) {
       {keys.length > 0 ? (
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           {slots.map((slot) => {
-            const market = slot.query.data?.market;
             if (!slot.ref) return null;
+            const market = slot.query.data?.market;
+            const status = slot.query.error instanceof ApiError ? slot.query.error.status : undefined;
             return (
-              <DiscoveryMarketChart
+              <CompareChartSlot
                 key={slot.ref.marketKey}
                 chainId={String(slot.ref.chainId)}
                 venueId={slot.ref.venueId}
                 poolId={slot.ref.poolId}
                 quoteSymbol={market?.quote.symbol || "quote"}
-                lockedInterval="1h"
-                className="min-w-0"
+                market={market}
+                loading={slot.query.isLoading}
+                notFound={!market && (status === 404 || status === 400)}
+                onRetry={() => void slot.query.refetch()}
               />
             );
           })}

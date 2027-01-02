@@ -420,6 +420,14 @@ check("compare contract search opens token detail and keeps pool columns", () =>
   assert.match(comparePage, /Loading\. No comparison figures are filled in while this waits\./);
   assert.match(compare, /slot\.query\.isError && slot\.query\.data\?\.market/);
   assert.doesNotMatch(compare, /cellsFor\(slot\.query\.data\?\.market, slot\.query\.isLoading, slot\.query\.isError\)/);
+  assert.match(compare, /CompareChartSlot/);
+  assert.match(compare, /CompareChartMissing/);
+  const compareGate = read("components/terminal/compare-chart-gate.tsx");
+  assert.match(compareGate, /Candle history was not treated as an empty pool/);
+  assert.match(compareGate, /Fetching the indexed compared market before requesting candles/);
+  assert.match(compare, /market=\{market\}/);
+  assert.match(compare, /<CompareChartSlot/);
+  assert.match(compare, /if \(!market\)/);
   assert.doesNotMatch(compare, /fixtureNotice|visualFixture|mock/i);
 });
 

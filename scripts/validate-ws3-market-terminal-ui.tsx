@@ -11,6 +11,7 @@ import { DiscoveryAssetMarkets } from "../components/terminal/discovery-asset-ma
 import { DiscoveryAssetTradesView } from "../components/terminal/discovery-asset-trades";
 import { MarketScreener } from "../components/terminal/market-screener";
 import { MarketRecoveryNav } from "../components/terminal/market-recovery-nav";
+import { CompareChartLoading, CompareChartMissing } from "../components/terminal/compare-chart-gate";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 function renderUi(node: ReactNode) {
@@ -269,6 +270,23 @@ assert.match(missingMetricTrades, /No indexed price for this trade/);
 assert.match(missingMetricTrades, /w-full min-w-0 whitespace-nowrap/);
 assert.doesNotMatch(missingMetricTrades, /min-w-\[36rem\]/);
 assert.doesNotMatch(missingMetricTrades, /\$0\.00/);
+
+const missingCompareChart = renderToStaticMarkup(
+  h(CompareChartMissing, {
+    notFound: true,
+    onRetry: () => undefined,
+  }),
+);
+assert.match(missingCompareChart, /Compared market not found/);
+assert.match(missingCompareChart, /Candle history was not treated as an empty pool/);
+assert.match(missingCompareChart, /Retry/);
+assert.doesNotMatch(missingCompareChart, /No chart data/);
+assert.doesNotMatch(missingCompareChart, /No indexed candles/);
+assert.doesNotMatch(missingCompareChart, /\$0\.00/);
+
+const loadingCompareChart = renderToStaticMarkup(h(CompareChartLoading));
+assert.match(loadingCompareChart, /Fetching the indexed compared market before requesting candles/);
+assert.doesNotMatch(loadingCompareChart, /No chart data/);
 
 const marketNav = renderToStaticMarkup(h(MarketRecoveryNav));
 assert.match(marketNav, /← Terminal/);
