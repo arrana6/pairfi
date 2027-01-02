@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import type { DiscoveryMarketRow } from "@/hooks/use-api";
-import { VenueBadge } from "@/components/discovery/venue-badge";
 import {
   ChangeCell,
   DataTable,
@@ -84,7 +83,7 @@ export function DiscoveryAssetMarkets({
         priority: 2,
         mobile: "secondary",
         width: "8rem",
-        cell: (row) => <VenueBadge classification={row.classification} venueName={row.venueName} venueId={row.venueId} />,
+        cell: (row) => <span className="pf-t-xs text-pf-fg-2">{presentPoolDex(row)}</span>,
       },
       {
         id: "price",

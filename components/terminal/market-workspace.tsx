@@ -52,6 +52,7 @@ import {
   type MarketRef,
 } from "@/lib/terminal/market-ref";
 import { discoveryCompareHref } from "@/lib/terminal/compare";
+import { presentPoolDex } from "@/lib/terminal/asset-detail-model";
 import { isAssetAddress } from "@/lib/terminal/market-scope";
 import { buildTokenMetrics, formatDuration, type CandleInput, type TokenMetricsModel } from "@/lib/terminal/token-metrics";
 import { useDiscoveryWatchlist } from "@/components/terminal/use-watchlist";
@@ -406,7 +407,7 @@ export function MarketWorkspace({ chainId, venueId, poolId, data, refreshFailed,
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5 pf-t-xs">
           <span className="border border-pf-line px-2 py-1 text-pf-fg-2">Robinhood Chain {DISCOVERY_CHAIN_ID}</span>
-          <span className="border border-pf-line px-2 py-1 text-pf-fg-2">{m.venueName} · {feeLabel(m.feeTier, m.venueId)}</span>
+          <span className="border border-pf-line px-2 py-1 text-pf-fg-2">{presentPoolDex(m)} · {feeLabel(m.feeTier, m.venueId)}</span>
           <span className="inline-flex min-w-0 items-center gap-1 border border-pf-line px-2 py-1 text-pf-fg-3">
             {v4 ? "Pool ID" : "Pool"}
             {v4 ? (
@@ -626,7 +627,7 @@ function PoolStrip({
         {v4 ? (
           <StripKV k="PoolManager" v={m.poolManager ? <ExplorerLink value={m.poolManager} kind="address" chainId={chain} /> : "—"} />
         ) : (
-          <StripKV k="Venue" v={m.venueName} />
+          <StripKV k="Venue" v={presentPoolDex(m)} />
         )}
         <StripKV k="Fee" v={feeLabel(m.feeTier, m.venueId)} />
         <StripKV k="Created" v={<span className="font-mono">#{m.createdBlock ?? "—"}</span>} />
@@ -752,7 +753,7 @@ function PoolFacts({
 }) {
   return (
     <dl className="grid gap-2 pf-t-sm sm:grid-cols-2">
-      <KV k="Venue" v={m.venueName} />
+      <KV k="Venue" v={presentPoolDex(m)} />
       {v4 ? (
         <>
           <KV k="Pool ID" v={<span className="break-all font-mono" title={m.poolId}>{m.poolId}</span>} />
@@ -1139,7 +1140,7 @@ function OtherPools({
                 <Link href={href} className={`block min-w-0 px-3 py-3 pf-t-xs hover:bg-pf-ink-2 ${FOCUS_RING}`}>
                   <div className="flex justify-between gap-2">
                     <span className="text-pf-fg-1">
-                      {r.venueName} · {feeLabel(r.feeTier, r.venueId)}
+                      {presentPoolDex(r)} · {feeLabel(r.feeTier, r.venueId)}
                     </span>
                     <span className="font-mono tabular-nums text-pf-fg-2">
                       {r.liquidityUsd != null && String(r.liquidityUsd).trim() !== ""

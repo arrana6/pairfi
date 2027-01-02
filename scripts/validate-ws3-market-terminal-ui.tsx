@@ -106,6 +106,27 @@ const empty = renderToStaticMarkup(
 assert.match(empty, /TOKEN DISCOVERED/);
 assert.doesNotMatch(empty, /\$0/);
 
+const unknownDex = row({
+  poolId: "0xcccccccccccccccccccccccccccccccccccccccc",
+  venueId: "",
+  venueName: "",
+  classification: "",
+  pair: "TEST/USDG",
+  liquidityUsd: null,
+  volume24hUsd: null,
+  trades24h: null,
+});
+const unknownDexHtml = renderToStaticMarkup(
+  h(DiscoveryAssetMarkets, {
+    markets: [unknownDex],
+    chartMarketKey: unknownDex.marketKey,
+    onSelectChart: () => undefined,
+  }),
+);
+assert.match(unknownDexHtml, /DEX unavailable/);
+assert.doesNotMatch(unknownDexHtml, /pf-t-xs text-pf-fg-2">DEX</);
+assert.doesNotMatch(unknownDexHtml, /\$0\.00/);
+
 const screenerHtml = renderToStaticMarkup(
   h(MarketScreener, {
     markets: [v2],

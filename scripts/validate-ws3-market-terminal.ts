@@ -158,7 +158,15 @@ check("DEX labels come from venue ids", () => {
   assert.equal(presentPoolDex({ venueId: "", venueName: null, classification: null }), DEX_UNAVAILABLE_LABEL);
   assert.equal(DEX_UNAVAILABLE_LABEL, "DEX unavailable");
   const workspace = read("components/terminal/discovery-asset-workspace.tsx");
+  const markets = read("components/terminal/discovery-asset-markets.tsx");
+  const pool = read("components/terminal/market-workspace.tsx");
   assert.match(workspace, /DEX identification is unavailable for the indexed pools\. No venue was invented\./);
+  assert.match(markets, /presentPoolDex\(row\)/);
+  assert.doesNotMatch(markets, /VenueBadge/);
+  assert.match(pool, /presentPoolDex\(m\)/);
+  assert.match(pool, /presentPoolDex\(r\)/);
+  assert.doesNotMatch(pool, /\{m\.venueName\}/);
+  assert.doesNotMatch(pool, /\{r\.venueName\}/);
 });
 
 check("token metadata status is worded without claiming verification", () => {
