@@ -33,15 +33,7 @@ const SECRET_PATTERNS = [
 ];
 
 const FENCE_READ = `function loadWriterFenceMigrationSql(): string {
-  try {
-    return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  return readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
-    "utf8",
-  );
+  return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
 }`;
 const FENCE_EXPORT = "export const WRITER_FENCE_MIGRATION_SQL = loadWriterFenceMigrationSql();";
 

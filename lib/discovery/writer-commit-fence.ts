@@ -7,20 +7,12 @@
  * The writer process does not execute either file.
  */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
 export const WRITER_COMMIT_FENCE_MIGRATION_APPLIED = false;
 
-const discoveryDocsFromModule = join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery");
-
 function loadDiscoverySql(name: string): string {
-  try {
-    return readFileSync(join(process.cwd(), "docs/discovery", name), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  return readFileSync(join(discoveryDocsFromModule, name), "utf8");
+  return readFileSync(join(process.cwd(), "docs/discovery", name), "utf8");
 }
 
 export const WRITER_COMMIT_FENCE_SQL = loadDiscoverySql("discovery-writer-commit-fence-v1.sql");

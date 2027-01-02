@@ -6,23 +6,14 @@
  * swaps, liquidity, or history tables.
  */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { Client } from "pg";
 import { assertNormalizedRecord, recordContentFingerprint, recordFingerprint } from "./normalize";
 import { refuseCanonicalWrite, type StagingWriteResult } from "./staging";
 import { DiscoveryIngestError, type NormalizedBlockRecord } from "./types";
 
 function loadIngestStagingMigrationSql(): string {
-  try {
-    return readFileSync(join(process.cwd(), "docs/discovery/discovery-ingest-staging-v1.sql"), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  return readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../../docs/discovery/discovery-ingest-staging-v1.sql"),
-    "utf8",
-  );
+  return readFileSync(join(process.cwd(), "docs/discovery/discovery-ingest-staging-v1.sql"), "utf8");
 }
 
 export const INGEST_STAGING_MIGRATION_SQL = loadIngestStagingMigrationSql();

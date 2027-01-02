@@ -13,8 +13,7 @@
  */
 import { readFileSync } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 import { discoveryTestDatabaseIsOverridden, prisma } from "@/lib/discovery/db";
@@ -64,20 +63,12 @@ CREATE TABLE IF NOT EXISTS "DiscoveryCoverageSpan" (
 const WRITER_FENCE_MIGRATION_SQL_RELATIVE = "docs/discovery/discovery-writer-fence-v1.sql";
 
 /**
- * Webpack rewrites import.meta.url to the build-machine path. On Vercel that
- * becomes /vercel/build/docs/discovery/discovery-writer-fence-v1.sql, which is
- * not present in the serverless runtime. Prefer the packaged project-root file.
+ * Load the checksummed fence SQL from the packaged project root. Webpack
+ * rewrites import.meta.url to the build-machine path, which on Vercel is
+ * /vercel/build and is absent from the serverless runtime.
  */
 function loadWriterFenceMigrationSql(): string {
-  try {
-    return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  return readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../docs/discovery/discovery-writer-fence-v1.sql"),
-    "utf8",
-  );
+  return readFileSync(join(process.cwd(), WRITER_FENCE_MIGRATION_SQL_RELATIVE), "utf8");
 }
 
 /** Operator artifact. Loaded from disk so the checksummed file and this constant stay the same bytes. */
